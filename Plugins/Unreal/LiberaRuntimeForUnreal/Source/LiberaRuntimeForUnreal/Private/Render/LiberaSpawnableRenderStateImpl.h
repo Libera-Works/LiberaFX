@@ -719,7 +719,7 @@ struct FLiberaSpawnableRenderState::FImpl
 
     // #391: LIBERA FX's Feature Level of the renderer in use for the package; what is off at it is not made. 0: none.
     uint32 FeatureLevel = 0;
-    std::vector<std::array<std::uint8_t, 16>> LeftOut; // GPU particles and fluids that are off there, in a renderer that cannot run them
+    std::vector<std::array<std::uint8_t, 16>> Off; // GPU particles and fluids that are off at it
 
     // #139: a scope's render configuration arrives as Core's draw descriptions (liberafx::draw::describeRender); the
     // readers below only resolve engine assets, check material parameters and pick engine materials.
@@ -737,6 +737,8 @@ struct FLiberaSpawnableRenderState::FImpl
 
     // #139: a scope's GPU work arrives as Core's GPU payload (liberafx::gpu_payload::readGpuPayload over the scope's
     // GPU containers, program manifest and render configuration); this only creates the engine assets and draws.
+    // What this renderer cannot run, for one warning.
+    bool bGpuParticlesLeftOut = false, bFluidsLeftOut = false;
     bool ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& programs,
         const std::vector<std::uint8_t>& renderConfiguration, FDefinition& definition, FGuid container);
     // A GPU renderer binding as its engine draw (sprite quad, model or metaball surface) of program gpuIndex.

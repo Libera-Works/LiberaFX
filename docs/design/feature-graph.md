@@ -1436,7 +1436,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | Native | ctest | `liberafx_fluid2d_contract_tests` (smoke), `liberafx_fluid2d_contract_fixture_tests` |
 | Engine | Unreal | `Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer` (smoke), `Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer`, `Libera.GPU.Fluid2D.VorticityConfinement`, `Libera.Runtime.SceneColour`, `Libera.Runtime.Spawnable.Fluid2DCompilerFixtures`, `Libera.Runtime.Spawnable.Fluid2DPlace`, `Libera.Runtime.Spawnable.FluidWind` |
 | Engine | Godot | `fluid_2d_camera_smoke`, `fluid_2d_draw_consumers_smoke`, `fluid_2d_field_consumers_smoke`, `fluid_2d_generated_smoke`, `fluid_2d_gpu_smoke` (smoke), `fluid_2d_matrix_production_smoke`, `fluid_2d_models_smoke`, `fluid_2d_place_smoke`, `fluid_2d_vorticity_smoke`, `fluid_2d_wind_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunPackage`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunCompiledScopes`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunNestedPackage`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunOrientation`, `LiberaFx.Unity.Editor.LiberaFluid2DAllVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunPackage`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunCompiledScopes`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunNestedPackage`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunOrientation`, `LiberaFx.Unity.Editor.LiberaFluid2DAllVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.RunUrp`, `LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run` |
 
 #### Fluid 3D (`fluid-3d`)
 
@@ -1454,7 +1454,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | Native | ctest | `liberafx_fluid3d_contract_tests` (smoke), `liberafx_fluid3d_events_tests`, `liberafx_fluid3d_light_tests`, `liberafx_fluid3d_water_tests`, `liberafx_fluid3d_contract_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.SceneColour`, `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke), `Libera.Runtime.Spawnable.Fluid3DLargeWorldField`, `Libera.Runtime.VisualDecalSoft` |
 | Engine | Godot | `fluid_3d_camera_smoke`, `fluid_3d_light_smoke`, `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke`, `visual_decal_soft_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin` |
 
 #### Written pictures (`fluid-pictures`)
 
@@ -1702,7 +1702,7 @@ Topology graphs over points (chain, radial, spatial, shortest path, propagation,
 | Native | ctest | `liberafx_topology_tests` (smoke), `liberafx_topology_paths_tests`, `liberafx_topology_sequential_tests` |
 | Engine | Unreal | `Libera.Runtime.GpuTopology` (smoke), `Libera.Runtime.FieldTethers`, `Libera.Editor.GpuRibbonMaterial` |
 | Engine | Godot | `gpu_topology_smoke` (smoke), `gpu_ribbon_material_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.RunUrp` |
 
 #### Topology Backend (`topology-backend`)
 
@@ -1836,7 +1836,7 @@ CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topo
 | Native | ctest | `liberafx_ribbon_tests` (smoke), `liberafx_ribbon_loop_tests`, `liberafx_ribbon_interpolate_tests`, `liberafx_ribbon_profile_tests`, `liberafx_ribbon_topology_tests`, `liberafx_ribbon_adapter_tests`, `liberafx_ribbon_custom_tests`, `liberafx_ribbon_topology_draw_matrix_tests`, `liberafx_ribbon_degenerate_tests`, `liberafx_ribbon_bend_tests`, `liberafx_ribbon_strip_length_tests`, `liberafx_ribbon_interpolate_gpu_tests` |
 | Engine | Unreal | `Libera.Runtime.TopologyRibbon` (smoke), `Libera.Runtime.ReferenceEffects`, `Libera.Runtime.VisualDecalSoft` |
 | Engine | Godot | `topology_ribbon_smoke` (smoke), `ribbon_growth_smoke`, `ribbon_render_submission_smoke`, `visual_decal_soft_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin` |
 
 #### Direct Draw (`direct-draw`)
 
@@ -1882,7 +1882,7 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 | --- | --- | --- |
 | Engine | Unreal | `Libera.Runtime.VisualDecalSoft` |
 | Engine | Godot | `visual_decal_soft_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin` |
 
 #### Project renderers (`project-renderers`)
 
@@ -1976,7 +1976,7 @@ Procedural models, textures and materials: graph lowering, native pixel/model ev
 | Native | ctest | `liberafx_procedural_tests` (smoke), `liberafx_pixel_noise_tests`, `liberafx_pixel_tile_tests`, `liberafx_pixel_program_packet_tests`, `liberafx_pixel_program_operation_tests`, `liberafx_pixel_shader_current`, `liberafx_draw_description_tests`, `liberafx_interop_adapters_tests` |
 | Engine | Unreal | `Libera.Runtime.Procedural.RealRhi` (smoke), `Libera.Runtime.SceneColour` |
 | Engine | Godot | `procedural_resources_smoke` (smoke), `exposure_smoke`, `light_color_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaProceduralVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaExposureVerification.Run` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaProceduralVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaProceduralVerification.RunUrp` (smoke), `LiberaFx.Unity.Editor.LiberaExposureVerification.Run` |
 
 #### Post Process (`post-process`)
 
@@ -2310,7 +2310,7 @@ What each renderer of an engine can draw: the renderers in the engine definition
 | UI | .NET | `--target-renderers`, `--not-drawn`, `--quality-view` |
 | Logic | .NET | `--engine-renderers` (smoke), `--package-needs`, `--project-settings`, `--preview-protocol` |
 | Native | ctest | `liberafx_renderer_level_tests` |
-| Engine | Unreal | `Libera.Runtime.Quality.GameThreadSnapshot`, `Libera.Runtime.FluidOffAtLevel`, `Libera.Editor.Spawnable.RendererCheck` |
+| Engine | Unreal | `Libera.Runtime.RendererInUse`, `Libera.Runtime.FluidOffAtLevel`, `Libera.Editor.Spawnable.RendererCheck` |
 | Engine | Godot | `quality_branch_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch`, `LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run` |
 

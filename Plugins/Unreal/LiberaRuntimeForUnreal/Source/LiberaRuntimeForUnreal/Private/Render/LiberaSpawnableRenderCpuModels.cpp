@@ -3,6 +3,7 @@
 // instanced primitive, or to UV6/UV7 on the vertex-expansion route (#285 stage 2, LiberaSpawnableRenderCpuModelsGpu.cpp:
 // the route follows the materials, which the plugin never changes).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaGraphics.h"
 #include "LiberaSharedMaterials.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "Render/LiberaCameraProjection.h"
@@ -83,7 +84,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadProceduralModelMaster(const FDefini
 // #285 stage 2: a Render Graph the compiler lowered to a GPU program draws through the GPU chain.
 void FLiberaSpawnableRenderState::FImpl::ConfigureCpuModelOnGpu(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
 {
-    if (!description.gpuRenderGraph) return;
+    if (!description.gpuRenderGraph || !LiberaRunsGpuPrograms(Owner.GetWorld())) return;
     auto models = MakeShared<FLiberaGpuCpuSprites, ESPMode::ThreadSafe>();
     if (!models->Configure(description)) return;
     draw.GpuProgram = *description.gpuRenderGraph;

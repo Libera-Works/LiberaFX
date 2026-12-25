@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AssetCompilingManager.h"
+#include "Assets/LiberaTextureAssets.h"
+#include "LiberaTestRenderer.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Camera/CameraComponent.h"
@@ -203,14 +205,27 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     TArray<uint8> bytes;
     if (!TestTrue(TEXT("Read visual-check.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("visual-check.lfxp")))))
         return false;
-    auto* package = NewObject<ULiberaSpawnableAsset>();
+    auto* folder = CreatePackage(*(TEXT("/Temp/LiberaVisualDecalSoft") + FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+    auto* package = NewObject<ULiberaSpawnableAsset>(folder);
     if (!TestEqual(TEXT("Accept visual-check.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    ON_SCOPE_EXIT
+    {
+        for (const auto& row : package->TextureAssets)
+            if (row.Asset) row.Asset->ClearFlags(RF_Public | RF_Standalone);
+    };
+    if (!LiberaTestRenderer::GpuParts())
+    {
+        // #391: Mobile shows a Procedural Texture only from the file that the import makes.
+        LiberaTextureAssets::Update(*package);
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        TestTrue(TEXT("The import makes the files of the textures"), package->TextureAssets.Num() > 0);
+    }
 
     auto* groundMaterial = MakeGround();
     for (auto* compiling : {groundMaterial})
     {
         compiling->ForceRecompileForRendering();
-        auto* resource = compiling->GetMaterialResource(GMaxRHIShaderPlatform);
+        auto* resource = compiling->GetMaterialResource(LiberaTestRenderer::Platform());
         const auto deadline = FPlatformTime::Seconds() + 120;
         while (resource && !resource->IsGameThreadShaderMapComplete() && FPlatformTime::Seconds() < deadline)
         {
@@ -218,7 +233,7 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
             FAssetCompilingManager::Get().ProcessAsyncTasks(true);
             if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, true);
             FPlatformProcess::Sleep(0.05f);
-            resource = compiling->GetMaterialResource(GMaxRHIShaderPlatform);
+            resource = compiling->GetMaterialResource(LiberaTestRenderer::Platform());
         }
         if (!TestTrue(TEXT("Ground material compiles"), resource && resource->IsGameThreadShaderMapComplete())) return false;
     }
@@ -423,11 +438,17 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Capture the sort row"), shoot(sortRow))) return false;
     Save(sortRow, TEXT("visual-sort"));
     auto sortedMin = TNumericLimits<float>::Max(), sortedMax = TNumericLimits<float>::Lowest(), unsortedMax = TNumericLimits<float>::Lowest();
+    const auto gpuParts = LiberaTestRenderer::GpuParts(); // #391: Mobile leaves the GPU sprites and the water out
     for (const auto& pair : pairs)
     {
         const auto colour = Patch(sortRow, Project(*view, world3(pair.X, 20, 0)));
         const auto margin = colour.B - colour.R;
         AddInfo(FString::Printf(TEXT("sort %s: %s blue - red %.3f"), pair.Label, *colour.ToString(), margin));
+        if (!gpuParts && pair.X > 0)
+        {
+            TestTrue(FString::Printf(TEXT("%s is left out"), pair.Label), FMath::Max3(colour.R, colour.G, colour.B) < .001f);
+            continue;
+        }
         if (pair.bSorted)
         {
             sortedMin = FMath::Min(sortedMin, margin);
@@ -448,14 +469,16 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     auto cpuWidth = 0, gpuWidth = 0;
     for (const auto& pair : pairs)
     {
+        if (!gpuParts && pair.X > 0) continue;
         const auto width = RunWidth(sortRow, Project(*view, world3(pair.X, 20, 0)), background);
         AddInfo(FString::Printf(TEXT("sprite size %s: %d px (1.5 m is %d px)"), pair.Label, width, expected));
         TestTrue(FString::Printf(TEXT("%s: Size 1.5 draws 1.5 m wide (%d px, expected %d)"), pair.Label, width, expected),
             FMath::Abs(width - expected) <= FMath::Max(3, expected / 10));
         (pair.X < 0 ? cpuWidth : gpuWidth) = FMath::Max(pair.X < 0 ? cpuWidth : gpuWidth, width);
     }
-    TestTrue(FString::Printf(TEXT("CPU and GPU sprites of the same Size are equally wide (CPU %d px, GPU %d px)"), cpuWidth, gpuWidth),
-        FMath::Abs(cpuWidth - gpuWidth) <= 2);
+    if (gpuParts)
+        TestTrue(FString::Printf(TEXT("CPU and GPU sprites of the same Size are equally wide (CPU %d px, GPU %d px)"), cpuWidth, gpuWidth),
+            FMath::Abs(cpuWidth - gpuWidth) <= 2);
 
     // #470 still water in a box, a white sprite before it, one 15 cm deep in it, one behind it, and a black post before it.
     // Then a camera that sees no water, at a sprite as far away as the water's end was.
@@ -485,6 +508,9 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     const auto distant = light(-30, 1);
     AddInfo(FString::Printf(TEXT("water %.3f, post before it %.3f; sprite before it %.3f, in it %.3f, behind it %.3f; without water %.3f"),
         water, solid, before, inside, behind, distant));
+    if (!gpuParts)
+        return TestTrue(TEXT("The water is left out, and no sprite fades by it"),
+            water < .001f && FMath::Min3(before, inside, behind) > .9f && distant > .9f) && !HasAnyErrors();
     TestTrue(TEXT("The water shows"), water > .02f);
     TestTrue(TEXT("A solid thing hides the water behind it"), solid < .2f * water);
     TestTrue(TEXT("The water does not cover a sprite before it"), before > .9f);

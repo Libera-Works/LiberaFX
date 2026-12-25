@@ -18,8 +18,11 @@ void LiberaWarnOfEmptyValues(const liberafx::SpawnableHost& host, const UObject&
 // (Unreal.json). It cannot change while Unreal runs: the settings are read when it starts.
 std::string LiberaRendererId(const UWorld* world);
 
-// Whether GPU particles can run in it: they need shader model 5.
+// Whether GPU particles and fluids can run in it: they need shader model 5. Without it the other parts of the effect play.
 bool LiberaRunsGpuPrograms(const UWorld* world);
+
+// Warns once for each package that GPU particles or fluids do not play in a renderer that cannot run them.
+void LiberaWarnOfGpuPartsLeftOut(const UObject& package, bool particles, bool fluids);
 
 // Says to the host which renderer draws, so that Core knows what is off at its Feature Level. Warns once for each package when
 // the package does not know this renderer.

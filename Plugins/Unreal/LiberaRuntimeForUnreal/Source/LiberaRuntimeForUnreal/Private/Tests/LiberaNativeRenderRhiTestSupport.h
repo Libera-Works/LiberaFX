@@ -43,6 +43,7 @@
 #include "HAL/PlatformTime.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestRenderer.h"
 
 namespace LiberaNativeRenderRhiTests
 {
@@ -134,6 +135,16 @@ inline auto CapturePixels(UWorld& world, FSceneCapture& capture, TArray<FColor>&
         world.SendAllEndOfFrameUpdates();
     }
     FlushRenderingCommands();
+    for (auto take = 0; take < 2 && LiberaTestRenderer::Wanted() == TEXT("mobile"); ++take) // the first take asks for the shaders
+    {
+        capture.Component->CaptureScene();
+        FlushRenderingCommands();
+        while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+        {
+            GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
+            FPlatformProcess::Sleep(0.01f);
+        }
+    }
     UE_LOG(LogTemp, Warning, TEXT("Libera RHI acceptance: scene capture pre-render flush completed"));
     capture.Component->CaptureScene();
     UE_LOG(LogTemp, Warning, TEXT("Libera RHI acceptance: CaptureScene returned"));

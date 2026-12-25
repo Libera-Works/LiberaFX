@@ -196,7 +196,7 @@ bool FLiberaVertexAnimationTest::RunTest(const FString&)
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
     root->RegisterComponent();
-    const auto draws = !GUsingNullRHI && GMaxRHIFeatureLevel >= ERHIFeatureLevel::SM5;
+    const auto draws = !GUsingNullRHI;
     if (draws)
         for (const auto* name : {TEXT("Flag.lfbk"), TEXT("BreakingBox.lfbk")})
             if (!Poses(*this, world, actor, files / name)) return false;

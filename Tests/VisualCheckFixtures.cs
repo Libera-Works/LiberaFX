@@ -15,7 +15,8 @@ internal static class VisualCheckFixtures
     internal static void Write(string directory)
     {
         Directory.CreateDirectory(directory);
-        var graph = ParticleSamples.DecalSoftVisualCheck();
+        // As a saved effect has one: Unreal makes files of its pictures only with an id, and the mobile renderer needs the files (#391).
+        var graph = ParticleSamples.DecalSoftVisualCheck() with { AssetId = Guid.Parse("39100000-0000-4000-8000-000000000175") };
         GraphValidator.ValidateDocument(graph);
         File.WriteAllBytes(Path.Combine(directory, "visual-check.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllLines(Path.Combine(directory, "visual-check.txt"),

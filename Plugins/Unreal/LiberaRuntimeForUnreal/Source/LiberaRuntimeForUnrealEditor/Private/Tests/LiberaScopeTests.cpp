@@ -4,6 +4,7 @@
 #include "LiberaScopeTestScene.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestRenderer.h"
 #include "LiberaTestSkip.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -21,7 +22,7 @@
 //    LiberaScopeDrawsVerification and Godot's scope_draws_smoke. The game's Signal "place" spawns two instances at once, 3 m
 //    left and right of the owner. Seen straight from above, over a black ground that receives the decals, an instance is two
 //    columns (CPU and GPU; the GPU ones in a group of their own) of 2 m cells: sprite, model, ribbon, decal, metaball and an
-//    Effect node. Every cell of both instances is drawn; Stop with both running leaves nothing; a second play looks the same.
+//    Effect node. Every cell of both instances is drawn (Mobile leaves the GPU column out, #391); Stop with both running leaves nothing; a second play looks the same.
 //  - Libera.Runtime.ScopeLife: scope-life.lfxp; the game hears the Signals of groups that begin and end in the steps that
 //    scope-life.txt says.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaScopeDrawsTest, "Libera.Runtime.ScopeDraws",
@@ -101,11 +102,17 @@ bool FLiberaScopeDrawsTest::RunTest(const FString&)
 
     TMap<FString, double> first, stopped, again;
     if (!play() || !cells(TEXT("scope-draws"), first)) return false;
+    const auto gpuParts = LiberaTestRenderer::GpuParts();
     for (const auto& cell : first)
-        TestTrue(*FString::Printf(TEXT("%s is drawn (%.3f of its cell)"), *cell.Key, cell.Value), cell.Value > .04);
+    {
+        const auto drawn = gpuParts || !cell.Key.Contains(TEXT(" GPU "));
+        TestTrue(*FString::Printf(TEXT("%s is %s (%.3f of its cell)"), *cell.Key, drawn ? TEXT("drawn") : TEXT("left out"), cell.Value),
+            drawn ? cell.Value > .04 : cell.Value == 0);
+    }
     // #378: ribbons of the same Size are equally wide; the GPU one was twice as wide.
     for (const auto* place : {TEXT("left"), TEXT("right")})
     {
+        if (!gpuParts) break;
         const auto gpu = first[FString(place) + TEXT(" GPU ribbon")], cpu = first[FString(place) + TEXT(" CPU ribbon")];
         TestTrue(*FString::Printf(TEXT("The %s GPU ribbon is as wide as the CPU ribbon (%.3f, %.3f)"), place, gpu, cpu), FMath::Abs(gpu - cpu) < .03);
     }

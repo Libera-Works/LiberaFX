@@ -795,7 +795,32 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaProceduralRealRhiTest,
-    "Libera.Runtime.Procedural.RealRhi", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+    "Libera.Runtime.Procedural.RealRhi", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+namespace LiberaNativeRenderRhiTests
+{
+// #391: Mobile cannot make a Procedural Texture while the game runs, so an effect with one that no file shows says so and does not start.
+static bool NeedsTextureOfGpu(const TArray<uint8>& bytes)
+{
+    auto description = liberafx::draw::RenderDescription{};
+    auto loaded = liberafx::SpawnablePackage{};
+    return liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), loaded) == liberafx::Result::Ok &&
+        liberafx::draw::describeRender(loaded.rootRenderConfiguration.data(), loaded.rootRenderConfiguration.size(), description, true) ==
+            liberafx::Result::Ok &&
+        std::any_of(description.procedural.begin(), description.procedural.end(),
+            [](const auto& resource) { return resource.kind == liberafx::draw::ProceduralKind::Texture; });
+}
+static bool RefusesInMobile(FAutomationTestBase& test, const FString& label, const TArray<uint8>& bytes, ULiberaEffectComponent& component)
+{
+    if (LiberaTestRenderer::GpuParts() || !NeedsTextureOfGpu(bytes)) return false;
+    test.AddExpectedErrorPlain(TEXT("A Procedural Texture that no file shows needs Shader Model 5"), EAutomationExpectedErrorFlags::Contains, -1);
+    test.TestNotEqual(*(label + TEXT(" does not start in Mobile")), component.Play(), ELiberaRuntimeResult::Ok);
+    test.TestTrue(*(label + TEXT(" says why: ") + component.LastError), component.LastError.Contains(TEXT("needs Shader Model 5")));
+    test.AddInfo(label + TEXT(" does not start in Mobile"));
+    component.Stop();
+    return true;
+}
+}
 
 bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
 {
@@ -840,6 +865,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             return false;
         }
         component->Package = package;
+        if (RefusesInMobile(*this, sample, bytes, *component)) continue;
         if (!TestEqual(TEXT("Procedural effect starts without mesh bindings"), component->Play(), ELiberaRuntimeResult::Ok))
         {
             AddError(FString(sample) + TEXT(": ") + component->LastError);
@@ -905,15 +931,25 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             component->Stop();
             return HasAnyBrightPixels(pixels);
         };
-        TestTrue(TEXT("Its own texture is drawn"), draws());
+        const auto ownIsDrawn = [&](const TCHAR* what)
+        {
+            component->Package = package;
+            if (!RefusesInMobile(*this, TEXT("TextureImport"), bytes, *component)) TestTrue(what, draws());
+        };
+        ownIsDrawn(TEXT("Its own texture is drawn"));
         auto description = liberafx::draw::RenderDescription{};
         auto loaded = liberafx::SpawnablePackage{};
         TestTrue(TEXT("TextureImport is described"), liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), loaded) == liberafx::Result::Ok &&
             liberafx::draw::describeRender(loaded.rootRenderConfiguration.data(), loaded.rootRenderConfiguration.size(), description, true) == liberafx::Result::Ok);
-        auto* black = UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8);
-        FMemory::Memzero(black->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE), 4);
-        black->GetPlatformData()->Mips[0].BulkData.Unlock();
-        black->UpdateResource();
+        const auto plain = [](uint8 value)
+        {
+            auto* texture = UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8);
+            FMemory::Memset(texture->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE), value, 4);
+            texture->GetPlatformData()->Mips[0].BulkData.Unlock();
+            texture->UpdateResource();
+            return texture;
+        };
+        auto* black = plain(0);
         for (const auto& resource : description.procedural)
         {
             if (resource.kind != liberafx::draw::ProceduralKind::Texture) continue;
@@ -923,15 +959,18 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         }
         TestEqual(TEXT("TextureImport has one texture"), package->TextureAssets.Num(), 1);
         TestFalse(TEXT("The asset is drawn instead"), draws());
+        for (auto& row : package->TextureAssets) row.Replacement = plain(255);
+        TestTrue(TEXT("A white asset is drawn, in every renderer"), draws());
         package->TextureAssets.Reset();
-        TestTrue(TEXT("Without the asset its own texture is drawn again"), draws());
+        ownIsDrawn(TEXT("Without the asset its own texture is drawn again"));
     }
     // #192: a model on the points of a spline that the actor gets after Play, drawn by the CPU and by the GPU. Until then
     // it draws nothing and says so once; then it appears without a restart.
     AddExpectedError(TEXT("The Procedural Model 'Flowers' draws nothing until the Point Set 'Places' has points."),
-        EAutomationExpectedErrorFlags::Contains, 2);
+        EAutomationExpectedErrorFlags::Contains, LiberaTestRenderer::GpuParts() ? 2 : 1);
     for (const auto* name : {TEXT("SplinePetals"), TEXT("GpuSplinePetals")})
     {
+        if (FString(name).StartsWith(TEXT("Gpu")) && !LiberaTestRenderer::GpuParts()) continue; // #391: Mobile leaves its particles out
         auto bytes = TArray<uint8>{};
         auto* package = NewObject<ULiberaSpawnableAsset>(actor);
         if (!TestTrue(*(FString(name) + TEXT(" loads")), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, FString(name) + TEXT(".lfxp"))) &&
@@ -1031,9 +1070,17 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             FPlatformProcess::Sleep(.01f);
         }
         auto drawn = TArray<FColor>{};
-        TestTrue(*(label + TEXT(" renders generated pixels")), CapturePixels(*world, capture, drawn) && HasAnyBrightPixels(drawn));
+        TestTrue(*(label + TEXT(" is captured")), CapturePixels(*world, capture, drawn));
         SavePixels(output, *(label + TEXT(".png")), drawn);
         LiberaTestCapture::Save(name, capture.Target, drawn);
+        // #391: a GPU particle draws SweepShapes, so Mobile leaves it out.
+        const auto shown = spline || LiberaTestRenderer::GpuParts();
+        TestEqual(*(label + TEXT(" renders generated pixels")), HasAnyBrightPixels(drawn), shown);
+        if (!shown)
+        {
+            component->Stop();
+            continue;
+        }
         // The mesh has the pivot of the model at its origin, so every vertex is moved by the same amount.
         auto apart = MAX_flt;
         for (TObjectIterator<UStaticMesh> mesh; mesh; ++mesh)
@@ -1071,6 +1118,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             return false;
         }
         component->Package = package;
+        if (RefusesInMobile(*this, label, bytes, *component)) continue;
         TestEqual(*(label + TEXT(" starts")), component->Play(), ELiberaRuntimeResult::Ok);
         if (!WaitForShaderCompilation(*this, *(label + TEXT(" materials"))))
         {

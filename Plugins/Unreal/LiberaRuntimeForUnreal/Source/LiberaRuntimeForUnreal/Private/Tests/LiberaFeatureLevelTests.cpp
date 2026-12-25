@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaNativeRenderRhiTestSupport.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
@@ -68,6 +69,18 @@ bool FLiberaFluidOffAtLevelTest::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%s at %s: %d parts on the GPU, %d draws of the CPU"), name, *LexToString(world->GetFeatureLevel()), made, draws.Num()));
         if (!runs) TestEqual(FString::Printf(TEXT("%s: nothing is made on the GPU"), name), made, 0);
         if (name[1] == TEXT('d')) TestTrue(FString::Printf(TEXT("%s: the sprites are drawn"), name), draws.Num() > 0);
+#if WITH_EDITOR // the helpers of the pictures are; the editor's program with -game takes them too, a packaged game does not
+        if (name[1] == TEXT('d') && !GUsingNullRHI)
+        {
+            const auto eye = FVector(-300, 0, 0);
+            auto capture = LiberaNativeRenderRhiTests::CreateCapture(*world, FVector::ZeroVector, 400);
+            capture.Actor->SetActorLocationAndRotation(eye, (-eye).Rotation());
+            auto pixels = TArray<FColor>{};
+            TestTrue(FString::Printf(TEXT("%s is seen"), name), LiberaNativeRenderRhiTests::CapturePixels(*world, capture, pixels) &&
+                LiberaNativeRenderRhiTests::HasAnyBrightPixels(pixels));
+            LiberaTestCapture::Save(name, capture.Target, pixels);
+        }
+#endif
         effect->Stop();
         effect->DestroyComponent();
         world->DestroyWorld(false);

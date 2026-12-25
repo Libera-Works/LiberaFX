@@ -32,6 +32,18 @@ static auto EngineLevel(const UWorld* world) -> ERHIFeatureLevel::Type
 
 bool LiberaRunsGpuPrograms(const UWorld* world) { return EngineLevel(world) >= ERHIFeatureLevel::SM5; }
 
+void LiberaWarnOfGpuPartsLeftOut(const UObject& package, bool particles, bool fluids)
+{
+    check(IsInGameThread());
+    if (!particles && !fluids) return;
+    static auto told = TSet<FString>{};
+    auto known = false;
+    told.Add(package.GetPathName(), &known);
+    if (known) return;
+    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: its %s do not play. They need Shader Model 5, and this game runs with the mobile renderer. The other parts of the effect play."),
+        *package.GetName(), particles && fluids ? TEXT("GPU particles and fluids") : particles ? TEXT("GPU particles") : TEXT("fluids"));
+}
+
 std::string LiberaRendererId(const UWorld* world)
 {
     const auto level = EngineLevel(world);

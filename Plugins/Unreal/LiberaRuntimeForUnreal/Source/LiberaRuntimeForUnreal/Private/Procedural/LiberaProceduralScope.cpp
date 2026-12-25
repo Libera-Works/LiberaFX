@@ -7,6 +7,7 @@
 #include "LiberaProceduralMesh.h"
 #include "LiberaVertexAnimationModel.h"
 #include "LiberaProceduralGpu.h"
+#include "LiberaGraphics.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaSpawnableComponent.h"
 #include "GameFramework/Actor.h"
@@ -36,6 +37,7 @@ struct FLiberaProceduralScope::FImpl
         // The evaluated texture. A material's is made on the first request (GetResourceTexture, or a texture that reads
         // it): a draw that runs the program in its pixels never needs it (#300).
         TUniquePtr<FLiberaProceduralGpu> Gpu;
+        bool bRunsGpuPrograms = true; // #391: else only a file can show a texture
         TStrongObjectPtr<UTexture2D> File; // #357: the asset that shows the texture instead; then there is no Gpu
         UTexture* Texture() const { return File.IsValid() ? File.Get() : Gpu ? Gpu->GetTexture() : nullptr; }
         TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> Geometry;
@@ -122,6 +124,12 @@ struct FLiberaProceduralScope::FImpl
     static bool EnsureTexture(FResource& resource, FString& error)
     {
         if (resource.Gpu || resource.File.IsValid()) return true;
+        if (!resource.bRunsGpuPrograms)
+        {
+            error = TEXT("A Procedural Texture that no file shows needs Shader Model 5, and this game runs with the mobile renderer. ")
+                TEXT("Use a texture without time and without connected inputs, and import the effect again.");
+            return false;
+        }
         UTexture* textures[4]{};
         for (auto i = 0; i < 4; ++i)
         {
@@ -260,6 +268,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             resource->Key = key;
             resource->Basis = basis;
             resource->File.Reset(data.File.Get());
+            resource->bRunsGpuPrograms = LiberaRunsGpuPrograms(owner.GetWorld());
             resource->Native = MakeUnique<liberafx::procedural_adapter::Resource>(data.Native);
             if (resource->Native->initialize() != LIBERA_OK)
             {

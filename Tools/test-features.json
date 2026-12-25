@@ -3193,7 +3193,7 @@
           "LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run", "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.RunUrp",
           "LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run"
@@ -3267,7 +3267,7 @@
         "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_water_tests", "liberafx_fluid3d_contract_fixture_tests"],
         "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField", "Libera.Runtime.VisualDecalSoft"],
         "godot": ["fluid_3d_camera_smoke", "fluid_3d_light_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke", "visual_decal_soft_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin"]
       },
       "smoke": {
         "dotnet": ["--fluid-3d"],
@@ -4029,7 +4029,7 @@
         "unreal": ["Libera.Runtime.GpuTopology", "Libera.Runtime.FieldTethers", "Libera.Editor.GpuRibbonMaterial"],
         "godot": ["gpu_topology_smoke", "gpu_ribbon_material_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run"]
+          "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.RunUrp"]
       },
       "smoke": {
         "dotnet": ["--topology"],
@@ -4645,7 +4645,7 @@
           "LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon",
           "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage",
-          "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run"
+          "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin"
         ]
       },
       "smoke": {
@@ -4805,7 +4805,7 @@
       "tests": {
         "unreal": ["Libera.Runtime.VisualDecalSoft"],
         "godot": ["visual_decal_soft_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin"]
       }
     },
     {
@@ -5110,14 +5110,14 @@
         "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi", "Libera.Runtime.SceneColour"],
         "godot": ["procedural_resources_smoke", "exposure_smoke", "light_color_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run", "LiberaFx.Unity.Editor.LiberaExposureVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run", "LiberaFx.Unity.Editor.LiberaProceduralVerification.RunUrp", "LiberaFx.Unity.Editor.LiberaExposureVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--procedural-resources"],
         "ctest": ["liberafx_procedural_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi"],
         "godot": ["procedural_resources_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run", "LiberaFx.Unity.Editor.LiberaProceduralVerification.RunUrp"]
       }
     },
     {
@@ -6734,7 +6734,7 @@
         "dotnet": ["--engine-renderers", "--package-needs", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
         "ctest": ["liberafx_renderer_level_tests"],
         "godot": ["quality_branch_smoke"],
-        "unreal": ["Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.FluidOffAtLevel", "Libera.Editor.Spawnable.RendererCheck"],
+        "unreal": ["Libera.Runtime.RendererInUse", "Libera.Runtime.FluidOffAtLevel", "Libera.Editor.Spawnable.RendererCheck"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run"]
       },
       "smoke": {

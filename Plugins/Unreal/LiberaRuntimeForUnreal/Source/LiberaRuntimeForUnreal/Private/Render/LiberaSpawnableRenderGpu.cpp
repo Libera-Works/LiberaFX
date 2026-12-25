@@ -329,10 +329,23 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             result == liberafx::Result::UnsupportedBinary ? ELiberaRuntimeResult::UnsupportedBinary : ELiberaRuntimeResult::InvalidValueType);
     definition.bGpuParts = !payload.empty();
     if (LiberaWithoutGraphics()) return true; // #390: only this part of the effect does not run
-    const auto runs = LiberaRunsGpuPrograms(Owner.GetWorld());
+    if (!LiberaRunsGpuPrograms(Owner.GetWorld()))
+    {
+        // #391: the effect plays without its GPU particles and fluids, and without the draws that show a fluid's texture.
+        // What the author switched off for this renderer needs no warning.
+        const auto on = [&](const auto& fluid) { return std::find(Off.begin(), Off.end(), fluid.nodeId) == Off.end(); };
+        for (const auto& program : payload.programs) bGpuParticlesLeftOut |= program.drawn();
+        bFluidsLeftOut |= std::any_of(payload.fluids2D.begin(), payload.fluids2D.end(), on) || std::any_of(payload.fluids3D.begin(), payload.fluids3D.end(), on);
+        for (const auto& source : payload.generatedDrawBindings)
+        {
+            const auto id = Guid(source.nodeId);
+            definition.CpuParticles.RemoveAll([&](const auto& draw) { return draw.Id == id; });
+            definition.Ribbons.RemoveAll([&](const auto& draw) { return draw.Definition.nodeId == id; });
+        }
+        return true;
+    }
     for (auto& program : payload.programs)
     {
-        if (!runs && !program.drawn()) continue; // #391: off at this renderer's level, so the effect plays without it
         const auto id = Guid(program.nodeId);
         const auto gpuIndex = definition.Gpu.Num();
         definition.GpuNodeIds.Add(id);
@@ -407,11 +420,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         if (program.dynamicSpawnRate)
             definition.GpuSpawnRates.Add(id, TPair<FGuid, int32>(Guid(program.spawnRateSource), int32(program.spawnRateComponent)));
     }
-    // #391: a fluid that is off at the level of a renderer that cannot run it. The effect plays without it.
-    const auto leftOut = [&](const lbgpu::Id& id) { return std::find(LeftOut.begin(), LeftOut.end(), id) != LeftOut.end(); };
     for (const auto& fluid : payload.fluids2D)
     {
-        if (leftOut(fluid.nodeId)) continue;
         auto program = FFluidProgram{};
         program.NodeId = Guid(fluid.nodeId);
         program.Settings = fluid.settings;
@@ -433,7 +443,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     }
     for (const auto& volume : payload.fluids3D)
     {
-        if (leftOut(volume.nodeId)) continue;
         auto program = FFluid3DProgram{};
         program.NodeId = Guid(volume.nodeId);
         program.Settings = volume.settings;
@@ -452,7 +461,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     }
     for (const auto& producer : payload.ancestorProducers)
     {
-        if (leftOut(producer.nodeId)) continue; // so is every GPU particle that reads it, or the effect does not start
         auto ancestor = FAncestorProducer{};
         ancestor.NodeId = Guid(producer.nodeId);
         if (producer.container) ancestor.Container = Guid(*producer.container);
@@ -462,13 +470,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     // Draw texture slots fed by a Fluid 2D of this scope: the engine material must expose the parameter.
     for (const auto& source : payload.generatedDrawBindings)
     {
-        if (leftOut(source.producer)) // nothing to show: the draw goes with it
-        {
-            const auto id = Guid(source.nodeId);
-            definition.CpuParticles.RemoveAll([&](const auto& draw) { return draw.Id == id; });
-            definition.Ribbons.RemoveAll([&](const auto& draw) { return draw.Definition.nodeId == id; });
-            continue;
-        }
         auto binding = FGeneratedDrawTexture{};
         binding.NodeId = Guid(source.nodeId);
         binding.ProducerNodeId = Guid(source.producer);

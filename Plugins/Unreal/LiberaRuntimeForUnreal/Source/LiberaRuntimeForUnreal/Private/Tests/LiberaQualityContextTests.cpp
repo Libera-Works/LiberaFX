@@ -2,10 +2,29 @@
 #include "LiberaQualityContext.h"
 #include "Render/LiberaGraphics.h"
 #include "LiberaQualityLibrary.h"
+#include "LiberaTestRenderer.h"
 #include "Async/Async.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Scalability.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRendererInUseTest, "Libera.Runtime.RendererInUse",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+// #391: the renderer it reports to Core, by its id in the engine definition, is the one that run-ue-tests.py started (--renderer);
+// the test project uses Deferred. A run whose setting did not arrive is red here, and does not pass in Deferred unseen.
+bool FLiberaRendererInUseTest::RunTest(const FString&)
+{
+    const auto wanted = LiberaTestRenderer::Wanted();
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("A world as every test makes it"), world)) return false;
+    TestEqual(TEXT("Renderer of a new world"), FString(UTF8_TO_TCHAR(LiberaRendererId(world).c_str())), wanted);
+    world->DestroyWorld(false);
+    return !HasAnyErrors();
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaQualitySnapshotTest, "Libera.Runtime.Quality.GameThreadSnapshot",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -19,9 +38,6 @@ bool FLiberaQualitySnapshotTest::RunTest(const FString&)
     const auto previousOverride = GetLiberaQualityOverride();
     const auto previousEffects = Scalability::GetQualityLevels().EffectsQuality;
     SetLiberaQualityOverride(-1);
-
-    // #391: the renderer it reports to Core, by its id in the engine definition; the test project uses Deferred.
-    TestEqual(TEXT("Renderer"), FString(UTF8_TO_TCHAR(LiberaRendererId(nullptr).c_str())), FString(TEXT("deferred")));
 
     ULiberaQualityLibrary::SetLiberaQualityTier(-1);
     auto snapshot = liberafx::HostQualitySnapshot{};

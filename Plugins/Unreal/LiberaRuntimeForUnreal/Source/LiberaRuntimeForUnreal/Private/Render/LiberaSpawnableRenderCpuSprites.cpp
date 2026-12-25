@@ -5,6 +5,7 @@
 // (cell rects, blend, frame position / count, phase, age, normalized age, lifetime, random) and 20
 // the particle index (procedural materials read their particle values texture with it).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaGraphics.h"
 #include "LiberaSharedMaterials.h"
 #include "LiberaCpuSpriteInstances.h"
 #include "LiberaSpriteMaterials.h"
@@ -78,7 +79,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
     draw.Id = Guid(description.nodeId);
     draw.SystemId = Guid(description.systemNodeId);
     draw.RenderGraph = description.renderGraph;
-    if (description.gpuRenderGraph)
+    if (description.gpuRenderGraph && LiberaRunsGpuPrograms(Owner.GetWorld())) // #391: else the CPU runs it
     {
         auto sprites = MakeShared<FLiberaGpuCpuSprites, ESPMode::ThreadSafe>();
         if (sprites->Configure(description))

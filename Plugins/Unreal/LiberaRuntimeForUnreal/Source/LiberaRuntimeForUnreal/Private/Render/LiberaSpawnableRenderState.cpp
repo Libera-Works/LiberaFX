@@ -90,8 +90,11 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
             return Impl->Fail(TEXT("Invalid or duplicate engine asset binding."));
         identities.Add(binding.Identity);
     }
-    if (draws) Impl->FeatureLevel = liberafx::featureLevelOf(package, LiberaRendererId(Impl->Owner.GetWorld())); // #391
-    if (draws && !LiberaRunsGpuPrograms(Impl->Owner.GetWorld())) Impl->LeftOut = liberafx::systemsOffAt(package, "gpu", Impl->FeatureLevel);
+    if (draws) // #391
+    {
+        Impl->FeatureLevel = liberafx::featureLevelOf(package, LiberaRendererId(Impl->Owner.GetWorld()));
+        Impl->Off = liberafx::systemsOffAt(package, "gpu", Impl->FeatureLevel);
+    }
     if (package.templates.size() > 128) return Impl->Fail(TEXT("The engine adapter supports at most 128 templates."));
     auto root = MakeUnique<FDefinition>();
     if ((draws && !Impl->ReadDraws(package.rootRenderConfiguration, package, *root)) ||
@@ -135,6 +138,7 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
             if (!valid) return Impl->Fail(TEXT("Local Field producer is not a fluid of an ancestor scope."));
         }
     }
+    LiberaWarnOfGpuPartsLeftOut(*Impl->Owner.Package, Impl->bGpuParticlesLeftOut, Impl->bFluidsLeftOut);
     return true;
 }
 
