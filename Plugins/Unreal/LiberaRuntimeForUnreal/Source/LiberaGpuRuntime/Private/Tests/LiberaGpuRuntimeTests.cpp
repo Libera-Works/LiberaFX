@@ -1352,7 +1352,7 @@ static bool RenderFluidPlaneProof(const TSharedPtr<FLiberaGpuState, ESPMode::Thr
                 draw->Shader.LiberaFluid2DSurfaceViewProjection = FMatrix44f::Identity;
                 draw->Shader.LiberaFluid2DSurfaceViewProjection.M[0][0] = 0.01f;
                 draw->Shader.LiberaFluid2DSurfaceViewProjection.M[1][1] = 0.01f;
-                draw->Shader.LiberaFluid2DSurfaceModelToWorld = state->FluidLocalToWorld;
+                draw->Shader.LiberaFluid2DSurfaceModelToWorld = state->FluidDomainToHost().GetTransposed();
                 draw->Shader.LiberaFluid2DSurfacePreViewTranslation = FVector3f::ZeroVector;
                 draw->Shader.LiberaFluid2DSurfaceDomainSize = FVector2f(state->FluidSettings.domainWidth * state->FluidSizeScale,
                     state->FluidSettings.domainHeight * state->FluidSizeScale);
@@ -1494,7 +1494,7 @@ bool FLiberaGpuFluid2DExecutionTest::RunTest(const FString& parameters)
         planeColorIsPremultiplied);
 
     auto translated = FMatrix44f::Identity;
-    translated.M[0][3] = 0.75f;
+    translated.M[0][3] = 25; // 0.25 of the clip space, 4 of the 32 pixels
     TestTrue(TEXT("Fluid presentation accepts a translated affine world transform"),
         runtime->SetFluidPresentation(translated, true));
     FlushRenderingCommands();
@@ -1515,7 +1515,7 @@ bool FLiberaGpuFluid2DExecutionTest::RunTest(const FString& parameters)
         translatedCentroidX / FMath::Max(translatedWeight, 1e-9), translatedWeight));
     TestTrue(TEXT("Fluid local-to-world transform moves the rendered plane pixels"),
         translatedWeight > 0 &&
-        FMath::Abs(translatedCentroidX / translatedWeight - planeCentroidX / planeAlpha) > 0.25);
+        FMath::IsNearlyEqual(translatedCentroidX / translatedWeight - planeCentroidX / planeAlpha, 4.0, 0.5));
     TestTrue(TEXT("Fluid visibility can be disabled without destroying simulation state"),
         runtime->SetFluidPresentation(translated, false));
     FlushRenderingCommands();
@@ -1781,7 +1781,10 @@ bool FLiberaGpuFluid2DModelsTest::RunTest(const FString& parameters)
         settings.colorG = .4f;
         settings.colorB = 1;
         capture->OrthoWidth = settings.model == 2 ? 1600 : 160;
-        if (!TestTrue(TEXT("Model settings accepted"), runtime->SetFluid2D(settings, 100, FMatrix44f::Identity, true)) ||
+        // Top-down water lies in the x-z plane of the effect: y up for a camera that looks down.
+        auto place = FMatrix44f::Identity;
+        if (settings.model == 2) for (auto row = 0; row < 3; ++row) Swap(place.M[row][1], place.M[row][2]);
+        if (!TestTrue(TEXT("Model settings accepted"), runtime->SetFluid2D(settings, 100, place, true)) ||
             !TestTrue(TEXT("Model plays"), runtime->Play()))
         {
             break;

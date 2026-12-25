@@ -174,6 +174,14 @@ FRDGBufferRef FLiberaGpuState::SpriteBuffer(FRDGBuilder &graph, const FLiberaGpu
     return graph.RegisterExternalBuffer(stored);
 }
 
+FMatrix44f FLiberaGpuState::FluidDomainToHost() const
+{
+    auto matrix = FluidLocalToWorld;
+    if (FluidSettings.model == 2)
+        for (auto row = 0; row < 4; ++row) Swap(matrix.M[row][1], matrix.M[row][2]);
+    return matrix;
+}
+
 void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& gpuFrame)
 {
     using namespace liberafx::gpu;
@@ -240,7 +248,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     {
         auto scale = FMatrix44f::Identity;
         scale.M[0][0] = scale.M[1][1] = scale.M[2][2] = FluidSizeScale;
-        domainToEffect = FluidEffectToHost.Inverse() * FluidLocalToWorld * scale;
+        domainToEffect = FluidEffectToHost.Inverse() * FluidDomainToHost() * scale;
     }
     double domainToEffectColumns[16];
     for (auto row = 0; row < 4; ++row)

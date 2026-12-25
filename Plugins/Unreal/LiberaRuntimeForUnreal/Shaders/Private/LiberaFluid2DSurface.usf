@@ -59,6 +59,8 @@ SurfaceVaryings SurfaceVertexMain(uint vertexId)
     result.uv = uv;
     result.world = worldPosition.xyz;
     result.normal = normalize(cross(mul(float4(tangentU, 0.0),LiberaFluid2DSurfaceModelToWorld).xyz, mul(float4(tangentV, 0.0),LiberaFluid2DSurfaceModelToWorld).xyz));
+    // A mirroring matrix, as that of water that lies flat, turns the cross product: the normal stays on the side of the height.
+    if (dot(result.normal, mul(float4(0.0, 0.0, 1.0, 0.0),LiberaFluid2DSurfaceModelToWorld).xyz) < 0.0) result.normal = -result.normal;
     return result;
 }
 

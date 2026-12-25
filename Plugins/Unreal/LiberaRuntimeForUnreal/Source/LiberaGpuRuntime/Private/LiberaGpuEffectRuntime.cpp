@@ -227,7 +227,7 @@ public:
         {
             auto parameters = graph.AllocParameters<FLiberaFluidPlanePassParameters>();
             parameters->Shader.LiberaFluid2DSurfaceViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip());
-            parameters->Shader.LiberaFluid2DSurfaceModelToWorld = State->FluidLocalToWorld;
+            parameters->Shader.LiberaFluid2DSurfaceModelToWorld = State->FluidDomainToHost().GetTransposed();
             // #144 stage 5: the plane is relative to O; O + PreViewTranslation in double, rounded once.
             parameters->Shader.LiberaFluid2DSurfacePreViewTranslation = State->TranslatedOrigin(view.ViewMatrices.GetPreViewTranslation());
             parameters->Shader.LiberaFluid2DSurfaceDomainSize = FVector2f(State->FluidSettings.domainWidth * State->FluidSizeScale,

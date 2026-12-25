@@ -474,6 +474,9 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     uint32 TestTraceFirstOrdinal = 0;
 #endif
 
+    // Column vectors, as every matrix here: the plane of the fluid (surface units; x, y along it, z its height) to the host.
+    // Top-down water lies flat, as in Unity and Godot: its y is the z of the effect, and its height the y.
+    FMatrix44f FluidDomainToHost() const;
     void DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
 
     void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
