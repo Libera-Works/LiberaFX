@@ -26,6 +26,17 @@ public class LiberaRuntimeForUnreal : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "Renderer", "RHI", "Json", "Projects", "MeshDescription", "StaticMeshDescription", "ImageCore" });
         // #112: the project's render target slot definitions ship with the plugin (Resources/RenderTargets.json).
         RuntimeDependencies.Add("$(PluginDir)/Resources/RenderTargets.json");
+        // The project's platform profile (docs/site/scalability.md): a package takes only .ini files from Config by itself, so the game would run without its limits.
+        if (Target.Type != TargetType.Editor && Target.ProjectFile != null)
+        {
+            var profile = Path.Combine(Target.ProjectFile.Directory.FullName, "Config", "LiberaFx.lfxprofile");
+            var exists = File.Exists(profile);
+            if (exists)
+                RuntimeDependencies.Add(profile, StagedFileType.UFS);
+            // A build reads these rules again when a file of this list has changed or is gone. A copied profile may be older than the last build,
+            // so while there is none the list has a name that never exists, and every build of the game looks for the profile.
+            ExternalDependencies.Add(exists ? profile : profile + ".missing");
+        }
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "Slate", "SlateCore", "ProceduralMeshComponent" });
         var supportsEditorTransport =
