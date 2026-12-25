@@ -21,7 +21,7 @@ CPU Particle・GPU Particle・Direct Draw の Flow では、レンダラーが T
 *Shock wave* パーティクルには **ターゲット: レンダーテクスチャー「Distortion」** だけがあるので、
 スプライトは画面ではなくスロットに描かれます。
 
-[![Shock wave の CPU パーティクルの Flow：Spawn・Update・Connect の後に、ターゲット: レンダーテクスチャー「Distortion」と CPU Sprite Renderer、+ 描画 (Renderer) を追加、+ ターゲットを追加](../images/editor/render-targets-flow-ja.png)](../images/editor/render-targets-flow-ja.png)
+[![Shock wave の CPU パーティクルの Flow：Spawn・Update・Connect の後に、ターゲット: レンダーテクスチャー「Distortion」と CPU Sprite Renderer、+ Renderer を追加、+ ターゲットを追加](../images/editor/render-targets-flow-ja.png)](../images/editor/render-targets-flow-ja.png)
 
 - Target カードごとに **+ Renderer を追加** があります。そのターゲットに置けるレンダラーだけが
   出てきます。Sprite・Model・Metaball・Ribbon のカードは、どのターゲットにも置けます。
