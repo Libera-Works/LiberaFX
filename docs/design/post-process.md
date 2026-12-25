@@ -200,6 +200,8 @@ canvas shader and its `ShaderMaterial`. They are files in the repository.
 
 The buffers are named textures of the viewport's own render buffers (`RenderSceneBuffersRD.create_texture("LiberaFX", "Distortion")`): the
 engine keeps them apart for each viewport and frees them when the size changes.
+For a canvas material the plugin copies the buffer into a texture that it keeps as long as the viewport lives: the named buffer is freed at a
+change of size, and a material that still held it drew nothing (seen in the trial).
 
 ### 5.4 Preview
 
@@ -242,7 +244,21 @@ of the picture that a player sees.
 A throwaway build of Distortion as a material of its own, 2026-12-25. Two views side by side; magenta lines are "another effect of
 the game". Straight lines: Distortion ran before them. Bent lines: after them.
 
-@@TRIAL@@
+| | Unreal 5.9 | Unity 6.3, URP | Godot 4.8, Forward+ |
+| --- | --- | --- | --- |
+| Reads the buffer of this frame and this view | yes | yes | yes |
+| Two places | before depth of field, after tone mapping | before and after URP's post process | Compositor, and a canvas after tone mapping |
+| Order at one place | priority, both ways | list order, both ways | list order, both ways |
+| At the place of today, against today's pass | same (noise of up to 12 of 255 in the black part only) | no pixel differs by more than 8 of 255 | no pixel differs by more than 8 of 255 |
+| Scene drawn at 50 % | right at both places | right at both places | right at both places |
+| Given by the plugin, not by a volume | yes, same picture | | |
+
+At 50 % Unity and Godot equal today's pass too. In Unreal that pair was compared by eye only: its temporal upscaler gives slightly
+different edges in the whole picture from one run to the next.
+
+Not tried: an editor's viewport, Unreal 5.8, Unreal's mobile renderer, Unity's built-in pipeline and Unity 7, Godot's Mobile renderer, VR,
+a resolution that changes while the game runs, any module but Distortion, the exposure of §6.3 (read from Unreal's shader source only), the
+Controller itself and the merge for each module.
 
 ### 7.1 Cost
 
@@ -263,7 +279,10 @@ Counted in the shader, not measured. One **read** is one sample of the full scre
   feature. Godot's compute pass writes into a texture and copies it back (today too). Unreal changes between two textures without a copy.
 - On a phone each pass loads and stores the whole screen, so the number of passes weighs more there than the reads.
 - A module that is off costs no pass, a game without a playing effect pays nothing.
-- **Measuring (quiet PC, not done):** @@MEASURE@@
+- **Measuring (quiet PC, not done):** the trial's script gives the GPU time of one 1920 × 1080 view in Godot for nothing, Distortion, HitFlash, all six,
+  and for today's pass, in three turns of 300 frames:
+  `python <locks>/Invoke-WithEngineLock.py --engine godot --purpose "#526 cost" -- python Trial526/gdt.py 300` (in the trial's commit; its paths
+  are those of the machine it was written on). Unreal and Unity are measured with the real passes in requests 3 and 4.
 
 ## 8. Requests
 
