@@ -123,7 +123,7 @@ internal static class NotDrawnTests
             var material = Add("ProceduralMaterial", 0, 1000);
             var direct = Add(DirectDrawSchema.KindName, 0, 1200);
             graph.EnterScopeGraph([spawnable]);
-            Add("PostProcessScreen");
+            GpuParticleEditorService.Create(graph, 0, 0);
             GpuParticleEditorService.Create(graph, 0, 300);
             var cpuGraph = graph.CreateSnapshot().Nodes.Single(node => node.Id == cpu).ChildGraph!;
             graph.EnterScopeGraph([cpu, cpuGraph.Nodes.First(node => node.Kind == Kind("CpuParticleUpdate")).Id]);
@@ -426,10 +426,10 @@ internal static class NotDrawnTests
         var gpu = GpuParticleEditorService.Create(graph, 480, 20);
         var owner = graph.CreateNode(GraphNodeKind.SpawnableGroup, 20, 330);
         graph.EnterScopeGraph([owner.Id]);
-        var error = graph.CreateNode(Kind("PostProcessScreen"), 0, 0);
+        GpuParticleEditorService.Create(graph, 0, 0);
         GpuParticleEditorService.Create(graph, 0, 320);
         graph.EnterScopeGraph([]);
-        error = graph.CreateNode(Kind("PostProcessScreen"), 480, 330);
+        var error = graph.CreateNode(Kind("PostProcessScreen"), 480, 330);
         var opened = "";
         var view = new GraphEditorView { DataContext = graph };
         var window = new Window { Content = view, Width = 900, Height = 760 };
