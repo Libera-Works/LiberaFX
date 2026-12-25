@@ -151,7 +151,7 @@ public sealed partial class ProceduralWorkspaceView
         _texturePreviewTitle.Text = title;
         _ = _costs.Show(new GraphNodeSnapshot(_nodeId, _node.BaseDefinition.Kind, _node.Name, 0, 0, _node.PortType,
             _node.BaseDefinition.PortCategory, ChildGraph: _node.ChildGraph, Parameters: _node.Parameters),
-            _workspace.CreateCurrentSnapshot().Connections, _workspace.PictureLines());
+            Services.CardPictures.ReferencedResources.WithoutReroutes(_workspace.CreateCurrentSnapshot()).Connections, _workspace.PictureLines());
         ToolTip.SetTip(_texturePreviewTime, T("PreviewTime"));
         ToolTip.SetTip(_texturePreviewPlay, T("PreviewPlay"));
         QueueTexturePreview();
@@ -192,10 +192,10 @@ public sealed partial class ProceduralWorkspaceView
                 await RenderExpandedStagePreviewsAsync(snapshot, time, token, generation, renderedInputs: null);
                 return;
             }
-            var textureInputs = new GraphNodeSnapshot?[4];
+            var textureInputs = new GraphNodeSnapshot?[ProceduralResourceSchema.TextureSlots];
             if (ProceduralResourceSchema.Name(node.BaseDefinition.Kind) == "ProceduralMaterial")
             {
-                for (var slot = 0; slot < 4; slot++)
+                for (var slot = 0; slot < textureInputs.Length; slot++)
                 {
                     var edge = _workspace.Connections.FirstOrDefault(e => e.Target.Id == node.Id && e.TargetPortId == "texture" + slot);
                     if (edge?.Source is { } src && ProceduralResourceSchema.Name(src.BaseDefinition.Kind) == "ProceduralTexture")
@@ -209,8 +209,8 @@ public sealed partial class ProceduralWorkspaceView
             var lines = _workspace.PictureLines();
             var frame = await Task.Run(() =>
             {
-                renderedInputs = new ProceduralTexturePreviewFrame?[4];
-                for (var slot = 0; slot < 4; slot++)
+                renderedInputs = new ProceduralTexturePreviewFrame?[textureInputs.Length];
+                for (var slot = 0; slot < textureInputs.Length; slot++)
                     if (textureInputs[slot] is { } texSnap)
                         renderedInputs[slot] = ProceduralTexturePreview.Render(lines(texSnap), time, token, asInput: true);
                 return ProceduralTexturePreview.Render(lines(mainSnapshot), time, token, textures: renderedInputs);

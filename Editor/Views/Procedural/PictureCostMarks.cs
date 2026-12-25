@@ -32,6 +32,7 @@ internal static class PictureCostLook
         string Count(string what, long number) => PictureNodeText.Get($"Cost.{what}{(number == 1 ? "One" : "")}", number);
         var total = PictureNodeText.Get("Cost.Total", Count("Steps", cost.Steps), Count("Noises", cost.Noises));
         if (LevelName(level) is { } name) total = $"{total} · {name}";
+        if (cost.Textures is { } textures) total = $"{total} · {PictureNodeText.Get("Cost.Textures", textures.Count, textures.Maximum)}";
         return cost.ComputesMuchAgain ? $"{total} · {PictureNodeText.Get("Cost.Again", Percent(cost.ComputedAgain))}" : total;
     }
 
@@ -84,7 +85,7 @@ public sealed class PictureCostView : Button
         if (_model.Refusal is { } refusal)
             Tell(PictureNodeText.Get(refusal.TooLarge ? "Cost.TooLarge" : "Cost.Broken"),
                 _model.OffersTexture ? refusal.Message + "\n" + PictureNodeText.Get("Cost.TooLargeHelpTexture") : refusal.Message, PictureCostLevel.VeryHeavy);
-        else if (_model.Cost is { } cost) Tell(PictureCostLook.Total(cost, _model.Level), Help(cost), _model.Level);
+        else if (_model.Cost is { } cost) Tell(PictureCostLook.Total(cost, _model.Level), Help(cost), _model.MarkLevel);
     }
 
     private string Help(PictureCost cost)
@@ -94,6 +95,12 @@ public sealed class PictureCostView : Button
         {
             help += "\n" + PictureNodeText.Get(_model.OffersTexture ? "Cost.HeavyHelpTexture" : "Cost.HeavyHelp");
             if (cost.NormalMap is { } normal) help += "\n" + PictureNodeText.Get("Cost.NormalMapHelp", normal);
+        }
+        if (cost.Textures is { } textures)
+        {
+            help += "\n" + PictureNodeText.Get("Cost.TexturesHelp", textures.Maximum);
+            if (textures.TooMany.Count > 0)
+                help += "\n" + PictureNodeText.Get("Cost.TexturesTooMany", string.Join("; ", textures.TooMany.Select(extra => $"{extra.Place}: {extra.Nodes}")));
         }
         if (cost.ComputesMuchAgain)
         {

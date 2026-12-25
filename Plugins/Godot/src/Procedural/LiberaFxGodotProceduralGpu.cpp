@@ -94,7 +94,7 @@ struct ProceduralGpu::State
     RenderingDevice* device = nullptr;
     std::shared_ptr<procedural_gpu_detail::Shared> shared;
     RID buffer, image, uniformSet;
-    std::array<Ref<Texture2D>, 4> dependencies;
+    Textures dependencies;
     std::uint32_t steps = 0, resolution = 0, bandLines = 0;
     std::int32_t result = 0;
     std::size_t rowFloats = 0;
@@ -141,7 +141,7 @@ ProceduralGpu::~ProceduralGpu()
     }
 }
 auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
-    const std::array<Ref<Texture2D>, 4>& textures, String& error) -> bool
+    const Textures& textures, String& error) -> bool
 {
     auto state = state_;
     state->steps = definition.pixel.stepCount;
@@ -205,7 +205,7 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
         storage->set_uniform_type(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER); storage->add_id(state->buffer); uniforms.append(storage);
         auto image = Ref<RDUniform>{}; image.instantiate(); image->set_binding(1);
         image->set_uniform_type(RenderingDevice::UNIFORM_TYPE_IMAGE); image->add_id(state->image); uniforms.append(image);
-        for (auto i = 0; i < 4; ++i)
+        for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i)
         {
             auto texture = Ref<RDUniform>{}; texture.instantiate(); texture->set_binding(i + 2);
             texture->set_uniform_type(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE); texture->add_id(state->shared->sampler);

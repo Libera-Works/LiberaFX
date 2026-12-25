@@ -6,7 +6,7 @@
 
 ノード一覧の「プロシージャル」から、プロシージャルモデル・テクスチャー・マテリアルを追加します。ノードをダブルクリックすると、Particle と同様にメイン画面内の Flow 編集へ切り替わります。左の一覧で処理を追加し、中央のカードを選んで右側の設定を編集します。モディファイヤーは上から順に適用されます。並べ替え・複製・削除と Undo/Redo に対応しています。
 
-モデルの出力を既存の `Model Draw` の `proceduralModel` に接続します。テクスチャーはマテリアルの `texture0` ～ `texture3` に接続し、マテリアルの Texture Sample 処理で参照します。マテリアルの出力は同じ Draw の `proceduralMaterial` に接続します。メッシュや画像を各エンジンへインポートする必要はありません。
+モデルの出力を既存の `Model Draw` の `proceduralModel` に接続します。テクスチャーはマテリアルの `texture0`、`texture1`… に接続し、マテリアルの Texture Sample 処理で参照します。マテリアルの出力は同じ Draw の `proceduralMaterial` に接続します。メッシュや画像を各エンジンへインポートする必要はありません。
 
 モデルの最初のカードで形状・分割数・サイズ・ピボットを変更できます。ピボットは変形前の形状から決まり、アニメーション中も勝手に中心へ移動しません。頂点を指定する場合は、変形前の形状に存在する頂点番号を使います。
 
@@ -24,7 +24,7 @@
 
 Add a Procedural Model, Texture or Material from the Procedural palette. Double-click a producer to enter its Flow workspace in the main window. Add operations from the left palette, select a central card, and edit its properties in the right inspector. Model modifiers execute from top to bottom. Reorder, duplicate, remove and Undo/Redo are supported.
 
-Connect the model to the existing Model Draw's `proceduralModel` input. Connect textures to a material's `texture0`–`texture3` inputs and sample them with Texture Sample operations. Connect the material to the draw's `proceduralMaterial` input. No imported engine mesh or image is required.
+Connect the model to the existing Model Draw's `proceduralModel` input. Connect textures to a material's `texture0`, `texture1` and further inputs and sample them with Texture Sample operations. Connect the material to the draw's `proceduralMaterial` input. No imported engine mesh or image is required.
 
 The source card controls the shape, tessellation, size and pivot. Pivots resolve against the undeformed source and remain stable during animation. Vertex anchors reference the original source topology.
 

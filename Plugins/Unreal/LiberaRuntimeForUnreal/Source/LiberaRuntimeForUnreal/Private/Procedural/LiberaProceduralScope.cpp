@@ -32,7 +32,7 @@ struct FLiberaProceduralScope::FImpl
         double LocalTime = 0;
         bool bReadsLodFade = false; // #285: the pixel program has the LOD Fade operation
         liberafx::procedural_adapter::Identity Key;
-        std::shared_ptr<FResource> RetainedDependencies[4];
+        std::shared_ptr<FResource> RetainedDependencies[LIBERA_PIXEL_MAX_TEXTURES];
         TUniquePtr<liberafx::procedural_adapter::Resource> Native;
         // The evaluated texture. A material's is made on the first request (GetResourceTexture, or a texture that reads
         // it): a draw that runs the program in its pixels never needs it (#300).
@@ -49,7 +49,7 @@ struct FLiberaProceduralScope::FImpl
         };
         FUpload Uploads[3];
         uint32 NextUpload = 0;
-        uint64 Revision = 0, VertexRevision = 0, IndexRevision = 0, Dependencies[4]{};
+        uint64 Revision = 0, VertexRevision = 0, IndexRevision = 0, Dependencies[LIBERA_PIXEL_MAX_TEXTURES]{};
         // #181: the static mesh a GPU Model Renderer instances, and the revisions it was built from.
         TStrongObjectPtr<UStaticMesh> GpuMesh;
         uint64 GpuMeshVertexRevision = 0, GpuMeshIndexRevision = 0;
@@ -130,8 +130,8 @@ struct FLiberaProceduralScope::FImpl
                 TEXT("Use a texture without time and without connected inputs, and import the effect again.");
             return false;
         }
-        UTexture* textures[4]{};
-        for (auto i = 0; i < 4; ++i)
+        UTexture* textures[LIBERA_PIXEL_MAX_TEXTURES]{};
+        for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i)
         {
             auto* dependency = resource.RetainedDependencies[i].get();
             if (!dependency) continue;
@@ -249,7 +249,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
                 key.insert(key.end(), bytes, bytes + sizeof(unique));
             };
             addFile(0xFF, data.File);
-            for (auto slot = 0; slot < 4; ++slot)
+            for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
                 if (!data.Textures[slot].IsEmpty()) addFile(static_cast<uint8>(slot), definition->Resources.at(data.Textures[slot]).File);
             // #162: a model's vertices are converted into the owner's host basis, so the basis is part of its key.
             const auto basis = owner.EffectCoordinateBasis();
@@ -286,7 +286,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             }
             else
             {
-                for (auto i = 0; i < 4; ++i)
+                for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i)
                 {
                     if (data.Textures[i].IsEmpty()) continue;
                     resource->RetainedDependencies[i] = Impl->Resources.at(data.Textures[i]);
@@ -349,7 +349,7 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
                 error = FString::Printf(TEXT("Procedural evaluation failed (%d)."), result);
                 return false;
             }
-            for (auto i = 0; i < 4; ++i)
+            for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i)
             {
                 if (!definition.Textures[i].IsEmpty())
                 {
@@ -401,7 +401,7 @@ bool FLiberaProceduralScope::GetMaterialBinding(const FString& resourceId, FLibe
     output.Surface = liberafx::procedural_adapter::surfaceValue(definition);
     // Zero when the program does not read it, so the time keeps no two materials apart.
     output.Time = resource.Native->usesTime() ? static_cast<float>(resource.LocalTime) : 0;
-    for (auto slot = 0; slot < 4; ++slot)
+    for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
     {
         output.Textures[slot] = resource.RetainedDependencies[slot] ? resource.RetainedDependencies[slot]->Texture() : LiberaProceduralMaterial::WhiteTexture();
     }
@@ -428,9 +428,9 @@ bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialIn
         const auto units = owner->EffectCoordinateBasis().unitsPerMetre;
         material->SetScalarParameterValue(TEXT("MetresPerUnit"), units > 0 ? static_cast<float>(1.0 / units) : 0.01f);
     }
-    for (auto slot = 0; slot < 4; ++slot)
+    for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
     {
-        material->SetTextureParameterValue(FName(*FString::Printf(TEXT("PixelTexture%d"), slot)), binding.Textures[slot]);
+        material->SetTextureParameterValue(LiberaProceduralMaterial::TextureParameter(slot), binding.Textures[slot]);
     }
     return true;
 }

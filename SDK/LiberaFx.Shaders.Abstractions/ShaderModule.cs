@@ -12,6 +12,11 @@ public enum ShaderResourceKind { Buffer, RwBuffer, Texture2D, RwTexture2D, Sampl
 public sealed record ShaderResource(string Name, ShaderResourceKind Kind, string? Type = null, string? Format = null,
     string? Sampler = null, string? BindingName = null)
 {
+    /// <summary>
+    /// The resource stands for several: its name has a '#', which becomes 0, 1, 2 and so on. The value names how many, in
+    /// <see cref="ShaderModule.CountsFile"/>. Entries of "samples" and "loads" with the same name are repeated with it.
+    /// </summary>
+    public string? Repeat { get; init; }
     public bool IsWritable => Kind is ShaderResourceKind.RwBuffer or ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D;
     public bool IsTexture => Kind is ShaderResourceKind.Texture2D or ShaderResourceKind.Texture3D;
     public bool IsImage => Kind is ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D;
@@ -112,6 +117,9 @@ public sealed record ShaderModule
     // Backend imports (profile backends' "imports"), by their path as written.
     [JsonIgnore] public Dictionary<string, string> ImportTexts { get; init; } = [];
 
+    /// <summary>The numbers a "repeat" names, in the shaders root. Tools/Write-LimitsHeader.py writes it.</summary>
+    public const string CountsFile = "Counts.generated.json";
+
     public static readonly JsonSerializerOptions Json = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -126,12 +134,14 @@ public sealed record ShaderModule
         var module = JsonSerializer.Deserialize<ShaderModule>(File.ReadAllText(declarationPath), Json)
             ?? throw new InvalidDataException($"{declarationPath}: empty shader module.");
         var directory = Path.GetDirectoryName(Path.GetFullPath(declarationPath))!;
+        var repeated = Repeated(module, Path.Combine(Path.GetDirectoryName(directory)!, CountsFile), declarationPath);
+        module = Expand(module, repeated);
         string Read(string relative, string? root = null)
         {
             var path = Path.GetFullPath(Path.Combine(directory, relative));
             if (!path.StartsWith(root ?? directory, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"{declarationPath}: '{relative}' leaves the {(root is null ? "module folder" : "shaders root")}.");
-            return File.ReadAllText(path).Replace("\r\n", "\n");
+            return Each(File.ReadAllText(path).Replace("\r\n", "\n"), repeated);
         }
         var snippets = new Dictionary<string, string>(StringComparer.Ordinal);
         var shadersRoot = Path.GetDirectoryName(directory)!;
@@ -152,6 +162,52 @@ public sealed record ShaderModule
         module.Validate(declarationPath);
         return module;
     }
+
+    private static Dictionary<string, int> Repeated(ShaderModule module, string countsPath, string declarationPath)
+    {
+        var result = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var resource in module.Resources)
+        {
+            if (resource.Repeat is null != !resource.Name.Contains('#'))
+                throw new InvalidDataException($"{declarationPath}: '{resource.Name}' needs both a '#' in its name and a \"repeat\", or neither.");
+            if (resource.Repeat is not { } count) continue;
+            var counts = File.Exists(countsPath) ? JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(countsPath), Json)! : [];
+            if (counts.GetValueOrDefault(count) < 1) throw new InvalidDataException($"{declarationPath}: '{resource.Name}' is repeated '{count}' times, a number that {CountsFile} does not have.");
+            result.Add(resource.Name, counts[count]);
+        }
+        return result;
+    }
+
+    private static ShaderModule Expand(ShaderModule module, Dictionary<string, int> repeated)
+    {
+        if (repeated.Count == 0) return module;
+        Dictionary<string, string> Entries(Dictionary<string, string> entries) => entries.SelectMany(entry => repeated.TryGetValue(entry.Key, out var count)
+            ? Enumerable.Range(0, count).Select(index => KeyValuePair.Create(At(entry.Key, index), At(entry.Value, index))) : [entry]).ToDictionary(StringComparer.Ordinal);
+        return module with
+        {
+            Resources = [.. module.Resources.SelectMany(resource => repeated.TryGetValue(resource.Name, out var count)
+                ? Enumerable.Range(0, count).Select(index => resource with { Name = At(resource.Name, index), Repeat = null }) : [resource])],
+            Profiles = module.Profiles.ToDictionary(profile => profile.Key, profile => profile.Value with
+            {
+                Backends = profile.Value.Backends.ToDictionary(backend => backend.Key, backend => backend.Value with
+                {
+                    ContextParams = backend.Value.ContextParams is { } parameters ? Each(parameters, repeated) : null,
+                    ContextArgs = backend.Value.ContextArgs is { } arguments ? Each(arguments, repeated) : null,
+                    Samples = Entries(backend.Value.Samples), Loads = Entries(backend.Value.Loads)
+                })
+            })
+        };
+    }
+
+    // A "##" of a macro stays.
+    private static string At(string text, int index) => System.Text.RegularExpressions.Regex.Replace(text, "(?<!#)#(?!#)", index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    // LIBERA_EACH(Name_#){text}: the text once for each of the repeated resource, with its number for '#'.
+    private static string Each(string text, Dictionary<string, int> repeated) => !text.Contains(PortableSource.Each, StringComparison.Ordinal) ? text :
+        System.Text.RegularExpressions.Regex.Replace(text, PortableSource.Each + @"\(([\w#]+)\)\{([^{}]*)\}", match =>
+            repeated.TryGetValue(match.Groups[1].Value, out var count)
+                ? string.Concat(Enumerable.Range(0, count).Select(index => At(match.Groups[2].Value, index)))
+                : throw new InvalidDataException($"{PortableSource.Each}: the module repeats no resource '{match.Groups[1].Value}'."));
 
     private static (string Head, string Tail) SplitAtDeclarations(string source)
     {

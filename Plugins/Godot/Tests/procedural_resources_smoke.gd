@@ -133,17 +133,21 @@ func has_core_tile_cells(viewport: SubViewport, output: String, sample: String) 
 
 # #410: a ball that is red where Fresnel is above 0.4. How much of it is red follows from the camera (Tests/FresnelFixture.cs); from
 # its middle every back face is looked at straight.
-func has_fresnel(viewport: SubViewport, camera: Camera3D, output: String) -> bool:
+# #356: the balls with textures are green everywhere while the material reads the right picture from each of 5 or 12 textures.
+func has_fresnel(viewport: SubViewport, camera: Camera3D, output: String, sample: String) -> bool:
 	var owner := Node3D.new()
 	viewport.add_child(owner)
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	if not is_there("FresnelBall"):
+	if not is_there(sample):
 		return false
-	if not require(player._play_package(FileAccess.get_file_as_bytes("res://FresnelBall.lfxp")) == 0, "Cannot play FresnelBall: " + player.get_gpu_error()):
+	var bytes := FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")
+	if RenderingServer.get_rendering_device() == null:
+		give_pictures(player, bytes) # #391
+	if not require(player._play_package(bytes) == 0, "Cannot play " + sample + ": " + player.get_gpu_error()):
 		return false
 	player.set_process_internal(false)
-	if not require(player._advance(0.1) == 0, "Cannot advance FresnelBall"):
+	if not require(player._advance(0.1) == 0, "Cannot advance " + sample):
 		return false
 	camera.rotation = Vector3.ZERO
 	camera.fov = 100.0
@@ -152,8 +156,8 @@ func has_fresnel(viewport: SubViewport, camera: Camera3D, output: String) -> boo
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL if view[0] == "orthographic" else Camera3D.PROJECTION_PERSPECTIVE
 		camera.position = Vector3(0, 0, view[1])
 		await process_frame
-		var drawn: Image = await capture(viewport, "FresnelBall-" + view[0])
-		drawn.save_png(output + "/FresnelBall-" + view[0] + ".png")
+		var drawn: Image = await capture(viewport, sample + "-" + view[0])
+		drawn.save_png(output + "/" + sample + "-" + view[0] + ".png")
 		var green := 0
 		var red := 0
 		for y in range(drawn.get_height()):
@@ -164,8 +168,9 @@ func has_fresnel(viewport: SubViewport, camera: Camera3D, output: String) -> boo
 				elif c.g > 0.2:
 					green += 1
 		var part := float(red) / maxf(green + red, 1.0)
-		print("LIBERAFX FresnelBall ", view[0], " green ", green, " red ", red, " part ", part)
-		if not require(green + red > 5000 and absf(part - view[2]) < 0.02, "Fresnel, %s: %f of the ball is red, not %f" % [view[0], part, view[2]]):
+		print("LIBERAFX ", sample, " ", view[0], " green ", green, " red ", red, " part ", part)
+		var wanted: float = view[2] if sample == "FresnelBall" else 0.0
+		if not require(green + red > 5000 and absf(part - wanted) < 0.02, "%s, %s: %f of the ball is red, not %f" % [sample, view[0], part, wanted]):
 			return false
 	player.stop()
 	owner.queue_free()
@@ -312,8 +317,9 @@ func compatibility(viewport: SubViewport, camera: Camera3D, output: String) -> v
 	for sample in ["SurfaceNormalBall", "SurfaceNormalBallCamera", "BentNormalBall", "BentNormalBallWorld"]:
 		if not await has_surface_normal(viewport, camera, output, sample):
 			return
-	if not await has_fresnel(viewport, camera, output):
-		return
+	for sample in ["FresnelBall", "TexturesBall5", "TexturesBall12"]:
+		if not await has_fresnel(viewport, camera, output, sample):
+			return
 	print("PASS: procedural models and materials in Compatibility")
 	quit(0)
 
@@ -403,7 +409,8 @@ func run() -> void:
 	for sample in ["SurfaceNormalBall", "SurfaceNormalBallCamera", "BentNormalBall", "BentNormalBallWorld"]:
 		if not await has_surface_normal(viewport, camera, output, sample):
 			return
-	if not await has_fresnel(viewport, camera, output):
-		return
+	for sample in ["FresnelBall", "TexturesBall5", "TexturesBall12"]:
+		if not await has_fresnel(viewport, camera, output, sample):
+			return
 	print("PASS: compiler-produced procedural samples; Vulkan compute, generated Model Draw, animation and stop disappearance")
 	quit(0)

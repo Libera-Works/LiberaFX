@@ -152,7 +152,9 @@ typedef struct LiberaProceduralPixelProgram {
     uint32_t registerCount;  /* 1 to 8; a texture may have 128 */
 } LiberaProceduralPixelProgram;
 
-enum { LIBERA_PIXEL_MAX_TEXTURES = 4 };
+/* How many different textures a material reads, in every engine: the limit material-textures, which
+   Tools/Write-LimitsHeader.py writes here. */
+enum { LIBERA_PIXEL_MAX_TEXTURES = 12 };
 
 /* Shared render ABI: standard = normalized age, age, life, normalized seed.
    Named attributes occupy four Float4 blocks; absent particle data is zero. */
@@ -169,7 +171,7 @@ typedef struct LiberaParticleMaterialValues {
 typedef LiberaResult (LIBERA_INTEROP_CALL *LiberaProceduralPixelSampleTexture)(
     void* context, uint32_t slot, float u, float v, float rgba[4]);
 
-/* Whether every engine can run the program. usesTime (may be NULL): 1 when its picture changes with the local time. */
+/* Whether the program is right. Its texture slots may go to 31; an engine binds LIBERA_PIXEL_MAX_TEXTURES. usesTime (may be NULL): 1 when its picture changes with the local time. */
 LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t* usesTime);
 
@@ -237,9 +239,10 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     uint32_t resolution, blend;    /* texture and material resolution; material blend: LIBERA_PROCEDURAL_BLEND_* */
     uint32_t doubleSided;
     float emission;
-    uint32_t textureMask;          /* material texture slots in use */
+    uint32_t textureCount;         /* material texture slots, at most LIBERA_PIXEL_MAX_TEXTURES */
     uint32_t inputCount;
-    uint8_t textureProducers[4][16]; /* the Procedural Texture resource feeding each material slot */
+    const uint8_t (*textureProducers)[16]; /* textureCount node ids: the Procedural Texture resource feeding each slot.
+                                      All zero: the program reads no texture there. It holds as long as the description */
     uint32_t constant;             /* 1: its output never changes (no connected input, no animation, constant
                                       textures): it has an identity and needs one update only */
     float cutoff;                  /* a masked material draws a pixel where its opacity is this or more */

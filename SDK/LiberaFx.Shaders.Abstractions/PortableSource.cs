@@ -23,6 +23,7 @@ public static partial class PortableSource
     public const string AtomicMin = "LIBERA_ATOMIC_MIN";    // LIBERA_ATOMIC_MIN(RwBuffer of uint, index, value) -> the value before; unsigned min
     public const string AtomicMax = "LIBERA_ATOMIC_MAX";    // LIBERA_ATOMIC_MAX(RwBuffer of uint, index, value) -> the value before; unsigned max
     public const string Discard = "LIBERA_DISCARD";         // LIBERA_DISCARD; in pixel code
+    public const string Each = "LIBERA_EACH";               // LIBERA_EACH(Name_#){text}: the text once for each of a repeated resource, '#' is its number
     public const string Insert = "LIBERA_INSERT";           // LIBERA_INSERT(name) on its own line
     public const string Declarations = "LIBERA_DECLARATIONS"; // resource declarations go here (default: top)
     public const string Kernels = "LIBERA_KERNELS";         // the rest of the file is compute-only (kernel *Main functions)

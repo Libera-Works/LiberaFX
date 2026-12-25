@@ -75,13 +75,7 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     if(channel<8u) return particle.color[channel-4u];
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
-float4 PixelTexture(uint slot, float2 uv LIBERA_CONTEXT_PARAMS)
-{
-    if(slot==0u) return LIBERA_SAMPLE_LEVEL(Texture0,uv,0);
-    if(slot==1u) return LIBERA_SAMPLE_LEVEL(Texture1,uv,0);
-    if(slot==2u) return LIBERA_SAMPLE_LEVEL(Texture2,uv,0);
-    return LIBERA_SAMPLE_LEVEL(Texture3,uv,0);
-}
+LIBERA_INSERT(pixelTexture)
 float4 ParticleMaterialStandard(float age, float life, float seed)
 {
     return float4(life>0.0?saturate(age/life):0.0,age,life,seed);
@@ -623,7 +617,7 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     }
     if (op == 1038u || op == 1048u)
     {
-        uint slot = uint(clamp(b.x, 0.0, 3.0));
+        uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
         v = PixelTexture(slot, place LIBERA_CONTEXT_ARGS);
         if (blend > 0.0) v = lerp(v, PixelTexture(slot, nextPlace LIBERA_CONTEXT_ARGS), blend);
     }

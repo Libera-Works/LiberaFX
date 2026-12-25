@@ -1,6 +1,6 @@
 // #131: a sprite's Procedural Material binding for a render target draw, read back from the ShaderMaterial the
 // procedural renderer binds (ProceduralPackageRenderer::bindMaterial: pixel_program, pixel_count, pixel_output,
-// pixel_time (negative for a CPU sprite, whose renderer gives the time: #300), pixel_emission, pixel_surface, _Texture0..3). Main thread.
+// pixel_time (negative for a CPU sprite, whose renderer gives the time: #300), pixel_emission, pixel_surface, _Texture_0 and so on). Main thread.
 #pragma once
 
 #include "LiberaFxGodotRenderTargetSlots.h"
@@ -24,9 +24,9 @@ inline void readMaterialBinding(const godot::Ref<godot::ShaderMaterial>& materia
     out.emission = emission.get_type() == godot::Variant::NIL ? 1.0f : static_cast<float>(static_cast<double>(emission));
     const auto surface = material->get_shader_parameter("pixel_surface");
     if (surface.get_type() != godot::Variant::NIL) out.surface = static_cast<float>(static_cast<double>(surface));
-    for (auto slot = 0; slot < 4; ++slot)
+    for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
     {
-        const godot::Ref<godot::Texture2D> texture = material->get_shader_parameter(godot::String("_Texture") + godot::String::num_int64(slot));
+        const godot::Ref<godot::Texture2D> texture = material->get_shader_parameter(godot::String("_Texture_") + godot::String::num_int64(slot));
         if (texture.is_valid()) out.textures[static_cast<std::size_t>(slot)] = texture->get_rid();
     }
 }

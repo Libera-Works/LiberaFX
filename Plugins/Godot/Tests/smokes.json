@@ -5214,6 +5214,14 @@
           "to": "BentNormalBallWorld.lfxp"
         },
         {
+          "from": "procedural/TexturesBall5.lfxp",
+          "to": "TexturesBall5.lfxp"
+        },
+        {
+          "from": "procedural/TexturesBall12.lfxp",
+          "to": "TexturesBall12.lfxp"
+        },
+        {
           "from": "procedural/TileCellsHexagons.lfxp",
           "to": "TileCellsHexagons.lfxp"
         },

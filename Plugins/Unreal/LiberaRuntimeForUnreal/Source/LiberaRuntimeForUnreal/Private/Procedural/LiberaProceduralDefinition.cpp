@@ -40,10 +40,8 @@ void Prepare(const liberafx::draw::RenderDescription& description, const liberaf
         item.Native = resource.definition;
         item.Identity = resource.identity;
         item.Bytes = liberafx::draw::countedBytes(resource);
-        for (auto slot = 0; slot < 4; ++slot)
-        {
-            if (resource.textures[slot]) item.Textures[slot] = IdText(*resource.textures[slot]);
-        }
+        for (auto slot = std::size_t{}; slot < resource.textures.size(); ++slot)
+            if (resource.textures[slot] != liberafx::draw::Id{}) item.Textures[slot] = IdText(resource.textures[slot]);
         definition->Resources.emplace(IdText(resource.nodeId), std::move(item));
     }
     definition->Bytes = description.proceduralBytes;

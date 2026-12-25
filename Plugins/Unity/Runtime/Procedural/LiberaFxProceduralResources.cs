@@ -35,7 +35,7 @@ namespace LiberaFx.Unity
                 : definition.identity + "|" + hostBasis.axisX + "," + hostBasis.axisY + "," + hostBasis.axisZ + "," + units;
             // #357: a texture that an asset shows, and a material that reads one, are shared only where the asset is the same.
             if (key != null && definition.file) key += "|file " + definition.file.GetHashCode();
-            for (var slot = 0; key != null && slot < 4; ++slot)
+            for (var slot = 0; key != null && slot < definition.textures.Length; ++slot)
                 if (definition.textures[slot] != null && resources.TryGetValue(definition.textures[slot], out var read) && read.definition.file)
                     key += "|" + slot + " file " + read.definition.file.GetHashCode();
             if (key != null && cache.TryGetValue(key, out var weak) && weak.TryGetTarget(out var shared) && !shared.disposed)
@@ -62,8 +62,8 @@ namespace LiberaFx.Unity
         /// <summary>#351: what moves the mesh of a Vertex Animation; null for every other resource.</summary>
         internal LiberaFxVertexAnimation Movement { get; private set; }
         private readonly List<LiberaFxProceduralResource> dependencies = new List<LiberaFxProceduralResource>();
-        private readonly Texture[] fragmentTextures = new Texture[4];
-        private readonly ulong[] dependencyRevisions = new ulong[4];
+        private readonly Texture[] fragmentTextures = new Texture[LiberaProceduralNative.MaxMaterialTextures];
+        private readonly ulong[] dependencyRevisions = new ulong[LiberaProceduralNative.MaxMaterialTextures];
         private IntPtr adapter;
         private UploadVertex[] uploadVertices;
         private struct UploadVertex
@@ -204,7 +204,7 @@ namespace LiberaFx.Unity
         internal void Connect(Dictionary<string, LiberaFxProceduralResource> resources)
         {
             if (connected) return;
-            for (var slot = 0; slot < 4; ++slot)
+            for (var slot = 0; slot < definition.textures.Length; ++slot)
             {
                 var producer = definition.textures[slot];
                 if (producer == null) continue;
@@ -256,7 +256,7 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(sharedKernel, RowsId, rowBuffer); compute.SetTexture(sharedKernel, OutputId, texture);
                 compute.SetInt(StepCountId, stepCount); compute.SetInt(ResultInputId, resultInput);
                 compute.SetInt(ResolutionId, definition.resolution);
-                for (var slot = 0; slot < 4; ++slot)
+                for (var slot = 0; slot < fragmentTextures.Length; ++slot)
                     compute.SetTexture(sharedKernel, TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
                 compute.SetFloat(LocalTimeId, (float)time);
                 // A long bake is several submissions, each a band of lines, so that none holds the GPU too long.
@@ -274,8 +274,8 @@ namespace LiberaFx.Unity
             StepCountId = Shader.PropertyToID("_StepCount"), ResultInputId = Shader.PropertyToID("_ResultInput"),
             FirstLineId = Shader.PropertyToID("_FirstLine"),
             ResolutionId = Shader.PropertyToID("_Resolution"), LocalTimeId = Shader.PropertyToID("_LocalTime");
-        private static readonly int[] TextureIds = { Shader.PropertyToID("_Texture0"), Shader.PropertyToID("_Texture1"),
-            Shader.PropertyToID("_Texture2"), Shader.PropertyToID("_Texture3") };
+        private static readonly int[] TextureIds = Enumerable.Range(0, LiberaProceduralNative.MaxMaterialTextures)
+            .Select(slot => Shader.PropertyToID("_Texture_" + slot)).ToArray();
         /// <summary>#265 draw batching: what BindFragment puts in a draw's property block (the pixel program with this frame's
         /// values, its output, emission and textures by identity), without the local time: sprites whose keys agree draw
         /// alike, each instance with its own time (#300).</summary>
@@ -294,7 +294,7 @@ namespace LiberaFx.Unity
             Mix((ulong)resultInput);
             Mix((ulong)BitConverter.DoubleToInt64Bits(definition.emission));
             Mix((ulong)BitConverter.SingleToInt32Bits(metresPerUnit));
-            for (var slot = 0; slot < 4; ++slot) Mix((ulong)(fragmentTextures[slot] ? fragmentTextures[slot].GetHashCode() : 0));
+            for (var slot = 0; slot < fragmentTextures.Length; ++slot) Mix((ulong)(fragmentTextures[slot] ? fragmentTextures[slot].GetHashCode() : 0));
             return hash;
         }
 
@@ -326,7 +326,7 @@ namespace LiberaFx.Unity
             block.SetFloat(LocalTimeId, FragmentTime);
             block.SetFloat(EmissionId, definition.emission);
             block.SetFloat(MetresPerUnitId, metresPerUnit);
-            for (var slot = 0; slot < 4; ++slot)
+            for (var slot = 0; slot < fragmentTextures.Length; ++slot)
                 block.SetTexture(TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
         }
         // Why an empty model is not drawn; Core gives each text once.

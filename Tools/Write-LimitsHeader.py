@@ -2,16 +2,31 @@
 """Write Core/include/liberafx/engine/Host/LbLimits.generated.h from Editor/Assets/Limits/Limits.json (#128, limits-and-costs.md).
 
 The native runtime and the engines read limit ids, classes and the statistics counters from this header, so the data
-lives in one JSON file. Run after editing Limits.json; --check fails when the header is out of date (the .NET --limits
-suite runs it too).
+lives in one JSON file. A limit with a "count" is also a number in shaders, C, C# and pages: COUNTS says where, and this writes
+it there. After a new count run the shader generator as well. Run after editing Limits.json; --check fails when something is out
+of date (the .NET --limits suite runs it too).
 """
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Editor" / "Assets" / "Limits" / "Limits.json"
 TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Host" / "LbLimits.generated.h"
+# The counts as the shader modules read them ("repeat" in a .shader.json).
+SHADER_COUNTS = ROOT / "Core" / "Shared" / "Shaders" / "Counts.generated.json"
+# Where a count is written in text by hand: the file, and a pattern whose one group is the number. It fits exactly once.
+COUNTS = {
+    "material-textures": [
+        ("Core/include/liberafx/renderer/Procedural.h", r"LIBERA_PIXEL_MAX_TEXTURES = (\d+)"),
+        ("Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs", r"MaxMaterialTextures = (\d+);"),
+        ("docs/site/limits-and-costs.md", r"`material-textures` \| real constraint \| (\d+) "),
+        ("docs/site/ja/limits-and-costs.md", r"`material-textures` \| 本当の制約 \| \D*(\d+) "),
+        ("docs/site/procedural-resources.md", r"A material reads at most (\d+) different textures"),
+        ("docs/site/ja/procedural-resources.md", r"1 つのマテリアルが読めるテクスチャは (\d+) 種類"),
+    ],
+}
 CLASSES = ["temporary", "guard", "constraint"]
 
 
@@ -68,20 +83,43 @@ def render() -> str:
     return "\n".join(lines)
 
 
+def with_counts() -> dict[pathlib.Path, str]:
+    """The files that hold a count, as they should be."""
+    counts = {limit["id"]: limit["count"] for limit in json.loads(SOURCE.read_text(encoding="utf-8"))["limits"] if "count" in limit}
+    if counts.keys() != COUNTS.keys():
+        raise SystemExit(f"COUNTS does not say where these counts go: {sorted(counts.keys() ^ COUNTS.keys())}")
+    for limit in json.loads(SOURCE.read_text(encoding="utf-8"))["limits"]:
+        if "count" in limit and not all(re.search(rf"\b{limit['count']}\b", limit[text]) for text in ("value", "description")):
+            raise SystemExit(f"{limit['id']}: its value and its description must name the count {limit['count']}")
+    result = {SHADER_COUNTS: json.dumps(counts, indent=2) + "\n"}
+    for limit, places in COUNTS.items():
+        for name, pattern in places:
+            path = ROOT / name
+            content = result.get(path) or path.read_bytes().decode("utf-8")
+            found = list(re.finditer(pattern, content))
+            if len(found) != 1:
+                raise SystemExit(f"{name}: {pattern!r} fits {len(found)} times, not once")
+            start, end = found[0].span(1)
+            result[path] = content[:start] + str(counts[limit]) + content[end:]
+    return result
+
+
 def reads() -> list[str]:
     """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
-    return ["Tools/Write-LimitsHeader.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, TARGET))]
+    return ["Tools/Write-LimitsHeader.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, TARGET, SHADER_COUNTS)),
+            *(name for places in COUNTS.values() for name, _ in places)]
 
 
 def main() -> int:
-    content = render()
+    files = {TARGET: render(), **with_counts()}
+    old = [path for path, content in files.items()
+           if not path.exists() or path.read_bytes().decode("utf-8").replace("\r\n", "\n") != content.replace("\r\n", "\n")]
     if "--check" in sys.argv:
-        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
-        if current.replace("\r\n", "\n") != content:
-            print(f"{TARGET} is out of date: run python Tools/Write-LimitsHeader.py", file=sys.stderr)
-            return 1
-        return 0
-    TARGET.write_text(content, encoding="utf-8", newline="\n")
+        for path in old:
+            print(f"{path} is out of date: run python Tools/Write-LimitsHeader.py", file=sys.stderr)
+        return 1 if old else 0
+    for path in old:
+        path.write_bytes(files[path].encode("utf-8"))
     return 0
 
 

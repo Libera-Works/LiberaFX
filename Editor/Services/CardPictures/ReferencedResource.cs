@@ -81,7 +81,7 @@ public static partial class ReferencedResources
     }
 
     // Wires end at the node that makes the value, as in the compiler. The nodes stay the objects they were: see IsDrawnFromSame.
-    private static GraphSnapshot WithoutReroutes(GraphSnapshot graph)
+    internal static GraphSnapshot WithoutReroutes(GraphSnapshot graph)
     {
         try { return graph with { Connections = RerouteLowering.Lower(graph with { Nodes = [.. graph.Nodes.Select(node => node with { ChildGraph = null })] }).Connections }; }
         catch (InvalidDataException) { return graph; } // reroutes in a circle; the export says it
@@ -98,6 +98,6 @@ public static partial class ReferencedResources
 
     private static ReferencedResource Result(GraphNodeSnapshot node, IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> incoming) =>
         new(ReferencedKind.Procedural, node.Name, node, ProceduralResourceSchema.Name(node.Kind) != "ProceduralMaterial" ? null :
-            [.. Enumerable.Range(0, 4).Select(slot => incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == "texture" + slot) is { } edge &&
+            [.. Enumerable.Range(0, ProceduralResourceSchema.TextureSlots).Select(slot => incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == "texture" + slot) is { } edge &&
                 nodes.GetValueOrDefault(edge.SourceNodeId) is { } texture && ProceduralResourceSchema.Name(texture.Kind) == "ProceduralTexture" ? texture : null)]);
 }

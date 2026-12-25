@@ -21,7 +21,7 @@ public sealed class CompiledPictureCosts : IPictureCostSource
     public PictureRefusal? Refusal { get; private set; }
     public event Action? CostChanged;
 
-    /// <summary>The cost of a Procedural Texture or Material; <paramref name="around"/> are the wires of the graph it is in. Null has no cost.</summary>
+    /// <summary>The cost of a Procedural Texture or Material; <paramref name="around"/> are the wires of the graph it is in, without Reroutes. Null has no cost.</summary>
     public Task Show(GraphNodeSnapshot? picture, IReadOnlyList<GraphConnectionSnapshot> around, Func<GraphNodeSnapshot, GraphNodeSnapshot>? lines = null)
     {
         // While the same picture is edited, the last cost stays until the new one is there.
@@ -57,7 +57,8 @@ public sealed class CompiledPictureCosts : IPictureCostSource
                 cost.Nodes.ToDictionary(node => node.Key, node => new CardCost(node.Value.Runs, node.Value.Weight,
                     [.. node.Value.AskedBy.Select(asker => names.GetValueOrDefault(asker, ""))])),
                 DearHeight(recipe, cost) is { } normal ? names[normal] : null,
-                again, texture is { } hint && names.TryGetValue(hint.Node, out var name) ? new(name, 1 - hint.Weight / cost.Weight) : null), null);
+                again, texture is { } hint && names.TryGetValue(hint.Node, out var name) ? new(name, 1 - hint.Weight / cost.Weight) : null,
+                kind == "ProceduralMaterial" ? TexturesOf(recipe, picture, incoming, names) : null), null);
         }
         catch (InvalidDataException error)
         {
@@ -65,6 +66,15 @@ public sealed class CompiledPictureCosts : IPictureCostSource
             return (null, new(error.Message, tooLarge, node, tooLarge && PictureTexture.Of(picture, Guid.NewGuid()) is not null));
         }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException) { return (null, new(error.Message, false, null, false)); }
+    }
+
+    private static PictureTextures? TexturesOf(ProceduralRecipe recipe, GraphNodeSnapshot picture, ILookup<Guid, GraphConnectionSnapshot> incoming, Dictionary<Guid, string> names)
+    {
+        var read = ProceduralPixelCompilation.Textures(ProceduralPixelCompilation.Compile(recipe),
+            slot => incoming[picture.Id].FirstOrDefault(edge => edge.TargetPortId == "texture" + slot)?.SourceNodeId);
+        var maximum = ProceduralResourceSchema.MaximumTextures;
+        return read.Count == 0 ? null : new(read.Count, maximum, [.. read.Skip(maximum).Select((texture, index) =>
+            (maximum + index + 1, string.Join(", ", texture.Readers.Select(reader => names.GetValueOrDefault(reader.Id, "")))))]);
     }
 
     // A Normal Map evaluates its height four times. If that is more than half of the picture, a texture of the height helps most.

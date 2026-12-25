@@ -2599,7 +2599,7 @@
     },
     {
       "module": "procedural",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaProcedural.compute",
       "bindings": [
@@ -2614,23 +2614,63 @@
           "slot": -1
         },
         {
-          "name": "Texture0",
-          "engineName": "_Texture0",
+          "name": "Texture_0",
+          "engineName": "_Texture_0",
           "slot": -1
         },
         {
-          "name": "Texture1",
-          "engineName": "_Texture1",
+          "name": "Texture_1",
+          "engineName": "_Texture_1",
           "slot": -1
         },
         {
-          "name": "Texture2",
-          "engineName": "_Texture2",
+          "name": "Texture_2",
+          "engineName": "_Texture_2",
           "slot": -1
         },
         {
-          "name": "Texture3",
-          "engineName": "_Texture3",
+          "name": "Texture_3",
+          "engineName": "_Texture_3",
+          "slot": -1
+        },
+        {
+          "name": "Texture_4",
+          "engineName": "_Texture_4",
+          "slot": -1
+        },
+        {
+          "name": "Texture_5",
+          "engineName": "_Texture_5",
+          "slot": -1
+        },
+        {
+          "name": "Texture_6",
+          "engineName": "_Texture_6",
+          "slot": -1
+        },
+        {
+          "name": "Texture_7",
+          "engineName": "_Texture_7",
+          "slot": -1
+        },
+        {
+          "name": "Texture_8",
+          "engineName": "_Texture_8",
+          "slot": -1
+        },
+        {
+          "name": "Texture_9",
+          "engineName": "_Texture_9",
+          "slot": -1
+        },
+        {
+          "name": "Texture_10",
+          "engineName": "_Texture_10",
+          "slot": -1
+        },
+        {
+          "name": "Texture_11",
+          "engineName": "_Texture_11",
           "slot": -1
         },
         {
@@ -2667,7 +2707,7 @@
     },
     {
       "module": "procedural",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "material",
       "path": "Runtime/Resources/LiberaPixelProgram.hlsl",
       "bindings": [
@@ -2677,23 +2717,63 @@
           "slot": -1
         },
         {
-          "name": "Texture0",
-          "engineName": "_Texture0",
+          "name": "Texture_0",
+          "engineName": "_Texture_0",
           "slot": -1
         },
         {
-          "name": "Texture1",
-          "engineName": "_Texture1",
+          "name": "Texture_1",
+          "engineName": "_Texture_1",
           "slot": -1
         },
         {
-          "name": "Texture2",
-          "engineName": "_Texture2",
+          "name": "Texture_2",
+          "engineName": "_Texture_2",
           "slot": -1
         },
         {
-          "name": "Texture3",
-          "engineName": "_Texture3",
+          "name": "Texture_3",
+          "engineName": "_Texture_3",
+          "slot": -1
+        },
+        {
+          "name": "Texture_4",
+          "engineName": "_Texture_4",
+          "slot": -1
+        },
+        {
+          "name": "Texture_5",
+          "engineName": "_Texture_5",
+          "slot": -1
+        },
+        {
+          "name": "Texture_6",
+          "engineName": "_Texture_6",
+          "slot": -1
+        },
+        {
+          "name": "Texture_7",
+          "engineName": "_Texture_7",
+          "slot": -1
+        },
+        {
+          "name": "Texture_8",
+          "engineName": "_Texture_8",
+          "slot": -1
+        },
+        {
+          "name": "Texture_9",
+          "engineName": "_Texture_9",
+          "slot": -1
+        },
+        {
+          "name": "Texture_10",
+          "engineName": "_Texture_10",
+          "slot": -1
+        },
+        {
+          "name": "Texture_11",
+          "engineName": "_Texture_11",
           "slot": -1
         },
         {
@@ -2737,7 +2817,7 @@
     },
     {
       "module": "render-target-sprite",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "raster",
       "path": "Runtime/Resources/LiberaRenderTargetSprite.shader",
       "bindings": []

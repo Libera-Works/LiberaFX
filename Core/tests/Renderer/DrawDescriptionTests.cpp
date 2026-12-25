@@ -470,8 +470,31 @@ void proceduralResources()
     require(description.procedural.size() == 2 && description.procedural[0].kind == ProceduralKind::Texture &&
         description.procedural[1].kind == ProceduralKind::Material);
     const auto& made = description.procedural[1];
-    require(made.textures[0] && made.textures[0]->front() == 0x22 && !made.textures[1] && made.definition.textureMask == 1);
+    require(made.textures.size() == 1 && made.textures[0].front() == 0x22 && made.definition.textureMask == 1);
     require(made.definition.inputs.empty() && made.definition.rows.size() == 4);
+    // #356: a material reads as many textures as an engine binds; the text for one more names the material and the limit.
+    const auto many = [&](std::uint32_t count)
+    {
+        auto resources = std::string{}, slots = std::string{};
+        for (auto slot = 0u; slot < count; ++slot)
+        {
+            const auto id = "22222222-2222-2222-2222-2222222222" + std::to_string(10 + slot);
+            resources += pixelResource(id, 1) + ",";
+            slots += (slot ? "," : "") + ("{\"slot\":" + std::to_string(slot) + ",\"producerNodeId\":\"" + id + "\"}");
+        }
+        return proceduralConfig(resources + pixelResource(material, 2, slots), "\"proceduralMaterial\":\"" + material + "\",");
+    };
+    for (const auto count : {5u, static_cast<std::uint32_t>(LIBERA_PIXEL_MAX_TEXTURES)})
+    {
+        auto read = RenderDescription{};
+        require(describe(many(count), read) == Result::Ok && read.procedural.back().textures.size() == count &&
+            read.procedural.back().definition.textureMask == (1u << count) - 1);
+        require(read.procedural.back().textures.back().back() == 0x10 + (count - 1) / 10 * 0x10 + (count - 1) % 10); // each slot has its own
+    }
+    auto refusal = DescribeError{};
+    auto unread = RenderDescription{};
+    require(describe(many(LIBERA_PIXEL_MAX_TEXTURES + 1), unread, &refusal) != Result::Ok);
+    require(refusal.message.find("reads 13 textures, and a material can read 12") != std::string::npos);
     // Constant resources have an identity; a material's identity carries its texture's.
     require(!description.procedural[0].identity.empty() &&
         made.identity.size() > description.procedural[0].identity.size() + 4);

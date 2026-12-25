@@ -8,7 +8,7 @@ class UTextureRenderTarget2D;
 struct FLiberaProceduralMaterialBinding
 {
     UTexture* Program = nullptr;
-    UTexture* Textures[4]{};
+    UTexture* Textures[LIBERA_PIXEL_MAX_TEXTURES]{};
     uint32 Count = 0; // procedural::programCount; 0 is no program
     int32 Result = 0; // a register, or -1 - n for constant row n
     float Time = 0, Emission = 1;

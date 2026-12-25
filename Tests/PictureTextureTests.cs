@@ -7,6 +7,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Procedural;
 using LiberaFx.Views.Graph;
 using LiberaFx.Views.Procedural;
 
@@ -24,6 +25,7 @@ internal static class PictureTextureTests
         Edit();
         Screen();
         TooLarge();
+        Textures();
         Console.WriteLine("Picture costs passed: total and marks in Stack and Nodes, Make this a texture with the same picture, pins, undo.");
     }
 
@@ -71,6 +73,69 @@ internal static class PictureTextureTests
         var several = Heavy() with { OutputChannels = [From(2, 0), From(3, 1), new() { Constant = .25f }, From(2, 3)] };
         Same(Material(several), "Channels of several nodes");
         Same(Material(Heavy() with { OutputChannels = [From(5, 2), From(5, 1), From(5, 0), new() { Constant = 1 }] }), "Channels of one node");
+    }
+
+    // #356: a material reads 12 different textures. One picture on two pins is one, and a pin that nothing reads is none.
+    private static void Textures()
+    {
+        static JsonElement[] Read(GraphSnapshot snapshot)
+        {
+            using var render = JsonDocument.Parse(LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(snapshot).RootRenderConfiguration);
+            return [.. render.RootElement.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "ProceduralMaterial")
+                .GetProperty("textures").EnumerateArray().Select(item => item.Clone())];
+        }
+        static PictureTextures? Counted(GraphSnapshot snapshot) =>
+            CompiledPictureCosts.Of(snapshot.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial"), snapshot.Connections).Cost?.Textures;
+        Require(ProceduralResourceSchema.MaximumTextures == 12, "The limit is one number for all engines (Limits.json).");
+        foreach (var (name, count) in FresnelFixture.TextureNames.Zip([5, 12]))
+        {
+            var ball = FresnelFixture.CreateTextures(name);
+            var read = Read(ball);
+            Require(read.Length == count && read.Select(item => item.GetProperty("slot").GetInt32()).SequenceEqual(Enumerable.Range(0, count)) &&
+                read.Select(item => item.GetProperty("producerNodeId").GetGuid()).Distinct().Count() == count, $"{name}: an engine gets {count} different textures, without gaps.");
+            Require(Counted(ball) is { TooMany.Count: 0 } textures && textures.Count == count && textures.Level == (count == 5 ? PictureCostLevel.Normal : PictureCostLevel.Heavy), name + ": the count on the card.");
+            // The Core draws it as the engines do: green only while each step reads its own texture.
+            var pictures = new ProceduralTexturePreviewFrame?[32];
+            foreach (var edge in ball.Connections.Where(edge => edge.TargetPortId?.StartsWith("texture", StringComparison.Ordinal) == true))
+                pictures[int.Parse(edge.TargetPortId!["texture".Length..])] = ProceduralTexturePreview.Render(ball.Nodes.Single(node => node.Id == edge.SourceNodeId), 0, default, 16, asInput: true);
+            var pixels = ProceduralTexturePreview.Render(ball.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial"), 0, default, 16, pictures).Pixels;
+            Require(Enumerable.Range(0, 256).All(pixel => pixels[pixel * 4 + 1] > 200 && pixels[pixel * 4 + 2] < 50), $"{name}: every step reads its own texture, not red {pixels[2]}, green {pixels[1]}.");
+        }
+        // The wires that the views give end at the texture, so one texture through a Reroute is still one.
+        var five = FresnelFixture.CreateTextures(FresnelFixture.TextureNames[0]);
+        var turn = GraphNodeDefinition.Find(new("Reroute"))!;
+        var bend = new GraphNodeSnapshot(Guid.NewGuid(), turn.Kind, turn.Name, 0, 0, turn.PortType, turn.PortCategory);
+        var again = five.Connections.Single(edge => edge.TargetPortId == "texture20");
+        var bent = five with { Nodes = [.. five.Nodes, bend], Connections = [.. five.Connections.Where(edge => edge != again),
+            new(again.SourceNodeId, bend.Id, "in", "value"), new(bend.Id, again.TargetNodeId, "texture20", "out")] };
+        Require(Counted(LiberaFx.Services.CardPictures.ReferencedResources.WithoutReroutes(bent)) is { Count: 5 } && Read(bent).Length == 5, "A Reroute makes no second texture.");
+        var many = FresnelFixture.CreateTextures([.. Enumerable.Range(0, 13)]);
+        Require(Counted(many) is { Count: 13, Maximum: 12, Level: PictureCostLevel.VeryHeavy, TooMany: [{ Place: 13, Nodes.Length: > 0 }] }, "The card names the node that reads one too many.");
+        var message = "";
+        try { Read(many); }
+        catch (InvalidDataException error) { message = error.Message; }
+        var material = many.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial").Name;
+        Require(message.Contains($"'{material}' reads 13 different textures") && message.Contains("can read 12") && message.Contains("'Picture 13' on its pin texture12") && message.Contains("material-textures"),
+            "The export says which material, how many, the limit and the texture: " + message);
+        // It can still be edited and saved.
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(many);
+        using (var project = new MemoryStream()) new LiberaFx.Services.Project.ProjectFileService().SaveAsync(project, graph).GetAwaiter().GetResult();
+        Require(graph.CreateSnapshot().Connections.Count(edge => edge.TargetPortId?.StartsWith("texture", StringComparison.Ordinal) == true) == 13, "Every pin keeps its wire.");
+        // A pin whose reader the picture does not show costs nothing.
+        var shown = many with { Nodes = [.. many.Nodes.Select(node => node.Name != material || ProceduralResourceSchema.Name(node.Kind) != "ProceduralMaterial" ? node :
+            Rewired(node))] };
+        Require(Counted(shown) is { Count: 12 } && Read(shown).Length == 12, "A texture that the picture does not show does not count.");
+        static GraphNodeSnapshot Rewired(GraphNodeSnapshot node)
+        {
+            var recipe = ProceduralResourceSchema.ReadEffective(node);
+            var last = Array.FindLastIndex(recipe.Operations, op => op.Kind == TextureSample);
+            // The step after the reader takes the constant instead, so the reader stays without a wire.
+            var multiply = Array.FindIndex(recipe.Operations, op => op.Kind == Multiply && (op.InputA == last + 1 || op.InputB == last + 1));
+            var weight = recipe.Operations[multiply].InputA == last + 1 ? recipe.Operations[multiply].InputB : recipe.Operations[multiply].InputA;
+            recipe.Operations[multiply] = recipe.Operations[multiply] with { InputA = weight, InputB = weight };
+            return ProceduralGraph.WithRecipe(node with { ChildGraph = null }, recipe);
+        }
     }
 
     private static void Refused()

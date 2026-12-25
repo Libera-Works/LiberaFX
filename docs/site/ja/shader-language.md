@@ -138,6 +138,8 @@ title: Libera 中間シェーダー言語（.lsl）
 | `rwTexture3D` | `format` | `bindingName` | `RWTexture3D<float4>` | `uniform [writeonly ]image3D` | — |
 | `sampler` | — | `bindingName` | `SamplerState` | `sampler2D`/`sampler3D` に統合 | 統合 |
 
+`"repeat"` があり、名前に `#` が入ったリソースは、複数のリソースになります。`{ "name": "Texture_#", "kind": "texture2D", "repeat": "material-textures" }` は `Texture_0`、`Texture_1`… になります。`repeat` には、`Editor/Assets/Limits/Limits.json` の中で `count` を持つ上限の名前を書きます。数を書く場所は 1 か所だけです。
+
 - **読むだけのバッファーには `buffer` を使う**：書き込みをしないバッファーは必ず `buffer`（SRV / `readonly`）にします。GLSL では、`LIBERA_LOAD` や `LIBERA_ATOMIC_*` で読まれない `rwBuffer` に自動で `writeonly` が付きます。
 - **エンジン側のバインディング上限**：
   - **Unreal SM5**：1 カーネルあたり **SRV 最大 64 本**・**UAV 最大 8 本**。
@@ -172,6 +174,7 @@ title: Libera 中間シェーダー言語（.lsl）
 | `LIBERA_DECLARATIONS` | 自動生成されるリソース／定数宣言、`Varyings` 構造体、`before` スニペット、GLSL プレリュードの挿入位置。これより前のコードは宣言の前に置かれます。 |
 | `LIBERA_KERNELS` | この行より後ろは `compute` プロファイルでのみ出力されます。 |
 | `LIBERA_INSERT(name)` | 単独行に置き、`profile.backends.<id>.inserts[name]` または `profile.inserts[name]` で置換されます。 |
+| `LIBERA_EACH(Name_#){text}` | `repeat` で作ったリソース `Name_#` の 1 つごとに `text` を書きます。`#` は番号に置き換わります。 |
 
 ### コンテキスト・ループ・リソース・演算マクロ
 

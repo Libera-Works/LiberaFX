@@ -206,7 +206,7 @@ auto valuesAreRight(const Program& program, const Step& step) -> bool
     case Op::Curl: return !b || seed(b + 2);
     case Op::DistortionRing: return !b || (within(b[0], 0, 2) && b[1] > 0 && b[1] <= 2);
     case Op::TextureSample:
-    case Op::SpriteFlipbook: return b && whole(b[0], 0, LIBERA_PIXEL_MAX_TEXTURES - 1);
+    case Op::SpriteFlipbook: return b && whole(b[0], 0, procedural::kPixelTextureSlots - 1);
     case Op::Swizzle: return b && whole(b[0], 0, 3) && whole(b[1], 0, 3) && whole(b[2], 0, 3) && whole(b[3], 0, 3);
     case Op::DepthFade: return b && b[0] > 0 && b[0] <= 100;
     case Op::Fresnel: return !b || within(b[0], 0.01f, 100);

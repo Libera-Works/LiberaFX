@@ -38,15 +38,10 @@ inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
 #define LIBERA_CONTEXT_PARAMS , PixelContext& context
 #define LIBERA_CONTEXT_ARGS , context
 #define LIBERA_LOAD(buffer, index) load##buffer(context, index)
-#define LIBERA_SAMPLE_LEVEL(texture, uv, level) samplePicture(context, kSlot##texture, uv)
 #define LIBERA_CONST(name) kConst##name
 #define kConstLocalTime context.time
 #define kConstStepCount context.program.stepCount
 #define kConstResultInput context.program.output
-#define kSlotTexture0 0u
-#define kSlotTexture1 1u
-#define kSlotTexture2 2u
-#define kSlotTexture3 3u
 #define LIBERA_PIXEL_SIZE(uv) splatfloat2(1.0f / static_cast<float>(context.program.resolution))
 #define LIBERA_PIXEL_SLOPE(uv) float4{1.0f, 0.0f, 0.0f, 1.0f} // as acrossX and acrossY below: along U, and along V
 #define LIBERA_INSERT(name) LIBERA_INSERT_##name
@@ -57,6 +52,9 @@ inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
         if (channel < 16u) return ParticleCustomDecode(ParticleMaterialBuiltinCustom(particle, channel), kind);        \
         return channel - 16u < context.extraCount ? ParticleCustomDecode(context.extraCustom[channel - 16u], kind) : 0.0f; \
     }
+// The caller has the textures, so there can be more of them than an engine binds: an editor shows such a material too.
+#define LIBERA_INSERT_pixelTexture                                                                                     \
+    inline float4 PixelTexture(uint slot, float2 uv, PixelContext& context) { return samplePicture(context, slot, uv); }
 // No sprite data here: a cell is the whole texture (sprite-materials.md).
 #define LIBERA_INSERT_spriteCell                                                                                       \
     inline float2 ParticleSpriteCellUv(float2 uv, float4) { return {saturate(uv.x), saturate(uv.y)}; }
@@ -69,15 +67,10 @@ inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
 #undef LIBERA_CONTEXT_PARAMS
 #undef LIBERA_CONTEXT_ARGS
 #undef LIBERA_LOAD
-#undef LIBERA_SAMPLE_LEVEL
 #undef LIBERA_CONST
 #undef kConstLocalTime
 #undef kConstStepCount
 #undef kConstResultInput
-#undef kSlotTexture0
-#undef kSlotTexture1
-#undef kSlotTexture2
-#undef kSlotTexture3
 #undef LIBERA_PIXEL_REGISTERS
 #undef LIBERA_PIXEL_READ
 #undef LIBERA_PIXEL_WRITE
@@ -87,6 +80,7 @@ inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
 #undef LIBERA_INSERT
 #undef LIBERA_INSERT_registers
 #undef LIBERA_INSERT_customRead
+#undef LIBERA_INSERT_pixelTexture
 #undef LIBERA_INSERT_spriteCell
 #undef LIBERA_PARTICLE_CUSTOM_READ
 // One pixel, without checking the program (LbPixelInterpreter.h).

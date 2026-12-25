@@ -23,11 +23,8 @@ uniform float pixel_surface=-2.0;
 #else
 #define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=(opacity)*LIBERA_WATER;
 #endif
-uniform sampler2D _Texture0 : filter_linear, repeat_enable;
-uniform sampler2D _Texture1 : filter_linear, repeat_enable;
-uniform sampler2D _Texture2 : filter_linear, repeat_enable;
-uniform sampler2D _Texture3 : filter_linear, repeat_enable;
-// The rows of the program lie in a texture 256 wide.
+LIBERA_EACH(Texture_#){uniform sampler2D _Texture_# : filter_linear, repeat_enable;
+}// The rows of the program lie in a texture 256 wide.
 vec4 ReadPixelRow(uint row) { return texelFetch(pixel_program,ivec2(int(row&255u),int(row>>8u)),0); }
 // Soft particles (soft-particles.md): how far the scene's depth lies behind a fragment along the view axis, and the
 // fragment's camera distance, in metres. Call from fragment() with SCREEN_UV, VERTEX and INV_PROJECTION_MATRIX.

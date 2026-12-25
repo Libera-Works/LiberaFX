@@ -161,7 +161,7 @@ inline void AddLiberaFluidComputePass(FRDGBuilder& graph,
 
 struct FLiberaGpuPixelMaterial
 {
-    FTextureReferenceRHIRef PixelProgram, PixelTextures[4];
+    FTextureReferenceRHIRef PixelProgram, PixelTextures[LIBERA_PIXEL_MAX_TEXTURES];
     uint32 PixelCount = 0;
     int32 PixelOutput = 0;
     float PixelTime = 0, PixelEmission = 1;

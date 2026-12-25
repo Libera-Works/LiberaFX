@@ -29,6 +29,8 @@ namespace LiberaFx.Unity.Editor
         private static readonly string[] TileCells = { "LineDistances", "TileCellsHexagons", "TileCellsBricks", "TileCellsTriangles", "TileCellsRhombuses", "TileCellsSphere", "PictureMathsNumbers" };
         // #410: a ball that is red where Fresnel is above 0.4. How much of it is red follows from the camera (Tests/FresnelFixture.cs).
         private const string FresnelBall = "FresnelBall";
+        // #356: green everywhere while the material reads the right picture from each of 5 or 12 textures.
+        private static readonly string[] AngleBalls = { FresnelBall, "TexturesBall5", "TexturesBall12" };
         // #490: the same ball, red, green and blue where the X, Y and Z of its normal in the axes of the world are above 0.3.
         // The second one has the axes of the camera: right and up in the picture, and towards the viewer.
         private static readonly string[] NormalBalls = { "SurfaceNormalBall", "SurfaceNormalBallCamera", "BentNormalBall", "BentNormalBallWorld" };
@@ -110,7 +112,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxProceduralCacheVerification.Run();
                 LiberaPixelFormsVerification.Run(Shader.Find("Hidden/LiberaFx/Verification/PixelForms"));
                 Directory.CreateDirectory("Assets/ProceduralFixtures");
-                foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples).Concat(TileCells).Append(FresnelBall).Concat(NormalBalls))
+                foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples).Concat(TileCells).Concat(AngleBalls).Concat(NormalBalls))
                     File.Copy(Path.Combine(fixtures, name + ".lfxp"), "Assets/ProceduralFixtures/" + name + ".lfxp", true);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 cameraObject = new GameObject("Procedural verification camera") { tag = "MainCamera" };
@@ -176,13 +178,14 @@ namespace LiberaFx.Unity.Editor
                     Require(player.Stop() == NativeResult.Ok, "Stop failed.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
                 }
-                owner = new GameObject("Procedural " + FresnelBall) { layer = 8 }; owner.SetActive(false);
+                foreach (var name in AngleBalls)
                 {
+                    owner = new GameObject("Procedural " + name) { layer = 8 }; owner.SetActive(false);
                     var player = owner.AddComponent<LiberaFxEffect>();
-                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ProceduralFixtures/" + FresnelBall + ".lfxp");
+                    var package = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>("Assets/ProceduralFixtures/" + name + ".lfxp");
                     Require(package && player.ConfigureForSession(package, null, true) == NativeResult.Ok, "Configure failed.");
                     owner.SetActive(true);
-                    Require(player.Play() == NativeResult.Ok && player.AdvancePreview(.1) == NativeResult.Ok, FresnelBall + ": " + player.LastError);
+                    Require(player.Play() == NativeResult.Ok && player.AdvancePreview(.1) == NativeResult.Ok, name + ": " + player.LastError);
                     camera.transform.rotation = Quaternion.identity; camera.fieldOfView = 100;
                     // From its middle every back face is looked at straight.
                     foreach (var (view, distance, wanted) in new[] { ("orthographic", 5f, .36f), ("perspective", 1.5f, .503f), ("inside", 0f, 0f) })
@@ -190,12 +193,13 @@ namespace LiberaFx.Unity.Editor
                         camera.orthographic = view == "orthographic"; camera.transform.position = new Vector3(0, 0, -distance);
                         await NextFrame();
                         var ball = Capture(camera, target, image);
-                        File.WriteAllBytes(Path.Combine(output, FresnelBall + "-" + view + ".png"), image.EncodeToPNG());
-                        LiberaTestCapture.Save(image, FresnelBall + "-" + view);
+                        File.WriteAllBytes(Path.Combine(output, name + "-" + view + ".png"), image.EncodeToPNG());
+                        LiberaTestCapture.Save(image, name + "-" + view);
                         var (red, green) = (ball.Count(c => c.r > 50), ball.Count(c => c.g > 50 && c.r <= 50));
+                        var expected = name == FresnelBall ? wanted : 0;
                         var part = red / (float)Math.Max(red + green, 1);
-                        Debug.Log("LIBERAFX " + FresnelBall + " " + view + " green " + green + " red " + red + " part " + part);
-                        Require(red + green > 5000 && Math.Abs(part - wanted) < .02f, "Fresnel, " + view + ": " + part + " of the ball is red, not " + wanted + ".");
+                        Debug.Log("LIBERAFX " + name + " " + view + " green " + green + " red " + red + " part " + part);
+                        Require(red + green > 5000 && Math.Abs(part - expected) < .02f, name + ", " + view + ": " + part + " of the ball is red, not " + expected + ".");
                     }
                     Require(player.Stop() == NativeResult.Ok, "Stop failed.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;

@@ -179,6 +179,31 @@ Discontinuity rows 16-21 (22 rows, 352 bytes). Fluid 3D draws from half4 3D text
 (docs/design/fluid-3d.md section 5.1). GPU time per effect is not measured (guard
 `gpu-time-per-effect`); Unreal adds engine-wide `stat gpu` scopes (LiberaFX GPU Simulate, Render Graph, Fluid 3D).
 
+A Procedural Material reads at most 12 different textures (`material-textures`, #356). The same picture on two pins counts once, and a
+pin whose picture the result does not show counts nothing: the converter numbers what is left from 0, so an engine never sees a gap.
+The 12 is calculated for a device with 16 texture units, not measured on one: Godot's Compatibility renderer needs up to 4 for itself,
+and there each texture takes a unit. On the desktop the engines take more (one shared sampler, Radeon RX 6700 XT: Unreal 32, Unity 64, Godot
+Forward+ and Mobile 64, Compatibility 29 to 31 with 32 units). All engines have the same number, so that a graph that works in one works in
+all. The way to 16 later: a second shader version for devices with 32 units, or pictures packed into one texture. The unused
+slots hold one small white texture and are never read. The number stands in `Limits.json` (`count`); C, C#, the shaders and the documents
+get it from `Tools/Write-LimitsHeader.py`.
+
+No renderer allows fewer: `TexturesBall12`, a ball that is green only while its material reads the right picture from each of 12 textures, is drawn in every
+renderer that the engine tests run. That includes Unreal's mobile renderer, in the editor's preview and in a game on a device limited to ES3_1, and Godot's Compatibility.
+In those two the textures are files, as for every effect there. A phone was not tried.
+
+A material pays for the textures that it reads, not for the limit. Milliseconds of GPU time for one layer that covers 1920 x 1080 pixels, before (4
+textures) and with 12; the middle one of three rounds on a quiet machine (2026-12-26, Radeon RX 6700 XT, 24 layers divided by 24):
+
+| The material reads | Unreal 5.9, 4 → 12 | Unity 6.3 D3D12, 4 → 12 | Godot 4.8 Forward+, 4 → 12 |
+| --- | --- | --- | --- |
+| no texture | 0.336 → 0.339 | 0.294 → 0.295 | 0.308 → 0.308 |
+| 1 texture | 0.386 → 0.386 | 0.331 → 0.334 | 0.364 → 0.364 |
+| 4 textures | 0.911 → 0.911 | 0.838 → 0.844 | 0.885 → 0.888 |
+
+The rounds of one row differ by up to 0.003 ms. A material that reads more than 4 textures was not timed. In Unreal the compiler (Shader Model 5) needs 2 to 6 % more
+time for a material shader, and the shader has about 100 instructions more.
+
 ## Engines
 
 | | Unreal | Unity | Godot |

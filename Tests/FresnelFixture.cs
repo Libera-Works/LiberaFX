@@ -71,6 +71,57 @@ internal static class FresnelFixture
         };
     }
 
+    /// <summary>
+    /// #356: the same ball, green while its material reads the right picture from each of its textures and red elsewhere. Texture k is (k + 1) / 16 everywhere and
+    /// counts k + 1 times, so two that change places, or one that is white, change the sum. One texture is on two pins, and the pins of the first ball go up to the last one.
+    /// </summary>
+    public static readonly string[] TextureNames = ["TexturesBall5", "TexturesBall12"];
+    public static GraphSnapshot CreateTextures(string name) => name == TextureNames[0] ? CreateTextures([0, 3, 7, 12, 31], 20) : CreateTextures([.. Enumerable.Range(0, 12)], 12);
+
+    /// <param name="slots">The pin of each texture.</param>
+    /// <param name="again">Another pin, with the first texture.</param>
+    public static GraphSnapshot CreateTextures(int[] slots, int? again = null)
+    {
+        var operations = new List<ProceduralPixelOperation>();
+        uint Operation(uint kind, uint a, uint b, params float[] values)
+        {
+            var op = ProceduralResourceSchema.CreatePixel(kind, a) with { InputB = b };
+            values.CopyTo(op.Values, 0);
+            operations.Add(op);
+            return (uint)operations.Count;
+        }
+        var (sum, right) = (Operation(1, 0, 0, 0, 0, 0, 0), 0f);
+        foreach (var (slot, k) in slots.Select((slot, k) => (slot, k)).Concat(again is { } other ? [(other, 0)] : []))
+        {
+            var weight = Operation(1, 0, 0, k + 1, k + 1, k + 1, k + 1);
+            sum = Operation(17, sum, Operation(18, Operation(30, 0, 0, slot), weight));
+            right += (k + 1) * (k + 1) / 16f;
+        }
+        var wrong = Operation(25, Operation(18, Operation(26, sum, 0, right - .03f, right - .02f), Operation(25, Operation(26, sum, 0, right + .02f, right + .03f), 0)), 0);
+        var green = Operation(25, wrong, 0);
+        var (none, one) = (Operation(1, 0, 0, 0, 0, 0, 0), Operation(1, 0, 0, 1, 1, 1, 1));
+        var colour = Operation(42, wrong, green, none, one);
+        var ball = Create(ProceduralResourceSchema.Default("ProceduralMaterial") with
+        {
+            Blend = "opaque", Emission = 1, DoubleSided = true, OutputRegister = colour, Operations = [.. operations]
+        });
+        var material = ball.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial").Id;
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "ProceduralTexture");
+        GraphNodeSnapshot[] textures = [.. slots.Select((_, k) =>
+        {
+            var value = ProceduralResourceSchema.CreatePixel(1, 0);
+            new[] { (k + 1) / 16f, (k + 1) / 16f, (k + 1) / 16f, 1 }.CopyTo(value.Values, 0);
+            return ProceduralGraph.WithRecipe(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Picture " + (k + 1), -400, 120 * k, definition.PortType, definition.PortCategory),
+                ProceduralResourceSchema.Default("ProceduralTexture") with { Resolution = 16, Operations = [value], OutputRegister = 1 });
+        })];
+        return ball with
+        {
+            Nodes = [.. ball.Nodes, .. textures],
+            Connections = [.. ball.Connections, .. slots.Select((slot, k) => new GraphConnectionSnapshot(textures[k].Id, material, "texture" + slot, "value")),
+                .. again is { } pin ? [new GraphConnectionSnapshot(textures[0].Id, material, "texture" + pin, "value")] : Array.Empty<GraphConnectionSnapshot>()]
+        };
+    }
+
     public static GraphSnapshot Create() => Create(Material());
     public static GraphSnapshot Create(ProceduralRecipe material)
     {

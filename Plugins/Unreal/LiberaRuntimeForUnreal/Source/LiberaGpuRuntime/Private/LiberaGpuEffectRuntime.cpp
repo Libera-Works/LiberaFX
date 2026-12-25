@@ -61,7 +61,7 @@ UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::
 bool ULiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId)
 {
     if (RejectSelectedMutation()) return false;
-    if (!State || !binding.Program || binding.Count == 0 || binding.Count > 32)
+    if (!State || !binding.Program || binding.Count == 0)
     {
         LastError = TEXT("Invalid procedural particle material binding.");
         return false;
@@ -69,7 +69,7 @@ bool ULiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMater
     auto state = State;
     TArray<TStrongObjectPtr<UTexture>> retained;
     retained.Emplace(binding.Program);
-    for (auto i = 0; i < 4; ++i)
+    for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i)
     {
         if (!binding.Textures[i]) return false;
         retained.Emplace(binding.Textures[i]);
@@ -82,7 +82,7 @@ bool ULiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMater
         // references on this queue after initialization, retaining the UObjects.
         auto& material = flowId.IsEmpty() ? static_cast<FLiberaGpuPixelMaterial&>(*state) : state->RendererMaterials.FindOrAdd(flowId);
         material.PixelProgram=retained[0]->TextureReference.TextureReferenceRHI;
-        for (auto i = 0; i < 4; ++i) material.PixelTextures[i]=retained[i+1]->TextureReference.TextureReferenceRHI;
+        for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i) material.PixelTextures[i]=retained[i+1]->TextureReference.TextureReferenceRHI;
         material.PixelCount=binding.Count;material.PixelOutput=binding.Result;material.PixelTime=binding.Time;material.PixelEmission=binding.Emission;
     });
     return true;

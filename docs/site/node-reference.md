@@ -5677,7 +5677,7 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
-  - Texture slot (0–3) `textureSlot` (`int`): `0`
+  - Texture slot (0–31) `textureSlot` (`int`): `0`
 
 <span id="node-imagespriteflipbookuv"></span>
 #### Sprite Flipbook UV
@@ -5755,7 +5755,7 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
-  - Texture slot (0–3) `textureSlot` (`int`): `0`
+  - Texture slot (0–31) `textureSlot` (`int`): `0`
 
 <span id="node-imagetiles"></span>
 #### Tiles

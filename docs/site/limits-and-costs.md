@@ -60,6 +60,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `gpu-interpolated-points` | real constraint | 1,048,576 points of one GPU ribbon after [Interpolate](particle-topology.md#interpolate) (capacity x points of the rule x Pieces per link) |
 | `procedural-texture-size` | real constraint | 8,192 pixels a side for a [Procedural Texture](procedural-resources.md), 512 MiB of graphics memory; a device can have a lower limit |
 | `pixel-program-rows` | real constraint | 65,536 rows (about 32,000 steps) in the program of a Procedural Texture or Material; the number of nodes is not limited |
+| `material-textures` | real constraint | 12 different textures in one [Procedural Material](procedural-resources.md); the same texture in two places counts once |
 | `picture-line-pieces` | real constraint | 4,096 lines from point to point in one [Distance to Lines](procedural-resources.md#lines) node |
 | `procedural-resources` | temporary limit | 64 procedural resources per scope |
 | `composite-field-steps` | temporary limit | 8 chained Composites |

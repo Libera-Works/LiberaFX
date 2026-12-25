@@ -11,6 +11,7 @@
 #include "RenderGraphFwd.h"
 #include "RHIResources.h"
 #include "Templates/Function.h"
+#include "liberafx/renderer/Procedural.h"
 
 class FLiberaGpuStages;
 class FSceneView;
@@ -51,7 +52,7 @@ using FLiberaRenderTargetGpuSource = TFunction<bool(FRDGBuilder&, const FSceneVi
 struct FLiberaRenderTargetMaterial
 {
     FTextureReferenceRHIRef Program;
-    FTextureReferenceRHIRef Textures[4];
+    FTextureReferenceRHIRef Textures[LIBERA_PIXEL_MAX_TEXTURES];
     // CPU particles with material links: the custom attribute texture and the particle values texture.
     FTextureReferenceRHIRef Extra;
     FTextureReferenceRHIRef Values;

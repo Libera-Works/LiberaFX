@@ -435,12 +435,13 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER, 1, custom));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, pointSampler_, depthTest ? kLbSceneDepth : white_));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, pointSampler_, program ? resolve(material.program, white_) : white_));
-            for (auto texture = 0; texture < 4; ++texture)
+            for (auto texture = 0; texture < LIBERA_PIXEL_MAX_TEXTURES; ++texture)
                 bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4 + texture, linearSampler_,
                     resolve(material.textures[static_cast<std::size_t>(texture)], white_)));
-            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 8, pointSampler_, extra.is_valid() ? extra : white_));
-            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 9, pointSampler_, values.is_valid() ? values : white_));
-            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, 10, parameters));
+            constexpr auto kLbAfterTextures = 4 + LIBERA_PIXEL_MAX_TEXTURES;
+            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, kLbAfterTextures, pointSampler_, extra.is_valid() ? extra : white_));
+            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, kLbAfterTextures + 1, pointSampler_, values.is_valid() ? values : white_));
+            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, kLbAfterTextures + 2, parameters));
             const auto set = rd.uniform_set_create(bindings, shader_, 0);
             const auto blend = sprites->blend >= 0 ? sprites->blend : definition.blend;
             const auto drawPipeline = pipeline(rd, blend, framebufferFormat);

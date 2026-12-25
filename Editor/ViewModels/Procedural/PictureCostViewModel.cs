@@ -26,11 +26,18 @@ public sealed record CardCost(long Runs, double Weight, IReadOnlyList<string> As
 /// <param name="ComputedAgain">The part of the weight, 0 to 1, that goes to values computed again: more are needed at one time than the shader holds.</param>
 /// <param name="Texture">The node that saves the most of it as a texture.</param>
 public sealed record PictureCost(long Steps, long Noises, double Weight, PictureCostBorders Borders, bool CanBecomeTexture,
-    IReadOnlyDictionary<Guid, CardCost> Cards, string? NormalMap = null, double ComputedAgain = 0, PictureTextureHint? Texture = null)
+    IReadOnlyDictionary<Guid, CardCost> Cards, string? NormalMap = null, double ComputedAgain = 0, PictureTextureHint? Texture = null, PictureTextures? Textures = null)
 {
     /// <summary>From here on the author is told. Below it is the normal work of the compiler.</summary>
     public const double ClearPart = .25;
     public bool ComputesMuchAgain => ComputedAgain >= ClearPart;
+}
+
+/// <summary>The different textures that a material reads (#356). More than the maximum can be edited and saved, but not exported.</summary>
+/// <param name="TooMany">What is above the maximum: the place in the count, and the nodes that read that texture.</param>
+public sealed record PictureTextures(int Count, int Maximum, IReadOnlyList<(int Place, string Nodes)> TooMany)
+{
+    public PictureCostLevel Level => Count > Maximum ? PictureCostLevel.VeryHeavy : Count >= Maximum - 2 ? PictureCostLevel.Heavy : PictureCostLevel.Normal;
 }
 
 /// <summary>A node that should become a texture, and the part of the picture's weight, 0 to 1, that this saves.</summary>
@@ -64,6 +71,8 @@ public sealed class PictureCostViewModel : ViewModelBase, IDisposable
 
     public PictureCost? Cost => _source.Cost;
     public PictureRefusal? Refusal => _source.Refusal;
+    /// <summary>What the mark of the whole picture shows: its cost, or how near its textures are to the maximum.</summary>
+    public PictureCostLevel MarkLevel => Cost?.Textures is { } textures && textures.Level > Level ? textures.Level : Level;
     public PictureCostLevel Level => Cost is { } cost ? cost.Borders.Of(cost.Weight) : PictureCostLevel.Normal;
     /// <summary>A picture that is heavy, computes much again or does not fit, and that could be a texture.</summary>
     public bool OffersTexture => Refusal is { CanBecomeTexture: true } ||

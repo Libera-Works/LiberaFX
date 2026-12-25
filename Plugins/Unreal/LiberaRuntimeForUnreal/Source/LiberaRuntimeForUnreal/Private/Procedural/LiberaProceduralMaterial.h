@@ -6,6 +6,8 @@ class UTexture2D;
 namespace LiberaProceduralMaterial
 {
     UTexture2D* WhiteTexture();
+    // The parameter of a master that holds the texture in this slot (below LIBERA_PIXEL_MAX_TEXTURES).
+    FName TextureParameter(int32 slot);
 // The master of a surface without particles (metaballs), or of a ribbon: its vertices carry UV1 = (value row, place along the
 // segment) and UV2, UV3 = the exact colour, its parameter RibbonValueTexels the texels of a row of ParticleValues (0: the
 // material reads none), RibbonRepeat 1 for the Tile U mappings (docs/design/ribbon-materials.md, LiberaRibbonMaterial.ush).

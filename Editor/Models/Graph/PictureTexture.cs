@@ -49,7 +49,7 @@ public static class PictureTexture
         for (var register = 1; register <= operations.Length; register++)
             if (Both(register)) moved[(int)moves[register] - 1] = moved[(int)moves[register] - 1] with { Id = Guid.NewGuid() };
         var (kept, keeps) = Take(operations, register => stays[register] || bends[register]);
-        var free = Enumerable.Range(0, 4).Except(kept.Where(op => ProceduralResourceSchema.SamplesTexture(op.Kind)).Select(op => (int)op.Values[0])).ToArray();
+        var free = Enumerable.Range(0, ProceduralResourceSchema.TextureSlots).Except(kept.Where(op => ProceduralResourceSchema.SamplesTexture(op.Kind)).Select(op => (int)op.Values[0])).ToArray();
         if (free.Length == 0) return null;
 
         uint Moves(uint source) => PixelSource.Map(source, row => moves[row]);

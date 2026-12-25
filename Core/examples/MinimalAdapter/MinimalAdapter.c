@@ -138,8 +138,9 @@ static void logProcedural(LiberaRenderDescriptionHandle description)
         printf("  procedural %u %s node=%s resolution=%u inputs=%u constant=%u identity=%llu bytes=%llu", i,
             resource.kind < 3 ? names[resource.kind] : "unknown", id, resource.resolution, resource.inputCount,
             resource.constant, (unsigned long long)identity, (unsigned long long)resource.retainedBytes);
-        for (slot = 0; slot < 4; ++slot) {
-            if (!(resource.textureMask & (1u << slot))) continue;
+        for (slot = 0; slot < resource.textureCount; ++slot) {
+            static const uint8_t none[16] = {0};
+            if (memcmp(resource.textureProducers[slot], none, 16) == 0) continue;
             shortId(resource.textureProducers[slot], producer);
             printf(" texture%u=%s", slot, producer);
         }

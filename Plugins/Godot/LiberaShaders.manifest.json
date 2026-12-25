@@ -2908,7 +2908,7 @@
     },
     {
       "module": "procedural",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Procedural/LiberaProceduralShaderSource.h",
       "sources": [
@@ -2926,24 +2926,64 @@
           "slot": 1
         },
         {
-          "name": "Texture0",
-          "engineName": "_Texture0",
+          "name": "Texture_0",
+          "engineName": "_Texture_0",
           "slot": 2
         },
         {
-          "name": "Texture1",
-          "engineName": "_Texture1",
+          "name": "Texture_1",
+          "engineName": "_Texture_1",
           "slot": 3
         },
         {
-          "name": "Texture2",
-          "engineName": "_Texture2",
+          "name": "Texture_2",
+          "engineName": "_Texture_2",
           "slot": 4
         },
         {
-          "name": "Texture3",
-          "engineName": "_Texture3",
+          "name": "Texture_3",
+          "engineName": "_Texture_3",
           "slot": 5
+        },
+        {
+          "name": "Texture_4",
+          "engineName": "_Texture_4",
+          "slot": 6
+        },
+        {
+          "name": "Texture_5",
+          "engineName": "_Texture_5",
+          "slot": 7
+        },
+        {
+          "name": "Texture_6",
+          "engineName": "_Texture_6",
+          "slot": 8
+        },
+        {
+          "name": "Texture_7",
+          "engineName": "_Texture_7",
+          "slot": 9
+        },
+        {
+          "name": "Texture_8",
+          "engineName": "_Texture_8",
+          "slot": 10
+        },
+        {
+          "name": "Texture_9",
+          "engineName": "_Texture_9",
+          "slot": 11
+        },
+        {
+          "name": "Texture_10",
+          "engineName": "_Texture_10",
+          "slot": 12
+        },
+        {
+          "name": "Texture_11",
+          "engineName": "_Texture_11",
+          "slot": 13
         },
         {
           "name": "StepCount",
@@ -2974,7 +3014,7 @@
     },
     {
       "module": "procedural",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "material",
       "path": "src/Procedural/LiberaProceduralMaterialShader.h",
       "sources": [
@@ -2984,7 +3024,7 @@
     },
     {
       "module": "render-target-sprite",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "raster",
       "path": "src/Gpu/Shaders/LiberaRenderTargetSprite.h",
       "sources": [
@@ -3012,39 +3052,79 @@
           "slot": 3
         },
         {
-          "name": "Texture0",
-          "engineName": "_Texture0",
+          "name": "Texture_0",
+          "engineName": "_Texture_0",
           "slot": 4
         },
         {
-          "name": "Texture1",
-          "engineName": "_Texture1",
+          "name": "Texture_1",
+          "engineName": "_Texture_1",
           "slot": 5
         },
         {
-          "name": "Texture2",
-          "engineName": "_Texture2",
+          "name": "Texture_2",
+          "engineName": "_Texture_2",
           "slot": 6
         },
         {
-          "name": "Texture3",
-          "engineName": "_Texture3",
+          "name": "Texture_3",
+          "engineName": "_Texture_3",
           "slot": 7
+        },
+        {
+          "name": "Texture_4",
+          "engineName": "_Texture_4",
+          "slot": 8
+        },
+        {
+          "name": "Texture_5",
+          "engineName": "_Texture_5",
+          "slot": 9
+        },
+        {
+          "name": "Texture_6",
+          "engineName": "_Texture_6",
+          "slot": 10
+        },
+        {
+          "name": "Texture_7",
+          "engineName": "_Texture_7",
+          "slot": 11
+        },
+        {
+          "name": "Texture_8",
+          "engineName": "_Texture_8",
+          "slot": 12
+        },
+        {
+          "name": "Texture_9",
+          "engineName": "_Texture_9",
+          "slot": 13
+        },
+        {
+          "name": "Texture_10",
+          "engineName": "_Texture_10",
+          "slot": 14
+        },
+        {
+          "name": "Texture_11",
+          "engineName": "_Texture_11",
+          "slot": 15
         },
         {
           "name": "Extra",
           "engineName": "_Extra",
-          "slot": 8
+          "slot": 16
         },
         {
           "name": "Values",
           "engineName": "_Values",
-          "slot": 9
+          "slot": 17
         },
         {
           "name": "Parameters",
           "engineName": "Parameters",
-          "slot": 10
+          "slot": 18
         },
         {
           "name": "ViewProjection",

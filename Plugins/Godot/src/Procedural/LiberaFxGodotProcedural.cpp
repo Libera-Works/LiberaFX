@@ -29,7 +29,7 @@ struct ResourceDefinition
     std::uint64_t bytes = 0;
     procedural_adapter::Definition native;
     procedural_adapter::Identity identity; // constant resources only, textures included
-    std::array<std::string, 4> textures;
+    std::vector<std::string> textures; // the texture in each slot of the material, or an empty id
     Ref<Texture2D> file; // #357: the asset that shows a constant texture, or null
     std::shared_ptr<const vertex_animation::Animation> animation; // #351
 };
@@ -67,10 +67,8 @@ static auto prepare(const SpawnablePackage& package, const std::vector<std::uint
         item.identity = resource.identity;
         item.bytes = draw::countedBytes(resource);
         item.file = findFile(resource, bindings);
-        for (auto slot = 0u; slot < 4; ++slot)
-        {
-            if (resource.textures[slot]) item.textures[slot] = sprites::idText(*resource.textures[slot]);
-        }
+        for (const auto& texture : resource.textures)
+            item.textures.push_back(texture == draw::Id{} ? std::string{} : sprites::idText(texture));
         if (resource.kind == draw::ProceduralKind::VertexAnimation)
         {
             for (const auto& entry : package.vertexAnimations)
@@ -90,7 +88,7 @@ struct Resource
     bool sharedProgram = false;
     double localTime = 0;
     procedural_adapter::Identity key;
-    std::array<std::shared_ptr<Resource>, 4> retainedDependencies;
+    std::array<std::shared_ptr<Resource>, LIBERA_PIXEL_MAX_TEXTURES> retainedDependencies;
     std::unique_ptr<procedural_adapter::Resource> native;
     std::unique_ptr<ProceduralMesh> mesh;
     std::unique_ptr<ProceduralPackageRenderer::ModelAnimation> animation; // #351: then there is no native
@@ -101,7 +99,7 @@ struct Resource
     Ref<Texture2D> file; // #357: the asset that shows the texture instead; then there is no gpu
     auto texture() const -> Ref<Texture2D> { return file.is_valid() ? file : gpu ? Ref<Texture2D>(gpu->texture()) : Ref<Texture2D>{}; }
     std::uint64_t revision = 0;
-    std::array<std::uint64_t, 4> dependencies{};
+    std::array<std::uint64_t, LIBERA_PIXEL_MAX_TEXTURES> dependencies{};
 };
 // #351: the resting mesh and the texture that moves it, in the player's axes and units.
 static auto makeAnimation(const vertex_animation::Animation& source, const CoordinateBasis& basis, Resource& resource) -> Result
@@ -169,8 +167,8 @@ static void makeProgram(Resource& resource)
 static auto ensureTexture(Resource& resource) -> bool
 {
     if (resource.gpu || resource.file.is_valid()) return true;
-    auto textures = std::array<Ref<Texture2D>, 4>{};
-    for (auto i = 0u; i < 4; ++i)
+    auto textures = ProceduralGpu::Textures{};
+    for (auto i = std::size_t{}; i < textures.size(); ++i)
     {
         auto* dependency = resource.retainedDependencies[i].get();
         if (!dependency) continue;
@@ -279,7 +277,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
                 key.insert(key.end(), id, id + sizeof(unique));
             };
             addFile(0xFF, data.file);
-            for (auto slot = 0u; slot < 4; ++slot)
+            for (auto slot = std::size_t{}; slot < data.textures.size(); ++slot)
                 if (!data.textures[slot].empty()) addFile(static_cast<std::uint8_t>(slot), definition.resources.at(data.textures[slot]).file);
             if (auto shared = cache.find(key))
             {
@@ -314,7 +312,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             }
             else
             {
-                for (auto i = 0u; i < 4; ++i)
+                for (auto i = std::size_t{}; i < data.textures.size(); ++i)
                 {
                     if (data.textures[i].empty()) continue;
                     resource.retainedDependencies[i] = scope->resources.at(data.textures[i]);
@@ -457,7 +455,7 @@ auto ProceduralPackageRenderer::update(SpawnableHost& host, double time) -> Resu
                 {
                     return static_cast<Result>(result);
                 }
-                for (auto slot = 0u; slot < 4; ++slot)
+                for (auto slot = std::size_t{}; slot < definition.textures.size(); ++slot)
                 {
                     if (!definition.textures[slot].empty())
                     {
@@ -528,11 +526,11 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
         material->set_shader_parameter("libera_metres_per_unit",
             impl_->basis.unitsPerMetre > 0.0 ? 1.0 / impl_->basis.unitsPerMetre : 1.0);
-        for (auto slot = 0u; slot < 4; ++slot)
+        for (auto slot = 0u; slot < resource.retainedDependencies.size(); ++slot)
         {
             const auto texture = resource.retainedDependencies[slot] ?
                 resource.retainedDependencies[slot]->texture() : godot::Ref<godot::Texture2D>(impl_->white);
-            material->set_shader_parameter(godot::String("_Texture") + godot::String::num_uint64(slot), texture);
+            material->set_shader_parameter(godot::String("_Texture_") + godot::String::num_uint64(slot), texture);
         }
         return true;
     }

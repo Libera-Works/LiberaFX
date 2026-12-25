@@ -60,6 +60,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `gpu-interpolated-points` | 本当の制約 | [補間](particle-topology.md#interpolate) のあとの GPU リボン 1 本につき 1,048,576 点（容量 × つなぎ方の点の数 × 1 つなぎの分割数） |
 | `procedural-texture-size` | 本当の制約 | [Procedural Texture](procedural-resources.md) は一辺 8,192 ピクセルまで（グラフィックスメモリ 512 MiB）。デバイスの上限がこれより小さいこともあります |
 | `pixel-program-rows` | 本当の制約 | Procedural Texture・Material のプログラムは 65,536 行（約 32,000 ステップ）まで。ノードの数に制限はありません |
+| `material-textures` | 本当の制約 | 12 つの [Procedural Material](procedural-resources.md) が読めるテクスチャは 12 種類まで。同じテクスチャを 2 か所で読んでも 1 つと数えます |
 | `picture-line-pieces` | 本当の制約 | [線までの距離](procedural-resources.md#lines) ノード 1 つにつき、点から点までの線が 4,096 本まで |
 | `procedural-resources` | 一時的な制限 | スコープあたり 64 Procedural のリソース |
 | `composite-field-steps` | 一時的な制限 | Composite の連結は 8 段まで |

@@ -115,6 +115,7 @@ HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に�
 | 不可分な操作（compute、`uint` の `rwBuffer`） | `LIBERA_ATOMIC_ADD(Name, i, v)`（足す前の値を返す）、`LIBERA_ATOMIC_COMPARE_EXCHANGE(Name, i, compare, v)`（元の値を返し、それが compare のときだけ v を書く）、`LIBERA_ATOMIC_OR`、`LIBERA_ATOMIC_MIN` / `LIBERA_ATOMIC_MAX(Name, i, v)`（`uint` の最小・最大。元の値を返す） | HLSL は `InterlockedAdd` / `InterlockedCompareExchange` / `InterlockedMin` / `InterlockedMax` を式にする補助関数、GLSL は `atomicAdd` / `atomicCompSwap` / `atomicMin` / `atomicMax` |
 | 捨てる | `LIBERA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため）。同じ理由で、画面の微分 `ddx`・`ddy`・`fwidth` は頂点の段では 0 になる |
 | 置き場所 | `LIBERA_DECLARATIONS`（ここにリソース宣言）、`LIBERA_INSERT(name)`（断片の差し込み）、`LIBERA_KERNELS`（以降は compute だけ） | — |
+| 同じリソースの繰り返し | リソース宣言の `"repeat": "<Limits.json の id>"` と名前の `#`、本文の `LIBERA_EACH(Name_#){…}`（#356） | 番号付きのリソースと、番号ごとの同じ文になる。数は `Limits.json` の `count` だけにある |
 
 GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`、`isfinite`）は、バックエンドの前置きが HLSL と同じ意味で定義する。`fmod` は float の 1〜4 成分、`asuint` / `asint` / `asfloat` は float / int / uint の 1〜4 成分のどれからでも使える。
 

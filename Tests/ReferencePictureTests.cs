@@ -92,7 +92,7 @@ internal static partial class ReferencePictureTests
             [new(texture.Id, reroute.Id, "in", "value"), new(reroute.Id, material.Id, "texture1", "out"), new(material.Id, draw.Id, "cpu:material", "value"), new(engine.Id, draw.Id, "cpu:model", "value")]);
         var found = ReferencedResources.Of(graph, graph);
         Require(found[texture.Id] is [{ Kind: ReferencedKind.Procedural } own] && ReferenceEquals(own.Source, texture), "The card that makes a result shows it.");
-        Require(found[material.Id] is [{ Textures: [null, { } wired, null, null] }] && wired.Id == texture.Id, "A material is drawn with the texture that comes through a reroute.");
+        Require(found[material.Id] is [{ Textures: { } slots }] && slots.Count(slot => slot is not null) == 1 && slots[1]?.Id == texture.Id, "A material is drawn with the texture that comes through a reroute.");
         Require(found[draw.Id] is [{ Kind: ReferencedKind.Procedural, Source: { } used }, { Kind: ReferencedKind.Engine }] && used.Id == material.Id,
             "A card shows every result that is wired to it, and the engine's assets by name.");
         Require(!found.ContainsKey(reroute.Id), "A reroute shows nothing.");

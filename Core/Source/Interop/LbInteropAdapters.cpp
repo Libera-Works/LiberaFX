@@ -346,10 +346,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(LiberaRend
     full.doubleSided = definition.doubleSided ? 1u : 0u;
     full.emission = definition.emission;
     full.cutoff = definition.cutoff;
-    full.textureMask = definition.textureMask;
+    full.textureCount = static_cast<uint32_t>(resource->textures.size());
     full.inputCount = static_cast<uint32_t>(definition.inputs.size());
-    for (auto slot = 0u; slot < 4; ++slot)
-        if (resource->textures[slot]) std::memcpy(full.textureProducers[slot], resource->textures[slot]->data(), 16);
+    static_assert(sizeof(liberafx::draw::Id) == sizeof(*full.textureProducers));
+    full.textureProducers = reinterpret_cast<const uint8_t(*)[16]>(resource->textures.data());
     full.constant = resource->identity.empty() ? 0u : 1u;
     full.retainedBytes = resource->retainedBytes;
     *out = full;

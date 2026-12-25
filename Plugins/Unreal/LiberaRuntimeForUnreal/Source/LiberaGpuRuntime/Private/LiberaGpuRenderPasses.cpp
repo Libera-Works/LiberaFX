@@ -241,8 +241,8 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
     // Do not trust PixelCount alone: callers that never bind a material leave it unset.
     if (parameters->PS.PixelCount == 0 || !parameters->PS.PixelProgram)
     {
-        parameters->PS.PixelProgram = parameters->PS.PixelTexture0 = parameters->PS.PixelTexture1 =
-            parameters->PS.PixelTexture2 = parameters->PS.PixelTexture3 = GWhiteTexture->TextureRHI;
+        parameters->PS.PixelProgram = GWhiteTexture->TextureRHI;
+        for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot) parameters->PS.PixelTexture[slot] = GWhiteTexture->TextureRHI;
         parameters->PS.PixelCount = 0; parameters->PS.PixelOutput = 0; parameters->PS.PixelTime = 0; parameters->PS.PixelEmission = 1;
     }
     if (!parameters->PS.PixelCustomData)

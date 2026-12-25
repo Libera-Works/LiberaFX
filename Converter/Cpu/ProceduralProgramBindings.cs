@@ -39,6 +39,8 @@ internal static class ProceduralProgramBindings
             var r = ProceduralResourceSchema.ReadEffective(node);
             return ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel" ? r : ProceduralPixelCompilation.Compile(r);
         }
+        IReadOnlyList<ProceduralPixelCompilation.ReadTexture> Textures(GraphNodeSnapshot material, ProceduralRecipe recipe) =>
+            ProceduralPixelCompilation.Textures(recipe, slot => Source(material, "texture" + slot, "ProceduralTexture", nodes, incoming, scopes));
         var used = new HashSet<Guid>();
         foreach (var draw in nodes.Values.Where(n =>
             RibbonRendererCompiler.IsNode(n.Kind) ||
@@ -69,11 +71,8 @@ internal static class ProceduralProgramBindings
             foreach (var materialId in materials)
             {
                 used.Add(materialId);
-                foreach (var slot in ProceduralPixelCompilation.TextureSlots(nodes[materialId], Recipe(nodes[materialId]), incoming))
-                {
-                    var texture = Source(nodes[materialId], "texture" + slot, "ProceduralTexture", nodes, incoming, scopes);
-                    if (texture is { } textureId) used.Add(textureId);
-                }
+                foreach (var texture in Textures(nodes[materialId], Recipe(nodes[materialId])))
+                    if (texture.Producer is { } textureId) used.Add(textureId);
             }
         }
         foreach (var node in nodes.Values.Where(n => used.Contains(n.Id)))
@@ -88,18 +87,19 @@ internal static class ProceduralProgramBindings
             var kind = ProceduralResourceSchema.Name(node.Kind)!;
             var recipe = Recipe(node);
             var effective = ProceduralResourceSchema.EffectiveBlocks(node);
+            var read = kind == "ProceduralMaterial" ? Textures(node, recipe) : [];
+            if (read.FirstOrDefault(texture => texture.Producer is null) is { } unwired)
+                throw new InvalidDataException($"Procedural Material '{node.Name}' ({node.Id}) samples texture {unwired.Slot}, but no Procedural Texture is wired to its pin texture{unwired.Slot}.");
+            if (read.Count > ProceduralResourceSchema.MaximumTextures)
+            {
+                var extra = read[ProceduralResourceSchema.MaximumTextures];
+                throw new InvalidDataException($"Procedural Material '{node.Name}' reads {read.Count} different textures, and a material can read {ProceduralResourceSchema.MaximumTextures}. " +
+                    $"The first one too many is '{nodes[extra.Producer!.Value].Name}' on its pin texture{extra.Slot}." + LimitRegistry.Cite("material-textures"));
+            }
+            recipe = ProceduralPixelCompilation.WithEngineSlots(recipe, read);
             var program = kind == "ProceduralModel" ? null : PixelProgramCompiler.Compile(kind, recipe, node, incoming);
             var inputs = ResourceInputs(node, program, recipe, effective, nodes, incoming);
-            var slots = ProceduralPixelCompilation.TextureSlots(node, recipe, incoming);
-            var textures = kind == "ProceduralMaterial" ? slots.Order().Select(slot => new
-            {
-                slot, producerNodeId = Source(node, "texture" + slot, "ProceduralTexture", nodes, incoming, scopes)
-            }).Where(t => t.producerNodeId is not null).ToArray() : [];
-            if (kind == "ProceduralMaterial" && recipe.Operations.FirstOrDefault(op => ProceduralResourceSchema.SamplesTexture(op.Kind) &&
-                !textures.Any(t => t.slot == (int)op.Values[0])) is { } unwired)
-            {
-                throw new InvalidDataException($"Procedural Material '{node.Name}' ({node.Id}) samples texture {(int)unwired.Values[0]}, but no Procedural Texture is wired to its pin texture{(int)unwired.Values[0]}.");
-            }
+            var textures = read.Select((texture, slot) => new { slot, producerNodeId = texture.Producer }).ToArray();
             var definition = Convert.ToBase64String(program?.Encode(kind, recipe) ?? ProceduralDefinitionWriter.EncodeModel(recipe, node, incoming));
             var pointSets = kind == "ProceduralModel" ? PointSets(recipe) : [];
             // #357: an import names the asset of a texture or material after its node.

@@ -26,10 +26,7 @@ class FLiberaProceduralCS final : public FGlobalShader
         SHADER_PARAMETER(uint32, LiberaProceduralFirstLine)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaProceduralRows)
         SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture2D<float4>, LiberaProceduralOutput)
-        SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaProceduralTexture0)
-        SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaProceduralTexture1)
-        SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaProceduralTexture2)
-        SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaProceduralTexture3)
+        SHADER_PARAMETER_RDG_TEXTURE_ARRAY(Texture2D, LiberaProceduralTexture, [LIBERA_PIXEL_MAX_TEXTURES])
         SHADER_PARAMETER_SAMPLER(SamplerState, sampler_linear_repeat)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
@@ -43,7 +40,7 @@ struct FLiberaProceduralGpu::FState
 {
     TRefCountPtr<FRDGPooledBuffer> Rows;
     FTextureRHIRef Output;
-    FTextureRHIRef Textures[4];
+    FTextureRHIRef Textures[LIBERA_PIXEL_MAX_TEXTURES];
     uint32 Resolution = 0, Steps = 0, BandLines = 0;
     int32 Result = 0;
     int32 RowFloats = 0;
@@ -113,7 +110,7 @@ bool FLiberaProceduralGpu::Initialize(const LiberaProceduralPixelProgram& progra
     {
         upload.Values.SetNumZeroed(FMath::Max(rows.Num(), 4));
     }
-    auto inputs = TArray<FTextureResource*>{}; inputs.Reserve(4);
+    auto inputs = TArray<FTextureResource*>{}; inputs.Reserve(textures.Num());
     for (auto* texture : textures)
     {
         inputs.Add(texture ? texture->GetResource() : nullptr);
@@ -122,9 +119,9 @@ bool FLiberaProceduralGpu::Initialize(const LiberaProceduralPixelProgram& progra
     ENQUEUE_RENDER_COMMAND(LiberaProceduralInitialize)([state, outputResource, inputs = MoveTemp(inputs)](FRHICommandListImmediate&)
     {
         state->Output = outputResource->GetRenderTargetTexture();
-        for (auto i = 0; i < 4; ++i)
+        for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i)
         {
-            state->Textures[i] = inputs[i] ? inputs[i]->TextureRHI : GWhiteTexture->TextureRHI;
+            state->Textures[i] = inputs.IsValidIndex(i) && inputs[i] ? inputs[i]->TextureRHI : GWhiteTexture->TextureRHI;
         }
     });
     return true;
@@ -165,10 +162,12 @@ bool FLiberaProceduralGpu::Update(TConstArrayView<float> rows, double time)
             parameters->LiberaProceduralResolution = state->Resolution; parameters->LiberaProceduralLocalTime = static_cast<float>(time);
             parameters->LiberaProceduralFirstLine = line;
             parameters->LiberaProceduralRows = graph.CreateSRV(buffer); parameters->LiberaProceduralOutput = graph.CreateUAV(output);
-            parameters->LiberaProceduralTexture0 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[0], TEXT("LiberaProcedural.Texture0")));
-            parameters->LiberaProceduralTexture1 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[1], TEXT("LiberaProcedural.Texture1")));
-            parameters->LiberaProceduralTexture2 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[2], TEXT("LiberaProcedural.Texture2")));
-            parameters->LiberaProceduralTexture3 = graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[3], TEXT("LiberaProcedural.Texture3")));
+            for (auto texture = 0; texture < LIBERA_PIXEL_MAX_TEXTURES; ++texture)
+            {
+                const auto same = texture > 0 && state->Textures[texture] == state->Textures[texture - 1]; // the unused slots share one white texture
+                parameters->LiberaProceduralTexture[texture] = same ? parameters->LiberaProceduralTexture[texture - 1] :
+                    graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[texture], TEXT("LiberaProcedural.Texture")));
+            }
             parameters->sampler_linear_repeat = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
             TShaderMapRef<FLiberaProceduralCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
             FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaProcedural.Generate"), shader, parameters,

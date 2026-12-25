@@ -549,10 +549,11 @@ private:
         for (auto step = std::size_t{}; step < definition_.pixel.stepCount; ++step)
         {
             const auto* first = rows + step * 8;
-            if (first[0] != static_cast<float>(procedural::PixelOperation::TextureSample)) continue;
+            if (first[0] != static_cast<float>(procedural::PixelOperation::TextureSample) &&
+                first[0] != static_cast<float>(procedural::PixelOperation::SpriteFlipbook)) continue;
             const auto row = definition_.pixel.stepCount * procedural::kPixelStepRows + static_cast<std::size_t>(-1 - first[3]);
-            const auto slot = static_cast<std::uint32_t>(std::min(std::max(rows[row * 4], 0.0f), static_cast<float>(LIBERA_PIXEL_MAX_TEXTURES - 1)));
-            if ((definition_.textureMask & (1u << slot)) == 0) return false;
+            const auto slot = rows[row * 4];
+            if (!(slot >= 0 && slot < static_cast<float>(LIBERA_PIXEL_MAX_TEXTURES)) || (definition_.textureMask & (1u << static_cast<std::uint32_t>(slot))) == 0) return false;
         }
         return true;
     }

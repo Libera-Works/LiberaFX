@@ -239,6 +239,13 @@ public static class ProceduralResourceSchema
     public static bool IsTextureOnly(uint kind) => kind == LinesKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
+    /// <summary>The slots a material can name while it is edited. The export gives the textures it reads the first slots, and refuses more than <see cref="MaximumTextures"/>.</summary>
+    public const int TextureSlots = 32;
+    /// <summary>The slot of a material's texture pin, or null for another pin.</summary>
+    public static int? TextureSlot(string? port) => port is not null && port.StartsWith("texture", StringComparison.Ordinal) &&
+        int.TryParse(port.AsSpan(7), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var slot) ? slot : null;
+    /// <summary>How many different textures a material can read in every engine (#356).</summary>
+    public static int MaximumTextures => LimitRegistry.Count("material-textures");
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind or FresnelKind or SurfaceNormalKind;
     public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind or DivideKind or StepKind or DotKind or CrossKind;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind or ClampKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
@@ -529,7 +536,7 @@ public static class ProceduralResourceSchema
                     op.Values[5] is <= 0 or > 1 || op.Values[6] is < 0 or > 1 || op.Values[8] < 0 || op.Values[9] < 0) ||
                 op.Kind == MaskKind && op.Values.Take(4).Any(lane => lane is not (0 or 1 or 2 or 3)) ||
                 op.Kind == 28 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
-                SamplesTexture(op.Kind) && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
+                SamplesTexture(op.Kind) && (op.Values[0] is < 0 or >= TextureSlots || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == 44 && op.Values[0] is not (0 or 1) ||
                 op.Kind == 45 && (op.Values[0] is < 0 or > 3 || op.Values[0] != MathF.Floor(op.Values[0])) ||
                 op.Kind == OutputChannelsKind && (op.InputA != 0 || op.InputB != 0 ||
@@ -655,12 +662,15 @@ public static class ProceduralResourceSchema
             var usedSlots = recipe.Operations
                 .Where(op => SamplesTexture(op.Kind) && op.Values is { Length: > 0 })
                 .Select(op => (int)Math.Round(op.Values[0]))
-                .Where(slot => slot is >= 0 and <= 3)
+                .Where(slot => slot is >= 0 and < TextureSlots)
                 .ToHashSet();
             ports.RemoveAll(port =>
                 port.Id.StartsWith("texture", StringComparison.Ordinal) &&
                 int.TryParse(port.Id.AsSpan(7), out var slot) &&
                 !usedSlots.Contains(slot));
+            // The definition names the first slots; the others look the same.
+            ports.InsertRange(ports.Count(port => TextureSlot(port.Id) is not null), usedSlots.Order().Where(slot => ports.All(port => TextureSlot(port.Id) != slot))
+                .Select(slot => new GraphInputPortDefinition("texture" + slot, "Texture " + slot, "ProceduralTexture", GraphPortCategory.Parameter) { DisplayNameKey = "Procedural.Port.Texture" + slot }));
         }
         var values = definition.Parameters.ToList();
         void Add(Guid id, float[] data, string label, Func<int, string?> nameOf, int maxBlocks, Func<int, bool>? isPin = null)

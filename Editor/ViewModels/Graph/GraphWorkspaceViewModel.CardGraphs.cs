@@ -161,7 +161,7 @@ public sealed partial class GraphWorkspaceViewModel
         from node in Nodes
         where ProceduralResourceSchema.Name(node.Definition.Kind) == "ProceduralMaterial" && Connections.Any(edge => edge.Source == node)
         from port in node.Definition.InputPorts ?? []
-        where port.Id is "texture0" or "texture1" or "texture2" or "texture3" && !Connections.Any(edge => edge.Target == node && edge.TargetPortId == port.Id)
+        where ProceduralResourceSchema.TextureSlot(port.Id) is not null && !Connections.Any(edge => edge.Target == node && edge.TargetPortId == port.Id)
         select (node.Id, LocalizationService.Shared.Get("Messages.MaterialTextureUnwired", node.Name, port.Id[7..]));
 
     internal sealed record CardPictures(GraphNodeSnapshot Owner, IReadOnlyList<GraphNodeSnapshot?> Textures, IReadOnlyList<GraphConnectionSnapshot> Around);
@@ -170,8 +170,8 @@ public sealed partial class GraphWorkspaceViewModel
     internal CardPictures? CardPictureSource()
     {
         if (CanvasCardOwner is not { } owner) return null;
-        var around = GraphAt(_rootSnapshot, _graphPath.Take(_graphPath.Count - 1).ToArray())!;
-        return new(owner, Enumerable.Range(0, 4).Select(slot => around.Connections.FirstOrDefault(edge =>
+        var around = LiberaFx.Services.CardPictures.ReferencedResources.WithoutReroutes(GraphAt(_rootSnapshot, _graphPath.Take(_graphPath.Count - 1).ToArray())!);
+        return new(owner, Enumerable.Range(0, ProceduralResourceSchema.TextureSlots).Select(slot => around.Connections.FirstOrDefault(edge =>
                 edge.TargetNodeId == owner.Id && edge.TargetPortId == "texture" + slot) is { } edge &&
             around.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId) is { } source &&
             ProceduralResourceSchema.Name(source.Kind) == "ProceduralTexture" ? source : null).ToArray(), around.Connections);

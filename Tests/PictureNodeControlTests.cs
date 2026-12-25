@@ -445,6 +445,14 @@ internal static class PictureNodeControlTests
             Require(Help().Contains(T("Cost.AgainHelpParts")), "without such a node it is told too");
             source.Cost = Cost(5) with { ComputedAgain = .6 };
             Require(offer.IsVisible && Help().Contains(T("Cost.AgainHelpWhole")), "the whole picture can be a texture");
+            source.Cost = Cost(5) with { Textures = new(5, 12, []) };
+            Require((string)total.Content! == "9 steps, 2 noises · Textures 5 / 12" && Equals(total.Background, normal) && Help().Contains("12"), "the textures are counted: " + total.Content);
+            source.Cost = Cost(5) with { Textures = new(10, 12, []) };
+            var near = total.Background;
+            Require(!Equals(near, normal), "near the limit is yellow");
+            source.Cost = Cost(5) with { Textures = new(13, 12, [(13, "Last Picture")]) };
+            Require((string)total.Content! == "9 steps, 2 noises · Textures 13 / 12" && !Equals(total.Background, near) && Help().Contains("13: Last Picture") && total.IsEnabled,
+                "above the limit is red, with the node, and nothing is blocked: " + Help());
             source.Refusal = new("Make 'Clouds' a texture.", true, Card, true);
             Require(total.IsVisible && (string)total.Content! == "Does not fit" && Help().StartsWith("Make 'Clouds' a texture.", StringComparison.Ordinal) &&
                 !Equals(total.Background, normal) && offer.IsVisible && mark.Text is null, "a refused picture is told, with the words of the compiler: " + Help());

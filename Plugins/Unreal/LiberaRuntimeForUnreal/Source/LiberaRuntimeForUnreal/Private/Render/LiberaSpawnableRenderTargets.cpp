@@ -22,7 +22,7 @@ FTextureReferenceRHIRef Reference(UTexture* texture)
 void BindMaterial(const FLiberaProceduralMaterialBinding& binding, FLiberaRenderTargetMaterial& material)
 {
     material.Program = Reference(binding.Program);
-    for (auto index = 0; index < 4; ++index) material.Textures[index] = Reference(binding.Textures[index]);
+    for (auto index = 0; index < LIBERA_PIXEL_MAX_TEXTURES; ++index) material.Textures[index] = Reference(binding.Textures[index]);
     material.Count = binding.Program ? binding.Count : 0;
     material.Result = binding.Result;
     material.Time = binding.Time;

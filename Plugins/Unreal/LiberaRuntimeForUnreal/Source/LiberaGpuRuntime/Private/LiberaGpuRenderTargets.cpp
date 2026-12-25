@@ -25,10 +25,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaRenderTargetSpriteParameters, )
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaRenderTargetSpriteCustom)
     SHADER_PARAMETER_RDG_TEXTURE(Texture2D<float4>, LiberaRenderTargetSpriteSceneDepth)
     SHADER_PARAMETER_TEXTURE(Texture2D, LiberaRenderTargetSpriteProgram)
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaRenderTargetSpriteTexture0)
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaRenderTargetSpriteTexture1)
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaRenderTargetSpriteTexture2)
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaRenderTargetSpriteTexture3)
+    SHADER_PARAMETER_TEXTURE_ARRAY(Texture2D, LiberaRenderTargetSpriteTexture, [LIBERA_PIXEL_MAX_TEXTURES])
     SHADER_PARAMETER_TEXTURE(Texture2D, LiberaRenderTargetSpriteExtra)
     SHADER_PARAMETER_TEXTURE(Texture2D, LiberaRenderTargetSpriteValues)
     SHADER_PARAMETER_SAMPLER(SamplerState, LiberaRenderTargetSpriteLinear)
@@ -211,10 +208,8 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
         parameters->LiberaRenderTargetSpriteCustom = Graph.CreateSRV(draw.Custom);
         parameters->LiberaRenderTargetSpriteSceneDepth = kLbSceneDepth;
         parameters->LiberaRenderTargetSpriteProgram = Resolve(material.Program, white);
-        parameters->LiberaRenderTargetSpriteTexture0 = Resolve(material.Textures[0], white);
-        parameters->LiberaRenderTargetSpriteTexture1 = Resolve(material.Textures[1], white);
-        parameters->LiberaRenderTargetSpriteTexture2 = Resolve(material.Textures[2], white);
-        parameters->LiberaRenderTargetSpriteTexture3 = Resolve(material.Textures[3], white);
+        for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
+            parameters->LiberaRenderTargetSpriteTexture[slot] = Resolve(material.Textures[slot], white);
         auto* values = Resolve(material.Values, nullptr);
         parameters->LiberaRenderTargetSpriteExtra = Resolve(material.Extra, black);
         parameters->LiberaRenderTargetSpriteValues = values ? values : black;

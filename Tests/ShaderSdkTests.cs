@@ -8,7 +8,7 @@ namespace LiberaFx.Tests;
 /// <summary>Libera Shader SDK: portable source rules, built-in backends, and freshness of committed outputs.</summary>
 internal static partial class ShaderSdkTests
 {
-    private static readonly Regex Leftover = new(@"\bLIBERA_(LOAD|STORE|SAMPLE_LEVEL|CONST|SPLAT4|INSERT|DECLARATIONS|KERNELS|CONTEXT_PARAMS|CONTEXT_ARGS|UNROLL|LOOP)\b");
+    private static readonly Regex Leftover = new(@"\bLIBERA_(LOAD|STORE|SAMPLE_LEVEL|CONST|SPLAT4|INSERT|DECLARATIONS|KERNELS|CONTEXT_PARAMS|CONTEXT_ARGS|EACH|UNROLL|LOOP)\b");
 
     public static void Run()
     {
@@ -74,8 +74,8 @@ internal static partial class ShaderSdkTests
             "Godot Fluid 2D binds its constants as a uniform buffer and RenderFields writes rgba32f.");
         var godotCompute = shaders.Single(item => item.Backend.Id == "godot" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
         Require(godotCompute.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
-            [("Rows", 0), ("Output", 1), ("Texture0", 2), ("Texture1", 3), ("Texture2", 4), ("Texture3", 5)]),
-            "Godot binds the procedural resources by number in declaration order.");
+            [("Rows", 0), ("Output", 1), .. Enumerable.Range(0, LiberaFx.Models.Graph.LimitRegistry.Count("material-textures")).Select(slot => ("Texture_" + slot, 2 + slot))]),
+            "Godot binds the procedural resources by number in declaration order, each texture of a repeated resource with its own.");
         Require(godotCompute.AllText().Contains("writeonly image2D _Output", StringComparison.Ordinal), "A store-only image is writeonly.");
         // 3D textures (texture3D / rwTexture3D) are a general resource kind: the Fluid 3D volume copy writes two, the ray march samples them.
         string Generated(string module, string backend) => shaders.Single(item => item.Module.Id == module && item.Backend.Id == backend).AllText();
@@ -674,8 +674,8 @@ ParticleMaterialValues MakeParticle()
                 }
                 else
                 {
-                    const string call = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { PixelProgramContext c=(PixelProgramContext)0; return EvaluatePixel(uv,MakeParticle(),c,P,T,T,T,T,T,S)+EvaluatePixel(uv,MakeParticle(),c,P,T,T,T,T,S); }\n";
-                    const string globals = "Texture2D P; Texture2D T; SamplerState S;\n";
+                    const string call = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { PixelProgramContext c=(PixelProgramContext)0; return EvaluatePixel(uv,MakeParticle(),c,P LIBERA_PIXEL_TEXTURES(T),T_0,S)+EvaluatePixel(uv,MakeParticle(),c,P LIBERA_PIXEL_TEXTURES(T),S); }\n";
+                    const string globals = "Texture2D P; LIBERA_DECLARE_PIXEL_TEXTURES(T) SamplerState S;\n";
                     variants.Add(("material", "#define LIBERA_GPU_PARTICLE_CUSTOM 0\n" + unrealView + text + materialEntry + globals + call, "Main", "ps_6_0"));
                     variants.Add(("material-gpu", "#define LIBERA_GPU_PARTICLE_CUSTOM 1\n" + unrealView + text + materialEntry + globals + call, "Main", "ps_6_0"));
                 }

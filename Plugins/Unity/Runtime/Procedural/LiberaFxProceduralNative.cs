@@ -41,8 +41,8 @@ namespace LiberaFx.Unity
         public fixed byte nodeId[16];
         public uint resolution, blend, doubleSided;
         public float emission;
-        public uint textureMask, inputCount;
-        public fixed byte textureProducers[64];
+        public uint textureCount, inputCount;
+        public byte* textureProducers; // textureCount ids of 16 bytes
         public uint constant;
         public float cutoff;
         public ulong retainedBytes;
@@ -55,6 +55,8 @@ namespace LiberaFx.Unity
 #else
         private const string Library = "liberafx_native";
 #endif
+        // The limit material-textures (LIBERA_PIXEL_MAX_TEXTURES); Tools/Write-LimitsHeader.py writes it.
+        internal const int MaxMaterialTextures = 12;
         internal const uint KindModel = 0, KindTexture = 1, KindMaterial = 2, KindVertexAnimation = 3;
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -105,7 +107,7 @@ namespace LiberaFx.Unity
 
         internal static void ValidateLayout()
         {
-            if (sizeof(NativeProceduralResource) != 128 || sizeof(NativeAdapterScope) != 32 ||
+            if (sizeof(NativeProceduralResource) != 72 || sizeof(NativeAdapterScope) != 32 ||
                 sizeof(LiberaPixelProgram) != 48 || sizeof(LiberaProceduralVertex) != 72)
                 throw new InvalidOperationException("Procedural C ABI layout mismatch.");
         }
@@ -128,7 +130,7 @@ namespace LiberaFx.Unity
         /// <summary>Surface.lsl's surface (procedural_adapter::surfaceValue).</summary>
         internal float Surface => blend == LiberaFxProceduralBlend.Masked ? cutoff : blend == LiberaFxProceduralBlend.Opaque ? -1f : -2f;
         internal float emission;
-        internal string[] textures = new string[4]; // material slots: the Procedural Texture feeding each, or null
+        internal string[] textures = Array.Empty<string>(); // material slots: the Procedural Texture feeding each, or null
         internal string identity;                    // constant resources only (textures included), else null
         internal ulong retainedBytes;
         /// <summary>#351: the LiberaVertexAnimation (LiberaFxProceduralDescription.Open), which the description frees.</summary>
@@ -234,8 +236,9 @@ namespace LiberaFx.Unity
                         resolution = (int)info.resolution, blend = (LiberaFxProceduralBlend)info.blend, cutoff = info.cutoff, doubleSided = info.doubleSided != 0,
                         emission = info.emission, retainedBytes = info.retainedBytes
                     };
-                    for (var slot = 0; slot < 4; ++slot)
-                        if ((info.textureMask & (1u << slot)) != 0)
+                    if (info.textureCount > 0) definition.textures = new string[info.textureCount];
+                    for (var slot = 0; slot < definition.textures.Length; ++slot)
+                        if (((ulong*)info.textureProducers)[slot * 2] != 0 || ((ulong*)info.textureProducers)[slot * 2 + 1] != 0)
                             definition.textures[slot] = NativeDescriptions.Guid(info.textureProducers + slot * 16);
                     if (info.constant != 0)
                     {

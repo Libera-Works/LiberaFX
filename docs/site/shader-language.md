@@ -138,6 +138,8 @@ Each profile (`"compute"`, `"material"`, `"raster"`) can specify:
 | `rwTexture3D` | `format` | `bindingName` | `RWTexture3D<float4>` | `uniform [writeonly ]image3D` | — |
 | `sampler` | — | `bindingName` | `SamplerState` | Combined into `sampler2D`/`sampler3D` | Combined |
 
+A resource with `"repeat"` and a `#` in its name is several resources. `{ "name": "Texture_#", "kind": "texture2D", "repeat": "material-textures" }` becomes `Texture_0`, `Texture_1` and so on. `repeat` names a limit of `Editor/Assets/Limits/Limits.json` that has a `count`, so the number stands in one place.
+
 - **Prefer `buffer` over `rwBuffer`**: any buffer that is only read should use `buffer` (SRV / `readonly`). In GLSL, an `rwBuffer` that is never read via `LIBERA_LOAD` or `LIBERA_ATOMIC_*` is automatically marked `writeonly`.
 - **Engine binding budgets**:
   - **Unreal SM5**: at most **64 SRVs** and **8 UAVs** per kernel.
@@ -172,6 +174,7 @@ Write `.lsl` using the HLSL-style subset shared with GLSL and Godot shading lang
 | `LIBERA_DECLARATIONS` | Insertion point for generated resource/constant declarations, `Varyings` structs, `before` snippets, and the GLSL prelude. Code above it goes before declarations. |
 | `LIBERA_KERNELS` | Everything below this line is emitted only in the `compute` profile. |
 | `LIBERA_INSERT(name)` | Placed on its own line; replaced by `profile.backends.<id>.inserts[name]` or `profile.inserts[name]`. |
+| `LIBERA_EACH(Name_#){text}` | Writes `text` once for each resource of the group `Name_#` (`repeat`), with its number in place of `#`. |
 
 ### Context, loops, resources, and math
 

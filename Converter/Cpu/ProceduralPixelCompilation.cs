@@ -48,16 +48,30 @@ internal static class ProceduralPixelCompilation
             NormalRegister = PixelSource.Map(normal, row => mapping[row])
         };
     }
-    internal static HashSet<int> TextureSlots(GraphNodeSnapshot node, ProceduralRecipe recipe,
-        ILookup<Guid, GraphConnectionSnapshot> incoming)
+    /// <summary>A texture that a material reads.</summary>
+    /// <param name="Producer">The Procedural Texture, or null while the slot has no wire.</param>
+    /// <param name="Slot">The first slot of the material that has it.</param>
+    /// <param name="Readers">The nodes of the material that read it.</param>
+    internal sealed record ReadTexture(Guid? Producer, int Slot, IReadOnlyList<ProceduralPixelOperation> Readers);
+
+    /// <summary>
+    /// The different textures of a compiled material, in the order of their slots: one that is wired to two slots is there once, and
+    /// one that no node of the picture reads is not (#356). An engine gives them its slots in this order.
+    /// </summary>
+    internal static IReadOnlyList<ReadTexture> Textures(ProceduralRecipe compiled, Func<int, Guid?> producer) =>
+        [.. compiled.Operations.Where(op => ProceduralResourceSchema.SamplesTexture(op.Kind))
+            .GroupBy(op => (int)op.Values[0]).OrderBy(slot => slot.Key)
+            .Select(slot => (Slot: slot.Key, Producer: producer(slot.Key), Readers: slot))
+            .GroupBy(slot => slot.Producer is { } id ? (id, -1) : (Guid.Empty, slot.Slot))
+            .Select(texture => new ReadTexture(texture.First().Producer, texture.First().Slot, [.. texture.SelectMany(slot => slot.Readers)]))];
+
+    /// <summary>The compiled material as an engine runs it: each node that reads a texture names its place in <paramref name="textures"/>.</summary>
+    internal static ProceduralRecipe WithEngineSlots(ProceduralRecipe compiled, IReadOnlyList<ReadTexture> textures)
     {
-        var result = new HashSet<int>();
-        foreach (var op in recipe.Operations.Where(op => ProceduralResourceSchema.SamplesTexture(op.Kind)))
+        var places = textures.SelectMany((texture, place) => texture.Readers.Select(reader => (reader.Id, place))).ToDictionary(item => item.Id, item => item.place);
+        return textures.Count == 0 ? compiled : compiled with
         {
-            if (incoming[node.Id].Any(edge => edge.TargetPortId == ProceduralResourceSchema.Port(op.Id, 0)))
-                result.UnionWith([0, 1, 2, 3]);
-            else result.Add((int)op.Values[0]);
-        }
-        return result;
+            Operations = [.. compiled.Operations.Select(op => places.TryGetValue(op.Id, out var place) ? op with { Values = [place, .. op.Values[1..]] } : op)]
+        };
     }
 }

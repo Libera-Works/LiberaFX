@@ -8,7 +8,7 @@ public sealed record LimitClassInfo(string Id, string Title, string Summary);
 
 /// <summary>One limit a user can hit (Editor/Assets/Limits/Limits.json, docs/design/limits-and-costs.md).</summary>
 public sealed record LimitInfo(string Id, string Class, string Title, string Value, string Behavior, string Description,
-    string Fix, IReadOnlyList<string> DiagnosticCodes);
+    string Fix, IReadOnlyList<string> DiagnosticCodes, int? Count = null);
 
 /// <summary>A statistics counter; Index is its slot in the native statistics (LIBERA_STATISTICS_*).</summary>
 public sealed record StatisticsCounterInfo(int Index, string Id, string Kind, string Limit, string Source, string Title);
@@ -28,6 +28,9 @@ public static class LimitRegistry
 
     public static LimitInfo Get(string id) =>
         Data.Value.ById.TryGetValue(id, out var limit) ? limit : throw new KeyNotFoundException($"Unknown limit '{id}'.");
+
+    /// <summary>The number of a limit that code needs. Shaders, Core and the engines have the same one (Tools/Write-LimitsHeader.py).</summary>
+    public static int Count(string id) => Get(id).Count ?? throw new KeyNotFoundException($"Limit '{id}' has no count.");
 
     public static LimitInfo? Find(string id) => Data.Value.ById.GetValueOrDefault(id);
 
@@ -59,7 +62,7 @@ public static class LimitRegistry
             throw new InvalidDataException("The limit registry needs the classes temporary, guard and constraint, in that order.");
         var limits = (file.Limits ?? []).Select(item => new LimitInfo(item.Id ?? "", item.Class ?? "", item.Title ?? "",
             item.Value ?? "", item.Behavior ?? "", item.Description ?? "", item.Fix ?? "",
-            (IReadOnlyList<string>?)item.DiagnosticCodes ?? [])).ToArray();
+            (IReadOnlyList<string>?)item.DiagnosticCodes ?? [], item.Count)).ToArray();
         var byId = new Dictionary<string, LimitInfo>(StringComparer.Ordinal);
         foreach (var limit in limits)
         {
@@ -100,6 +103,7 @@ public static class LimitRegistry
         public string? Class { get; set; }
         public string? Title { get; set; }
         public string? Value { get; set; }
+        public int? Count { get; set; }
         public string? Behavior { get; set; }
         public string? Description { get; set; }
         public string? Fix { get; set; }

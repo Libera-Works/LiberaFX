@@ -5054,6 +5054,7 @@
         "Core/Source/Interop/LbInteropMaterialParameters.h",
         "Core/Source/Renderer/LbMaterialParameters.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionProcedural.cpp",
+        "Core/Shared/Shaders/Counts.generated.json",
         "Core/Shared/Shaders/Procedural/**",
         "Editor/Views/Controls/EffectOrbit.cs",
         "Editor/Views/Procedural/**",

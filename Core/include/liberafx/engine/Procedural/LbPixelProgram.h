@@ -34,6 +34,9 @@ inline constexpr std::uint32_t kPixelBakeRegisters = 128;
 inline constexpr std::uint32_t kPixelSaturate = 256;
 // A guard against broken files only, far above real use: 1 MiB of rows.
 inline constexpr std::uint32_t kPixelMaximumRows = 65536;
+// The slots a program can name. An engine binds LIBERA_PIXEL_MAX_TEXTURES: the reader of a render configuration refuses more. An
+// editor runs a program with more on the CPU, so its author sees it.
+inline constexpr std::uint32_t kPixelTextureSlots = 32;
 // PixelInterpreter.lsl has the same number: with more, a shader returns 0 and runs no step.
 inline constexpr std::uint32_t kPixelMaximumSteps = kPixelMaximumRows / kPixelStepRows;
 inline constexpr std::uint32_t kPixelMaximumPacketBytes = sizeof(PixelProgramHeader) + kPixelMaximumRows * 16;

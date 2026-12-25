@@ -2659,7 +2659,7 @@
     },
     {
       "module": "procedural",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Shaders/Private/LiberaProcedural.usf",
       "bindings": [
@@ -2674,23 +2674,63 @@
           "slot": -1
         },
         {
-          "name": "Texture0",
-          "engineName": "LiberaProceduralTexture0",
+          "name": "Texture_0",
+          "engineName": "LiberaProceduralTexture_0",
           "slot": -1
         },
         {
-          "name": "Texture1",
-          "engineName": "LiberaProceduralTexture1",
+          "name": "Texture_1",
+          "engineName": "LiberaProceduralTexture_1",
           "slot": -1
         },
         {
-          "name": "Texture2",
-          "engineName": "LiberaProceduralTexture2",
+          "name": "Texture_2",
+          "engineName": "LiberaProceduralTexture_2",
           "slot": -1
         },
         {
-          "name": "Texture3",
-          "engineName": "LiberaProceduralTexture3",
+          "name": "Texture_3",
+          "engineName": "LiberaProceduralTexture_3",
+          "slot": -1
+        },
+        {
+          "name": "Texture_4",
+          "engineName": "LiberaProceduralTexture_4",
+          "slot": -1
+        },
+        {
+          "name": "Texture_5",
+          "engineName": "LiberaProceduralTexture_5",
+          "slot": -1
+        },
+        {
+          "name": "Texture_6",
+          "engineName": "LiberaProceduralTexture_6",
+          "slot": -1
+        },
+        {
+          "name": "Texture_7",
+          "engineName": "LiberaProceduralTexture_7",
+          "slot": -1
+        },
+        {
+          "name": "Texture_8",
+          "engineName": "LiberaProceduralTexture_8",
+          "slot": -1
+        },
+        {
+          "name": "Texture_9",
+          "engineName": "LiberaProceduralTexture_9",
+          "slot": -1
+        },
+        {
+          "name": "Texture_10",
+          "engineName": "LiberaProceduralTexture_10",
+          "slot": -1
+        },
+        {
+          "name": "Texture_11",
+          "engineName": "LiberaProceduralTexture_11",
           "slot": -1
         },
         {
@@ -2727,14 +2767,14 @@
     },
     {
       "module": "procedural",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "material",
       "path": "Shaders/Private/LiberaPixelMaterial.ush",
       "bindings": []
     },
     {
       "module": "render-target-sprite",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "raster",
       "path": "Shaders/Private/LiberaRenderTargetSprite.usf",
       "bindings": [
@@ -2759,23 +2799,63 @@
           "slot": -1
         },
         {
-          "name": "Texture0",
-          "engineName": "LiberaRenderTargetSpriteTexture0",
+          "name": "Texture_0",
+          "engineName": "LiberaRenderTargetSpriteTexture_0",
           "slot": -1
         },
         {
-          "name": "Texture1",
-          "engineName": "LiberaRenderTargetSpriteTexture1",
+          "name": "Texture_1",
+          "engineName": "LiberaRenderTargetSpriteTexture_1",
           "slot": -1
         },
         {
-          "name": "Texture2",
-          "engineName": "LiberaRenderTargetSpriteTexture2",
+          "name": "Texture_2",
+          "engineName": "LiberaRenderTargetSpriteTexture_2",
           "slot": -1
         },
         {
-          "name": "Texture3",
-          "engineName": "LiberaRenderTargetSpriteTexture3",
+          "name": "Texture_3",
+          "engineName": "LiberaRenderTargetSpriteTexture_3",
+          "slot": -1
+        },
+        {
+          "name": "Texture_4",
+          "engineName": "LiberaRenderTargetSpriteTexture_4",
+          "slot": -1
+        },
+        {
+          "name": "Texture_5",
+          "engineName": "LiberaRenderTargetSpriteTexture_5",
+          "slot": -1
+        },
+        {
+          "name": "Texture_6",
+          "engineName": "LiberaRenderTargetSpriteTexture_6",
+          "slot": -1
+        },
+        {
+          "name": "Texture_7",
+          "engineName": "LiberaRenderTargetSpriteTexture_7",
+          "slot": -1
+        },
+        {
+          "name": "Texture_8",
+          "engineName": "LiberaRenderTargetSpriteTexture_8",
+          "slot": -1
+        },
+        {
+          "name": "Texture_9",
+          "engineName": "LiberaRenderTargetSpriteTexture_9",
+          "slot": -1
+        },
+        {
+          "name": "Texture_10",
+          "engineName": "LiberaRenderTargetSpriteTexture_10",
+          "slot": -1
+        },
+        {
+          "name": "Texture_11",
+          "engineName": "LiberaRenderTargetSpriteTexture_11",
           "slot": -1
         },
         {

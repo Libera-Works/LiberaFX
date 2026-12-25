@@ -34,8 +34,8 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     context.time = LiberaRenderTargetSpriteOptions.x;
     context.extraCount = program.z;
     context.extraWidth = program.w;
-    float4 value = EvaluatePixel(varyings.uv, particle, context, LiberaRenderTargetSpriteProgram, LiberaRenderTargetSpriteTexture0,
-        LiberaRenderTargetSpriteTexture1, LiberaRenderTargetSpriteTexture2, LiberaRenderTargetSpriteTexture3,
+    float4 value = EvaluatePixel(varyings.uv, particle, context, LiberaRenderTargetSpriteProgramLIBERA_EACH(Texture_#){,
+        LiberaRenderTargetSpriteTexture_#},
         LiberaRenderTargetSpriteExtra, LiberaRenderTargetSpriteLinear);
     value.rgb *= LiberaRenderTargetSpriteOptions.y;
     return value;

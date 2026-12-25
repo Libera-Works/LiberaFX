@@ -236,14 +236,18 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     if (!inputs(reader, item["inputs"], where + ".inputs", definition)) return false;
     if (!pointSets(reader, item, where, definition)) return false;
     const auto& textures = item["textures"];
-    if (!textures.isArray() || textures.size() > 4) return reader.fail(where + ".textures", "expected at most 4 slots");
+    if (!textures.isArray()) return reader.fail(where + ".textures", "expected an array");
+    if (textures.size() > LIBERA_PIXEL_MAX_TEXTURES)
+        return reader.fail(where + ".textures", "the material '" + std::string(item["name"].string()) + "' reads " + std::to_string(textures.size()) +
+            " textures, and a material can read " + std::to_string(LIBERA_PIXEL_MAX_TEXTURES));
     for (const auto& texture : textures.items())
     {
         auto slot = 0u;
         auto producer = Id{};
-        if (out.kind != ProceduralKind::Material || !texture.isObject() || !wholeIn(texture["slot"], 0, 3, slot) ||
-            !canonicalId(texture["producerNodeId"], producer) || out.textures[slot])
-            return reader.fail(where + ".textures", "each slot 0..3 once, on a material, with a producer");
+        if (out.kind != ProceduralKind::Material || !texture.isObject() || !wholeIn(texture["slot"], 0, LIBERA_PIXEL_MAX_TEXTURES - 1, slot) ||
+            !canonicalId(texture["producerNodeId"], producer) || (definition.textureMask & (1u << slot)) != 0)
+            return reader.fail(where + ".textures", "each slot 0.." + std::to_string(LIBERA_PIXEL_MAX_TEXTURES - 1) + " once, on a material, with a producer");
+        if (out.textures.size() <= slot) out.textures.resize(slot + std::size_t{1});
         out.textures[slot] = producer;
         definition.textureMask |= 1u << slot;
     }
@@ -299,8 +303,8 @@ auto detail::procedural(Reader& reader, const json::Value& root, RenderDescripti
     for (auto& item : out.procedural)
         for (const auto& texture : item.textures)
         {
-            if (!texture) continue;
-            const auto found = byNode.find(*texture);
+            if (texture == Id{}) continue;
+            const auto found = byNode.find(texture);
             if (found == byNode.end() || out.procedural[found->second].kind != ProceduralKind::Texture)
                 return reader.fail("proceduralResources", "a material texture slot names no Procedural Texture");
             procedural_adapter::appendDependency(item.identity, out.procedural[found->second].identity);

@@ -820,6 +820,33 @@ static bool RefusesInMobile(FAutomationTestBase& test, const FString& label, con
     component.Stop();
     return true;
 }
+// #356: Mobile plays an effect whose textures are files. Texture k of a TexturesBall is (k + 1) / 16 everywhere (Tests/FresnelFixture.cs), so these are
+// the files that an import makes of them, in the order of the material's slots.
+static void GiveTexturesFiles(FAutomationTestBase& test, const FString& label, const TArray<uint8>& bytes, ULiberaSpawnableAsset& package)
+{
+    auto description = liberafx::draw::RenderDescription{};
+    auto loaded = liberafx::SpawnablePackage{};
+    test.TestTrue(*(label + TEXT(" is described")), liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), loaded) == liberafx::Result::Ok &&
+        liberafx::draw::describeRender(loaded.rootRenderConfiguration.data(), loaded.rootRenderConfiguration.size(), description, true) == liberafx::Result::Ok);
+    for (const auto& resource : description.procedural)
+    {
+        for (auto slot = std::size_t{}; slot < resource.textures.size(); ++slot)
+        {
+            const auto value = static_cast<float>(slot + 1) / 16.0f;
+            auto* texture = UTexture2D::CreateTransient(1, 1, PF_FloatRGBA);
+            texture->SRGB = false;
+            const auto pixel = FFloat16Color(FLinearColor(value, value, value, 1));
+            auto& bulk = texture->GetPlatformData()->Mips[0].BulkData;
+            FMemory::Memcpy(bulk.Lock(LOCK_READ_WRITE), &pixel, sizeof(pixel));
+            bulk.Unlock();
+            texture->UpdateResource();
+            auto& row = package.TextureAssets.AddDefaulted_GetRef();
+            row.NodeId = BytesToHexLower(resource.textures[slot].data(), 16);
+            row.Replacement = texture;
+        }
+    }
+    test.TestTrue(*(label + TEXT(" has textures")), package.TextureAssets.Num() >= 5);
+}
 }
 
 bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
@@ -871,7 +898,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             AddError(FString(sample) + TEXT(": ") + component->LastError);
             return false;
         }
-        if (!WaitForShaderCompilation(*this, TEXT("Shipped procedural materials")))
+        if (!WaitForShaderCompilation(*this, TEXT("Shipped procedural materials"), 600.0))
         {
             return false;
         }
@@ -1146,51 +1173,57 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     // #410: a ball that is red where Fresnel is above 0.4. How much of it is red follows from the camera (Tests/FresnelFixture.cs); from
     // its middle every back face is looked at straight.
     auto ball = TArray<uint8>{};
-    auto* ballPackage = NewObject<ULiberaSpawnableAsset>(actor);
-    if (!TestTrue(TEXT("FresnelBall loads"), FFileHelper::LoadFileToArray(ball, *FPaths::Combine(fixtures, TEXT("FresnelBall.lfxp"))) &&
-            ballPackage->SetPackageBytes(ball) == ELiberaRuntimeResult::Ok))
-    {
-        return false;
-    }
-    component->Package = ballPackage;
-    TestEqual(TEXT("FresnelBall starts"), component->Play(), ELiberaRuntimeResult::Ok);
-    if (!WaitForShaderCompilation(*this, TEXT("FresnelBall materials")))
-    {
-        return false;
-    }
-    for (auto frame = 0; frame < 5; ++frame)
-    {
-        StepFrame(*world, *component, .02f);
-        FPlatformProcess::Sleep(.01f);
-    }
     struct FBallView
     {
         const TCHAR* Name;
         double Distance;
         float Red;
     };
-    for (const auto& view : {FBallView{TEXT("orthographic"), 500, .36f}, FBallView{TEXT("perspective"), 150, .503f}, FBallView{TEXT("inside"), 0, 0}})
+    // #356: the balls with textures are green everywhere while the material reads the right picture from each of 5 or 12 textures.
+    for (const TCHAR* angleBall : {TEXT("FresnelBall"), TEXT("TexturesBall5"), TEXT("TexturesBall12")})
     {
-        const auto label = FString(TEXT("FresnelBall-")) + view.Name;
-        capture.Component->ProjectionType = view.Distance == 500 ? ECameraProjectionMode::Orthographic : ECameraProjectionMode::Perspective;
-        capture.Component->OrthoWidth = 300;
-        capture.Component->FOVAngle = 100;
-        capture.Actor->SetActorLocationAndRotation(FVector(-view.Distance, 0, 0), FRotator::ZeroRotator);
-        auto drawn = TArray<FColor>{};
-        TestTrue(*(label + TEXT(" is captured")), CapturePixels(*world, capture, drawn));
-        SavePixels(output, *(label + TEXT(".png")), drawn);
-        LiberaTestCapture::Save(*label, capture.Target, drawn);
-        auto green = 0, red = 0;
-        for (const auto& pixel : drawn)
+        auto* ballPackage = NewObject<ULiberaSpawnableAsset>(actor);
+        if (!TestTrue(*(FString(angleBall) + TEXT(" loads")), FFileHelper::LoadFileToArray(ball, *FPaths::Combine(fixtures, FString(angleBall) + TEXT(".lfxp"))) &&
+                ballPackage->SetPackageBytes(ball) == ELiberaRuntimeResult::Ok))
         {
-            red += pixel.R > 50 && pixel.R > pixel.G;
-            green += pixel.G > 50 && pixel.G >= pixel.R;
+            return false;
         }
-        const auto part = red / static_cast<float>(FMath::Max(red + green, 1));
-        AddInfo(FString::Printf(TEXT("%s: %d green and %d red pixels, part %f"), *label, green, red, part));
-        TestTrue(*(label + TEXT(" is as red as its angles say")), red + green > 5000 && FMath::Abs(part - view.Red) < .02f);
+        if (FString(angleBall).StartsWith(TEXT("Textures")) && !LiberaTestRenderer::GpuParts()) GiveTexturesFiles(*this, angleBall, ball, *ballPackage);
+        component->Package = ballPackage;
+        TestEqual(*(FString(angleBall) + TEXT(" starts")), component->Play(), ELiberaRuntimeResult::Ok);
+        if (!WaitForShaderCompilation(*this, *(FString(angleBall) + TEXT(" materials"))))
+        {
+            return false;
+        }
+        for (auto frame = 0; frame < 5; ++frame)
+        {
+            StepFrame(*world, *component, .02f);
+            FPlatformProcess::Sleep(.01f);
+        }
+        for (const auto& view : {FBallView{TEXT("orthographic"), 500, .36f}, FBallView{TEXT("perspective"), 150, .503f}, FBallView{TEXT("inside"), 0, 0}})
+        {
+            const auto label = FString(angleBall) + TEXT("-") + view.Name;
+            capture.Component->ProjectionType = view.Distance == 500 ? ECameraProjectionMode::Orthographic : ECameraProjectionMode::Perspective;
+            capture.Component->OrthoWidth = 300;
+            capture.Component->FOVAngle = 100;
+            capture.Actor->SetActorLocationAndRotation(FVector(-view.Distance, 0, 0), FRotator::ZeroRotator);
+            auto drawn = TArray<FColor>{};
+            TestTrue(*(label + TEXT(" is captured")), CapturePixels(*world, capture, drawn));
+            SavePixels(output, *(label + TEXT(".png")), drawn);
+            LiberaTestCapture::Save(*label, capture.Target, drawn);
+            auto green = 0, red = 0;
+            for (const auto& pixel : drawn)
+            {
+                red += pixel.R > 50 && pixel.R > pixel.G;
+                green += pixel.G > 50 && pixel.G >= pixel.R;
+            }
+            const auto wanted = FString(angleBall) == TEXT("FresnelBall") ? view.Red : 0.0f;
+            const auto part = red / static_cast<float>(FMath::Max(red + green, 1));
+            AddInfo(FString::Printf(TEXT("%s: %d green and %d red pixels, part %f"), *label, green, red, part));
+            TestTrue(*(label + TEXT(" is as red as its angles say")), red + green > 5000 && FMath::Abs(part - wanted) < .02f);
+        }
+        component->Stop();
     }
-    component->Stop();
     // #490: the same ball, red, green and blue where the X, Y and Z of its normal in LIBERA's axes of the world are above 0.3. The colour that a pixel must
     // have follows from where its ray meets the ball. Turning or mirroring the owner changes nothing; from inside one sees the other side.
     // SurfaceNormalBallCamera has the axes of the camera that draws: right and up in the picture, and towards the viewer.

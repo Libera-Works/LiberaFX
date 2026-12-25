@@ -34,10 +34,7 @@ Texture2D BillboardTexture;
 uint TextureFlags;
 SamplerState BillboardSampler;
 Texture2D PixelProgram;
-Texture2D PixelTexture0;
-Texture2D PixelTexture1;
-Texture2D PixelTexture2;
-Texture2D PixelTexture3;
+LIBERA_DECLARE_PIXEL_TEXTURES(PixelTexture)
 uint PixelCount;
 int PixelOutput;
 float PixelTime;
@@ -122,7 +119,7 @@ float4 MainPS(VertexOutput input) : SV_Target0
         PixelProgramContext context;
         context.count=PixelCount;context.result=PixelOutput;context.time=PixelTime;
         context.extraCount=0u;context.extraWidth=0u;
-        texel = EvaluatePixel(uv, particle, context, PixelProgram, PixelTexture0, PixelTexture1, PixelTexture2, PixelTexture3, PixelTexture0, BillboardSampler); texel.rgb *= PixelEmission;
+        texel = EvaluatePixel(uv, particle, context, PixelProgram LIBERA_PIXEL_TEXTURES(PixelTexture), PixelTexture_0, BillboardSampler); texel.rgb *= PixelEmission;
     }
     else
     {

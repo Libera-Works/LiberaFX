@@ -5677,7 +5677,7 @@ title: 標準ノード図鑑
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
-  - テクスチャスロット（0～3） `textureSlot` (`int`): `0`
+  - テクスチャスロット（0～31） `textureSlot` (`int`): `0`
 
 <span id="node-imagespriteflipbookuv"></span>
 #### スプライトのフリップブック UV
@@ -5755,7 +5755,7 @@ title: 標準ノード図鑑
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
-  - テクスチャスロット（0～3） `textureSlot` (`int`): `0`
+  - テクスチャスロット（0～31） `textureSlot` (`int`): `0`
 
 <span id="node-imagetiles"></span>
 #### タイル

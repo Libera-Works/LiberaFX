@@ -12,7 +12,7 @@
   // reached through the backend's shade snippet: the written value is the material's RGBA (§1.4).
   "schemaVersion": 1,
   "id": "render-target-sprite",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaRenderTargetSprite",
   "source": "RenderTargetSprite.lsl",
   "imports": [ "../Procedural/Surface.lsl" ],
@@ -23,10 +23,7 @@
     { "name": "SceneDepth", "kind": "texture2D", "sampler": "Point" },
     // Procedural Material program (rows, 256 a line), its textures, custom attribute and particle values.
     { "name": "Program", "kind": "texture2D", "sampler": "Linear" },
-    { "name": "Texture0", "kind": "texture2D", "sampler": "Linear" },
-    { "name": "Texture1", "kind": "texture2D", "sampler": "Linear" },
-    { "name": "Texture2", "kind": "texture2D", "sampler": "Linear" },
-    { "name": "Texture3", "kind": "texture2D", "sampler": "Linear" },
+    { "name": "Texture_#", "repeat": "material-textures", "kind": "texture2D", "sampler": "Linear" },
     { "name": "Extra", "kind": "texture2D", "sampler": "Linear" },
     { "name": "Values", "kind": "texture2D", "sampler": "Linear" },
     { "name": "Linear", "kind": "sampler" },
@@ -76,14 +73,14 @@
         "godot": {
           "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../Distortion/Distortion.lsl", "../Exposure/Exposure.lsl", "../Procedural/PixelNoise.lsl", "../Procedural/PixelTiles.lsl",
             "../Procedural/PixelInterpreter.lsl" ],
-          "inserts": { "registers": "snippets/registers-material.lsl", "customRead": "snippets/godot-custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
+          "inserts": { "registers": "snippets/registers-material.lsl", "pixelTexture": "snippets/pixel-texture.lsl", "customRead": "snippets/godot-custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
           "loads": { "Rows": "LiberaRenderTargetSpriteReadRow({0})" },
           "constants": { "StepCount": "(pc.ProgramInfo.x-1u)", "ResultInput": "int(pc.ProgramInfo.y)", "LocalTime": "pc.Options.x" },
           "before": "snippets/godot-before.glsl",
           "after": "snippets/godot-shade.glsl"
         },
         // Unity declares the resources in its snippet: the pixel interpreter (LiberaPixelProgram.hlsl) owns
-        // _Texture0-3, the program is its _Operations buffer, the scene depth is the camera depth texture and the
+        // _Texture_0 and so on, the program is its _Operations buffer, the scene depth is the camera depth texture and the
         // uint4 constants are uploaded as float4.
         "unity": {
           "declareResources": false,

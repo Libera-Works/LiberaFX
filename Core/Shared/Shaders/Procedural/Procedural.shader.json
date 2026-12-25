@@ -2,7 +2,7 @@
   // Procedural texture interpreter (pixel programs). docs/design/shader-sdk.md
   "schemaVersion": 1,
   "id": "procedural",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaProcedural",
   "source": "Procedural.lsl",
   // The interpreter is PixelInterpreter.lsl (also imported by RenderTargetSprite for Godot); builtin:distortion-ring's
@@ -14,10 +14,8 @@
     // The rows of the program (LbPixelProgram.h): two for each step, then the constant rows.
     { "name": "Rows", "kind": "buffer", "type": "float4" },
     { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },
-    { "name": "Texture0", "kind": "texture2D", "sampler": "LinearRepeat" },
-    { "name": "Texture1", "kind": "texture2D", "sampler": "LinearRepeat" },
-    { "name": "Texture2", "kind": "texture2D", "sampler": "LinearRepeat" },
-    { "name": "Texture3", "kind": "texture2D", "sampler": "LinearRepeat" },
+    // The textures of a material's slots; a slot without one has a white texture. How many: the limit material-textures (#356).
+    { "name": "Texture_#", "repeat": "material-textures", "kind": "texture2D", "sampler": "LinearRepeat" },
     { "name": "LinearRepeat", "kind": "sampler", "bindingName": "sampler_linear_repeat" }
   ],
   // Order is the Godot push-constant layout.
@@ -33,7 +31,7 @@
   "kernels": [ { "name": "Generate", "threads": [8, 8, 1] } ],
   "profiles": {
     "compute": {
-      "inserts": { "registers": "snippets/registers-bake.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
+      "inserts": { "registers": "snippets/registers-bake.lsl", "pixelTexture": "snippets/pixel-texture.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaProcedural.usf" },
         "unity": { "path": "Runtime/Resources/LiberaProcedural.compute" },
@@ -42,21 +40,18 @@
     },
     // The interpreter as a function library for engine particle/sprite materials.
     "material": {
-      "inserts": { "registers": "snippets/registers-material.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
+      "inserts": { "registers": "snippets/registers-material.lsl", "pixelTexture": "snippets/pixel-texture.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
       "backends": {
         "unreal": {
           "declareResources": false,
-          "contextParams": ", PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D extraTexture, SamplerState linearSampler",
-          "contextArgs": ",context,program,texture0,texture1,texture2,texture3,extraTexture,linearSampler",
+          "contextParams": ", PixelProgramContext context, Texture2D programLIBERA_EACH(Texture_#){, Texture2D texture#}, Texture2D extraTexture, SamplerState linearSampler",
+          "contextArgs": ",context,programLIBERA_EACH(Texture_#){,texture#},extraTexture,linearSampler",
           "before": "snippets/unreal-material-before.ush",
           "after": "snippets/unreal-material-after.ush",
           "inserts": { "registers": "snippets/unreal-material-registers.ush", "customRead": "snippets/unreal-material-custom.ush" },
           "loads": { "Rows": "ReadPixelRow(program,{0})" },
           "samples": {
-            "Texture0": "texture0.SampleLevel(linearSampler,{0},{1})",
-            "Texture1": "texture1.SampleLevel(linearSampler,{0},{1})",
-            "Texture2": "texture2.SampleLevel(linearSampler,{0},{1})",
-            "Texture3": "texture3.SampleLevel(linearSampler,{0},{1})"
+            "Texture_#": "texture#.SampleLevel(linearSampler,{0},{1})"
           },
           "constants": { "StepCount": "(context.count-1u)", "ResultInput": "context.result", "LocalTime": "context.time" }
         },

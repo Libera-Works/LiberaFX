@@ -1,5 +1,8 @@
-float4 EvaluatePixel(float2 uv,ParticleMaterialValues particle,PixelProgramContext context,Texture2D program,Texture2D texture0,Texture2D texture1,Texture2D texture2,Texture2D texture3,SamplerState linearSampler)
+float4 EvaluatePixel(float2 uv,ParticleMaterialValues particle,PixelProgramContext context,Texture2D programLIBERA_EACH(Texture_#){,Texture2D texture#},SamplerState linearSampler)
 {
     context.extraCount=0u; context.extraWidth=0u; particle.index=0.0;
-    return EvaluatePixel(uv,particle,context,program,texture0,texture1,texture2,texture3,texture0,linearSampler);
+    return EvaluatePixel(uv,particle,context,programLIBERA_EACH(Texture_#){,texture#},texture0,linearSampler);
 }
+// For a shader of our own: the textures NAME_0 and so on that EvaluatePixel takes, as declarations and as arguments.
+#define LIBERA_DECLARE_PIXEL_TEXTURES(NAME)LIBERA_EACH(Texture_#){ Texture2D NAME##_#;}
+#define LIBERA_PIXEL_TEXTURES(NAME)LIBERA_EACH(Texture_#){ ,NAME##_#}

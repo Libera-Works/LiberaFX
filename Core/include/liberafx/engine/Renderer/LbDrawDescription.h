@@ -351,7 +351,7 @@ struct ProceduralResource final {
     // The decoded program with its inputs (a model: the connected ones and the step each writes; a texture or material:
     // 3 per pixel operation, in order) and, for a material, the mask of its texture slots.
     procedural_adapter::Definition definition;
-    std::array<std::optional<Id>, 4> textures; // material slots: the Procedural Texture resource feeding each
+    std::vector<Id> textures; // material slots, at most LIBERA_PIXEL_MAX_TEXTURES: the Procedural Texture resource feeding each, or an empty id
     // Constant resources only (no connected input, no animation; a material's textures constant too): equal bytes
     // mean equal output, so adapters may share one result between effects. Empty otherwise.
     procedural_adapter::Identity identity;

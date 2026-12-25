@@ -663,8 +663,10 @@ names both sizes; the texture never gets smaller by itself. The same happens in 
 memory cannot hold the texture: the log names the memory it needs and the memory there is.
 
 A texture or material can have any number of steps. More steps cost more time: look at the
-mark above the preview. Only a picture of more than about 32,000 steps is refused. Each [noise](#noise) has up to 16 octaves. A material can sample up to four textures.
-Materials are unlit, with Alpha, Additive, Opaque or Masked [blending](#blending) and single- or double-sided
+mark above the preview. Only a picture of more than about 32,000 steps is refused. Each [noise](#noise) has up to 16 octaves.
+A material reads at most 12 different textures, in every engine. The same texture in two places counts once, and what does
+not reach the result does not count. You can build, try and save a material with more; the export then stops and names the
+material and the first texture that is too many. Materials are unlit, with Alpha, Additive, Opaque or Masked [blending](#blending) and single- or double-sided
 geometry. Only the material decides this, on every renderer and in every engine. Over-budget recipes report errors instead of silently
 truncating geometry or freezing animation.
 

@@ -12,6 +12,8 @@
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include "liberafx/renderer/Procedural.h"
+
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -47,7 +49,7 @@ struct SlotPass final {
 // RenderingDevice textures on the render thread.
 struct MaterialBinding final {
     godot::RID program;
-    std::array<godot::RID, 4> textures;
+    std::array<godot::RID, LIBERA_PIXEL_MAX_TEXTURES> textures;
     godot::RID extra, values;
     std::int32_t result = 0;
     std::uint32_t count = 0, extraCount = 0, extraWidth = 0;

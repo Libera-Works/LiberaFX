@@ -1184,7 +1184,7 @@ and refreshes the graph context before the next shared message.
   (parameter `particleMaterialBindings`) and need a Procedural Material on its pin; Metaball cards
   have none.
 - **Textures go through materials only.** Renderers have no texture pins.
-  Connect Procedural Texture outputs to Procedural Material `texture0`–`texture3`
+  Connect Procedural Texture outputs to Procedural Material `texture0`, `texture1` and so on (one pin for each Texture Slot, 0 to 31, that its nodes read; an export takes at most 12 different textures, limit `material-textures`)
   (sampled inside the material), or use an engine material, and connect the
   material to the renderer's Material pin. Flipbook/sprite animation is read
   by the material from system channels; do not try to wire textures straight
