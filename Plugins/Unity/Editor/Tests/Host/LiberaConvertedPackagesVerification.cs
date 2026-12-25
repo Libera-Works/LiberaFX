@@ -24,7 +24,7 @@ namespace LiberaFx.Unity.Editor
 
         // Steps to play, then metres: what the camera looks at above the effect, and how far away it stands.
         static readonly (string Name, int Steps, float Height, float Distance)[] Cases =
-            { ("GpuFireworks", 180, 8, 30), ("GpuFluidVelocity", 120, 1, 8), ("GpuRibbonDust", 120, 1, 25) };
+            { ("GpuFireworks", 180, 8, 30), ("GpuFluidVelocity", 120, 0, 2), ("GpuRibbonDust", 120, 1, 25) };
 
         static string directory, report;
         static int at, phase, startFrame; // phase 0: the first play, 1: stopped, 2: the second play, 3: stopped

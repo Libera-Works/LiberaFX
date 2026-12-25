@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "AssetCompilingManager.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "LiberaScopeTestScene.h"
 #include "LiberaSpawnableAsset.h"
@@ -40,6 +41,8 @@ ULiberaSpawnableAsset* Import(FAutomationTestBase& test, const FString& file, co
     auto* asset = Cast<ULiberaSpawnableAsset>(factory->FactoryCreateFile(
         ULiberaSpawnableAsset::StaticClass(), package, name, RF_Public, file, nullptr, GWarn, canceled));
     test.TestNotNull(*FString::Printf(TEXT("%s is imported"), name), asset);
+    // The import makes a texture asset of the glow, and Unreal draws an empty one until it has compiled it.
+    FAssetCompilingManager::Get().FinishAllCompilation();
     return asset;
 }
 
@@ -88,7 +91,7 @@ bool FLiberaConvertedPackagesTest::RunTest(const FString&)
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaConvertedFixtures="), directory))
         return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaConvertedFixtures"));
     if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The pictures need a real RHI."));
-    for (const auto& one : {FCase{TEXT("GpuFireworks"), 180, 8, 30}, FCase{TEXT("GpuFluidVelocity"), 120, 1, 8}, FCase{TEXT("GpuRibbonDust"), 120, 1, 25}})
+    for (const auto& one : {FCase{TEXT("GpuFireworks"), 180, 8, 30}, FCase{TEXT("GpuFluidVelocity"), 120, 0, 2}, FCase{TEXT("GpuRibbonDust"), 120, 1, 25}})
         if (!Play(*this, directory, one)) return false;
     return !HasAnyErrors();
 }
