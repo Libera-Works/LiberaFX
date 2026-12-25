@@ -104,6 +104,7 @@ A fast sword or projectile moves far in one frame. Particles of an **Emitter Rat
 * The births follow the **Emitter Matrix** pin. When it is not connected, or Spawn does not use it, they stay as they are.
 * The place goes straight from frame to frame and the rotation turns evenly. When a graph moves the matrix with a jump (a curve that starts over, for example), the births lie on the way of that jump.
 * The youngest particle lies up to one birth (1 / Rate seconds) behind the emitter. A ribbon drawn through the births ends there. When it must reach the blade, use a high Rate, or one birth a frame with the setting off, as the sample **SwordTrail** does.
+* A ribbon through spread births has corners when the emitter turns fast, because the way between two frames is straight. For a round trail, take one birth a frame with the setting off, and an **Interpolate** node in the Topology Graph.
 * When the **Particle capacity** is full, the last births of a frame are dropped, so the trail ends behind the emitter. Raise the capacity.
 
 To switch it off, select the **CPU Particle** or **GPU Particle** and clear **Spread births when moving** in the Inspector. All births of a frame are then at the place where the emitter is at its end.

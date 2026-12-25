@@ -36,6 +36,9 @@ circle in one step takes the shorter way. If a matrix cannot be inverted (scale 
 - Several Emitter Rates in one Emission share one clock, the sum of their totals.
 - **A ribbon made of births** has its points evenly on the way, and ends at the youngest one, up to 1 / rate seconds behind the
   emitter. The sample SwordTrail must reach its blade: it has one birth a frame and the switch off.
+  Its trail is also rounder so: spread births lie on straight lines, and Interpolate goes through their corners (tried in #494).
+  Its width stays square to its way. Laid on the blade with Width Direction (tried in #494), the upright cut is smooth, but the wide low cut
+  becomes a thread where the blade points along the view. A share of the side the camera sees needs the other sign in each of the two cuts.
 
 ## When nothing is spread
 
