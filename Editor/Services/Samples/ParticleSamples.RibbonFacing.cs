@@ -28,7 +28,7 @@ public static partial class ParticleSamples
             "• above, Face the camera: every point turns its face to the camera, so the ribbon looks equally wide from every side;\n" +
             "• right, Lie along the ground: Fixed axis (0, 1, 0). Flat like a road that rises and falls with the curve.\n" +
             "Orbit the view to see the difference. Select a CPU Ribbon Renderer: the Inspector's Orientation card shows what drives it and offers the other presets. Each Render Graph also moves its ribbon at Position; the facing is found on the loop, before the move. Edit the knots (double-click the Point Set Output) and all three follow.\n" +
-            "96 個のパーティクルが Point Set「Loop」に等間隔に生まれ（曲線に等間隔）、そこにとどまります。Topology グラフが生まれた順につなぎ（Chain ◆ Rail）、この 1 つのトポロジーを 3 つの CPU Ribbon Renderer が描きます。どれも「ループ」がオンなので、輪にすき間ができません。それぞれの Render Graph で、Ribbon Facing を Render Output の Normal につないでいます。\n" +
+            "96 個のパーティクルが Point Set「Loop」に等間隔に生まれ（曲線に等間隔）、そこにとどまります。Topology Graph が生まれた順につなぎ（Chain ◆ Rail）、この 1 つの Topology を 3 つの CPU Ribbon Renderer が描きます。どれも「ループ」がオンなので、輪にすき間ができません。それぞれの Render Graph で、Ribbon Facing を Render Output の Normal につないでいます。\n" +
             "・左「Face a target」：対象の位置 (0, 1, 0)、つまりループの中心。水晶をかこむ冠のような帯になります。\n" +
             "・上「Face the camera」：どの点も面をカメラへ向けるので、どこから見ても同じ幅に見えます。\n" +
             "・右「Lie along the ground」：固定の軸 (0, 1, 0)。曲線に合わせて上り下りする、平らな道のようになります。\n" +

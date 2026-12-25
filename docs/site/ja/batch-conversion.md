@@ -12,8 +12,8 @@ title: 一括コンバーターとビルド自動化
 
 コンバーターはエディターの **VFX を書き出す...** と同じパッケージのコンパイラーを使うため、
 エディターで書き出せるものはすべて変換できます。Spawnable Group とネストしたスコープ、
-CPU／GPU パーティクル、Fluid 2D・Fluid 3D、World Field やトポロジーのグラフ、
-プロシージャルリソース、レンダラーが対象です。コンバーターとエンジン SDK は同じビルドを使ってください。
+CPU／GPU パーティクル、Fluid 2D・Fluid 3D、World Field や Topology のグラフ、
+Procedural のリソース、レンダラーが対象です。コンバーターとエンジン SDK は同じビルドを使ってください。
 エディターと同じく、対象エンジンごとにパッケージを書き出します（`Spark.unreal.lfxp`・`Spark.unity.lfxp`・
 `Spark.godot.lfxp`）。各エンジン用に設定したエンジンアセットが入ります（[エンジンごとのリソース](production-workflow.md#engine-resources)）。
 エディターもコンバーターも、パッケージを書き出す前にランタイムで一度読み込みます。ランタイムが受け付けない
@@ -102,7 +102,7 @@ Source/Curl.lfxproj
 | `--groups <directory>` | 複数指定可。参照 Group を指定ライブラリの最新版へ解決します。不足・競合は保存済みコピーへ黙って戻さず失敗します。 |
 | `--embedded-groups` | 保存された埋め込みリビジョンへ意図的に固定します。再現ビルド用の選択であり、エラー時の自動代替ではありません。 |
 | `--nodes <directory>` | 複数指定可。プロジェクト固有の JSON 定義を読み込み、不正定義は拒否します。未実装の native Node やエンジン登録コードを作る機能ではありません。 |
-| `--project <file>` | プロジェクト設定ファイル（`project.lfxsettings`）。`--nodes` のフォルダーにあるノードパックのうち、プロジェクトで使うものを決めます（[自分の GPU ノード](node-packs.md#own-gpu-nodes)）。[Sin や Pow などの精度](scalar-math-nodes.md#precision)と対象レンダラーも、ここから読みます。 |
+| `--project <file>` | プロジェクト設定ファイル（`project.lfxsettings`）。`--nodes` のフォルダーにあるノードパックのうち、プロジェクトで使うものを決めます（[自分の GPU ノード](node-packs.md#own-gpu-nodes)）。[Sin や Pow などの精度](scalar-math-nodes.md#precision)と対象 Renderer も、ここから読みます。 |
 | `--target-renderers <id,id>` | ゲームで使う可能性のある[レンダラー](engine-differences.md#check-renderers)です（例：`Godot/compatibility,Unity/urp`）。`--project` のファイルにある一覧の代わりに使います。エフェクト全体は描けないレンダラーごとに `warning: <入力>: …` の行が出て、描かれないノードの数と、エフェクトが再生を始めるかどうかがわかります。エフェクトはそのまま変換し、終了コードは 0 のままです。知らない id なら止まり、使える id を表示します。 |
 | `--trust-pack <パックの id>=<sha256>` | 複数指定可。ノードパックの DLL を、内容の SHA-256 が一致するときだけ実行します（[C# のコードで作るノード](node-packs.md#own-code-nodes)）。DLL はプログラムです。指定がなければ動かず、内容が違うときはコマンドが止まります。 |
 | `--force` | 既存出力の上書き許可。古い不要ファイルの削除・差分ビルドをする機能ではありません。 |

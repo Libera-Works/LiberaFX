@@ -56,7 +56,7 @@ Unreal は、エンジンのレンダラーが Deferred のときに描きます
 
 ## まだできないこと
 
-* **GPU パーティクル** では描けません。CPU パーティクルか Direct Draw を使います。
+* **GPU Particle** では描けません。CPU パーティクルか Direct Draw を使います。
 * **Engine Material** では動きません。動かす処理が LIBERA FX の作るシェーダーにあるからです。Procedural Material を使います。
 
 AI アシスタントはツール `libera_vertex_animation` を使います（[MCP ガイド](mcp-guide.md)）。

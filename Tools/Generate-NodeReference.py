@@ -347,7 +347,7 @@ def render(nodes, enums, modules, language):
         "追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。"
         if japanese else
         "See [scalar math recipes](scalar-math-nodes.md) for the ten new operations and examples. These require the updated runtime/SDK.", "",
-        "[CPU パーティクル](cpu-particles.md)と[リボンレンダラー](ribbon-renderer.md)には、専用の制作手順と対応範囲の説明があります。"
+        "[CPU Particle](cpu-particles.md) と[リボンレンダラー](ribbon-renderer.md)には、専用の制作手順と対応範囲の説明があります。"
         if japanese else
         "See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md) for their dedicated workflows and support boundaries.", "",
         "[クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。"
@@ -398,7 +398,8 @@ def render(nodes, enums, modules, language):
             if group not in families:
                 continue
             index, title, buckets = families[group]
-            text += [f'<span id="family-{index}"></span>', f"### {title}", ""]
+            # Its own name for the link: a group may have the title of one of its nodes (CPU Particle).
+            text += [f"### {title} {{#family-{index}}}", ""]
             for bucket, entries in buckets.items():
                 if bucket:
                     slug, bucket_en, bucket_ja = bucket

@@ -9,7 +9,7 @@ translation_url: /cpu-particles/
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 通常ノードをフルに使って表現力の高いパーティクルを組みます。
 
-**CPU パーティクル** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Constraint → トポロジー → 描画** の順にカードを進めます。
+**CPU Particle** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Constraint → Topology → 描画** の順にカードを進めます。
 
 手順を追って作るなら、まず[最初の噴水を作る](first-fountain.md)から始めてください。このページでは各ステージと変更できる設定を説明します。
 
@@ -27,7 +27,7 @@ translation_url: /cpu-particles/
 
 ### 1. 親グラフ：パーティクルを置く
 
-**CPU パーティクル** を選ぶと、インスペクターで **パーティクル上限**・**シード**・**Signal キューのサイズ**（1 ステップにパーティクルへ入る Signal の数）・**World Field に書き込む** を設定できます。ピンには **Emitter 行列**（Emitter Matrix）（Emitter の位置）と **描画行列**（Draw Matrix）（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **親の行列 → Emitter 行列** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
+**CPU Particle** を選ぶと、インスペクターで **パーティクル上限**・**シード**・**Signal キューのサイズ**（1 ステップにパーティクルへ入る Signal の数）・**World Field に書き込む** を設定できます。ピンには **Emitter 行列**（Emitter Matrix）（Emitter の位置）と **描画行列**（Draw Matrix）（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **親の行列 → Emitter 行列** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
 
 [![CPU Particle を置いた親グラフとインスペクター](../images/editor/cpu-particles-root-ja.png)](../images/editor/cpu-particles-root-ja.png)
 
@@ -35,7 +35,7 @@ translation_url: /cpu-particles/
 
 パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。順番は固定で、ステージの中は自由にノードをつなげます。**Flow のメモ** にはパーティクルについてのコメントを残せます。
 
-[![Emission・生成・更新・Constraint・トポロジーのカードが並ぶ CPU パーティクル Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
+[![Emission・生成・更新・Constraint・Topology のカードが並ぶ CPU パーティクル Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
 
 ### 3. 生成：生まれたときに一度だけ値を決める
 
@@ -54,7 +54,7 @@ translation_url: /cpu-particles/
 <a id="5-renderers-choose-how-particles-look"></a>
 ### 5. 描画：見た目を選ぶ
 
-描画（Renderer）のカードは最後に並びます。**+ 描画 (Renderer) を追加** で増やし、**削除** で取り除けます。
+描画（Renderer）のカードは最後に並びます。**+ Renderer を追加** で増やし、**削除** で取り除けます。
 
 | Renderer | 描くもの |
 |---|---|
@@ -63,13 +63,13 @@ translation_url: /cpu-particles/
 | **CPU Metaball Renderer** | 生存しているパーティクルを Marching Cubes で 1 つの滑らかな 3D メッシュとして描画します。インスペクターで **Iso Level**・**Voxel Size**・**Max Grid Resolution** を設定でき、Material ピンにマテリアルをつなげます。パーティクルの色は頂点カラーとしてブレンドされます。 |
 | **CPU Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |
 | **CPU Light Renderer** | 生きているパーティクルが、それぞれまわりのシーンを照らします（影は出ません）。位置・色・明るさ・半径は Render Graph で決めます。マテリアルはありません。[Light のレンダラー](light-renderer.md)を参照してください。 |
-| **CPU Ribbon Renderer** | パーティクルの ◆ トポロジーに沿ったリボン。Material ピンのマテリアル（Engine Material か Procedural Material。なければ組み込みの頂点カラーのリボン）で描きます。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
+| **CPU Ribbon Renderer** | パーティクルの ◆ Topology に沿ったリボン。Material ピンのマテリアル（Engine Material か Procedural Material。なければ組み込みの頂点カラーのリボン）で描きます。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
 
 どのカードも、マテリアル（Model のカードはモデルも）を CPU Particle のピン（*カード名: Material*、*カード名: Model*）で受けます。どのピンにも両方の種類をつなげます。Engine Material と Procedural Material、Engine Model と Procedural Model です。Procedural Material は Procedural Model に使い、Engine Model に使うとメッセージが出てビルドが止まります。Engine Material はどちらにも使え、Procedural Model のスロットは 0 の 1 つだけです（Decal のカードだけはデカール用の Engine Material のみ）。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけ届きます。カードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの値をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。
 
 Sprite・Model・Metaball のカードの **グラフを編集** で、そのレンダラーの [Render Graph](render-graph.md) が開きます。Render Graph はカメラや表面に対して各パーティクルをどう置くかを決めます。Sprite の既定グラフはカメラを向き、Model の既定グラフは Draw Matrix に従います。Render Graph の色はインスタンスごとのカスタムデータ（Metaball では頂点カラー）としてマテリアルに渡るので、それを読むマテリアルならパーティクルごとに色を付けられます。
 
-描画のカードは **Target** カードの下に並びます。**ターゲット: フレームバッファー** は先頭に並び、画面に描きます。新しいパーティクルはこのターゲットで始まりますが、ほかのターゲットと同じく削除できます（ターゲットがなければ何も描きません）。**+ ターゲットを追加** で、**Distortion** などの Render Texture スロットの下にレンダラーを置くと、ポストプロセス（陽炎・衝撃波）のためにマテリアルの RGBA をスロットへ書きます。Target カードごとの **+ 描画 (Renderer) を追加** には、そのターゲットに置けるレンダラーだけが出てきます。[Render Target](render-targets.md)を参照してください。
+描画のカードは **Target** カードの下に並びます。**ターゲット: フレームバッファー** は先頭に並び、画面に描きます。新しいパーティクルはこのターゲットで始まりますが、ほかのターゲットと同じく削除できます（ターゲットがなければ何も描きません）。**+ ターゲットを追加** で、**Distortion** などの Render Texture スロットの下にレンダラーを置くと、ポストプロセス（陽炎・衝撃波）のためにマテリアルの RGBA をスロットへ書きます。Target カードごとの **+ Renderer を追加** には、そのターゲットに置けるレンダラーだけが出てきます。[Render Target](render-targets.md)を参照してください。
 
 [![CPU Flow で Sprite の描画を選んだ画面](../images/editor/cpu-particles-draw-ja.png)](../images/editor/cpu-particles-draw-ja.png)
 
@@ -107,7 +107,7 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 * いちばん新しい粒は、Emitter より最大で 1 回の発生の間隔（1 / Rate 秒）だけ後ろにあります。粒をつなぐリボンは、そこで終わります。刃まで届かせるには、Rate を高くするか、サンプル **SwordTrail** のように 1 フレームに 1 粒にして、この設定を外します。
 * **パーティクル上限** がいっぱいのときは、そのフレームの最後のほうに生まれる粒が捨てられます。だから軌跡は Emitter の後ろで終わります。上限を上げてください。
 
-止めるには、**CPU パーティクル** か **GPU パーティクル** を選び、Inspector の **動いた道に沿って発生させる** を外します。すると 1 フレームに生まれる粒は、すべてフレームの終わりに Emitter がある場所に出ます。
+止めるには、**CPU Particle** か **GPU Particle** を選び、Inspector の **動いた道に沿って発生させる** を外します。すると 1 フレームに生まれる粒は、すべてフレームの終わりに Emitter がある場所に出ます。
 
 <a id="continuous-or-burst"></a>
 
@@ -138,12 +138,12 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 * **形状から放出**（Emit from Shape）：Attribute Graph の形状の内側・表面・縁のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。**新規: 球**・**新規: 箱**・**新規: 円** で形状も一度に作れます。新しい円は地面に寝ていて、**向き** で向きを変えられます。[形状から放出](point-sets.md#emit-from-shape) を参照してください。
 * **単位球内の乱数**（Random In Sphere）：形状を使わないランダムな向きと長さ。四方に広がる速度に使います。速さを掛けてください。
 * **Emitter 入力**（Emitter Input）：**Emitter 行列**・**Delta Matrix**・**エフェクト時間**（Effect Time）・**Seed**・**Rate**・**Capacity**。
-* **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **プロシージャルモデル**（Procedural Model）上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
+* **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model**（Procedural Model）上の点。[Procedural Mesh から放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
 * **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Noise Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。よく使うモジュールの並び（Initialize Particle、Add Velocity、Size / Color over Life など）は [標準モジュール](#standard-modules) を参照してください。
 
 パーティクルはそれぞれ、CPU パーティクルの **シード** とパーティクル ID から作った自分の **シード** を持つので、同じグラフとシードなら再生のたびに同じ結果になります。Spawn や Update に置いた Random ノードはつなぐ必要がありません。つながっていない Seed はパーティクルのシードになり、Sample Index もノードごとに決まります（[シード付き乱数](quaternion-random.md#unconnected-seed)）。すべてのパーティクルで同じ値にしたいときは、Seed に定数をつなぎます。同じ Seed で同じ順番に生まれた GPU のパーティクルは、同じ乱数を引きます（[GPU の乱数](gpu-particles.md#random)）。エフェクトのインスタンスはそれぞれ自分のインスタンスシードもシードに混ぜるので、置いたものや生成されたものは見た目がばらつきます。インスタンスシードが同じなら、同じ結果になります（[同じ見た目をくり返す、毎回変える](time-and-determinism.md#seeds)）。Random ノードの **ノードシード** を変えると、そのノード専用の乱数列になります（[ノードシード](quaternion-random.md#node-seed) を見てください）。
 
-動く Emitter にパーティクルを追従させるには、**CPU パーティクル → Emitter 行列** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter 入力 → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。新しい粒の最初の Update には、その粒が生まれてから Emitter が動いた分だけが届きます。**Burst** の粒では 0 です。
+動く Emitter にパーティクルを追従させるには、**CPU Particle → Emitter 行列** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter 入力 → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。新しい粒の最初の Update には、その粒が生まれてから Emitter が動いた分だけが届きます。**Burst** の粒では 0 です。
 
 生成・更新ステージの中では：
 
@@ -181,20 +181,20 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 
 <a id="emit-from-a-procedural-mesh-point-sets"></a>
 
-## プロシージャルメッシュから放出する（Point Set）
+## Procedural Mesh から放出する（Point Set）
 
-CPU パーティクルは **プロシージャルモデル** の表面から出せます。エンジンのメッシュを取り込まずに、Emitter の形をエディターの中だけで作れます。モデルは **Point Set** になります。Point Set は、モデルの点と、各点が持つ値（位置・法線・UV・色）の集まりです。Effect Graph は Point Set を名前で使います。
+CPU パーティクルは **Procedural Model** の表面から出せます。エンジンのメッシュを取り込まずに、Emitter の形をエディターの中だけで作れます。モデルは **Point Set** になります。Point Set は、モデルの点と、各点が持つ値（位置・法線・UV・色）の集まりです。Effect Graph は Point Set を名前で使います。
 
 1. ドキュメントの最初の画面で、**Attribute Graph** カードの **グラフを編集** を選びます。
-2. **プロシージャルモデル** と **Point Set Output** を置きます。モデルの形（たとえば Sphere）を選び、**Point Set Output → ソース** につなぎます。Point Set に名前（たとえば `Sphere`）を付けます。
-3. ルートに戻って **Effect Graph** を開き、**CPU パーティクル → 生成** を開きます。
+2. **Procedural Model** と **Point Set Output** を置きます。モデルの形（たとえば Sphere）を選び、**Point Set Output → ソース** につなぎます。Point Set に名前（たとえば `Sphere`）を付けます。
+3. ルートに戻って **Effect Graph** を開き、**CPU Particle → 生成** を開きます。
 4. **Point Set Sample** を置き、設定の **Point Set** で `Sphere` を選びます。パーティクルごとに表面の場所を 1 つ選び、**Location** として出力します。
 5. Location を **Read Point Attributes** につなぎます。**位置** をパーティクルの位置に、**法線** に速さを掛けたものを速度につなぎます。
 6. エフェクトを再生します。新しいパーティクルが形の上に現れ、外へ進みます。
 
 `CpuMeshSurface` サンプルにこの接続があります。
 
-* **選び方:** 表面は三角形を面積に比例して選び、その上の点を一様に選びます。頂点は頂点を選びます。**インデックス** を 0 以上にすると、乱数ではなくその三角形か頂点を選びます。点と三角形の数は **Point Set Info** で分かります。
+* **選び方:** 表面は三角形を面積に比例して選び、その上の点を一様に選びます。頂点は頂点を選びます。**番号** を 0 以上にすると、乱数ではなくその三角形か頂点を選びます。点と三角形の数は **Point Set Info** で分かります。
 * **UV0 と色** は同じ場所で読みます。色はメッシュの頂点色で、テクスチャではありません。
 * **空間:** 位置と法線はモデル自身の空間です。**Emitter 入力 → Matrix** で動かします（サンプルは Transform Point を使っています）。
 * **あとで読み直す:** 生成ステージで Location を **パーティクルステージ出力 → Location**（詳細のピン）につなぎます。更新ステージでは **パーティクルステージ入力 → Location** で同じ Location が返るので、モデルが変わっても同じ表面上の点を追えます。
@@ -292,7 +292,7 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 
 揺れるロープ、ボールにかぶさる布、ちぎれる鎖を、粒で作れます。粒どうしの間隔が保たれるので、1 つを引くと、となりもついてきます。
 
-1. **トポロジー** カードで、粒を線でつなぎます。1 列につなげばロープ、縦横につなげば布になります。
+1. **Topology** カードで、粒を線でつなぎます。1 列につなげばロープ、縦横につなげば布になります。
 2. **Constraint** カードを開き、**Constraint Solver** を置いて、その線を選びます。
 3. 留めたい粒の **InvMass** を 0 にします。その粒は動かず、残りがぶら下がります。
 4. 床やボールに当てるときは、Constraint Solver の上に **Constraint Shape** を置きます。
@@ -305,14 +305,14 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 
 ## パーティクルをリボンで描く
 
-1. パーティクルの **トポロジー** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology の出力**（Topology Output）で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
-2. Flow に戻り、**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選びます。新しいカードには、まだトポロジーが選ばれていないと表示されます。
-3. Ribbon のカードを選び、インスペクターの **トポロジー** で **◆ Wake** を選びます。幅と乗算色もここで設定します。
+1. パーティクルの **Topology** カードで **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology の出力**（Topology Output）で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
+2. Flow に戻り、**+ Renderer を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選びます。新しいカードには、まだ Topology が選ばれていないと表示されます。
+3. Ribbon のカードを選び、インスペクターの **Topology** で **◆ Wake** を選びます。幅と乗算色もここで設定します。
 4. テクスチャを貼るには、CPU Particle の *CPU Ribbon Renderer: Material* ピンにマテリアルをつなぎます。中で Procedural Texture を使う Procedural Material か、Engine Material です。つながないと、パーティクルの色で塗った白いリボンになります（[リボンレンダラー](ribbon-renderer.md#material)）。
 
-[![◆ Wake を描く Ribbon 描画。トポロジーはインスペクターで選ぶ](../images/editor/ribbon-renderer-ja.png)](../images/editor/ribbon-renderer-ja.png)
+[![◆ Wake を描く Ribbon 描画。Topology はインスペクターで選ぶ](../images/editor/ribbon-renderer-ja.png)](../images/editor/ribbon-renderer-ja.png)
 
-トポロジーを作る前に描画を追加しても構いません。トポロジーを選ぶまでは何も描きません。GPU Particle にも同じ Ribbon 描画があります。両端を固定した縄のように、パーティクルではない線を描くときは[Ribbon](ribbon-renderer.md)を参照してください。
+Topology を作る前に描画を追加しても構いません。Topology を選ぶまでは何も描きません。GPU Particle にも同じ Ribbon 描画があります。両端を固定した縄のように、パーティクルではない線を描くときは[Ribbon](ribbon-renderer.md)を参照してください。
 
 <a id="spawnable-ownership"></a>
 

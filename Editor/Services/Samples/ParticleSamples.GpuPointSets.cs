@@ -21,7 +21,7 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         root.Comment("GPU Point Set sources (#140) · GPU Swarm → Particle Points / Topology Points → GPU Copy (GPU, 1 frame) and CPU Echo (readback, 2-3 frames)\n" +
-            "GPU Swarm に 16 個の静止した粒を並べ、Particle Points で Point Set「Swarm Points」、Chain トポロジーを Topology Points で線の Point Set「Swarm Lines」にします。GPU Copy は i 番目の粒を Swarm Points の i 番目の点に毎フレーム移し（GPU、1 フレーム遅れ）、CPU Echo は Swarm Points の点から生まれます（読み戻し、2〜3 フレーム遅れ）。");
+            "GPU Swarm に 16 個の静止した粒を並べ、Particle Points で Point Set「Swarm Points」、Chain の Topology を Topology Points で線の Point Set「Swarm Lines」にします。GPU Copy は i 番目の粒を Swarm Points の i 番目の点に毎フレーム移し（GPU、1 フレーム遅れ）、CPU Echo は Swarm Points の点から生まれます（読み戻し、2〜3 フレーム遅れ）。");
         root.System(false, 0, 30, 1, [1, .6, .2, 1], pointSet: GpuPointSetPoints, pointSetDomain: "vertex", name: "Echo", size: .05);
         var swarm = root.AddChild("GpuParticle", GpuPointSetSwarm, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, GpuPointSetParticles)], []),
             (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(State("swarm", 64, """

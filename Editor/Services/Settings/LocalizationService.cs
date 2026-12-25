@@ -14,6 +14,8 @@ public sealed class LocalizationService : ObservableObject
 {
     private static readonly Uri TranslationsUri = new("avares://LiberaFx/Assets/Translations");
     private readonly Dictionary<string, Dictionary<string, string>> _translations = new(StringComparer.Ordinal);
+    /// <summary>The Japanese name that a label had before it was renamed (#460), by its key: the search still finds it, nothing shows it.</summary>
+    private readonly Dictionary<string, string> _formerWords;
     private readonly string _settingsPath;
     private readonly Application _application;
     private readonly Dictionary<string, ResourceDictionary> _resourceDictionaries = new(StringComparer.Ordinal);
@@ -160,6 +162,8 @@ public sealed class LocalizationService : ObservableObject
             }
             _translations.Add(language.Id, strings);
         }
+        using (var stream = AssetLoader.Open(new Uri(TranslationsUri + "/former-words.json")))
+            _formerWords = JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? [];
         if (_translations["en"].Count == 0) throw new InvalidDataException("English translation catalog is missing.");
         var settings = LoadLanguage();
         _selectedLanguage = Languages.Single(language => language.Id == settings.Language);
@@ -200,6 +204,7 @@ public sealed class LocalizationService : ObservableObject
         }
         return string.Join(" ", new[] { fallback }
             .Concat(_translations.Values.Select(strings => strings.GetValueOrDefault(key)))
+            .Append(_formerWords.GetValueOrDefault(key))
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Distinct(StringComparer.Ordinal));
     }

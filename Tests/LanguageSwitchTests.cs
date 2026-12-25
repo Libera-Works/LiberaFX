@@ -86,8 +86,11 @@ internal static class LanguageSwitchTests
             var enMenuTitle = window.GetVisualDescendants().OfType<MenuItem>().First().Header?.ToString();
             var enHistoryHeader = historyPane.Title;
             var enOutlinerTitle = outlinerPane.Title;
-            var enGpuNodeTitle = gpuNode.OriginalNodeName;
-            var enProcNodeTitle = procNode.OriginalNodeName;
+            // GPU Particle and Procedural Material have the same name in both languages (#460): the titles are read from a comment in each graph.
+            var gpuGraphNote = graph.Nodes.First(node => node.Definition.Kind == GraphNodeKind.Comment);
+            var procGraphNote = procGraph.CreateNode(GraphNodeKind.Comment);
+            var enGpuNodeTitle = gpuGraphNote.OriginalNodeName;
+            var enProcNodeTitle = procGraphNote.OriginalNodeName;
             var enSettingsResource = Application.Current!.Resources.TryGetResource("Text.Editor.SettingsTitle", null, out var resEn)
                 ? resEn?.ToString()
                 : null;
@@ -127,13 +130,13 @@ internal static class LanguageSwitchTests
             Console.WriteLine(
                 $"[NodeLangBench EN->JA] save={timingsNodeJa.SaveMs:F2}ms notify={timingsNodeJa.NotifyHandlersMs:F2}ms flush={totalNodeJaMs - afterNodeSetMs:F2}ms total={totalNodeJaMs:F2}ms | top: {localization.LastSlowHandlersSummary}");
 
-            Require(gpuNode.OriginalNodeName != enGpuNodeTitle && procNode.OriginalNodeName != enProcNodeTitle,
-                $"Node titles did not update to Japanese: gpu='{gpuNode.OriginalNodeName}', proc='{procNode.OriginalNodeName}'");
+            Require(gpuGraphNote.OriginalNodeName != enGpuNodeTitle && procGraphNote.OriginalNodeName != enProcNodeTitle,
+                $"Node titles did not update to Japanese: gpu='{gpuGraphNote.OriginalNodeName}', proc='{procGraphNote.OriginalNodeName}'");
 
             localization.SelectedNodeLanguage = en;
             Dispatcher.UIThread.RunJobs();
-            Require(gpuNode.OriginalNodeName == enGpuNodeTitle && procNode.OriginalNodeName == enProcNodeTitle,
-                $"Node titles did not restore to English: gpu='{gpuNode.OriginalNodeName}', proc='{procNode.OriginalNodeName}'");
+            Require(gpuGraphNote.OriginalNodeName == enGpuNodeTitle && procGraphNote.OriginalNodeName == enProcNodeTitle,
+                $"Node titles did not restore to English: gpu='{gpuGraphNote.OriginalNodeName}', proc='{procGraphNote.OriginalNodeName}'");
 
             // Measure JA -> EN
             sw.Restart();

@@ -297,7 +297,7 @@ public static partial class ParticleSamples
             "The Visitor, a bright light tagged Libera.Visitor, flies through it. Two World Fields tell each drone how near something is: Visitor collects that light, Player every Libera Field Source tagged Libera.Player in the game. " +
             "Their push is added to the Spring, so the drones make way and come back. A drone nearer than 1.4 m is hit: Broken for keeps the seconds since then, and it has no Spring any more, only gravity and the ground (Collide Plane), and blinks white, until the show starts over. " +
             "In a game, remove the Visitor and put a Field Source on the player or on a projectile.\n" +
-            $"ショー：{Drones} 個の粒が一度だけ離着陸の場所に生まれ、消えません。アトリビュートグラフに、形ごとに 1 つの Point Set があります。Update では、n 番目の粒がすべての形の線の上で自分の場所を読みます（Sample Curve）。形ごとに 1 つある Lerp の列が、時間が来ると Goal を次の形へ移し、" +
+            $"ショー：{Drones} 個の粒が一度だけ離着陸の場所に生まれ、消えません。Attribute Graph に、形ごとに 1 つの Point Set があります。Update では、n 番目の粒がすべての形の線の上で自分の場所を読みます（Sample Curve）。形ごとに 1 つある Lerp の列が、時間が来ると Goal を次の形へ移し、" +
             "Spring が粒をそこへ飛ばします。最後は元の場所に戻るので、つなぎ目なく繰り返します。形を変えるには、点を動かします。形を足すには、Point Set を 1 つ、Update に 1 行（Sample Curve → by row → in the sky → Lerp）を足します。\n" +
             "明るい光 Visitor（タグ Libera.Visitor）が、その中を飛びます。2 つの World Field が、近くに何かがいることを粒ごとに教えます。Visitor はその光を、Player はゲームの中の Libera.Player タグの Libera Field Source を集めます。" +
             "その押す力を Spring に足すので、粒は避けて、また戻ります。1.4 m より近づかれた粒は壊れ、それからの秒数を Broken for が覚えます。もう Spring は効かず、重力と地面（Collide Plane）だけになり、ショーが最初に戻るまで白く点滅します。" +

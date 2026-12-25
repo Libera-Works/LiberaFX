@@ -76,8 +76,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="category-control"></span>
 ## Flow and lifecycle
 
-<span id="family-15"></span>
-### Signal nodes
+### Signal nodes {#family-15}
 
 <span id="node-sequence"></span>
 #### Sequence
@@ -99,8 +98,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 
-<span id="family-7"></span>
-### Lifecycle
+### Lifecycle {#family-7}
 
 <span id="node-currentphase"></span>
 #### Current Phase
@@ -254,8 +252,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
-<span id="family-16"></span>
-### Spawnable Group
+### Spawnable Group {#family-16}
 
 <span id="family-16-scope"></span>
 #### Instance events and age
@@ -469,8 +466,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Value `value` (`vector4`): `[0, 0, 0, 0]`
 
-<span id="family-8"></span>
-### Logic
+### Logic {#family-8}
 
 <span id="node-and"></span>
 #### And
@@ -652,8 +648,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Also found by:** `exclusive or`, `different`, `排他的論理和`, `どちらか一方`
 
-<span id="family-group-emission"></span>
-### Emission
+### Emission {#family-group-emission}
 
 <span id="node-emissionburst"></span>
 #### Burst
@@ -708,8 +703,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="category-values"></span>
 ## Values and math
 
-<span id="family-13"></span>
-### Parameter nodes
+### Parameter nodes {#family-13}
 
 <span id="node-bool"></span>
 #### Bool
@@ -810,8 +804,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Value `value` (`string`): `""`
 
-<span id="family-9"></span>
-### Math
+### Math {#family-9}
 
 <span id="family-9-scalars"></span>
 #### Scalar operations
@@ -1365,8 +1358,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 
-<span id="family-18"></span>
-### Vectors
+### Vectors {#family-18}
 
 <span id="family-18-arithmetic"></span>
 #### Vector arithmetic
@@ -1983,8 +1975,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
 
-<span id="family-10"></span>
-### Matrices / Transforms
+### Matrices / Transforms {#family-10}
 
 <span id="node-decomposetransform"></span>
 #### Decompose Transform
@@ -2138,8 +2129,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Length axis (the mesh axis that runs from Start to End) `lengthAxis` (`TwoPointLengthAxis`): Y (1) — Options: X / Y / Z
   - Pivot `pivot` (`TwoPointPivot`): Center (midpoint; for meshes with a centre pivot) (0) — Options: Center (midpoint; for meshes with a centre pivot) / Start (for meshes whose pivot is at one end)
 
-<span id="family-12"></span>
-### Orientation
+### Orientation {#family-12}
 
 <span id="node-cameraanchor"></span>
 #### Camera Anchor
@@ -2164,8 +2154,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - View `view` (`string`): `"Game"`
 
-<span id="family-group-quaternion"></span>
-### Quaternion
+### Quaternion {#family-group-quaternion}
 
 <span id="node-quaternionaxisangle"></span>
 #### Quaternion Axis Angle
@@ -2316,8 +2305,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
-<span id="family-group-random"></span>
-### Random
+### Random {#family-group-random}
 
 <span id="node-randomfloat"></span>
 #### Random Float
@@ -2390,8 +2378,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Max XYZ `max` (`vector3`): `[1, 1, 1]`
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
 
-<span id="family-0"></span>
-### Curve nodes
+### Curve nodes {#family-0}
 
 <span id="node-floatfcurve"></span>
 #### Float F-Curve
@@ -2410,8 +2397,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="category-composition"></span>
 ## Groups and host I/O
 
-<span id="family-4"></span>
-### Graph nodes
+### Graph nodes {#family-4}
 
 <span id="node-graphgroup"></span>
 #### Graph Group
@@ -2433,8 +2419,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Instance Matrix binding `instanceMatrixBinding` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
 
-<span id="family-5"></span>
-### Group boundary
+### Group boundary {#family-5}
 
 <span id="node-groupinputbool"></span>
 #### Group Input (Bool)
@@ -2626,8 +2611,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
-<span id="family-3"></span>
-### Game I/O
+### Game I/O {#family-3}
 
 <span id="node-inputproperty"></span>
 #### Input Property
@@ -2691,8 +2675,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Then `then`: `Signal`, Happened `active`: `Float`, Kind `kind`: `Float`, Offset `offset`: `FloatX3`, Distance `distance`: `Float`, Delta Matrix `delta`: `Matrix`, Previous Matrix `previous`: `Matrix`, New Matrix `next`: `Matrix`
 - **Usable in:** Effect Graph
 
-<span id="family-6"></span>
-### Instance Game I/O
+### Instance Game I/O {#family-6}
 
 <span id="node-instanceinputproperty"></span>
 #### Instance Input Property
@@ -2744,8 +2727,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Name `name` (`string`): `""`
   - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
 
-<span id="family-11"></span>
-### Host transforms
+### Host transforms {#family-11}
 
 <span id="node-instancematrix"></span>
 #### Instance Matrix
@@ -2769,8 +2751,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="category-visuals"></span>
 ## Rendering and particles
 
-<span id="family-14"></span>
-### Rendering
+### Rendering {#family-14}
 
 <span id="node-cpuparticledecalrenderer"></span>
 #### CPU Decal Renderer
@@ -2959,8 +2940,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Start `start` (`string`): `"together"`
   - Frames a second `frameRate` (`float`): `30.0`
 
-<span id="family-group-ribbon"></span>
-### Ribbon
+### Ribbon {#family-group-ribbon}
 
 <span id="node-ribbonpointhistory"></span>
 #### Ribbon Point History
@@ -2991,8 +2971,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Source name `sourceName` (`string`): `""`
 
-<span id="family-group-emitters"></span>
-### Emitters
+### Emitters {#family-group-emitters}
 
 <span id="node-emitfromshape"></span>
 #### Emit from Shape
@@ -3124,8 +3103,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Sweep seconds `duration` (`float`): `1`
   - Curve number `curve` (`float`): `0`
 
-<span id="family-group-cpu-particles"></span>
-### CPU Particles
+### CPU Particles {#family-group-cpu-particles}
 
 <span id="node-cpuparticle"></span>
 #### CPU Particle
@@ -3717,8 +3695,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Result `kind` (`int`): `0`
   - Field `field` (`int`): `0`
 
-<span id="family-2"></span>
-### GPU
+### GPU {#family-2}
 
 <span id="node-flowmapfield"></span>
 #### Flow Map Field
@@ -3850,8 +3827,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="category-tools"></span>
 ## Authoring and preview
 
-<span id="family-17"></span>
-### Utilities
+### Utilities {#family-17}
 
 <span id="node-comment"></span>
 #### Comment
@@ -3870,8 +3846,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Font size (0 = default) `fontSize` (`float`): `0`
   - Image `image` (`commentImage`): `""`
 
-<span id="family-1"></span>
-### Debug (Preview Only)
+### Debug (Preview Only) {#family-1}
 
 <span id="node-debugmodel"></span>
 #### Debug Model [PREVIEW ONLY]
@@ -3905,8 +3880,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="category-other"></span>
 ## Other definitions
 
-<span id="family-group-collision"></span>
-### Collision
+### Collision {#family-group-collision}
 
 <span id="node-collidebox"></span>
 #### Collide Box
@@ -3986,8 +3960,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Sphere Radius (m) `sphereRadius` (`float`): `1.0`
   - Inside (0 or 1) `inside` (`float`): `0`
 
-<span id="family-group-custom-topology"></span>
-### Custom Topology
+### Custom Topology {#family-group-custom-topology}
 
 <span id="node-topologybirthoffset"></span>
 #### Point By Birth Offset
@@ -4021,8 +3994,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Index `index`: `Float`, Count `count`: `Float`, Position `position`: `FloatX3`, Color `color`: `Color`, Size `size`: `Float`, ID `id`: `Float`
 - **Usable in:** Custom Topology
 
-<span id="family-group-field"></span>
-### Field
+### Field {#family-group-field}
 
 <span id="node-worldfieldcarry"></span>
 #### Carry Field
@@ -4290,8 +4262,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Bake Frames per Second `bakeFps` (`float`): `30`
   - Bake Loops `bakeLoop` (`bool`): `false`
 
-<span id="family-group-flow"></span>
-### Flow
+### Flow {#family-group-flow}
 
 <span id="node-namedreroutedeclaration"></span>
 #### Named Reroute Declaration
@@ -4324,8 +4295,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Out `out`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
-<span id="family-group-noise"></span>
-### Noise
+### Noise {#family-group-noise}
 
 <span id="node-curlnoise"></span>
 #### Curl Noise
@@ -4381,8 +4351,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Octaves (1-8) `octaves` (`float`): `3`
   - Gain (0-1) `gain` (`float`): `0.5`
 
-<span id="family-group-point-attributes"></span>
-### Point Attributes
+### Point Attributes {#family-group-point-attributes}
 
 <span id="node-pointsetnoise"></span>
 #### Point Noise
@@ -4419,8 +4388,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - UV `uvSet` (`string`): `"uv0"`
   - Outside 0 to 1 `address` (`string`): `"wrap"`
 
-<span id="family-group-point-sets"></span>
-### Point Sets
+### Point Sets {#family-group-point-sets}
 
 <span id="node-pointsetattributes"></span>
 #### Point Attributes
@@ -4662,8 +4630,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Low (weight 0) `low` (`float`): `0`
   - High (weight 1) `high` (`float`): `1`
 
-<span id="family-group-post-process"></span>
-### Post Process
+### Post Process {#family-group-post-process}
 
 <span id="node-postprocessscreen"></span>
 #### Post Process Screen
@@ -4699,8 +4666,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Priority `priority` (`int`): `0`
   - Mode `mode` (`PostProcessMode`): Blend (0) — Options: Blend / Override
 
-<span id="family-group-preview"></span>
-### Preview
+### Preview {#family-group-preview}
 
 <span id="node-previewcopy"></span>
 #### Preview Copy
@@ -4711,8 +4677,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Index `index`: `Float`, Count `count`: `Float`, Loop `loop`: `Float`, Seed `seed`: `Float`
 - **Usable in:** Motion graph of the preview
 
-<span id="family-group-procedural"></span>
-### Procedural
+### Procedural {#family-group-procedural}
 
 <span id="node-geometryarray"></span>
 #### Array
@@ -5937,8 +5902,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, Point Attributes
 - **Needs from the engine:** Procedural Texture that stays the same ([what each renderer can draw](engine-differences.md#renderers))
 
-<span id="family-group-render-graph"></span>
-### Render Graph
+### Render Graph {#family-group-render-graph}
 
 <span id="node-rendercamerawrap"></span>
 #### Camera Wrap
@@ -6054,8 +6018,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Outputs:** View Matrix `matrix`: `Matrix4x4`, Projection `projection`: `FloatX4`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 
-<span id="family-group-topology"></span>
-### Topology
+### Topology {#family-group-topology}
 
 <span id="node-topologychain"></span>
 #### Chain

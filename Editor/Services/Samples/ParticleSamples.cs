@@ -225,7 +225,7 @@ public static partial class ParticleSamples
             "Debris (tagged Libera.Debris) appears around the core. The World Field graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
             "The World Topology graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
-            "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、World Topology グラフ が中心から捕まえたものすべてへ接続線を引きます。");
+            "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、World Topology Graph が中心から捕まえたものすべてへ接続線を引きます。");
         var graph = root.Graph;
         graph = graph with
         {
@@ -389,7 +389,7 @@ public static partial class ParticleSamples
             "Fluid3DWorldField" => "Fluid3DWorldField · World Fields push the fluid, and the fluid publishes itself\n" +
                 "The World Field graph's Core attracts; the smoke reads Pull as a World force and bends towards it. The smoke is tagged Libera.Smoke, " +
                 "so the Smoke Field collects its dense cells (GPU readback, a few frames late) and the particles fly to the cloud.\n" +
-                "フィールドが煙を引き寄せ、タグの付いた煙は World Field に公開され、パーティクルが煙に集まります。",
+                "Field が煙を引き寄せ、タグの付いた煙は World Field に公開され、パーティクルが煙に集まります。",
             _ => "Fluid3DSmoke · rising smoke in a 1 m box, 64³ cells, vorticity confinement.\n" +
                 "Draw Matrix moves and scales the box. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
                 "立ち上る 3D の煙です。"

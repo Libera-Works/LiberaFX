@@ -26,7 +26,7 @@ title: Point Set
 
 | ソース | 点 |
 | --- | --- |
-| **プロシージャルモデル** | エディターで作る形（球・トーラス・ノットなど）。 |
+| **Procedural Model** | エディターで作る形（球・トーラス・ノットなど）。 |
 | **Procedural Spline** | エディターで作る曲線。[曲線を使う](#use-a-curve)を参照してください。 |
 | **Point File** | OBJ・PLY・glTF・FBX ファイルの点。モデルやスキャンした点群。[ファイルの点を使う](#point-files)を参照してください。 |
 | **Text** | 文字の形。[粒で言葉を作る](#text)を参照してください。 |
@@ -34,7 +34,7 @@ title: Point Set
 | **Engine Spline** | ゲームエンジンのスプライン（スロットで受け取る）。[エンジンの曲線](#curves-from-the-engine)を参照してください。 |
 | **External Points** | ゲームが送る任意の点のリスト（敵・着弾点・経由地など）。スロットで受け取り、三角形はありません。[ゲームからの点](#points-from-the-game)を参照してください。 |
 | **パーティクルの点**（Particle Points） | このエフェクト内の CPU または GPU パーティクルシステムの生きているパーティクル。三角形はありません。読む側には 1 フレーム前の値が見えます。[GPU パーティクルを元にする](#gpu-particles-as-a-source) も参照。 |
-| **Topology Points** | ◆ トポロジー（CPU / GPU パーティクル、Field、Point Set から作ったもの）の線。線上の各点が点に、各線分がプリミティブになるので、表面で選ぶと線に沿って均等にパーティクルが散らばります。読む側には 1 フレーム前の値が見えます。 |
+| **Topology Points** | ◆ Topology（CPU / GPU パーティクル、Field、Point Set から作ったもの）の線。線上の各点が点に、各線分がプリミティブになるので、表面で選ぶと線に沿って均等にパーティクルが散らばります。読む側には 1 フレーム前の値が見えます。 |
 
 Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph** に置きます。World Field や World Topology と同じく、上から下へ流れるカードの画面です。上に元、間に必要なら **Point Attributes**（点ごとの色）と **Point Set Weight**、下に **Point Set Output** を置きます。Output が Point Set に名前（ファイル内で重複不可）を付け、ほかのグラフはその名前で参照します。
 
@@ -53,9 +53,9 @@ Local の行はエフェクトの中だけで完結し、ほかのエフェク�
 ## 1. サンプルを開く（1 分）
 
 1. `Assets/Samples/CpuMeshSurface.lfxproj` を開き、**ファイル → 名前を付けて保存** で自分用のコピーを作ります。
-2. **Attribute Graph** カードを開きます。**プロシージャルモデル**（球）のカードには点と三角形の数が出ていて、その下の **Point Set Output**「**Sphere**」のカードに流れます。Output カードには点のサムネイルとタグが出ます。カードをつなぐには、カード下の点から別のカードへドラッグします（下のカードの上の点から、上のカードへドラッグしてもつながります）。空いているところを右クリックするとカードを追加できます。
+2. **Attribute Graph** カードを開きます。**Procedural Model**（球）のカードには点と三角形の数が出ていて、その下の **Point Set Output**「**Sphere**」のカードに流れます。Output カードには点のサムネイルとタグが出ます。カードをつなぐには、カード下の点から別のカードへドラッグします（下のカードの上の点から、上のカードへドラッグしてもつながります）。空いているところを右クリックするとカードを追加できます。
 
-[![Attribute Graph：プロシージャルの球を Point Set Output「Sphere」へつないだ例](../images/editor/point-set-attribute-graph-ja.png)](../images/editor/point-set-attribute-graph-ja.png)
+[![Attribute Graph：Procedural の球を Point Set Output「Sphere」へつないだ例](../images/editor/point-set-attribute-graph-ja.png)](../images/editor/point-set-attribute-graph-ja.png)
 
 どの Procedural Model でも使えます。カードで球をトーラスやノットに変えると、パーティクルもそれに従います。
 
@@ -65,7 +65,7 @@ Attribute Graph で右クリックし、**ノードを追加 ▸ 形状** から
 
 [![4 枚の形状カード：球、円、モディファイアが 2 つ付いた動く角、葉](../images/editor/point-set-shape-cards-ja.png)](../images/editor/point-set-shape-cards-ja.png)
 
-* **名前：** パーティクル・フィールド・トポロジーが読む名前です。同じ名前の Point Set は 2 つ作れません。つないだカードの元にするだけの形状なら、名前を空にします。
+* **名前：** パーティクル・Field・Topology が読む名前です。同じ名前の Point Set は 2 つ作れません。つないだカードの元にするだけの形状なら、名前を空にします。
 * **形状・分割数・サイズ：** 球と円は**半径**、ほかの形状は軸ごとのサイズです。球は 32 × 16 分割から始まります。円には**向き**もあります。**上向き**は地面に寝て、**前向き**は立ちます（X と Y）。
 * **+ モディファイア：** 「ねじる」「曲げる」などを加えます。モディファイアを押すと、オフにする・削除する・値を変えることができます。
 * **グラフで開く：** 形状のすべての設定です。今までと同じ Procedural Model のグラフです。
@@ -91,7 +91,7 @@ Attribute Graph で右クリックし、**ノードを追加 ▸ 形状** から
 
 [![パーティクルの Spawn ステージ：Point Set Sample → Read Point Attributes → Transform Point → Spawn 出力](../images/editor/point-set-emitter-ja.png)](../images/editor/point-set-emitter-ja.png)
 
-プレビューを再生すると、パーティクルが球の表面から飛び出します。**選び方** を **頂点** にすると点そのものから出ます。**インデックス**（0 以上）を指定すると、ランダムではなくその三角形や頂点を選びます。−1 でランダムです。**番号の扱い** は、番号が数を超えたときの動きです。**折り返す** は 0 に戻り、**最後で止める** は最後の要素のまま、**別の集合に合わせる** は 2 つの集合の数の比で番号を伸ばします（[点 1 つに粒 1 つ](#one-particle-per-point) を参照）。**乱数の系列** が同じなら、Spawn と Update で同じパーティクルに同じ場所が選ばれます。
+プレビューを再生すると、パーティクルが球の表面から飛び出します。**選び方** を **頂点** にすると点そのものから出ます。**番号**（0 以上）を指定すると、ランダムではなくその三角形や頂点を選びます。−1 でランダムです。**番号の扱い** は、番号が数を超えたときの動きです。**先頭に戻る** は 0 に戻り、**最後で止める** は最後の要素のまま、**別の集合に合わせる** は 2 つの集合の数の比で番号を伸ばします（[点 1 つに粒 1 つ](#one-particle-per-point) を参照）。**乱数の系列** が同じなら、Spawn と Update で同じパーティクルに同じ場所が選ばれます。
 
 ### 形状から放出：単純なエミッターならノード 1 つ {#emit-from-shape}
 
@@ -125,11 +125,11 @@ GPU パーティクルの Spawn ステップでも同じように選べます。
 * **Low** と **High** を同じ値にするとマスクになり、その値以上の点だけから出ます。位置 Y で Low = High = 0.01 にすると上半分だけから出ます。
 
 * **Skeletal Mesh** の場合だけ、**ボーン（スキンウェイト）** を選び、`Hand_L*, Forearm_L` のようにボーンを並べます（`*` は任意の文字を表します）。各点の重みはそのボーンへのスキンウェイトなので、キャラクターの一部分から出て、動きにも追従します。
-* **Engine Mesh**・**Skeletal Mesh**・**プロシージャルモデル** では、**セクション（マテリアルスロット）** を選び、`Visor` や `Body*`、2 番目のセクションなら `#1` のように並べます。そのセクションの三角形は重み 1、ほかは 0 なので、ヘルメットのバイザーだけ、のようにその部分だけから出ます。エンジンのメッシュでは、セクション名はマテリアルスロット名（Unreal）、レンダラーのマテリアル名（Unity）、サーフェス名（Godot）です。Procedural Model はセクション 1 つ（`#0`）です。
+* **Engine Mesh**・**Skeletal Mesh**・**Procedural Model** では、**セクション（マテリアルスロット）** を選び、`Visor` や `Body*`、2 番目のセクションなら `#1` のように並べます。そのセクションの三角形は重み 1、ほかは 0 なので、ヘルメットのバイザーだけ、のようにその部分だけから出ます。エンジンのメッシュでは、セクション名はマテリアルスロット名（Unreal）、レンダラーのマテリアル名（Unity）、サーフェス名（Godot）です。Procedural Model はセクション 1 つ（`#0`）です。
 
 Point Set ビューアーには **Weight** 列が出ます（エンジンのメッシュが必要なボーングループとセクションを除く）。すべての重みが 0 のときは重みなしと同じに選ぶので、エフェクトは出続けます。Skeletal Mesh は基本ポーズの値で重みを決めます。
 
-重みをつけた集合では、**インデックス** と **Point Set Count** も選ばれた部分だけを対象にします。インデックス 0 は選ばれた最初の点、1 は次の点、と進むので、選んだ部分だけを順にたどれます。
+重みをつけた集合では、**番号** と **Point Set Count** も選ばれた部分だけを対象にします。インデックス 0 は選ばれた最初の点、1 は次の点、と進むので、選んだ部分だけを順にたどれます。
 
 Skeletal Mesh では、**Read Point Attributes** の詳細ピンに **ボーン番号** と **ボーンの重み** もあります。点に効いている上位 4 本のボーンと、そのスキンウェイトです（三角形上では、いちばん近い角の値）。ほかの集合では 0 になります。
 
@@ -137,7 +137,7 @@ Skeletal Mesh では、**Read Point Attributes** の詳細ピンに **ボーン�
 
 **Point Set Count**（Emission グラフ）は Point Set の点の数を出します。**数える要素** を **三角形 / 線分** にすると三角形の数です。**Initial Burst** の値につなぐと、点 1 つにつき粒がちょうど 1 つ生まれます。重みをつけた集合は選んだ部分だけを数えます。エンジンのメッシュは、エンジンが送ってくるまで 0 です。
 
-Spawn では **パーティクル ID** を **Point Set Sample → インデックス** につなぎ、**選び方** を **頂点** にします。粒 i が点 i の上に生まれます。数の違う 2 つの集合を対応させるには、2 つ目の集合を同じインデックスで、**番号の扱い** を **別の集合に合わせる**、**合わせる集合** を 1 つ目の集合にして選びます。番号 i が ⌊i × この集合の点の数 ÷ もう一方の点の数⌋ になるので、粒が 2 つ目の形の上に均等に広がります。[形から形へモーフ](particle-goals.md#morph-between-shapes) では、これで球をトーラスに変えます。
+Spawn では **パーティクル ID** を **Point Set Sample → 番号** につなぎ、**選び方** を **頂点** にします。粒 i が点 i の上に生まれます。数の違う 2 つの集合を対応させるには、2 つ目の集合を同じインデックスで、**番号の扱い** を **別の集合に合わせる**、**合わせる集合** を 1 つ目の集合にして選びます。番号 i が ⌊i × この集合の点の数 ÷ もう一方の点の数⌋ になるので、粒が 2 つ目の形の上に均等に広がります。[形から形へモーフ](particle-goals.md#morph-between-shapes) では、これで球をトーラスに変えます。
 
 ### 点に色を付ける {#colour-the-points}
 
@@ -150,7 +150,7 @@ Spawn では **パーティクル ID** を **Point Set Sample → インデッ�
 
 [![カードの流れになった Attribute Graph：球、Point Attributes、Point Set Weight、サムネイル付きの Output「Patches」](../images/editor/point-set-attributes-ja.png)](../images/editor/point-set-attributes-ja.png)
 
-Point Attributes のグラフの中では、**Point Set Point** で点の **Position**・**Normal**・**Color**・**U** と **V**（UV0）・**Index**・点の数 **Count**・**Fraction**（Index ÷ (Count − 1)）が取れます。ふつうの計算ノードもそのまま使えます。Point Attributes は 1 つの Point Set に 1 つまでで、Point Set Weight の前でも後ろでもかまいません。重みは常に新しい色を読みます。Skeletal Mesh では基本ポーズで色を決め、CPU パーティクルのパーティクルの点と Topology Points では毎フレーム計算し直します。
+Point Attributes のグラフの中では、**Point Set Point** で点の **Position**・**Normal**・**Color**・**U** と **V**（UV0）・**番号**・点の数 **Count**・**Fraction**（Index ÷ (Count − 1)）が取れます。ふつうの計算ノードもそのまま使えます。Point Attributes は 1 つの Point Set に 1 つまでで、Point Set Weight の前でも後ろでもかまいません。重みは常に新しい色を読みます。Skeletal Mesh では基本ポーズで色を決め、CPU パーティクルのパーティクルの点と Topology Points では毎フレーム計算し直します。
 
 ### 自分の属性 {#your-own-attributes}
 
@@ -175,12 +175,12 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 `Assets/Samples/CpuPointSetTopology.lfxproj` を開きます。線でできた球と輪のサンプルです。オレンジの輪は 4 つのグラフを順につないでいます。
 
-1. **Attribute Graph**：平たい輪を Point Set「**Ring**」にし、`Libera.Seeds` タグを付けます（Point Set Output カードの **タグ…** ボタン）。**Topology Points** がトポロジー「**Lattice**」を Point Set「**Lattice Lines**」に戻します。
+1. **Attribute Graph**：平たい輪を Point Set「**Ring**」にし、`Libera.Seeds` タグを付けます（Point Set Output カードの **タグ…** ボタン）。**Topology Points** が Topology「**Lattice**」を Point Set「**Lattice Lines**」に戻します。
 2. **World Field**：**Seeds**（**Collect Libera Particles**）がエフェクトから 3 以内の `Libera.Seeds` の点を集め、**入ったものを覚える** で保持します。
 3. **World Topology**：ソース「**Seeds**」を **Nearest neighbours**（Spatial）に通し、**◆ Lattice** として出力します。ルートの Direct Draw の **Direct Ribbon Renderer** がそれを描きます。
 4. **Effect Graph**：火花の Point Set Sample が **Lattice Lines** を読み、輪に沿って生まれます。
 
-青い球は、覚える Field を使わない短い道です。トポロジー「**◆ Web**」の **ソース** は Point Set「**Shell**」そのものです。World Field の **Pull**（**Derived Field**）が Web の線を読み、ちりをその線へ引き寄せます。
+青い球は、覚える Field を使わない短い道です。Topology「**◆ Web**」の **ソース** は Point Set「**Shell**」そのものです。World Field の **Pull**（**Derived Field**）が Web の線を読み、ちりをその線へ引き寄せます。
 
 [![ルートサンプルの Attribute Graph：輪の Point Set と Lattice の Topology Points](../images/editor/point-set-route-attribute-ja.png)](../images/editor/point-set-route-attribute-ja.png)
 
@@ -201,17 +201,17 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 Point Set はそのまま描けます。**Attribute Graph → Topology → Direct Ribbon** で、パーティクルシステムは要りません。Topology は **World Topology** でも [Local Topology](local-field.md#local-topology) でもかまいません。置くカードも、描かれる輪も、コストも同じです。このサンプルでは World Topology に置いています。`Assets/Samples/DirectPointSetRings.lfxproj` を開きます。
 
-1. **Attribute Graph：** プロシージャルの **Disk** → **Sort Points**（Y 軸まわりの角度で並べ、UV0.y で輪ごとにストリップを分ける）→ Point Set **Disk**。
+1. **Attribute Graph：** Procedural の **Disk** → **Sort Points**（Y 軸まわりの角度で並べ、UV0.y で輪ごとにストリップを分ける）→ Point Set **Disk**。
 2. **World Topology（または Local Topology）：** ソース名 **Disk** の **ソース** → **閉じる** をオンにした **点の順** → **◆ Rim**。
 3. **Effect Graph：** 4 つの Direct Draw。それぞれの **Direct Ribbon Renderer** が **◆ Rim** を描きます。各 Draw Matrix が輪の大きさ・傾き・回転（Effect Time × 毎秒の角度）を決めます。
 
-Local Topology に置くときは、ルートの **Local Graph** カードで、トポロジーのマスの **編集** を開き、手順 2 と同じカードを並べます。◆ 名前はエフェクト内で一意なので、同じ名前を World と Local の両方には置けません。
+Local Topology に置くときは、ルートの **Local Graph** カードで、Topology のマスの **編集** を開き、手順 2 と同じカードを並べます。◆ 名前はエフェクト内で一意なので、同じ名前を World と Local の両方には置けません。
 
 Point Set が変わらない間、輪は一度だけ作られ、動くのは行列だけです。Disk の中心は 1 点にまとまり、何も描きません。ルートに Direct Draw だけがあるエフェクトには寿命がないので、ゲームが止めるまで輪は回り続けます。
 
 ### 形の点の順番
 
-プロシージャルの形は、決まった順番で行ごとに点を出します。**Disk** と **Ring** では 1 行が 1 つの半径の円で、角度 0（+X）から +Z の向きに進み、行の最後の点は最初の点と同じ位置です（継ぎ目）。行は内側から外側へ並び、UV0.y はその行の位置（内側 0、外側 1）です。スプラインは曲線に沿って点を出します。点の順はこの順番どおりにつなぐので、行を別々の線にしたいときは Sort Points で分けます。
+Procedural の形は、決まった順番で行ごとに点を出します。**Disk** と **Ring** では 1 行が 1 つの半径の円で、角度 0（+X）から +Z の向きに進み、行の最後の点は最初の点と同じ位置です（継ぎ目）。行は内側から外側へ並び、UV0.y はその行の位置（内側 0、外側 1）です。スプラインは曲線に沿って点を出します。点の順はこの順番どおりにつなぐので、行を別々の線にしたいときは Sort Points で分けます。
 
 ### Sort Points {#sort-points}
 
@@ -228,7 +228,7 @@ Point Set が変わらない間、輪は一度だけ作られ、動くのは行�
 
 ### Constrain Points {#constrain-points}
 
-**Constrain Points**（Attribute Graph、Point Set Output の前）を置くと、点の位置を Constraint が持ちます。毎フレーム点は Gravity で落ち、セットの ◆ トポロジー（例：閉じた Point Order）のつながりの長さに保たれ、すべての読み手は拘束後の点を見ます。Point Attributes の Float 列 **InvMass** を 0 にした点は固定されます。サンプル **DirectRubberBand** は Disk の縁をゴムひものように吊ります。[Constraint](constraints.md#point-sets-constrain-points) を参照してください。
+**Constrain Points**（Attribute Graph、Point Set Output の前）を置くと、点の位置を Constraint が持ちます。毎フレーム点は Gravity で落ち、セットの ◆ Topology（例：閉じた Point Order）のつながりの長さに保たれ、すべての読み手は Constraint が直した後の点を見ます。Point Attributes の Float 列 **InvMass** を 0 にした点は固定されます。サンプル **DirectRubberBand** は Disk の縁をゴムひものように吊ります。[Constraint](constraints.md#point-sets-constrain-points) を参照してください。
 
 ## イベントを点にする：死亡とイベントの発行 {#event-points}
 
@@ -299,21 +299,21 @@ Point Set が変わらない間、輪は一度だけ作られ、動くのは行�
 * **GPU のイベント 1 つにつき K 個を GPU で生む。** 読む側が **GPU** パーティクルシステムなら、その Emission で **これまでのイベント数** × K を Requested total に足すと、CPU を通さずにイベント 1 つにつき K 個生まれます。数、生成の範囲、子のパーティクルはすべて GPU で決まり、CPU が元のときと同じくイベントの 1 フレーム後に生まれます。使い方は上と同じです（Point Set Sample の Index = Floor(**生成インデックス** ÷ K)）。K は 1〜1024 の整数です。1 ステップでは、イベントの子がイベントの順に先に生まれ、そのあとにシステム自身のレートとバーストの分が続きます。1 ステップで生まれるのはシステムの容量までで、残りは捨てます。GPU の Constraints とは一緒に使えません。Spawnable Group の中でも使えます。イベントを出すシステムと数えるシステムを、同じグループに置いてください。切れたつながりの元のシステムと、水のしぶきの元の水は、グループの外に置きます。サンプル：`GpuFireworks.lfxproj`。
 * 読む側が **CPU** のときは、GPU が元なら Point Set Count の **これまでのイベント数** は使えません。CPU で数えることになり、飛ばしたフレームを数え損ねるためです。代わりに **Points**（このフレームのイベント数）を数えます。
 
-イベントの点は、ほかの Point Set と同じように使えます。GPU パーティクルからサンプルでき、Point Set Output のタグで World Field に出せ、トポロジーの元にもできます。
+イベントの点は、ほかの Point Set と同じように使えます。GPU パーティクルからサンプルでき、Point Set Output のタグで World Field に出せ、Topology の元にもできます。
 
 ## GPU パーティクルを元にする {#gpu-particles-as-a-source}
 
-**パーティクルの点**（Particle Points）には GPU パーティクルシステムも、**Topology Points** には GPU パーティクルが作るトポロジーも指定できます。Point Set は毎フレーム GPU が自分で書くので、CPU 側で必要にならない限り CPU へのコピーは起きません。
+**パーティクルの点**（Particle Points）には GPU パーティクルシステムも、**Topology Points** には GPU パーティクルが作る Topology も指定できます。Point Set は毎フレーム GPU が自分で書くので、CPU 側で必要にならない限り CPU へのコピーは起きません。
 
 | 読む側 | 見えるもの |
 | --- | --- |
 | GPU パーティクル（GPU グラフの Point Set Sample、Read Point Attributes） | **1 フレーム前**のパーティクルや線。CPU の元と同じです。 |
-| CPU パーティクル、Emission グラフの Point Set Count、Point Set を集める Field（タグ）、Point Set から作るトポロジー | GPU から読み戻したコピーで、**2〜3 フレーム遅れ**ます。コピーはこうした読み手があるときだけ作ります。 |
+| CPU パーティクル、Emission グラフの Point Set Count、Point Set を集める Field（タグ）、Point Set から作る Topology | GPU から読み戻したコピーで、**2〜3 フレーム遅れ**ます。コピーはこうした読み手があるときだけ作ります。 |
 
 元のカードにどちらかが表示されます：**GPU · 読む側には 1 フレーム前が見えます**、または **GPU · CPU の読み手は 2〜3 フレーム遅れの読み戻し · 約 N KB/フレーム**（毎フレーム読み戻す量）。
 
-* 点は生きているパーティクルのスロット順（パーティクルの点）、または作られた点のバッファ順（Topology Points）で、1 つの Point Set に最大 65536 個です（[上限とコスト](limits-and-costs.md) の `gpu-point-set-points`）。それより後は含まれません。各点は Position、Normal（進む向き。トポロジーの点では上）、Color、UV0（年齢 0〜1 とパーティクルの乱数。線ではストリップ上の位置とストリップ番号）、UV1（大きさ。線では幅とストリップ番号）を持ちます。
-* GPU トポロジーの点はリボンが描かれる位置（エフェクトのワールド）にあります。CPU トポロジーの点はシミュレーションの空間です。
+* 点は生きているパーティクルのスロット順（パーティクルの点）、または作られた点のバッファ順（Topology Points）で、1 つの Point Set に最大 65536 個です（[上限とコスト](limits-and-costs.md) の `gpu-point-set-points`）。それより後は含まれません。各点は Position、Normal（進む向き。Topology の点では上）、Color、UV0（年齢 0〜1 とパーティクルの乱数。線ではストリップ上の位置とストリップ番号）、UV1（大きさ。線では幅とストリップ番号）を持ちます。
+* GPU Topology の点はリボンが描かれる位置（エフェクトのワールド）にあります。CPU Topology の点はシミュレーションの空間です。
 * **Point Set Weight** と **Point Attributes** は CPU で動くので、GPU の元には付けられません（コンパイル時にエラーになります）。重み付けや色付けは読む側で行ってください。
 * 元と読み手は同じ実行スコープ（同じエフェクト、または同じ Spawnable Group）に置きます。
 * GPU の元にはビューアーがなく、固定（Bake）もできません。GPU パーティクルはエンジンの中でだけ動くためです。
@@ -321,23 +321,23 @@ Point Set が変わらない間、輪は一度だけ作られ、動くのは行�
 <a id="use-a-curve"></a>
 ## 曲線を使う
 
-**Procedural Spline** は、エンジンなしで曲線を作ります。点は曲線の knot、プリミティブは knot の間のセグメントです。
+**Procedural Spline** は、エンジンなしで曲線を作ります。点は曲線の通る点、プリミティブは通る点の間のセグメントです。
 
 <a id="try-it-sparks-along-a-loop"></a>
 ### やってみる：ループに沿った火花（3 分）
 
 1. `Assets/Samples/CpuCurveSweep.lfxproj` を開き、プレビューを再生します。2 秒でループを 1 周する点から火花が生まれます。
 2. **Attribute Graph** カードを開きます。**Loop curve**（Procedural Spline、閉じる）が、名前 `Loop` の **Point Set Output** につながっています。
-3. Point Set Output をダブルクリックします。3D ビューで knot をドラッグすると、火花が新しい形に沿って出ます。
+3. Point Set Output をダブルクリックします。3D ビューで通る点をドラッグすると、火花が新しい形に沿って出ます。
 4. パーティクルの Spawn ステージに戻り、**Place on the surface**（Point Set Sample）を選びます。**選び方** は **曲線スイープ（時間で進む）**、**スイープの秒数** は 2 です。**曲線に等間隔（発生ごと）** や **表面（面積で選ぶ）** も試してください。
 
 このようなループを使うサンプルがあと 2 つあります。
 
-* `CpuRibbonFaceCamera.lfxproj`：96 個のパーティクルを小さめのループに等間隔に置き（**曲線に等間隔**）、Chain トポロジーで生まれた順につないで、**ループ** をオンにした **CPU Ribbon Renderer** で描きます。曲線が閉じたリボンとして見えます（[輪にする](ribbon-renderer.md#loop)）。
+* `CpuRibbonFaceCamera.lfxproj`：96 個のパーティクルを小さめのループに等間隔に置き（**曲線に等間隔**）、Chain Topology で生まれた順につないで、**ループ** をオンにした **CPU Ribbon Renderer** で描きます。曲線が閉じたリボンとして見えます（[輪にする](ribbon-renderer.md#loop)）。
 * `CpuGlowTrails.lfxproj`：6 個のパーティクルが Location を覚え、Update の **Follow Curve** がループに沿って進めながら、そのまわりを回します。それぞれが、ループのまわりを巻く軌跡を残します。
 
-* **曲線**：**Catmull-Rom** はすべての knot を通ります。**Bezier** は、knot のハンドル（knot からのずれ `arrive` と `leave`）でセグメントの形を決めます。
-* **閉じる**：最後の knot から最初の knot へ戻るセグメントを足します。
+* **曲線**：**Catmull-Rom** はすべての通る点を通ります。**Bezier** は、通る点のハンドル（通る点からのずれ `arrive` と `leave`）でセグメントの形を決めます。
+* **閉じる**：最後の通る点から最初の通る点へ戻るセグメントを足します。
 
 セグメントは長さで選ばれます。そのため **Point Set Sample** の **表面** で、曲線全体に均等にパーティクルが散らばります。位置（Location）で読むと、次の値が得られます。
 
@@ -349,7 +349,7 @@ Point Set が変わらない間、輪は一度だけ作られ、動くのは行�
 | **UV0** | x：曲線全体のどこか（0〜1）、y：セグメント内のどこか |
 | **UV1** | x：始点からの長さ、y：ロール |
 | **従法線**（詳細） | フレームの 3 本目の軸：接線 × 法線 |
-| **スケール**（詳細） | knot のスケールを、セグメントに沿って混ぜたもの |
+| **スケール**（詳細） | 通る点のスケールを、セグメントに沿って混ぜたもの |
 
 CPU パーティクルでも GPU パーティクルでも、曲線は同じように読めます。曲線以外の Point Set では、**従法線** は 法線 × 接線、**スケール** は 1 です。
 
@@ -359,7 +359,7 @@ CPU パーティクルでも GPU パーティクルでも、曲線は同じよ�
 
 | 選び方 | パーティクルが出る場所 |
 | --- | --- |
-| **曲線（u の位置）** | **インデックス** で渡した全体の u。長さで 0 が始点、1 が終点です（閉じた曲線では回り込みます） |
+| **曲線（u の位置）** | **番号** で渡した全体の u。長さで 0 が始点、1 が終点です（閉じた曲線では回り込みます） |
 | **曲線スイープ（時間で進む）** | u = エフェクト時間 ÷ **スイープの秒数**。導火線のように、出す場所が曲線を進みます |
 | **曲線に等間隔（発生ごと）** | 1 ステップで発生したパーティクルを、曲線に均等に並べます。閉じた曲線に 64 個のバーストなら u = 0、1/64、2/64 … |
 
@@ -367,7 +367,7 @@ CPU パーティクルでも GPU パーティクルでも、曲線は同じよ�
 
 ### 曲線に沿って動かす
 
-* **Sample Curve** は、好きな **U** で曲線を読みます。**位置**・**接線**・**法線**・**従法線** と **曲線の Matrix** を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に knot のスケールを掛けたもので、原点は位置です。そのため **座標を変換** に使うと、点を曲線のフレームの中に置けます。**長さ**・**ロール**・**スケール**・**Location** は詳細の中です。Point Set に曲線がいくつもあるとき（[文字](#text-curves) など）は、**曲線の番号**（詳細）で 1 本を選びます。
+* **Sample Curve** は、好きな **U** で曲線を読みます。**位置**・**接線**・**法線**・**従法線** と **曲線の Matrix** を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に通る点のスケールを掛けたもので、原点は位置です。そのため **座標を変換** に使うと、点を曲線のフレームの中に置けます。**長さ**・**ロール**・**スケール**・**Location** は詳細の中です。Point Set に曲線がいくつもあるとき（[文字](#text-curves) など）は、**曲線の番号**（詳細）で 1 本を選びます。
 * **Follow Curve** は、パーティクルを毎ステップ曲線に沿って動かし、位置を設定します。Update ステージのシグナルの流れに入れ、**Attributes Output** では位置を書かないでください。u = **開始 U**（**開始 Location** をつなぐと、その全体の u を足します）+ **速さ** × 経過時間 です。**半径** を入れると、パーティクルは法線と従法線の面の中で、**位相** から **角速度**（度/秒）で曲線のまわりを回ります。**終点では**：**ループ** は u を回り込ませ、**止まる** は終点で止め、**消す** は u が 0〜1 を出たらパーティクルを終わらせます。**Matrix** は曲線を置く場所で、つながないと Emitter Input の行列です。Ribbon renderer とつなぐと、らせんを描きます。
 
 GPU パーティクルでも、GPU グラフで同じ選び方と値が使えます。Follow Curve も同じようにパーティクルの経過時間と組み合わせて使えます。
@@ -386,17 +386,17 @@ Select につないだ形は、すべてパッケージに入ります。**Locat
 
 GPU パーティクルのグラフでは、形ごとにサンプルし、その Location を **Select** につないで、選んだものを読みます。
 
-### Knot を編集する
+### 通る点を編集する
 
-**Point Set Output** をダブルクリックするとビューアーが開きます。Procedural Spline では **表示** で **Knot** と **セグメント** を切り替えられ、knot を編集できます。
+**Point Set Output** をダブルクリックするとビューアーが開きます。Procedural Spline では **表示** で **通る点** と **セグメント** を切り替えられ、通る点を編集できます。
 
 * **表で：** Position、Up、Roll、Scale のセル（Bezier の曲線では Arrive と Leave も）をダブルクリックし、値を入力して Enter を押します。Esc で取り消します。
-* **3D ビューで：** knot や Bezier のハンドルをドラッグすると、画面に平行な面の中で動きます。何もないところをドラッグすると視点が回り、ホイールで拡大・縮小します。knot やセグメントをクリックすると、その行が選ばれます。
-* **Knot を追加** は、選んだ knot のセグメントの中間に knot を足します（選んでいなければ最後の knot の後ろ）。**Knot を削除** は選んだ knot を削除します。曲線には knot が 2 個以上残ります。
+* **3D ビューで：** 通る点や Bezier のハンドルをドラッグすると、画面に平行な面の中で動きます。何もないところをドラッグすると視点が回り、ホイールで拡大・縮小します。通る点やセグメントをクリックすると、その行が選ばれます。
+* **通る点を追加** は、選んだ通る点のセグメントの中間に通る点を足します（選んでいなければ最後の通る点の後ろ）。**通る点を削除** は選んだ通る点を削除します。曲線には通る点が 2 個以上残ります。
 
-編集はすべてノードの Knots に書き込まれます。選んだ knot には、そこでのフレーム（法線が赤、従法線が緑、接線が青）が表示されます。曲線に沿った小さな赤い線は、法線の向きの変化を示します。
+編集はすべてノードの通る点に書き込まれます。選んだ通る点には、そこでのフレーム（法線が赤、従法線が緑、接線が青）が表示されます。曲線に沿った小さな赤い線は、法線の向きの変化を示します。
 
-[![Procedural Spline の Point Set ビューアー：曲線と knot、選んだ knot のフレーム、knot の表](../images/editor/point-set-curve-viewer-ja.png)](../images/editor/point-set-curve-viewer-ja.png)
+[![Procedural Spline の Point Set ビューアー：曲線と通る点、選んだ通る点のフレーム、通る点の表](../images/editor/point-set-curve-viewer-ja.png)](../images/editor/point-set-curve-viewer-ja.png)
 
 <a id="a-field-along-a-curve"></a>
 ### 曲線に沿った Field
@@ -494,7 +494,7 @@ PLY と glTF は、点ごとにほかの数値も持てます。スキャナー�
 
 | カードの設定 | はたらき |
 | --- | --- |
-| **大きさ** | 文字の大きさ（メートル） |
+| **サイズ** | 文字の大きさ（メートル） |
 | **字間** / **行間** | 文字の後ろの空きと、行と行の間。大きさに対する割合 |
 | **そろえ** | 左：原点から始まる。中央・右：真ん中か終わりが原点に来る |
 | **点** | **輪郭**、**内側**、その両方、または **曲線**（[輪郭を線として使う](#text-curves)） |
@@ -518,7 +518,7 @@ PLY と glTF は、点ごとにほかの数値も持てます。スキャナー�
 
 **点** を **曲線** にすると、点の代わりに輪郭の線そのものになります。輪郭 1 つが閉じた曲線 1 本で、読む順に並びます。O なら 2 本です。粒が文字に沿って動けます。
 
-[![LIBERA の文字を曲線にしたビューアー：輪郭 1 つが閉じた線 1 本で、表に Knot が並ぶ](../images/editor/text-curves-ja.png)](../images/editor/text-curves-ja.png)
+[![LIBERA の文字を曲線にしたビューアー：輪郭 1 つが閉じた線 1 本で、表に通る点が並ぶ](../images/editor/text-curves-ja.png)](../images/editor/text-curves-ja.png)
 
 1. パーティクルの Spawn ステージに **Sample Curve** を置き、文字の Point Set を選びます。
 2. 詳細の入力を開き、**パーティクル ID**（Particle ID）を **曲線の番号** につなぎます。最後の曲線の次は最初に戻るので、粒がすべての曲線に分かれます。
@@ -656,6 +656,6 @@ hand_l, hand_r; foot_l, foot_r    2 つのグループ：1 本の線が両手を
 * **ダブルクリックするとステータスバーに「…Procedural Model か Engine Mesh をつないでください」と出る**：Point Set Output の **ソース** に Procedural Model・Engine Mesh・Skeletal Mesh がつながっていません（パーティクルの点と Topology Points にはビューアーがありません）。
 * **「…names both a Field and a Point Set」**：Topology のソースは両方から名前を探します。どちらかの名前を変えてください。
 * **Engine Mesh からパーティクルが出ない**：エンジン側でアセットがバインドされているか確認します。Skeletal Mesh の場合は、そのアセットのスキンメッシュが、エンジンが探す場所（上記）にあるか確認します。
-* **Topology Points のエラー**：Topology Points が読めるのは、CPU / GPU パーティクル・覚える Field・メッシュの Point Set から作ったトポロジーです。リボン点リスト / 点履歴のトポロジー、合成を含むトポロジー、別の Topology Points から作ったトポロジーは読めません。
+* **Topology Points のエラー**：Topology Points が読めるのは、CPU / GPU パーティクル・覚える Field・メッシュの Point Set から作った Topology です。リボン点リスト / 点履歴の Topology、合成を含む Topology、別の Topology Points から作った Topology は読めません。
 * **「…comes from GPU particles: Point Set Weight runs on the CPU…」（または Point Attributes）**：GPU の元からそのカードを外してください。[GPU パーティクルを元にする](#gpu-particles-as-a-source) を参照。
 * **GPU の元を読む CPU パーティクルが遅れて見える**：仕様です。CPU の読み手には 2〜3 フレーム前の読み戻しが見えます。ぴったり追従させたいときは GPU パーティクルで読んでください。

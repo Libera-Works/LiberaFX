@@ -301,7 +301,7 @@ effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))
 Position（ワールドの軸）、Position and yaw（ピッチもロールもなし）、
 Full rotation で、自分の軸での Offset を足せます。
 
-**GPU パーティクル**も同じように反応できます。Emission のバーストのほかに、
+**GPU Particle** も同じように反応できます。Emission のバーストのほかに、
 GPU Particle には不連続の入力（**Happened**、**Kind**、**Distance**、
 **Offset**、**Delta Matrix**）があり、毎フレーム Spawn と Update のプログラムに
 `discontinuity`、`discontinuityKind`、`discontinuityDistance`、

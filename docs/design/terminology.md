@@ -51,7 +51,7 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 | **提供出力（Provided output）** | 提供元が同じスコープの描画やパーティクルに渡す出力。 | 生成出力、Generated output |
 | **公開元（Publisher）** | タグを付けて World Field に出す側。 | 発生源、ソース（この意味で） |
 | **ソース（Source）** | Topology Graph の入力ノードと、その点の出どころ。 | — |
-| **発生源** | Fluid の注入点（煙・水を足す場所）だけに使う。 | パーティクルの Emitter の意味で使わない |
+| **ソース** | Fluid では、煙・水を足す場所（#475。Fluid 2D と 3D で同じ言葉）。 | 発生源、発生半径、発生色 |
 
 ## 5. Spawn とインスタンス
 
@@ -74,7 +74,7 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 | Group | グループ | Group Node、Spawnable Group、Graph Group |
 | Emitter | エミッター | |
 | Signal | シグナル | |
-| Topology Graph、World Topology、Local Topology、Topology Output | トポロジーグラフ など | グラフとノードの名前。1 語だけの名前（カード、項目）は **トポロジー**、**トレイル**、**チェーン**（#426）。 |
+| Topology Graph、World Topology、Local Topology、Topology Output | トポロジーグラフ など | グラフとノードの名前。1 語だけの名前（カード、項目）と文章も **Topology**（#460。#426 の「トポロジー」を変えた）。**トレイル** と **チェーン** はそのまま。 |
 | ピン | ポート（ノードの接続口として） | Group の外へ出すものだけ **公開ポート**。ネットワークの「ポート番号」「MCP ポート」はそのまま。 |
 
 英語の言葉と日本語の間には半角スペースを入れる（例: 「Group を開く」「Signal は」）。
@@ -85,6 +85,12 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 - 同じ英語の名前には、同じ日本語を付ける。意味が場所によって違うものだけ、`Tests/Fixtures/Translations/translation-words.json` に日本語と理由を書く。
   `--translation-words` のテストが調べる。
 - 型の名前（Float、Vector 3、Color、Matrix）は英語のまま。
+- **7 つのドメイン名は、画面でも英語**（2026-12-25、ユーザーの決定、#460）：Particle、Attribute、Field、Topology、Constraint、Procedural、Renderer。
+  メニュー、カード、グラフ、ノードの名前に使う（CPU Particle、カスタム Topology、Procedural Material、Constraint を追加、Renderer を追加）。
+  Topology と Procedural Material / Texture / Model について #426 が決めた「トポロジー」「プロシージャル…」は、この決定で変わった。
+  - Topology、Constraint、Field、Procedural は、文章の中でも英語で書く（同じ画面に 2 つの書き方を並べないため。ここはエージェントの判断）。
+  - ふつうの言葉として使うパーティクル、属性、レンダラーは、文章では日本語のまま（「パーティクルの位置」「属性名」「エンジンのレンダラー」）。
+- 名前を変えたら、前の日本語の名前を `Editor/Assets/Translations/former-words.json` に書く。画面には出ないが、検索は前の名前でも見つける。
 
 | 英語 | 日本語 | 英語 | 日本語 |
 | --- | --- | --- | --- |
@@ -94,12 +100,16 @@ Field と Topology は、それぞれ **World** と **Local** に分ける。単
 | Seed / Particle Seed | シード / パーティクルのシード | Saturate | 0〜1 に収める |
 | Particle Color | パーティクルの色 | Smoothstep | 滑らかなステップ |
 | Particle system | パーティクルシステム | Damping | 減衰 |
-| Attribute | 属性（画面の名前 アトリビュートグラフ はそのまま） | Compliance | 伸びやすさ |
+| Attribute | 属性（画面の名前は Attribute Graph） | Compliance | 伸びやすさ |
 | Position / Velocity | 位置 / 速度 | Iterations / Substeps | 反復回数 / サブステップ |
-| Color | 色 | Topology / Trail / Chain | トポロジー / トレイル / チェーン |
-| Direction | 方向 | Procedural Material / Texture | プロシージャルマテリアル / プロシージャルテクスチャ |
+| Color | 色 | Topology / Trail / Chain | Topology / トレイル / チェーン |
+| Direction | 方向 | Procedural Material / Texture / Model | そのまま英語 |
 | Normal | 法線 | Render View | 描画ビュー |
 | Shape | 形状 | Point Set name | Point Set 名 |
 | Width | 幅 | Translation | 移動量 |
 | Strength / Weight | 強さ / 重み | Make Unique | ユニーク化 |
-| | | Clear pressure | 圧力をクリア |
+| Index | 番号 | Clear pressure | 圧力をクリア |
+| Size / Scale | サイズ / スケール | Knot | 通る点 |
+| Source | ソース | Break Stretch | 切れる伸び率 |
+| Initial value | 初期値 | Constrain Points | 点の Constraint |
+| Move up / down | 上へ移動 / 下へ移動 | Frame selected | 選択項目を画面に収める |

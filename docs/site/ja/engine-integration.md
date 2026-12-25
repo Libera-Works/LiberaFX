@@ -149,7 +149,7 @@ LIBERA FX は、エンジンが 2 フレーム続けて描かなかった描画�
 | Unity | 前のフレームで、カードのカリング用ボックス（描画が Unity に渡すボックス）がカメラの視錐台に入った。省いている GPU カードでも、それが見えるカメラでは評価します。 | `LiberaFxEffect` の **Skip Unseen Draws**（`SkipUnseenDraws`） | `LiberaFxEffect`（CPU カード）と `LiberaGpuParticleRuntime`（GPU カード）の `InspectDrawVisibility()` と `GetDrawVisibility` |
 | Godot | カードのカリング用ボックスが、プレイヤーのビューポートか、同じワールドを映していて描画中のほかのビューポート（画面分割など）の、どれかのカメラの視錐台に入っている。 | エフェクトプレイヤーの `skip_unseen_draws` | `get_draw_visibility()`（種類、ノード ID、状態、作った回数、省いた回数）、`get_render_stats()` の `draw_builds`・`draw_skips`・`draws_skipping` と `gpu_draw_*` |
 
-状態は `drawn`、`unseen`（猶予フレームの間に作った）、`skipped (not visible)`、`off (quality/LOD)`（今の品質ティア、またはすべてのカメラの LOD 帯でオフ。[Quality and LOD](quality-lod.md)。スイッチに関係なく作りません）のいずれかです。リボンも一覧に出ます（Unreal は種類 `ribbon`、Unity と Godot は `cpuRibbon` / `gpuRibbon`）。CPU のリボンは、省かれている間とオフの間、帯を作りません。Trail の履歴とトポロジーは動き続けます。GPU のリボンには、見えないときの省略はかかりません。どのカメラも描画しない間は `off (quality/LOD)` になります。エディタの **Mute** と
+状態は `drawn`、`unseen`（猶予フレームの間に作った）、`skipped (not visible)`、`off (quality/LOD)`（今の品質ティア、またはすべてのカメラの LOD 帯でオフ。[Quality and LOD](quality-lod.md)。スイッチに関係なく作りません）のいずれかです。リボンも一覧に出ます（Unreal は種類 `ribbon`、Unity と Godot は `cpuRibbon` / `gpuRibbon`）。CPU のリボンは、省かれている間とオフの間、帯を作りません。Trail の履歴と Topology は動き続けます。GPU のリボンには、見えないときの省略はかかりません。どのカメラも描画しない間は `off (quality/LOD)` になります。エディタの **Mute** と
 **Solo** はコンパイル時にカードを取り除きます。このスイッチは実行時の側で、毎フレームカードのデータを作るかどうかだけを決めます。
 
 1つの CPU Particle や Direct Draw には、レンダラーをいくつでも入れられます。上の一覧には、レンダラーごとに1行ずつ、**レンダラーのカード**の ID で出ます。
@@ -529,7 +529,7 @@ Godot の Compatibility レンダラーには GPU スプライトの処理がな
 エフェクトごとに描くには、Unreal は `libera.Render.BatchDraws 0`、Godot はプロジェクト設定
 `libera_fx/render/batch_draws` を false、Unity は環境変数 `LIBERAFX_BATCH_DRAWS=0` にします。
 
-Spawnable のネストと[プロシージャルメッシュの放出](cpu-particles.md)にも対応します。
+Spawnable のネストと[Procedural Mesh の放出](cpu-particles.md)にも対応します。
 親子の Signal と終了処理の順序は、同じホスト内で保ちます。
 メモリは各テンプレートの子の最大数にも応じて増えます。
 変形メッシュの更新や階層のルーティングでは、再生中にメモリを確保する場合があります。
@@ -586,7 +586,7 @@ Unity・Godot は `host::ProjectNodeRegistry`、Unreal は
 Windows 上で、新規生成と再利用・共有実行のパーティクル状態、子の寿命と Signal の順序、
 独自コールバックの状態・後始末・実行スレッド、メモリ検査を確認しました。
 実エンジンでは Unity 7000.0.0a16／D3D11 の検証用 unlit SRP、Godot 4.7.2／OpenGL、
-Unreal 5.7(過去の確認で、UE 5.7 は現在サポート対象外)で、プロシージャルメッシュとネストした CPU エフェクトの事前確保・共有実行を確認しています。
+Unreal 5.7(過去の確認で、UE 5.7 は現在サポート対象外)で、Procedural Mesh とネストした CPU エフェクトの事前確保・共有実行を確認しています。
 Unity・Godot ではパーティクルの表示、Stop 後の消去、再再生も確認しました。
 Unreal のこの経路はタスクとシーンへの反映の検証で、配布用 Player や描画画像の一致までを示すものではありません。
 
@@ -615,7 +615,7 @@ LIBERA FX はエンジンのマテリアル、または自分で生成したマ�
 | スプライトのマテリアル | Unity | Unreal | Godot |
 |---|---|---|---|
 | 組み込みの既定（マテリアルをつながないとき） | パッケージに同梱 | プラグインに同梱（`M_LiberaSprite_Alpha`） | エクステンションに同梱 |
-| プロシージャルマテリアル | 自動生成 | 自動生成 | 自動生成 |
+| Procedural Material | 自動生成 | 自動生成 | 自動生成 |
 | エンジンのマテリアル | `#pragma multi_compile_instancing` と `#pragma instancing_options procedural:LiberaSpriteSetup` を書き、パイプラインの include の後で `LiberaSprite.hlsl` を include して `LiberaColor()`／`LiberaFlipbookSample(...)` を読むシェーダー | **Used with Instanced Static Meshes** を有効にし、プラグインの `MF_LiberaColor`・`MF_LiberaFlipbook` 関数でインスタンスの色とフリップブックを読むマテリアル | spatial シェーダーで `res://addons/liberafx/shaders/libera_sprite.gdshaderinc` を include し、`LIBERA_SPRITE_VERTEX` を呼んで `LiberaColor()`／`LiberaFlipbookSample(...)` を読む `ShaderMaterial` |
 
 Unreal では、スプライトのマテリアルに *Used with Instanced Static Meshes* が必要です。
@@ -657,7 +657,7 @@ Engine Model に Procedural Material をつなぐと、ビルドが止まりま�
 
 **リボン**は、カードの Material ピンのマテリアルで白いテクスチャの上に描きます（Fluid 2D の出力でそのテクスチャを置き換えられます）。
 ピンのエンジンマテリアルはほかのマテリアルと同じように割り当てます。テクスチャとパラメーターは名前で設定します。
-プロシージャルマテリアルは割り当て不要です。GPU パーティクルのリボンは、
+Procedural Material は割り当て不要です。GPU パーティクルのリボンは、
 エンジンマテリアル（ちょうど 1 つ）をつなぐと、毎フレームカメラに向いた面に展開して GPU メタボールの面と同じように描きます
 （Godot については上記、詳しくは[リボンレンダラー](ribbon-renderer.md#ribbons-of-gpu-particles)）。
 ピンに何もつながないときは、各エンジン組み込みのリボンで描きます。
@@ -692,9 +692,9 @@ libera_post_process_merge(entries, used, block, &active);  // active == 0 なら
 
 Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Core/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラにも反映します。画面の外の判定とブラーの中心は、平行投影の高さで計算します。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。パーティクルによるゆがみは[Render Target](render-targets.md)で作ります。Render Texture ターゲットの下のレンダラーがスロットに書き、スロットの読み手（`builtin:distortion-composite`）が映像をゆがめます。パッケージには各レンダラーの `target` とスコープの `renderTargetSlots` が入ります。3 つのエンジンとも、スロットへ描き、ディストーション合成を実行します。スロットはゲームが割り当てます。Unreal は **Libera Render Target Subsystem**（[Unreal でのスロット](render-targets.md#slots-in-unreal)）、Unity は `LiberaFxRenderTargetSlots`、Godot は `LiberaRenderTargets` を使います（各エンジンが描けるものは[エンジンごとの違い](engine-differences.md)を参照してください）。
 
-## トポロジーのバックエンド {#topology-backend}
+## Topology のバックエンド {#topology-backend}
 
-CPU パーティクルのトポロジーをどこで作るかは、エフェクトの再生を始めるときに決まります（[CPU パーティクルのトポロジーを GPU で作る](particle-topology.md#topology-backend)）。既定は **Parent** です。**ComputeOnly** にすると GPU の compute shader で作り、同じ線を描きます。GPU パーティクルには影響しません。
+CPU パーティクルの Topology をどこで作るかは、エフェクトの再生を始めるときに決まります（[CPU パーティクルの Topology を GPU で作る](particle-topology.md#topology-backend)）。既定は **Parent** です。**ComputeOnly** にすると GPU の compute shader で作り、同じ線を描きます。GPU パーティクルには影響しません。
 
 | エンジン | プロジェクトの設定 | エフェクトごと |
 | --- | --- | --- |
@@ -702,7 +702,7 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
 | Godot | `libera_fx/runtime/topology_backend`（Parent、ComputeOnly） | `LiberaFxEffect` の `topology_backend`（-1 でプロジェクトの設定に従う）。`get_topology_ribbons()` で各リボンレンダラーがどちらで作られたかがわかります。 |
 | Unity | `LiberaFxTopology.DefaultBackend`。エフェクトが再生される前に、起動時のコードで設定します | `LiberaFxEffect` コンポーネントの **Topology Backend**（スクリプトからは `TopologyBackend`）。`TopologyBackendInUse` で再生中のホストの値がわかります。 |
 
-変更は、そのあとで始めたエフェクトから効きます。ComputeOnly では、CPU パーティクルのリボンレンダラーごとにトポロジーのカーネルをディスパッチし、同じフレームのうちに結果を待ちます。リボンレンダラーと更新ごとに GPU との往復が 1 回かかります。GPU では同じ線にならないときは CPU で作り、エンジンが理由を一度だけログに出します（Godot の Compatibility レンダラーには compute がないので、常に CPU です）。独自ホストでは `LiberaSpawnableHostOptions` の `topologyBackend` を渡し、リボンのアダプターごとに実行役を渡します（[独自エンジン](custom-engine.md#topology-backend)）。
+変更は、そのあとで始めたエフェクトから効きます。ComputeOnly では、CPU パーティクルのリボンレンダラーごとに Topology のカーネルをディスパッチし、同じフレームのうちに結果を待ちます。リボンレンダラーと更新ごとに GPU との往復が 1 回かかります。GPU では同じ線にならないときは CPU で作り、エンジンが理由を一度だけログに出します（Godot の Compatibility レンダラーには compute がないので、常に CPU です）。独自ホストでは `LiberaSpawnableHostOptions` の `topologyBackend` を渡し、リボンのアダプターごとに実行役を渡します（[独自エンジン](custom-engine.md#topology-backend)）。
 
 ## 独自ホストでのリボンの頂点生成 {#ribbon-geometry-in-a-custom-host}
 

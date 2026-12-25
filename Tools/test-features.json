@@ -143,6 +143,7 @@
     "EngineFeature": "target-renderers",
     "TargetRenderers": "target-renderers", "NotDrawn": "target-renderers",
     "Editor": "editor-shell",
+    "former-words": "translation-words",
     "Emission": "cpu-particles",
     "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals", "Seed": "lifecycle-signals", "Effect": "effect-node",
     "ExecutionDebug": "execution-debugger",

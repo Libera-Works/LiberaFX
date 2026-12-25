@@ -37,10 +37,10 @@ title: Topology
 
 ## 作って使う {#use}
 
-1. **Topology Graph を開きます。** 粒の **トポロジー** カードで **グラフを編集** を押します。**ソース** のカードが、この粒たちです。
+1. **Topology Graph を開きます。** 粒の **Topology** カードで **グラフを編集** を押します。**ソース** のカードが、この粒たちです。
 2. **つなぎ方を足します。** ソースを選んで右クリックし、**ノードを追加** から選びます。例：**トレイル**
-3. **名前を付けます。** 最後に **Topology の出力** を足し、**トポロジー名** を付けます。例：`Wake`
-4. **線を描きます。** 線は、このままではまだ見えません。粒に [Ribbon](ribbon-renderer.md) のレンダラーを足し、**トポロジー** で **◆ Wake** を選びます。
+3. **名前を付けます。** 最後に **Topology の出力** を足し、**Topology 名** を付けます。例：`Wake`
+4. **線を描きます。** 線は、このままではまだ見えません。粒に [Ribbon](ribbon-renderer.md) のレンダラーを足し、**Topology** で **◆ Wake** を選びます。
 
 **コツ：** つなぎ方を変えて見比べるには、サンプル `CpuRibbonFaceCamera` を開き、**チェーン** をほかのカードに置き換えます。
 
@@ -188,7 +188,7 @@ title: Topology
 
 詳しく：[つなぎ方を組み合わせる](particle-topology.md#combine)
 
-### 自分で決める：Custom Topology（カスタムトポロジー） {#custom}
+### 自分で決める：Custom Topology（カスタム Topology） {#custom}
 
 点ごとに「どの点につなぐか」を、小さなグラフで決めます。
 
@@ -196,7 +196,7 @@ title: Topology
 
 **コツ：** 布の作り方は、サンプル `CpuConstraintCloth` で見られます。右隣とつなぐカードと、下の粒とつなぐカードを、Merge で合わせています。
 
-詳しく：[カスタムトポロジー](particle-topology.md#custom)
+詳しく：[カスタム Topology](particle-topology.md#custom)
 
 ## つないだ線の使い道 {#who-uses}
 

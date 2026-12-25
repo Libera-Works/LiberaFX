@@ -69,7 +69,7 @@ public static partial class ParticleSamples
             "24 particles are born once and never die. In Update the group One by One turns the time and the number of the light into an Amount from 0 to 1; each light starts 0.07 s after the one before it. Ease gives the Amount its character, and the place and the light follow it. A second One by One lets them leave.\n" +
             "For letters, wire the attribute Letter into Number; for the reverse order, wire 23 − Number.\n" +
             "24 個の粒が一度だけ生まれ、消えません。Update で、グループ One by One が、時間と光の番号から 0〜1 の Amount を作ります。光は、前の光より 0.07 秒遅れて始まります。Ease が動きの感じを決め、位置と明るさが Amount に従います。2 つ目の One by One で去っていきます。\n" +
-            "文字に使うときは、アトリビュート Letter を Number につなぎます。逆の順番にするには、23 − Number をつなぎます。");
+            "文字に使うときは、属性 Letter を Number につなぎます。逆の順番にするには、23 − Number をつなぎます。");
         return root.Graph with { AutoDestroyWhenIdle = false };
 
         Guid Turn(string name, Guid time, string? port, double delay, double duration, int ease)

@@ -51,16 +51,16 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `Particles.h` | CPU パーティクルの数、読み出し、時間、イベント |
 | `PointSets.h` | Point Set の入力（メッシュ、スキン、モーフ、カーブ、点、テクスチャ）、共有の Point Set、GPU の Point Set |
 | `Fields.h` | World Field、外部の形状と Field の問い合わせ、GPU・Fluid・パーティクルの Field のソース、Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
-| `Constraints.h` | GPU プログラムのコンストレイントのデータ |
+| `Constraints.h` | GPU プログラムの Constraint のデータ |
 | `Collision.h` | CPU パーティクルが衝突するシーンの深度 |
 | `Renderer.h` | 描画。下のすべてを含みます（レンダラーごとに `liberafx/renderer/` の下の 1 ファイル。新しいレンダラーはそこに 1 ファイル足します） |
 | `renderer/RenderGraph.h` | Render Graph と、パーティクルの描く順（並べ替え） |
 | `renderer/Draw.h` | どのレンダラーにも共通のもの。描画の記述、LOD とレベル、可視性、Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）、描画のバウンズ、ポストプロセスのエントリ |
 | `renderer/Sprite.h` | スプライト、スプライトアニメーションのサンプル（`libera_particle_sprite_animation_*`。マテリアルのフリップブックのチャンネルも含む）、CPU スプライトをエンジンの GPU スプライトの経路で描く関数（#151：`libera_render_description_draw_cpu_sprite_gpu`、`libera_cpu_sprite_gpu_pack`、Auto バウンズのヘルパー） |
-| `renderer/Procedural.h` | プロシージャルのモデルとピクセル、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`）、ジオメトリの計画、パーティクルのマテリアルの値 |
+| `renderer/Procedural.h` | Procedural のモデルとピクセル、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`）、ジオメトリの計画、パーティクルのマテリアルの値 |
 | `renderer/Metaball.h` | メタボールのメッシュ |
 | `renderer/VertexAnimation.h` | テクスチャで動くモデルのファイルとフレーム |
-| `renderer/Ribbon.h` | リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで。どのカメラにも見えないリボンは、`libera_ribbon_adapter_set_build_mesh` で帯を作らずに更新でき、同じフレームで必要になったら `libera_ribbon_adapter_build_pending` で作れます）と、トポロジーに沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
+| `renderer/Ribbon.h` | リボン（`libera_ribbon_*`。`libera_ribbon_adapter_*` は描画の記述とホストからリボンのジオメトリを作ります。描画の `viewDependent` が 0 でないときは、更新のあとに `libera_ribbon_adapter_build_view` で、2 台目からのカメラごとに帯を作り直します。15 台まで。どのカメラにも見えないリボンは、`libera_ribbon_adapter_set_build_mesh` で帯を作らずに更新でき、同じフレームで必要になったら `libera_ribbon_adapter_build_pending` で作れます）と、Topology に沿ったリボン（`libera_ribbon_topology_*`、`LiberaTopologyComputeExecutor`） |
 | `renderer/Project.h` | プロジェクト独自のレンダラー。種類が `LIBERA_DRAW_PROJECT` の描画の 1 フレーム分を、エンジンの軸と単位の配列で受け取ります（`libera_renderer_frame_*`）。ゲームのコードが名前で登録するレンダラーも、ここで扱います（`libera_renderers_register`、`libera_renderers_find`） |
 | `Gpu.h` | GPU のペイロード、バッチ、GPU パーティクルのレイアウト、GPU の純粋な演算 |
 | `Vm.h` | スポーナブルホストより下のプログラム、インスタンス、ジェネレーター。ツール向けの Core 自身の値として、番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、状態を持たない組み込みノード（`libera_builtin_node_evaluate`） |
@@ -134,7 +134,7 @@ ctest --test-dir build -C Release
 
 最小限は、パッケージを読み、ホストを作り、毎フレーム進めることです。
 
-**最小アダプターから始めてください。** `Core/examples/MinimalAdapter/MinimalAdapter.c` は、書き出したパッケージをエンジンなしで再生します。C 言語で、C ABI だけを使っています。スコープごとの描画、プロシージャルのリソース、GPU ペイロードを説明として読み（`libera_render_describe`、`libera_render_description_procedural*`、`libera_gpu_payload_read`）、下のフレームの流れを回し、ライフサイクルのイベントでスコープを開け閉めし、エンジンならバッファーを埋める場所でパーティクルの数をログに書きます。ネイティブテストと一緒にビルドされます（`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`）。ログを書いている各段を、あなたのエンジンのコードに置き換えていきます。
+**最小アダプターから始めてください。** `Core/examples/MinimalAdapter/MinimalAdapter.c` は、書き出したパッケージをエンジンなしで再生します。C 言語で、C ABI だけを使っています。スコープごとの描画、Procedural のリソース、GPU ペイロードを説明として読み（`libera_render_describe`、`libera_render_description_procedural*`、`libera_gpu_payload_read`）、下のフレームの流れを回し、ライフサイクルのイベントでスコープを開け閉めし、エンジンならバッファーを埋める場所でパーティクルの数をログに書きます。ネイティブテストと一緒にビルドされます（`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`）。ログを書いている各段を、あなたのエンジンのコードに置き換えていきます。
 
 ```cpp
 #include <liberafx/engine/Package/LbSpawnablePackage.h>
@@ -312,11 +312,11 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 - 64 スレッド単位のディスパッチ：Spawn（ステージ 0）、Update（ステージ 1）、Render Graph とインスタンスのカーネル、描画の順。
 - GPU パーティクルが書く Field のための、必要に応じた読み戻し。
 
-GPU プログラムの JSON は自分でパースしないでください。`readGpuPayload` / `libera_gpu_payload_read` が、プログラムごとのカーネルのパケット、リソース（フローマップ、Field とシーン深度のスロット）、レンダラー（Render Graph のパケット、Target、バウンズつき）、トポロジーの描画、流体を、検査済みの状態で返します。パッケージは GPU の演算を完全な名前（`libera.nodes.gpu/Add`）で持ちます。Core は読み込むときに一度だけ、その名前をインタープリターシェーダーの番号に直します。別の命令表で作ったパッケージは拒否し、メッセージにノードパックの名前を出します。シェーダーと Core は同じリリースからビルドしてください。段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
+GPU プログラムの JSON は自分でパースしないでください。`readGpuPayload` / `libera_gpu_payload_read` が、プログラムごとのカーネルのパケット、リソース（フローマップ、Field とシーン深度のスロット）、レンダラー（Render Graph のパケット、Target、バウンズつき）、Topology の描画、流体を、検査済みの状態で返します。パッケージは GPU の演算を完全な名前（`libera.nodes.gpu/Add`）で持ちます。Core は読み込むときに一度だけ、その名前をインタープリターシェーダーの番号に直します。別の命令表で作ったパッケージは拒否し、メッセージにノードパックの名前を出します。シェーダーと Core は同じリリースからビルドしてください。段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
 
-### CPU パーティクルのトポロジーを compute で作る（任意） {#topology-backend}
+### CPU パーティクルの Topology を compute で作る（任意） {#topology-backend}
 
-`LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`（C++ では `SpawnableHostOptions::topologyBackend`）で作ったホストは、リボンのアダプターごとに実行役を渡すと、CPU パーティクルのトポロジーを GPU パーティクルと同じ compute カーネル（`GpuTopology` モジュール）で作ります。渡し方は `libera_ribbon_adapter_set_topology_compute` に `LiberaTopologyComputeExecutor`（`Renderer.h`）を渡します。Core はアダプターの更新の中でそれを呼び、`LiberaTopologyComputeFrame` を渡します。中身は、アップロードする粒、バッファの大きさ、128 バイトの定数ブロック、ディスパッチの並び（カーネル、ルールのワード、回数。それぞれ `ceil(capacity / 64)` グループ）です。粒のバッファは `Particles` と `Drawn` の両方にバインドします。`keepState` が 1 なら History と Meta を前回から残し、先に Counters を 0 にしてから並びを実行し、戻る前に Counters と使われた Points を `LiberaTopologyComputeReadback` に入れて返します。Core はそこから、CPU と同じ帯を作ります。実行役がないときや失敗したときは CPU で作ります。どちらで作ったかと理由は `libera_ribbon_adapter_topology_status`（`libera_topology_fallback_name`）でわかります。
+`LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`（C++ では `SpawnableHostOptions::topologyBackend`）で作ったホストは、リボンのアダプターごとに実行役を渡すと、CPU パーティクルの Topology を GPU パーティクルと同じ compute カーネル（`GpuTopology` モジュール）で作ります。渡し方は `libera_ribbon_adapter_set_topology_compute` に `LiberaTopologyComputeExecutor`（`Renderer.h`）を渡します。Core はアダプターの更新の中でそれを呼び、`LiberaTopologyComputeFrame` を渡します。中身は、アップロードする粒、バッファの大きさ、128 バイトの定数ブロック、ディスパッチの並び（カーネル、ルールのワード、回数。それぞれ `ceil(capacity / 64)` グループ）です。粒のバッファは `Particles` と `Drawn` の両方にバインドします。`keepState` が 1 なら History と Meta を前回から残し、先に Counters を 0 にしてから並びを実行し、戻る前に Counters と使われた Points を `LiberaTopologyComputeReadback` に入れて返します。Core はそこから、CPU と同じ帯を作ります。実行役がないときや失敗したときは CPU で作ります。どちらで作ったかと理由は `libera_ribbon_adapter_topology_status`（`libera_topology_fallback_name`）でわかります。
 
 ## ステップ 7：エンジンのデータ
 
@@ -382,7 +382,7 @@ LIBERA FX はシミュレーション用のスレッドを自分では作りま�
 ## アダプターを確かめる
 
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
-- **最小アダプターのログ**：`LIBERAFX_RUNTIME_FIXTURE_ROOT` を設定すると、`ctest` が最小アダプターでフィクスチャを再生し、ログを `Core/examples/MinimalAdapter/expected/*.log` と比べます（スコープごとの描画、プロシージャルのリソース、GPU のプログラム・レンダラー・リソース・流体、そしてフレームごとのイベント、スコープ、パーティクルの数）。あなたのアダプターから同じ値をログに書けば、これと比べられます。意図した変更のあとは、`CompareLog.cmake -DUPDATE=1` で期待するログを書き直します。
+- **最小アダプターのログ**：`LIBERAFX_RUNTIME_FIXTURE_ROOT` を設定すると、`ctest` が最小アダプターでフィクスチャを再生し、ログを `Core/examples/MinimalAdapter/expected/*.log` と比べます（スコープごとの描画、Procedural のリソース、GPU のプログラム・レンダラー・リソース・流体、そしてフレームごとのイベント、スコープ、パーティクルの数）。あなたのアダプターから同じ値をログに書けば、これと比べられます。意図した変更のあとは、`CompareLog.cmake -DUPDATE=1` で期待するログを書き直します。
 - **フィクスチャ**：テストプログラムが機能ごとにパッケージを書き出します（`--spawnable-adapter-fixtures`、`--cpu-particle-fixture`、`--draw-order-fixtures`、`--bounds-fixtures`、`--point-set-fixtures`、`--render-target-fixtures` など。`Tests/Program.cs`）。3 つのアダプターは同じフィクスチャを再生し、同じ期待値と比べています。あなたのアダプターも同じことができます。
 - **GPU の基準テスト**（`Converter/Gpu.Tests`）が、インタープリターの出すべき結果を決めています。
 - `Tools/test-features.json` は、機能ごとに各エンジンのどのテストが確かめているかを対応づけています。チェックリストとして使ってください。
@@ -391,7 +391,7 @@ LIBERA FX はシミュレーション用のスレッドを自分では作りま�
 
 ## アダプターに残る部分 {#known-gaps}
 
-組み込みのアダプターどうしで、エンジンに依存しない規則を重複して持っている部分はもうありません。レンダー設定、プロシージャルのリソース、GPU プログラムの JSON は Core が記述して検査します（`describeRender`、`readGpuPayload` / `readGpuProgram`。C ABI では `libera_render_describe`、`libera_gpu_payload_read`）。フレームの流れ、ライブプレビュー、Live Game、リボン、流体、Render View の規則、スプライトのタイムライン、デバッグのフックも Core の呼び出しです。Unity はこれをすべて C ABI だけで使っているので、4 つ目のエンジンでも同じことができます。
+組み込みのアダプターどうしで、エンジンに依存しない規則を重複して持っている部分はもうありません。レンダー設定、Procedural のリソース、GPU プログラムの JSON は Core が記述して検査します（`describeRender`、`readGpuPayload` / `readGpuProgram`。C ABI では `libera_render_describe`、`libera_gpu_payload_read`）。フレームの流れ、ライブプレビュー、Live Game、リボン、流体、Render View の規則、スプライトのタイムライン、デバッグのフックも Core の呼び出しです。Unity はこれをすべて C ABI だけで使っているので、4 つ目のエンジンでも同じことができます。
 
 アダプターに残るのは、エンジン側の仕事だけです。
 

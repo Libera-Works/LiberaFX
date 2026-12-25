@@ -9,9 +9,9 @@ Forward+ と Mobile では、どのエフェクトも再生できます。**Comp
 | エフェクトの部分 | Compatibility では |
 | --- | --- |
 | CPU パーティクル：スプライト、リボン、モデル、メタボール、ライト | 再生します |
-| プロシージャルモデルとプロシージャルマテリアル | 再生します |
-| ファイルのあるプロシージャルテクスチャ（インポートが作ったもの、または自分で差し替えたもの） | 再生します |
-| ファイルのないプロシージャルテクスチャ | **エフェクトが始まりません** |
+| Procedural Model と Procedural Material | 再生します |
+| ファイルのある Procedural Texture（インポートが作ったもの、または自分で差し替えたもの） | 再生します |
+| ファイルのない Procedural Texture | **エフェクトが始まりません** |
 | GPU パーティクル | 出しません。ほかの部分は再生します |
 | Fluid 2D・Fluid 3D と、そのテクスチャを映す描画 | 出しません。ほかの部分は再生します |
 | Scene Depth | 取り込めません |
@@ -41,9 +41,9 @@ void fragment() {
 
 `StandardMaterial3D` のような、シェーダーを書かないマテリアルは、頂点カラーをそのまま使います。頂点カラーをアルベドにした `StandardMaterial3D` を CPU メタボールに付けると、Compatibility では暗く見えます。組み込みの見た目を使うか、`LiberaOutput(COLOR.rgb)` と書いたシェーダーを使ってください。
 
-## プロシージャルテクスチャ
+## Procedural Texture
 
-インポートは、時間で変わらないプロシージャルテクスチャごとにファイルを作り（[エフェクトのテクスチャ](engine-integration.md#texture-assets)を参照）、エフェクトはそのファイルで再生します。Compatibility では、インポートが絵を CPU で描きます。Forward+ や Mobile で GPU が描く絵と同じものです。プロジェクトのレンダラーを変えても、ファイルはそのまま使えます。
+インポートは、時間で変わらない Procedural Texture ごとにファイルを作り（[エフェクトのテクスチャ](engine-integration.md#texture-assets)を参照）、エフェクトはそのファイルで再生します。Compatibility では、インポートが絵を CPU で描きます。Forward+ や Mobile で GPU が描く絵と同じものです。プロジェクトのレンダラーを変えても、ファイルはそのまま使えます。
 
 次の場合はファイルがないため、Compatibility ではエフェクトが始まりません。
 

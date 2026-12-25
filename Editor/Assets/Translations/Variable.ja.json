@@ -7,7 +7,7 @@
   "Variable.Description.SetVariable": "シグナルが来たとき、このグラフにある変数に新しい値を書きます。「変数を読む」には、次のステップから出ます。",
   "Variable.Parameter.Name": "名前",
   "Variable.Parameter.Type": "型",
-  "Variable.Parameter.Initial": "最初の値",
+  "Variable.Parameter.Initial": "初期値",
   "Variable.Parameter.Variable": "変数",
   "Variable.Help.Initial": "まだ一度も書いていないときの値です。Spawn で計算した値を入れたいときは、属性を使ってください。",
   "Variable.Help.Pick": "このグラフにある「変数」カードのどれか。",

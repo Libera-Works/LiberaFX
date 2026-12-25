@@ -37,7 +37,7 @@ title: Attribute
 ## 作って使う {#use}
 
 1. **Attribute Graph を開きます。** ファイルの最初の画面で、**Attribute Graph** カードの **グラフを編集** を押します。
-2. **点の元を置きます。** 例：**プロシージャルモデル**。形は球を選びます。
+2. **点の元を置きます。** 例：**Procedural Model**。形は球を選びます。
 3. **名前を付けます。** 下に **Point Set Output** をつなぎ、**Point Set 名** を付けます。例：`Ball`
 4. **粒を出します。** 粒の **生成** に **形状から放出** を置き、`Ball` を選びます。
 
@@ -47,7 +47,7 @@ title: Attribute
 
 ## 点の元を選ぶ {#sources}
 
-### 形から点を取る：プロシージャルモデル {#shape}
+### 形から点を取る：Procedural Model {#shape}
 
 エディターで作った形を、点にします。
 

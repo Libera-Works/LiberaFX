@@ -30,7 +30,7 @@ CPU パーティクルの **生成（Spawn）** グラフで、**パーティク
 
 ## バネで Home に戻す
 
-更新に **Spring** を置き、**Acceleration** を **移動積分 → Acceleration** につなぎます（重力や World Field・Local Field の力と合わせるなら、先に **Add** で足します）。**Target** に何もつながないと、**Goal** で選んだ覚えた目標（既定は Home、または Target）へ引きます。別の点へ引くなら **Target** につなぎます。
+更新に **Spring** を置き、**加速度** を **移動積分 → Acceleration** につなぎます（重力や World Field・Local Field の力と合わせるなら、先に **Add** で足します）。**Target** に何もつながないと、**Goal** で選んだ覚えた目標（既定は Home、または Target）へ引きます。別の点へ引くなら **Target** につなぎます。
 
 | 設定 | 意味 |
 | --- | --- |
@@ -59,7 +59,7 @@ GPU パーティクルでは Update カーネルで `@Home` を書きます。�
 
 更新に **Arrive** を置き、**Position** を **パーティクルステージ出力 → Position** につなぎます。パーティクルは **Start**（未接続なら Home）から **Target**（未接続なら覚えた Target）へ移動し、**Arrival Time** ちょうどに到着して、その後はそこに留まります。
 
-- **Time** は Time ピンが未接続のときの時計です。**Age** は生成からの秒数、**Normalized Age** は誕生 0・寿命の終わり 1 で数えるので、Arrival Time 1 は「消えるとき」です。
+- **時間** は、時間のピンが未接続のときの時計です。**Age** は生成からの秒数、**Normalized Age** は誕生 0・寿命の終わり 1 で数えるので、Arrival Time 1 は「消えるとき」です。
 - **Easing** で途中の動きを変えます（Ease ノードと同じ種類）。Back と Elastic は途中で目標を通り過ぎますが、最後は目標で止まります。
 - **Color** は同じ進み具合で **Source Color** から **Target Color** へ色を移します。Particle Stage Output の Color へつなぎます。アルファも含めて各チャンネルをリニア空間で混ぜ、色に使う進み具合は 0〜1 に収めるので、Back や Elastic でも位置は行き過ぎますが、色が両端の外に出ることはありません。詳細入力の **Start Color** と **Target Color** をつなぐと、覚えた色の代わりにそれを使います。
 - **Progress** は同じイージングで 0 から 1 へ進みます。移動に合わせてほかの値を動かすときに使います。
@@ -77,7 +77,7 @@ GPU パーティクルでは目標をカスタム属性に持たせます。ス�
 [Point Set](point-sets.md) を使うと、粒ごとに生まれる点と目標の点の両方を決められます。次の手順で、球（`MorphFrom`）の 325 点から、トーラス（`MorphTo`）の 833 点へ、1 点につき 1 つの粒が流れ込みます。
 
 1. **Emission**：`MorphFrom` の **Point Set Count** を **Initial Burst** につなぐと、球の点 1 つにつき粒が 1 つ生まれます。
-2. **Spawn**：**パーティクル ID** を 2 つの **Point Set Sample**（選び方 **頂点**）の **インデックス** につなぎます。1 つ目は `MorphFrom` を読んで Position にします。2 つ目は `MorphTo` を **番号の扱い** **別の集合に合わせる**・**合わせる集合** `MorphFrom` で読むので、粒 i はトーラスの点 ⌊i × 833 ÷ 325⌋ を取ります。その Position を **Target** に書きます。
+2. **Spawn**：**パーティクル ID** を 2 つの **Point Set Sample**（選び方 **頂点**）の **番号** につなぎます。1 つ目は `MorphFrom` を読んで Position にします。2 つ目は `MorphTo` を **番号の扱い** **別の集合に合わせる**・**合わせる集合** `MorphFrom` で読むので、粒 i はトーラスの点 ⌊i × 833 ÷ 325⌋ を取ります。その Position を **Target** に書きます。
 3. **Update**：**Arrive**（Arrival Time 2.5 秒、In-Out Cubic）が Home から Target へ運び、**Progress** で青からオレンジへ色を移します。
 
 Attribute Graph の形を変えると、別の形どうしのモーフになります。どちらかの集合に **Point Set Weight** をつけると、数と番号は選んだ部分（メッシュの 1 セクションなど）だけになります。エンジンのメッシュは、エンジンが送ってくるまで数が 0 です。

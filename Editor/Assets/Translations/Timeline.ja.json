@@ -18,7 +18,7 @@
   "Timeline.MotionPathEnd": "最後の点で",
   "Timeline.MotionPathEndLoop": "ループ（最初の点に戻る）",
   "Timeline.MotionPathEndPingPong": "往復（同じ道を戻る）",
-  "Timeline.MotionAddPoint": "点を足す",
+  "Timeline.MotionAddPoint": "点を追加",
   "Timeline.MotionAddPointHelp": "パッドで示している場所（先にそこまでドラッグする）を次の点として足します。",
   "Timeline.MotionClearPath": "点を消す",
   "Timeline.MotionPathLength": "長さ",

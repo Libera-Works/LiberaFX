@@ -35,8 +35,8 @@ public static partial class ParticleSamples
         root.Comment("CpuPointSetTopology · two ways from points to lines\n" +
             "Ball (blue): the Attribute Graph names a ball (a Box with Round, so its points lie evenly) as the Point Set Shell. The Topology graph joins each point to its nearest neighbours (Spatial): Web. In the World Field graph, Pull is a Derived Field from Web; it draws the dust to the nearest line.\n" +
             "Ring (orange): the Point Set Ring is tagged Libera.Seeds. The World Field Seeds remembers the tagged points within 3 m, the Topology graph joins what Seeds holds: Lattice. Topology Points turn Lattice into the Point Set Lattice Lines, and the sparks are born along it.\n" +
-            "球（青）：アトリビュートグラフの球（Box に Round を付けたもの。点がほぼ均等に並びます）が Point Set「Shell」です。トポロジーグラフが各点を近い点とつなぎ（Spatial）、「Web」にします。ワールドフィールドの Pull は Web から作る Derived Field で、ちりを最寄りの線へ引き寄せます。\n" +
-            "輪（オレンジ）：Point Set「Ring」には Libera.Seeds タグがあります。ワールドフィールドの Seeds が 3 m 以内のタグ付きの点を覚え、トポロジーグラフがそれをつないで「Lattice」にします。Topology Points が Lattice を Point Set「Lattice Lines」に戻し、火花がその上で生まれます。");
+            "球（青）：Attribute Graph の球（Box に Round を付けたもの。点がほぼ均等に並びます）が Point Set「Shell」です。Topology Graph が各点を近い点とつなぎ（Spatial）、「Web」にします。World Field の Pull は Web から作る Derived Field で、ちりを最寄りの線へ引き寄せます。\n" +
+            "輪（オレンジ）：Point Set「Ring」には Libera.Seeds タグがあります。World Field の Seeds が 3 m 以内のタグ付きの点を覚え、Topology Graph がそれをつないで「Lattice」にします。Topology Points が Lattice を Point Set「Lattice Lines」に戻し、火花がその上で生まれます。");
 
         var attributes = new Builder();
         // A box blown up to a ball (Round): its points lie about evenly, so every place has neighbours within the same reach. A Sphere's

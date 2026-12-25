@@ -2293,6 +2293,7 @@ The Japanese texts of the editor: one English text has one Japanese text, a labe
 - Depends on: nothing
 - Used by: nothing
 - Files: `Editor/Assets/Translations/*.json`, `Tests/Fixtures/Translations/translation-words.json`, `Tests/TranslationWordTests.cs`
+- Translations: `former-words.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -2507,6 +2508,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Vectors` | `builtin-nodes` |
 | `VertexAnimation` | `vertex-animation` |
 | `WritePictures` | `fluid-pictures` |
+| `former-words` | `translation-words` |
 
 ## Not tied to a feature
 

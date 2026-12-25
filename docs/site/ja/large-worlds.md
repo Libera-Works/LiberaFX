@@ -19,7 +19,7 @@ title: 広いワールドと長時間プレイ
 
 エフェクト内では、Owner Matrix、Emitter Matrix と Draw Matrix、パーティクルの位置、Field、カメラはすべて O からの相対値です。O から見たオーナーの動きはオーナーがどこにいても同じなので、**遠い場所のエフェクトは、ワールド原点の同じエフェクトとビット単位で同じパーティクル** になります。
 
-**つないでいない配置の行列は、O がどこでも常にワールド原点です。** 対象は、Fluid 2D・Fluid 3D・Direct Draw・リスト／履歴の Direct Ribbon Renderer のつないでいない Draw Matrix、Emitter Matrix と Draw Matrix の両方をつないでいないパーティクルシステム、つないでいない Spawn Input (Matrix) のピンです。エフェクト内ではこのワールドの単位行列は −O の平行移動で、単精度で正確に表せるため、エンジンが O を足し戻すとビット単位でワールド原点になります。パーティクルシステムで片方の行列だけをつないだ場合、もう片方はシステム自身の空間どうしをつなぐ行列で、そこでの単位行列のままです。Owner Matrix → Emitter Matrix で Draw Matrix をつながなければ、パーティクルは放出された場所に描かれます。トポロジーを描くリボンレンダラーは、生成元がすでに配置した点を描くため、自身のつないでいない Draw Matrix は生成元の配置に重ねる単位行列のままです。オーナーについて行かせるには、[エフェクトをワールドに置く](authoring.md#world-placement) のとおり **親の行列**（Owner Matrix）をつなぎます。
+**つないでいない配置の行列は、O がどこでも常にワールド原点です。** 対象は、Fluid 2D・Fluid 3D・Direct Draw・リスト／履歴の Direct Ribbon Renderer のつないでいない Draw Matrix、Emitter Matrix と Draw Matrix の両方をつないでいないパーティクルシステム、つないでいない Spawn Input (Matrix) のピンです。エフェクト内ではこのワールドの単位行列は −O の平行移動で、単精度で正確に表せるため、エンジンが O を足し戻すとビット単位でワールド原点になります。パーティクルシステムで片方の行列だけをつないだ場合、もう片方はシステム自身の空間どうしをつなぐ行列で、そこでの単位行列のままです。Owner Matrix → Emitter Matrix で Draw Matrix をつながなければ、パーティクルは放出された場所に描かれます。Topology を描くリボンレンダラーは、生成元がすでに配置した点を描くため、自身のつないでいない Draw Matrix は生成元の配置に重ねる単位行列のままです。オーナーについて行かせるには、[エフェクトをワールドに置く](authoring.md#world-placement) のとおり **親の行列**（Owner Matrix）をつなぎます。
 
 ## World Position プロパティ {#world-position-properties}
 

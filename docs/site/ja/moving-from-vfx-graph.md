@@ -25,7 +25,7 @@ title: Unity VFX Graph から移る
 | あなたの知っているもの | LIBERA FX |
 |---|---|
 | Visual Effect asset | エフェクト（`.lfxproj`）。ルートの Effect Graph |
-| System（GPU） | **GPU パーティクル**（CPU が良いときは **CPU パーティクル**） |
+| System（GPU） | **GPU Particle**（CPU が良いときは **CPU Particle**） |
 | Spawn context | パーティクルの **Emission** グラフ |
 | Initialize Particle context | **Spawn** ステージ |
 | Update Particle context | **Update** ステージ |
@@ -104,7 +104,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Output Decal | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。URP の Decal Projector で描く。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルには **GPU Decal Renderer** がある（デカールは数フレーム遅れてついていく）。 |
 | Sort | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
 | Soft Particle / Camera Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
-| Shader Graph outputs | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
+| Shader Graph outputs | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **Procedural Material**。色はインスタンスごとのデータとして届く。 |
 | Distortion output | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
 | Bounds (manual or recorded) | ✓ あり | [Draw Order](draw-order.md#bounds) のカードの Bounds。 |
 

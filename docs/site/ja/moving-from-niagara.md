@@ -25,7 +25,7 @@ title: Niagara から移る
 | あなたの知っているもの | LIBERA FX |
 |---|---|
 | Niagara System | エフェクト（`.lfxproj`）。ルートの Effect Graph |
-| Emitter | Effect Graph の **CPU パーティクル** / **GPU パーティクル** ノード |
+| Emitter | Effect Graph の **CPU Particle** / **GPU Particle** ノード |
 | Emitter Spawn / Emitter Update | パーティクルの **Emission** グラフ |
 | Particle Spawn | **Spawn** ステージ |
 | Particle Update | **Update** ステージ |
@@ -85,7 +85,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Dynamic Material Parameters / custom attributes | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU でも GPU でも名前で選ぶ）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
 | Simulation stages, Grid 2D / 3D | ✗ なし | Effect Graph だけではできない。グリッドのシミュレーションは [Fluid](fluid.md) と World Field（「その先」参照）。 |
 | Neighbor Grid 3D | ✗ なし | Effect Graph だけではできない。近くのパーティクルを調べるのは Topology と World Field（「その先」参照）。 |
-| GPU simulation, custom HLSL | ✓ あり | **GPU パーティクル** ノード。カーネルを編集するか [.lsl シェーダー](shader-language.md) を書く。 |
+| GPU simulation, custom HLSL | ✓ あり | **GPU Particle** ノード。カーネルを編集するか [.lsl シェーダー](shader-language.md) を書く。 |
 
 ### 描画
 
@@ -103,7 +103,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Component Renderer | ✗ なし | パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。 |
 | Sort mode (view depth, distance) | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
 | Camera Offset | ✓ あり | Render Graph の **カメラ方向へずらす**（Camera Offset）標準モジュール。 |
-| Materials, dynamic parameters | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
+| Materials, dynamic parameters | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **Procedural Material**。色はインスタンスごとのデータとして届く。 |
 | Distortion / custom render targets | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
 | Soft particles / depth fade (material) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
 | Fixed bounds | ✓ あり | [Draw Order](draw-order.md#bounds) のカードの Bounds。 |

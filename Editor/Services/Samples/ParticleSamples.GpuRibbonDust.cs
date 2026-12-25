@@ -29,9 +29,9 @@ public static partial class ParticleSamples
             "2. Ribbon heads (CPU) ride it. Their Topology graph keeps a Trail of each head: ◆ Ribbons.\n" +
             "3. World Field: Near is a Derived Field, how close a point is to the nearest ribbon. Ribbon speed is the ribbons' velocity there. Carry = Ribbon speed × Near.\n" +
             "4. Dust (GPU), Update: Near's Influence raises the particle's own attribute Heat, which then cools. Heat picks the colour. Carry takes the dust along, further where the ribbons are faster.\n" +
-            "1. アトリビュートグラフ：Point Set「Path」は閉じた曲線です。\n" +
-            "2. Ribbon heads（CPU）がその上を進み、トポロジーグラフの Trail が軌跡を ◆ Ribbons として残します。\n" +
-            "3. ワールドフィールド：Near は Derived Field で、いちばん近いリボンまでの近さです。Ribbon speed はその場所のリボンの速度で、Carry = Ribbon speed × Near です。\n" +
+            "1. Attribute Graph：Point Set「Path」は閉じた曲線です。\n" +
+            "2. Ribbon heads（CPU）がその上を進み、Topology Graph の Trail が軌跡を ◆ Ribbons として残します。\n" +
+            "3. World Field：Near は Derived Field で、いちばん近いリボンまでの近さです。Ribbon speed はその場所のリボンの速度で、Carry = Ribbon speed × Near です。\n" +
             "4. Dust（GPU）の Update：Near の Influence が粒の属性 Heat を上げ、Heat はゆっくり冷めます。色は Heat で決まります。Carry が粒を運び、リボンが速いところほど遠くまで運びます。",
         RibbonDustRibbon, .55, RibbonDustField, 1.7, null, Squared: false, Cooling: .9, Gripped: false));
 

@@ -61,7 +61,7 @@ public static partial class ParticleSamples
             "4. A rocket in each step, and a spark now and then, goes through Emit Event. \"Rising\" and \"Sparkle\" hold those events: the Tail and the Glitter start there.\n" +
             "1. ロケットは上昇して 0.9 秒で消えます。イベントの点「Burst」には、直前のフレームで消えたロケットが入ります。\n" +
             $"2. Outline の Emission は、Point Set Count（これまでのイベント数）× {count} を Requested total に足します。ロケットが 1 つ消えると、1 フレーム後に {count} 個の火花が出ます。Spawn では Point Set Sample が Burst の頂点 Floor(生成インデックス ÷ {count}) を選ぶので、ロケットが消えた場所から始まります。割った余り n（0〜{count - 1}）が、組の中での火花の番号です。Flash は 1 イベントに 1 個で、同じしくみです。\n" +
-            $"3. アトリビュートグラフには Point Set「Shape」もあります。閉じた Procedural Spline（半径 1 の星）です。n 番目の火花は輪郭の n ÷ {count} の位置を読みます（Sample Curve）。その場所（破裂した点のまわり {reach} m）が Target で、全員が同じ速さでその向きへ飛び出します。Update では Spring が火花を Target へ引きます。中央から丸く開き、飛びながら星の形になります。点を動かせば別の形になります。\n" +
+            $"3. Attribute Graph には Point Set「Shape」もあります。閉じた Procedural Spline（半径 1 の星）です。n 番目の火花は輪郭の n ÷ {count} の位置を読みます（Sample Curve）。その場所（破裂した点のまわり {reach} m）が Target で、全員が同じ速さでその向きへ飛び出します。Update では Spring が火花を Target へ引きます。中央から丸く開き、飛びながら星の形になります。点を動かせば別の形になります。\n" +
             "4. ロケットは毎ステップ、火花はときどき、Emit Event を通ります。その点が「Rising」と「Sparkle」に入り、Tail と Glitter がそこから始まります。");
         return root.Graph with { AutoDestroyWhenIdle = false };
     }
@@ -141,7 +141,7 @@ public static partial class ParticleSamples
             $"A willow: the stars fall on long trails. The Emission of Stars counts Burst (Events so far × {WillowStarsPerRocket}), so each rocket that dies spawns {WillowStarsPerRocket} stars on the GPU, with no CPU in between. In Spawn, " +
             $"Floor(Spawn Index ÷ {WillowStarsPerRocket}) picks the rocket's death and the remainder gives the direction. Each star's Topology graph keeps a Trail that the GPU Ribbon Renderer draws. Three times a second a star goes through Emit Event, and the Glitter is born there.\n" +
             $"柳の花火です。星が長い尾を引いて落ちます。Stars の Emission が Burst を数える（これまでのイベント数 × {WillowStarsPerRocket}）ので、GPU のロケットが 1 つ消えるたびに、CPU を通さずに {WillowStarsPerRocket} 個の星が GPU で生まれます。Spawn では " +
-            $"Floor(生成インデックス ÷ {WillowStarsPerRocket}) が消えたロケットを選び、割った余りが向きになります。星の Topology グラフの Trail を GPU Ribbon Renderer が描きます。星は 1 秒に 3 回 Emit Event を通り、そこで Glitter が生まれます。");
+            $"Floor(生成インデックス ÷ {WillowStarsPerRocket}) が消えたロケットを選び、割った余りが向きになります。星の Topology Graph の Trail を GPU Ribbon Renderer が描きます。星は 1 秒に 3 回 Emit Event を通り、そこで Glitter が生まれます。");
         return root.Graph with { AutoDestroyWhenIdle = false };
 
         static GraphNodeSnapshot OnEvents(string set, int each) =>

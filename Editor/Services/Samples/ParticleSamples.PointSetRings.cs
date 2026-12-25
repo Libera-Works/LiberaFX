@@ -45,7 +45,7 @@ public static partial class ParticleSamples
         }
         root.Comment("DirectPointSetRings · Attribute Graph → Topology → Direct Ribbon, no particles\n" +
             "The Attribute Graph makes a procedural Disk the Point Set Disk; Sort Points orders its points by the angle around Y and splits them into one strip a ring (UV0.y). The Topology graph's Point Order joins each strip in that order into the ring ◆ Rim (the Disk's centre collapses to one point and draws nothing). Four Direct Draws each draw Rim with a Direct Ribbon Renderer, sized, tilted and turned by their own Draw Matrix. The ring is built once; every frame only the matrices move it.\n" +
-            "Attribute Graph で Procedural Disk を Point Set「Disk」にします。Sort Points が点を Y 軸まわりの角度で並べ、輪ごと（UV0.y）にストリップを分けます。Topology グラフの Point Order が各ストリップを順につないでリング ◆ Rim にします（Disk の中心は 1 点にまとまり、何も描きません）。4 つの Direct Draw がそれぞれ Direct Ribbon Renderer で Rim を描き、自分の Draw Matrix で大きさ・傾き・回転を変えます。リングは一度だけ作られ、毎フレーム動くのは行列だけです。");
+            "Attribute Graph で Procedural Disk を Point Set「Disk」にします。Sort Points が点を Y 軸まわりの角度で並べ、輪ごと（UV0.y）にストリップを分けます。Topology Graph の Point Order が各ストリップを順につないでリング ◆ Rim にします（Disk の中心は 1 点にまとまり、何も描きません）。4 つの Direct Draw がそれぞれ Direct Ribbon Renderer で Rim を描き、自分の Draw Matrix で大きさ・傾き・回転を変えます。リングは一度だけ作られ、毎フレーム動くのは行列だけです。");
         var attributes = new Builder();
         var disk = attributes.AddProcedural("ProceduralModel", "Disk", new ProceduralRecipe { Shape = 6, Size = [2, 1, 2], SegmentsU = 96, SegmentsV = 1 });
         var sort = attributes.Add(PointSetTable.SortKind, "Around Y, a strip a ring", ("sortBy", "string", "angle"), ("axis", "string", "y"),

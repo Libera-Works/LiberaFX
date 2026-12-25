@@ -40,7 +40,7 @@ title: Renderer
 ## 作って使う {#use}
 
 1. **置く場所を選びます。** 粒を描くなら [CPU Particle](cpu-particles.md#5-renderers-choose-how-particles-look) か [GPU Particle](gpu-particles.md#gpu-renderers-and-materials) を開きます。光る輪や盾のように 1 つだけ描くなら [Direct Draw](direct-draw.md) を置きます。
-2. **カードを足します。** **+ 描画 (Renderer) を追加** を押し、下から選びます。
+2. **カードを足します。** **+ Renderer を追加** を押し、下から選びます。
 3. **見た目をつなぎます。** 外側のノードに、カードの名前が付いた **Material** ピンが出ます。そこへマテリアルをつなぎます。
 
 **コツ：** カードは何枚でも重ねられます。火花なら、Sprite で光る点を、Ribbon で尾を、Light で床の明かりを描きます。
@@ -57,7 +57,7 @@ title: Renderer
 | --- | --- | --- |
 | **描画倍率** | 粒が 1 つずつ離れて見える | 重なって、1 つの煙や光に見える |
 
-**コツ：** 何もつながないと、ただの四角です。光らせるなら、合成を **加算** にした [プロシージャルマテリアル](procedural.md#blend) をつなぎます。
+**コツ：** 何もつながないと、ただの四角です。光らせるなら、合成を **加算** にした [Procedural Material](procedural.md#blend) をつなぎます。
 
 詳しく：[Sprite Animation](sprite-animation.md) · [地面と交わる所をぼかす](procedural-resources.md#soft-particles)
 
@@ -70,7 +70,7 @@ title: Renderer
 | 使うモデル | 向いているもの |
 | --- | --- |
 | **エンジンモデル** | 作り込んだ岩や武器 |
-| **プロシージャルモデル** | 再生中に形が変わる竜巻やつる。[作り方](procedural.md#models) |
+| **Procedural Model** | 再生中に形が変わる竜巻やつる。[作り方](procedural.md#models) |
 | [Vertex Animation](vertex-animation.md) | 羽ばたく鳥、こわれる箱 |
 
 **コツ：** 遠くの小さなものは、Model より Sprite のほうが軽く、違いもほとんど分かりません。
@@ -211,12 +211,12 @@ title: Renderer
 | つなぐもの | 見え方 |
 | --- | --- |
 | 何もつながない | 色の付いた四角、モデルのもとの見た目、白いリボンなど、仮の見た目 |
-| **プロシージャルマテリアル** | ノードで作った見た目。粒の色や年齢を使える。[作り方](procedural.md#pictures) |
+| **Procedural Material** | ノードで作った見た目。粒の色や年齢を使える。[作り方](procedural.md#pictures) |
 | **エンジンマテリアル** | ゲームエンジンで作ったマテリアルの見た目。粒ごとの値は [Material Parameters](material-parameters.md) で渡す |
 
 テクスチャは、マテリアルの中で使います。カードに直接はつなげません。
 
-粒の値を **プロシージャルマテリアル** で使うには、カードのインスペクターの **パーティクルの値 → マテリアル** で選びます。渡せる数には限りがあります。Model のカードでは、数値を 12 個まで渡せます（向きのように 3 つの数でできた値は、3 個と数えます）。GPU Ribbon のカードでは、`Custom0`、`Custom1`、`Custom2` だけです。GPU Model のカードには、整数の値を渡せません。Metaball のカードには、この項目がありません。
+粒の値を **Procedural Material** で使うには、カードのインスペクターの **パーティクルの値 → マテリアル** で選びます。渡せる数には限りがあります。Model のカードでは、数値を 12 個まで渡せます（向きのように 3 つの数でできた値は、3 個と数えます）。GPU Ribbon のカードでは、`Custom0`、`Custom1`、`Custom2` だけです。GPU Model のカードには、整数の値を渡せません。Metaball のカードには、この項目がありません。
 
 ## ほかのドメインと組み合わせる {#together}
 

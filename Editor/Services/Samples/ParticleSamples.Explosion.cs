@@ -25,7 +25,7 @@ public static partial class ParticleSamples
             "Open the World Field graph. Gather pulls the embers into the middle for 0.6 s (Time Burst). Blast waits 0.6 s (Delay); then a 1.5 m thick shell (Shell) grows at 12 m/s (Growth) and throws them out while it fades (Time Fade). " +
             "Blast also pushes the game's rigid bodies as the shell passes them (Also push engine physics) and leaves its push in the air for 1.5 s (Linger). The embers read every Libera.Wind Field through Air, and so do other effects that read Libera.Wind.\n" +
             "Preview: 60 FPS, frames 0–180.\n" +
-            "ワールドフィールドのグラフを開いてください。Gather が 0.6 秒だけ火の粉を中心へ引き寄せます（時間：一瞬）。Blast は 0.6 秒待ってから（Delay）、厚さ 1.5 m の殻（Shell）が毎秒 12 m で広がり（Growth）、弱まりながら外へ飛ばします（時間：弱まる）。" +
+            "World Field のグラフを開いてください。Gather が 0.6 秒だけ火の粉を中心へ引き寄せます（時間：一瞬）。Blast は 0.6 秒待ってから（Delay）、厚さ 1.5 m の殻（Shell）が毎秒 12 m で広がり（Growth）、弱まりながら外へ飛ばします（時間：弱まる）。" +
             "Blast は殻が通るときにゲームの剛体も押し（エンジンの物理も押す）、押す力を 1.5 秒空気に残します（Linger）。火の粉は Air で Libera.Wind の Field をすべて読みます。Libera.Wind を読むほかのエフェクトも同じように吹かれます。");
         var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var layer);
         var fields = new Builder();

@@ -24,7 +24,7 @@ public static partial class ParticleSamples
             "1. Attribute Graph: the Point Set Band is a Plane with Twist, Wave and Noise. All three have a Speed, so its surface turns and waves.\n" +
             "2. Dots (GPU), Spawn: Sample Point Set (Surface) picks a random place and keeps it in the attribute Place. Of two places, the one nearer the middle is more likely, so the edge is soft.\n" +
             "3. Dots, Update: Read Point Attributes at Place gives where that place is now. The band also turns slowly around X.\n" +
-            "1. アトリビュートグラフ：Point Set「Band」は Twist・Wave・Noise を付けた Plane です。3 つとも「速度」があるので、面は回りながら波打ちます。\n" +
+            "1. Attribute Graph：Point Set「Band」は Twist・Wave・Noise を付けた Plane です。3 つとも「速度」があるので、面は回りながら波打ちます。\n" +
             "2. Dots（GPU）の Spawn：Sample Point Set（Surface）が面の上の場所を 1 つランダムに選び、属性 Place に覚えます。2 つの候補のうち帯の中ほどのものが選ばれやすいので、縁はぼやけます。\n" +
             "3. Dots の Update：Place の場所が今ある位置を読みます。帯は X 軸のまわりにもゆっくり回ります。"));
         var material = root.AddProcedural("ProceduralMaterial", "Dot material", PointSetBandDot);

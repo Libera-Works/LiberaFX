@@ -11,6 +11,6 @@
   "Noise.Position": "位置",
   "Noise.Seed": "シード（整数）",
   "Noise.Octaves": "オクターブ数（1〜8）",
-  "Noise.Gain": "ゲイン（0〜1）",
+  "Noise.Gain": "次の層の強さ（0〜1）",
   "Noise.Value": "値"
 }

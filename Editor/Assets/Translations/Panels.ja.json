@@ -90,7 +90,7 @@
   "Panels.AddKey": "キーを追加",
   "Panels.DeleteKey": "削除",
   "Panels.FrameAll": "全体を表示",
-  "Panels.FrameSelected": "選択項目を表示",
+  "Panels.FrameSelected": "選択項目を画面に収める",
   "Panels.ZoomOut": "縮小",
   "Panels.ZoomIn": "拡大",
   "Panels.SnapFrames": "フレームにスナップ",

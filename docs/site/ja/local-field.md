@@ -25,7 +25,7 @@ title: Local Field
 ## Local Field 画面
 
 1. ファイルを開きます。最初はルートのカードが表示されます。
-2. **Local Graph** カードは **Effect Graph** カードの右にあります。三角形にエフェクトの Local Field・◆ Local Topology・Constraint が並び、マスごとに数が出ます。矢印は、エフェクトがそのつながりを使うと濃くなります。**Field** のマスの **編集** を押す（カードのダブルクリックでも開きます）か、**トポロジー** のマスの **編集** を押します。
+2. **Local Graph** カードは **Effect Graph** カードの右にあります。三角形にエフェクトの Local Field・◆ Local Topology・Constraint が並び、マスごとに数が出ます。矢印は、エフェクトがそのつながりを使うと濃くなります。**Field** のマスの **編集** を押す（カードのダブルクリックでも開きます）か、**Topology** のマスの **編集** を押します。
 3. エフェクトに Spawnable Group がなければ、ルートの [Local Field グラフ](#open-the-local-field-graph) か [Local Topology グラフ](#local-topology) が直接開きます。Spawnable Group があれば、スコープごとの列が並ぶ **Local 画面** が開きます。
 4. 階層バーが「ファイル › Local Field」になります。ファイル名を押すとルートのカードに戻ります。
 
@@ -42,7 +42,7 @@ title: Local Field
 
 ## スコープ：どこから何を読めるか
 
-![Local Field のスコープ階層：親と自分のフィールドのみ参照でき、兄弟スコープとは分離される](../images/diagrams/local-field-scopes.png)
+![Local Field のスコープ階層：親と自分の Field のみ参照でき、兄弟スコープとは分離される](../images/diagrams/local-field-scopes.png)
 
 スコープは、エフェクトのルートと、その中のすべての **Spawnable Group** です。Local Field 画面では、親から子へ線でつながります。
 
@@ -81,8 +81,8 @@ Local Field グラフには、World Field のグラフと同じ Field のノー�
 | **Composite Field** | 2 つの Field をワイヤで合成（Add・Multiply・Blend・Max・Min）。 |
 | **Carry Field** | 流体など、別の Field の流れに運ばれる Field。 |
 | **SDF Field** | 形、または Bake 済みの SDF までの符号付き距離。 |
-| **Derived Field** | このスコープの線（CPU パーティクルのリボン、トポロジー、曲線の Point Set）。 |
-| **Line Velocity Field** | このスコープのトポロジーの線が動く速さ（[例](fields.md#carried-by-a-ribbon)）。 |
+| **Derived Field** | このスコープの線（CPU パーティクルのリボン、Topology、曲線の Point Set）。 |
+| **Line Velocity Field** | このスコープの Topology の線が動く速さ（[例](fields.md#carried-by-a-ribbon)）。 |
 | **Particle Field** | このスコープの CPU か GPU のパーティクルシステム 1 つの密度・速度・カスタム属性を格子に集めたもの。子のスコープは親のものを読めます。親の爆発の火の粉で子のがれきを押せます（サンプル **FieldParentExplosion**）。 |
 
 World Field のグラフとの違い:
@@ -129,13 +129,13 @@ Local Field グラフの **Collect Libera Particles** は、このエフェク�
 
 スコープごとに **Local Topology グラフ** も持てます。[World Topology](particle-topology.md) と同じカード（**ソース**、Spatial・Trail・Chain などの規則、◆ 名前の **Topology の出力**（Topology Output））を、このエフェクトの中だけで使います。
 
-* ルートの Local Graph カードのトポロジーのマスの **編集**、または列の Local Topology カードの **グラフを編集** で開きます。最初に開いたときに作られます。
+* ルートの Local Graph カードの Topology のマスの **編集**、または列の Local Topology カードの **グラフを編集** で開きます。最初に開いたときに作られます。
 * **ソース** には Point Set、このスコープが読める覚える Field（Local か World）、エフェクトのパーティクルを指定します。
-* このスコープとその下のスコープの **Ribbon のレンダラー** が ◆ 名前を描けます。トポロジーのメニューには、そのスコープから見える名前だけが出ます。兄弟や親が描こうとすると、両方の名前を出してビルドが止まります。両方が共有するスコープに移すか、World Topology を使ってください。
+* このスコープとその下のスコープの **Ribbon のレンダラー** が ◆ 名前を描けます。Topology のメニューには、そのスコープから見える名前だけが出ます。兄弟や親が描こうとすると、両方の名前を出してビルドが止まります。両方が共有するスコープに移すか、World Topology を使ってください。
 * Attribute Graph の **Topology Points** は、**ルート**の Local Topology の ◆ 名前を Point Set に戻せます。パーティクルをその線に沿って生めます（Attribute → Local Field → Local Topology → 放出）。
 * ◆ 名前は World と Local を合わせてエフェクト内で一意です。Local Topology のコストは同じ World Topology と同じで、なければゼロです。
 
-**フレーム内の順番。** フレームの最初に Field を作り、エフェクトが進み、そのあとトポロジーを作ります。トポロジーを読む Field（Derived Field、Line Velocity Field）は前のフレームの線を見ます。
+**フレーム内の順番。** フレームの最初に Field を作り、エフェクトが進み、そのあと Topology を作ります。Topology を読む Field（Derived Field、Line Velocity Field）は前のフレームの線を見ます。
 
 ## Flow Map Field
 

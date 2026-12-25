@@ -25,7 +25,7 @@ title: Unity の Particle System（Shuriken）から移る
 | あなたの知っているもの | LIBERA FX |
 |---|---|
 | Particle System component | エンジンの `LiberaFxEffect` コンポーネントが再生するエフェクト（`.lfxproj`） |
-| 1 つの Particle System | 1 つの **CPU パーティクル**（または **GPU パーティクル**）ノード |
+| 1 つの Particle System | 1 つの **CPU Particle**（または **GPU Particle**）ノード |
 | 子の Particle System | 1 つの Effect Graph に複数のパーティクルノード |
 | Main モジュール（開始時の値） | **Spawn** ステージ |
 | Emission モジュール | パーティクルの **Emission** グラフ |
@@ -95,7 +95,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Render Mode: Billboard, Stretched Billboard | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**速さで伸ばす（速度の向き）**（速いほど長い）・**Target LookAt**。固定の軸には **Facing** ノード。 |
 | Render Mode: Horizontal / Vertical Billboard | ↔ 別のやり方 | Render Graph の **Facing (Axis)**（水平・垂直のビルボードなど）。 |
 | Render Mode: Mesh | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
-| Material, Trail Material | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
+| Material, Trail Material | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **Procedural Material**。色はインスタンスごとのデータとして届く。 |
 | Sort Mode | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーも同じ。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べます。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
 | Sorting Fudge, Order in Layer | ✓ あり | [Draw Order](draw-order.md) のカードの **Draw Stack** と Sort Group。 |
 | Soft Particles (shader) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |

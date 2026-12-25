@@ -102,6 +102,13 @@ internal static class TranslationWordTests
                 foreach (var name in new[] { definition.Name, label })
                     Require(NodeCatalogViewModel.GroupEntries([entry], name).Count == 1, $"'{name}' finds {definition.Kind} in the Japanese editor");
             }
+            // #460: a name that people knew before still finds its node, in the language of today.
+            foreach (var (kind, former) in new[] { ("CpuParticle", "CPU パーティクル"), ("TopologyCustom", "カスタムトポロジー"), ("ProceduralMaterial", "プロシージャルマテリアル"),
+                         ("PointSetConstrain", "点を拘束"), ("PointSetConstraintShape", "拘束の形") })
+            {
+                var entry = new NodeCatalogEntryViewModel(GraphNodeDefinition.All.Single(definition => definition.Kind.Value == kind));
+                Require(NodeCatalogViewModel.GroupEntries([entry], former).Count == 1 && !entry.Name.Contains(former, StringComparison.Ordinal), $"'{former}' finds {kind}, whose name is '{entry.Name}'");
+            }
             foreach (var (_, key) in LiberaFx.Converter.Gpu.GpuFinishUniforms.Ports)
                 Require(GpuNodeCards.UniformSearchTerms(key).Contains(text.GetEnglishOrDefault("Gpu.Uniform." + key, "?"), StringComparison.Ordinal),
                     $"the kernel's search finds {key} by its English label");

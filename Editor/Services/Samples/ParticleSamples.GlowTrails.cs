@@ -41,7 +41,7 @@ public static partial class ParticleSamples
             "instead of sliding with the head. Its Render Graph multiplies the alpha by 1 − Normalized Age (0 at the head, 1 at the tail end): that is the heat of the light. " +
             "The width stays the same. The material is Glowing Line: across the trail it goes from a white core over a light color to the full color and ends softly, " +
             "and its step Cooling down turns the heat into color: white and yellow at the head, then gold and orange, dark red at the tail.\n" +
-            "6 個の光の頭が Point Set「Loop」に沿って、そのまわりを回りながら進みます（Follow Curve）。パーティクルの Topology グラフの Trail は " +
+            "6 個の光の頭が Point Set「Loop」に沿って、そのまわりを回りながら進みます（Follow Curve）。パーティクルの Topology Graph の Trail は " +
             "最大の長さ 2.5 m で、頭の速さによらず同じ長さを保ち、末尾はなめらかに切れます。CPU Ribbon Renderer の UV モードは「タイル（ワールド）」で、" +
             "テクスチャは置かれた場所にとどまり、頭といっしょに流れません。Render Graph はアルファに 1 − Normalized Age（頭で 0、末尾で 1）を掛けます。これが光の熱です。幅は変えません。" +
             "マテリアルは「光る線」です。軌跡を横切る方向に、中央の白から明るい色、本来の色へと変わり、ふちはなめらかに消えます。「Cooling down」が熱を色に変えます。頭は白と黄色、次に金とオレンジ、末尾は暗い赤です。");

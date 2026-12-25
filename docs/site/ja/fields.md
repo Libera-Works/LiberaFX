@@ -11,7 +11,7 @@ translation_url: /fields/
 
 **World Field** を使うと、エフェクトがほかのエフェクトやゲーム世界に反応できます。流れの近くで光る火花、エネルギーの粒が届くと光る水晶、煙や葉を吹き流す風、プラズマを押しのける手などです。エフェクト同士は配線ではなく **タグ** で見つけ合います。
 
-Fluid の速度や自分の粒を巻く渦のように、エフェクトが自分で作って自分だけで読むフィールドは [Local Field](local-field.md) です。スコープの Local Field グラフには、World Field のグラフと同じ Primitive・Procedural・Composite・SDF・Derived の Field ノードをタグ無しで置けます。エフェクト自身のタグ付きの Point Set とパーティクルだけを集める **Collect Libera Particles** も置けます（[このエフェクトの点を集める](local-field.md#local-collect)）。ひとつのエフェクトの中だけの点と線は [Local Topology](local-field.md#local-topology) です。
+Fluid の速度や自分の粒を巻く渦のように、エフェクトが自分で作って自分だけで読む Field は [Local Field](local-field.md) です。スコープの Local Field グラフには、World Field のグラフと同じ Primitive・Procedural・Composite・SDF・Derived の Field ノードをタグ無しで置けます。エフェクト自身のタグ付きの Point Set とパーティクルだけを集める **Collect Libera Particles** も置けます（[このエフェクトの点を集める](local-field.md#local-collect)）。ひとつのエフェクトの中だけの点と線は [Local Topology](local-field.md#local-topology) です。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -130,9 +130,9 @@ GPU パーティクルは流体を GPU 上で読みます。同じエフェク�
 | **Composite Field** | **A** と **B** につないだ 2 つの Field を合成します（Field ノードの出力をワイヤでつなぎます）。**Add** は力を足し、**Multiply** は A に B の影響度を掛けるマスク、**Blend** は **混ぜ具合**、または **重み** につないだ Field の影響度で A から B へ混ぜ（この 2 つは、**使う値** で影響度の代わりに密度か温度も選べます）、**Max** / **Min** は影響度が強い方 / 弱い方を選びます。もっと多くを合成するときは、Composite を次の Composite の A につなぎます（最大 8 段）。 |
 | **Carry Field** | 流れに運ばれる Field です。[流体に運ばれる Field](#carry-field) を参照してください。 |
 | **Procedural Field** | 位置の式で作る、端の無い Field です。**Noise**: カールノイズ（たまらずに渦を巻く流れ）で、**周波数**、**オクターブ数**、**流れる速さ**、**シード** を持ち、影響度は 0〜1 のノイズです。**Gradient**: **Offset** で 0、Offset + **終点** で 1 になり、終点の向きに押します。**Radial**: Offset から外へ押し、**半径** で 0 になるまで **弱まり方** の累乗で弱まります。 |
-| **Derived Field** | エフェクトがすでに持っている線から作る Field です。CPU パーティクルシステムの粒を生まれた順につないだ線（**Ribbon**）、トポロジーの線（**Topology**）、または曲線の Point Set（**Curve**：Procedural Spline か Engine Spline）。**半径** の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる **Force**（Direction × 強さ × 影響度）を返します。曲線では **流れ** が線に沿って押し（Tangent × 流れ）、**渦** が線のまわりを回します（(Tangent × Direction) × 渦）。 読むのは 4,096 点までです（Trail では、粒の数 × Trail の点の数 × [補間](particle-topology.md#interpolate) の **1 つなぎの分割数**）。超えた分は読まずに数えます（`fieldTruncations`）。 |
-| **Line Velocity Field** | トポロジーの線が動く速さです。**半径** の中で、いちばん近い線のいちばん近い場所の **Velocity** と、**Force** = Velocity × 強さ を返します。Trail の点は、先頭がその点を置いたときの速度を覚えています。ほかの線の点は、いまの速度を返します。引き寄せる力はなく、離れても弱くなりません。同じトポロジーの Derived Field と [合成します](#carried-by-a-ribbon)。 |
-| **Simulation Field** | 自分で動く空気です。**Offset** のまわりの箱（**半分の大きさ**）を **セルの大きさ** で分けた格子を、**Source** につないだ Field が毎フレーム押します。空気は自分の流れに乗って運ばれ、**拡散** で広がり、**減衰** の秒数で弱まります。**Fluid** は空気がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は **Velocity** と、**Force** = Velocity × 強さ を受け取ります。 |
+| **Derived Field** | エフェクトがすでに持っている線から作る Field です。CPU パーティクルシステムの粒を生まれた順につないだ線（**Ribbon**）、Topology の線（**Topology**）、または曲線の Point Set（**Curve**：Procedural Spline か Engine Spline）。**半径** の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる **Force**（Direction × 強さ × 影響度）を返します。曲線では **流れ** が線に沿って押し（Tangent × 流れ）、**渦** が線のまわりを回します（(Tangent × Direction) × 渦）。 読むのは 4,096 点までです（Trail では、粒の数 × Trail の点の数 × [補間](particle-topology.md#interpolate) の **1 つなぎの分割数**）。超えた分は読まずに数えます（`fieldTruncations`）。 |
+| **Line Velocity Field** | Topology の線が動く速さです。**半径** の中で、いちばん近い線のいちばん近い場所の **Velocity** と、**Force** = Velocity × 強さ を返します。Trail の点は、先頭がその点を置いたときの速度を覚えています。ほかの線の点は、いまの速度を返します。引き寄せる力はなく、離れても弱くなりません。同じ Topology の Derived Field と [合成します](#carried-by-a-ribbon)。 |
+| **Simulation Field** | 自分で動く空気です。**Offset** のまわりの箱（**半分の大きさ**）を **セルの大きさ** で分けた格子を、**ソース** につないだ Field が毎フレーム押します。空気は自分の流れに乗って運ばれ、**拡散** で広がり、**減衰** の秒数で弱まります。**Fluid** は空気がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は **Velocity** と、**Force** = Velocity × 強さ を受け取ります。 |
 | **Particle Field** | 1 つのパーティクルシステムの粒から作る Field です。**パーティクルシステム** に、同じスコープ（World Field グラフならルート）の CPU か GPU のパーティクルシステムの名前を入れます。毎フレーム、粒を格子（**Offset** のまわりの箱の **半分の大きさ**、**セルの大きさ**。1 軸 64 セル、全部で 32768 セル、粒は 65536 個まで）に集めます。**集めるもの Density**: 力は混み合ったセルから押しのけます。**Velocity**: Velocity は粒の平均の速度で、力 = Velocity × 強さ。**Attribute**: カスタム属性の平均（**属性** にその名前を入れます。Vector 4 と Color は最初の 3 つの値）。影響度 = セルの粒の数 ÷ **満杯の密度**（1 まで）。CPU のシステムはフレーム開始時の粒を読みます（1 フレーム遅れ。自分の Field を自分が読むときも同じ）。GPU のシステムは GPU で集めて読み戻します（2〜3 フレーム遅れ。ノードに 1 フレームのバイト数と一緒に表示）。CPU と GPU はビット単位で同じ格子を作ります。 |
 
 **Primitive Field** もエフェクトの Field として読めます。出力を Composite につなぐか、World Field ノードで読みます（タグ不要）。
@@ -143,7 +143,7 @@ GPU パーティクルは流体を GPU 上で読みます。同じエフェク�
 - **空気のひと吹き**: Gradient の押し × 一瞬だけの Primitive の球（時間: 一瞬）を、Fluid の Simulation Field の Source にする。サンプル **FieldVortexPuff**。
 - **穴へ渦を巻き、吹き払われる煙**: 単純な Field を 4 つ足し、そのうち 1 つを遅らせます。[作り方](#smoke-swirl)を参照してください。
 - <span id="glow-near-a-stream"></span>**流れの近くで光る火花**：流れの CPU Particle に `Libera.Trail` タグを付けます。World Field グラフに **Collect Libera Particles** を置き、同じタグ、**Shape** 1、**Radius** 0.8、**自分を除く** オフにします。火花の更新ステージで **World Field** ノードがそれを読み、明るさに **Influence** を掛けます。
-- **線にまとわりつく粒**: トポロジーから作る Derived Field。サンプル **CpuPointSetTopology**（球のほう）。
+- **線にまとわりつく粒**: Topology から作る Derived Field。サンプル **CpuPointSetTopology**（球のほう）。
 - **リボンに反応する粒**: リボンの Trail から作る Derived Field を、ほかのパーティクルが読む。サンプル **GpuRibbonDust**。
 - **リボンに運ばれる粒（速いほど遠くまで）**: Line Velocity Field × 同じ Trail の Derived Field。サンプル **GpuRibbonDust**。[作り方](#carried-by-a-ribbon) を参照してください。
 - **道すじに沿った風のトンネル**: 曲線から作る Derived Field と、流れ・渦。[曲線を使う](point-sets.md#use-a-curve)を参照してください。
@@ -178,9 +178,9 @@ Force も同じ決まりです。Velocity を持つ Field は、Line Velocity、
 <a id="carried-by-a-ribbon"></a>
 ### 作り方：リボンに運ばれる塵
 
-1. リボンを描く粒のトポロジー グラフに **Trail** を置き、出力に名前を付けます（例: `Ribbons`）。この粒は CPU パーティクルにします。
-2. World Field グラフに **Derived Field**（**元** は **トポロジー**、`Ribbons`）を追加し、`Near` と名付けます。影響度は線の上で 1、半径の端で 0 です。
-3. 同じトポロジー、同じ半径の **Line Velocity Field** を追加します。
+1. リボンを描く粒の Topology グラフに **Trail** を置き、出力に名前を付けます（例: `Ribbons`）。この粒は CPU パーティクルにします。
+2. World Field グラフに **Derived Field**（**元** は **Topology**、`Ribbons`）を追加し、`Near` と名付けます。影響度は線の上で 1、半径の端で 0 です。
+3. 同じ Topology、同じ半径の **Line Velocity Field** を追加します。
 4. **Composite Field** の **演算** を **掛ける（マスク）** にして、**A** に Line Velocity Field、**B** に `Near` をつなぎます。名前は `Carry` にします。
 5. 塵の Update で `Carry` の **Velocity** を読み、Velocity × Step Delta × 好きな数 を粒の Velocity に足します。その後に **Drag** を置くと、リボンが通り過ぎたあと、塵はまた止まります。
 
@@ -216,9 +216,9 @@ Force も同じ決まりです。Velocity を持つ Field は、Line Velocity、
 
 <span id="read-a-field-in-particles"></span>
 
-## パーティクルでフィールドを読む
+## パーティクルで Field を読む
 
-CPU Particle の生成・更新ステージに **World Field** を置き、フィールドを選びます。出力は次のとおりです。
+CPU Particle の生成・更新ステージに **World Field** を置き、Field を選びます。出力は次のとおりです。
 
 | 出力 | 意味 |
 |---|---|
@@ -229,8 +229,8 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 | **Force** | 集めた Field（と残る風）の押す力を合わせたもの。Velocity に足すとパーティクルが押されます。 |
 | **Velocity** | Collect External Shapes で、一番近い形の速度。手の動きでパーティクルを引きずるときなどに使います。Simulation Field では、その場所の空気の速度。Collect Libera Fluids では、その場所の流体の速度。Line Velocity Field では、いちばん近い線の場所の速度。 |
 | **Channels** | Collect External Shapes で、ゲームが一番近い形に設定した 4 つの値（Vector4。溜め量やチームの色など）。 |
-| **Along**・**Tangent** | リボン形のフィールドで、リボンに沿った 0〜1 の位置とその向き。 |
-| **Captured**・**Time Since Captured**・**Capture Order** | 覚えるフィールドで、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
+| **Along**・**Tangent** | リボン形の Field で、リボンに沿った 0〜1 の位置とその向き。 |
+| **Captured**・**Time Since Captured**・**Capture Order** | 覚える Field で、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
 **World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D では World の力として使えます。[GPU Particle](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
 
@@ -240,7 +240,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 
 **SDF Field** は表面までの符号付き距離です。パーティクルを表面に吸着させる、表面に沿って流す、跳ね返す、内側かどうかを調べる、といったことに使えます。World Field グラフに追加し、**Field 名** を付けます。
 
-- **ソース — 形状：** **SDF Shape** ノードを **Previous** でつなぎ、最後の 1 つを **Shapes** につなぎます。形状は **球**（サイズ X = 半径）、**箱**（サイズ = 半分の大きさ）、**カプセル**（X = 半径、Y = Y 方向の半分の長さ）、**トーラス**（X = 輪の半径、Y = 管の半径）、**平面**（+Y を向く XZ 平面）で、**中心** と **回転**（度）を持ちます。最初の形状が表面の始まりで、続く形状は **演算**（和・差・積と、**スムーズ** メートルでなめらかにつなぐスムーズ版）で合わさります。
+- **ソース — 形状：** **SDF Shape** ノードを **Previous** でつなぎ、最後の 1 つを **Shapes** につなぎます。形状は **球**（サイズ X = 半径）、**箱**（サイズ = 半分の大きさ）、**カプセル**（X = 半径、Y = Y 方向の半分の長さ）、**トーラス**（X = 輪の半径、Y = 管の半径）、**平面**（+Y を向く XZ 平面）で、**中心** と **回転**（度）を持ちます。最初の形状が表面の始まりで、続く形状は **演算**（和・差・積と、**滑らか** メートルでなめらかにつなぐスムーズ版）で合わさります。
 - **ソース — 焼き込み：** ノードプロパティの **焼き込み** を押します。形状、または **焼き込むメッシュファイル**（保存済みプロジェクトからの相対パスの OBJ・PLY・glTF・FBX）を、最長辺に **焼き込み解像度** 個（最大 64）のセルの距離の格子に焼き込み、ソースを「焼き込み」にします。格子は形状に半径を足した範囲を覆い、その外でも距離は正しく伸びます。形状・メッシュ・設定が焼き込み後に変わると状態欄に表示されます。**ファイルの上**・**ファイルの正面**・**1 単位のメートル**・**左右を反転** は、[Point File](point-sets.md#point-files) カードと同じ働きです。同じ設定にすると、表面がカードの点と重なります。FBX には軸と単位が書かれているので、ファイルを指定するとこれらの設定に入ります。コマンドラインからも同じ焼き込みができます（[一括変換・ビルド連携](batch-conversion.md)）。
 - **力のモード：** **反発** は半径の内で表面から外へ押します。**吸着** は表面へ引き、表面の外 **浮かせる距離** の位置で止めます。**流れ** は表面に沿って動かします（**流れの向き** を表面に沿わせたもの）。**なし** は押さず、問い合わせだけに答えます。
 
@@ -252,12 +252,12 @@ GPU Particle のカーネルでは、**Collide** も SDF Field に使えます�
 
 ## シーンに当てる（Scene Depth）
 
-**Scene Depth**（World Field グラフ）は、カメラに映っているものの深度から作るフィールドです。GPU パーティクルを、画面に映っている床や壁、キャラクターに当てられます。**Field 名** を付けます。**Thickness** は、表面の裏側のどこまでを内側とみなすかです。それより奥は、物の中ではなく物の後ろにあるものとして扱います。**Collide** は、1 ステップ前に面の手前にいたパーティクルにも当たるので、フレームが長くかかっても、速いパーティクルが床を抜けません。
+**Scene Depth**（World Field グラフ）は、カメラに映っているものの深度から作る Field です。GPU パーティクルを、画面に映っている床や壁、キャラクターに当てられます。**Field 名** を付けます。**Thickness** は、表面の裏側のどこまでを内側とみなすかです。それより奥は、物の中ではなく物の後ろにあるものとして扱います。**Collide** は、1 ステップ前に面の手前にいたパーティクルにも当たるので、フレームが長くかかっても、速いパーティクルが床を抜けません。
 
 GPU Particle のカーネルで次のように使います。
 
 - **Collide** は、シーンに当たったパーティクルを表面に押し戻して跳ね返らせます。入力は位置、速度、設定（半径、反発、摩擦）です。出力 **position**、**velocity**、**hit**（触れたとき 1）から選び、2 つの Collide で位置と速度を書き戻します。**サイズから半径** をオンにすると、半径を[パーティクルの Size から](cpu-particles.md#radius-from-the-size)決めます。
-- Scene Depth のフィールドを **World Field** で読むと、**Distance**（視線方向の、表面からの高さ）、**Inside**、**Direction**（表面の法線）、**一番近い点**（表面の点）が得られます。
+- Scene Depth の Field を **World Field** で読むと、**Distance**（視線方向の、表面からの高さ）、**Inside**、**Direction**（表面の法線）、**一番近い点**（表面の点）が得られます。
 
 制限:
 
@@ -286,9 +286,9 @@ GPU Particle のカーネルで次のように使います。
 
 CPU と GPU のパーティクルは同じ値を読みます。Local Field は外部の形を集めません。World Field グラフを使ってください。
 
-## フィールドから線を作る
+## Field から線を作る
 
-**World Topology** カードでは、World Field が集めたもの（たとえばフィールドが覚えたパーティクル）から点と線を作り、リボンレンダラーで描けます。フィールドが渡すのは、フレームの始まりのパーティクルです。そのため、速いパーティクルへの線は、1 フレーム前の場所で終わります。同じエフェクトの 1 つのシステムのパーティクルをつなぐときは、そのパーティクルの Topology Graph を使ってください。この線は遅れません。覚えるフィールドから線を引く例は `AkiraField.lfxproj`、パーティクル自身から線を引く例は `FieldPlasmaBall.lfxproj` です。[Topology](particle-topology.md)を参照してください。
+**World Topology** カードでは、World Field が集めたもの（たとえば Field が覚えたパーティクル）から点と線を作り、リボンレンダラーで描けます。Field が渡すのは、フレームの始まりのパーティクルです。そのため、速いパーティクルへの線は、1 フレーム前の場所で終わります。同じエフェクトの 1 つのシステムのパーティクルをつなぐときは、そのパーティクルの Topology Graph を使ってください。この線は遅れません。覚える Field から線を引く例は `AkiraField.lfxproj`、パーティクル自身から線を引く例は `FieldPlasmaBall.lfxproj` です。[Topology](particle-topology.md)を参照してください。
 
 ## サンプル
 
@@ -302,7 +302,7 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 - `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカールノイズが渦を巻き、外へ出た粒は引き戻されます。
 - `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。
 - `FieldSmokeSwirl.lfxproj`：**Flow** = **Pull** + **Swirl** + **Curl** + **Push**。トゥーンの煙が穴へ渦を巻き、2.5 秒に、真ん中から広がる輪の Push が吹き払います（[作り方](#smoke-swirl)）。
-- `CpuPointSetTopology.lfxproj`：トポロジー **Web** から作る Derived Field **Pull** が、ちりを球の線に集めます。Field **Seeds** は輪の点を覚えます（[Point Set](point-sets.md)）。
+- `CpuPointSetTopology.lfxproj`：Topology **Web** から作る Derived Field **Pull** が、ちりを球の線に集めます。Field **Seeds** は輪の点を覚えます（[Point Set](point-sets.md)）。
 - `GpuRibbonDust.lfxproj`：リボンの束が 70,000 個の GPU の塵の中を飛びます。リボンの Trail から作る Derived Field **Near** が、粒ごとに「リボンの近さ」を教えます。**Influence** が粒の属性 *Heat* を上げて金色に光らせ、Heat はゆっくり冷めます。**Carry**（Line Velocity Field × Near）は塵をリボンと一緒に運びます。リボンが速いところほど、遠くまで運びます。Trail の点の数と、補間の **1 つなぎの分割数** を減らすと、Field が軽くなります。
 
   ![光るリボンが青い塵の中を飛び、近くの塵が金色に光る](../images/ribbon-dust.png)

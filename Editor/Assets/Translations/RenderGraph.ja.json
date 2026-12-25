@@ -104,7 +104,7 @@
   "RenderGraph.Preset.FaceCamera": "カメラを向く",
   "RenderGraph.Preset.FaceTarget": "対象を向く",
   "RenderGraph.Preset.AlongGround": "地面に沿う",
-  "RenderGraph.Preset.DrawFacing": "レンダラーの向き",
+  "RenderGraph.Preset.DrawFacing": "Renderer の向き",
   "RenderGraph.Summary.Title": "向きを決めているもの",
   "RenderGraph.Summary.Wired": "{0} ← {1}",
   "RenderGraph.Summary.Unwired": "{0}：つながっていません（ピンの既定値）",

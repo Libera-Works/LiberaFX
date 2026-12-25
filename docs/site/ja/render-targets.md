@@ -23,7 +23,7 @@ CPU Particle・GPU Particle・Direct Draw の Flow では、レンダラーが T
 
 [![Shock wave の CPU パーティクルの Flow：Spawn・Update・Topology の後に、ターゲット: レンダーテクスチャー「Distortion」と CPU Sprite Renderer、+ 描画 (Renderer) を追加、+ ターゲットを追加](../images/editor/render-targets-flow-ja.png)](../images/editor/render-targets-flow-ja.png)
 
-- Target カードごとに **+ 描画 (Renderer) を追加** があります。そのターゲットに置けるレンダラーだけが
+- Target カードごとに **+ Renderer を追加** があります。そのターゲットに置けるレンダラーだけが
   出てきます。Sprite・Model・Metaball・Ribbon のカードは、どのターゲットにも置けます。
 - 一番下の **+ ターゲットを追加** でターゲットを追加します。**フレームバッファー** か
   Render Texture のスロットを選び、続けて最初のレンダラーを選びます。1 つのパーティクル（または Direct Draw）に

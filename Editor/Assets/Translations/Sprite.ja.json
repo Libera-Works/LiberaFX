@@ -29,7 +29,7 @@
   "Sprite.KeyTime": "時刻（フレーム）",
   "Sprite.PartPosition": "位置 (px)",
   "Sprite.PartRotation": "回転 (°)",
-  "Sprite.PartScale": "拡縮",
+  "Sprite.PartScale": "スケール",
   "Sprite.SetKey": "キーを追加 / 更新",
   "Sprite.DeleteKey": "この時刻のキーを削除",
   "Sprite.TransformKeys": "変形キー",

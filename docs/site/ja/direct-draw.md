@@ -25,13 +25,13 @@ Direct Draw は **レンダラーカード** を持ちます。CPU パーティ�
 | カード | 描くもの | Direct Draw に増えるピン |
 | --- | --- | --- |
 | **Direct Sprite Renderer** | 平らな四角形（既定ではカメラの方を向く） | **Material** |
-| **Direct Model Renderer** | モデル（**エンジンモデル (Engine Model)** または **プロシージャルモデル**） | **Model**・**Material** |
+| **Direct Model Renderer** | モデル（**エンジンモデル (Engine Model)** または **Procedural Model**） | **Model**・**Material** |
 | **Direct Metaball Renderer** | Marching Cubes による 3D メタボールメッシュ | **Material** |
 | **Direct Decal Renderer** | 箱の中の地面や壁に投影するデカール（[デカールのレンダラー](decal-renderer.md)） | **Material** |
 | **Direct Light Renderer** | まわりのシーンを照らす光。影は出ません（[Light のレンダラー](light-renderer.md)） | — |
-| **Direct Ribbon Renderer** | 点の列、または ◆ トポロジーに沿ったリボン（[リボンレンダラー](ribbon-renderer.md)） | **Points**・**Material** |
+| **Direct Ribbon Renderer** | 点の列、または ◆ Topology に沿ったリボン（[リボンレンダラー](ribbon-renderer.md)） | **Points**・**Material** |
 
-ピンの名前にはカード名が付きます（*カード名: Material*）。どの Material ピンにも **エンジンマテリアル** と **プロシージャルマテリアル** のどちらもつなげ（Decal のカードだけはデカール用のエンジンマテリアルのみ）、Model ピンには **エンジンモデル** か **プロシージャルモデル** をつなぎます。プロシージャルマテリアルはプロシージャルモデルに使います。エンジンモデルに使うと、メッセージが出てビルドが止まります。エンジンマテリアルはどちらにも使えます。プロシージャルモデルのスロットは 0 の 1 つだけです。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけレンダラーに届きます。Material ピンに何もつながないカードは、エンジン組み込みの見た目で描きます（無地の四角、モデル自身のマテリアル、頂点カラーの面、既定のデカール、白いリボン）。
+ピンの名前にはカード名が付きます（*カード名: Material*）。どの Material ピンにも **エンジンマテリアル** と **Procedural Material** のどちらもつなげ（Decal のカードだけはデカール用のエンジンマテリアルのみ）、Model ピンには **エンジンモデル** か **Procedural Model** をつなぎます。Procedural Material は Procedural Model に使います。エンジンモデルに使うと、メッセージが出てビルドが止まります。エンジンマテリアルはどちらにも使えます。Procedural Model のスロットは 0 の 1 つだけです。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけレンダラーに届きます。Material ピンに何もつながないカードは、エンジン組み込みの見た目で描きます（無地の四角、モデル自身のマテリアル、頂点カラーの面、既定のデカール、白いリボン）。
 
 カードごとに [Render Graph](render-graph.md) があり、どこに、どの大きさで、どの色で描くかを決めます。1 つの Direct Draw に複数のカードを入れられます。たとえば、同じ場所にモデルと光のスプライトを重ねられます。
 
@@ -39,14 +39,14 @@ Direct Draw には独自の寿命がなく、所属するスコープが動い�
 
 ## 1. モデルを描く（5 分）
 
-同梱の `ProceduralShockwave.lfxproj` が完成例です。**プロシージャルモデル**・**プロシージャルテクスチャ**・**プロシージャルマテリアル** を 1 つの Direct Draw につなぎ、Draw Matrix には、輪を広げる **Transform (位置・回転・スケール)** をつないでいます。その親には **親の行列** をつないでいます。自分で作るには次のようにします。
+同梱の `ProceduralShockwave.lfxproj` が完成例です。**Procedural Model**・**Procedural Texture**・**Procedural Material** を 1 つの Direct Draw につなぎ、Draw Matrix には、輪を広げる **Transform (位置・回転・スケール)** をつないでいます。その親には **親の行列** をつないでいます。自分で作るには次のようにします。
 
 1. Effect Graph を右クリックし、**Direct Draw を追加** を選びます。最初は **Direct Sprite Renderer** のカードが 1 つ入っています。
-2. Direct Draw をダブルクリックしてカードを開きます。**＋ 描画 (Renderer) を追加** で **Direct Model Renderer** を追加し、スプライトが要らなければそのカードの **削除** を押します。
+2. Direct Draw をダブルクリックしてカードを開きます。**＋ Renderer を追加** で **Direct Model Renderer** を追加し、スプライトが要らなければそのカードの **削除** を押します。
 3. Effect Graph に戻ると、Direct Draw に **Model** と **Material** のピンがあります。モデルをつなぎます。
-   * **プロシージャルモデル**（エンジンのアセット不要。[Procedural Resources](procedural-resources.md) を参照）、または
+   * **Procedural Model**（エンジンのアセット不要。[Procedural Resources](procedural-resources.md) を参照）、または
    * **エンジンモデル (Engine Model)**：ノードを選び、**表示 → コンテンツ** の *接続エンジンのアセット* からモデルをドラッグするか、インスペクターで割り当てます。マテリアルスロットとそのパラメーターがインスペクターに表示されます。エンジンのアセット一覧にはエンジンの接続が必要です。
-4. **Material** にマテリアルをつなぎます。**プロシージャルマテリアル** か **エンジンマテリアル (Engine Material)**（割り当て方は同じ）です。レンダラーはテクスチャをマテリアル経由でしか受け取りません。
+4. **Material** にマテリアルをつなぎます。**Procedural Material** か **エンジンマテリアル (Engine Material)**（割り当て方は同じ）です。レンダラーはテクスチャをマテリアル経由でしか受け取りません。
 5. **親の行列** を **描画行列** につなぐと、エフェクトを再生しているオブジェクトにモデルが付いていきます。何もつながなければ Draw Matrix はワールドの原点です。
 6. 接続したエンジンのビューアーでプレビューを再生します。
 
@@ -67,8 +67,8 @@ LIBERA FX は計算（スコープ）と描画を完全に分離しているた�
 * **モデル** は Draw Matrix に合わせて回転・拡大縮小します。既定の Render Graph が、モデルの軸を Draw Matrix から取っているためです（**描画コンテキスト → Orient Axes → X/Y/Z Axis**。Orientation は単位クォータニオン）。スケールを 0 にすると消えるので、縮めて消すこともできます。
 * **スプライト** はカメラの方を向き、既定で 1 × 1 m（**描画倍率**（Draw scale）倍）です。大きさや向きを変えるには、Render Graph の **サイズ**・**右方向**・**上方向** を変えます。Draw Matrix のスケールは、スプライトがどちらを向いていてもこの大きさに掛かります。X 軸が幅、Y 軸が高さで、Z は影響しません。スケールを 0 にすると消えます。
 * **メタボール** の大きさは、Render Graph の **半径** に Draw Matrix の 3 軸のうち最も長いものを掛けたものです。半径は 1 つなので、3 軸とも 0 のときに消えます。**Voxel Size** より小さいメタボールは描かれないことがあります。
-* スプライトとメタボールでは、マイナスのスケールはプラスと同じ大きさになり、絵は反転しません。**親の行列** を Draw Matrix につないだときは、持ち主のスケールも効きます。**CPU パーティクル** と **GPU パーティクル** の Draw Matrix は、パーティクルの間隔を変えるだけで、スプライトとメタボールの大きさは変えません（[単位](engine-differences.md#units)）。
-* **リボン** は **Points** につないだ点（**リボン点リスト** または **リボン点履歴**）を通ります。[Ribbon](ribbon-renderer.md) を参照してください。各点の位置は Render Graph で決め（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）、Direct Draw の Draw Matrix が 1 回かかります。点にかかる Draw Matrix はこれだけです。パーティクルシステムの ◆ トポロジーは、そのシステムの Draw Matrix をかけずに届きます（[Ribbon](ribbon-renderer.md)）。
+* スプライトとメタボールでは、マイナスのスケールはプラスと同じ大きさになり、絵は反転しません。**親の行列** を Draw Matrix につないだときは、持ち主のスケールも効きます。**CPU Particle** と **GPU Particle** の Draw Matrix は、パーティクルの間隔を変えるだけで、スプライトとメタボールの大きさは変えません（[単位](engine-differences.md#units)）。
+* **リボン** は **Points** につないだ点（**リボン点リスト** または **リボン点履歴**）を通ります。[Ribbon](ribbon-renderer.md) を参照してください。各点の位置は Render Graph で決め（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）、Direct Draw の Draw Matrix が 1 回かかります。点にかかる Draw Matrix はこれだけです。パーティクルシステムの ◆ Topology は、そのシステムの Draw Matrix をかけずに届きます（[Ribbon](ribbon-renderer.md)）。
 
 ## 3. Render Graph でアニメーションさせる
 
@@ -85,7 +85,7 @@ Render Graph には Effect Graph からの入力がありません。グラフ�
 * **ターゲット**：Direct Draw のカードも、パーティクルと同じく Target カードの下に並びます。**+ ターゲットを追加** で **Direct Sprite Renderer** を Render Texture スロットの下に置くと、マテリアルの RGBA をそこへ書きます。たとえば **ディストーションリング (組み込み)** のマテリアルで、衝撃波を 1 つ作れます。[Render Target](render-targets.md)を参照してください。
 * **World Field に書き込む**：エフェクトにタグがあるとき、描かれるものを World Field へ公開します（既定はオフ）。[World Field](fields.md) を参照してください。
 * **スプライトアニメーション**：**スプライトアニメーション** エディターで作ったセルアニメーションを Direct Draw に適用できます。何も選んでいなければ、エディターが新しい Direct Draw を追加します。[Sprite Animation](sprite-animation.md) を参照してください。
-* **Point Set のリボン**：**Direct Ribbon Renderer** は、[Point Set](point-sets.md#rings-without-particles) から作った World Topology を、隣にパーティクルシステムを置かずに描けます。セットが変わらない間トポロジーは一度だけ作られ、Draw Matrix が配置するので、複数の Direct Draw で同じ ◆ 名前を別の大きさ・速さで描けます（`DirectPointSetRings.lfxproj`）。
+* **Point Set のリボン**：**Direct Ribbon Renderer** は、[Point Set](point-sets.md#rings-without-particles) から作った World Topology を、隣にパーティクルシステムを置かずに描けます。セットが変わらない間 Topology は一度だけ作られ、Draw Matrix が配置するので、複数の Direct Draw で同じ ◆ 名前を別の大きさ・速さで描けます（`DirectPointSetRings.lfxproj`）。
 * **モデルの色**：Render Graph の Color は、インスタンスごとのカスタムデータとしてモデルのマテリアルに届きます。読まないマテリアルでは無視されます（[Model の契約](render-graph.md#model-contract)）。
 * **ゲームでのエンジンアセット**：エフェクトが使う名前で、モデル・マテリアル・テクスチャをエンジン側に割り当てておく必要があります。マテリアルがない・合わないときは、代わりのものを出さずにエラーで描画を止めます。[エンジンのマテリアル](engine-integration.md#engine-materials) と [接続からゲームでの再生まで](production-workflow.md) を参照してください。
 
