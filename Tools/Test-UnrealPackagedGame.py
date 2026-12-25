@@ -1,0 +1,60 @@
+"""Checks what Tools/Check-UnrealPackagedGame.py says about pictures and packages, without an engine."""
+import importlib.util
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from liberatools import paths
+
+file = paths.REPOSITORY / 'Tools/Check-UnrealPackagedGame.py'
+specification = importlib.util.spec_from_file_location('packaged_game', file)
+packaged = importlib.util.module_from_spec(specification)
+specification.loader.exec_module(packaged)
+failures: list[str] = []
+
+
+def check(condition: bool, what: str) -> None:
+    if not condition:
+        failures.append(what)
+
+
+def film(folder: Path, moving: set[int], size: int = 60) -> list[Path]:
+    """Three pictures in which a square moves in the given cells; every cell has something that stands still."""
+    taken = []
+    for frame in range(3):
+        picture = Image.new('RGB', (packaged.WIDTH, packaged.HEIGHT))
+        draw = ImageDraw.Draw(picture)
+        for index, (_, _, (left, top, _, _)) in enumerate(packaged.cells()):
+            draw.rectangle((left + 5, top + 5, left + 40, top + 40), fill='grey')
+            if index in moving:
+                draw.rectangle((left + 60 + 80 * frame, top + 100, left + 60 + 80 * frame + size, top + 100 + size), fill='white')
+        taken.append(folder / f'MovieFrame{frame}.png')
+        picture.save(taken[-1])
+    return taken
+
+
+with tempfile.TemporaryDirectory() as name:
+    folder = Path(name)
+    every = {index for index, effect in enumerate(packaged.EFFECTS) if not effect.limited}
+    all_move = packaged.movement(film(folder, every))
+    check(packaged.compare({'Development': all_move, 'Shipping': all_move}) == [], f'Two equal games fail: {all_move}')
+    one_still = packaged.movement(film(folder, every - {1}))
+    said = packaged.compare({'Development': all_move, 'Shipping': one_still})
+    check(len(said) == 1 and said[0].startswith('Shipping: nothing moves where ' + packaged.EFFECTS[1][0]), f'An effect that is missing in one game: {said}')
+    unlimited = packaged.movement(film(folder, set(range(len(packaged.EFFECTS)))))
+    said = packaged.compare({'Shipping': unlimited})
+    check(len(said) == 1 and 'limits' in said[0], f'A game without the limits of its project: {said}')
+    small = packaged.movement(film(folder, every, 20))
+    check(len(packaged.compare({'Development': all_move, 'Shipping': small})) == len(every), 'A much smaller effect passes.')
+    check(packaged.movement(film(folder, set())[:1]) == [0.0] * len(packaged.EFFECTS), 'One picture moves.')
+
+staged = '\n'.join(f'LiberaPack\\{name.replace("/", chr(92))}\t2026-12-25' for name in packaged.NEEDED)
+check(packaged.missing_files(staged) == [], 'Files that are in the package are missing.')
+check(len(packaged.missing_files('')) == len(packaged.NEEDED), 'An empty package has the files.')
+for effect in packaged.EFFECTS:
+    check((paths.REPOSITORY / f'Editor/Assets/Samples/{effect.sample}.lfxproj').is_file(), f'There is no sample {effect.sample}.')
+
+print('\n'.join(f'FAIL: {what}' for what in failures) or 'PASS: the check of the packaged Unreal game')
+sys.exit(bool(failures))
