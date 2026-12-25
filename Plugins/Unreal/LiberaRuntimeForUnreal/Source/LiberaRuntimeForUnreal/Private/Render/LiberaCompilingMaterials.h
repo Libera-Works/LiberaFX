@@ -1,7 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "RHIFeatureLevel.h"
 
+#include <atomic>
+
+class FMaterialRenderProxy;
 class UMaterial;
 class UMaterialInterface;
 
@@ -14,10 +18,32 @@ namespace LiberaCompilingMaterials
 // #505: asks for the shaders of a LIBERA master the editor has loaded. All of them at once for every master made the first
 // start of an editor very long, for materials most projects never draw. An alpha or additive surface now gets each shader
 // when something is first drawn with it: until then it is not seen. An opaque or masked one would be seen in the engine's grey,
-// so it still asks for all of its own here, as early as it can; so does a decal. So does every master where nobody looks at
+// so it still asks for all of its own here, as early as it can, and FLiberaMaterialWait keeps it out of the picture until they
+// are there; a decal asks for all too, but may be seen in the engine's colour. So does every master where nobody looks at
 // the screen: an unattended run, and a commandlet, the cook among them. Libera.Materials.OnDemand decides otherwise.
 void PrepareMaster(UMaterial& material);
 #endif
+
+// #518: a primitive that draws with one of LIBERA's opaque or masked masters is not drawn while the editor compiles its shaders.
+// They were asked for when the master was loaded, so nothing waits for the first picture. An author's own material is asked for
+// only when it is drawn, so it cannot be held back.
+class FLiberaMaterialWait final
+{
+public:
+#if WITH_EDITOR
+    /** Game thread, before the proxy is added to the scene. The proxy's owner keeps the materials. */
+    void Start(TConstArrayView<UMaterialInterface*> materials);
+    /** Render thread and its tasks. */
+    bool IsOver(ERHIFeatureLevel::Type level) const;
+
+private:
+    TArray<const FMaterialRenderProxy*, TInlineAllocator<1>> Waiting;
+    mutable std::atomic<bool> bOver = true;
+#else
+    void Start(TConstArrayView<UMaterialInterface*>) {}
+    constexpr bool IsOver(ERHIFeatureLevel::Type) const { return true; }
+#endif
+};
 
 // Its shaders, or its parent's, are being compiled.
 bool IsCompiling(const UMaterialInterface* material);

@@ -268,7 +268,7 @@ bool FLiberaCompilingMaterialToldTest::RunTest(const FString&)
 
 // #505: LIBERA's alpha and additive materials get their shaders when something is first drawn with them: an effect shows
 // nothing, then its picture, and never the engine's grey. An opaque or masked one asks for all of its shaders when it is
-// loaded, so that nothing is left to compile when it is drawn later. An unattended run asks for everything at the start, so
+// loaded, and #518 is not drawn before they are there. An unattended run asks for everything at the start, so
 // the test switches Libera.Materials.OnDemand for itself. Fixture: as above.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialsOnDemandTest, "Libera.Render.MaterialsOnDemand",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -313,22 +313,31 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
     };
     auto lit = 0, strange = 0;
 
-    // A cube with a green material of each kind, prepared as the editor prepares a shipped one.
+    // A cube (sprites and models) and a surface (ribbons, shapes and metaballs) with a green material of each kind, prepared as
+    // the editor prepares a shipped one.
+    for (const auto surface : {false, true})
     for (const auto blend : {BLEND_Translucent, BLEND_Additive, BLEND_Opaque, BLEND_Masked})
     {
-        const auto name = UEnum::GetValueAsString(blend);
-        const auto unseen = blend == BLEND_Translucent || blend == BLEND_Additive;
+        const auto name = UEnum::GetValueAsString(blend) + (surface ? TEXT(", a surface") : TEXT(", a cube"));
         const TStrongObjectPtr<UMaterial> material(NewMaterial(blend));
         LiberaCompilingMaterials::PrepareMaster(*material);
-        if (!unseen) GShaderCompilingManager->FinishAllCompilation(); // nobody has drawn with it yet
         auto* owner = NewEffect(*world);
         owner->RegisterComponent();
         auto materials = TArray<TObjectPtr<UMaterialInterface>>{material.Get()};
         FLiberaNativeInstancedMeshPrimitive primitive;
-        if (!TestTrue(name + TEXT(": registered"), primitive.CreateWithInstances(*owner, cube, materials, {FTransform::Identity}, {FLinearColor::White}, FTransform::Identity)) ||
+        FLiberaNativeRibbonPrimitive ribbon;
+        auto vertices = TArray<FDynamicMeshVertex>{};
+        for (const auto& corner : {FVector3f(-50, 0, -50), FVector3f(50, 0, -50), FVector3f(50, 0, 50), FVector3f(-50, 0, 50)})
+            vertices.Emplace(corner, FVector3f(1, 0, 0), FVector3f(0, -1, 0), FVector2f::ZeroVector, FColor::White);
+        auto indices = TArray<uint32>{0, 1, 2, 0, 2, 3};
+        auto upload = FRenderCommandFence{};
+        ON_SCOPE_EXIT { upload.Wait(); };
+        if (!TestTrue(name + TEXT(": registered"), surface
+                ? ribbon.Create(*owner, material.Get(), FTransform::Identity) && ribbon.SetGeometry(vertices, indices, upload, FTransform::Identity)
+                : primitive.CreateWithInstances(*owner, cube, materials, {FTransform::Identity}, {FLinearColor::White}, FTransform::Identity)) ||
             !TestTrue(name + TEXT(": the first picture"), count(lit, strange))) return false;
         const auto middle = [&] { return pixels[128 * 256 + 128].ToString(); };
-        TestTrue(*FString::Printf(TEXT("%s: %d pixels in the first picture, the middle %s"), *name, lit, *middle()), unseen ? lit == 0 : lit > 500);
+        TestTrue(*FString::Printf(TEXT("%s: %d pixels in the first picture, the middle %s"), *name, lit, *middle()), lit == 0);
         TestEqual(*(name + TEXT(": pixels of another colour in the first picture")), strange, 0);
         for (auto round = 0; round < 4; ++round)
         {
@@ -341,7 +350,7 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
         TestTrue(*FString::Printf(TEXT("%s: %d pixels when it is ready, the middle %s"), *name, lit, *middle()), lit > 500);
         AddInfo(FString::Printf(TEXT("%s: the middle %s when it is ready"), *name, *middle()));
     }
-    if (!TestTrue(TEXT("Nothing is left of the cubes"), count(lit, strange) && lit == 0)) return false;
+    if (!TestTrue(TEXT("Nothing is left of the cubes and surfaces"), count(lit, strange) && lit == 0)) return false;
 
     auto* camera = NewObject<UCameraComponent>(capture.Actor);
     camera->SetWorldTransform(capture.Actor->GetActorTransform());

@@ -1,9 +1,11 @@
 #include "LiberaCompilingMaterials.h"
 
 #include "HAL/IConsoleManager.h"
+#include "MaterialDomain.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialRenderProxy.h"
 #include "Misc/App.h"
 #include "UObject/WeakObjectPtr.h"
 #include "UObject/WeakObjectPtrTemplates.h"
@@ -14,12 +16,43 @@ namespace LiberaCompilingMaterials
 static TAutoConsoleVariable<int32> CVarLiberaMaterialsOnDemand(TEXT("Libera.Materials.OnDemand"), 2,
     TEXT("When the editor compiles the shaders of LIBERA FX's alpha and additive materials: 0 all at its start, 1 each when something is first drawn with it, 2 (default) as 1, but as 0 in an unattended run or a commandlet."));
 
+// The opaque and masked masters that asked for all of their shaders when they were loaded.
+static TArray<TWeakObjectPtr<const UMaterial>>& Solid()
+{
+    static TArray<TWeakObjectPtr<const UMaterial>> solid;
+    return solid;
+}
+
 void PrepareMaster(UMaterial& material)
 {
     const auto setting = CVarLiberaMaterialsOnDemand.GetValueOnGameThread();
     const auto wanted = setting == 1 || (setting != 0 && !FApp::IsUnattended() && !IsRunningCommandlet());
     const auto unseen = material.MaterialDomain == MD_Surface && (material.BlendMode == BLEND_Translucent || material.BlendMode == BLEND_Additive);
     material.ForceRecompileForRendering(wanted && unseen ? EMaterialShaderPrecompileMode::None : EMaterialShaderPrecompileMode::Synchronous);
+    if (material.MaterialDomain != MD_Surface || unseen) return;
+    Solid().RemoveAll([](const TWeakObjectPtr<const UMaterial>& known) { return !known.IsValid(); });
+    Solid().AddUnique(&material);
+}
+
+void FLiberaMaterialWait::Start(TConstArrayView<UMaterialInterface*> materials)
+{
+    check(IsInGameThread());
+    Waiting.Reset();
+    for (const auto* material : materials)
+        if (material && Solid().Contains(material->GetMaterial())) Waiting.Add(material->GetRenderProxy());
+    bOver.store(Waiting.IsEmpty(), std::memory_order_relaxed);
+}
+
+bool FLiberaMaterialWait::IsOver(ERHIFeatureLevel::Type level) const
+{
+    if (bOver.load(std::memory_order_relaxed)) return true;
+    for (const auto* waiting : Waiting)
+    {
+        const auto* material = waiting->GetMaterialNoFallback(level);
+        if (!material || !material->IsRenderingThreadShaderMapComplete()) return false;
+    }
+    bOver.store(true, std::memory_order_relaxed);
+    return true;
 }
 
 static TArray<TWeakObjectPtr<UMaterialInterface>>& Known()
