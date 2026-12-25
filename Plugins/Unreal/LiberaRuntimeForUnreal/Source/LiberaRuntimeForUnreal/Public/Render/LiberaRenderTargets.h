@@ -138,6 +138,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Render Targets")
     TArray<FName> GetUnboundSlotsInUse() const;
 
+    /** #526: something draws into a bound slot that the module Distortion reads. */
+    bool DrawsDistortion() const;
+
     /** The world's draw registry (render-thread half); null before Initialize. */
     TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> GetRegistry() const { return Registry; }
 

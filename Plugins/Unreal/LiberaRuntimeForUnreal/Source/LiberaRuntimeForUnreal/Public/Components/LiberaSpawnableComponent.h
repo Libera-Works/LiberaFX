@@ -13,7 +13,7 @@
 #include <vector>
 #include "LiberaSpawnableComponent.generated.h"
 
-namespace liberafx { namespace post_process { struct Entry; } }
+namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; } }
 namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 // #290 (docs/design/game-api.md §11): what the game gave an Input Property of an effect component. The component and its playback
 // share the list.
@@ -485,6 +485,9 @@ public:
     FName GetRootRenderView() const;
     bool CollectPostProcess(const double CameraToWorld[16], const double Projection[4],
         TArray<liberafx::post_process::Entry>& Out) const;
+    /** #526: the same for the Output Properties "PostProcess.<module>.<value>". */
+    bool CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
+        TArray<liberafx::post_process::ModuleEntry>& Out) const;
     /** Broadcast after a shared simulation frame for this component completes (game thread). */
     FSimpleMulticastDelegate OnSharedFrameCompleted;
     FSimpleMulticastDelegate OnHostStarted; // #290: the names of its Signals are known

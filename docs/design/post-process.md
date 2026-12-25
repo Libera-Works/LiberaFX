@@ -271,9 +271,10 @@ different edges in the whole picture from one run to the next.
 two components, or of two entries in the Compositor, work, the first draw is right, and no pixel differs by more than 8 of 255 from today's pass. In Godot this pass **draws** a
 triangle instead of computing. It gives the same picture in Forward+, so one way serves both renderers.
 
-Not tried: an editor's viewport, Unreal 5.8, Unreal's mobile renderer, Unity 7, VR,
-a resolution that changes while the game runs, any module but Distortion, the exposure of §6.3 (read from Unreal's shader source only), the
-Controller itself and the merge for each module.
+**What the engine requests added** (their tests, 2026-12-25): the Controller, the merge and all six modules in all three engines; Unreal 5.8
+beside 5.9; and the exposure of §6.3, where Flash and Negative on black squares are the same at a bias of 0 and of 3.
+
+Not tried: an editor's viewport, Unreal's mobile renderer, Unity 7, VR and a resolution that changes while the game runs.
 
 ### 7.1 Cost
 

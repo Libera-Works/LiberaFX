@@ -1,0 +1,166 @@
+#include "LiberaPostProcessScreen.h"
+
+#include "Engine/BlendableInterface.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "FXRenderingUtils.h"
+#include "LiberaPostProcessMaterials.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Render/LiberaPostProcessController.h"
+#include "Render/LiberaRenderTargetPass.h"
+#include "RenderGraphBuilder.h"
+#include "RenderGraphUtils.h"
+#include "RenderingThread.h"
+#include "SceneView.h"
+#include "TextureResource.h"
+
+using namespace liberafx::post_process;
+
+namespace
+{
+constexpr uint64 kLbKeepFrames = 300;
+
+const ModuleEntry* On(const FLiberaPostProcessScreen::FValues& values, Module module)
+{
+    const auto& entry = values[static_cast<int32>(module) - 1];
+    return entry.module == module ? &entry : nullptr;
+}
+
+const TStaticArray<FName, kLbModuleProperties>& Names()
+{
+    static const auto names = []
+    {
+        auto list = TStaticArray<FName, kLbModuleProperties>{};
+        for (auto index = 0u; index < kLbModuleProperties; ++index) list[index] = LiberaPostProcessMaterials::ParameterName(kLbModulePropertyTable[index]);
+        return list;
+    }();
+    return names;
+}
+
+bool ReadsBuffer(const UMaterialInterface& material)
+{
+    UTexture* texture = nullptr;
+    return material.GetTextureParameterValue(FName(LiberaPostProcessMaterials::DistortionBuffer), texture);
+}
+
+// Whether the view needs the material: one of the modules that it reads is on, or it reads none.
+bool IsNeeded(const UMaterialInterface& material, const FLiberaPostProcessScreen::FValues& values)
+{
+    auto any = ReadsBuffer(material);
+    if (any && On(values, Module::Distortion)) return true;
+    for (auto index = 0u; index < kLbModuleProperties; ++index)
+    {
+        auto scalar = 0.0f;
+        auto vector = FLinearColor{};
+        const auto& property = kLbModulePropertyTable[index];
+        if (!(property.count == 1 ? material.GetScalarParameterValue(Names()[index], scalar) : material.GetVectorParameterValue(Names()[index], vector))) continue;
+        if (On(values, property.module)) return true;
+        any = true;
+    }
+    return !any;
+}
+
+void SetValues(UMaterialInstanceDynamic& material, const FLiberaPostProcessScreen::FValues& values)
+{
+    for (auto index = 0u; index < kLbModuleProperties; ++index)
+    {
+        const auto& property = kLbModulePropertyTable[index];
+        const auto* entry = On(values, property.module);
+        const auto lane = [&](uint32 at) { return entry && at < property.count ? entry->values[property.first + at] : 0.0f; };
+        auto scalar = 0.0f;
+        auto vector = FLinearColor{};
+        if (property.count == 1)
+        {
+            if (material.GetScalarParameterValue(Names()[index], scalar)) material.SetScalarParameterValue(Names()[index], lane(0));
+        }
+        else if (material.GetVectorParameterValue(Names()[index], vector))
+            material.SetVectorParameterValue(Names()[index], FLinearColor(lane(0), lane(1), lane(2), 1));
+    }
+    const auto strength = FName(LiberaPostProcessMaterials::DistortionStrength);
+    auto scalar = 0.0f;
+    const auto* distortion = On(values, Module::Distortion);
+    if (material.GetScalarParameterValue(strength, scalar)) material.SetScalarParameterValue(strength, distortion ? distortion->values[0] : 0.0f);
+}
+} // namespace
+
+void FLiberaPostProcessScreen::SetupView(FSceneView& View, const ALiberaPostProcessController* Controller, const FValues& Values)
+{
+    check(IsInGameThread());
+    if (bControlled != (Controller != nullptr))
+    {
+        bControlled = Controller != nullptr;
+        ENQUEUE_RENDER_COMMAND(LiberaPostProcessControlled)([Self = AsShared(), On = bControlled](FRHICommandListImmediate&) { Self->bRenderControlled = On; });
+    }
+    if (!Controller)
+    {
+        LastValues.Reset();
+        return;
+    }
+    LastValues.Add(View.PlayerIndex, Values);
+
+    // The materials of a view are instances that belong to it, so each view has its own values.
+    using FNode = FPostProcessMaterialNode;
+    auto there = TSet<const UMaterialInterface*>{};
+    FBlendableEntry* at = nullptr;
+    while (auto* node = View.FinalPostProcessSettings.BlendableManager.IterateBlendables<FNode>(at))
+    {
+        const auto* material = node->GetMaterialInterface();
+        const auto* own = Cast<UMaterialInstanceDynamic>(material);
+        there.Add(own ? own->Parent.Get() : material);
+    }
+    for (const auto& material : Controller->Materials)
+        if (material && !there.Contains(material) && IsNeeded(*material, Values)) material->OverrideBlendableSettings(View, 1);
+    at = nullptr;
+    while (auto* node = View.FinalPostProcessSettings.BlendableManager.IterateBlendables<FNode>(at))
+    {
+        auto* material = Cast<UMaterialInstanceDynamic>(node->GetMaterialInterface());
+        if (!material) continue;
+        SetValues(*material, Values);
+        if (!On(Values, Module::Distortion) || !ReadsBuffer(*material)) continue;
+        if (auto* buffer = BufferFor(View.GetViewKey(), View.UnscaledViewRect.Size()))
+            material->SetTextureParameterValue(FName(LiberaPostProcessMaterials::DistortionBuffer), buffer);
+    }
+    Prune();
+}
+
+// It covers 0 to 1 of the view, whatever resolution the frame ends up with.
+UTextureRenderTarget2D* FLiberaPostProcessScreen::BufferFor(uint32 ViewKey, FIntPoint Size)
+{
+    if (ViewKey == 0 || Size.X <= 0 || Size.Y <= 0) return nullptr;
+    auto& buffer = Buffers.FindOrAdd(ViewKey);
+    buffer.Frame = GFrameCounter;
+    if (buffer.Texture.IsValid() && buffer.Texture->SizeX == Size.X && buffer.Texture->SizeY == Size.Y) return buffer.Texture.Get();
+    auto* made = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+    made->ClearColor = FLinearColor::Transparent;
+    made->InitCustomFormat(Size.X, Size.Y, PF_G16R16F, true);
+    made->UpdateResourceImmediate(true);
+    buffer.Texture.Reset(made);
+    ENQUEUE_RENDER_COMMAND(LiberaPostProcessBuffer)([Self = AsShared(), ViewKey, Resource = made->GameThread_GetRenderTargetResource()](FRHICommandListImmediate&)
+        { Self->RenderBuffers.Add(ViewKey, Resource); });
+    return made;
+}
+
+void FLiberaPostProcessScreen::Prune()
+{
+    for (auto item = Buffers.CreateIterator(); item; ++item)
+    {
+        if (item->Value.Frame + kLbKeepFrames >= GFrameCounter) continue;
+        ENQUEUE_RENDER_COMMAND(LiberaPostProcessBufferGone)([Self = AsShared(), Key = item->Key](FRHICommandListImmediate&) { Self->RenderBuffers.Remove(Key); });
+        item.RemoveCurrent(); // the texture goes with a later garbage collection, after the command above
+    }
+}
+
+void FLiberaPostProcessScreen::CopyBuffer(FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef Slot, float SlotScale) const
+{
+    check(IsInRenderingThread());
+    const auto* buffer = RenderBuffers.Find(View.GetViewKey());
+    auto* target = buffer && *buffer ? (*buffer)->GetRenderTargetTexture().GetReference() : nullptr;
+    if (!target) return;
+    const auto rect = UE::FXRenderingUtils::GetRawViewRectUnsafe(View);
+    const auto down = [&](int32 value) { return FMath::FloorToInt(value * SlotScale); };
+    const auto up = [&](int32 value) { return FMath::CeilToInt(value * SlotScale); };
+    // Without a slot this clears it: an effect that has ended leaves nothing behind.
+    AddLiberaRenderTargetCopyPass(GraphBuilder, View, Slot, FIntRect(down(rect.Min.X), down(rect.Min.Y), up(rect.Max.X), up(rect.Max.Y)), target, FLinearColor::Transparent);
+    // The materials read it outside the render graph's knowledge: from here on it can be sampled.
+    GraphBuilder.UseExternalAccessMode(GraphBuilder.RegisterExternalTexture(CreateRenderTarget(target, TEXT("Libera.PostProcess.Buffer"))), ERHIAccess::SRVGraphics);
+}

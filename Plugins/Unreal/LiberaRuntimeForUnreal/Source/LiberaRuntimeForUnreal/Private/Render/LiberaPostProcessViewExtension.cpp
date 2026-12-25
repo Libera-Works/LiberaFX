@@ -5,6 +5,7 @@
 #include "LiberaNativeRenderTargets.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaPostProcess.h"
+#include "Render/LiberaPostProcessController.h"
 #include "Render/LiberaPostProcessViewBlocks.h"
 #include "SceneView.h"
 #include "Render/LiberaCameraProjection.h"
@@ -19,6 +20,7 @@ FLiberaPostProcessViewExtension::FLiberaPostProcessViewExtension(const FAutoRegi
     : FWorldSceneViewExtension(AutoRegister, InWorld)
     , Owner(InOwner)
     , Blocks(MakeShared<FLiberaPostProcessViewBlocks, ESPMode::ThreadSafe>())
+    , Screen(MakeShared<FLiberaPostProcessScreen, ESPMode::ThreadSafe>())
     , RenderTargets(MoveTemp(InRenderTargets))
 {
 }
@@ -50,8 +52,20 @@ void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& V
         // #265: the views a batched draw's members are culled against for the #135 skip.
         LiberaCpuSpriteBatches::NoteView(owner->GetWorld(), View);
     }
+    // #526: with a Controller the post process materials change the screen, and the pass of this class stays quiet.
+    const auto& projection = View.ViewMatrices.GetViewToClip();
+    const auto* world = Owner.Get();
+    const auto* controller = world ? world->GetController() : nullptr;
+    auto values = FLiberaPostProcessScreen::FValues{};
+    if (world && projection.M[1][1] > 0 && projection.M[0][0] > 0)
+    {
+        const auto seen = LiberaHostProjection(projection, View.NearClippingDistance);
+        if (controller) world->MergeModules(View, seen, *controller, values);
+        else world->ReportMissingController(View, seen);
+    }
+    Screen->SetupView(View, controller, values);
     float block[16];
-    const bool active = MergeView(View, block);
+    const bool active = MergeView(View, block) && !controller;
     if (active)
     {
         ApplyLiberaPostProcess(View.FinalPostProcessSettings, block);
@@ -84,6 +98,11 @@ void FLiberaPostProcessViewExtension::PrePostProcessPass_RenderThread(FRDGBuilde
     }
     float distortionScale = 1.0f;
     const FRDGTextureRef distortion = DrawRenderTargets(GraphBuilder, View, Inputs, distortionScale);
+    if (Screen->IsControlled())
+    {
+        Screen->CopyBuffer(GraphBuilder, View, distortion, distortionScale);
+        return;
+    }
     // The colour part is already in the view's settings; the pass is only needed for blur or distortion.
     if (block[RadialBlur] <= 0.0f && !distortion)
     {

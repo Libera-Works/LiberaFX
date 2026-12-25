@@ -467,6 +467,15 @@ TArray<FName> ULiberaRenderTargetSubsystem::GetUnboundSlotsInUse() const
     return names;
 }
 
+bool ULiberaRenderTargetSubsystem::DrawsDistortion() const
+{
+    if (!Registry) return false;
+    const auto used = Registry->GetSlotsInUse();
+    for (const auto& slot : GetLiberaRenderTargetSlots())
+        if (slot.Consumer == DistortionComposite && used.Contains(slot.Name) && Bindings.Contains(slot.Name)) return true;
+    return false;
+}
+
 void ULiberaRenderTargetSubsystem::PublishBindings()
 {
     auto slots = TArray<FLiberaRenderTargetRegistry::FSlot>{};

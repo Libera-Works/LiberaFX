@@ -5166,6 +5166,8 @@
         "Core/tests/Renderer/PostProcessTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPostProcessTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPostProcessBlurTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPostProcessControllerTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Content/PostProcess/**",
         "Plugins/Godot/Tests/post_process_views_smoke.gd",
         "Plugins/Godot/Tests/post_process_controller_smoke.gd",
         "Plugins/Godot/Tests/post_process_smoke.gd",
@@ -5176,7 +5178,7 @@
       "tests": {
         "dotnet": ["--post-process"],
         "ctest": ["liberafx_post_process_tests"],
-        "unreal": ["Libera.Runtime.PostProcess", "Libera.Runtime.PostProcessRadialBlur", "Libera.Runtime.PostProcessViewBlocks"],
+        "unreal": ["Libera.Runtime.PostProcess", "Libera.Runtime.PostProcessRadialBlur", "Libera.Runtime.PostProcessViewBlocks", "Libera.Runtime.PostProcessController"],
         "godot": ["post_process_smoke", "post_process_views_smoke", "post_process_controller_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessVerification.RunUrp",
           "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp"]

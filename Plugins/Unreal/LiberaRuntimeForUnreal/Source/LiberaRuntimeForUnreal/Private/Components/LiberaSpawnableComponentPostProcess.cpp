@@ -35,3 +35,15 @@ bool ULiberaSpawnableComponent::CollectPostProcess(const double CameraToWorld[16
     for (auto index = std::size_t{}; index < count; ++index) Out.Add(entries[index]);
     return count != 0;
 }
+
+bool ULiberaSpawnableComponent::CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
+    TArray<liberafx::post_process::ModuleEntry>& Out) const
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    if (!NativeHost) return false;
+    auto entries = std::array<liberafx::post_process::ModuleEntry, liberafx::post_process::kLbModules>{};
+    auto count = std::size_t{};
+    if (NativeHost->postProcessModules(CameraToWorld, Projection, entries, count) != liberafx::Result::Ok) return false;
+    for (auto index = std::size_t{}; index < count; ++index) Out.Add(entries[index]);
+    return count != 0;
+}

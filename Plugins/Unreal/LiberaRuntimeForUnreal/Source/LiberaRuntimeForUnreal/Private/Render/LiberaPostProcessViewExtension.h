@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "LiberaPostProcessScreen.h"
 #include "RenderGraphFwd.h"
 #include "SceneViewExtension.h"
 
@@ -17,6 +18,8 @@ class FLiberaPostProcessViewExtension final : public FWorldSceneViewExtension
 public:
     FLiberaPostProcessViewExtension(const FAutoRegister& AutoRegister, UWorld* InWorld, const ULiberaPostProcessSubsystem* InOwner,
         TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> InRenderTargets);
+
+    const FLiberaPostProcessScreen& GetScreen() const { return *Screen; }
 
     void SetupViewFamily(FSceneViewFamily&) override {}
     void BeginRenderViewFamily(FSceneViewFamily&) override {}
@@ -36,5 +39,6 @@ private:
 
     TWeakObjectPtr<const ULiberaPostProcessSubsystem> Owner;
     TSharedRef<FLiberaPostProcessViewBlocks, ESPMode::ThreadSafe> Blocks;
+    TSharedRef<FLiberaPostProcessScreen, ESPMode::ThreadSafe> Screen; // #526
     TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> RenderTargets;
 };
