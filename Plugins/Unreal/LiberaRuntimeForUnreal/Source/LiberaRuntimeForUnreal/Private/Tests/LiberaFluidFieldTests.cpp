@@ -297,12 +297,14 @@ bool FLiberaFlowMapTest::RunTest(const FString&)
         if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp"))))) return;
         auto* asset = NewObject<ULiberaSpawnableAsset>();
         if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return;
+#if WITH_EDITOR // only the editor lists the keys
         // The inspector lists the texture, takes another one for it, and a cook finds it (as Core's resourceKeys does).
         auto keys = TArray<FLiberaPackageResourceOverride>{};
         auto error = FString{};
         TestTrue(TEXT("Read the engine resources"), asset->GetPackageResourceKeys(keys, error));
         TestTrue(TEXT("The Flow Map's texture is an engine resource of the package"), keys.ContainsByPredicate([](const auto& key)
             { return key.Kind == ELiberaPackageResourceKind::Texture && key.Identity == TEXT("/Game/FX/T_FlowMapFixture.T_FlowMapFixture"); }));
+#endif
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
             .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
             .ShouldSimulatePhysics(false).SetTransactional(false);
