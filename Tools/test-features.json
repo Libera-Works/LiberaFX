@@ -2629,6 +2629,7 @@
         "Plugins/Unity/Runtime/Host/LiberaFxSharedSimulation.Budget.cs",
         "Plugins/Godot/Tests/budget_smoke.gd",
         "Plugins/Unity/Editor/Tests/Host/LiberaBudgetVerification.cs",
+        "Plugins/Unity/Editor/Importers/LiberaFxRuntimeProfileImporter.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBudgetTests.cpp"
       ],
       "dependsOn": [

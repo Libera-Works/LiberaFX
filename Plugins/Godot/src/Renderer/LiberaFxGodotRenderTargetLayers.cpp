@@ -138,7 +138,6 @@ auto create(RenderingServer& server, Viewport& parent, std::uint64_t camera, con
     server.viewport_set_transparent_background(view.viewport, true);
     server.viewport_set_disable_2d(view.viewport, true);
     server.viewport_set_msaa_3d(view.viewport, RenderingServer::VIEWPORT_MSAA_DISABLED);
-    server.viewport_set_use_taa(view.viewport, false);
     server.viewport_set_positional_shadow_atlas_size(view.viewport, 0);
     server.viewport_attach_camera(view.viewport, view.layerCamera);
     server.viewport_set_update_mode(view.viewport, RenderingServer::VIEWPORT_UPDATE_ALWAYS);

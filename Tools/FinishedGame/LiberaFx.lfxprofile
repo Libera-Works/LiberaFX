@@ -1,0 +1,5 @@
+; The limits of Tools/FinishedGame: one particle, so that an effect which reads them is not seen.
+[profile]
+name = FinishedGame
+[limits]
+maxCpuParticles = 1

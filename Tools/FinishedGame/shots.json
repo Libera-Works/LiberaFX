@@ -1,0 +1,22 @@
+{
+  "about": "What a finished game shows, one effect after the other (Tools/Test-UnityFinishedGame.py, Tools/Test-GodotFinishedGame.py). project: a bundled sample, or a project in this folder. look: the point the camera looks at, in effect space (X right, Y up, Z forward, metres); yaw, pitch: where it looks from; lift: how high the effect stands above the ground; times: of the pictures, in seconds; modules: one picture with each of these alone; compute: it needs compute shaders, so Godot's Compatibility renderer shows nothing of it (docs/site/godot-compatibility.md); screen: Unity takes one picture more, with a camera without HDR, MSAA and post process, which draws on the screen itself; apart: how far the picture may be from the editor's, of 255 (else 15; Unity places decals some frames late, so theirs differ more); urp: Unity shows nothing of it without URP; profile: it plays with LiberaFx.lfxprofile, which allows one particle, so nothing may be seen of it (the last shot: in Unity a profile counts for every effect of the game).",
+  "shots": [
+    { "name": "CpuFountain", "shows": "CPU sprites", "look": [0, 1, 0], "distance": 6, "times": [1.5] },
+    { "name": "ReferenceSmoke", "shows": "soft particles at the ground", "look": [0, 0.5, 0], "distance": 5, "times": [1.5], "screen": true },
+    { "name": "CpuGlowTrails", "shows": "CPU ribbons", "look": [0, 1, 0], "distance": 7, "times": [1.5] },
+    { "name": "ProceduralEnergyBall", "shows": "a Procedural Material on a model", "look": [0, 1.25, 0], "distance": 5, "times": [1] },
+    { "name": "ReferenceMagicCircle", "shows": "Procedural Materials on planes, sprites", "look": [0, 0.3, 0], "distance": 5, "pitch": 35, "times": [1.5] },
+    { "name": "CpuWaterMagic", "shows": "metaballs with a Procedural Material", "look": [0, 1, 0], "distance": 4, "yaw": 0, "pitch": 5, "times": [2.4] },
+    { "name": "GpuCurlTurbulence", "shows": "GPU sprites", "look": [0, 1, 0], "distance": 5, "times": [2], "compute": true },
+    { "name": "GpuFireworks", "shows": "GPU children and GPU ribbons", "look": [0, 8, 0], "distance": 30, "pitch": 0, "times": [2, 3], "compute": true },
+    { "name": "GpuModels", "shows": "models of GPU particles", "look": [0, 1, 0], "distance": 8, "times": [1.5], "compute": true },
+    { "name": "GpuDecalLights", "shows": "GPU decals", "look": [0, 0, 0], "distance": 8, "pitch": 40, "times": [1.5], "compute": true, "apart": 40, "urp": true },
+    { "name": "FluidSmoke", "shows": "a Fluid 2D", "lift": 1.1, "look": [0, 1.1, 0], "distance": 3, "yaw": 0, "pitch": 5, "times": [4], "compute": true },
+    { "name": "FieldFluidCarry", "shows": "a Fluid 3D", "look": [0, 0.6, 0], "distance": 2.5, "times": [2.5], "compute": true, "screen": true },
+    { "name": "CpuTrailLights", "shows": "lights", "look": [0, 0.5, 0], "distance": 7, "pitch": 30, "times": [1.5] },
+    { "name": "CpuToonSmoke", "shows": "models of CPU particles", "look": [0, 1, 0], "distance": 7, "yaw": 0, "pitch": 5, "times": [0.6] },
+    { "name": "DistortionShockwave", "shows": "the post process Distortion", "look": [0, 1, 0], "distance": 6, "yaw": 0, "pitch": 5, "times": [0.4], "compute": true },
+    { "name": "ScreenValues", "shows": "the other post process modules", "look": [0, 1, 0], "distance": 6, "yaw": 0, "pitch": 5, "times": [0.5], "modules": ["RadialBlur", "ChromaticAberration", "Negative", "Vignette", "Flash"], "compute": true },
+    { "name": "CpuFountain", "shows": "the project's limits", "look": [0, 1, 0], "distance": 6, "times": [1.5], "profile": true }
+  ]
+}

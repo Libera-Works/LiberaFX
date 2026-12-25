@@ -258,6 +258,17 @@ internal static class PostProcessTests
         // #526: every module at once, and for each that a Screen has too, that Screen: an engine must show the same with either.
         void Write(string name, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         Write("modules", AllModules());
+        // How the projects of Tools/FinishedGame were made: graphs of the tests that no sample has.
+        Project("ScreenValues", AllModules());
+        Project("GpuModels", GpuModelRendererTests.ProceduralSample(out _));
+        void Project(string name, GraphSnapshot graph)
+        {
+            var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager()) { AutoDestroyWhenIdle = false };
+            workspace.PasteSnapshot(graph, 0, 0);
+            using var project = new MemoryStream();
+            new LiberaFx.Services.Project.ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxproj"), project.ToArray());
+        }
         Write("screen-RadialBlur", new([Node(PostProcessLowering.KindName, Number("radialBlur", .8))], []) { AutoDestroyWhenIdle = false });
         Write("screen-ChromaticAberration", new([Node(PostProcessLowering.KindName, Number("aberration", .03))], []) { AutoDestroyWhenIdle = false });
         Write("screen-Vignette", new([Node(PostProcessLowering.KindName, Number("vignette", .7))], []) { AutoDestroyWhenIdle = false });

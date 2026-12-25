@@ -1,0 +1,144 @@
+"""Builds a small Unity game as one ships it, starts it, and checks that every effect in it is seen.
+
+  python Tools/Test-UnityFinishedGame.py --unity-exe <Unity.exe> --converter <LiberaFxConverter.exe> --output G:/ug
+      (--plugin <works.libera.liberafx of a release> | --library <liberafx_native.dll>) [--games builtin-mono,builtin-il2cpp,urp-il2cpp]
+
+A new project gets the plugin as a user installs it, a scene with one effect for each kind of renderer (Tools/FinishedGame/shots.json)
+and a player without Development Build: Mono, or IL2CPP with Managed Stripping Level High. Each game runs with every graphics API that
+the build has. Its pictures are compared with the scene in the editor's Play mode. Pictures and logs: <output>/pictures, <output>/logs;
+<output>/pictures/<pipeline>.png shows all of them. For the release checklist, not for every landing: about 20 minutes for each
+pipeline. Run it below Invoke-WithEngineLock.py --engine unity."""
+import argparse
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+from liberatools import crash_dialogs, engine_run, files, finished_game, processes, unity_project
+from liberatools.engine_run import RunError
+from liberatools.packaging import PackagingFailed
+
+GAMES = ('builtin-mono', 'builtin-il2cpp', 'urp-mono', 'urp-il2cpp')
+MISSING = re.compile(r'.*(DllNotFound|EntryPointNotFound|MissingMethod|TypeLoadException|not supported on this GPU|Shader .*(not found|missing)|script.*is missing).*', re.IGNORECASE)
+
+SHADERS = '^Warning: Shader warning in'   # the editor says these when it compiles a shader
+KNOWN = SHADERS + "|no renderer 'Light Renderer' is registered"   # Unity makes no lights for it yet (#150)
+BUILTIN = 'Decal Renderers need the Universal Render Pipeline'
+
+
+class Project:
+    def __init__(self, options, pipeline: str):
+        self.options, self.pipeline = options, pipeline
+        self.folder, self.logs = options.output / pipeline, options.output / 'logs'
+        self.pictures = options.output / 'pictures'
+
+    def make(self) -> None:
+        engine_run.new_folder(self.folder)
+        editor = unity_project.editor_version(self.options.unity_exe)
+        there = unity_project.editor_data(editor) / 'Resources/PackageManager/BuiltInPackages'
+        packages = {folder.name: '1.0.0' for folder in there.glob('com.unity.modules.*') if folder.is_dir() and folder.name not in ('com.unity.modules.nvidia', 'com.unity.modules.amd')}
+        if self.pipeline == 'urp':
+            packages[unity_project.URP] = unity_project.read_json(there / unity_project.URP / 'package.json')['version']
+        for name in ('Assets/Effects', 'Assets/Editor', 'Packages', 'ProjectSettings'):
+            (self.folder / name).mkdir(parents=True)
+        unity_project.write_json(self.folder / 'Packages/manifest.json', {'dependencies': packages})
+        (self.folder / 'ProjectSettings/ProjectVersion.txt').write_text(f'm_EditorVersion: {editor}\n', encoding='utf-8')
+        finished_game.install_plugin('Unity', self.options, self.folder / 'Packages/works.libera.liberafx')
+        self.sources()
+
+    def sources(self) -> None:
+        """The game and the effects of this checkout, also into a project that stays."""
+        finished_game.convert_effects(self.options.converter, 'Unity', self.options.output, self.folder / 'Assets/Effects')
+        assets, own = self.folder / 'Assets', finished_game.FOLDER
+        for source, target in ((own / 'Unity/FinishedGame.cs', 'FinishedGame.cs'), (own / 'Unity/Editor/FinishedGameBuild.cs', 'Editor/FinishedGameBuild.cs'),
+                               (own / finished_game.PROFILE, finished_game.PROFILE)):
+            (assets / target).write_bytes(source.read_bytes())
+        if self.pipeline == 'urp':
+            (assets / 'csc.rsp').write_text('-define:LIBERA_GAME_URP\n', encoding='utf-8')
+        unity_project.write_json(assets / 'Shots.json', {'shots': finished_game.shots()})
+
+    def editor(self, method: str, log: str, minutes: float, more: tuple = (), **settings: str) -> None:
+        file = self.logs / f'{log}.log'
+        files.remove_file(file) if file.exists() else None
+        command = [str(self.options.unity_exe), '-batchmode', '-projectPath', str(self.folder), '-executeMethod', f'FinishedGameBuild.{method}', '-logFile', str(file), *more]
+        started = time.monotonic()
+        ended = finished_game.run(command, self.logs / f'{log}.console.log', minutes, {**unity_project.shader_compiler_time(), 'LIBERAFX_GAME_PIPELINE': self.pipeline,
+                                                                                         **{f'LIBERAFX_GAME_{name}': value for name, value in settings.items()}})
+        text = files.read_text(file) if file.exists() else ''
+        for line in dict.fromkeys(line for line in text.splitlines() if line.startswith('FINISHED-GAME')):
+            print(f'  {line}')
+        print(f'  {log}: {ended.text()}, {time.monotonic() - started:.0f} s')
+        if not ended.passed:
+            telling = [line for line in text.splitlines() if re.search(r'error CS|\berror\b.*:|Exception|Error building|failed', line, re.IGNORECASE)][:12]
+            raise RunError(f'Unity: {log}: {ended.why or ended.text()}; {file}\n' + '\n'.join(telling))
+
+    def reference(self) -> bool:
+        self.editor('MakeScene', f'{self.pipeline}-scene', 60, ('-quit',))
+        folder = engine_run.new_folder(self.pictures / f'{self.pipeline}-editor')
+        self.editor('PlayInEditor', f'{self.pipeline}-editor', 60, ('-pictures', str(folder)))
+        return finished_game.report(folder.name, *self.look(folder))
+
+    def look(self, folder: Path, reference: Path | None = None) -> tuple[list[str], list[str]]:
+        if self.pipeline == 'urp':
+            return finished_game.look(folder, reference, known=KNOWN)
+        return finished_game.look(folder, reference, unseen=tuple(shot['name'] for shot in finished_game.shots() if shot.get('urp')), known=f'{KNOWN}|{BUILTIN}')
+
+    def game(self, backend: str) -> bool:
+        name = f'{self.pipeline}-{backend}'
+        program = engine_run.new_folder(self.options.output / 'games' / name) / 'Game.exe'
+        self.editor('Build', f'{name}-build', 180, BACKEND=backend, OUTPUT=str(program))
+        return all([self.start(name, program, api) for api in ('', 'd3d11', 'd3d12')])
+
+    def start(self, name: str, program: Path, api: str) -> bool:
+        """api: '' is what the game takes by itself."""
+        title = f'{name}-{api}' if api else name
+        folder, log = engine_run.new_folder(self.pictures / title), self.logs / f'{title}.log'
+        ended = finished_game.run([str(program), '-pictures', str(folder), '-logFile', str(log), '-screen-fullscreen', '0', *([f'-force-{api}'] if api else [])],
+                                  self.logs / f'{title}.console.log', 10, window=True)
+        text = files.read_text(log) if log.exists() else ''
+        faults = [f'the log: {line.strip()}' for line in dict.fromkeys(match[0] for match in MISSING.finditer(text))]
+        if not ended.passed or not (folder / 'results.json').is_file():
+            return finished_game.report(title, [f'the game ended with {ended.why or ended.text()}; {log}', *faults], [])
+        results = json.loads((folder / 'results.json').read_text('utf-8'))
+        more, lines = self.look(folder, self.pictures / f'{self.pipeline}-editor')
+        if results['development'] or results['backend'].lower() != name.split('-')[1]:
+            more.insert(0, f"it is not the game that was asked for: {results['backend']}, development {results['development']}")
+        return finished_game.report(f"{title}: {results['backend']}, {results['pipeline']}, {results['graphics']}", faults + more, lines)
+
+
+def main() -> int:
+    engine_run.open_output()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--unity-exe', type=files.full_path, required=True)
+    finished_game.arguments(parser, 'Unity', processes.library_name('liberafx_native'))
+    parser.add_argument('--games', default='builtin-mono,builtin-il2cpp,urp-il2cpp', help=f"of {', '.join(GAMES)}")
+    parser.add_argument('--keep-project', action='store_true', help='go on with the project of an earlier run (the plugin in it stays as it is)')
+    options = parser.parse_args()
+    games = engine_run.split_names(options.games)
+    if unknown := [name for name in games if name not in GAMES]:
+        parser.error(f"unknown: {', '.join(unknown)}")
+    crash_dialogs.disable_crash_dialogs()
+    finished_game.start(options)
+    (options.output / 'logs').mkdir(parents=True, exist_ok=True)
+    good = True
+    with processes.children_end_with_me():
+        for pipeline in dict.fromkeys(name.split('-')[0] for name in games):
+            project = Project(options, pipeline)
+            try:
+                project.sources() if options.keep_project and project.folder.is_dir() else project.make()
+                good &= project.reference()
+                for name in games:
+                    if name.startswith(pipeline):
+                        good &= project.game(name.split('-')[1])
+            except (RunError, PackagingFailed) as error:
+                print(f'FAIL: {pipeline}: {error}')
+                good = False
+            shown = {folder.name: folder for folder in sorted(project.pictures.glob(f'{pipeline}-*')) if (folder / 'results.json').is_file()}
+            if shown:
+                finished_game.sheet(shown, project.pictures / f'{pipeline}.png')
+    return 0 if good else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

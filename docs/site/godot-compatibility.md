@@ -15,6 +15,7 @@ effect cannot run there.
 | Procedural Texture without a file | **The effect does not start** |
 | GPU particles | Left out; the other parts play |
 | Fluid 2D and Fluid 3D, and what shows their texture | Left out; the other parts play |
+| Post process (flash, vignette, colours, blur) and distortion | Left out, without a warning; the other parts play |
 | Scene Depth | Cannot be captured |
 | Post Process Screens | Left out; the other parts play |
 | [Exposure compensation](procedural-resources.md#exposure-compensation) in your own materials (`exposure.gdshaderinc`) | Changes nothing: the camera's exposure does not reach `EMISSION` here |

@@ -1,0 +1,52 @@
+{
+"FormatVersion":1,
+"AutoDestroyWhenIdle":false,
+"WarmupTime":0,
+"WarmupFps":60,
+"FixedStepRate":0,
+"FixedStepMaxSteps":4,
+"PreviewRange":null,
+"PreviewMotion":null,
+"Nodes":[
+{"Id":"4f6cc419-db5e-4e30-882a-8bc93bc60953","Name":"Add","Kind":"Add","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":0.8},{"Id":"b","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"978367ac-b310-4c0b-9a85-b0ed1f48dbb3","Name":"Output Property","Kind":"OutputProperty","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"PostProcess.RadialBlur.Strength"},{"Id":"valueType","Type":"enum:1e309707-1fa0-4d38-aed9-42d000000001","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"d76eac7c-b546-4a37-a2a2-406aa18eab4e","Name":"Add","Kind":"Add","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":0.03},{"Id":"b","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"8f3f56a0-ddcb-46f8-b800-11d0acf4758b","Name":"Output Property","Kind":"OutputProperty","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"PostProcess.ChromaticAberration.Strength"},{"Id":"valueType","Type":"enum:1e309707-1fa0-4d38-aed9-42d000000001","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"179d6314-2bea-4243-a33b-2a0b84f4d4be","Name":"Add","Kind":"Add","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":0.4},{"Id":"b","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"9f6bf5b7-3889-45a9-9edc-f5fddbaa8e99","Name":"Output Property","Kind":"OutputProperty","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"PostProcess.Negative.Strength"},{"Id":"valueType","Type":"enum:1e309707-1fa0-4d38-aed9-42d000000001","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"c4fd11c1-3392-4ced-b0f7-7e6f9b502264","Name":"Add","Kind":"Add","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":0.7},{"Id":"b","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"c6504e0c-4957-411b-9a3c-e79914941a16","Name":"Output Property","Kind":"OutputProperty","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"PostProcess.Vignette.Strength"},{"Id":"valueType","Type":"enum:1e309707-1fa0-4d38-aed9-42d000000001","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"f24a453f-df90-48d6-9c29-f50320d98510","Name":"Compose Vector4","Kind":"ComposeVector4","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"r","Type":"float","Value":0.5},{"Id":"g","Type":"float","Value":0.2},{"Id":"b","Type":"float","Value":0.1},{"Id":"a","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"ab5fb5a9-9c63-4a07-89b2-5797a7de4eba","Name":"Vector4 to Color","Kind":"Vector4ToColor","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
+{"Id":"e8963d72-88de-4db7-b7c3-46e7d6e16f76","Name":"Output Property","Kind":"OutputProperty","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"PostProcess.Flash.Color"},{"Id":"valueType","Type":"enum:1e309707-1fa0-4d38-aed9-42d000000001","Value":4}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null}
+],
+"Connections":[
+{"SourceNodeId":"4f6cc419-db5e-4e30-882a-8bc93bc60953","TargetNodeId":"978367ac-b310-4c0b-9a85-b0ed1f48dbb3","TargetPortId":"value","SourcePortId":null},
+{"SourceNodeId":"d76eac7c-b546-4a37-a2a2-406aa18eab4e","TargetNodeId":"8f3f56a0-ddcb-46f8-b800-11d0acf4758b","TargetPortId":"value","SourcePortId":null},
+{"SourceNodeId":"179d6314-2bea-4243-a33b-2a0b84f4d4be","TargetNodeId":"9f6bf5b7-3889-45a9-9edc-f5fddbaa8e99","TargetPortId":"value","SourcePortId":null},
+{"SourceNodeId":"c4fd11c1-3392-4ced-b0f7-7e6f9b502264","TargetNodeId":"c6504e0c-4957-411b-9a3c-e79914941a16","TargetPortId":"value","SourcePortId":null},
+{"SourceNodeId":"f24a453f-df90-48d6-9c29-f50320d98510","TargetNodeId":"ab5fb5a9-9c63-4a07-89b2-5797a7de4eba","TargetPortId":"a","SourcePortId":"value"},
+{"SourceNodeId":"ab5fb5a9-9c63-4a07-89b2-5797a7de4eba","TargetNodeId":"e8963d72-88de-4db7-b7c3-46e7d6e16f76","TargetPortId":"value","SourcePortId":null}
+],
+"History":{
+"RootId":"ed156522-cae4-4e8c-939d-f64d0f5a3d46",
+"CurrentNodeId":"a9dc88b6-b5fa-4c2b-8ac9-5640d1f3c000",
+"TimelineRevisionId":"183eefa2-6db1-4ab1-8ae1-72e042574baa",
+"NextBranchNumber":1,
+"Entries":[
+{"Id":"ed156522-cae4-4e8c-939d-f64d0f5a3d46","PreferredChildId":"cf17badb-4dcc-49ff-801f-dae0e225d641","Description":"Start","BranchName":"Main","ArchiveId":"ff1cf009-7cff-4845-9491-2213f53d65e4"},
+{"Id":"cf17badb-4dcc-49ff-801f-dae0e225d641","ParentId":"ed156522-cae4-4e8c-939d-f64d0f5a3d46","PreferredChildId":"a9dc88b6-b5fa-4c2b-8ac9-5640d1f3c000","Description":"Change idle-end behavior","BranchName":"Main","ArchiveId":"ff1cf009-7cff-4845-9491-2213f53d65e4","ArchiveIndex":1},
+{"Id":"a9dc88b6-b5fa-4c2b-8ac9-5640d1f3c000","ParentId":"cf17badb-4dcc-49ff-801f-dae0e225d641","Description":"Paste nodes","BranchName":"Main"}
+],
+"Archives":[
+{"Id":"ff1cf009-7cff-4845-9491-2213f53d65e4","Count":2,"UncompressedBytes":748,"Data":"G+sCAMT/XMvd8fXVX5eYFt7iXZJJfu7Y2AJLU2FqWdfVlgcO3dVdHmnYiyaYUEC7TWwCE5r5QKY3vHgoz5IVbuWi67uO89jy+7/58X5dpw0ZwtDI6XkbXZU3KcCt8xUlDcJlRtHQiLCFQhtNW5ZzMKxl9TCBWA4LoBHWFm106OmiVXtpETTSpWMLytDIQFcbLaQVhLsMteNxksTSulfZZShDI31ttOgVsefFpGHW6hLWLPuxLY1SivKOJ2Lgbl1yKoXwpuNyCMEppyhb7nk6Bn+OL1y4KzUvamkVO6zJcA0lFMBmByKEPkhRTvPTxoCXQ0/zImzMXOQVDJqOch3nb+LzZqX17bVOw/qBRtpPTC9q2gQ=","Recent":true}
+]
+},
+"ResourceIdentities":null,
+"TargetEngines":null,
+"SortGroups":null,
+"LodLevels":null,
+"RenderView":null,
+"AssetId":"b6934c10-7378-429f-bc18-260b8e28d403",
+"Dependencies":{"ToolVersion":"0.0.0-dev","ProjectFormatVersion":1,"PackageFormatVersion":1,"CustomNodes":[],"Groups":[],"EngineAssets":[]}
+}

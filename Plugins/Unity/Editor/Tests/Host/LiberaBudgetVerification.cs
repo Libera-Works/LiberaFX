@@ -8,7 +8,7 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #233 budget (docs/design/quality-lod.md §8.3) in Unity's shared effect world: two quality-lod.lfxp effects
     /// (CommentImageSmokeTests --draw-order-fixtures DIR; set LIBERAFX_UNITY_BUDGET_FIXTURES=DIR) and two game cameras.
-    /// With the profile "budgetEffects = 1" exactly one is hidden, steadily; with no profile (the default) and with
+    /// With the profile file "budgetEffects = 1" (#537: imported as a TextAsset) exactly one is hidden, steadily; with no profile (the default) and with
     /// "budgetEffects = unlimited" none is. #261: while the hidden one is paused (not advanced; the other still is) it
     /// stays hidden, and so do both while both are paused (no advance at all in those frames). Run LiberaFx.Unity.Editor.LiberaBudgetVerification.Run in a dedicated project
     /// (no -quit); it exits the Editor.
@@ -20,6 +20,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxEffect[] effects;
         static int startFrame, stage;
         static bool[] limited;
+        const string ProfilePath = "Assets/LiberaBudgetVerification.lfxprofile";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "budget-verification.txt");
 
         static LiberaBudgetVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -28,6 +29,8 @@ namespace LiberaFx.Unity.Editor
         {
             File.WriteAllText(ResultPath, "STARTED\n");
             SessionState.SetBool(Key, true);
+            File.WriteAllText(ProfilePath, "[limits]\nbudgetEffects = 1\n");
+            AssetDatabase.ImportAsset(ProfilePath);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
@@ -45,7 +48,9 @@ namespace LiberaFx.Unity.Editor
                     var camera = new GameObject("Budget camera").AddComponent<Camera>();
                     camera.transform.position = new Vector3(x, 0, -5);
                 }
-                Require(LiberaFxRuntimeProfile.SetText("[limits]\nbudgetEffects = 1\n", out var error), "Profile: " + error);
+                var profile = AssetDatabase.LoadAssetAtPath<TextAsset>(ProfilePath);
+                Require(profile, "#537: a .lfxprofile file is a TextAsset, so that it can be assigned to Runtime Profile.");
+                Require(LiberaFxRuntimeProfile.SetText(profile.text, out var error), "Profile: " + error);
                 effects = new LiberaFxEffect[2];
                 for (var i = 0; i < 2; ++i)
                 {
@@ -133,6 +138,7 @@ namespace LiberaFx.Unity.Editor
         {
             SessionState.EraseBool(Key);
             LiberaFxRuntimeProfile.SetText("", out _);
+            AssetDatabase.DeleteAsset(ProfilePath);
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);

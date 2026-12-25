@@ -1792,6 +1792,7 @@ internal static class Program
         }
         if (args is ["--post-process-fixtures", var postProcessDirectory])
         {
+            InitializeIsolatedUi(); // for the projects that it saves
             LiberaFx.Tests.PostProcessTests.WriteFixtures(postProcessDirectory);
             return;
         }
