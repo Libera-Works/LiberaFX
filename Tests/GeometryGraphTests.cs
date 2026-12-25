@@ -135,7 +135,7 @@ internal static class GeometryGraphTests
     private static void Places()
     {
         (string Shape, ulong Count)[] wanted = [("Plane", 15), ("Box", 98), ("Cylinder", 14), ("Sphere", 6), ("Torus", 8), ("Leaf", 11),
-            ("Cross", 30), ("Coil", 12), ("Cone", 10), ("Disk", 9)];
+            ("Cross", 30), ("Coil", 12), ("Cone", 10), ("Disk", 9), ("EvenSphere", 162), ("EvenHemisphere", 92)];
         foreach (var (name, count) in wanted)
         {
             var row = new GeometryRow(Id(2), new("GeometryShape"), "Points", [], new ProceduralRecipe { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, name), SegmentsU = 4, SegmentsV = 2 });

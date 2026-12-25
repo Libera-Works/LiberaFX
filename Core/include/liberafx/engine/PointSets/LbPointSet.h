@@ -178,6 +178,18 @@ struct Chains final {
     bool leaveOutGone = false;
 };
 
+// #479 the edges of a set's triangles and lines (PointSet::surfaceEdges): points a < b, each edge once, rising. Of the points
+// that are at one place in the rest pose the first one stands for all.
+struct SurfaceEdges final {
+    std::uint32_t points = 0; // how many the set has
+    std::vector<std::array<std::uint32_t, 2>> edges;
+    std::uint64_t revision = 0; // of the ones a CpuParticleWorld hands out: another number for other edges, never 0
+};
+// What the kernels of a GPU topology read of them (GpuTopology.lsl), as whole float4: for each point where its list starts, then
+// the lists of the higher points it is joined to. At most kLbSurfaceMaxPoints points: a float holds each number exactly.
+inline constexpr std::uint32_t kLbSurfaceMaxPoints = 1u << 22;
+LIBERA_RUNTIME_CORE_API Result packSurface(const SurfaceEdges& surface, std::vector<float>& rows) noexcept;
+
 class LIBERA_RUNTIME_CORE_API PointSet final {
 public:
     // Points are the model's vertices (pivot relative); primitives its triangles.
@@ -247,6 +259,8 @@ public:
         for (auto k = 0; k < 3; ++k) out[k] = geometry_->triangles[index][k];
         return true;
     }
+    // LbPointSetEdges.cpp. A set without triangles and lines has no edges.
+    Result surfaceEdges(SurfaceEdges& output) const noexcept;
     std::uint64_t revision() const noexcept { return revision_; }
     // Changes when the geometry (not the pose) changes, for engines patching only the pose.
     const void* geometry() const noexcept { return geometry_.get(); }

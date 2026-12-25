@@ -193,7 +193,7 @@ public sealed partial class ProceduralWorkspaceView
         Choice(parent, "Shape", shapeIndices.Select(idx => T("Shape." + ProceduralResourceSchema.ShapeNames[idx])),
             Math.Max(0, Array.IndexOf(shapeIndices, shape.Shape)), i => Edit(shape => ShapeCards.WithShape(shape, ProceduralResourceSchema.ShapeNames[shapeIndices[i]])));
         Number(parent, T("SegmentsU"), shape.SegmentsU, v => Edit(shape => shape with { SegmentsU = Whole(v, 256) }), whole: (1, 256));
-        Number(parent, T("SegmentsV"), shape.SegmentsV, v => Edit(shape => shape with { SegmentsV = Whole(v, 128) }), whole: (1, 128));
+        if (!ShapeCards.IsEven(ProceduralResourceSchema.ShapeNames[shape.Shape])) Number(parent, T("SegmentsV"), shape.SegmentsV, v => Edit(shape => shape with { SegmentsV = Whole(v, 128) }), whole: (1, 128));
         Vector(parent, "Size", shape.Size, v => Edit(shape => shape with { Size = v }));
         Number(parent, T("InnerRadius"), shape.InnerRadius, v => Edit(shape => shape with { InnerRadius = v }));
         Number(parent, T("Sweep"), shape.SweepDegrees, v => Edit(shape => shape with { SweepDegrees = v }));

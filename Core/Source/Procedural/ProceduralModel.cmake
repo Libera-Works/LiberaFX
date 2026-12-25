@@ -4,6 +4,7 @@ target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/LbPixelInterpreter.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelValidation.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelShapes.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelEvenSphere.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelBaseTopology.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelTopology.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ProceduralModelEvaluation.cpp

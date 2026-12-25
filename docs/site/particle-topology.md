@@ -43,6 +43,7 @@ What each one is good for, and what its settings do to the picture, is in [Topol
 | **Chain** | The live particles joined in the order they were born. **Break longer than** splits it where neighbours are far apart. On a Point Set it is one line through every strip and every Point Source; use Point Order to draw them apart. |
 | **Radial** | A line from **Center** (a position in effect space; with a Field Source, an offset from the Field's center) to each particle. |
 | **Spatial** | Joins particles that are close: each links to its nearest neighbours (**Neighbours per particle**, 1–64) within **Neighbour radius**. |
+| **Surface Edges** | The edges of a surface: every side of every triangle once, so a four-sided face shows its diagonal too. Points at the same place (the seam of a sphere, the edges of a box) count as one. **Surface** names the [Point Set](point-sets.md): a shape, a mesh or a spline. It may stay empty when the Source is a Point Set. With particles, put [one on each point](point-sets.md#one-particle-per-point): **Particle ID** into the **Index** of Point Set Sample, and as many particles as the surface has points. When more are born, they start a new round, and only particles of one round are joined. Not for a Field source, for GPU particles born from Event Points, or for a Surface made of particles. A closed surface has about three lines for each point; on the GPU a ribbon has room for that many. |
 | **Shortest Path** | From the oldest particle, follows neighbour links and draws the shortest route to every particle it reaches. **Reach** limits the distance (0 unlimited); **Distance by** counts length or steps; **Fade with distance** dims far ends. |
 | **Neighbor Propagation** | Spreads particle colours to their neighbours over 1–4 **Passes** (average, maximum, minimum or sum, mixed in by **Blend**), then draws the neighbour links in the spread colours. |
 | **Sequential** | Every live particle joined in birth order, red (oldest) to blue (newest). |
@@ -136,9 +137,9 @@ The bundled `CpuRibbonFaceCamera.lfxproj` (particles), `CpuPointSetTopology.lfxp
 
 ### A net that moves {#moving-net}
 
-Open `CpuScanDome.lfxproj`: about 860 points on a ball, joined by thin lines, open around the player and sway. Its lines never come or go while it moves:
+Open `CpuScanDome.lfxproj`: about 800 points on a ball, joined by thin lines, open around the player and sway. Its lines never come or go while it moves:
 
-1. The points rest. **Spatial** joins near points of the Point Set once, where they rest.
+1. The points rest. The shape is an **Even Sphere** that a **Noise** makes uneven, and **Surface Edges** joins its points along its edges. No line crosses another.
 2. The movement is in the Render Graphs. Each point is moved as it is drawn, by a function of its **Local Position** and the **Time**.
 3. A Direct Ribbon draws the lines, and one CPU particle for each point draws the joints. The nodes that move a point are the same in both Render Graphs. Change them in both, or the lines leave their joints.
 

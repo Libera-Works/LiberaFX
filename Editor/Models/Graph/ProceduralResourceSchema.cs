@@ -139,7 +139,7 @@ public static class ProceduralResourceSchema
     };
     public static readonly string[] ShapeNames = ["Ribbon", "Slash", "Spiral", "Wave", "Ring", "Arc", "Disk", "Torus",
         "Cylinder", "Cone", "Flare", "Sphere", "Hemisphere", "Capsule", "Plane", "Box", "Cross", "Spike", "Leaf",
-        "Swirl", "FlameRing", "DoubleHelix", "Coil", "Knot"];
+        "Swirl", "FlameRing", "DoubleHelix", "Coil", "Knot", "EvenSphere", "EvenHemisphere"];
     public static readonly string[] ModifierNames = ["Twist", "Bend", "Taper", "Wave", "Swirl", "Noise", "Round",
         "Inflate", "Transform", "Mirror", "Array", "Subdivide", "Solidify"];
     public static readonly string[] PixelNames = ["UV", "Constant", "Time", "TransformUV", "Linear", "Radial", "Ring",
@@ -467,7 +467,7 @@ public static class ProceduralResourceSchema
                 LimitRegistry.Cite("procedural-texture-size"));
         if (r.Version != 1 || r.Modifiers is null || r.Operations is null || !Finite(r.Size, 3) ||
             !Finite(r.Pivot, 3) || r.Modifiers.Length >= ProceduralGeometryGraph.MaximumNodes ||
-            r.Shape is < 0 or >= 24 || r.SegmentsU is < 1 or > 256 || r.SegmentsV is < 1 or > 128 ||
+            r.Shape < 0 || r.Shape >= ShapeNames.Length || r.SegmentsU is < 1 or > 256 || r.SegmentsV is < 1 or > 128 ||
             r.Size.Any(x => x < 0 || x > 10000) || !float.IsFinite(r.InnerRadius) || r.InnerRadius is < 0 or > 1 ||
             !float.IsFinite(r.SweepDegrees) || r.SweepDegrees is <= 0 or > 360 ||
             !float.IsFinite(r.Turns) || r.Turns is <= 0 or > 64 ||

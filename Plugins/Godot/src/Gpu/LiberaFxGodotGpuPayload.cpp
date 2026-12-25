@@ -116,6 +116,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     out.links = in.links;
     out.constraint = in.constraint;
     out.group = in.group;
+    out.surfaceSet = in.surfaceSet;
     if (in.custom)
     {
         out.customPacket = bytes(in.custom->packet);

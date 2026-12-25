@@ -163,6 +163,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c27")] = "TopologyPropagation",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c28")] = "TopologySequential",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2f")] = "TopologyPointOrder",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5cd1")] = "TopologySurfaceEdges",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c29")] = "TopologyMerge",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2a")] = "TopologyFilter",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c2b")] = "TopologyCustom",

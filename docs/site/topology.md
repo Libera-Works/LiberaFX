@@ -28,6 +28,7 @@ A **Topology** says which points are joined by lines. Think of the constellation
 | one line through all particles, a rope, a string of beads | [Chain](#chain) |
 | rays from the middle to every particle | [Radial](#radial) |
 | a web between particles that are close | [Spatial](#spatial) |
+| a wire frame of a shape, a net that never changes its lines | [Surface Edges](#surface-edges) |
 | lightning with branches, a crack that spreads | [Shortest Path](#shortest-path) |
 | colour or light that passes through a swarm | [Neighbor Propagation](#propagation) |
 | the rim of a disk or the shape of a letter as a line | [Point Order](#point-order) |
@@ -106,6 +107,20 @@ Joins particles that are close to each other. When they move, they find new part
 | **Neighbours per particle** | At 1 only short, loose pieces | A dense net with diagonal lines |
 
 **Tip:** first set the radius a little larger than the distance between the particles. Then try 3 or 4 neighbours for a clean web. Sample: `CpuPointSetTopology`
+
+More: [All rules](particle-topology.md#rules)
+
+### Surface Edges {#surface-edges}
+
+Draws the edges of a surface: the wire frame of a ball, a box or a model. Who is joined to whom comes from the surface, so the lines stay the same however the points move.
+
+**Use it for:** domes and shields of energy, wire frames, holograms, a net that breathes or sways.
+
+| Setting | What you see |
+| --- | --- |
+| **Surface** | The [Point Set](point-sets.md) whose edges are drawn. Leave it empty when the Source is that Point Set |
+
+**Tip:** the points of a **Sphere** crowd at its poles. Take the shape **Even Sphere** or **Even Hemisphere**: its points have nearly the same distance everywhere, and no place has two points, so the net and its joints are even too. For a net of particles, let them be born on the points of the same shape, one on each ([One particle per point](point-sets.md#one-particle-per-point)).
 
 More: [All rules](particle-topology.md#rules)
 
@@ -214,7 +229,7 @@ Several of them can use the same lines at once.
 | Domain | Example |
 | --- | --- |
 | [Particle](particle.md) | Give flying sparks a tail. Emit dust from the lines of a web. |
-| [Attribute](attribute.md) | Join the points of a sphere with Spatial: a glowing cage. |
+| [Attribute](attribute.md) | Join the points of an Even Sphere with Surface Edges: a glowing cage. |
 | [Field](field.md) | The lines of a web attract dust. A fast ribbon drags dust along. |
 | [Constraint](constraint.md) | A Chain becomes a rope, a Custom Topology becomes cloth. |
 | [Renderer](draw.md) | Draw one line twice, as a wide soft ribbon and a thin bright one, and it has a glowing core. |

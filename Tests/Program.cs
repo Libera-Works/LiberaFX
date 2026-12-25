@@ -711,6 +711,11 @@ internal static class Program
             LiberaFx.Tests.ConstrainPointsTests.Run();
             return;
         }
+        if (args is ["--surface-edges"])
+        {
+            LiberaFx.Tests.SurfaceEdgesTests.Run();
+            return;
+        }
         if (args is ["--point-set-sort"])
         {
             InitializeIsolatedUi();

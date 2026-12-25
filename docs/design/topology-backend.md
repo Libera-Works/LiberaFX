@@ -59,6 +59,17 @@ How Core keeps that promise:
    CPU's Dijkstra distance. Only the last pass records the farthest distance (rule passes field 2, relax pass 0 for
    every dispatch but the last, which has relax pass 1). Propagation runs its Passes (1..4) as on the CPU.
 
+7. **Surface Edges (#479) has no history and no search.** The edges come from the triangles of a Point Set
+   (`SurfaceEdges` in `LbPointSet.h`): each once, corners at the same place of rest counted as one, stored for each corner
+   as the higher corners it is joined to. Only a change of the surface makes them again (`revision`).
+   - **Which particle is on which corner.** The place that Point Set Sample gives its id: id mod n for n points. Every n births
+     are a round, and only one round is joined. So a net does not change when a slot is used again.
+   - **On the GPU** a slot's particle number is the newest birth number below the total that falls on the slot, so the engine hands the
+     spawn total to the Build kernel. `packSurface` writes the edges behind the rows of the Point Set (row 3 is `n, total >> 16,
+     total & 0xffff, 0`). A corner writes the edges to its higher corners. The space is 6 points a particle, enough for a
+     closed surface (3 edges a corner on average); more edges are dropped. Event Spawn has no such birth number: the converter
+     refuses it.
+
 Limits of "the same":
 
 - **Precision.** The neighbour rules (Spatial, Shortest Path, Propagation) compute their distances, the radius test,
@@ -85,7 +96,7 @@ only switches to the CPU for good (and restarts its trails) when it has to.
 | Reason (`LIBERA_TOPOLOGY_FALLBACK_*`) | When | Lasts |
 | --- | --- | --- |
 | `NO_COMPUTE` | The engine gave no compute executor (no compute shaders, Godot Compatibility renderer, a custom engine without one). | Until an executor is set |
-| `RULE_NOT_ON_COMPUTE` | Custom Topology. | Always |
+| `RULE_NOT_ON_COMPUTE` | Custom Topology, Point Order and Surface Edges. | Always |
 | `TOO_MANY_PARTICLES` | A neighbour rule (Spatial, Shortest Path, Propagation) with more than `LIBERA_TOPOLOGY_COMPUTE_MAX_NEIGHBOUR_PARTICLES` (8192) live particles, the GPU neighbour limit. | That update |
 | `TRAIL_TOO_LARGE` | Trail whose Max Particles x Trail Points is over `LIBERA_TOPOLOGY_COMPUTE_MAX_TRAIL_POINTS` (2^20 history points, 48 MiB). | Always |
 | `TRAIL_SLOTS_FULL` | More live and still-drawn dead Trail particles than the slots (twice Max Particles, within the history budget). Trails restart on the CPU. | Until reset |

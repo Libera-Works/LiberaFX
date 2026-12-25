@@ -115,6 +115,8 @@ namespace LiberaFx.Unity
         public float exposureCompensation; // without a material: 0 follows the camera's exposure, 1 cancels it
         public uint curve, renderStride; // #409 Interpolate: LIBERA_RIBBON_CURVE_*; #494 the Render Graph's output row in floats
         public uint constraint, group; // #469 a link topology: the Constraint it feeds, the Constraints before it
+        public int surfaceSet; // #479 Surface Edges: a Point Set of the scope; -1 for the other rules
+        public uint reserved;
     }
 
     // #140 (docs/design/gpu-point-set-sources.md §3): one Point Set this program publishes; topology 0xffffffff = particles.
@@ -467,7 +469,7 @@ namespace LiberaFx.Unity
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(376); Check<NativeGpuConstraints>(332);
             Check<NativeGpuKernelInfo>(24); Check<NativeGpuResourceInfo>(40); Check<NativeGpuRendererInfo>(296);
-            Check<NativeGpuTopologyInfo>(400); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(540);
+            Check<NativeGpuTopologyInfo>(408); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(540);
             Check<NativeGpuFluid3DSettings>(664); Check<NativeGpuFluidInfo>(248); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);

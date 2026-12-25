@@ -28,6 +28,7 @@ title: Topology
 | 粒を 1 本の線にする、ロープ、数珠 | [Chain](#chain) |
 | 真ん中からすべての粒へ光線を伸ばす | [Radial](#radial) |
 | 近くの粒どうしを結んで網にする | [Spatial](#spatial) |
+| 形のワイヤーフレーム、つなぎ方の変わらない網 | [Surface Edges](#surface-edges) |
 | 枝分かれする稲妻、広がるひび | [Shortest Path](#shortest-path) |
 | 色や光を、群れの中で隣へ伝える | [Neighbor Propagation](#propagation) |
 | 円の縁や文字の形を、そのまま線で描く | [Point Order](#point-order) |
@@ -106,6 +107,20 @@ title: Topology
 | **1 粒あたりの近傍数** | 1 なら、短い切れ端のような線になる | 斜めの線も増えて、目の細かい網になる |
 
 **コツ：** 先に半径を、粒の間隔より少し大きくします。次に近傍数を 3 か 4 にすると、きれいな網になります。サンプル：`CpuPointSetTopology`
+
+詳しく：[つなぎ方の表](particle-topology.md#rules)
+
+### Surface Edges（面の辺） {#surface-edges}
+
+面の辺を線で描きます。球や箱やモデルのワイヤーフレームになります。つなぐ相手は面で決まるので、点がどう動いても、つなぎ方は変わりません。
+
+**使いどころ：** エネルギーのドームや盾、ワイヤーフレーム、ホログラム、息をするように揺れる網。
+
+| 設定 | 見え方 |
+| --- | --- |
+| **面** | 辺を描く [Point Set](point-sets.md) です。ソースがその Point Set なら、空のままにします |
+
+**コツ：** **球** の点は極に集まります。形を **均等な球** か **均等な半球** にすると、点の間隔がどこでもほぼ同じで、同じ位置に点が 2 つあることもないので、網も結び目もそろいます。粒の網にするには、同じ形の点に 1 つずつ粒を生みます（[点 1 つに粒 1 つ](point-sets.md#one-particle-per-point)）。
 
 詳しく：[つなぎ方の表](particle-topology.md#rules)
 

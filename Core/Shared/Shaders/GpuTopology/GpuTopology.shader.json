@@ -30,6 +30,7 @@
     // #92: 3 float4, rows 0..2 of simulation space -> effect world (the producer's Draw Matrix, times the
     // Ribbon Draw's own Draw Matrix when connected). Topologies are built, kept (Trail history) and drawn
     // in effect world. A buffer, not constants: the constants already fill Godot's 128-byte push block.
+    // #479: with the rule Surface Edges, the surface's corners and edges behind them (point_set::packSurface).
     { "name": "PointRows", "kind": "buffer", "type": "float4" },
     // #277: the particles the built points show: a fixed-step effect's between its last two steps (gpu-particle-blend), else
     // Particles again. Only Build reads it; links, order, neighbours and Trail history come from Particles.

@@ -2314,6 +2314,36 @@
       }
     },
     {
+      "id": "surface-edges",
+      "title": "Surface Edges",
+      "group": "geometry",
+      "summary": "The topology rule that joins points along the edges of a Point Set's surface (Surface Edges), on the CPU and the GPU (#479).",
+      "paths": [
+        "Core/tests/cmake/surface-edges.cmake",
+        "Core/tests/Topology/SurfaceEdgesTests.cpp",
+        "Core/Source/PointSets/LbPointSetEdges.cpp",
+        "Core/Source/Particles/LbCpuParticleSurface.cpp",
+        "Core/Source/Renderer/Ribbon/LbRibbonTopologyEdges.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetEdges.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleSurface.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonTopologyEdges.cpp",
+        "Editor/Assets/Nodes/TopologySurfaceEdges.json",
+        "Tests/SurfaceEdgesTests.cs"
+      ],
+      "dependsOn": ["topology", "point-sets"],
+      "tests": {
+        "dotnet": ["--surface-edges"],
+        "ctest": ["liberafx_surface_edges_tests"],
+        "unreal": ["Libera.Runtime.TopologyRibbon", "Libera.Runtime.GpuTopology"],
+        "godot": ["topology_ribbon_smoke", "gpu_topology_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--surface-edges"],
+        "ctest": ["liberafx_surface_edges_tests"]
+      }
+    },
+    {
       "id": "morph-colors",
       "title": "Morph Colours",
       "group": "particles",
@@ -4902,7 +4932,7 @@
         "Core/include/liberafx/engine/Procedural/LbGeometryPlan.h",
         "Core/tests/Procedural/GeometryPlanTests.cpp",
         "Core/tests/Procedural/GeometryPlanPacketTests.cpp",
-        "Core/tests/Procedural/GeometryPlanSweepTests.cpp", "Core/tests/Procedural/GeometryPlanSweepCornerTests.cpp", "Core/tests/Procedural/GeometryPlanPointSetTests.cpp", "Core/tests/Procedural/GeometryPlanNormalTests.cpp",
+        "Core/tests/Procedural/GeometryPlanSweepTests.cpp", "Core/tests/Procedural/GeometryPlanSweepCornerTests.cpp", "Core/tests/Procedural/GeometryPlanPointSetTests.cpp", "Core/tests/Procedural/GeometryPlanNormalTests.cpp", "Core/tests/Procedural/GeometryPlanEvenSphereTests.cpp",
         "Core/tests/Procedural/GeometryPlanPacketFixture.h",
         "Core/tests/Procedural/ModelPacket.h",
         "Core/Source/Procedural/ProceduralModel*",
@@ -4922,11 +4952,11 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests"],
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests"],
         "dotnet": ["--geometry-plan-writer"]
       },
       "smoke": {
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests"]
+        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests"]
       }
     },
     {
@@ -4968,7 +4998,7 @@
         "Editor/Assets/Samples/DirectTornado.lfxproj",
         "Editor/Assets/Samples/DirectVine.lfxproj",
         "Editor/Assets/Samples/CpuSplineBeam.lfxproj",
-        "Core/Source/Procedural/LbProceduralPixel.cpp", "Core/Source/Procedural/ProceduralModel.cmake", "Core/Source/Procedural/ProceduralModelBaseTopology.cpp", "Core/Source/Procedural/ProceduralModelEvaluation.cpp", "Core/Source/Procedural/ProceduralModelInternal.h", "Core/Source/Procedural/ProceduralModelKernels.h", "Core/Source/Procedural/ProceduralModelShapes.cpp", "Core/Source/Procedural/ProceduralModelTopology.cpp", "Core/Source/Procedural/ProceduralModelValidation.cpp",
+        "Core/Source/Procedural/LbProceduralPixel.cpp", "Core/Source/Procedural/ProceduralModel.cmake", "Core/Source/Procedural/ProceduralModelBaseTopology.cpp", "Core/Source/Procedural/ProceduralModelEvaluation.cpp", "Core/Source/Procedural/ProceduralModelEvenSphere.cpp", "Core/Source/Procedural/ProceduralModelInternal.h", "Core/Source/Procedural/ProceduralModelKernels.h", "Core/Source/Procedural/ProceduralModelShapes.cpp", "Core/Source/Procedural/ProceduralModelTopology.cpp", "Core/Source/Procedural/ProceduralModelValidation.cpp",
         "Core/include/liberafx/engine/Procedural/LbProceduralAdapter.h",
         "Core/include/liberafx/engine/Procedural/LbProceduralCache.h",
         "Core/include/liberafx/engine/Procedural/LbPixelProgram.h",

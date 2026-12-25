@@ -7,8 +7,8 @@ namespace LiberaFx.Services.Samples;
 
 // #476 CpuScanDome: points on a large ball, near ones joined by lines. It opens around the viewer, sways like something alive, and goes
 // after a time, or when the game ends the effect.
-//   Attribute Graph  A ball whose points a Noise has moved, pushed back onto the ball: triangles of uneven size.
-//   Topology         Spatial joins near points once, where they rest. Nothing joins or parts them afterwards.
+//   Attribute Graph  A ball of evenly spread points that a Noise has moved, pushed back onto the ball: triangles of uneven size.
+//   Topology         Surface Edges joins the points along the edges of the ball. No line crosses another, and nothing joins or parts them.
 //   Drawing          Lines (a Direct Ribbon) and joints (one particle for each point) move every point with the same nodes: a function
 //                    of the place of rest and of the time. So all lines of a joint stay together, and no line comes or goes.
 //   The end          One number of the Effect Graph, Gone: 0 while the dome is open, then up to 1. The materials take the light away with it, the
@@ -19,7 +19,7 @@ public static partial class ParticleSamples
 {
     public const string ScanDomeName = "CpuScanDome", ScanDomeSeconds = "Seconds", ScanDomeStay = "Stay Until Finished";
     private const string DomePoints = "Dome", DomeLines = "Net";
-    private const uint DomeSidePoints = 12;
+    private const uint DomePieces = 9; // of an edge of the twenty triangles: 812 points and 2,430 lines
     private const float DomeTurn = 120;
     private const double DomeRadius = 12, DomeSeconds = 7, DomeGoesSeconds = 2, DomeLineWidth = .07, DomeRepeat = 1.6;
     // Only the links with running lights are drawn in the whole width; the line itself ends at .36 of it.
@@ -30,9 +30,9 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         root.Comment("CpuScanDome · a dome of points joined by lines that opens around the player (#476)\n" +
-            "The Attribute Graph makes about 1,000 points on a ball of 12 m. The Topology Graph joins near points once, where they rest, so no line comes or goes. A Direct Ribbon draws the lines and one CPU particle for each point draws the joints. Open the two Render Graphs: the blocks Opens and Sways are the same in both, and must stay the same, or the lines leave their joints. Gaps and running lights are in Line material. Change the radius in the Procedural Model, the length of the lines in Spatial.\n" +
+            "The Attribute Graph makes about 800 points on a ball of 12 m. The Topology Graph joins them along the edges of the ball, so no line comes or goes. A Direct Ribbon draws the lines and one CPU particle for each point draws the joints. Open the two Render Graphs: the blocks Opens and Sways are the same in both, and must stay the same, or the lines leave their joints. Gaps and running lights are in Line material. Change the radius in the Procedural Model, and the length of the lines with its U segments.\n" +
             "Two Input Properties say how long it lasts. Seconds is the whole time, 7 at first. Stay Until Finished lets it sway without end: turn it off, or call Finish, and it goes dark in 2 seconds and the effect is over. Stop takes it away at once. To see this here, change their Initial value.\n" +
-            "プレイヤーのまわりに広がる、点と線のドームです。Attribute Graph が 12 m の球の上に約 1,000 個の点を作り、Topology Graph が、休む場所で近い点どうしを一度だけつなぎます。だから途中で線が現れたり消えたりしません。線は Direct Ribbon が、結び目は点ごとに 1 個の CPU パーティクルが描きます。2 つの Render Graph の Opens と Sways のブロックは同じ中身です。片方だけ変えると、線が結び目から離れます。すき間と走る光は Line material にあります。半径は Procedural Model で、線の長さは Spatial で変えます。\n" +
+            "プレイヤーのまわりに広がる、点と線のドームです。Attribute Graph が 12 m の球の上に約 800 個の点を作り、Topology Graph が球の辺にそって点をつなぎます。だから途中で線が現れたり消えたりしません。線は Direct Ribbon が、結び目は点ごとに 1 個の CPU パーティクルが描きます。2 つの Render Graph の Opens と Sways のブロックは同じ中身です。片方だけ変えると、線が結び目から離れます。すき間と走る光は Line material にあります。半径は Procedural Model で、線の長さはその U 分割数で変えます。\n" +
             "長さは 2 つの Input Property で決まります。Seconds は全体の時間で、最初は 7 秒です。Stay Until Finished をオンにすると、ずっと漂い続けます。オフに戻すか、ゲームが Finish を呼ぶと、2 秒で暗くなって終わります。Stop はその場ですぐに消します。ここで試すときは Initial value を変えてください。");
         var gone = DomeGone(root);
         root.Block("Drawing", "Both renderers get the same Draw Matrix and the same Gone.\n2 つのレンダラーに、同じ Draw Matrix と同じ Gone を渡します。");
@@ -73,23 +73,15 @@ public static partial class ParticleSamples
         root.Wire(matrix, joints, "drawMatrix", "value");
 
         var attributes = new Builder();
-        // Six square nets that share no point: a side of a cube keeps its outer points half a step from the edge, and the ball under it
-        // gives each side its sixth. (The Box has every edge and corner two or three times, so its lines were drawn as often.)
-        const uint aroundOrigin = 3, inACircle = 7;
-        const float step = 2f / DomeSidePoints;
-        static float[] Moved(float z = 0, float x = 0, float y = 0, float turn = 0) => Sixteen(0, 0, z, x, y, turn, 1, 1, 1);
+        const uint aroundOrigin = 3;
         var ball = attributes.AddProcedural("ProceduralModel", "Uneven ball", new ProceduralRecipe
         {
-            Shape = 14, Size = [2 - step, 2 - step, 2 - step], SegmentsU = DomeSidePoints - 1, SegmentsV = DomeSidePoints - 1, Modifiers =
+            Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "EvenSphere"), Size = [2, 2, 2], SegmentsU = DomePieces, SegmentsV = 1, Modifiers =
             [
-                new() { Kind = 8, Name = "A side of a cube", Flags = aroundOrigin, Values = Moved(z: 1, turn: 45) },
-                new() { Kind = 8, Name = "The corner up", Flags = aroundOrigin, Values = Moved(x: 35.264389f) },
-                new() { Kind = 10, Name = "Three sides", Axis = 1, Count = 3, Flags = inACircle, Values = Sixteen(0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 360) },
-                new() { Kind = 10, Name = "And the other three", Axis = 0, Count = 2, Flags = inACircle, Values = Sixteen(0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 360) },
-                new() { Kind = 6, Name = "A ball", Flags = aroundOrigin, Values = Sixteen(1, (float)DomeRadius) },
+                new() { Kind = 6, Name = "The size of the dome", Flags = aroundOrigin, Values = Sixteen(1, (float)DomeRadius) },
                 new() { Kind = 5, Name = "Points out of their rows", Flags = aroundOrigin, Seed = 5, Count = 1, Values = Sixteen(1.25f, .8f, 0, 0, .5f) },
                 new() { Kind = 6, Name = "Back onto the ball", Flags = aroundOrigin, Values = Sixteen(1, (float)DomeRadius) },
-                new() { Kind = 8, Name = "Turned to its best side", Flags = aroundOrigin, Values = Moved(y: DomeTurn) }
+                new() { Kind = 8, Name = "Turned to its best side", Flags = aroundOrigin, Values = Sixteen(0, 0, 0, 0, DomeTurn, 0, 1, 1, 1) }
             ]
         });
         attributes.Wire(ball, attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", DomePoints)), "model", "value");
@@ -97,9 +89,9 @@ public static partial class ParticleSamples
 
         var topology = new Builder();
         var source = topology.Add("TopologySource", DomePoints, (TopologyLayer.SourceParameter, "string", DomePoints));
-        var near = topology.Add("TopologySpatial", "Near points, where they rest", ("radius", "float", 3.2), ("maxNeighbors", "int", 6));
-        topology.Wire(source, near, TopologyLayer.DrawPort);
-        topology.Wire(near, topology.Add("TopologyOutput", DomeLines, (TopologyLayer.OutputParameter, "string", DomeLines)), TopologyLayer.DrawPort);
+        var net = topology.Add(TopologyLayer.SurfaceEdgesKind.Value, "The edges of the ball");
+        topology.Wire(source, net, TopologyLayer.DrawPort);
+        topology.Wire(net, topology.Add("TopologyOutput", DomeLines, (TopologyLayer.OutputParameter, "string", DomeLines)), TopologyLayer.DrawPort);
         var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
         return WithChild(graph, layer.Id, topology.Graph);
     }

@@ -351,6 +351,8 @@ struct FLiberaGpuTopologyDraw
     // #469: of one, the Constraint it feeds, and the number of Constraints that run before it is built (0: before Update).
     UPROPERTY() uint32 Constraint = 0;
     UPROPERTY() uint32 Group = 0;
+    // #479 Surface Edges: the Point Set of the scope whose edges join the particles (SetTopologySurface).
+    UPROPERTY() int32 SurfaceSet = -1;
     // #181, #341: a material on the card's Material pin: the spawnable component draws the strips as a surface with it
     // (ULiberaGpuEffectRuntime::WriteTopologySurface) and the strip pass skips it. Otherwise the strip pass draws it white.
     UPROPERTY() bool bSurface = false;
@@ -368,7 +370,7 @@ struct FLiberaGpuTopologyDraw
     // ring (liberafx::gpu::TopologyDraw::builtCapacity).
     uint32 BuiltCapacity(int32 capacity) const
     {
-        const uint32 points = uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 || Rule == 4 || Rule == 7 ? 2u : Rule == 3 || Rule == 5 ? 2u * MaxNeighbors : 1u);
+        const uint32 points = uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 || Rule == 4 || Rule == 7 ? 2u : Rule == 3 || Rule == 5 ? 2u * MaxNeighbors : Rule == 9 ? 6u : 1u);
         return FMath::Max(bLoop ? points + points / 3u + 1u : points, 2u);
     }
     // Worst-case drawn and published points: with Interpolate Subdivisions times as many.

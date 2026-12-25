@@ -48,6 +48,7 @@ public static class GpuPointSetSources
             "trail" => route.TrailPoints + 1,
             "radial" or "shortestPath" or "custom" => 2,
             "spatial" or "propagation" => 2L * route.MaxNeighbors,
+            "surfaceEdges" => 6, // a closed surface has three edges a corner
             _ => 1
         }) * route.Subdivisions;
         return (int)Math.Max(2, Math.Min(points, int.MaxValue));

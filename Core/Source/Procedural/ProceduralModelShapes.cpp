@@ -149,7 +149,11 @@ auto basePosition(const LiberaProceduralModelDescriptor& d, const SourceSample& 
     constexpr auto capFlag = 0x10000000u;
     constexpr auto endFlag = 0x20000000u;
     auto p = Vec3{};
-    if ((sample.patch & capFlag) != 0)
+    if (evenSphere(d.shape))
+    {
+        p = evenSpherePosition(d, sample.patch & ~capFlag) * ((sample.patch & capFlag) != 0 ? sample.v : 1.0f);
+    }
+    else if ((sample.patch & capFlag) != 0)
     {
         const auto end = (sample.patch & endFlag) != 0;
         const auto patch = sample.patch & 0xffffu;
@@ -194,8 +198,12 @@ auto resolvePivot(const LiberaProceduralModelDescriptor& d, const Vec3* chosen,
     case LIBERA_PIVOT_CUSTOM: pivot = {d.pivot[0], d.pivot[1], d.pivot[2]}; break;
     case LIBERA_PIVOT_START:
     case LIBERA_PIVOT_END:
-        pivot = basePosition(d, {d.pivotMode == LIBERA_PIVOT_END ? 1.0f : 0.0f, .5f, 0});
+    {
+        auto plain = d; // an even ball has no rows and columns: its ends are those of the plain one
+        if (evenSphere(d.shape)) plain.shape = d.shape == LIBERA_SHAPE_EVEN_SPHERE ? LIBERA_SHAPE_SPHERE : LIBERA_SHAPE_HEMISPHERE;
+        pivot = basePosition(plain, {d.pivotMode == LIBERA_PIVOT_END ? 1.0f : 0.0f, .5f, 0});
         break;
+    }
     case LIBERA_PIVOT_VERTEX:
         if (chosen == nullptr)
         {

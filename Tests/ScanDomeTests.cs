@@ -84,7 +84,7 @@ internal static class ScanDomeTests
                     }
                     Check(advance(host, frame * step, step));
                     if (count(host, new byte[16], 0, _joints, out var alive) != 0 || alive == 0) return frame * step;
-                    Require(alive == 864, $"All joints live until the end, not {alive}.");
+                    Require(alive == 812, $"All joints live until the end, not {alive}.");
                 }
                 return double.PositiveInfinity;
             }

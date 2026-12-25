@@ -192,6 +192,10 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
        propagated colours.
      rule 6 Sequential: the chain in spawn order without breaks, coloured red ->
        green -> blue along the order (a diagnostic of the spawn sequence).
+     rule 9 Surface Edges (#479): the particle whose id is k (they count from 1) sits on corner k mod n of a surface with n
+       corners, where Point Set Sample puts it; every n births make a round. Two particles of one round are joined where an edge joins their corners
+       (libera_ribbon_topology_set_surface). One two-point strip an edge, the lower corner at the tail. Its settings are
+       tailWidth, tailAlpha, the pieces and filterLength.
    Other rules keep radius, maxNeighbors and the neighbour settings 0.
    filterLength (every rule, 0 off) drops segments longer than it: strips split there.
    A handle is used from one thread at a time. */
@@ -229,6 +233,7 @@ enum { LIBERA_RIBBON_CURVE_CATMULL_ROM = 0, LIBERA_RIBBON_CURVE_B_SPLINE = 1, LI
 enum { LIBERA_RIBBON_TOPOLOGY_CHAIN = 0, LIBERA_RIBBON_TOPOLOGY_TRAIL = 1, LIBERA_RIBBON_TOPOLOGY_RADIAL = 2,
     LIBERA_RIBBON_TOPOLOGY_SPATIAL = 3, LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH = 4, LIBERA_RIBBON_TOPOLOGY_PROPAGATION = 5,
     LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL = 6, LIBERA_RIBBON_TOPOLOGY_CUSTOM = 7, LIBERA_RIBBON_TOPOLOGY_POINT_ORDER = 8,
+    LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES = 9,
     LIBERA_RIBBON_TOPOLOGY_MAX_NEIGHBORS = 64, LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_create(
     const LiberaRibbonTopologyDesc* desc, LiberaRibbonTopologyHandle* output);
@@ -241,6 +246,11 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_pr
    join such a pair and start a new one after it. Trail and Radial join no pairs. count 0 (or a reset) mends all. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_broken_links(
     LiberaRibbonTopologyHandle topology, const uint64_t* pairs, uint32_t count);
+/* Surface Edges (9): the edges of the surface, two corners each (the smaller first, both < points), any order, each once;
+   copied, and kept through a reset. Until it is set, and with points 0, nothing is joined. own 1: the points are the
+   surface's own (a Point Set's: the low word of an id is the corner + 1); own 0: particles, whose ids count births from 1. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_surface(
+    LiberaRibbonTopologyHandle topology, const uint32_t* edges, uint32_t count, uint32_t points, uint32_t own);
 /* Forget every trail (seek, reuse or a restarted system). */
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRibbonTopologyHandle topology);
 /* time is finite seconds; going back in time resets. On failure the state is unchanged. */

@@ -1,5 +1,6 @@
 #include "../Interop/LbInteropInternal.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include <algorithm>
 #include <cstring>
 #include <string>
@@ -582,6 +583,30 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_gpu_data(
         if (size > UINT32_MAX) return LIBERA_INVALID_ARGUMENT;
         *words = static_cast<uint32_t>(size);
         if (size != 0 && capacity != 0) std::memcpy(out, data, sizeof(std::uint32_t) * (capacity < size ? capacity : size));
+        return LIBERA_OK;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_surface_rows(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, uint32_t set, uint64_t known,
+    float* out, uint32_t capacity, uint64_t* revision, uint32_t* points, uint32_t* count)
+{
+    if (points) *points = 0;
+    if (count) *count = 0;
+    auto scope = liberafx::SpawnableScope{};
+    if (!revision || !points || !count || (capacity != 0 && !out) || !readCpuParticleScope(containerId, instanceId, scope))
+        return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        auto edges = std::shared_ptr<const liberafx::point_set::SurfaceEdges>{};
+        if (const auto result = findSpawnableHost(host)->cpuSurfaceEdges(scope, set, edges); result != liberafx::Result::Ok)
+            return toLiberaResult(result);
+        *revision = edges ? edges->revision : 0;
+        if (!edges || edges->revision == known) return LIBERA_OK;
+        auto rows = std::vector<float>{};
+        if (const auto result = liberafx::point_set::packSurface(*edges, rows); result != liberafx::Result::Ok) return toLiberaResult(result);
+        *points = edges->points;
+        *count = static_cast<uint32_t>(rows.size());
+        if (capacity != 0) std::memcpy(out, rows.data(), sizeof(float) * std::min<std::size_t>(capacity, rows.size()));
         return LIBERA_OK;
     });
 }

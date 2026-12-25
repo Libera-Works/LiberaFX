@@ -66,6 +66,7 @@ static auto gridWeld(const LiberaProceduralModelDescriptor& d, std::uint32_t pat
 
 auto shapePlaces(const LiberaProceduralModelDescriptor& d) -> std::uint64_t
 {
+    if (evenSphere(d.shape)) return evenSphereCounts(d).places;
     const auto u = static_cast<std::uint64_t>(d.segmentsU), v = static_cast<std::uint64_t>(d.segmentsV);
     if (d.shape == LIBERA_SHAPE_BOX)
     {
@@ -143,7 +144,9 @@ auto buildBase(const LiberaProceduralModelDescriptor& d) -> Base
         topology->indices.push_back(reverse ? c : b);
         topology->indices.push_back(reverse ? b : c);
     };
-    for (auto patch = 0u; patch < patches; ++patch)
+    const auto even = evenSphere(d.shape);
+    if (even) buildEvenSphere(d, vertex, [&](std::uint32_t a, std::uint32_t b, std::uint32_t c) { triangle(a, b, c, false); });
+    for (auto patch = 0u; patch < patches && !even; ++patch)
     {
         const auto offset = topology->vertexCount;
         for (auto y = 0u; y <= v; ++y)

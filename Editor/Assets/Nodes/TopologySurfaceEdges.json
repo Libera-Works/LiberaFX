@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5cd1",
+  "namespace": "LiberaFx",
+  "kind": "TopologySurfaceEdges",
+  "name": "Surface Edges",
+  "displayNameKey": "Editor.Node.TopologySurfaceEdges",
+  "descriptionKey": "Topology.Help.SurfaceEdges",
+  "group": "Topology",
+  "groupNameKey": "Topology.Group",
+  "portType": "Topology",
+  "portCategory": "Parameter",
+  "places": { "topology": "usable" },
+  "inputPorts": [
+    { "id": "points", "name": "Points", "displayNameKey": "Topology.Points", "portType": "Topology" }
+  ],
+  "parameters": [
+    { "id": "pointSet", "name": "Surface", "displayNameKey": "Topology.Surface", "descriptionKey": "Topology.Help.Surface", "type": "string", "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "PointSet.None" } ] } },
+    { "id": "tailWidth", "name": "Width at the tail", "displayNameKey": "Topology.TailWidth", "type": "float", "defaultValue": 1 },
+    { "id": "tailAlpha", "name": "Opacity at the tail", "displayNameKey": "Topology.TailAlpha", "type": "float", "defaultValue": 1 }
+  ]
+}

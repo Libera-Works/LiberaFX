@@ -25,8 +25,12 @@ public static class ShapeCards
         "Box" => (1, 1),
         "Disk" or "Cylinder" or "Cone" => (DefaultSegmentsU, 4),
         "Plane" => (8, 8),
+        "EvenSphere" or "EvenHemisphere" => (8, DefaultSegmentsV),
         _ => (DefaultSegmentsU, DefaultSegmentsV)
     };
+
+    /// <summary>#479: its points are spread evenly over the ball. U is the number of parts of each edge of an icosahedron; V does nothing.</summary>
+    public static bool IsEven(string shape) => shape is "EvenSphere" or "EvenHemisphere";
 
     public static bool IsModel(GraphNodeSnapshot node) => ProceduralResourceSchema.Name(node.Kind) == "ProceduralModel";
 
@@ -65,7 +69,7 @@ public static class ShapeCards
     /// <summary>A Sphere and a Circle have a radius while they are round; everything else has a size on each axis.</summary>
     public static bool IsRound(ProceduralRecipe recipe) => ProceduralResourceSchema.ShapeNames[recipe.Shape] switch
     {
-        "Sphere" => recipe.Size[0] == recipe.Size[1] && recipe.Size[1] == recipe.Size[2],
+        "Sphere" or "EvenSphere" => recipe.Size[0] == recipe.Size[1] && recipe.Size[1] == recipe.Size[2],
         "Disk" => recipe.Size[0] == recipe.Size[2],
         _ => false
     };

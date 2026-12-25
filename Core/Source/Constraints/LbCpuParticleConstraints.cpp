@@ -553,6 +553,7 @@ auto ConstraintSolver::linkTopologies(std::size_t card, const ParticleStorage& s
         auto& source = *library.sources[set];
         // More particles than the rule takes: it keeps the first ones, as the topologies after the Constraints do.
         const auto count = std::min(linkInput.size(), std::size_t{source.topologyMax});
+        if (const auto joined = library.updateSurface(source); joined != Result::Ok) return joined;
         const auto status = libera_ribbon_topology_update(source.topology, time,
             reinterpret_cast<const LiberaCpuParticleSnapshot*>(linkInput.data()), static_cast<std::uint32_t>(count));
         if (status != LIBERA_OK) return status == LIBERA_INSUFFICIENT_WORK ? Result::InsufficientWork : static_cast<Result>(status);

@@ -130,7 +130,7 @@ internal static class ShapeCardTests
     {
         var found = ProceduralResourceSchema.ShapeNames.ToDictionary(shape => shape, shape => Ability(shape));
         Console.WriteLine("Marks: " + string.Join(", ", found.Select(item => $"{item.Key} {item.Value}")));
-        foreach (var solid in new[] { "Sphere", "Box", "Cylinder", "Cone", "Capsule" })
+        foreach (var solid in new[] { "Sphere", "Box", "Cylinder", "Cone", "Capsule", "EvenSphere", "EvenHemisphere" })
             Require(found[solid] == ShapeAbility.Solid, $"A {solid} is solid, not {found[solid]}.");
         foreach (var open in new[] { "Disk", "Plane", "Leaf", "Ribbon", "Ring", "Cross" })
             Require(found[open] == ShapeAbility.Open, $"A {open} is open, not {found[open]}.");

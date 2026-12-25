@@ -394,6 +394,13 @@ public static class RibbonRendererCompiler
             curved["topology"]!["curve"] = particles.Curve;
             plane = curved;
         }
+        // #479: written only for Surface Edges.
+        if (particles is { Surface: { } surface })
+        {
+            var joined = System.Text.Json.JsonSerializer.SerializeToNode(plane)!;
+            joined["topology"]!["surface"] = surface;
+            plane = joined;
+        }
         // #193: written only for a topology whose Constraint can break links (the strips end there).
         if (particles is { Tear: not 0 })
         {
@@ -545,6 +552,7 @@ public static class RibbonRendererCompiler
             Vector(Parameter(node, "up", definition), 3, "up"), uv.Mode, uv.GpuParams,
             sizeScale)
         {
+            Surface = route.Surface,
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,

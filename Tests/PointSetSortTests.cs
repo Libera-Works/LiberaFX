@@ -251,7 +251,7 @@ internal static class PointSetSortTests
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Camera
+    internal struct Camera
     {
         public uint StructSize, Reserved;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public float[] Position;
@@ -260,24 +260,24 @@ internal static class PointSetSortTests
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Counts { public uint Vertices, Indices; }
+    internal struct Counts { public uint Vertices, Indices; }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    private struct TopologyStatus
+    internal struct TopologyStatus
     {
         public uint StructSize, Backend, LastOnCompute, Fallback;
         public ulong ComputeUpdates, CpuUpdates;
     }
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RootFinished(ulong host, out uint finished);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong bytes, uint preview, out IntPtr description, byte[] message, uint capacity);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DescriptionDestroy(IntPtr description);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterCreate(IntPtr description, uint draw, out IntPtr adapter);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void AdapterDestroy(IntPtr adapter);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterUpdate(IntPtr adapter, ulong host, IntPtr scope, double time, ref Camera camera);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterGeometry(IntPtr adapter, out IntPtr vertices, out IntPtr indices, out Counts counts);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterStatus(IntPtr adapter, ref TopologyStatus status);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int Advance(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int RootFinished(ulong host, out uint finished);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int Describe(byte[] json, ulong bytes, uint preview, out IntPtr description, byte[] message, uint capacity);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void DescriptionDestroy(IntPtr description);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int AdapterCreate(IntPtr description, uint draw, out IntPtr adapter);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void AdapterDestroy(IntPtr adapter);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int AdapterUpdate(IntPtr adapter, ulong host, IntPtr scope, double time, ref Camera camera);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int AdapterGeometry(IntPtr adapter, out IntPtr vertices, out IntPtr indices, out Counts counts);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int AdapterStatus(IntPtr adapter, ref TopologyStatus status);
 }

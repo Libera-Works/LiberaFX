@@ -31,6 +31,7 @@ namespace LiberaFx.Unity
         // #193: a Constraint Solver link topology (publish-only): 1 Stretch, 2 Bend; built with the identify bit.
         public uint links;
         public uint constraint, group; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
+        public int surfaceSet = -1; // #479 Surface Edges: the Point Set of the scope whose edges join the particles
         // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
         // constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0); 3-Slice (head, tail, head U, tail U).
         public uint uvMode;
@@ -60,7 +61,7 @@ namespace LiberaFx.Unity
         internal uint BuiltCapacity(int capacity)
         {
             var points = (uint)capacity * (rule == 1 ? trailPoints + 1 :
-                rule == 2 || rule == 4 || rule == 7 ? 2u : rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
+                rule == 2 || rule == 4 || rule == 7 ? 2u : rule == 3 || rule == 5 ? 2u * maxNeighbors : rule == 9 ? 6u : 1u);
             return Math.Max(loop ? points + points / 3u + 1u : points, 2u);
         }
         // The CurvePieces constant of the draw and of the Render Graph: only Catmull-Rom swings (TopologyDraw::curvePieces).
@@ -225,8 +226,21 @@ namespace LiberaFx.Unity
             // #286: one Draw Matrix per point, the drawer's: a Direct Draw's card builds with its own alone.
             PointsToEffect = draw.direct ? OwnDraw : OwnDraw * systemDraw;
             for (var row = 0; row < 3; ++row) pointRowValues[row] = PointsToEffect.GetRow(row);
+            if (draw.surfaceSet >= 0)
+            {
+                if (surfaceRows == null) return; // no surface was read yet
+                if (surfaceStale)
+                {
+                    pointRows?.Release();
+                    pointRows = Structured(4 + surfaceRowCount / 4, 16);
+                    pointRows.SetData(surfaceRows, 0, 16, surfaceRowCount);
+                    surfaceStale = false;
+                }
+                surfaceHead[0] = new Vector4(surfaceCorners, Born >> 16, Born & 0xffffu, 0);
+                pointRows.SetData(surfaceHead, 0, 3, 1);
+            }
             pointRows ??= Structured(3, 16);
-            pointRows.SetData(pointRowValues);
+            pointRows.SetData(pointRowValues, 0, 0, 3);
             var trail = draw.Rule == 1;
             var neighbours = draw.Neighbours;
             var trailPoints = trail ? (uint)draw.trailPoints : neighbours ? (uint)draw.maxNeighbors : 1u;
@@ -392,6 +406,24 @@ namespace LiberaFx.Unity
         }
 
         internal bool Built => built;
+        // #479 Surface Edges: the Point Set (-1 none), the particles born up to this step, and the packed surface behind the rows of
+        // PointRows (point_set::packSurface), which goes up when it changes.
+        internal int SurfaceSet => draw.surfaceSet;
+        internal uint Born { get; set; }
+        internal ulong SurfaceRevision { get; private set; }
+        float[] surfaceRows;
+        int surfaceRowCount;
+        uint surfaceCorners;
+        bool surfaceStale;
+        readonly Vector4[] surfaceHead = new Vector4[1];
+        internal void SetSurface(ulong revision, uint corners, float[] rows, int count)
+        {
+            SurfaceRevision = revision;
+            surfaceCorners = corners;
+            surfaceRows = rows;
+            surfaceRowCount = count;
+            surfaceStale = true;
+        }
         internal string NodeId => draw.nodeId;
         internal float SizeScale => draw.sizeScale;
         internal bool PublishOnly => draw.publishOnly;

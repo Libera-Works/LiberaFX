@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
             // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
             "point-set-topology-plain", "point-set-topology",
             // #183: a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
-            "point-set-rings" };
+            "point-set-rings", "surface" };
         static LiberaFxEffect[] effects;
         static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "topology-ribbon-verification.txt");
@@ -99,6 +99,8 @@ namespace LiberaFx.Unity.Editor
                 Require(uploaded[9] > uploaded[2] && uploaded[9] > uploaded[5], "The Merge draws both branches: " + report);
                 Require(uploaded[10] == uploaded[2], "Placement moves the Chain, not its shape: " + report);
                 Require(uploaded[12] > uploaded[11], "The Point Set topology draws geometry: " + report);
+                // #479: a Point Set and particles joined along the edges of a ball.
+                Require(uploaded[14] > 0, "Surface Edges draw the lines of a ball: " + report);
                 Require(uploaded[13] > 0, "The Point Set rings draw without a particle system: " + report);
                 // #194: Direct Draws only at the root, End automatically when idle on: the effect has no end of its own.
                 Require(effects[13].State != LiberaFxEffectState.Finished, "The Point Set rings are still playing (a Direct Draw-only effect stays until stopped): " + report);

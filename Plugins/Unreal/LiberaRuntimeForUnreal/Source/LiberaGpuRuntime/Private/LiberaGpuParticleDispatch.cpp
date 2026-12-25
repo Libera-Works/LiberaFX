@@ -342,8 +342,11 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     constraintBuffers.Events = events;
     constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
         ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
-    if (!Constraints.IsEmpty())
+    if (!copySource || !Constraints.IsEmpty())
+    {
         ConstraintSpawnTotal = LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity));
+        for (auto& topology : Topologies) topology.Born = ConstraintSpawnTotal; // #479
+    }
     const auto constraintStep = FLiberaGpuConstraintStep{particles, customData, uint32(Capacity), CustomFloatStride, ConstraintSpawnTotal,
         frame.SpawnCount, frame.Delta, *ProfileName};
     // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links. A private

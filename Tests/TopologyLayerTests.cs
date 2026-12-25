@@ -438,6 +438,28 @@ public static partial class TopologyLayerTests
         return graph with { Nodes = graph.Nodes.Select(Loop).ToArray() };
     }
 
+    /// <summary>#479: <paramref name="graph"/> with one burst of <paramref name="count"/> GPU particles and the Point Set Ball, evenly spread points.</summary>
+    internal static GraphSnapshot OnBall(GraphSnapshot graph, uint count)
+    {
+        var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
+        var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
+        state = state with { Program = state.Program with { SpawnRate = 0, InitialBurst = count } };
+        var ball = new LiberaFx.Services.Samples.ParticleSamples.Builder();
+        var model = ball.AddProcedural("ProceduralModel", "Even ball", new ProceduralRecipe
+        {
+            Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "EvenSphere"), Size = [2, 2, 2], SegmentsU = 2, SegmentsV = 1
+        });
+        ball.Wire(model, ball.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", "Ball")), "model", "value");
+        graph = GraphLayers.Ensure(graph, GraphLayer.Attribute, out var layer); // the sample may have shapes there already
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = new([.. node.ChildGraph?.Nodes ?? [], .. ball.Graph.Nodes], [.. node.ChildGraph?.Connections ?? [], .. ball.Graph.Connections]) } :
+                node.Id != system.Id ? node : node with { Parameters = [.. node.Parameters!.Select(parameter =>
+                parameter.Id == LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId
+                    ? parameter with { Value = JsonSerializer.SerializeToElement(state, LiberaFx.Services.Gpu.GpuParticleEditorService.Json) } : parameter)] })]
+        };
+    }
+
     private static GraphSnapshot GpuFiltered(GraphNodeSnapshot rule, double maxLength)
     {
         var graph = GpuParticles(rule);
@@ -662,7 +684,9 @@ public static partial class TopologyLayerTests
                      ("gpu-chain-loop", Looped(GpuParticles(chain, 32))),
                      ("gpu-chain-placed", PlacedTopology(GpuParticles(chain))),
                      // #409: seven points between two particles of a Chain, on the straight line between them.
-                     ("gpu-interpolated", Below(GpuParticles(chain, 32), chain, Interpolate(8, 2))) })
+                     ("gpu-interpolated", Below(GpuParticles(chain, 32), chain, Interpolate(8, 2))),
+                     // #479: 42 particles born at once are the corners of a ball, joined along its 120 edges.
+                     ("gpu-surface", OnBall(GpuParticles(Node(TopologyLayer.SurfaceEdgesKind, Text(TopologyLayer.SurfaceParameter, "Ball")), 64), 42)) })
         {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             // Unity binds GPU programs by node id (W8-4).
@@ -709,6 +733,8 @@ public static partial class TopologyLayerTests
         // #183: Point Set → Point Order (closed) → four Direct Ribbons, no particle system (DirectPointSetRings).
         File.WriteAllBytes(Path.Combine(directory, "point-set-rings.lfxp"), SpawnableGroupPackageBinary.Serialize(
             SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.PointSetRingsName))));
+        // #479: a Point Set and CPU particles, both joined along the edges of a ball, and the particles' lines once more as points.
+        File.WriteAllBytes(Path.Combine(directory, "surface.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(SurfaceEdgesTests.Graph())));
     }
 
     // The graph without one node and its wires.

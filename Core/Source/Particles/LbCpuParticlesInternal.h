@@ -357,6 +357,13 @@ struct PointSetSource final {
     std::uint8_t topologyKind = 0;
     std::uint32_t topologyIndex = 0;
     std::uint32_t topologyMax = 0;
+    // #479 Surface Edges: the set (its index) whose edges join the points of this topology, and the edges it was given.
+    std::uint32_t surface = UINT32_MAX;
+    std::shared_ptr<const point_set::SurfaceEdges> surfaceSet;
+    // The edges of this set, for the topologies that join along them; edgesOf is the set they were taken from.
+    std::shared_ptr<const point_set::SurfaceEdges> edges;
+    std::shared_ptr<const point_set::PointSet> edgesOf;
+    Result surfaceEdges(std::shared_ptr<const point_set::SurfaceEdges>& output) noexcept;
     std::vector<CpuParticleSnapshot> topologyInput;
     std::vector<LiberaProceduralModelVertex> topologyVertices;
     std::vector<std::uint32_t> topologyIndices;
@@ -449,6 +456,8 @@ struct PointSetLibrary final {
     std::vector<std::uint32_t> counts;
     std::vector<double> eventTotals;
     std::uint64_t droppedEvents = 0; // broken links of constrained sets past kLbMaxEventPoints a step
+    // #479: gives a Surface Edges topology the edges as they are now (nothing for another rule). Before each of its updates.
+    Result updateSurface(PointSetSource& source) const noexcept;
     // Fills an Event Points source with the events of its kinds and runs its rules.
     auto captureEvents(PointSetSource& source, const std::vector<EventPoint>& events) -> Result;
     bool gpu = false;            // a GPU particle of the scope reads them

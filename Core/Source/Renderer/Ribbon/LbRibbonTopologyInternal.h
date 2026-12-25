@@ -149,6 +149,9 @@ struct LiberaRibbonTopology final {
     std::vector<std::array<std::uint64_t, 2>> links;
     // #193 (§11.1) the pairs a Constraint broke (libera_ribbon_topology_set_broken_links), sorted: no strip joins them.
     std::vector<std::array<std::uint64_t, 2>> broken;
+    // #479 Surface Edges: corner c is joined to surfaceTargets[surfaceStarts[c] .. surfaceStarts[c + 1]), all higher, rising.
+    std::vector<std::uint32_t> surfaceStarts, surfaceTargets;
+    bool surfaceOwn = false; // the points are the surface's own
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
     liberafx::ribbon_topology::UniqueIds uniqueIds; // validateParticles
@@ -194,6 +197,8 @@ inline auto drawnFlags(std::uint32_t renderer, std::uint32_t own) noexcept -> st
 auto validateParticles(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles,
     std::uint32_t count) -> LiberaResult;
 void resetCompute(LiberaRibbonTopology& topology);
+// Rule 9 (LbRibbonTopologyEdges.cpp).
+void rebuildSurface(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles, std::uint32_t count);
 // #341: valueRows for the particles the next values belong to.
 void mapValues(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles, std::uint32_t count);
 

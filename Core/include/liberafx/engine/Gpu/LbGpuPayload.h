@@ -148,7 +148,8 @@ struct Renderer final {
 };
 
 enum class TopologyRule : std::uint32_t {
-    Chain = 0, Trail = 1, Radial = 2, Spatial = 3, ShortestPath = 4, Propagation = 5, Sequential = 6, Custom = 7
+    Chain = 0, Trail = 1, Radial = 2, Spatial = 3, ShortestPath = 4, Propagation = 5, Sequential = 6, Custom = 7,
+    SurfaceEdges = 9 // as on the CPU (LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES)
 };
 
 // A Custom Topology rule graph: a Render-stage packet run once per particle, its output row (Link To, Width, Color
@@ -177,6 +178,7 @@ struct TopologyDraw final {
     bool includeSelf = false;
     float maxAge = 0, maxSegment = 0, tailWidth = 0, tailAlpha = 0, minDistance = 0, width = 1, sizeScale = 1;
     float maxLength = 0;      // #149 Trail: the tail is cut to this length (0 off); the kernels' Center.w
+    std::int32_t surfaceSet = -1; // #479 Surface Edges: the Point Set of the scope whose edges join the particles
     // Of a ribbon without a material: 0 follows the camera's exposure, 1 looks the same at every exposure (docs/design/fluid-3d.md §5.3).
     float exposureCompensation = 0;
     std::uint32_t uvMode = 0; // LIBERA_RIBBON_UV_*
@@ -225,13 +227,14 @@ struct TopologyDraw final {
     std::optional<draw::Bounds> bounds;
 
     // Worst-case points Build makes (the engines' point and segment buffers): a trail's history plus its head, two per radial
-    // line, path link or custom link, two per neighbour pair, one per chain point; at least 2. A Loop (#186) adds a
+    // line, path link or custom link, two per neighbour pair, six per corner of a surface (a closed surface has three edges a
+    // corner), one per chain point; at least 2. A Loop (#186) adds a
     // seam point per ring, and a ring has at least three points.
     auto builtCapacity(std::uint32_t capacity) const noexcept -> std::uint32_t
     {
         const auto kind = static_cast<std::uint32_t>(rule);
         auto points = capacity * (kind == 1 ? trailPoints + 1u : kind == 2 || kind == 4 || kind == 7 ? 2u :
-            kind == 3 || kind == 5 ? 2u * maxNeighbors : 1u);
+            kind == 3 || kind == 5 ? 2u * maxNeighbors : kind == 9 ? 6u : 1u);
         if (loop) points += points / 3u + 1u;
         return points < 2u ? 2u : points;
     }

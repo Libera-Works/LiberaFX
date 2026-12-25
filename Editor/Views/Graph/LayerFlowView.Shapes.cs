@@ -165,7 +165,7 @@ public sealed partial class LayerFlowView
         var times = new TextBlock { Text = "×", VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(times, 1);
         segments.Children.Add(times);
-        var rows = Field(node, "SegmentsV", Format(recipe.SegmentsV), editable,
+        var rows = Field(node, "SegmentsV", Format(recipe.SegmentsV), editable && !ShapeCards.IsEven(ProceduralResourceSchema.ShapeNames[recipe.Shape]),
             value => Save(graph, node, recipe with { SegmentsV = Whole(value, 128) }), text.Get("Procedural.SegmentsV"));
         Controls.NumberDrag.Enable(rows, whole: true, 1, 128);
         Grid.SetColumn(rows, 2);

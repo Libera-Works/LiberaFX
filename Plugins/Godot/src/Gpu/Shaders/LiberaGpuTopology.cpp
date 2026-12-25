@@ -40,7 +40,7 @@ struct LiberaParticle
 //   draw skips.
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
-// 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
+// 4 shortest path, 5 propagation, 6 sequential, 9 surface edges), 8-9 metric, 10-11 falloff,
 // 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
@@ -51,6 +51,8 @@ struct LiberaParticle
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
+// Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
+// n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
@@ -223,15 +225,15 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+)LFX"
+R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-)LFX"
-R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
@@ -442,13 +444,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+)LFX"
+R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-)LFX"
-R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
@@ -690,13 +692,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 
 // #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
-// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+)LFX"
+R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-)LFX"
-R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -1009,7 +1011,8 @@ void LiberaTopologyOffer(uint slot, float reach)
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-float LiberaTopologyInfluence(float reach)
+)LFX"
+R"LFX(float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -1018,8 +1021,7 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-)LFX"
-R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -1093,6 +1095,37 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
+    }
+}
+
+// #479: number `index` of the surface behind PointRows.
+uint LiberaTopologySurface(uint index)
+{
+    vec4 packed = _PointRows[4u + index / 4u];
+    uint lane = index % 4u;
+    return uint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
+}
+
+// #479 Surface Edges: the particle number k (ParticleId counts from 0) is the corner k mod n of the surface, and every n are a round.
+// A slot holds the newest particle whose number is the slot modulo the capacity (as GpuConstraint takes it).
+void LiberaTopologyBuildSurface(uint slot)
+{
+    if (!LiberaTopologyAlive(slot)) return;
+    vec4 head = _PointRows[3u];
+    uint corners = uint(head.x);
+    uint born = uint(head.y) * 65536u + uint(head.z);
+    uint capacity = pc.Capacity;
+    if (corners == 0u || slot >= born) return;
+    uint number = born - 1u - (born - 1u - slot) % capacity;
+    uint corner = number % corners;
+    uint end = LiberaTopologySurface(corner + 1u);
+    for (uint row = LiberaTopologySurface(corner); row < end; ++row)
+    {
+        uint other = number - corner + LiberaTopologySurface(corners + 1u + row);
+        if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
+        uint otherSlot = other % capacity;
+        if (LiberaTopologyAlive(otherSlot))
+            LiberaTopologyEmitPair(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(otherSlot));
     }
 }
 
@@ -1183,6 +1216,11 @@ void BuildMain(uvec3 id)
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
+    if (rule == 9u)
+    {
+        LiberaTopologyBuildSurface(slot);
+        return;
+    }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
@@ -1253,7 +1291,8 @@ void BuildMain(uvec3 id)
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
-    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+)LFX"
+R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -1290,8 +1329,7 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-)LFX"
-R"LFX(        if (rule == 6u)
+        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -1487,7 +1525,7 @@ struct LiberaParticle
 //   draw skips.
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
-// 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
+// 4 shortest path, 5 propagation, 6 sequential, 9 surface edges), 8-9 metric, 10-11 falloff,
 // 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
@@ -1498,6 +1536,8 @@ struct LiberaParticle
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
+// Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
+// n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
@@ -1670,15 +1710,15 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+)LFX"
+R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-)LFX"
-R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
@@ -1889,13 +1929,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+)LFX"
+R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-)LFX"
-R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
@@ -2137,13 +2177,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 
 // #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
-// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+)LFX"
+R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-)LFX"
-R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -2456,7 +2496,8 @@ void LiberaTopologyOffer(uint slot, float reach)
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-float LiberaTopologyInfluence(float reach)
+)LFX"
+R"LFX(float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -2465,8 +2506,7 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-)LFX"
-R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -2540,6 +2580,37 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
+    }
+}
+
+// #479: number `index` of the surface behind PointRows.
+uint LiberaTopologySurface(uint index)
+{
+    vec4 packed = _PointRows[4u + index / 4u];
+    uint lane = index % 4u;
+    return uint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
+}
+
+// #479 Surface Edges: the particle number k (ParticleId counts from 0) is the corner k mod n of the surface, and every n are a round.
+// A slot holds the newest particle whose number is the slot modulo the capacity (as GpuConstraint takes it).
+void LiberaTopologyBuildSurface(uint slot)
+{
+    if (!LiberaTopologyAlive(slot)) return;
+    vec4 head = _PointRows[3u];
+    uint corners = uint(head.x);
+    uint born = uint(head.y) * 65536u + uint(head.z);
+    uint capacity = pc.Capacity;
+    if (corners == 0u || slot >= born) return;
+    uint number = born - 1u - (born - 1u - slot) % capacity;
+    uint corner = number % corners;
+    uint end = LiberaTopologySurface(corner + 1u);
+    for (uint row = LiberaTopologySurface(corner); row < end; ++row)
+    {
+        uint other = number - corner + LiberaTopologySurface(corners + 1u + row);
+        if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
+        uint otherSlot = other % capacity;
+        if (LiberaTopologyAlive(otherSlot))
+            LiberaTopologyEmitPair(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(otherSlot));
     }
 }
 
@@ -2630,6 +2701,11 @@ void BuildMain(uvec3 id)
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
+    if (rule == 9u)
+    {
+        LiberaTopologyBuildSurface(slot);
+        return;
+    }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
@@ -2700,7 +2776,8 @@ void BuildMain(uvec3 id)
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
-    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+)LFX"
+R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -2737,8 +2814,7 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-)LFX"
-R"LFX(        if (rule == 6u)
+        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -2934,7 +3010,7 @@ struct LiberaParticle
 //   draw skips.
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
-// 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
+// 4 shortest path, 5 propagation, 6 sequential, 9 surface edges), 8-9 metric, 10-11 falloff,
 // 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
@@ -2945,6 +3021,8 @@ struct LiberaParticle
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
+// Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
+// n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
@@ -3117,15 +3195,15 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+)LFX"
+R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-)LFX"
-R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
@@ -3336,13 +3414,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+)LFX"
+R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-)LFX"
-R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
@@ -3584,13 +3662,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 
 // #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
-// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+)LFX"
+R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-)LFX"
-R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -3903,7 +3981,8 @@ void LiberaTopologyOffer(uint slot, float reach)
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-float LiberaTopologyInfluence(float reach)
+)LFX"
+R"LFX(float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -3912,8 +3991,7 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-)LFX"
-R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -3987,6 +4065,37 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
+    }
+}
+
+// #479: number `index` of the surface behind PointRows.
+uint LiberaTopologySurface(uint index)
+{
+    vec4 packed = _PointRows[4u + index / 4u];
+    uint lane = index % 4u;
+    return uint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
+}
+
+// #479 Surface Edges: the particle number k (ParticleId counts from 0) is the corner k mod n of the surface, and every n are a round.
+// A slot holds the newest particle whose number is the slot modulo the capacity (as GpuConstraint takes it).
+void LiberaTopologyBuildSurface(uint slot)
+{
+    if (!LiberaTopologyAlive(slot)) return;
+    vec4 head = _PointRows[3u];
+    uint corners = uint(head.x);
+    uint born = uint(head.y) * 65536u + uint(head.z);
+    uint capacity = pc.Capacity;
+    if (corners == 0u || slot >= born) return;
+    uint number = born - 1u - (born - 1u - slot) % capacity;
+    uint corner = number % corners;
+    uint end = LiberaTopologySurface(corner + 1u);
+    for (uint row = LiberaTopologySurface(corner); row < end; ++row)
+    {
+        uint other = number - corner + LiberaTopologySurface(corners + 1u + row);
+        if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
+        uint otherSlot = other % capacity;
+        if (LiberaTopologyAlive(otherSlot))
+            LiberaTopologyEmitPair(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(otherSlot));
     }
 }
 
@@ -4077,6 +4186,11 @@ void BuildMain(uvec3 id)
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
+    if (rule == 9u)
+    {
+        LiberaTopologyBuildSurface(slot);
+        return;
+    }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
@@ -4147,7 +4261,8 @@ void BuildMain(uvec3 id)
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
-    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+)LFX"
+R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -4184,8 +4299,7 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-)LFX"
-R"LFX(        if (rule == 6u)
+        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -4381,7 +4495,7 @@ struct LiberaParticle
 //   draw skips.
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
-// 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
+// 4 shortest path, 5 propagation, 6 sequential, 9 surface edges), 8-9 metric, 10-11 falloff,
 // 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
@@ -4392,6 +4506,8 @@ struct LiberaParticle
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
+// Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
+// n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
@@ -4564,15 +4680,15 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+)LFX"
+R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-)LFX"
-R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
@@ -4783,13 +4899,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+)LFX"
+R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-)LFX"
-R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
@@ -5031,13 +5147,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 
 // #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
-// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+)LFX"
+R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-)LFX"
-R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -5350,7 +5466,8 @@ void LiberaTopologyOffer(uint slot, float reach)
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-float LiberaTopologyInfluence(float reach)
+)LFX"
+R"LFX(float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -5359,8 +5476,7 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-)LFX"
-R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -5434,6 +5550,37 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
+    }
+}
+
+// #479: number `index` of the surface behind PointRows.
+uint LiberaTopologySurface(uint index)
+{
+    vec4 packed = _PointRows[4u + index / 4u];
+    uint lane = index % 4u;
+    return uint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
+}
+
+// #479 Surface Edges: the particle number k (ParticleId counts from 0) is the corner k mod n of the surface, and every n are a round.
+// A slot holds the newest particle whose number is the slot modulo the capacity (as GpuConstraint takes it).
+void LiberaTopologyBuildSurface(uint slot)
+{
+    if (!LiberaTopologyAlive(slot)) return;
+    vec4 head = _PointRows[3u];
+    uint corners = uint(head.x);
+    uint born = uint(head.y) * 65536u + uint(head.z);
+    uint capacity = pc.Capacity;
+    if (corners == 0u || slot >= born) return;
+    uint number = born - 1u - (born - 1u - slot) % capacity;
+    uint corner = number % corners;
+    uint end = LiberaTopologySurface(corner + 1u);
+    for (uint row = LiberaTopologySurface(corner); row < end; ++row)
+    {
+        uint other = number - corner + LiberaTopologySurface(corners + 1u + row);
+        if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
+        uint otherSlot = other % capacity;
+        if (LiberaTopologyAlive(otherSlot))
+            LiberaTopologyEmitPair(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(otherSlot));
     }
 }
 
@@ -5524,6 +5671,11 @@ void BuildMain(uvec3 id)
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
+    if (rule == 9u)
+    {
+        LiberaTopologyBuildSurface(slot);
+        return;
+    }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
@@ -5594,7 +5746,8 @@ void BuildMain(uvec3 id)
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
-    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+)LFX"
+R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -5631,8 +5784,7 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-)LFX"
-R"LFX(        if (rule == 6u)
+        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -5828,7 +5980,7 @@ struct LiberaParticle
 //   draw skips.
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
-// 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
+// 4 shortest path, 5 propagation, 6 sequential, 9 surface edges), 8-9 metric, 10-11 falloff,
 // 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
@@ -5839,6 +5991,8 @@ struct LiberaParticle
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
+// Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
+// n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
@@ -6011,15 +6165,15 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+)LFX"
+R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-)LFX"
-R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
@@ -6230,13 +6384,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+)LFX"
+R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-)LFX"
-R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
@@ -6478,13 +6632,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 
 // #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
-// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+)LFX"
+R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-)LFX"
-R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -6797,7 +6951,8 @@ void LiberaTopologyOffer(uint slot, float reach)
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-float LiberaTopologyInfluence(float reach)
+)LFX"
+R"LFX(float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -6806,8 +6961,7 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-)LFX"
-R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -6881,6 +7035,37 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
+    }
+}
+
+// #479: number `index` of the surface behind PointRows.
+uint LiberaTopologySurface(uint index)
+{
+    vec4 packed = _PointRows[4u + index / 4u];
+    uint lane = index % 4u;
+    return uint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
+}
+
+// #479 Surface Edges: the particle number k (ParticleId counts from 0) is the corner k mod n of the surface, and every n are a round.
+// A slot holds the newest particle whose number is the slot modulo the capacity (as GpuConstraint takes it).
+void LiberaTopologyBuildSurface(uint slot)
+{
+    if (!LiberaTopologyAlive(slot)) return;
+    vec4 head = _PointRows[3u];
+    uint corners = uint(head.x);
+    uint born = uint(head.y) * 65536u + uint(head.z);
+    uint capacity = pc.Capacity;
+    if (corners == 0u || slot >= born) return;
+    uint number = born - 1u - (born - 1u - slot) % capacity;
+    uint corner = number % corners;
+    uint end = LiberaTopologySurface(corner + 1u);
+    for (uint row = LiberaTopologySurface(corner); row < end; ++row)
+    {
+        uint other = number - corner + LiberaTopologySurface(corners + 1u + row);
+        if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
+        uint otherSlot = other % capacity;
+        if (LiberaTopologyAlive(otherSlot))
+            LiberaTopologyEmitPair(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(otherSlot));
     }
 }
 
@@ -6971,6 +7156,11 @@ void BuildMain(uvec3 id)
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
+    if (rule == 9u)
+    {
+        LiberaTopologyBuildSurface(slot);
+        return;
+    }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
@@ -7041,7 +7231,8 @@ void BuildMain(uvec3 id)
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
-    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+)LFX"
+R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -7078,8 +7269,7 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-)LFX"
-R"LFX(        if (rule == 6u)
+        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);
@@ -7275,7 +7465,7 @@ struct LiberaParticle
 //   draw skips.
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
-// 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
+// 4 shortest path, 5 propagation, 6 sequential, 9 surface edges), 8-9 metric, 10-11 falloff,
 // 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
@@ -7286,6 +7476,8 @@ struct LiberaParticle
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
+// Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
+// n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
@@ -7458,15 +7650,15 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+)LFX"
+R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
 }
 float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
-)LFX"
-R"LFX(    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
@@ -7677,13 +7869,13 @@ vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, vec3 spare, uint plane)
 {
     vec3 side = cross(tangent, reference);
-    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
+)LFX"
+R"LFX(    if (dot(spare, spare) > 0.0) // given only where the reference is parallel
         side = cross(spare, dot(reference, tangent) < 0.0 ? -tangent : tangent);
     if (length(side) <= 0.000000000001)
     {
         vec3 axis = abs(tangent.x) <= abs(tangent.y) && abs(tangent.x) <= abs(tangent.z) ? vec3(1.0, 0.0, 0.0)
-)LFX"
-R"LFX(            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+            : (abs(tangent.y) <= abs(tangent.z) ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
         side = cross(tangent, axis);
     }
     side = LiberaTopologyStripSafeNormal(side, vec3(0.0, 0.0, 1.0));
@@ -7925,13 +8117,13 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 
 
 // #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
-// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
+)LFX"
+R"LFX(// Counters. What a point shows (position, width, colour, values) comes from Drawn: a fixed-step effect's particles between
 // its last two steps, else the same buffer as Particles.
 // #92: a particle as the topology sees it: position (and velocity) in effect world through PointRows.
 LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 {
-)LFX"
-R"LFX(    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
+    vec4 position = vec4(LiberaParticleGetPosition(p), 1.0);
     vec4 velocity = vec4(LiberaParticleGetVelocity(p), 0.0);
     LiberaParticleSetPosition(p, vec3(dot(_PointRows[0u], position), dot(_PointRows[1u], position),
         dot(_PointRows[2u], position)));
@@ -8244,7 +8436,8 @@ void LiberaTopologyOffer(uint slot, float reach)
     LiberaTopologyAtomicMax(16u + slot, 0xffffffffu - asuint(reach));
 }
 
-float LiberaTopologyInfluence(float reach)
+)LFX"
+R"LFX(float LiberaTopologyInfluence(float reach)
 {
     uint falloff = LiberaTopologyMode(10u, 3u);
     float range = pc.Neighbors.y > 0.0 ? pc.Neighbors.y : asfloat(_Counters[8u]);
@@ -8253,8 +8446,7 @@ float LiberaTopologyInfluence(float reach)
     return falloff == 1u ? t : t * t * (3.0 - 2.0 * t);
 }
 
-)LFX"
-R"LFX(// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
+// One two-point strip: the tail (a) at along 1, the head (b) at along 0.
 void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
 {
     float span = distance(a.position, b.position);
@@ -8328,6 +8520,37 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
         bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
+    }
+}
+
+// #479: number `index` of the surface behind PointRows.
+uint LiberaTopologySurface(uint index)
+{
+    vec4 packed = _PointRows[4u + index / 4u];
+    uint lane = index % 4u;
+    return uint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
+}
+
+// #479 Surface Edges: the particle number k (ParticleId counts from 0) is the corner k mod n of the surface, and every n are a round.
+// A slot holds the newest particle whose number is the slot modulo the capacity (as GpuConstraint takes it).
+void LiberaTopologyBuildSurface(uint slot)
+{
+    if (!LiberaTopologyAlive(slot)) return;
+    vec4 head = _PointRows[3u];
+    uint corners = uint(head.x);
+    uint born = uint(head.y) * 65536u + uint(head.z);
+    uint capacity = pc.Capacity;
+    if (corners == 0u || slot >= born) return;
+    uint number = born - 1u - (born - 1u - slot) % capacity;
+    uint corner = number % corners;
+    uint end = LiberaTopologySurface(corner + 1u);
+    for (uint row = LiberaTopologySurface(corner); row < end; ++row)
+    {
+        uint other = number - corner + LiberaTopologySurface(corners + 1u + row);
+        if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
+        uint otherSlot = other % capacity;
+        if (LiberaTopologyAlive(otherSlot))
+            LiberaTopologyEmitPair(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(otherSlot));
     }
 }
 
@@ -8418,6 +8641,11 @@ void BuildMain(uvec3 id)
         LiberaTopologyBuildPairs(slot, rule);
         return;
     }
+    if (rule == 9u)
+    {
+        LiberaTopologyBuildSurface(slot);
+        return;
+    }
     uvec4 meta = uvec4(0u, 0u, 0u, 0u);
     uint count = 0u;
     bool torn = false; // #451: a strip that Max Segment or the Filter cut stays open with Loop
@@ -8488,7 +8716,8 @@ void BuildMain(uvec3 id)
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
-    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
+)LFX"
+R"LFX(    float origin = rule == 1u && pc.UvMode == 4u ? _History[LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u].y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     for (uint k = 0u; k < stored; ++k)
@@ -8525,8 +8754,7 @@ void BuildMain(uvec3 id)
         }
         float along = LiberaRibbonTail(travelled, openLength, 1.0 - float(k) / float(count - 1u));
         float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
-)LFX"
-R"LFX(        if (rule == 6u)
+        if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
             float t = float(k) / float(count - 1u);

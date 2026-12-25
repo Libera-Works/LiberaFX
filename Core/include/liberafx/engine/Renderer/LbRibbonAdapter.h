@@ -45,6 +45,7 @@ class Geometry final {
     TopologyStatus topologyStatus_;
     std::vector<std::uint64_t> brokenLinks_, builtBroken_; // #193: the source's broken links now, and as last built
     std::vector<LiberaCpuParticleSnapshot> builtInput_; // #183: the Point Set points the topology was built from
+    std::shared_ptr<const point_set::SurfaceEdges> surface_; // #479: what the topology has
     bool built_ = false;
     // Whether the next update builds the mesh (#254: false keeps Trail history and the topology running but builds and
     // draws nothing), and what the strip for another camera (#285, buildView) needs from the last built update. points:
@@ -498,7 +499,7 @@ class Geometry final {
 
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
                          const ReadParticleValues& readParticleValues, const ReadBrokenLinks& readBrokenLinks,
-                         double time) -> LiberaResult
+                         const ReadSurface& readSurface, double time) -> LiberaResult
     {
         if (created_ != LIBERA_OK) return created_;
         if (!readParticles) return LIBERA_INVALID_ARGUMENT;
@@ -536,6 +537,21 @@ class Geometry final {
                 result = libera_ribbon_topology_set_broken_links(topology_.get(), brokenLinks_.data(),
                     static_cast<std::uint32_t>(brokenLinks_.size() / 2));
             if (result != LIBERA_OK) return result;
+        }
+        if (definition.surface >= 0)
+        {
+            auto surface = std::shared_ptr<const point_set::SurfaceEdges>{};
+            if (!readSurface) return LIBERA_INVALID_ARGUMENT;
+            result = readSurface(surface);
+            if (result != LIBERA_OK) return result;
+            if (surface && surface != surface_)
+            {
+                result = libera_ribbon_topology_set_surface(topology_.get(), surface->edges.empty() ? nullptr : surface->edges[0].data(),
+                    static_cast<std::uint32_t>(surface->edges.size()), surface->points, definition.pointSet ? 1u : 0u);
+                if (result != LIBERA_OK) return result;
+                surface_ = std::move(surface);
+                built_ = false;
+            }
         }
         if (definition.pointSet)
         {
@@ -756,7 +772,8 @@ public:
 
     auto update(const Definition& definition, HistoryScope& history, const Read& read, double time,
                 const Camera& camera, const ReadParticles& readParticles = {},
-                const ReadParticleValues& readParticleValues = {}, const ReadBrokenLinks& readBrokenLinks = {}) -> LiberaResult
+                const ReadParticleValues& readParticleValues = {}, const ReadBrokenLinks& readBrokenLinks = {},
+                const ReadSurface& readSurface = {}) -> LiberaResult
     {
         pending_.valid = false;
         if (!std::isfinite(time) || !valid(camera))
@@ -765,7 +782,7 @@ public:
         }
         if (definition.particles)
         {
-            const auto result = updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, time);
+            const auto result = updateParticles(definition, read, readParticles, readParticleValues, readBrokenLinks, readSurface, time);
             return result == LIBERA_OK ? finishUpdate(definition, read, time, camera) : result;
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};

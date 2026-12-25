@@ -537,6 +537,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_cpu_field_read(ulong host, byte* containerId, ulong instance, uint field, uint first, NativeCpuParticleSnapshot* output, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_surface_rows(ulong host, byte* containerId, ulong instance, uint set, ulong known, float* output, uint capacity, out ulong revision, out uint points, out uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instance, uint* output, uint capacity, out uint words);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_world_field_set_consumer_matrix(uint* words, uint wordCount, double* matrix);

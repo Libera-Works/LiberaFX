@@ -527,6 +527,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.curve = draw->curve;
     full.constraint = draw->constraint;
     full.group = draw->group;
+    full.surfaceSet = draw->surfaceSet;
     full.maxNeighbors = draw->maxNeighbors;
     full.metric = draw->metric;
     full.falloff = draw->falloff;

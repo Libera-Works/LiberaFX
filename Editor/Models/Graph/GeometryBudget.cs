@@ -101,6 +101,7 @@ public static class GeometryBudget
     private static Counts Shape(ProceduralRecipe shape)
     {
         var name = ProceduralResourceSchema.ShapeNames[shape.Shape];
+        if (ShapeCards.IsEven(name)) return Even(shape.SegmentsU, name == "EvenHemisphere", shape.Capped);
         ulong u = shape.SegmentsU, v = name == "Box" ? u : shape.SegmentsV;
         var patches = name == "Box" ? 6ul : name is "Cross" or "DoubleHelix" ? 2ul : 1ul;
         var tube = name is "DoubleHelix" or "Coil";
@@ -108,6 +109,16 @@ public static class GeometryBudget
         var round = tube ? v : u;
         return new((u + 1) * (v + 1) * patches + caps * (round + 2), 2 * u * v * patches + caps * round,
             (3 * u * v + u + v) * patches + caps * (2 * round + 1), 2 * (u + v) * patches + caps * (round + 2), Places(name, u, v, shape.Capped));
+    }
+
+    // evenSphereCounts in ProceduralModelEvenSphere.cpp.
+    private static Counts Even(ulong n, bool half, bool capped)
+    {
+        if (!half) return new(10 * n * n + 2, 20 * n * n, 30 * n * n, 0, 10 * n * n + 2);
+        n += n % 2;
+        var (vertices, triangles, round) = (5 * n * n + 5 * n / 2 + 1, 10 * n * n, 5 * n);
+        var dome = new Counts(vertices, triangles, vertices + triangles - 1, round, vertices);
+        return capped ? dome + new Counts(round + 2, round, 2 * round + 1, round + 2, 1) : dome;
     }
 
     // shapePlaces in ProceduralModelBaseTopology.cpp.

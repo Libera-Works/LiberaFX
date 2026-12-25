@@ -2,6 +2,7 @@
 #include "Hash/CityHash.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuState.h"
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "Gpu/LiberaGpuDrawBoxes.h"
 #include "LiberaGpuSceneColour.h"
 #include "LiberaGpuSceneDepth.h"
@@ -749,6 +750,38 @@ bool ULiberaGpuEffectRuntime::SetTopologyDrawTransforms(const TArray<FMatrix44f>
             if (!liberafx::gpu::generationOpen(state->ScopeEpoch)) return;
             for (auto index = 0; index < state->Topologies.Num() && index < transforms.Num(); ++index)
                 state->Topologies[index].OwnDraw = transforms[index];
+        });
+    }
+    return true;
+}
+
+bool ULiberaGpuEffectRuntime::SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges)
+{
+    check(IsInGameThread());
+    if (!edges)
+    {
+        LastError = TEXT("The surface of a GPU ribbon could not be read.");
+        return false;
+    }
+    if (TopologyEdges.FindRef(index) != edges)
+    {
+        auto rows = std::vector<float>{};
+        if (liberafx::point_set::packSurface(*edges, rows) != liberafx::Result::Ok)
+        {
+            LastError = TEXT("The surface of a GPU ribbon has too many points.");
+            return false;
+        }
+        const auto surface = MakeShared<FLiberaGpuTopologySurface, ESPMode::ThreadSafe>();
+        surface->Corners = edges->points;
+        surface->Rows = TArray<float>(rows.data(), static_cast<int32>(rows.size()));
+        TopologyEdges.Add(index, edges);
+        TopologySurfaces.Add(index, surface);
+    }
+    if (State)
+    {
+        ENQUEUE_RENDER_COMMAND(LiberaGpuSetTopologySurface)([state = State, index, surface = TopologySurfaces.FindRef(index)](FRHICommandListImmediate&)
+        {
+            if (liberafx::gpu::generationOpen(state->ScopeEpoch) && state->Topologies.IsValidIndex(index)) state->Topologies[index].Surface = surface;
         });
     }
     return true;

@@ -22,7 +22,7 @@ func run() -> void:
 				"Extension library loaded"):
 			return
 	var lines := FileAccess.get_file_as_string("res://gpu-topology.txt").strip_edges().split("\n")
-	if not check(lines.size() == 13, "Thirteen GPU topology fixtures (two Custom Topologies, a looped, a placed and an interpolated Chain)"):
+	if not check(lines.size() == 14, "Fourteen GPU topology fixtures (two Custom Topologies, a looped, a placed and an interpolated Chain, a surface)"):
 		return
 	var camera := Camera3D.new()
 	root.add_child(camera)
@@ -88,6 +88,8 @@ func run() -> void:
 			return
 		var shown: int = mini(built, points.size() / 12)
 		if name == "gpu-chain-loop" and not check_loop(points, shown, name):
+			return
+		if name == "gpu-surface" and not check(segments == 120 and built == 240, "gpu-surface joins 42 particles along the 120 edges of a ball: " + report):
 			return
 		if name == "gpu-interpolated" and not check_interpolated(points, shown, segments, name):
 			return

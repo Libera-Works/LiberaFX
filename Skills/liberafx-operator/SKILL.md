@@ -177,7 +177,7 @@ graph or assuming hidden behavior.
 - **Particles.** A CPU Particle has Spawn and Update child graphs and a Flow
   with renderer cards. A GPU Particle has a Flow with kernels (see GPU
   particles below). Each particle can have its own **Topology Graph** (rules
-  such as Chain, Trail, Spatial, Shortest Path, Propagation, Merge, Filter,
+  such as Chain, Trail, Spatial, Surface Edges, Shortest Path, Propagation, Merge, Filter,
   Custom) whose Topology Outputs are ◆ names a CPU/GPU Ribbon Renderer card or a
   Direct Draw's **Direct Ribbon Renderer** card can draw (an effect-graph ribbon
   is always a Direct Draw; there is no standalone ribbon node).
@@ -693,9 +693,14 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `libera_graph_particle_connect` lists, adds, moves and removes them;
   `libera_graph_enter` with a `cardId` opens one. In a Topology card create ordinary nodes (`TopologySource`, rules
   such as `TopologyTrail` / `TopologyChain` / `TopologySpatial` /
-  `TopologyCustom`, and `TopologyOutput`) and wire them through their
+  `TopologySurfaceEdges` / `TopologyCustom`, and `TopologyOutput`) and wire them through their
   `points` ports, top to bottom. The Topology Output's `name` is the ◆ name;
   pick it on a CPU/GPU Ribbon Renderer card or a Direct Ribbon Renderer card.
+- For a net on a shape take `TopologySurfaceEdges`, not `TopologySpatial`: it joins the
+  points along the edges of the Point Set named in `pointSet` (empty when the Source is
+  that Point Set). The shapes `EvenSphere` / `EvenHemisphere` (only U segments) have
+  evenly spread points. With particles, spawn one per point (Point Set Count) and put
+  Particle ID into the Index of Point Set Sample.
 - Trails (#149): `TopologyTrail.maxLength` and `RibbonPointHistory.maxLength`
   (scene units, 0 off) cap a trail's length alongside its age and point count
   (first limit wins, tail cut smoothly); `RibbonPointHistory.minDistance`

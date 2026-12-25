@@ -225,6 +225,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     const auto scopeId = instance->Container.IsValid() ? instance->Id : 0;
                     return static_cast<LiberaResult>(Owner.ReadCpuBrokenLinks(instance->Container, scopeId, plane->ParticleSystem(), plane->Field(),
                         planeDef.native.tear, pairs));
+                },
+                [this, &instance, &planeDef](std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges) -> LiberaResult
+                {
+                    return static_cast<LiberaResult>(Owner.ReadSurfaceEdges(instance->Container, instance->Container.IsValid() ? instance->Id : 0,
+                        planeDef.native.surface, edges));
                 }))
             {
                 return Fail(error);
@@ -448,6 +453,15 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 }
                 if (!gpu->SetTopologyDrawTransforms(topologyDraws))
                     return Fail(gpu->LastError.IsEmpty() ? TEXT("GPU topology Draw Matrix is invalid.") : gpu->LastError);
+                for (auto topology = 0; topology < gpu->Effect->GetTopologyDraws().Num(); ++topology) // #479
+                {
+                    const auto set = gpu->Effect->GetTopologyDraws()[topology].SurfaceSet;
+                    if (set < 0) continue;
+                    auto edges = std::shared_ptr<const liberafx::point_set::SurfaceEdges>{};
+                    if (Owner.ReadSurfaceEdges(instance->Container, instance->Container.IsValid() ? instance->Id : 0, set, edges) != ELiberaRuntimeResult::Ok ||
+                        !gpu->SetTopologySurface(topology, edges))
+                        return Fail(TEXT("The surface of a GPU ribbon could not be read."));
+                }
             }
             {
                 // W6-1: World Fields the GPU particles read, as of this frame's native advance.

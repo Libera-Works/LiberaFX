@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 489 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 490 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -70,7 +70,7 @@ title: 標準ノード図鑑
   - [プレビュー (1)](#family-group-preview)
   - [Procedural (92)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
-  - [Topology (14)](#family-group-topology)
+  - [Topology (15)](#family-group-topology)
 - [標準 Group モジュール (46)](#standard-modules)
 
 <span id="category-control"></span>
@@ -4862,7 +4862,7 @@ title: 標準ノード図鑑
 <span id="node-geometryshape"></span>
 #### 基本形状
 
-`GeometryShape` — 基本メッシュの形状・分割数・サイズ・ピボットを設定します。平面（Plane）は X と Y の向きに立っています。床にするには、X 軸まわりに 90 度回します。
+`GeometryShape` — 基本メッシュの形状・分割数・サイズ・ピボットを設定します。平面（Plane）は X と Y の向きに立っています。床にするには、X 軸まわりに 90 度回します。均等な球と均等な半球は、点が均等に並び、同じ位置の点は 1 つだけです。使うのは U 分割数だけです。テクスチャは真上から見た向きで貼られます。
 
 - **入力:** なし
 - **出力:** ジオメトリ `value`: `Geometry`
@@ -6190,6 +6190,19 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 近傍の半径 `radius` (`float`): `100`
   - 1 粒あたりの近傍数（1〜64） `maxNeighbors` (`int`): `4`
+  - 尾の幅 `tailWidth` (`float`): `1`
+  - 尾の不透明度 `tailAlpha` (`float`): `1`
+
+<span id="node-topologysurfaceedges"></span>
+#### 面の辺
+
+`TopologySurfaceEdges` — 面に辺がある所で点をつなぎます。ワイヤーフレームになります。辺ごとに 1 本で、同じ位置にある点（球の継ぎ目、箱の角や辺）は 1 つとして扱います。点がどう動いてもつながり方は変わらず、距離を調べないので Spatial より軽くなります。ソースが Point Set のときは、そのセットの点をつなぎます。パーティクルのときは、面の点の数だけ出し（Point Set Count）、Particle ID を Point Set Sample の Index につないで置きます。その点どうしがつながります。形の四角は 2 つの三角形でできているので、対角線も線になります。形の「均等な球」「均等な半球」を使うと、均等な網になります。
+
+- **入力:** 点 `points`: `Topology`
+- **出力:** 定義上の既定ピン: `Topology`
+- **使える場所:** Topology
+- **設定と既定値:**
+  - 面 `pointSet` (`string`): `""`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
 

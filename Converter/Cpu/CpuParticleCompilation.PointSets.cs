@@ -550,7 +550,7 @@ public static partial class CpuParticleCompilation
         var rule = route.Rule switch
         {
             "chain" => 0u, "trail" => 1u, "radial" => 2u, "spatial" => 3u, "shortestPath" => 4u, "propagation" => 5u,
-            "sequential" => 6u, "custom" => 7u, "pointOrder" => 8u, _ => throw new InvalidDataException($"Unknown topology rule '{route.Rule}'.")
+            "sequential" => 6u, "custom" => 7u, "pointOrder" => 8u, "surfaceEdges" => 9u, _ => throw new InvalidDataException($"Unknown topology rule '{route.Rule}'.")
         };
         writer.Write(rule);
         writer.Write((uint)route.TrailPoints);
@@ -578,5 +578,6 @@ public static partial class CpuParticleCompilation
         var program = string.IsNullOrEmpty(route.Program) ? [] : Convert.FromBase64String(route.Program);
         writer.Write(program.Length);
         writer.Write(program);
+        if (route.Surface is { } surface) writer.Write(surface); // #479: the set whose edges join the points
     }
 }

@@ -145,6 +145,7 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     draw.Links = source.links;
     draw.Constraint = source.constraint;
     draw.Group = source.group;
+    draw.SurfaceSet = source.surfaceSet;
     draw.LodEntry = source.target.levels;
     return draw;
 }

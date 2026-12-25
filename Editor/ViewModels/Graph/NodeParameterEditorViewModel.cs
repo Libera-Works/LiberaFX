@@ -138,7 +138,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     }
 
     // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
-    private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSet" or "PointSetSample" or "EmitFromShape" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" or "PointSetCurveFollow" or ProceduralGeometryGraph.CopyKind or ProceduralGeometryGraph.SweepKind or ProceduralGeometryGraph.MeshKind or PictureLineSource.Kind && Id == "pointSet" ||
+    private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSet" or "PointSetSample" or "EmitFromShape" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" or "PointSetCurveFollow" or ProceduralGeometryGraph.CopyKind or ProceduralGeometryGraph.SweepKind or ProceduralGeometryGraph.MeshKind or PictureLineSource.Kind or "TopologySurfaceEdges" && Id == "pointSet" ||
         _exposed is null && _node.Definition.TypeName == "PointSetSample" && Id == "fitTo";
 
     // #225, #359: Render Particle Custom and the attribute cards of a CPU stage name one of their particle's attributes.

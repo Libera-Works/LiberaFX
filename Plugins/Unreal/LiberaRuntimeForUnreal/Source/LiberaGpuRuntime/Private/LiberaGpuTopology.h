@@ -233,6 +233,13 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyDrawPassParameters, )
     RDG_BUFFER_ACCESS(IndirectArgs, ERHIAccess::IndirectArgs)
 END_SHADER_PARAMETER_STRUCT()
 
+// #479: a surface whose edges join the particles, packed for the kernels (point_set::packSurface).
+struct FLiberaGpuTopologySurface
+{
+    uint32 Corners = 0;
+    TArray<float> Rows; // whole float4
+};
+
 // One Ribbon renderer of the program's particles and the buffers it keeps between steps.
 struct FLiberaGpuTopology
 {
@@ -244,6 +251,10 @@ struct FLiberaGpuTopology
     FMatrix44f PointsToEffect = FMatrix44f::Identity;
     // The Ribbon renderer's own Draw Matrix (effect space), set from the game thread.
     FMatrix44f OwnDraw = FMatrix44f::Identity;
+    // #479 Surface Edges: the surface, the one in the buffer, and how many particles were born up to this step.
+    TSharedPtr<const FLiberaGpuTopologySurface, ESPMode::ThreadSafe> Surface, UploadedSurface;
+    TRefCountPtr<FRDGPooledBuffer> SurfaceRows;
+    uint32 Born = 0;
     TRefCountPtr<FRDGPooledBuffer> History, Meta, Points, Segments, Counters, Args;
     // #409 Interpolate: what the build writes then, and where each of its strips starts in the drawn set above.
     TRefCountPtr<FRDGPooledBuffer> BuiltPoints, BuiltSegments, BuiltCounters, Starts;

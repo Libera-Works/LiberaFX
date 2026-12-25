@@ -81,7 +81,8 @@ enum { LIBERA_GPU_RENDERER_SPRITE = 0, LIBERA_GPU_RENDERER_MODEL = 1, LIBERA_GPU
     LIBERA_GPU_RENDERER_DECAL = 3 /* #175: Render Graph rows read back, one engine decal per live particle */ };
 enum { LIBERA_GPU_TOPOLOGY_CHAIN = 0, LIBERA_GPU_TOPOLOGY_TRAIL = 1, LIBERA_GPU_TOPOLOGY_RADIAL = 2,
     LIBERA_GPU_TOPOLOGY_SPATIAL = 3, LIBERA_GPU_TOPOLOGY_SHORTEST_PATH = 4, LIBERA_GPU_TOPOLOGY_PROPAGATION = 5,
-    LIBERA_GPU_TOPOLOGY_SEQUENTIAL = 6, LIBERA_GPU_TOPOLOGY_CUSTOM = 7 };
+    LIBERA_GPU_TOPOLOGY_SEQUENTIAL = 6, LIBERA_GPU_TOPOLOGY_CUSTOM = 7,
+    LIBERA_GPU_TOPOLOGY_SURFACE_EDGES = 9 };
 enum { LIBERA_GPU_PRODUCER_FLUID2D = 0, LIBERA_GPU_PRODUCER_FLUID3D = 1 };
 
 /* Optional parts (the flags of the info structs). */
@@ -308,6 +309,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
     uint32_t renderStride; /* floats of a point's Render Graph output row: 12, or 15 with a Width Direction (#494) */
     /* #469 a link topology: the Constraint it feeds, and how many Constraints run before it is built (0: before Update). */
     uint32_t constraint, group;
+    /* #479 Surface Edges: the Point Set (its index in the scope) whose edges join the particles; -1 for the other rules. */
+    int32_t surfaceSet;
+    uint32_t reserved;
 } LiberaGpuTopologyInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {

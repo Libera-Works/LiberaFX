@@ -139,6 +139,17 @@ A step without an input: it makes a mesh from a path and a section ([the design]
 - **`tile`**: V runs from 0 to 1 in the steps, and every vertex keeps the step of its Sweep. The last step multiplies V by the length
   that is drawn, divided by `tileLength`. So V follows a length that changes, and a group by UV sees 0 to 1.
 
+## Even shapes
+
+Even Sphere and Even Hemisphere (#479, `ProceduralModelEvenSphere.cpp`) are for points: the rings of Sphere crowd at the poles.
+
+- An icosahedron with a corner on top; every edge is cut into Segments U parts along the great circle. The longest edge is less than
+  1.24 times the shortest one, for every number of segments (`GeometryPlanEvenSphereTests.cpp`).
+- **One vertex for each place:** 10 n² + 2 for the sphere, 5 n² + 5 n / 2 + 1 for the half (n is even there, so that a ring lies on the
+  equator). A particle for each vertex is therefore a particle for each place. Only a cap has its own copies of the rim.
+- **UV** is the shape seen from above, the angle from the pole as the distance from (.5, .5). So there is no seam, which would need a second
+  vertex at one place. Sphere stays the choice for a texture that goes around.
+
 ## Point Set
 
 A step without an input (#192): it takes a whole Point Set with its triangles (`Points::mesh`, by `slot`), as an engine gives an

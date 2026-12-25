@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 namespace liberafx::gpu_payload::detail {
@@ -29,11 +30,11 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
     TopologyDraw& draw) -> bool
 {
     if (!entry.isObject() || !nodeId(entry["nodeId"], draw.nodeId)) return reader.fail(where + ".nodeId", "expected a node id");
-    static const char* const rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom"};
+    static const char* const rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom", nullptr, "surfaceEdges"};
     auto known = false;
-    for (auto rule = 0u; rule < 8u; ++rule)
+    for (auto rule = 0u; rule < std::size(rules); ++rule)
     {
-        if (entry["rule"].string() == rules[rule])
+        if (rules[rule] && entry["rule"].string() == rules[rule])
         {
             draw.rule = static_cast<TopologyRule>(rule);
             known = true;
@@ -95,6 +96,14 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
     if (entry.has("links") && !whole("links", 2, draw.links)) return reader.fail(where + ".links", "expected 0, 1 (Stretch) or 2 (Bend)");
     if ((entry.has("constraint") && !whole("constraint", 7, draw.constraint)) || (entry.has("group") && !whole("group", 7, draw.group)))
         return reader.fail(where + ".constraint", "expected the index of a Constraint and the number of Constraints that run before");
+
+    if ((draw.rule == TopologyRule::SurfaceEdges) != entry.has("surface"))
+        return reader.fail(where + ".surface", "Surface Edges (and only it) names a Point Set");
+    if (auto set = std::uint32_t{}; draw.rule == TopologyRule::SurfaceEdges)
+    {
+        if (!whole("surface", 255, set)) return reader.fail(where + ".surface", "expected the index of a Point Set");
+        draw.surfaceSet = static_cast<std::int32_t>(set);
+    }
 
     if (entry.has("texture")) return reader.fail(where + ".texture", "a ribbon takes its texture through its material");
     draw.material = std::string(entry["material"].string());

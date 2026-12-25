@@ -279,7 +279,7 @@ public static partial class CpuParticleCompilation
             if (route.System != system || route.Gpu)
                 throw new InvalidDataException($"Constraint Solver {role} links: ◆ {topology} joins other points. Pick a topology whose Source is this particle.");
             if (route.Rule is "trail" or "radial")
-                throw new InvalidDataException($"Constraint Solver {role} links: ◆ {topology} uses a {(route.Rule == "trail" ? "Trail" : "Radial")}, which joins no particle pairs. Use Chain, Point Order, Spatial, Shortest Path, Propagation, Sequential or Custom Topology.");
+                throw new InvalidDataException($"Constraint Solver {role} links: ◆ {topology} uses a {(route.Rule == "trail" ? "Trail" : "Radial")}, which joins no particle pairs. Use Chain, Point Order, Surface Edges, Spatial, Shortest Path, Propagation, Sequential or Custom Topology.");
             used.Add(set.Name);
             count++;
         }

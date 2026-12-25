@@ -641,7 +641,9 @@ namespace LiberaFx.Unity
                 simulate.SetInt(TracePassId, 0);
             }
             var constraints = traced ? null : constraintPasses;
-            var spawnTotal = constraints != null ? AdvanceConstraintSpawnTotal(spawnStart, spawnCount) : 0u;
+            var spawnTotal = traced ? 0u : AdvanceConstraintSpawnTotal(spawnStart, spawnCount);
+            if (!traced)
+                foreach (var topology in topologies) topology.Born = spawnTotal; // #479
             for (var stage = 0; stage < 2; ++stage)
             {
                 if (stage == 1 && constraints != null)

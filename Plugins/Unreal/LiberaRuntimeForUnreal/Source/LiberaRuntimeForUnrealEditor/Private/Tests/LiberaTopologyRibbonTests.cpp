@@ -68,7 +68,9 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
                             // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
                             TEXT("point-set-topology-plain"), TEXT("point-set-topology"),
                             // #183: a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
-                            TEXT("point-set-rings")};
+                            TEXT("point-set-rings"),
+                            // #479: a Point Set and particles joined along the edges of a ball.
+                            TEXT("surface")};
     constexpr auto count = static_cast<int32>(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};
     for (auto i = 0; i < count; ++i)
@@ -130,7 +132,7 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
         int32 logical = 0, primitives = 0, opaque = 0, batches = 0, live = 0, capacity = 0;
         effects[i]->GetNativeRenderSubmissionStats(logical, primitives, opaque, batches, live, capacity, bytes[i]);
         AddInfo(FString::Printf(TEXT("%s: primitives=%d live=%d bytes=%llu"), names[i], primitives, live, bytes[i]));
-        if (i != count - 1) TestTrue(FString::Printf(TEXT("%s has live particles"), names[i]), live > 2);
+        if (i != 11) TestTrue(FString::Printf(TEXT("%s has live particles"), names[i]), live > 2);
     }
     TestTrue(TEXT("The Trail ribbon submits geometry"), bytes[1] > bytes[0]);
     TestTrue(TEXT("The Chain ribbon submits geometry"), bytes[2] > bytes[0]);
@@ -138,6 +140,7 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
         TestTrue(FString::Printf(TEXT("The %s ribbon submits geometry"), names[i]), bytes[i] > bytes[0]);
     TestTrue(TEXT("The Point Set topology submits geometry"), bytes[10] > bytes[9]);
     TestTrue(TEXT("The Point Set rings submit geometry without a particle system"), bytes[11] > 0);
+    TestTrue(TEXT("Surface Edges submit the lines of a ball"), bytes[12] > 0);
     // #194: Direct Draws only at the root, End automatically when idle on: the effect has no end of its own.
     TestFalse(TEXT("The Point Set rings are still playing (a Direct Draw-only effect stays until stopped)"), effects[11]->bRootFinished);
     // The Merge draws a Spatial and a Chain: more than the Chain alone.

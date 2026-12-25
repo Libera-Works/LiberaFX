@@ -96,6 +96,8 @@ struct GpuTopologyDraw {
     render_targets::Target target; // Under a Render Texture target it draws through the slot's layer (#132).
     bounds::Box bounds; // Its package box (bounds.md): Fixed for GPU particles.
 
+    std::int32_t surfaceSet = -1; // #479 Surface Edges: the Point Set of the scope whose edges join the particles
+
     auto custom() const -> bool { return rule == 7; }
     // #285: its Render Graph reads the camera (view rows or projection), so each camera that draws it gets its own copy.
     auto perCamera() const -> bool
@@ -117,7 +119,7 @@ struct GpuTopologyDraw {
     auto builtCapacity(std::uint32_t capacity) const -> std::uint32_t
     {
         auto points = capacity * (rule == 1 ? trailPoints + 1u : rule == 2 || rule == 4 || rule == 7 ? 2u :
-            rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
+            rule == 3 || rule == 5 ? 2u * maxNeighbors : rule == 9 ? 6u : 1u);
         if (loop) points += points / 3u + 1u; // #186: a seam point per ring (liberafx::gpu::TopologyDraw::builtCapacity)
         return points < 2u ? 2u : points;
     }
@@ -179,6 +181,13 @@ struct GpuTopologyResources {
     // #92: rows 0..2 of simulation space -> effect world (the Ribbon renderer's Draw Matrix x the system's),
     // uploaded to the PointRows buffer (binding 6) before each build; topologies live in effect world.
     godot::RID pointRows;
+    // #479 Surface Edges: behind the rows, the corners' count with `born`, the particles born up to this step, and the surface
+    // (point_set::packSurface), uploaded when it changes. sources: the particles the kernels read and show.
+    std::shared_ptr<const point_set::SurfaceEdges> surfaceEdges;
+    std::uint32_t born = 0;
+    godot::PackedByteArray cornerRows;
+    bool surfaceStale = false;
+    std::array<godot::RID, 2> sources{};
     std::array<float, 12> pointsToEffect{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     // #181: a surface draw's triangles (GpuTopologySurface Expand) and the image its material reads, as a metaball's.
     GpuMetaballResources surface;

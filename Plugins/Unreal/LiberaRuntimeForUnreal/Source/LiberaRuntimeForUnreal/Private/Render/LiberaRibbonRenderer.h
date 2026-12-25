@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include "CoreMinimal.h"
 #include "DynamicMeshBuilder.h"
 #include "RenderCommandFence.h"
@@ -46,7 +47,10 @@ using FLiberaRibbonParticleRead = TFunction<LiberaResult(uint32 first, LiberaCpu
 using FLiberaRibbonValueRead = TFunction<LiberaResult(uint32 first, float* output, uint32 capacity, uint32& written)>;
 
 // #193: the links a Constraint broke in the draw's particles or Point Set, two point ids a link; the ribbon tears there.
+namespace liberafx::point_set { struct SurfaceEdges; }
 using FLiberaRibbonBrokenRead = TFunction<LiberaResult(std::vector<uint64_t>& pairs)>;
+/** #479: the edges of the surface that the rule Surface Edges draws; null while the surface is not there. */
+using FLiberaRibbonSurfaceRead = TFunction<LiberaResult(std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges)>;
 
 struct FLiberaRibbonMaterialInput
 {
@@ -90,7 +94,8 @@ public:
         FLiberaRibbonHistoryScope& history, FString& error,
         const FLiberaRibbonParticleRead& readParticles = FLiberaRibbonParticleRead(),
         const FLiberaRibbonValueRead& readValues = FLiberaRibbonValueRead(),
-        const FLiberaRibbonBrokenRead& readBrokenLinks = FLiberaRibbonBrokenRead());
+        const FLiberaRibbonBrokenRead& readBrokenLinks = FLiberaRibbonBrokenRead(),
+        const FLiberaRibbonSurfaceRead& readSurface = FLiberaRibbonSurfaceRead());
     // Its own material instance; a Procedural Material's program is bound to it every update (FLiberaProceduralScope).
     UMaterialInstanceDynamic* Material() const { return materialInstance_.Get(); }
     bool UsesParticles() const { return definition_.native.particles; }

@@ -707,7 +707,7 @@ auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM)
         return desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 && desc.maxSegment == 0;
     if (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.rule == LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL ||
-        desc.rule == LIBERA_RIBBON_TOPOLOGY_POINT_ORDER)
+        desc.rule == LIBERA_RIBBON_TOPOLOGY_POINT_ORDER || desc.rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES)
         return (desc.rule == LIBERA_RIBBON_TOPOLOGY_CHAIN || desc.maxSegment == 0) && desc.trailPoints == 0 && desc.maxAge == 0 && desc.minDistance == 0 &&
             std::isfinite(desc.maxSegment) && desc.maxSegment >= 0;
     return desc.rule == LIBERA_RIBBON_TOPOLOGY_TRAIL && desc.trailPoints >= 2 &&
@@ -850,6 +850,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
             rebuildChain(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_POINT_ORDER)
             rebuildPointOrder(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
+        else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES)
+            liberafx::ribbon_topology::rebuildSurface(*topology, particles, count);
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_RADIAL)
             rebuildRadial(*topology, std::vector<LiberaCpuParticleSnapshot>(particles, particles + count));
         else if (topology->desc.rule == LIBERA_RIBBON_TOPOLOGY_SPATIAL)

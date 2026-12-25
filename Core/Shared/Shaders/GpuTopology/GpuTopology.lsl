@@ -18,7 +18,7 @@
 //   draw skips.
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
-// 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
+// 4 shortest path, 5 propagation, 6 sequential, 9 surface edges), 8-9 metric, 10-11 falloff,
 // 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
 // Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
 // source slot goes into lane y of its third vector (otherwise the spare side direction, #301) for the readback, as a float
@@ -29,6 +29,8 @@
 // its length and alive; Counters 2 the oldest age bits, 3 the seed (~slot),
 // 8 the farthest reached distance bits and 16 + slot the reached distance
 // (~bits, 0 unreached).
+// Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
+// n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
 LIBERA_DECLARATIONS
 
 // #277: which points a strip joins, and in which order, always comes from Particles (the last step), Meta, History and
@@ -436,6 +438,37 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
     }
 }
 
+// #479: number `index` of the surface behind PointRows.
+uint LiberaTopologySurface(uint index)
+{
+    float4 packed = LIBERA_LOAD(PointRows, 4u + index / 4u);
+    uint lane = index % 4u;
+    return uint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
+}
+
+// #479 Surface Edges: the particle number k (ParticleId counts from 0) is the corner k mod n of the surface, and every n are a round.
+// A slot holds the newest particle whose number is the slot modulo the capacity (as GpuConstraint takes it).
+void LiberaTopologyBuildSurface(uint slot)
+{
+    if (!LiberaTopologyAlive(slot)) return;
+    float4 head = LIBERA_LOAD(PointRows, 3u);
+    uint corners = uint(head.x);
+    uint born = uint(head.y) * 65536u + uint(head.z);
+    uint capacity = LIBERA_CONST(Capacity);
+    if (corners == 0u || slot >= born) return;
+    uint number = born - 1u - (born - 1u - slot) % capacity;
+    uint corner = number % corners;
+    uint end = LiberaTopologySurface(corner + 1u);
+    LIBERA_LOOP for (uint row = LiberaTopologySurface(corner); row < end; ++row)
+    {
+        uint other = number - corner + LiberaTopologySurface(corners + 1u + row);
+        if (other >= born || born - 1u - other >= capacity) continue; // not born yet, or its slot has a newer one
+        uint otherSlot = other % capacity;
+        if (LiberaTopologyAlive(otherSlot))
+            LiberaTopologyEmitPair(LiberaTopologyParticlePoint(slot), LiberaTopologyParticlePoint(otherSlot));
+    }
+}
+
 LIBERA_KERNELS
 
 void TrailMain(uint3 id)
@@ -522,6 +555,11 @@ void BuildMain(uint3 id)
     if (LiberaTopologyNeighbourRule(rule))
     {
         LiberaTopologyBuildPairs(slot, rule);
+        return;
+    }
+    if (rule == 9u)
+    {
+        LiberaTopologyBuildSurface(slot);
         return;
     }
     uint4 meta = uint4(0u, 0u, 0u, 0u);

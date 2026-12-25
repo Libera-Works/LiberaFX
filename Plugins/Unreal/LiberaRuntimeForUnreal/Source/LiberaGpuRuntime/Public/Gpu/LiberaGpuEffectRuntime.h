@@ -51,6 +51,8 @@ class FSceneInterface;
 struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
 struct FLiberaGpuDecalReadback;
+struct FLiberaGpuTopologySurface;
+namespace liberafx::point_set { struct SurfaceEdges; }
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; struct Fluid3DSceneLight; }
 
 /// #128: the GPU Particle's Owner Discontinuity rows (render_config gpuDiscontinuity): row 0 =
@@ -196,6 +198,8 @@ public:
     // #92: each topology draw's own Draw Matrix (effect space, column vectors; one per GetTopologyDraws()
     // entry). Topologies are built in effect world: this times the system's Draw Matrix.
     bool SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms);
+    // #479: the edges that join the particles of topology draw `index` (its SurfaceSet), as of this frame.
+    bool SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges);
     // #413: where each topology draw's strips are seen from their Bounds (one per GetTopologyDraws() entry; unset: not
     // measured). Only an effect in an editor's preview calls this.
     void SetTopologyDrawBoxes(const TArray<TOptional<FLiberaGpuDrawBoxPlace>>& places);
@@ -440,6 +444,9 @@ private:
     bool bHasPreviousEmitterTransform = false;
     FLiberaGpuEffectValues EffectValues;
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFieldData;
+    // #479: by topology draw, the last edges and the same as the kernels read them.
+    TMap<int32, std::shared_ptr<const liberafx::point_set::SurfaceEdges>> TopologyEdges;
+    TMap<int32, TSharedPtr<const FLiberaGpuTopologySurface, ESPMode::ThreadSafe>> TopologySurfaces;
     // #140: the GPU Point Set sources of this runtime's scope (SetPointSetScope), passed to each step.
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetInstalls;
     // #175: each decal step's readback ring (LiberaGpuDecalRows.cpp), made by its first RequestDecalRows.

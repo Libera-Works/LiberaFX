@@ -883,6 +883,24 @@ namespace LiberaFx.Unity
                         return NativeResult.Ok;
                     }
                 }
+                // #479: the edges of this scope's Point Set for a GPU ribbon; rows is null while they are the ones of `revision`.
+                internal NativeResult SurfaceRows(byte[] containerId, ulong instance, uint set, ref ulong revision, out uint points, out float[] rows)
+                {
+                    points = 0;
+                    rows = null;
+                    var containerBytes = containerId ?? CpuRootScopeContainer;
+                    if (containerBytes.Length != 16) return NativeResult.InvalidArgument;
+                    fixed (byte* container = containerBytes)
+                    {
+                        var result = Native.libera_spawnable_host_surface_rows(Alive, container, instance, set, revision, null, 0, out var now, out points, out var count);
+                        if (result != NativeResult.Ok || now == revision || now == 0) return result;
+                        rows = new float[count];
+                        fixed (float* output = rows)
+                            result = Native.libera_spawnable_host_surface_rows(Alive, container, instance, set, revision, output, count, out now, out points, out _);
+                        revision = now;
+                        return result;
+                    }
+                }
                 internal NativeResult CpuParticleTiming(byte[] containerId, ulong instance, byte[] systemId,
                     uint index, out double age, out double life)
                 {

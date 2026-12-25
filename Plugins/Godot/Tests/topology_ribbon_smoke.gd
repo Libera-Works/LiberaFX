@@ -5,8 +5,9 @@ extends SceneTree
 # the CPU fountain alone draws no ribbon; its Trail and Chain do; the FieldTethers tethers draw
 # what the core swallowed. Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>;
 # copy plain/trail/chain/field-tethers/field-tethers-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed/
-# point-set-topology/point-set-topology-plain/point-set-rings .lfxp next to this script.
+# point-set-topology/point-set-topology-plain/point-set-rings/surface .lfxp next to this script.
 # point-set-rings (#183): a Point Set joined by Point Order (closed) and drawn by four Direct Ribbons, no particles.
+# surface (#479): a Point Set and particles joined along the 480 edges of a ball, and those lines once more by a Chain.
 # chain-placed (#92): the Chain of a fountain drawn by a Direct Draw at its own Draw Matrix (#286: one per point).
 
 
@@ -30,7 +31,7 @@ func run() -> void:
 	# 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
 	# 11, 12 (#103): a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
 	var names := ["plain", "trail", "chain", "field-tethers-plain", "field-tethers", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed",
-			"point-set-topology-plain", "point-set-topology", "point-set-rings"]
+			"point-set-topology-plain", "point-set-topology", "point-set-rings", "surface"]
 	var players: Array = []
 	for name: String in names:
 		var bytes := FileAccess.get_file_as_bytes("res://" + name + ".lfxp")
@@ -74,6 +75,8 @@ func run() -> void:
 	if not check(vertices[11] == 0 and vertices[12] > 0, "The Point Set topology draws geometry"):
 		return
 	if not check(vertices[13] > 0, "The Point Set rings draw without a particle system"):
+		return
+	if not check(vertices[14] == 480 * 4 * 3, "Every edge of the ball is drawn once in each of the three ribbons"):
 		return
 	# #194: Direct Draws only at the root, End automatically when idle on: the effect has no end of its own.
 	if not check(players[13].is_playing(), "The Point Set rings are still playing after 2 s (a Direct Draw-only effect stays until stopped)"):

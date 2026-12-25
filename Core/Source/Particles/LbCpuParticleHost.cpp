@@ -179,6 +179,20 @@ auto SpawnableHost::cpuBrokenLinks(const SpawnableScope& scope, const std::uint8
     return instance && instance->cpuParticles ? instance->cpuParticles->readBrokenLinks(system, field, constraints, pairs) : Result::InvalidHandle;
 }
 
+auto SpawnableHost::cpuSurfaceEdges(const SpawnableScope& scope, std::size_t set,
+    std::shared_ptr<const point_set::SurfaceEdges>& edges) const noexcept -> Result
+{
+    edges.reset();
+    if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    if (scope.kind == SpawnableScopeKind::Effect)
+        return impl_->cpuParticles ? impl_->cpuParticles->surfaceEdges(set, edges) : Result::InvalidHandle;
+    const auto state = impl_->findTemplate(scope.containerId);
+    const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
+    return instance && instance->cpuParticles ? instance->cpuParticles->surfaceEdges(set, edges) : Result::InvalidHandle;
+}
+
 auto SpawnableHost::worldFieldGpuData(const SpawnableScope& scope, const std::uint32_t*& data, std::size_t& words) const noexcept -> Result
 {
     data=nullptr; words=0;

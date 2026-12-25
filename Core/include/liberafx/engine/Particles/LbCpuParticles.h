@@ -34,7 +34,7 @@ static_assert(sizeof(CpuParticleSnapshot) == 48);
 struct CpuParticleTiming final { double age = 0, life = 0; };
 // Ribbon topology sources at or above this read a Point Set (render config sourceKind "pointSet").
 inline constexpr std::size_t kLbPointSetTopologySource = 0x10000;
-namespace point_set { class PointSet; struct Texture; }
+namespace point_set { class PointSet; struct SurfaceEdges; struct Texture; }
 // #103 Engine Mesh Point Sets: what the host was given, by asset identity. Immutable once
 // published; the host replaces the whole snapshot (and its revision) between steps.
 // #105 Engine Splines and External Points travel in the same snapshot under these keys.
@@ -155,6 +155,8 @@ public:
     // Empty without a Constraint. A torn ribbon ends its strips there (libera_ribbon_topology_set_broken_links).
     Result readBrokenLinks(const std::uint8_t system[16], std::int64_t field, std::uint32_t constraints,
         std::vector<std::uint64_t>& pairs) const noexcept;
+    // #479 Surface Edges: the edges of Point Set `set`, the same object until its surface changes (a pose does not change it).
+    Result surfaceEdges(std::size_t set, std::shared_ptr<const point_set::SurfaceEdges>& edges) const noexcept;
     // #110 Bake: the velocity grid Simulation Field `field` holds now (xyz per cell, x fastest; cubic cells of
     // `cell` metres, box centred on the field's offset). InvalidArgument for another kind, NotReady before a step.
     Result fieldGrid(std::size_t field, std::uint32_t dims[3], double& cell, std::vector<float>& xyz) const;

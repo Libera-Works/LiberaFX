@@ -134,6 +134,7 @@ public static class GpuConstraintLinks
             route.MinDistance, 1, [route.CenterX, route.CenterY, route.CenterZ],
             1, [1, 1, 1, 1], true, false, [0, 1, 0], 0, [1, 0, 0, 0], 1)
         {
+            Surface = route.Surface,
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,

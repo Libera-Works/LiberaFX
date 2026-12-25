@@ -306,7 +306,7 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     const FLiberaRibbonCamera& view, const FLiberaRibbonRead& read,
     FLiberaRibbonHistoryScope& history, FString& error, const FLiberaRibbonParticleRead& readParticles,
     const FLiberaRibbonValueRead& readValues,
-    const FLiberaRibbonBrokenRead& readBrokenLinks)
+    const FLiberaRibbonBrokenRead& readBrokenLinks, const FLiberaRibbonSurfaceRead& readSurface)
 {
     check(IsInGameThread());
     if (!primitive_.IsValid() || !materialInstance_.IsValid() || !read || view.Location.ContainsNaN() || view.Forward.ContainsNaN())
@@ -329,12 +329,16 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     const auto brokenReader = readBrokenLinks
         ? liberafx::ribbon_adapter::ReadBrokenLinks([&readBrokenLinks](std::vector<std::uint64_t>& pairs) -> LiberaResult { return readBrokenLinks(pairs); })
         : liberafx::ribbon_adapter::ReadBrokenLinks{};
+    const auto surfaceReader = readSurface
+        ? liberafx::ribbon_adapter::ReadSurface([&readSurface](std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges) -> LiberaResult { return readSurface(edges); })
+        : liberafx::ribbon_adapter::ReadSurface{};
     // #109: Scalability in the ribbon's Render Graph follows the live tier (High when it is not Known).
     auto quality = liberafx::HostQualitySnapshot{};
     ReadLiberaQualitySnapshot(GFrameCounter, quality);
     quality.finish = Finish; // #290
     geometry_.setQuality(quality);
-    const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader, valueReader, brokenReader);
+    const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader, valueReader, brokenReader,
+        surfaceReader);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.
     if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
     {

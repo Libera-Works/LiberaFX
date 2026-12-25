@@ -77,6 +77,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_fi
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_gpu_data(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     uint32_t* out, uint32_t capacity, uint32_t* words);
+/* #479: the edges of the scope's Point Set `set` as the gpu-topology kernels read them (point_set::packSurface), for a GPU ribbon
+   whose rule is Surface Edges: *points corners and *count floats, of which min(capacity, *count) go to out. While *revision is
+   still `known` (0: none yet), nothing is copied and *points and *count are 0. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_surface_rows(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, uint32_t set, uint64_t known,
+    float* out, uint32_t capacity, uint64_t* revision, uint32_t* points, uint32_t* count);
 /* W6-3 / W8-5: GPU particle system `source` (engine-chosen id) as a World Field source with
    tagCount UTF-8 tags; points are count xyz triples in effect space (one per occupied cell of the
    engine's GPU reduction) and ids one stable cell key per point. tagCount 0 removes the source.

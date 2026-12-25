@@ -483,6 +483,10 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     const auto readBrokenLinks = [this, &host, &readScope](std::vector<std::uint64_t>& pairs) -> LiberaResult {
         return static_cast<LiberaResult>(host.cpuBrokenLinks(readScope, definition_.source.data(), definition_.field, definition_.tear, pairs));
     };
+    // #479 Surface Edges: the edges of the Point Set that the topology's lines follow.
+    const auto readSurface = [this, &host, &readScope](std::shared_ptr<const point_set::SurfaceEdges>& edges) -> LiberaResult {
+        return static_cast<LiberaResult>(host.cpuSurfaceEdges(readScope, static_cast<std::size_t>(definition_.surface), edges));
+    };
     const auto readValues = definition_.valueFloats() != 0 // the material's (#341) and the Render Graph's (#494)
         ? ribbon_adapter::ReadParticleValues([this, &host, &readScope](std::uint32_t first, float* output, std::uint32_t capacity,
               std::uint32_t& written) -> LiberaResult {
@@ -492,7 +496,8 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier_override (High when not set).
     geometry_.setQuality(host.hostQuality());
     if (!topologyConfigured_) configureTopology(host);
-    const auto result = geometry_.update(definition_, history, read, time, ribbonView, readParticles, readValues, readBrokenLinks);
+    const auto result = geometry_.update(definition_, history, read, time, ribbonView, readParticles, readValues, readBrokenLinks,
+        readSurface);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.
     if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
     {

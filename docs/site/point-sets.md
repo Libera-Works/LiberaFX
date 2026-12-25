@@ -66,7 +66,7 @@ Right-click in the Attribute Graph and choose **Add Node ▸ Shape**: Sphere, Bo
 [![Four shape cards: a sphere, a circle, a moving horn with two modifiers and a leaf](images/editor/point-set-shape-cards-en.png)](images/editor/point-set-shape-cards-en.png)
 
 * **Name:** what particles, fields and topologies read. Two Point Sets cannot have the same name. Clear the name when the shape is only a source for the cards wired to it.
-* **Shape, segments and size:** a sphere and a circle have a **Radius**; other shapes have a size on each axis. A sphere starts with 32 × 16 segments. A circle also has a **facing**: **Up** lies on the ground, **Forward** stands upright (X and Y).
+* **Shape, segments and size:** a sphere and a circle have a **Radius**; other shapes have a size on each axis. A sphere starts with 32 × 16 segments. The points of a sphere crowd at its poles; **Even Sphere** and **Even Hemisphere** (under **More**) spread them evenly and use only the U segments: 10 × U² + 2 points for the ball. No two points are at the same place, and a texture lies on them as seen from above. A circle also has a **facing**: **Up** lies on the ground, **Forward** stands upright (X and Y).
 * **+ Modifier:** adds a modifier such as Twist or Bend. Press a modifier to turn it off, delete it or change its values.
 * **Open as graph:** all settings of the shape. It is the same Procedural Model graph as before.
 * **The mark** says what the shape can do: **Solid** (closed, it has an inside), **Surface** (faces only), **Lines** or **Points**. The wires say the same: thick, thin, dashed or dotted.

@@ -539,6 +539,9 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             if ((programLength != 0) != (desc.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM)) return Result::InvalidBinary;
             at += programLength;
             rest -= programLength;
+            // #479 Surface Edges: u32 the set whose edges join the points.
+            if (desc.rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES && (!readU32(at, rest, source->surface) || source->surface >= count))
+                return Result::InvalidBinary;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, true); status != Result::Ok) return status;
             source->set = std::move(empty);
@@ -1000,6 +1003,7 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
             if (libera_ribbon_topology_set_broken_links(source->topology, source->tornPairs.data(),
                     static_cast<std::uint32_t>(source->tornPairs.size() / 2)) != LIBERA_OK) return Result::InsufficientWork;
         }
+        if (const auto joined = pointSets->updateSurface(*source); joined != Result::Ok) return joined;
         if (source->lineVelocity)
             if (const auto measured = measureLineVelocities(*source, time); measured != Result::Ok) return measured;
         const auto status = libera_ribbon_topology_update(source->topology, time,

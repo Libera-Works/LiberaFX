@@ -3399,6 +3399,10 @@
         {
           "from": "topo/gpu-interpolated.lfxp",
           "to": "gpu-interpolated.lfxp"
+        },
+        {
+          "from": "topo/gpu-surface.lfxp",
+          "to": "gpu-surface.lfxp"
         }
       ],
       "repoFiles": [],
@@ -5452,6 +5456,10 @@
         {
           "from": "topo/point-set-rings.lfxp",
           "to": "point-set-rings.lfxp"
+        },
+        {
+          "from": "topo/surface.lfxp",
+          "to": "surface.lfxp"
         }
       ],
       "repoFiles": [],

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 489 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 490 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -70,7 +70,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - [Preview (1)](#family-group-preview)
   - [Procedural (92)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
-  - [Topology (14)](#family-group-topology)
+  - [Topology (15)](#family-group-topology)
 - [Standard Group Modules (46)](#standard-modules)
 
 <span id="category-control"></span>
@@ -4862,7 +4862,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-geometryshape"></span>
 #### Shape
 
-`GeometryShape` — Configure base mesh shape, segments, size, and pivot. A Plane stands upright (X and Y); for a floor, turn it 90 degrees about X.
+`GeometryShape` — Configure base mesh shape, segments, size, and pivot. A Plane stands upright (X and Y); for a floor, turn it 90 degrees about X. Even Sphere and Even Hemisphere spread their points evenly, each place once: only the U segments count. Their texture lies on them as seen from above.
 
 - **Inputs:** None
 - **Outputs:** Geometry `value`: `Geometry`
@@ -6190,6 +6190,19 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Neighbour radius `radius` (`float`): `100`
   - Neighbours per particle (1-64) `maxNeighbors` (`int`): `4`
+  - Width at the tail `tailWidth` (`float`): `1`
+  - Opacity at the tail `tailAlpha` (`float`): `1`
+
+<span id="node-topologysurfaceedges"></span>
+#### Surface Edges
+
+`TopologySurfaceEdges` — Joins points where a surface has an edge: a wire frame. Each edge is one line, and points at the same place (the seam of a sphere, the edges of a box) count as one. The lines stay the same however the points move, and no distance is searched, so it costs less than Spatial. With a Point Set as the Source it joins the points of that set. With particles, spawn as many as the Surface has points (Point Set Count) and place each with Particle ID into the Index of Point Set Sample: these are the points the rule joins. The squares of a shape are made of two triangles, so their diagonal is a line too. Even Sphere and Even Hemisphere (Shape) give an even net.
+
+- **Inputs:** Points `points`: `Topology`
+- **Outputs:** Implicit definition port: `Topology`
+- **Usable in:** Topology
+- **Settings and defaults:**
+  - Surface `pointSet` (`string`): `""`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
 

@@ -448,6 +448,7 @@ namespace LiberaFx.Unity
                         }
                         gpu.SetWorldFieldData(consumerFieldWords, fieldWords);
                     }
+                    ReadTopologySurfaces(host);
                     // #140: GPU Point Set sources: snapshot, install into every reader, read back for CPU readers.
                     PublishGpuPointSets(host);
                 }

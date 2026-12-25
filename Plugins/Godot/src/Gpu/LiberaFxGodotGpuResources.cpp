@@ -821,6 +821,31 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
                 own[row * 4 + column] = values[column];
             }
         }
+        if (draw.surfaceSet >= 0) // #479
+        {
+            auto& topology = resourceOwner.topologies[index];
+            auto scope = SpawnableScope{};
+            if (emitter.instanceId != 0)
+            {
+                scope.kind = SpawnableScopeKind::Instance;
+                std::memcpy(scope.containerId, emitter.containerId.data(), 16);
+                scope.instanceId = emitter.instanceId;
+            }
+            auto edges = std::shared_ptr<const point_set::SurfaceEdges>{};
+            const auto read = host.cpuSurfaceEdges(scope, static_cast<std::size_t>(draw.surfaceSet), edges);
+            if (read != Result::Ok || !edges) return fail(error, "Could not read the surface of a GPU ribbon", read != Result::Ok ? read : Result::NotReady);
+            if (edges != topology.surfaceEdges)
+            {
+                auto packed = std::vector<float>{};
+                if (const auto result = point_set::packSurface(*edges, packed); result != Result::Ok)
+                    return fail(error, "The surface of a GPU ribbon has too many points", result);
+                if (topology.cornerRows.resize(static_cast<std::int64_t>(packed.size() * sizeof(float))) != OK)
+                    return fail(error, "Could not stage the surface of a GPU ribbon", Result::InsufficientWork);
+                std::memcpy(topology.cornerRows.ptrw(), packed.data(), packed.size() * sizeof(float));
+                topology.surfaceEdges = std::move(edges);
+                topology.surfaceStale = true;
+            }
+        }
         auto& rows = resourceOwner.topologies[index].pointsToEffect;
         for (auto row = 0u; row < 3; ++row)
             for (auto column = 0u; column < 4; ++column)
@@ -869,10 +894,8 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
     ++emitter.frame;
     emitter.spawnTotal += count;
     emitter.cursor = (emitter.cursor + count) % emitter.capacity;
-    if (!emitter.constraints.empty())
-    {
-        emitter.constraintSpawnTotal = gpuConstraintSpawnTotal(emitter.constraintSpawnTotal, out.spawnStart, count, emitter.capacity);
-    }
+    emitter.constraintSpawnTotal = gpuConstraintSpawnTotal(emitter.constraintSpawnTotal, out.spawnStart, count, emitter.capacity);
+    for (auto& topology : emitter.particleResources().topologies) topology.born = emitter.constraintSpawnTotal; // #479
     return true;
 }
 

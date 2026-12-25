@@ -27,7 +27,8 @@ auto topology(Reader& reader, const json::Value& plane, const std::string& path,
         : rule == "propagation" ? LIBERA_RIBBON_TOPOLOGY_PROPAGATION
         : rule == "sequential" ? LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL
         : rule == "custom" ? LIBERA_RIBBON_TOPOLOGY_CUSTOM
-        : rule == "pointOrder" ? LIBERA_RIBBON_TOPOLOGY_POINT_ORDER : -1;
+        : rule == "pointOrder" ? LIBERA_RIBBON_TOPOLOGY_POINT_ORDER
+        : rule == "surfaceEdges" ? LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES : -1;
     if (ruleId < 0) return reader.fail(where, "unknown rule");
     auto& desc = out.topology;
     desc = {};
@@ -80,6 +81,13 @@ auto topology(Reader& reader, const json::Value& plane, const std::string& path,
     real("maxLength", desc.maxLength, false); // #149 Trail
     count("closed", desc.closed, false);      // #183 Point Order
     count("tear", out.tear, false); // #193: the strips end at the links these Constraints of the source broke
+    out.surface = -1;
+    if (desc.rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES) // #479: the Point Set whose edges join the points
+    {
+        auto index = std::int64_t{};
+        if (!reader.whole(value["surface"], 0, 255, index)) return reader.fail(where, "Surface Edges needs its Point Set");
+        out.surface = static_cast<std::int32_t>(index);
+    }
     if (!ok) return reader.fail(where, "bad topology settings");
     out.program.clear();
     const auto program = value["program"].string();

@@ -3,6 +3,7 @@
 // The ribbon adapter's definition (what a Ribbon draw reads from the payload), its inputs and Trail history.
 // The Geometry that builds strips from it is in LbRibbonAdapter.h.
 
+#include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbRibbonUv.h"
@@ -80,6 +81,8 @@ struct Definition {
     // ones: CpuParticleWorld::readBrokenLinks; 0 none.
     std::uint32_t tear = 0;
     LiberaRibbonTopologyDesc topology{};
+    // #479 Surface Edges: the Point Set (its index in the scope) whose edges join the points (ReadSurface); -1 for other rules.
+    std::int32_t surface = -1;
     // What libera_ribbon_topology_create takes: the rule, told of this ribbon's Loop (#409: added points round the join).
     auto topologyDesc() const noexcept -> LiberaRibbonTopologyDesc
     {
@@ -168,6 +171,8 @@ using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuP
     std::uint32_t capacity, std::uint32_t& written)>;
 // #193: fills the ids of the source's broken links, two a link (SpawnableHost::cpuBrokenLinks). Asked when `tear` is not 0.
 using ReadBrokenLinks = std::function<LiberaResult(std::vector<std::uint64_t>& pairs)>;
+// #479: the edges of Definition::surface (SpawnableHost::cpuSurfaceEdges); the same object while they have not changed.
+using ReadSurface = std::function<LiberaResult(std::shared_ptr<const point_set::SurfaceEdges>& edges)>;
 
 // #341, #494: those particles' rows of Definition::valueFloats() floats, for the same first and capacity (then
 // written is equal). A ribbon whose Render Graph has graphSlots needs it. Core's is readRibbonParticleValues (liberafx/engine/Renderer/LbRibbonParticleValues.h).
@@ -271,7 +276,8 @@ inline auto validate(const Definition& definition) -> bool
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
             definition.maxAge == 0 && definition.maxLength == 0 && definition.minDistance == 0 &&
-            definition.options.uvOrigin == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_POINT_ORDER &&
+            definition.options.uvOrigin == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES &&
+            (topology.rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES) == (definition.surface >= 0) &&
             (topology.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM) == !definition.program.empty() &&
             topology.maxParticles >= 1 && topology.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
             input(definition, "width")->defaults[0] >= 0;

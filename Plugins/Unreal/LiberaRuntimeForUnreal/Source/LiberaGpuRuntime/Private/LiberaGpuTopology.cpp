@@ -153,11 +153,30 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         AddCopyBufferPass(graph, counters, 0, CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyNoPoints"), 4, 2, none, sizeof(none)), 0, sizeof(none));
     }
     // #92: rows 0..2 of simulation space -> effect world.
-    FVector4f rows[3];
+    // #479: then the corners of its surface (none: no lines) and how many particles were born.
+    FVector4f rows[4];
+    rows[3] = FVector4f(topology.Surface.IsValid() ? float(topology.Surface->Corners) : 0.0f, float(topology.Born >> 16), float(topology.Born & 0xffffu), 0);
     for (auto row = 0; row < 3; ++row)
         rows[row] = FVector4f(topology.PointsToEffect.M[row][0], topology.PointsToEffect.M[row][1],
             topology.PointsToEffect.M[row][2], topology.PointsToEffect.M[row][3]);
-    auto pointRows = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyPointRows"), sizeof(FVector4f), 3, rows, sizeof(rows));
+    auto pointRows = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyPointRows"), sizeof(FVector4f), UE_ARRAY_COUNT(rows), rows, sizeof(rows));
+    if (draw.SurfaceSet >= 0 && topology.Surface.IsValid() && !topology.Surface->Rows.IsEmpty())
+    {
+        // #479: the surface behind the rows. It goes up when it changes; the rows are new in every build.
+        const auto& packed = topology.Surface->Rows;
+        const auto vectors = uint32(packed.Num()) / 4;
+        if (topology.UploadedSurface != topology.Surface)
+        {
+            topology.SurfaceRows = graph.ConvertToExternalBuffer(CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologySurface"),
+                sizeof(FVector4f), vectors, packed.GetData(), packed.Num() * sizeof(float)));
+            topology.UploadedSurface = topology.Surface;
+        }
+        auto joined = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), UE_ARRAY_COUNT(rows) + vectors),
+            TEXT("LiberaGpu.TopologySurfaceRows"));
+        AddCopyBufferPass(graph, joined, 0, pointRows, 0, sizeof(rows));
+        AddCopyBufferPass(graph, joined, sizeof(rows), graph.RegisterExternalBuffer(topology.SurfaceRows), 0, uint64(vectors) * sizeof(FVector4f));
+        pointRows = joined;
+    }
     const auto fill = [&](FLiberaGpuTopologyBuildParameters* parameters, uint32 pass)
     {
         parameters->LiberaGpuTopologyParticles = graph.CreateSRV(particles);

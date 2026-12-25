@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -127,5 +128,13 @@ auto solidifiedTopology(const Topology& source, Stage& stage) -> std::shared_ptr
 auto resolvePivot(const LiberaProceduralModelDescriptor& descriptor, const Vec3* chosen,
     const Bounds& bounds, Vec3& pivot) -> LiberaResult;
 auto baseUv(const SourceSample& sample) -> std::array<float, 2>;
+
+// #479 the shapes of ProceduralModelEvenSphere.cpp. A sample's patch says which point of the ball it is.
+using AddVertex = std::function<std::uint32_t(SourceSample sample, std::uint64_t weld, std::uint32_t smoothing)>;
+using AddTriangle = std::function<void(std::uint32_t a, std::uint32_t b, std::uint32_t c)>;
+auto evenSphere(std::uint32_t shape) -> bool;
+auto evenSphereCounts(const LiberaProceduralModelDescriptor& descriptor) -> MeshCounts;
+auto evenSpherePosition(const LiberaProceduralModelDescriptor& descriptor, std::uint32_t code) -> Vec3;
+void buildEvenSphere(const LiberaProceduralModelDescriptor& descriptor, const AddVertex& vertex, const AddTriangle& triangle);
 
 }

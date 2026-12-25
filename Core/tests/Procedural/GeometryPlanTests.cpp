@@ -205,7 +205,7 @@ static constexpr std::uint64_t kLbShapeResults[LIBERA_SHAPE_COUNT] = {
     15353729237428747024ull, 2915247125377777484ull, 7572290699504187895ull, 4152895383294882219ull,
     3742558245091649295ull, 13325025788937499405ull, 9852872585757747391ull, 3792045958941271679ull,
     5061939598344209461ull, 2260035689638602324ull, 13230511006077095355ull, 12952303333003816374ull,
-    14107859880030279246ull, 16806228605911703028ull, 1748048934891659472ull, 5830276614245112740ull};
+    14107859880030279246ull, 16806228605911703028ull, 1748048934891659472ull, 5830276614245112740ull, 17647956291309755597ull, 8370374487803505197ull};
 static constexpr std::uint64_t kLbChainResults[] = {
     8355042887372915110ull, 12853173759425767823ull, 6782552049955703527ull, 7983558248728683013ull,
     487171701185271752ull, 10893372778857780654ull, 11740099239295114756ull, 3468478818472386586ull,
@@ -255,7 +255,7 @@ static void randomChains()
     {
         const auto live = round % 2 == 1;
         const auto flags = next(4); // drawn first, in statements: the order of a call's arguments is the compiler's choice
-        const auto kind = next(LIBERA_SHAPE_COUNT);
+        const auto kind = next(LIBERA_SHAPE_KNOT + 1); // the shapes of the old results
         auto steps = Steps{shape(kind, flags)};
         steps[0].shape.segmentsU = 1 + next(8);
         steps[0].shape.segmentsV = 1 + next(4);

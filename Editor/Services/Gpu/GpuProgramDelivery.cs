@@ -100,6 +100,9 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     // Neighbour rules (spatial, shortestPath, propagation) and the Filter length; zero elsewhere.
     // Passes: Propagation's passes, or Shortest Path's relaxation passes per step on the GPU.
     public double Radius { get; init; }
+    /// <summary>#479 Surface Edges: the Point Set (its index in the scope) whose edges join the particles.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Surface { get; init; }
     public int MaxNeighbors { get; init; }
     public double MaxDistance { get; init; }
     public int Metric { get; init; }
@@ -633,6 +636,8 @@ public static class GpuProgramDeliveryService
             }
             if (GpuEventSpawnLowering.Read(node) is { } eventSpawn)
             {
+                if (delivery.TopologyDraws?.Any(draw => draw.Surface is not null) == true)
+                    throw new InvalidDataException($"GPU particle '{node.Name}': Surface Edges counts the particles as they are born, and with a spawn from Event Points only the GPU knows how many there are. Use a Burst or a rate.");
                 if (delivery.Metadata.Constraints is { Count: > 0 })
                     throw new InvalidDataException($"GPU particles '{node.Name}' spawn children per GPU event and have Constraints: constraints count births on the host, which never sees these children. Use one or the other.");
                 delivery = delivery with { EventSpawn = new GpuEventSpawnDelivery(eventSpawn.Set, eventSpawn.PerEvent) };
@@ -684,7 +689,7 @@ public static class GpuProgramDeliveryService
         var points = route.Rule switch
         {
             "trail" => (ulong)capacity * (ulong)(route.TrailPoints + 1), "radial" or "shortestPath" => 2UL * capacity,
-            "spatial" or "propagation" => 2UL * capacity * (ulong)route.MaxNeighbors, _ => capacity
+            "spatial" or "propagation" => 2UL * capacity * (ulong)route.MaxNeighbors, "surfaceEdges" => 6UL * capacity, _ => capacity
         };
         var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * 48 + (ulong)capacity * 16
             : neighbours ? (ulong)capacity * 18 * 16 + (ulong)capacity * 16 : 16;

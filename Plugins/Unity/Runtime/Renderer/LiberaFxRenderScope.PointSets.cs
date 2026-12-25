@@ -8,6 +8,26 @@ namespace LiberaFx.Unity
     // CPU readers only while one reads it.
     internal sealed partial class LiberaFxRenderScope
     {
+        // #479: the surfaces whose edges join GPU particles (Surface Edges), sent to the topologies when they change.
+        private void ReadTopologySurfaces(NativeInstance.NativeSpawnableHostBase host)
+        {
+            foreach (var gpu in gpuPrograms)
+            {
+                if (!gpu) continue;
+                for (var index = 0; index < gpu.TopologyCount; ++index)
+                {
+                    var topology = gpu.Topology(index);
+                    if (topology.SurfaceSet < 0) continue;
+                    var revision = topology.SurfaceRevision;
+                    var result = host.SurfaceRows(rootScope ? null : containerId, rootScope ? 0ul : instanceId, (uint)topology.SurfaceSet,
+                        ref revision, out var corners, out var rows);
+                    if (result != NativeResult.Ok)
+                        throw new InvalidOperationException("Cannot read the surface of a GPU ribbon: " + result + ".");
+                    if (rows != null) topology.SetSurface(revision, corners, rows, rows.Length);
+                }
+            }
+        }
+
         private void PublishGpuPointSets(NativeInstance.NativeSpawnableHostBase host)
         {
             var scopeContainer = rootScope ? null : containerId;

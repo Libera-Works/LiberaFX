@@ -27,6 +27,9 @@ public static partial class TopologyLayer
     public static readonly GraphNodeKind SequentialKind = new("TopologySequential");
     /// <summary>#183: a Point Set's points joined in their order (Sort Points), one strip a Sort Points strip.</summary>
     public static readonly GraphNodeKind PointOrderKind = new("TopologyPointOrder");
+    /// <summary>#479: points joined where the surface of a Point Set has an edge.</summary>
+    public static readonly GraphNodeKind SurfaceEdgesKind = new("TopologySurfaceEdges");
+    public const string SurfaceParameter = "pointSet";
     public static readonly GraphNodeKind MergeKind = new("TopologyMerge");
     public static readonly GraphNodeKind FilterKind = new("TopologyFilter");
     // Custom Topology (custom-topology-plan): a per-point rule graph run by the Topology VM.
@@ -43,7 +46,8 @@ public static partial class TopologyLayer
     /// <summary>W6-2: a GPU particle system with a Source name is a topology source too (built and drawn on the GPU).</summary>
     public static bool IsGpuParticleProducer(GraphNodeKind kind) => kind.Value == "GpuParticle";
     public static bool IsRule(GraphNodeKind kind) => kind == TrailKind || kind == ChainKind || kind == RadialKind ||
-        kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind || kind == CustomKind || kind == PointOrderKind;
+        kind == SpatialKind || kind == ShortestPathKind || kind == PropagationKind || kind == SequentialKind || kind == CustomKind || kind == PointOrderKind ||
+        kind == SurfaceEdgesKind;
     public static bool IsCombinator(GraphNodeKind kind) => kind == MergeKind || kind == FilterKind || kind == InterpolateKind;
 
     /// <summary>One drawn branch of a named topology: its Source name, the optional rule, the Filter length (0 none), and
@@ -91,6 +95,9 @@ public static partial class TopologyLayer
         public string? InterpolateNode { get; init; }
         // #183 Point Order: every strip is a ring (Core's per-strip closed flag); false for the other rules.
         public bool Closed { get; init; }
+        // #479 Surface Edges: the index of the Point Set whose edges join the points; none for the other rules.
+        [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public int? Surface { get; init; }
         // #193: the Constraints of the source that link with this topology and can break links: the strips end at broken ones.
         // Bit k is the particle's k-th Constraint (bit 31 that one and all below); 1 for a Point Set's. 0: none.
         public uint Tear { get; init; }
@@ -120,8 +127,8 @@ public static partial class TopologyLayer
     public static IReadOnlyList<string> PointSetSources(GraphSnapshot root, IEnumerable<string> pointSets)
     {
         var sets = pointSets.ToHashSet(StringComparer.Ordinal);
-        return (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? []).Where(node => node.Kind == SourceKind)
-            .Select(node => Text(node, SourceParameter)).Where(sets.Contains).Distinct(StringComparer.Ordinal)
+        return (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? []).Where(node => node.Kind == SourceKind || node.Kind == SurfaceEdgesKind)
+            .Select(node => Text(node, node.Kind == SourceKind ? SourceParameter : SurfaceParameter)).Where(sets.Contains).Distinct(StringComparer.Ordinal)
             .OrderBy(name => name, StringComparer.Ordinal).ToArray();
     }
 
@@ -361,6 +368,7 @@ public static partial class TopologyLayer
         ParticleRoute Styled(ParticleRoute particle)
         {
             if (route.Pieces > 1) particle = particle with { Subdivisions = route.Pieces, Curve = route.Curve };
+            if (route.Rule!.Kind == SurfaceEdgesKind) particle = particle with { Surface = Surface(route.Rule, name, sourceName, particle, pointSets) };
             return particle with { FilterLength = route.FilterLength };
         }
         // #183: Point Order joins a Point Set's own order; particles and Fields have Chain (birth / capture order).
@@ -442,6 +450,23 @@ public static partial class TopologyLayer
         }
         // The lowered draw is exactly the legacy wired draw, so lowering again (a nested compile) changes nothing.
         return draw with { Parameters = rest.Count == 0 ? null : rest };
+    }
+
+    // #479 the Point Set whose edges join the points: the one that the card names, or the Source itself when that is a Point Set.
+    private static int Surface(GraphNodeSnapshot rule, string name, string sourceName, ParticleRoute route, LiberaFx.Converter.Cpu.PointSetTable pointSets)
+    {
+        if (route.Field >= 0)
+            throw new InvalidDataException($"Topology '{name}': Surface Edges joins particles or the points of a Point Set. '{sourceName}' is a Field, whose points have no place on a surface.");
+        var surface = Text(rule, SurfaceParameter);
+        var index = surface.Length == 0 ? route.PointSet : pointSets.IndexOf(surface);
+        if (index < 0)
+            throw new InvalidDataException(surface.Length == 0
+                ? $"Topology '{name}': the {rule.Name} needs a Surface. Choose the Point Set whose edges join the particles of '{sourceName}'."
+                : $"Topology '{name}': Point Set '{surface}' is not in the Attribute Graph. Add a Point Set Output named '{surface}'.");
+        var set = pointSets.Sets[index];
+        if (set.ParticleSystem is not null || set.Events != 0 || set.Topology is not null || set.PointSlot is not null || set.Shared is not null)
+            throw new InvalidDataException($"Topology '{name}': Point Set '{set.Name}' has no surface. Surface Edges needs a shape, a mesh or a spline.");
+        return index;
     }
 
     /// <summary>
@@ -558,6 +583,8 @@ public static partial class TopologyLayer
         if (rule.Kind == PointOrderKind)
             return new ParticleRoute(Guid.Empty, "pointOrder", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, 1)
                 { Closed = Flag(rule, "closed", false) };
+        if (rule.Kind == SurfaceEdgesKind)
+            return new ParticleRoute(Guid.Empty, "surfaceEdges", 0, 0, 0, capacity, tailWidth, tailAlpha, 0, 1);
         if (rule.Kind == SpatialKind || rule.Kind == ShortestPathKind || rule.Kind == PropagationKind)
         {
             var radius = Number(rule, "radius", 100);

@@ -121,6 +121,36 @@ auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Res
     return result != Result::Ok ? result : createSurfacePipelines(device, *this, error);
 }
 
+namespace gpu_topology_detail {
+void bindTopologyBuild(RenderingDevice& device, const GpuTopologyPipelines& pipelines, GpuTopologyResources& topology)
+{
+    for (auto kernel = 0u; kernel < GpuTopologyPipelines::publish; ++kernel)
+    {
+        auto bindings = TypedArray<RDUniform>{};
+        for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, topology.sources[0]},
+                 {1, topology.history}, {2, topology.meta}, {3, topology.built.points}, {4, topology.built.segments}, {5, topology.built.counters},
+                 {6, topology.pointRows}, {7, topology.sources[1]}})
+            bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
+        topology.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
+    }
+}
+
+// #479: PointRows with another surface behind its rows.
+auto replaceSurface(RenderingDevice& device, const GpuTopologyPipelines& pipelines, GpuTopologyResources& topology) -> bool
+{
+    for (auto kernel = 0u; kernel < GpuTopologyPipelines::publish; ++kernel)
+        if (topology.uniforms[kernel].is_valid() && device.uniform_set_is_valid(topology.uniforms[kernel])) device.free_rid(topology.uniforms[kernel]);
+    if (topology.pointRows.is_valid()) device.free_rid(topology.pointRows);
+    const auto bytes = static_cast<std::uint32_t>(topology.cornerRows.size());
+    topology.pointRows = buffer(device, 64u + std::uint64_t{bytes});
+    if (!topology.pointRows.is_valid()) return false;
+    if (bytes != 0 && device.buffer_update(topology.pointRows, 64, bytes, topology.cornerRows) != OK) return false;
+    bindTopologyBuild(device, pipelines, topology);
+    topology.surfaceStale = false;
+    return topology.uniforms[Build].is_valid();
+}
+}
+
 auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles,
     const RID& drawn, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
     String& error) -> Result
@@ -189,15 +219,8 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
             const auto result = setupInterpolate(device, pipelines, topology, error);
             if (result != Result::Ok) return result;
         }
-        for (auto kernel = 0u; kernel < GpuTopologyPipelines::publish; ++kernel)
-        {
-            auto bindings = TypedArray<RDUniform>{};
-            for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, particles},
-                     {1, topology.history}, {2, topology.meta}, {3, topology.built.points}, {4, topology.built.segments}, {5, topology.built.counters},
-                     {6, topology.pointRows}, {7, shown}})
-                bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
-            topology.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
-        }
+        topology.sources = {particles, shown};
+        gpu_topology_detail::bindTopologyBuild(device, pipelines, topology);
         auto publish = TypedArray<RDUniform>{};
         publish.append(gpu_runtime_detail::storageUniform(0, topology.points));
         publish.append(gpu_runtime_detail::storageUniform(1, topology.segments));
@@ -254,7 +277,14 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         auto rows = PackedByteArray{};
         if (rows.resize(48) != OK) return false;
         for (auto lane = 0u; lane < 12u; ++lane) putFloat(rows.ptrw() + lane * 4u, topology.pointsToEffect[lane]);
-        if (device.buffer_update(topology.pointRows, 0, 48, rows) != OK) return false;
+        if (draw.surfaceSet >= 0)
+        {
+            if (topology.surfaceStale && !gpu_topology_detail::replaceSurface(device, pipelines, topology)) return false;
+            if (!topology.surfaceEdges || rows.resize(64) != OK) return false;
+            putFloats(rows.ptrw() + 48, {static_cast<float>(topology.surfaceEdges->points), static_cast<float>(topology.born >> 16u),
+                static_cast<float>(topology.born & 0xffffu), 0.0f});
+        }
+        if (device.buffer_update(topology.pointRows, 0, static_cast<std::uint32_t>(rows.size()), rows) != OK) return false;
         if (draw.custom() && !updateCustom(device, capacity, time, draw, topology, step)) return false;
         push.fill(0);
         auto* bytes = push.ptrw();

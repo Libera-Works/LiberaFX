@@ -23,6 +23,7 @@
 #include <vector>
 
 namespace liberafx {
+namespace point_set { struct SurfaceEdges; }
 class EffectWorld;
 class GlobalGameIo;
 namespace cost_timing { struct Totals; }
@@ -626,6 +627,8 @@ public:
     // #193: the scope's broken Constraint links (CpuParticleWorld::readBrokenLinks; the system, field and tear of a Ribbon draw).
     Result cpuBrokenLinks(const SpawnableScope& scope, const std::uint8_t system[16], std::int64_t field, std::uint32_t constraints,
         std::vector<std::uint64_t>& pairs) const noexcept;
+    // #479: the edges of the scope's Point Set `set` (CpuParticleWorld::surfaceEdges).
+    Result cpuSurfaceEdges(const SpawnableScope& scope, std::size_t set, std::shared_ptr<const point_set::SurfaceEdges>& edges) const noexcept;
     // W6-1: the scope's World Field bindings packed for the GPU (world_field::pack
     // layout) as of its last advance; empty when no Field is read by GPU
     // particles. The pointer is valid until the next advance, stop or release.
