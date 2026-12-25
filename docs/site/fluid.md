@@ -141,6 +141,13 @@ What the engines tell about their light differs:
 * **Unreal**: the light from all around (sky light) cannot be read, so the smoke uses its own **light from all around**, brighter when the main light is brighter.
 * **Unity**: works with the built-in pipeline and URP. With another render pipeline the smoke uses its own light.
 
+**What it costs.** One whole frame of a scene with only the sample, in Godot (Forward+, 1280 × 720, Radeon RX 6700 XT). The fluid stood still for this, so its simulation is not in the times. The shadow is made again in each frame while the smoke moves or the light turns; that is the last column.
+
+| | Not lit | Lit, nothing moves | Lit, shadow made in each frame |
+| --- | --- | --- | --- |
+| Fluid3DThickSmoke | 0.69 ms | 0.71 ms | 0.74 ms |
+| Fluid3DExplosion | 0.69 ms | 0.74 ms | 0.81 ms |
+
 **Source stops after** gives a fluid an end: after that many seconds no more smoke or fuel comes in, and what is there thins out. Put the fluid into a [Spawnable Group](groups.md#spawnable-groups) with a **Life Time** and the effect ends by itself, like the samples Fluid3DThickSmoke and Fluid3DExplosion.
 
 ### Things in the fluid {#things-in-the-fluid}

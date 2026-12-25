@@ -924,17 +924,20 @@ The swarm in ms per frame, median of 9 under the measure lock; at 1,024 particle
 | 4 | 2.763 | 0.721 | 0.335 | −88 % |
 | 8 | 2.812 | 0.718 | 0.347 | −88 % |
 
-Small effects in a pool of 200, against the build before, without the last change and with it. These are rough: a busy machine, no
-measure lock, and a second copy of one build can differ by more than 10 %. The quiet measurement is still to be done.
+Small effects in a pool of 200, one thread, against the build before (2026-12-26, quiet PC, measure lock; medians of 7 rounds in rotated
+order, the two marked rows 21 rounds, where a second copy of the old build reads within 0.2 % of the first):
 
-| Package | Without | With (one or two runs) |
-| --- | --- | --- |
-| ReferenceAura | +9 to +12 % | −2 %, +8 % |
-| ReferenceBeam | +11 % | +1 % |
-| ReferenceFire | +12 % | −3 % |
-| ReferenceTrail | −1 to +10 % | −10 %, −4 % |
-| HitFlash | −7 to +2 % | −6 %, −3 % |
-| HitMarkBasic | −7 % | −11 % |
+| Package | Before, µs per effect and frame | Without the last change | With it |
+| --- | --- | --- | --- |
+| ReferenceAura (21) | 17.0 | +10 % | +3 % |
+| ReferenceBeam | 16.9 | +1 % | −5 % |
+| ReferenceFire | 14.9 | +13 % | −5 % |
+| ReferenceTrail | 8.6 | +2 % | −3 % |
+| HitFlash | 7.1 | −6 % | −10 % |
+| HitMarkBasic | 1.8 | −3 % | −3 % |
+| CpuCollideRain (21) | 25.1 | +16 % | **+8 %** |
+
+The column in the middle always has 7 rounds. CpuCollideRain really is slower, by 2 µs; why has not been looked for.
 
 Tests: `CpuOwn-values` and `CpuOwn-late-error` (Move fails for particle 40 after the writes) against the interpreter on 1, 2 and 8 lanes.
 
