@@ -2,8 +2,13 @@
 // composite effect gets onto a camera's compositor.
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotPostProcessBloom.h"
+#include "LiberaFxGodotPostProcessController.h"
 #include "LiberaFxGodotRenderTargetLayerPass.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
+#include "LiberaFxGodotScreenDraw.h"
+#include "LiberaFxGodotScreenEffect.h"
+#include "LiberaFxGodotScreenRect.h"
+#include "LiberaFxGodotScreenValues.h"
 #include "LiberaFxGodotViewports.h"
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -16,6 +21,7 @@
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <limits>
 #include <map>
 #include <mutex>
@@ -28,6 +34,7 @@ namespace {
 struct View final {
     Transform3D cameraTransform;
     std::map<std::uint64_t, std::vector<post_process::Entry>> players;
+    std::map<std::uint64_t, std::vector<post_process::ModuleEntry>> modules; // #526
 };
 
 struct Views final {
@@ -48,7 +55,8 @@ void removePlayer(Views& state, std::uint64_t player)
 {
     for (auto camera = state.cameras.begin(); camera != state.cameras.end();) {
         camera->second.players.erase(player);
-        if (camera->second.players.empty()) {
+        camera->second.modules.erase(player);
+        if (camera->second.players.empty() && camera->second.modules.empty()) {
             camera = state.cameras.erase(camera);
         } else {
             ++camera;
@@ -132,7 +140,9 @@ void publishPostProcessEntries(std::uint64_t player, const std::vector<SeenEntri
         const auto lock = std::lock_guard{state.mutex};
         removePlayer(state, player);
         for (const auto& item : seen) {
-            state.cameras[item.camera].players[player].assign(item.entries.begin(), item.entries.begin() + item.count);
+            auto& view = state.cameras[item.camera];
+            if (item.count != 0) view.players[player].assign(item.entries.begin(), item.entries.begin() + item.count);
+            if (item.moduleCount != 0) view.modules[player].assign(item.modules.begin(), item.modules.begin() + item.moduleCount);
         }
     }
     auto* server = RenderingServer::get_singleton();
@@ -146,6 +156,15 @@ void withdrawPostProcessEntries(std::uint64_t player)
     auto& state = views();
     const auto lock = std::lock_guard{state.mutex};
     removePlayer(state, player);
+}
+
+void moduleEntries(std::uint64_t camera, std::vector<post_process::ModuleEntry>& entries)
+{
+    auto& state = views();
+    const auto lock = std::lock_guard{state.mutex};
+    const auto found = state.cameras.find(camera);
+    if (found == state.cameras.end()) return;
+    for (const auto& [player, items] : found->second.modules) entries.insert(entries.end(), items.begin(), items.end());
 }
 
 bool mergedPostProcessBlock(std::uint64_t camera, const Transform3D& renderTransform, post_process::Block& block)
@@ -236,13 +255,81 @@ void ensurePostProcessEffect(Camera3D* camera)
     if (const auto world = camera->get_world_3d(); world.is_valid()) {
         effect->setScenario(world->get_scenario().get_id());
     }
-    effects.append(effect);
+    // #526: it draws the buffers that the modules read, so it stands before them.
+    auto place = effects.size();
+    for (auto index = int64_t{}; index < effects.size(); ++index) {
+        if (Object::cast_to<LiberaScreenEffect>(effects[index].operator Object*())) {
+            place = index;
+            break;
+        }
+    }
+    effects.insert(place, effect);
     compositor->set_compositor_effects(effects);
+}
+
+auto addScreenEffects(Compositor& compositor, std::int64_t camera) -> bool
+{
+    auto effects = compositor.get_compositor_effects();
+    auto first = false;
+    auto there = std::uint32_t{};
+    for (auto index = int64_t{}; index < effects.size(); ++index) {
+        auto* object = effects[index].operator Object*();
+        first = first || Object::cast_to<LiberaPostProcessEffect>(object);
+        if (const auto* effect = Object::cast_to<LiberaScreenEffect>(object)) there |= 1u << effect->get_module();
+    }
+    const auto before = effects.size();
+    if (!first) {
+        auto effect = Ref<LiberaPostProcessEffect>{};
+        effect.instantiate();
+        effect->set_camera_id(camera);
+        effects.insert(0, effect);
+    }
+    for (auto module = 1; module <= int(post_process::kLbModules); ++module) {
+        if (there & (1u << module)) continue;
+        auto effect = Ref<LiberaScreenEffect>{};
+        effect.instantiate();
+        effect->set_module(module);
+        effect->setCamera(static_cast<std::uint64_t>(camera));
+        effects.append(effect);
+    }
+    if (effects.size() == before) return false;
+    compositor.set_compositor_effects(effects);
+    return true;
+}
+
+void ensureScreenEffects(Camera3D* camera, bool rects)
+{
+    ensurePostProcessEffect(camera);
+    auto shared = false;
+    const auto compositor = drawingCompositor(camera, shared);
+    const auto id = static_cast<std::int64_t>(camera->get_instance_id());
+    const auto effects = compositor->get_compositor_effects();
+    auto ours = !shared; // made by drawingCompositor: nothing in it but what this plugin put there for this camera
+    auto any = false;
+    for (auto index = int64_t{}; index < effects.size(); ++index) {
+        auto* object = effects[index].operator Object*();
+        const auto* buffers = Object::cast_to<LiberaPostProcessEffect>(object);
+        ours = ours && buffers && buffers->get_camera_id() == id;
+        any = any || Object::cast_to<LiberaScreenEffect>(object);
+    }
+    if (any) return;
+    if (ours) {
+        addScreenEffects(**compositor, id);
+        return;
+    }
+    static auto told = false;
+    if (rects || told) return;
+    told = true;
+    UtilityFunctions::push_warning("LIBERA FX: the Compositor of the camera '", camera->get_name(), "' has none of the passes that show what effects ask for on "
+        "the screen. Press 'Add LIBERA passes' on the LiberaPostProcessController, or call its add_passes. This is said once.");
 }
 
 void registerPostProcessClasses()
 {
     ClassDB::register_class<LiberaPostProcessEffect>();
+    ClassDB::register_class<LiberaScreenEffect>(); // #526
+    ClassDB::register_class<LiberaScreenRect>();
+    ClassDB::register_class<LiberaPostProcessController>();
     ClassDB::register_internal_class<LiberaRenderTargetLayerEffect>(); // #132
     render_targets::registerClasses();
 }
@@ -255,6 +342,8 @@ void shutdownPostProcess()
     }
     state.following = false;
     bloom::shutdown();
+    screen_values::shutdown();
+    screen_draw::release();
 }
 
 }

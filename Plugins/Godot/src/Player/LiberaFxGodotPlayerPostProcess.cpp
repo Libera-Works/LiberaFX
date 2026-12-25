@@ -6,6 +6,7 @@
 #include "LiberaFxGodotCameraProjection.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotRenderViews.h"
+#include "LiberaFxGodotScreenValues.h"
 #include "LiberaFxGodotViewports.h"
 #include "LiberaFxGodotWorld.h"
 #include <godot_cpp/core/math.hpp>
@@ -16,11 +17,12 @@ namespace liberafx::godot_adapter {
 
 namespace {
 
-// The Screens as `camera` sees them; count 0: none, or the camera has no projection.
-auto seenBy(SpawnableHost& host, const Camera3D& camera, SeenEntries& seen) -> Result
+// The Screens, or with a Controller in the world the values of the modules (#526), as `camera` sees them; both counts 0: none, or the
+// camera has no projection.
+auto seenBy(SpawnableHost& host, const Camera3D& camera, bool controlled, SeenEntries& seen) -> Result
 {
     seen.camera = camera.get_instance_id();
-    seen.count = 0;
+    seen.count = seen.moduleCount = 0;
     // The same camera lanes as the Render Graph view (host convention, row-major, column vectors).
     const auto transform = camera.get_global_transform().orthonormalized();
     auto lanes = std::array<double, 16>{};
@@ -36,18 +38,21 @@ auto seenBy(SpawnableHost& host, const Camera3D& camera, SeenEntries& seen) -> R
     // depend on it.
     auto projection = std::array<double, 4>{};
     if (!hostProjection(&camera, projection)) return Result::Ok;
-    const auto result = host.postProcessEntries(lanes.data(), projection.data(), seen.entries.data(), seen.entries.size(), seen.count);
-    if (result != Result::Ok) seen.count = 0;
+    const auto result = controlled ? host.postProcessModules(lanes.data(), projection.data(), seen.modules, seen.moduleCount)
+        : host.postProcessEntries(lanes.data(), projection.data(), seen.entries.data(), seen.entries.size(), seen.count);
+    if (result != Result::Ok) seen.count = seen.moduleCount = 0;
     return result == Result::NotReady ? Result::Ok : result;
 }
 
 // Whether the effect has a Screen at all, whatever any camera sees of it: the count without a place to write to, asked with a
 // camera that is always valid.
-auto hasScreens(SpawnableHost& host, std::size_t& count) -> Result
+auto hasScreens(SpawnableHost& host, std::size_t& count, std::size_t& modules) -> Result
 {
     constexpr auto camera = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     const auto result = host.postProcessEntries(camera.data(), defaultHostProjection().data(), nullptr, 0, count);
     if (result != Result::Ok) count = 0;
+    auto entries = std::array<post_process::ModuleEntry, post_process::kLbModules>{};
+    if (host.postProcessModules(camera.data(), defaultHostProjection().data(), entries, modules) != Result::Ok) modules = 0;
     return result == Result::NotReady ? Result::Ok : result;
 }
 
@@ -57,8 +62,11 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
 {
     const auto player = static_cast<std::uint64_t>(get_instance_id());
     // An effect without a Screen ends here: it does not look for cameras.
-    auto screens = std::size_t{};
-    if (const auto result = hasScreens(host, screens); result != Result::Ok || screens == 0) {
+    auto screens = std::size_t{}, modules = std::size_t{};
+    const auto asked = hasScreens(host, screens, modules);
+    const auto controlled = screen_values::controllerOf(*this) != nullptr;
+    if (modules != 0 && !controlled) screen_values::reportMissing(*this);
+    if (const auto result = asked; result != Result::Ok || (controlled ? modules : screens) == 0) {
         withdrawPostProcessEntries(player);
         return result;
     }
@@ -78,7 +86,7 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
     auto seen = std::vector<SeenEntries>{};
     if (camera && camera->is_inside_tree() && camera->get_viewport()) {
         auto own = SeenEntries{};
-        const auto result = seenBy(host, *camera, own);
+        const auto result = seenBy(host, *camera, controlled, own);
         if (result != Result::Ok) {
             withdrawPostProcessEntries(player);
             return result;
@@ -89,7 +97,7 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
             return Result::Ok;
         }
         // A camera that gets nothing takes nothing from the others.
-        if (own.count != 0) {
+        if (own.count + own.moduleCount != 0) {
             seen.push_back(own);
             ensurePostProcessEffect(camera);
         }
@@ -100,8 +108,8 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
             auto* other = viewport && viewport->find_world_3d() == world ? viewport->get_camera_3d() : nullptr;
             if (!other || other == camera || !other->is_inside_tree() || render_views::isPlace(viewport)) continue;
             auto item = SeenEntries{};
-            if (const auto result = seenBy(host, *other, item); result != Result::Ok) return result;
-            if (item.count == 0) continue;
+            if (const auto result = seenBy(host, *other, controlled, item); result != Result::Ok) return result;
+            if (item.count + item.moduleCount == 0) continue;
             seen.push_back(item);
             ensurePostProcessEffect(other);
         }

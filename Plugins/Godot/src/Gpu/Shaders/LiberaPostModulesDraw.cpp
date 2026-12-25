@@ -185,7 +185,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -464,7 +464,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -745,7 +745,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -1024,7 +1024,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -1305,7 +1305,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -1584,7 +1584,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -1865,7 +1865,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -2144,7 +2144,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -2425,7 +2425,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -2704,7 +2704,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -2985,7 +2985,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -3264,7 +3264,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -3545,7 +3545,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
@@ -3824,7 +3824,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 vec4 DistortionPixelMain(DistortionVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)

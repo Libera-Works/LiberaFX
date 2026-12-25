@@ -3,6 +3,9 @@
 #include "LiberaFxGodotColourTarget.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetPass.h"
+#include "LiberaFxGodotScreenDraw.h"
+#include "LiberaFxGodotScreenEffect.h"
+#include "LiberaFxGodotScreenValues.h"
 #include "Shaders/LiberaPostProcess.h"
 #include <godot_cpp/classes/rd_sampler_state.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
@@ -203,6 +206,17 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     auto distortionSize = Vector2i{};
     const auto slotDistortion = renderTargets_ ? renderTargets_->render(*rd, *buffers, *scene, scenario_.load(),
         static_cast<std::uint64_t>(camera_), distortionSize) : RID{};
+    // #526: with a Controller the entries LiberaScreenEffect change the screen, and what follows here stays quiet.
+    auto view = screen_values::View{};
+    if (screen_values::find(static_cast<std::uint64_t>(camera_), scene->get_cam_transform(), view) && view.controlled) {
+        LiberaScreenEffect::setDistortion(*buffers, slotDistortion);
+        for (const auto& copy : view.copies) {
+            if (!copy.is_valid() || !rd->texture_is_valid(copy)) continue;
+            if (slotDistortion.is_valid()) screen_draw::copy(*rd, slotDistortion, copy);
+            else rd->texture_clear(copy, Color(0, 0, 0, 0), 0, 1, 0, 1);
+        }
+        return;
+    }
     auto block = post_process::Block{};
     if (!mergedPostProcessBlock(static_cast<std::uint64_t>(camera_), scene->get_cam_transform(), block)) {
         if (!slotDistortion.is_valid()) {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaScreenRect" inherits="Control" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One module that changes the screen after tone mapping.
+	</brief_description>
+	<description>
+		Place it in a [CanvasLayer]. It fills its viewport and draws while an effect asks for its module and a [LiberaPostProcessController] is in the scene. The module's entry in the [Compositor] then draws nothing. The order is the order in the tree.
+		Its [member CanvasItem.material] can be one of the game that reads the same parameters.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="module" type="int" setter="set_module" getter="get_module" default="1">
+			The module that this rect draws (a [code]MODULE_[/code] constant of [LiberaPostProcessController]).
+		</member>
+	</members>
+</class>

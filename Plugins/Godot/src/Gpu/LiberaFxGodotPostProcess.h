@@ -29,6 +29,8 @@ struct SeenEntries final {
     std::uint64_t camera = 0; // ObjectID
     std::array<post_process::Entry, 16> entries{};
     std::size_t count = 0;
+    std::array<post_process::ModuleEntry, post_process::kLbModules> modules{}; // #526, in a world with a Controller; then no entries
+    std::size_t moduleCount = 0;
 };
 // Replaces everything `player` published before with what the cameras see (none withdraws). Main thread.
 void publishPostProcessEntries(std::uint64_t player, const std::vector<SeenEntries>& seen);
@@ -38,6 +40,8 @@ void withdrawPostProcessEntries(std::uint64_t player);
 // camera is nearest to the render transform, unless a camera without entries is nearer (#387: split screen under one
 // WorldEnvironment). False when nothing takes part (skip the pass). Any thread.
 bool mergedPostProcessBlock(std::uint64_t camera, const godot::Transform3D& renderTransform, post_process::Block& block);
+// Adds what the effects ask of the modules in the view of `camera` (#526). Main thread.
+void moduleEntries(std::uint64_t camera, std::vector<post_process::ModuleEntry>& entries);
 // The compositor that draws `camera`, a camera in the tree: its own, else the World3D's (WorldEnvironment; shared: it draws
 // every camera of the world), else a new one put on the camera. Main thread.
 auto drawingCompositor(godot::Camera3D* camera, bool& shared) -> godot::Ref<godot::Compositor>;
@@ -45,6 +49,11 @@ auto drawingCompositor(godot::Camera3D* camera, bool& shared) -> godot::Ref<godo
 // (WorldEnvironment), else a new Compositor on the camera. Main thread; no-op when one is already there. The effect
 // also draws render target slots (#131): players with renderers under a Render Texture target call it too.
 void ensurePostProcessEffect(godot::Camera3D* camera);
+// #526: the camera draws with something that the modules change. A camera that no Compositor of the game draws gets one with every
+// module in the shipped order; one of the game stays as it is, and a warning says once what to do when no module is in it.
+void ensureScreenEffects(godot::Camera3D* camera, bool rects);
+// Adds what is missing of LiberaPostProcessEffect (first) and one LiberaScreenEffect for each module. True: something was added.
+auto addScreenEffects(godot::Compositor& compositor, std::int64_t camera) -> bool;
 void registerPostProcessClasses();
 // Extension shutdown.
 void shutdownPostProcess();

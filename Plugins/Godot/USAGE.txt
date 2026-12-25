@@ -512,6 +512,14 @@ masks), a hidden viewport with the camera's view renders that layer before the
 main view, and the slot pass blends it into the slot. Use unshaded materials
 (lit ones, such as the built-in metaball surface, get the directional, omni and
 spot lights the camera sees, copied onto the slot's layer, but no ambient light); the depth test (previous frame's depth) and signed values need Forward+.
+Post process (#526, docs/design/post-process.md): place the node
+LiberaPostProcessController, and the Output Properties
+"PostProcess.<module>.<value>" of the playing effects reach the screen; the pass
+of the Post Process Screen node then stays quiet. A camera that no Compositor
+draws gets one with every module. For a Compositor of the game press Add LIBERA
+passes on the node (or call add_passes(compositor)); move the
+LiberaScreenEffect entries to change the order. After tone mapping: a
+LiberaScreenRect in a CanvasLayer. Smoke: post_process_controller_smoke.
 Render views (#128): a scope whose renderView is not Game draws on that view's
 visibility layer (layers 29-32, at most four views). A Camera3D in the group
 "libera_view_<Name>" or mapped with set_camera_view gets the

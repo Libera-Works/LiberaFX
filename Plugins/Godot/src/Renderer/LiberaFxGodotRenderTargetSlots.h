@@ -122,6 +122,9 @@ struct Frame final {
 };
 auto snapshot(std::uint64_t scenario) -> Frame;
 
+// #526: something draws into a bound slot that the module Distortion reads, in this scenario. Any thread.
+auto drawsDistortion(std::uint64_t scenario) -> bool;
+
 // Unbound slots any submitted draw uses (the debugger's list).
 auto unboundSlotsInUse() -> std::vector<std::string>;
 

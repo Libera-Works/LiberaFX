@@ -365,6 +365,19 @@ auto snapshot(std::uint64_t scenario) -> Frame
     return frame;
 }
 
+auto drawsDistortion(std::uint64_t scenario) -> bool
+{
+    auto& value = state();
+    std::lock_guard<std::mutex> lock(value.mutex);
+    const auto read = [&](const std::string& name, std::uint64_t own)
+    {
+        const auto* slot = find(value, name);
+        return slot && slot->distortion && value.bindings.count(name) != 0 && (scenario == 0 || own == 0 || own == scenario);
+    };
+    return std::any_of(value.sprites.begin(), value.sprites.end(), [&](const auto& item) { return read(item.second->slot, item.second->scenario); }) ||
+        std::any_of(value.layers.begin(), value.layers.end(), [&](const auto& item) { return item.second.active && read(item.second.slot, item.second.scenario); });
+}
+
 auto unboundSlotsInUse() -> std::vector<std::string>
 {
     auto names = std::vector<std::string>{};

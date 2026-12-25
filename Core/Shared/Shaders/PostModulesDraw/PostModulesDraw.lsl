@@ -25,7 +25,7 @@ DistortionVaryings DistortionVertexMain(uint vertexId)
 float4 DistortionPixelMain(DistortionVaryings varyings)
 {
     float2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostDistortion(uv, LIBERA_SAMPLE_LEVEL(Buffer, uv, 0).rg);
+    return LiberaPostDistortion(uv, LIBERA_SAMPLE_LEVEL(Buffer, uv, 0).rg * LIBERA_CONST(Values).x);
 }
 
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)

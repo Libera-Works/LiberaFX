@@ -53,6 +53,12 @@ void freeRid(RenderingDevice& rd, RID& rid)
     rid = RID{};
 }
 
+auto viewSize(const Vector2i& internal, float scale) -> Vector2i
+{
+    scale = std::clamp(scale, 0.0625f, 1.0f);
+    return Vector2i(std::max(int(std::ceil(internal.x * scale)), 1), std::max(int(std::ceil(internal.y * scale)), 1));
+}
+
 auto dataFormat(Format format) -> RenderingDevice::DataFormat
 {
     switch (format)
@@ -173,7 +179,6 @@ void RenderTargetPass::release(RenderingDevice& rd, SlotTexture& slot)
 {
     if (slot.framebuffer.is_valid() && rd.framebuffer_is_valid(slot.framebuffer)) rd.free_rid(slot.framebuffer);
     slot.framebuffer = RID{};
-    if (slot.owned) freeRid(rd, slot.texture);
     slot = SlotTexture{};
 }
 
@@ -285,6 +290,23 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             layers_.publishDepth(rd, kLbSceneDepth, internal, camera, cameraTransform);
             break;
         }
+    // The view's textures that a new format or scale of a slot does not fit any more: all of them go, before any is drawn into.
+    const auto context = StringName("LiberaFX");
+    for (const auto& pass : frame.slots)
+    {
+        const auto name = StringName(pass.definition.name.c_str());
+        if (pass.texture.is_valid() || !buffers.has_texture(context, name)) continue;
+        const auto format = buffers.get_texture_format(context, name);
+        if (format.is_valid() && format->get_format() == dataFormat(pass.format) &&
+            Vector2i(int(format->get_width()), int(format->get_height())) == viewSize(internal, pass.scale)) continue;
+        buffers.clear_context(context);
+        break;
+    }
+    // What this pass remembers of a view is gone with the view's textures.
+    const auto view = "/" + std::to_string(static_cast<std::uint64_t>(buffers.get_instance_id()));
+    for (auto item = slots_.begin(); item != slots_.end();)
+        if (item->second.framebuffer.is_valid() && rd.framebuffer_is_valid(item->second.framebuffer)) ++item;
+        else item = slots_.erase(item);
     auto distortion = RID{};
     auto drawIndex = std::size_t{};
     for (auto index = std::size_t{}; index < frame.slots.size(); ++index)
@@ -292,7 +314,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
         const auto& pass = frame.slots[index];
         const auto& definition = pass.definition;
         const auto& draws = frame.sprites[index];
-        auto& slot = slots_[definition.name];
+        auto& slot = slots_[pass.texture.is_valid() ? definition.name : definition.name + view];
         const auto clearColor = Color(definition.clear[0], definition.clear[1], definition.clear[2], definition.clear[3]);
         // The texture of this view: the game's (its own size) or ours (the view's internal size × scale).
         auto target = RID{};
@@ -304,32 +326,19 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             if (format.is_null()) continue;
             target = pass.texture;
             size = Vector2i(int(format->get_width()), int(format->get_height()));
-            if (slot.owned) release(rd, slot);
         }
         else
         {
-            const auto scale = std::clamp(pass.scale, 0.0625f, 1.0f);
-            size = Vector2i(std::max(int(std::ceil(internal.x * scale)), 1), std::max(int(std::ceil(internal.y * scale)), 1));
-            const auto format = static_cast<std::int64_t>(dataFormat(pass.format));
-            if (!slot.owned || slot.size != size || slot.dataFormat != format || !slot.texture.is_valid())
-            {
-                release(rd, slot);
-                auto textureFormat = Ref<RDTextureFormat>{};
-                textureFormat.instantiate();
-                textureFormat->set_format(static_cast<RenderingDevice::DataFormat>(format));
-                textureFormat->set_width(size.x);
-                textureFormat->set_height(size.y);
-                textureFormat->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT |
-                    RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
-                auto view = Ref<RDTextureView>{};
-                view.instantiate();
-                slot.texture = rd.texture_create(textureFormat, view);
-                if (!slot.texture.is_valid()) continue;
-                slot.owned = true;
-                slot.size = size;
-                slot.dataFormat = format;
-            }
-            target = slot.texture;
+            size = viewSize(internal, pass.scale);
+            const auto name = StringName(definition.name.c_str());
+            if (buffers.has_texture(context, name))
+                target = buffers.get_texture(context, name);
+            else if (!draws.empty())
+                target = buffers.create_texture(context, name, dataFormat(pass.format),
+                    std::uint32_t(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT |
+                        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT),
+                    RenderingDevice::TEXTURE_SAMPLES_1, size, 1, 1, true, false);
+            if (!target.is_valid()) continue;
         }
         if (slot.target != target || !slot.framebuffer.is_valid() || !rd.framebuffer_is_valid(slot.framebuffer))
         {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaScreenEffect" inherits="CompositorEffect" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One module that changes the screen, as an entry of a Compositor.
+	</brief_description>
+	<description>
+		It draws while an effect asks for its module and a [LiberaPostProcessController] is in the scene. The place in the list is the order, and [member CompositorEffect.effect_callback_type] is the place in the frame. The Compositor needs a [code]LiberaPostProcessEffect[/code] before it; [method LiberaPostProcessController.add_passes] adds both.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="module" type="int" setter="set_module" getter="get_module" default="1">
+			The module that this entry draws (a [code]MODULE_[/code] constant of [LiberaPostProcessController]).
+		</member>
+	</members>
+</class>

@@ -420,7 +420,7 @@ func screen(rd: RenderingDevice) -> void:
     var from := texture(rd, picture.to_byte_array())
     var buffer := texture(rd, offsets.to_byte_array())
     var same := 0
-    for item in [["Distortion", {}, []], ["RadialBlur", {11: 0.8, 12: 0.3, 13: 0.6}, [0.8, 0.3, 0.6]], ["ChromaticAberration", {7: 0.03}, [0.03]],
+    for item in [["Distortion", {}, [1.0]], ["RadialBlur", {11: 0.8, 12: 0.3, 13: 0.6}, [0.8, 0.3, 0.6]], ["ChromaticAberration", {7: 0.03}, [0.03]],
             ["Vignette", {6: 0.7}, [0.7]], ["Flash", {8: 0.5, 9: 1.5, 10: 4.0}, [0.5, 1.5, 4.0]], ["Negative", {}, [0.4]]]:
         for light: float in [1.0, 0.5]:
             var block := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.5, 0, 0])

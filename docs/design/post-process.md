@@ -202,7 +202,7 @@ Shipped in the addon, folder `shaders/post_process`: for each module a canvas sh
    with all modules in the shipped order while something needs it. Done.
 2. To set a place or an order: press **Add LIBERA passes** on the Controller. It adds `LiberaPostProcessEffect` first (it draws
    the buffers) and one **LiberaScreenEffect** for each module to the Compositor of the scene, and makes one where there is none. A game that
-   makes its Compositor in code calls `LiberaPostProcessController.add_passes(compositor)`. A Compositor of the game that has none of
+   makes its Compositor in code calls `LiberaPostProcessController.add_passes(compositor)`. A Compositor with effects of the game and none of
    these entries stays as it is, and the log says once what to press.
 3. To change an order: move the entry in the Compositor's list. To change the place: its `effect_callback_type`, as for every CompositorEffect.
 4. After tone mapping: place a **LiberaScreenRect** (a Control that fills its viewport) with the module in a CanvasLayer, and remove the module's entry

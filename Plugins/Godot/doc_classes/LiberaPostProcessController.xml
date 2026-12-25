@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LiberaPostProcessController" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Lets the playing effects change the screen.
+	</brief_description>
+	<description>
+		Place one in the scene. What the playing effects ask for on the screen then reaches the post process of each camera. Without this node no effect changes the screen. The game weakens or turns off everything or one module here.
+		A camera without a [Compositor] gets one with all modules while something needs it. To set the place or the order yourself, press [b]Add LIBERA passes[/b] and move the [LiberaScreenEffect] entries in the list of the [Compositor].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="add_passes" qualifiers="static">
+			<return type="bool" />
+			<param index="0" name="compositor" type="Compositor" />
+			<description>
+				Adds the passes that [param compositor] does not have yet. Returns [code]false[/code] when it has them all.
+			</description>
+		</method>
+		<method name="get_module_values" qualifiers="const">
+			<return type="PackedFloat32Array" />
+			<param index="0" name="camera" type="Camera3D" />
+			<param index="1" name="module" type="int" />
+			<description>
+				What [param camera] got in its last frame, with the weights. A place is 0 to 1 over the view, with V down. Empty when the module changed nothing.
+			</description>
+		</method>
+		<method name="get_module_weight" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="module" type="int" />
+			<description>
+				The weight of a module (a [code]MODULE_[/code] constant).
+			</description>
+		</method>
+		<method name="set_module_weight">
+			<return type="void" />
+			<param index="0" name="module" type="int" />
+			<param index="1" name="weight" type="float" />
+			<description>
+				0 turns the module off, 1 leaves it as the effects ask for.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="chromatic_aberration_weight" type="float" setter="set_module_weight" getter="get_module_weight" default="1.0">
+			The weight of Chromatic Aberration.
+		</member>
+		<member name="distortion_weight" type="float" setter="set_module_weight" getter="get_module_weight" default="1.0">
+			The weight of Distortion.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Off: no effect changes the screen.
+		</member>
+		<member name="flash_weight" type="float" setter="set_module_weight" getter="get_module_weight" default="1.0">
+			The weight of Flash.
+		</member>
+		<member name="negative_weight" type="float" setter="set_module_weight" getter="get_module_weight" default="1.0">
+			The weight of Negative.
+		</member>
+		<member name="radial_blur_weight" type="float" setter="set_module_weight" getter="get_module_weight" default="1.0">
+			The weight of Radial Blur.
+		</member>
+		<member name="vignette_weight" type="float" setter="set_module_weight" getter="get_module_weight" default="1.0">
+			The weight of Vignette.
+		</member>
+		<member name="weight" type="float" setter="set_weight" getter="get_weight" default="1.0">
+			Weakens everything that effects ask for on the screen.
+		</member>
+	</members>
+	<constants>
+		<constant name="MODULE_DISTORTION" value="1" enum="Module">
+			Distortion.
+		</constant>
+		<constant name="MODULE_RADIAL_BLUR" value="2" enum="Module">
+			Radial Blur.
+		</constant>
+		<constant name="MODULE_CHROMATIC_ABERRATION" value="3" enum="Module">
+			Chromatic Aberration.
+		</constant>
+		<constant name="MODULE_NEGATIVE" value="4" enum="Module">
+			Negative.
+		</constant>
+		<constant name="MODULE_VIGNETTE" value="5" enum="Module">
+			Vignette.
+		</constant>
+		<constant name="MODULE_FLASH" value="6" enum="Module">
+			Flash.
+		</constant>
+	</constants>
+</class>
