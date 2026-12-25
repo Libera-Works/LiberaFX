@@ -609,6 +609,8 @@ engine's shaders for that renderer, which is long; the shader cache keeps them.
   Compatibility. The file that the import makes plays, so a texture that stays the same works.
 - **GPU particles and fluids** failed the whole effect. They are left out now, with one warning for each effect (§12).
 - **The plugin asks the world, not the device**, so the editor's mobile preview shows what the game shows.
+- **A solid material of ours was never drawn in the editor's mobile preview** since #518, which waits until all its shaders are there. In the
+  preview Unreal makes a shader only when something is drawn with it. The wait is only for the device's own level now.
 - **Decals and soft particles** work in Mobile, and every Post Process value but the radial blur.
 - **Not run:** a phone, and Vulkan or Metal.
 

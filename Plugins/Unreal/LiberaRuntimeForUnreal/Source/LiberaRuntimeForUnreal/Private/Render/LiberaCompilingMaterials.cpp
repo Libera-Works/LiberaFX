@@ -7,6 +7,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialRenderProxy.h"
 #include "Misc/App.h"
+#include "RHI.h"
 #include "UObject/WeakObjectPtr.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
@@ -45,7 +46,9 @@ void FLiberaMaterialWait::Start(TConstArrayView<UMaterialInterface*> materials)
 
 bool FLiberaMaterialWait::IsOver(ERHIFeatureLevel::Type level) const
 {
-    if (bOver.load(std::memory_order_relaxed)) return true;
+    // #391: PrepareMaster asked for the device's level. For another one, the preview of the mobile renderer, Unreal compiles a shader
+    // when something is drawn with it, so all of them are never there and the primitive would never be drawn.
+    if (level != GMaxRHIFeatureLevel || bOver.load(std::memory_order_relaxed)) return true;
     for (const auto* waiting : Waiting)
     {
         const auto* material = waiting->GetMaterialNoFallback(level);
