@@ -1,51 +1,295 @@
-# Post Process cards (#112)
+# Post process: effects give values, materials change the screen (#526)
 
-Status: contract decided 2026-12-10 (before RC), render targets revised the same day; implementation in phases (§5).
+Status: design of 2026-12-25, after a trial in all three engines (§7). It replaces the design of 2026-12-10 (#112). Until
+request 6 of §8 has landed, the node Post Process Screen and the plugins' own pass still do the work.
 
-Screen-wide effects driven by an effect's timing: shock-wave distortion, a hit flash, chromatic aberration,
-vignette, radial blur, a bloom kick. The contract fixes what the cards output and what the engines receive, so
-packages and engine glue do not change shape after RC.
+Decided by the user:
 
-## 1. Building blocks
+- An effect never touches the screen. It gives **values** (Output Properties) and draws into **buffers** (Distortion).
+- A **LIBERA Post Process Controller** takes the values of all playing effects and drives the materials. A game switches off,
+  weakens and chooses there.
+- The plugin owns the buffers: it makes them, binds them and frees them.
+- What changes the screen is **one material for each change**, written once (`.lsl`), generated for each engine, and run by the
+  **engine's own post process**. Its place (depth of field, tone mapping) and order are set on the engine's own asset, and
+  nowhere in an effect or a project setting.
+- This is in before the release candidate.
 
-Revised 2026-12-10 (before RC): the dedicated Distortion Renderer card is replaced by **render targets**. A renderer
-card does not know where it draws; a **Target** card above it does. Distortion becomes one render target plus one
-post-process material, and later screen effects reuse the same pieces.
+```
+effect ── Output Properties ──► Core: merge for each camera ──► Controller ──► parameters ─┐
+effect ── draws into a buffer ─► the plugin's texture of this camera ──────────────────────┤
+                                                                                           ▼
+                                      the engine's post process:  … ► material ► material ► … 
+```
 
-| Piece | Where | Role |
-| --- | --- | --- |
-| **Post Process Screen** (`PostProcessScreen`) | Effect Graph, top level | Effect-wide screen values (§1.1) |
-| **Target** card | Above renderer cards (CPU Particle, GPU Particle, Direct Draw) | Chooses the buffer its renderers draw into (§1.2) |
-| **Render target slot** | Project settings | A named screen buffer and what its channels mean (§1.3) |
-| **Material RGBA output** | Engine Material / Procedural Material | The values written into the target (§1.4) |
-| **Post-process material** | Project settings + Shader SDK | Reads slots and the Screen block, changes the scene colour (§1.5) |
+## 1. What cannot change after the release candidate
 
-### 1.1 Screen node (effect-wide, at most 16 per effect)
+| What | Where |
+| --- | --- |
+| Names, types and meaning of the output values | §2 |
+| How several effects are combined | §3 |
+| The numbers of the modules and the C functions | §3.2 |
+| The Controller's class and its public names | §4 |
+| Names of the parameters and buffers in a material | §4.2 |
+| Which assets a plugin ships, their paths and what a game puts where | §5 |
+| What a package holds: ordinary Output Properties, and no `consumer` in a slot | §2.3, §9.2 |
 
-Effect-wide values, evaluated on the CPU each frame from the card's inputs (signals, curves, Scalability):
+Free to add later without breaking anything: more modules, more parameters of a module (0 = no change), modules of a project,
+choosing effects by Game Tag.
 
-| Index | Parameter | Neutral | Combines by |
+## 2. The values
+
+### 2.1 Modules
+
+A module is one change of the screen: one shader, one material. All are in one table, `Core/Shared/PostProcess/Modules.json`
+(number, name, parameters, type, range, how they combine). Core, the compiler, the editor's list of names and the plugins are
+generated from it or read it.
+
+| No. | Module | Output Property | Type | Combines by | Range |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Distortion | none: its values are in the buffer **Distortion** | | the slot's blend | |
+| 2 | Radial Blur | `PostProcess.RadialBlur.Strength` | Float | max | 0 to 1 |
+| | | `PostProcess.RadialBlur.Center` | World Position | average, weighted by strength | |
+| 3 | Chromatic Aberration | `PostProcess.ChromaticAberration.Strength` | Float | max | 0 to 0.05 of the screen's width |
+| 4 | Negative | `PostProcess.Negative.Strength` | Float | max | 0 to 1 |
+| 5 | Vignette | `PostProcess.Vignette.Strength` | Float | max | 0 to 1 |
+| 6 | Flash | `PostProcess.Flash.Color` | Color (linear; RGB × A is added) | sum | 0 to 64 |
+
+- 0 always means "no change", so weakening is a multiplication.
+- **A place is a place in the world.** The centre of the blur is a World Position. Core projects it for each camera, so it is right
+  in a split screen and in an orthographic view. Without this property the centre is the origin of the effect. Behind the camera
+  it is the middle of the screen, as today. A later value at a place uses the same type.
+- Distortion has no value: the material that draws into the buffer already has a strength, and a second one would change the
+  distortion of all other effects too. (It was parameter 15 of the node.)
+
+### 2.2 Values about the whole effect
+
+All are optional and stand once in an effect.
+
+| Output Property | Type | Without it | Meaning |
 | --- | --- | --- | --- |
-| 0 | exposure (EV) | 0 | sum |
-| 1 | saturation (delta, applied as 1 + x) | 0 | sum |
-| 2 | contrast (delta, 1 + x) | 0 | sum |
-| 3–5 | tint RGB (delta, multiplies by 1 + x) | 0 | sum |
-| 6 | vignette (0–1) | 0 | max |
-| 7 | chromatic aberration (fraction of screen width) | 0 | max |
-| 8–10 | flash RGB (added, linear HDR) | 0 | sum |
-| 11 | radial blur strength (0–1) | 0 | max |
-| 12–13 | radial blur centre (screen UV) | 0.5 | weighted by blur strength |
-| 14 | bloom intensity (delta) | 0 | sum |
-| 15 | distortion scale (delta on 1) | 0 | sum |
+| `PostProcess.Weight` | Float | 1 | multiplies every value of the effect |
+| `PostProcess.FalloffStart`, `PostProcess.FalloffEnd` | Float | 0, 0 (off) | metres from the camera: full until Start, nothing from End on |
+| `PostProcess.FadeOffScreen` | Bool | false | nothing while the effect's origin is outside the view |
+| `PostProcess.Priority` | Float | 0 | whole number, larger = more important |
+| `PostProcess.Override` | Bool | false | replaces effects of lower priority |
 
-Every parameter is a delta from neutral, so "nothing" is all zeros and weights scale linearly.
+Distance and view belong to a camera, and an effect does not know the cameras. That is why these are values that Core works out,
+and not nodes in the graph.
 
-- **Weight** (0–1) multiplies every delta. **Distance falloff** (start, end metres from the effect origin to the
-  drawing view) and **screen falloff** (origin outside the view frustum → 0) multiply the weight.
-- The radial blur centre defaults to the effect origin projected into the drawing view.
-- **Priority** (int, default 0) and **Mode** (Blend, Override): see §3.
+### 2.3 In the editor and in the package
 
-### 1.2 Target cards
+- An author uses the ordinary **Output Property** node. Its Name offers the list of §2.1 and §2.2; choosing one sets the Type.
+  Add Node finds the same entries by name ("Radial Blur" gives an Output Property with that name).
+- The beginning `PostProcess.` is reserved. A name that is not in the table, or a wrong type, is an error when the effect is built.
+  So a later version can add names without meeting one that somebody already uses.
+- A package holds them as ordinary Output Properties. The game can read them with the ordinary getter. They raise no
+  "changed" event: they change in every frame.
+- A game that wants something of its own needs no module: any other Output Property, the getter and its own material.
+
+## 3. Several effects at once
+
+### 3.1 The rule
+
+The rule of 2026-12-10 stays and moves from "all 16 numbers" to "each module":
+
+1. weight = `Weight` × distance × view × quality fade × the Controller's weights.
+2. In a module, only effects that give it a value take part. Effects with Override count at the highest priority that has one;
+   they are averaged by weight and replace everything below.
+3. Effects without Override at that priority or above are added by the rule in the table (sum, max, average).
+4. The result is cut to its range. A module whose result is 0 is **off**: its material does not run.
+
+### 3.2 Core and C ABI
+
+`liberafx::post_process::merge` stays the only place with the rule. The block of 16 floats goes; it is replaced by one entry for
+each module:
+
+```c
+typedef struct LiberaPostProcessEntry {   /* 48 bytes */
+    uint32_t module; int32_t priority; uint32_t mode; float weight;
+    float values[8];                      /* in the table's order; a World Position is already screen UV, V down */
+} LiberaPostProcessEntry;
+
+libera_spawnable_host_post_process_entries(host, cameraToWorld, projection, entries, capacity, &count);
+libera_post_process_merge(entries, count, merged, capacity, &mergedCount);   /* only modules that are on */
+```
+
+Numbers of modules are never given twice. An engine that does not know a number skips it.
+
+## 4. The Controller
+
+### 4.1 Names
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| What a user places | actor `ALiberaPostProcessController` | component `LiberaFxPostProcessController` | node `LiberaPostProcessController` |
+| Everything on or off | `bPostProcessEnabled` | `enabled` | `enabled` |
+| Everything weaker | `Weight` | `Weight` | `weight` |
+| One module weaker or off | `SetModuleWeight(Module, Weight)` | `SetModuleWeight(module, weight)` | `set_module_weight(module, weight)` |
+| What a camera gets now | `GetModuleValues` | `TryGetModuleValues` | `get_module_values` |
+
+- One Controller for each world. **Without one, no effect changes the screen.** A second one does nothing and says so once in the log.
+- The weights also hold for Distortion: they become its material's strength.
+- Weights of modules are shown in the inspector as one slider for each module of the table.
+- The Controller has no place and no order: these are on the engine's asset.
+
+### 4.2 What a material can read
+
+The names follow one rule from module and parameter. A material of the game that has one of them gets the value too.
+
+| | Unreal (parameter) | Unity (global of the camera) | Godot (uniform) |
+| --- | --- | --- | --- |
+| Buffer Distortion | `LiberaDistortion` | `_LiberaDistortion` | `libera_distortion` |
+| Strength of the distortion | `LiberaDistortionStrength` | `_LiberaDistortionStrength` | `libera_distortion_strength` |
+| Radial Blur, Strength | `LiberaRadialBlurStrength` | `_LiberaRadialBlurStrength` | `libera_radial_blur_strength` |
+| … and so on | `Libera<Module><Parameter>` | `_Libera<Module><Parameter>` | `libera_<module>_<parameter>` |
+
+- **Buffers are read with 0 to 1 over the view**, whatever the size of the scaled screen. So the same material works before and after
+  an upscaler and in each part of a split screen. V grows down; the generated code turns it where the engine needs that.
+- An empty buffer reads as 0.
+- Values are of this camera and this frame. They are never written into an asset on disk.
+
+## 5. What a user sees and does
+
+The shipped order is the one of today's pass, and its place too: after transparent objects, before depth of field, bloom and tone
+mapping. The order is Distortion, Radial Blur, Chromatic Aberration, Negative, Vignette, Flash.
+
+### 5.1 Unreal
+
+Shipped in the plugin's content, folder `PostProcess`: for each module a material `M_Libera<Module>` (domain Post Process, one
+Custom node with the generated `.ush`) and an instance `MI_Libera<Module>`. A script writes them with the oldest supported Unreal,
+as the other shipped assets.
+
+1. Place **LIBERA Post Process Controller** in the level. Its list **Materials** holds the six instances. Done.
+2. To change a place or an order: duplicate an instance into the project, set **Blendable Location** and **Blendable Priority** on it, and put it in the list.
+3. To treat it like any other post process material: put the instance into a **Post Process Volume** instead. The Controller still gives
+   it its values, and does not add the same material a second time.
+
+The Controller gives a material to a view only while its module is on. It does so where the view is set up, after the volumes
+are blended (`ISceneViewExtension::SetupView`), through the engine's own `OverrideBlendableSettings`; the view then has its own material
+instance, which gets this view's values and buffer. The buffer is a render target for each view, filled before the engine's
+first post process pass.
+
+### 5.2 Unity
+
+Shipped in `Runtime/PostProcess`: for each module `Libera<Module>.shader` and `Libera<Module>.mat`. They are files in the repository.
+
+1. On the Universal Renderer asset choose **LIBERA FX → Add Post Process** (a button of the Controller does the same). It adds
+   **Libera Fx Post Process Feature** (it draws the buffers and sets the values of the camera) and one
+   **Libera Fx Screen Material** feature for each module.
+2. Place **Libera Fx Post Process Controller** in the scene. Done.
+3. To change an order: drag the feature in the renderer's list. To change a place: set its **Injection Point**.
+
+`Libera Fx Screen Material` is URP's own `FullScreenPassRendererFeature` with one addition: it adds no pass while its module is off.
+URP's own feature with our material works too, and then always costs its pass.
+
+Built-in pipeline: the component **Libera Fx Screen Material** on the camera, one for each material (`OnRenderImage`). The order is the
+order of the components, the place is set by the engine's attribute for effects before tone mapping. *Not tried yet (§7).*
+
+### 5.3 Godot
+
+Shipped in the addon, folder `post_process`: `libera_post_process.tres`, a **Compositor** with the entries below, and for each module a
+canvas shader and its `ShaderMaterial`. They are files in the repository.
+
+1. Place **LiberaPostProcessController** in the scene. A camera without a Compositor (its own or the one of the WorldEnvironment) then draws
+   with the shipped one. Done.
+2. With a Compositor of the game: press **Add LIBERA passes** on the Controller. It adds `LiberaPostProcessEffect` first (it draws
+   the buffers) and one **LiberaScreenEffect** for each module. Its only property is the module.
+3. To change an order: move the entry in the Compositor's list.
+4. After tone mapping: remove the entry there and place a **LiberaScreenRect** (a `ColorRect` that fills its viewport) with the module's material
+   in a CanvasLayer. The order is the order in the tree.
+
+The buffers are named textures of the viewport's own render buffers (`RenderSceneBuffersRD.create_texture("LiberaFX", "Distortion")`): the
+engine keeps them apart for each viewport and frees them when the size changes.
+
+### 5.4 Preview
+
+The Live Preview scene of each plugin holds a Controller with the shipped materials. An author sees the effect as a game with the
+defaults shows it.
+
+## 6. Recommendations
+
+### 6.1 The node Post Process Screen goes
+
+It goes in the last request before the release candidate, in one step with the block of 16 numbers, the composite shader and the
+`consumer` of a slot. Keeping it means two ways to say the same thing, one of which a game cannot move.
+
+- **HitFlash** is written again by its generator with Output Properties and must look as before (compared with its old pictures).
+- **Projects made with a preview version** show the node as an unknown node and keep all its data. The documentation has one table
+  "old input → new name". As before, there is no reader for old formats before the first release.
+- **The frozen HitFlash in `Tests/PastAssets`** has to be converted once. This needs the user's permission, as each time before.
+- Several Screens in one effect, each with its own distance, become one set of values for each effect. No bundled sample uses more than one.
+
+### 6.2 Exposure, contrast, saturation, tint and bloom go to the game
+
+Each engine has them, a game has already set them up, and a second place that changes them works against the first. An effect that wants
+to change them gives an ordinary Output Property (for example `Saturation`), and the game puts it on its own volume or environment. This also
+removes the code that today changes the bloom of a camera behind the game's back.
+
+Vignette stays as a module: HitFlash needs it, its cost is one read, and it is part of a hit.
+
+### 6.3 Flash and Negative need the exposure
+
+Unreal gives a material before tone mapping the light of the scene, not the light after exposure. A flash of 3 is then strong in a dark room and
+nothing under the sun. The generated Unreal code of these two divides the flash by the exposure and takes the negative of the exposed light; the
+other modules only move or scale colours and need nothing. Today Unreal adds the flash in its own colour grading, so its picture will change a
+little and come nearer to the other two.
+
+Negative is `max(0, 1 − colour)`, mixed by the strength. Before tone mapping everything brighter than 1 becomes black; behind it, it is the negative
+of the picture that a player sees.
+
+## 7. The trial
+
+A throwaway build of Distortion as a material of its own, 2026-12-25. Two views side by side; magenta lines are "another effect of
+the game". Straight lines: Distortion ran before them. Bent lines: after them.
+
+@@TRIAL@@
+
+### 7.1 Cost
+
+Counted in the shader, not measured. One **read** is one sample of the full screen for each pixel.
+
+| | Reads of the screen | Reads of a buffer |
+| --- | --- | --- |
+| Today, whatever is on | 37 (12 steps × 3 colours + 1) | 1 |
+| Distortion | 1 | 1 |
+| Radial Blur | 12 | 0 |
+| Chromatic Aberration | 3 | 0 |
+| Negative, Vignette, Flash | 1 each | 0 |
+| **All six** | **19** | **1** |
+| **HitFlash** (blur, aberration, vignette, flash) | **17** | **0** |
+
+- The split reads less, because today every step of the blur reads three times even without aberration.
+- It has more passes: six for all, four for HitFlash, one for a shock wave; today it is one. Unity copies the screen once for each
+  feature. Godot's compute pass writes into a texture and copies it back (today too). Unreal changes between two textures without a copy.
+- On a phone each pass loads and stores the whole screen, so the number of passes weighs more there than the reads.
+- A module that is off costs no pass, a game without a playing effect pays nothing.
+- **Measuring (quiet PC, not done):** @@MEASURE@@
+
+## 8. Requests
+
+Each lands green by itself. All six are before the release candidate; 3, 4 and 5 can run side by side.
+
+1. **Contract.** `Modules.json`; the names, their list in the editor and the errors; the lowering; Core's merge for each module and the
+   projection of a World Position; the C ABI. Nothing in an engine uses it yet. *Tests:* the names, all merge rules, split screen and
+   orthographic centre, results equal to the old merge for one Screen.
+2. **Shaders.** The six modules as `.lsl` with their three outputs, and `Export-EngineSdk` for an own engine. *Tests:* they compile for every
+   engine; each alone equals today's composite with only that value.
+3. **Unreal.** Controller, buffer for each view, assets and their script, preview scene. The old pass stays quiet in a world with a Controller.
+   *Tests:* the trial's pictures, on 5.8 and 5.9.
+4. **Unity.** The same for URP and the built-in pipeline.
+5. **Godot.** The same for Forward+ and Mobile (Mobile draws instead of computing, as today), and the rectangle after tone mapping.
+6. **The old way goes.** The node, the block of 16, the composite, `consumer`, the bloom code; HitFlash and its frozen copy; the pages of
+   the documentation in both languages; the tables of the engines (`postProcess` then means the Controller). *Tests:* HitFlash looks as before.
+
+Later, in any order: modules of a project, choosing by Game Tag, more modules.
+
+If time gets short, 1 and 6 decide the release candidate: they hold everything that a saved project or a game's code sees.
+
+## 9. Buffers that effects draw into
+
+Unchanged since 2026-12-10, except that the plugin alone makes the textures and that a slot has no consumer.
+
+### 9.1 Target cards
 
 ```
 CPU Particle / GPU Particle / Direct Draw
@@ -62,14 +306,14 @@ CPU Particle / GPU Particle / Direct Draw
   a Distortion target, for example). + Add Target offers Framebuffer when the node has none; at most one Framebuffer
   per node. A node with no targets or no renderers draws nothing, which is not an error (such a particle may exist
   only to write Fields, for example).
-- **Render Texture** targets pick a slot by name from the project's slot list (§1.3). A node may hold several Render
+- **Render Texture** targets pick a slot by name from the project's slot list (§9.2). A node may hold several Render
   Texture targets, at most one per slot.
 - A renderer card is the same card under any Target: the Render Graph, the geometry and the material pin do not
   change. Only the buffer and the blend come from the Target (its slot).
 - Card names and eligibility come from node JSON (`rendererCards`, plus a target-card definition), not editor code.
   Menus offer only renderers that the chosen Target can take (#121).
 
-### 1.3 Render target slots (project settings)
+### 9.2 Render target slots (project settings)
 
 The runtime, not an effect, owns the textures. An effect never allocates a screen buffer, so the first play of an
 effect does not stall on texture creation, and the game picks formats freely (RG8, RG16F, half size, none at all).
@@ -80,22 +324,20 @@ A slot definition (project data, shipped with the engine plugin like the engine 
 | --- | --- |
 | `name` | Unique, shown in the Target menu (for example `Distortion`) |
 | `channels` | R, G, B, A: label and value range (signed or 0..1); documentation for material authors |
-| `blend` | Default blend: Add, Max, Alpha or Multiply (Alpha and Multiply depend on draw order, see Sort Order in §4); a material may override it per draw |
+| `blend` | Default blend: Add, Max, Alpha or Multiply (Alpha and Multiply depend on draw order, see Sort Order in §9.4); a material may override it per draw |
 | `clear` | Value at the start of each view (RGBA) |
-| `clearMode` | Every Frame (default) or In Use (§4) |
+| `clearMode` | Every Frame (default) or In Use (§9.4) |
 | `depthTest` | Fragments behind the scene depth are discarded (the target sits in the world) |
-| `consumer` | The post-process material that reads it (§1.5), or none |
 
 - At most 8 slots per project. The default project defines one: **Distortion** = RG signed UV offset (fraction of
-  width, height), Add, clear 0, depth test on, consumer `builtin:distortion-composite`.
-- **Runtime binding.** At initialization the game (or the engine glue's defaults) registers an engine texture per
-  slot name, per view when it renders several views. Format and size are the game's choice; a material's RGBA is
-  narrowed by the texture format.
+  width, height), Add, clear 0, depth test on. The field `consumer` goes with request 6 (§8): the buffer only offers its texture, and the material that reads it is the game's.
+- **Runtime binding.** The plugin makes, binds and frees one texture for each slot and view; the game has nothing to
+  make. Format and size can be set by the game; a material's RGBA is narrowed by the texture format.
 - **Unbound slot = skipped.** When a slot has no texture, every renderer under a Target with that slot and the
-  slot's consumer are skipped for that view. This is not an error; the debugger lists unbound slots that effects use.
+  material that reads it see an empty buffer. This is not an error; the debugger lists unbound slots that effects use.
 - **Editor preview** allocates preview textures from the slot list at full size, RGBA16F.
 
-### 1.4 Material RGBA output
+### 9.3 Material RGBA output
 
 A renderer writes its material's RGBA output, whatever the Target. Nothing on the renderer card sets a strength:
 the value is the material's.
@@ -109,87 +351,7 @@ the value is the material's.
   Material pin inputs like any material (#122). A normal-map distortion is a Procedural Material that samples a
   texture and maps RG × 2 − 1.
 
-### 1.5 Post-process materials
-
-A post-process material reads one or more slots and the merged Screen block (§2) and changes the scene colour once
-per view. It is a Shader SDK module, so all three engines run the same code.
-
-- `builtin:distortion-composite` (the existing PostProcess module): after translucency, before tone mapping and
-  bloom, the scene colour is resampled at `uv − offset × distortionScale` (clamped to the screen);
-  `distortionScale` is Screen parameter 15 + 1. V grows down the screen in every engine; Unity's textures start
-  with the bottom row, so its composite turns V (Options.z = 1, #489).
-- A new screen effect = a new slot + a new post-process material. Renderer cards, Target cards, the package format
-  and the Screen ABI do not change.
-
-## 2. Engine ABI
-
-Engines usually play many effect hosts, so the runtime gives each host's Screens for one camera and merges
-everything once per view (§3):
-
-```
-libera_spawnable_host_post_process_entries(host, const double cameraToWorld[16], const double projection[4],
-                                           LiberaPostProcessEntry* entries, uint32_t capacity, uint32_t* count)
-libera_post_process_merge(const LiberaPostProcessEntry* entries, uint32_t count, float out[16], uint32_t* active)
-```
-
-- The view is the camera the engine draws with, in the same layout as `libera_render_graph_set_view` (the runtime
-  has no view names; one call per drawing camera). With the host's Owner Matrix it gives the distance falloff, the
-  screen falloff and the projected radial blur centre. `projection` is the camera's projection in host units
-  (mode 0 perspective / 1 orthographic, vertical FOV in radians or orthographic height, aspect, near;
-  [camera views](camera-views.md), #124): the frustum for perspective cameras, the orthographic height otherwise.
-- `LiberaPostProcessEntry` = 16 floats (values), weight (falloffs applied), priority, mode, reserved (80 bytes).
-- How the values travel (implemented 2026-12-10): the compiler lowers each Screen to eight FloatX4 rows and two
-  Game I/O ports of kind 5 **PostProcess** (`__LFX_POST_PROCESS.<n>.values`, `.control`; the prefix is reserved).
-  control = (weight, falloff start, falloff end, screen falloff) (priority, mode, blur centre at effect, 0) (0) (0).
-  The root program evaluates them every step like any value; PostProcess ports never raise Game I/O events.
-
-- `out` = the 16 parameters of §1.1 after merging (neutral when `activeCount` is 0, so the engine can skip the pass).
-- The block layout is version 1 of the post-process contract; new parameters go after index 15 in a larger block
-  with the same first 16 floats.
-### 2.1 Render targets in packages and engines
-
-- Every renderer entry in a package carries `target`: `{ "kind": "framebuffer" }` or
-  `{ "kind": "renderTexture", "slot": "<name>" }`. The package lists the slot names it uses; the engine resolves them
-  against the project's slot list when it loads the package (an unknown name is a load error; an unbound one is
-  skipped at draw time, §1.3).
-- The engine glue registers textures by slot name and owns the per-view draw: renderers under a Render Texture
-  target draw into the bound texture with the slot's blend and depth test, then the slot's consumer runs.
-
-| Engine | Screen block | Render targets and post-process materials |
-| --- | --- | --- |
-| Unreal | SceneViewExtension (post-process settings blended per view) | SceneViewExtension passes after translucency; textures registered per view |
-| Unity | URP Renderer Feature / HDRP Custom Pass (volume weights) | the same feature; RenderTextures registered by the game |
-| Godot | CompositorEffect | CompositorEffect; RD textures registered by the game |
-
-All three apply the same shader modules (Shader SDK `.lsl`) for post-process materials, so the result matches.
-How a renderer reaches a non-framebuffer texture differs per engine and per draw path (Unreal Procedural Materials
-are generated material assets, for example); that is the engine glue's work, phase by phase (§5).
-
-## 3. Several effects at once
-
-Merging is in the runtime core (one function), deterministic, independent of draw order:
-
-1. Cards with Mode **Override** take part only at the highest priority that has any Override card; the
-   Override cards there are blended by weight (normalized when weights sum over 1) and **replace** everything of
-   lower priority.
-2. Then every **Blend** card at that priority or above adds its weighted deltas by the rule in the table (sum or
-   max; the blur centre is averaged by blur strength).
-3. Each result is clamped to its range (exposure ±8 EV, saturation and contrast −1…4, tint −1…4, vignette and blur
-   0–1, aberration 0–0.05, flash 0–64, bloom −1…16, distortion scale −1…4).
-
-Render targets need no merge step: every effect that uses a slot draws into the same per-view texture, combined
-by the slot's blend (Add and Max are order independent; Alpha follows draw order). The consumer runs once per view.
-
-## 4. Decisions (RC gate)
-
-- [x] Screen node: 16 delta parameters, weight, falloffs, priority, mode.
-- [x] Engine ABI for the Screen: one merged 16-float block per view per frame.
-  (Revised 2026-12-10: the view is the engine camera matrix, not a view name.)
-- [x] Combining several effects: priority + Override / Blend, sum or max per parameter, clamped.
-- [x] Render targets (revised 2026-12-10): Target cards above unchanged renderer cards; named slots in project
-  settings (name, channels, blend, clear, depth test, consumer, at most 8); textures owned and registered by the
-  runtime, unbound = skipped; material RGBA is the written value; post-process materials consume slots.
-- [x] Distortion = slot `Distortion` (RG signed, Add) + `builtin:distortion-ring` + `builtin:distortion-composite`.
+### 9.4 Clearing, blend and order
 
 - [x] **When a slot is cleared** (decided 2026-12-10): a slot's `clearMode` is **Every Frame** (default; Libera clears
   to `clear` at the start of each view) or **In Use** (the content is kept while any effect writes the slot; when none
@@ -209,34 +371,10 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   Order** (int, default 0); within a target, lower draws first, ties keep the package order. The Framebuffer target
   uses Sort Order for translucent ordering where the engine allows it.
 
-## 5. Later (implementation)
+### 9.5 Record of the building
 
-- [x] Core merge (`LbPostProcess.cpp`), Screen node, compiler lowering, host entries and C ABI, tests (2026-12-10).
-- [x] ~~Distortion Renderer card~~ (D1, 2026-12-10; replaced by render targets before release). Its Shader SDK
-  module `Distortion` becomes the body of `builtin:distortion-ring`.
-- [x] Unreal Screen block: `ULiberaPostProcessSubsystem` + `FWorldSceneViewExtension::SetupView` change
-  `FinalPostProcessSettings` (exposure bias, saturation, contrast, tint, vignette, fringe, colour offset, bloom);
-  `Libera.Runtime.PostProcess` (2026-12-10).
-- [x] Composite module `Core/Shared/Shaders/PostProcess` (distortion, radial blur, aberration, colour;
-  Options.x = 0 skips the colour part for Unreal, which applies it natively) (2026-12-10).
-- [x] Unreal radial blur: `AddLiberaPostProcessPass` in LiberaGpuRuntime from `PrePostProcessPass_RenderThread`;
-  blocks reach the render thread per `FSceneView::GetViewKey()` (`FLiberaPostProcessViewBlocks`).
-- [x] Godot: `LiberaPostProcessEffect` (CompositorEffect, POST_TRANSPARENT), players publish entries
-  per camera after each advance. #387: every drawing camera of the effect's world (`viewports::drawing()`, #386) gets the
-  entries of its own place, unless the game names a camera. Bloom (`LiberaFxGodotPostProcessBloom`): Godot's glow runs after
-  the composite, from the Environment, so a camera with a bloom change draws with a copy of its Environment
-  (`camera_set_environment`), which follows the original every frame; the game's resource is never written. Comparing its 98 properties
-  costs at most about 0.01 ms of CPU time for each such camera and frame (11 µs measured from GDScript on a desktop).
-  Forward+ computes the composite. Mobile's scene colour cannot be written by a compute shader, so there the same
-  arithmetic (`PostProcessColour.lsl`) is drawn as a full-screen triangle into a copy and the copy back
-  (`LiberaFxGodotPostProcessDraw`, module `post-process-draw`). Its 10 bit colour stores half the light: Options.w undoes
-  that before the maths and does it again after it. Below a light of 2 both renderers give the same picture
-  (`post_process_views_smoke`); above it the light is cut. On a desktop GPU the two draws were lost in the noise (about
-  0.1 to 0.2 ms at 1920 × 1080); on a phone nothing has been measured. Without a Screen or a Distortion draw no
-  compositor effect is added.
-- [x] Unity: built-in command buffer (`CameraEvent.BeforeImageEffects`) and URP 17 `LiberaFxPostProcessFeature`
-  (Render Graph compute pass, bloom delta on the volume stack); HDRP not covered.
-- [x] HitFlash sample (flash, radial blur, aberration, vignette); MCP sample list and operator skill.
+Where this record speaks of a composite or a consumer, §5 replaces it.
+
 - [x] R1 core: slot list in project settings, Target cards, `target` in packages, Procedural Material RGBA output
   mapping, `builtin:distortion-ring`, editor menus (#121 rule), docs EN/JA, MCP, tests and fixtures (2026-12-10).
   As built: slots live in the active team project's file (the user's Project settings file, a full path,
@@ -343,5 +481,3 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   its pins). Samples cannot carry project slots, so the trail needs the user to set the Distortion slot to InUse
   (documented in render-targets.md §Samples); both compile against the default slot list, so the past-asset run
   checks them. Checked by `--particle-samples` and frozen in `Tests/PastAssets`.
-- [ ] Engine acceptance of the passes (Unreal `Libera.Runtime.PostProcess` and `Libera.Runtime.PostProcessViewBlocks`, Godot `post_process_smoke.gd`
-  Forward+, Unity `LiberaPostProcessVerification.Run`).
