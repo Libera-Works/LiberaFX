@@ -74,6 +74,15 @@ internal static class LocalFieldTests
     // particles read both the root's and A's velocity. Engines resolve them through the parent chain.
     public static void WriteFixture(string directory)
     {
+        var package = SpawnableGroupPackage.Compile(Nested(out var reader));
+        File.WriteAllBytes(Path.Combine(directory, "local-field-nested.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        // B's GPU programs payload: engine tests bind its consumer by node id and renderer material.
+        File.WriteAllBytes(Path.Combine(directory, "local-field-nested.json"), package.Templates.Single(item => item.ContainerId == reader).GpuPrograms);
+    }
+
+    /// <summary>A fluid at the root and one in group A; the GPU particle of group B, inside A, reads both.</summary>
+    internal static GraphSnapshot Nested(out Guid reader)
+    {
         var factory = new GraphWorkspaceViewModel(new UndoRedoManager());
         // The engines' fluid fixture settings (24 x 40, warm colour) so their colour checks apply.
         GraphNodeSnapshot Fluid(string name)
@@ -95,10 +104,8 @@ internal static class LocalFieldTests
         var groupA = Spawnable("A", new GraphSnapshot([LocalFieldTestGraphs.Container(aFluid), startB, groupB], [new(startB.Id, groupB.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false });
         var startA = Node(onStart, null);
         var document = new GraphSnapshot([startA, LocalFieldTestGraphs.Container(rootFluid), groupA], [new(startA.Id, groupA.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
-        var package = SpawnableGroupPackage.Compile(document);
-        File.WriteAllBytes(Path.Combine(directory, "local-field-nested.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
-        // B's GPU programs payload: engine tests bind its consumer by node id and renderer material.
-        File.WriteAllBytes(Path.Combine(directory, "local-field-nested.json"), package.Templates.Single(item => item.ContainerId == groupB.Id).GpuPrograms);
+        reader = groupB.Id;
+        return document;
     }
 
     // #183: a fluid is stored in its scope's Local Field graph. Saving and loading keeps it there, the compiler runs it as the

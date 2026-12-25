@@ -422,6 +422,7 @@ public static partial class DrawOrderTests
         WriteRenderViewFixtures(directory);
         WriteQualityLodFixture(directory);
         WriteFeatureLevelFixtures(directory);
+        WriteLevelsOffFixtures(directory);
         WriteQualityLodFadeFixture(directory);
         WriteExposureFixtures(directory); // #284
         WriteQualityLodSkipFixtures(directory);

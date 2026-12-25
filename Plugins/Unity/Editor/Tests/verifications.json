@@ -1250,6 +1250,15 @@
       "timeoutSeconds": 900,
       "$comment": "#438: a decal's picture has its right side at the box's +X and its top at +Z (Direct Decal and GPU decal, a 6 x 3 m box). Needs URP."
     },
+    "LiberaFx.Unity.Editor.LiberaDecalOffVerification.Run": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#391: a decal that is off at a quality tier or a Feature Level is not drawn, also alone in its effect (CPU and GPU). Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run": {
       "pipelines": ["urp"],
       "env": {

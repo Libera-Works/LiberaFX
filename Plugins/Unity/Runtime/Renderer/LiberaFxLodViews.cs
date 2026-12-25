@@ -182,6 +182,7 @@ namespace LiberaFx.Unity
             if (levels == null || sort.lodEntry < 0 || !owner) return true;
             var tier = CurrentTier(levels);
             if (!levels.Limited(sort.lodEntry, tier)) return true;
+            if (levels.Never(sort.lodEntry, tier)) return false; // no camera has to be asked, and perhaps none was
             var any = false;
             var seen = false;
             foreach (var pair in states)
