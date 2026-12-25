@@ -184,13 +184,14 @@ class Case:
         self.label = name if mix == 'new' else f'{name}, {mix}'
         self.markers = folder / 'markers'
         self.markers.mkdir(parents=True)
-        self.room(0, 'unreal-build')
+        self.room(-1_000_000, 'unreal-build')
         self.room(1_000_000)   # no case depends on the memory of this machine
         self.failures: list[str] = []
         self.running: dict[str, subprocess.Popen] = {}
         self.made = 0
 
     def room(self, gigabytes: int, lock: str = 'tests') -> None:
+        # -1_000_000 is always enough: a running Unreal build takes its own need off the free memory of this machine, which can leave less than 0.
         (self.folder / f'{lock}.room').write_text(str(gigabytes))
 
     # --- Holders -----------------------------------------------------------------------------------------
@@ -673,7 +674,7 @@ def memory(case: Case) -> None:
     case.wait_holds('ciGodot', 'another compile of the CI')
     case.stop('ciGodot')
     case.stays('ciUnreal', 'The Unreal build started without memory for it.')
-    case.room(0, 'unreal-build')
+    case.room(-1_000_000, 'unreal-build')
     case.wait_holds('ciUnreal', 'the Unreal build of the CI with memory')
     case.stays('agentD', 'Three compiles, one of them in the slot of the CI.')
     # An agent's build waits too, but holds nobody back. After the longest wait it starts all the same.
@@ -705,7 +706,7 @@ def checking(case: Case) -> None:
         case.wait_ticket('check', name)
     case.stays('check1', 'A second check ran without memory for it.')
     case.suspend('check1')
-    case.room(0, 'check')
+    case.room(-1_000_000, 'check')
     case.stays('check2', 'A check started out of turn.')
     case.resume('check1')
     case.wait_holds('check1', 'the second check with memory for it')
@@ -745,7 +746,7 @@ def testing(case: Case) -> None:
     case.start('later', 'tests', kind='new')
     case.wait_ticket('tests', 'later')
     case.suspend('job2Tests')
-    case.room(0)
+    case.room(-1_000_000)
     case.stays('later', 'A test run started out of turn.')
     case.resume('job2Tests')
     case.wait_holds('job2Tests', 'the second test run with memory for it')
