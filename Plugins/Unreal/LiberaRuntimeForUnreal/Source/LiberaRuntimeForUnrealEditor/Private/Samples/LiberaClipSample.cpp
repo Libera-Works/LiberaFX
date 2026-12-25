@@ -62,7 +62,7 @@ static UMaterial* baseMaterial()
     }
     material->GetEditorOnlyData()->BaseColor.Connect(0, color);
     material->GetEditorOnlyData()->Roughness.Connect(0, roughness);
-    material->bUsedWithSkeletalMesh = true;
+    material->SetUsageByFlag(MATUSAGE_SkeletalMesh, true);
     material->PostEditChange();
     return material;
 }
