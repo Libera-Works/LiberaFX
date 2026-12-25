@@ -18,7 +18,7 @@ internal static class ProceduralModelPlayback
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
             Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var message = new byte[512];
-            var described = Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, out var description, message, (ulong)message.Length);
+            var described = Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, 0, out var description, message, (ulong)message.Length);
             if (described != 0) throw new InvalidOperationException(Encoding.UTF8.GetString(message).TrimEnd('\0'));
             Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));
             for (var step = 0; step < Math.Max(splines.Length, 1); step++)
@@ -57,7 +57,7 @@ internal static class ProceduralModelPlayback
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SetCurve(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string slot, uint index, uint type, uint closed, float[] knots, uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int Describe(byte[] json, ulong size, uint includePreview, out nint description, byte[] message, ulong capacity);
+    private delegate int Describe(byte[] json, ulong size, uint includePreview, uint featureLevel, out nint description, byte[] message, ulong capacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateAdapter(nint description, uint index, out nint adapter);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Update(nint adapter, ulong host, nint scope, double time, out uint dirty);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Model(nint adapter, nint view);

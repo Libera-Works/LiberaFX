@@ -507,8 +507,8 @@ public sealed class PreviewHost : IDisposable
                 var supportsCurveDelta = _assets?.Supports(id, "fcurveDeltaV1") == true;
                 var supportsParameterDelta = preview.ParameterDeltaCapability is not { } deltaCapability ||
                     _assets?.Supports(id, deltaCapability) == true;
-                message = withBindings ? bindingsPackage.Prepare(publication, force, resourceContext, supportsCurveDelta) :
-                    package.Prepare(publication, force, resourceContext, supportsCurveDelta, supportsParameterDelta);
+                message = withBindings ? bindingsPackage.Prepare(publication, force, resourceContext, supportsCurveDelta, engineDefinition.Id) :
+                    package.Prepare(publication, force, resourceContext, supportsCurveDelta, supportsParameterDelta, engineDefinition.Id);
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or
                 TimeoutException or JsonException or ArgumentException or NotSupportedException)

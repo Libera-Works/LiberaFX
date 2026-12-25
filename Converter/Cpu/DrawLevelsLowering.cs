@@ -14,6 +14,8 @@ namespace LiberaFx.Converter.Cpu;
 /// memberships share one entry); RenderTargets.Resolve writes it as the target's "levels". A membership in a band its
 /// tier no longer has is dropped (Notes reports it). Renderers drawn at every tier and distance get no entry, and a
 /// scope without entries writes no drawLevels.
+/// The Feature Levels that a card or a row above it is off at (#391, docs/design/target-renderers.md §12) go the same way: an entry
+/// has them as a mask in "offAt", which is written only when one is not 0, and the root lists the level of each renderer of the engine.
 /// </summary>
 public static class DrawLevelsLowering
 {
@@ -21,7 +23,7 @@ public static class DrawLevelsLowering
 
     /// <summary>One scope's resolved settings and entries.</summary>
     public sealed record ScopeTable(double Hysteresis, IReadOnlyList<IReadOnlyList<double>> Bands,
-        IReadOnlyList<IReadOnlyList<TierMembership>> Entries, double Transition = DrawLevels.DefaultTransition);
+        IReadOnlyList<IReadOnlyList<TierMembership>> Entries, double Transition, IReadOnlyList<int> OffAt);
 
     /// <summary>The drawLevels of each scope: the root under null, each Spawnable Group under its node id.</summary>
     public sealed class Table
@@ -34,14 +36,17 @@ public static class DrawLevelsLowering
 
         /// <summary>#231: the rows set to Stop that are off at some tier.</summary>
         public List<Stop> Stops { get; } = [];
+
+        /// <summary>#391: a row is off at some Feature Level, so the package says the level of each renderer.</summary>
+        public bool UsesFeatureLevels => Spawnables.Values.Append(Root).Any(scope => scope?.OffAt.Any(mask => mask != 0) == true) || Stops.Any(stop => stop.OffAt != 0);
     }
 
     /// <summary>
     /// #231 a row set to Stop (quality-lod.md §8.1.4): its kind ("spawnable", "cpu", "gpu"), the scope holding the
     /// system (null: the root; a Spawnable Group's own id for kind spawnable), its node id and the tiers it is stopped at
-    /// (bit t = off at tier t: its effective membership there is never).
+    /// (bit t = off at tier t: its effective membership there is never), and the Feature Levels (bit l - 1 = off at level l).
     /// </summary>
-    public sealed record Stop(string Kind, Guid? Container, Guid Node, int Tiers);
+    public sealed record Stop(string Kind, Guid? Container, Guid Node, int Tiers, int OffAt);
 
     public const string StopsProperty = "simulationStops";
 
@@ -53,26 +58,29 @@ public static class DrawLevelsLowering
         try { scopes = DrawOrder.Build(graph); }
         catch (InvalidDataException error) { throw new InvalidDataException("Quality and LOD: " + error.Message, error); }
         var changes = new Dictionary<Guid, IReadOnlyList<NodeParameterSnapshot>>();
-        var effective = Effective(graph, scopes, out var sources);
+        var effective = Effective(graph, scopes, out var sources, out var offAt);
         table.Stops.AddRange(Stops(graph, scopes));
         foreach (var scope in scopes)
         {
             var levels = ScopeLevels(graph, scope, sources);
             var bands = levels.Tiers.Select(tier => DrawLevels.Resolve(tier, presets, out _)).ToArray();
             var entries = new List<IReadOnlyList<TierMembership>>();
+            var masks = new List<int>();
             var keys = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var entry in scope.Entries)
             {
                 var membership = Fit(effective[entry.Renderer.Id], bands);
+                var mask = offAt[entry.Renderer.Id];
                 int? index = null;
-                if (!membership.All(tier => tier.All))
+                if (mask != 0 || !membership.All(tier => tier.All))
                 {
-                    var key = DrawLevels.SerializeMembership(membership);
+                    var key = mask + DrawLevels.SerializeMembership(membership);
                     if (!keys.TryGetValue(key, out var existing))
                     {
                         existing = entries.Count;
                         keys[key] = existing;
                         entries.Add(membership);
+                        masks.Add(mask);
                     }
                     index = existing;
                 }
@@ -81,7 +89,7 @@ public static class DrawLevelsLowering
                     : DrawOrderEdits.With(entry.Renderer.Parameters, DrawLevels.RendererParameterId, "string", JsonSerializer.SerializeToElement(""));
             }
             var resolved = entries.Count == 0 ? null : new ScopeTable(levels.Hysteresis, bands, entries,
-                levels.Transition ?? QualityLevels.CurrentTransition);
+                levels.Transition ?? QualityLevels.CurrentTransition, masks);
             if (scope.GroupId is { } id) { if (resolved is not null) table.Spawnables[id] = resolved; }
             else table.Root = resolved;
         }
@@ -107,6 +115,7 @@ public static class DrawLevelsLowering
                 item["system"] = nodeId(stop.Container, stop.Node).ToString("D");
             }
             item["tiers"] = stop.Tiers;
+            if (stop.OffAt != 0) item[OffAtProperty] = stop.OffAt;
             list.Add(item);
         }
         root[StopsProperty] = list;
@@ -124,11 +133,34 @@ public static class DrawLevelsLowering
             var tiers = 0;
             for (var tier = 0; tier < membership.Count; tier++)
                 if (membership[tier].IsNever) tiers |= 1 << tier;
-            if (tiers == 0) continue;
+            var offAt = place.EffectiveOffAt;
+            if (tiers == 0 && offAt == 0) continue;
             var container = place.Ancestors.LastOrDefault(row => row.Kind == DrawLevelsRowKind.Group)?.Node.Id;
             var kind = node.Kind == GraphNodeKind.SpawnableGroup ? "spawnable" : node.Kind.Value == "CpuParticle" ? "cpu" : "gpu";
-            yield return new Stop(kind, kind == "spawnable" ? node.Id : container, node.Id, tiers);
+            yield return new Stop(kind, kind == "spawnable" ? node.Id : container, node.Id, tiers, offAt);
         }
+    }
+
+    /// <summary>#391: the Feature Levels an entry or a Stop row is off at, as a mask (bit l - 1 = level l).</summary>
+    public const string OffAtProperty = "offAt";
+
+    /// <summary>#391: the root render configuration's level of each renderer (LbSpawnableHostQualityStops.cpp loadRendererLevels).</summary>
+    public const string RendererLevelsProperty = "featureLevels";
+
+    /// <summary>
+    /// Adds the Feature Level of each renderer of the package's engine, with the project's changes, by the id that the engine's plugin
+    /// reports. All of them, not only the checked ones: a renderer that the project does
+    /// not check can still be the one in use.
+    /// </summary>
+    public static byte[] AddRendererLevels(byte[] render, string engine)
+    {
+        var levels = TargetRenderers.Choices(TargetRenderers.Current)
+            .Where(choice => string.Equals(choice.Engine?.Id, engine, StringComparison.OrdinalIgnoreCase) && choice.Renderer is not null)
+            .Select(choice => KeyValuePair.Create(choice.Renderer!.Id, (JsonNode?)JsonValue.Create(choice.LiberaFeatureLevel!.Value))).ToArray();
+        if (levels.Length == 0) return render; // an engine without a definition: nothing is switched off there
+        var root = JsonNode.Parse(render)!.AsObject();
+        root[RendererLevelsProperty] = new JsonObject(levels);
+        return JsonSerializer.SerializeToUtf8Bytes(root);
     }
 
     /// <summary>#233: the root render configuration's budget settings (LbSpawnableHostQualityStops.cpp loadBudget).</summary>
@@ -194,6 +226,7 @@ public static class DrawLevelsLowering
                 (JsonNode)new JsonArray(bands.Select(band => (JsonNode)JsonValue.Create(band)).ToArray())).ToArray()),
             ["entries"] = new JsonArray(scope.Entries.Select(entry => (JsonNode)DrawLevels.PackageEntry(entry)).ToArray())
         };
+        if (scope.OffAt.Any(mask => mask != 0)) root[Property]![OffAtProperty] = new JsonArray(scope.OffAt.Select(mask => (JsonNode)JsonValue.Create(mask)).ToArray());
         // #249: the transition window in seconds (the default 0.5: omitted).
         if (scope.Transition != DrawLevels.DefaultTransition) root[Property]!["transition"] = scope.Transition;
         // #146: the project's default tier, for engines choosing bands while the game provides none (High: omitted).
@@ -245,9 +278,10 @@ public static class DrawLevelsLowering
     // Each card's membership met with the rows above it, and for each Spawnable scope the Effect node copy whose bands
     // it counts (absent: the effect's).
     private static Dictionary<Guid, IReadOnlyList<TierMembership>> Effective(GraphSnapshot graph, IReadOnlyList<DrawOrderScope> scopes,
-        out Dictionary<Guid, GraphNodeSnapshot?> sources)
+        out Dictionary<Guid, GraphNodeSnapshot?> sources, out Dictionary<Guid, int> offAt)
     {
         var result = new Dictionary<Guid, IReadOnlyList<TierMembership>>();
+        offAt = [];
         sources = [];
         IReadOnlyList<DrawLevelsRow> rows;
         try { rows = DrawLevelsTree.Build(graph, scopes); }
@@ -257,9 +291,11 @@ public static class DrawLevelsLowering
             try
             {
                 // Rows above are visited first, so a broken membership is reported on its own row.
-                _ = DrawLevels.Membership(place.Row.Node);
+                _ = (DrawLevels.Membership(place.Row.Node), place.Row.OffAt);
                 if (place.Row.Kind == DrawLevelsRowKind.Group) sources[place.Row.Node.Id] = place.BandSource?.Node;
-                if (place.Row.Kind == DrawLevelsRowKind.Card) result[place.Row.Node.Id] = DrawLevelsTree.Effective(place);
+                if (place.Row.Kind != DrawLevelsRowKind.Card) continue;
+                result[place.Row.Node.Id] = DrawLevelsTree.Effective(place);
+                offAt[place.Row.Node.Id] = place.EffectiveOffAt;
             }
             catch (InvalidDataException error)
             {

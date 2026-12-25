@@ -159,13 +159,13 @@ void crafted()
     auto handle = LiberaRenderDescriptionHandle{};
     char message[256];
     // The ribbon's tint input carries a material parameter, so the ribbon misses its own tint input: rejected.
-    require(libera_render_describe(reinterpret_cast<const uint8_t*>(json.data()), json.size(), 0, &handle, message,
+    require(libera_render_describe(reinterpret_cast<const uint8_t*>(json.data()), json.size(), 0, 0, &handle, message,
         sizeof(message)) == LIBERA_INVALID_BINARY && !handle && std::strlen(message) > 0);
     auto fixed = json;
     const auto at = fixed.find("\"materialParameter\":{\"name\":\"Tint\"");
     fixed.replace(at, std::string(R"("materialParameter":{"name":"Tint","kind":"vector","slot":0,"association":0,"index":-1})").size(),
         "\"materialParameter\":null");
-    require(libera_render_describe(reinterpret_cast<const uint8_t*>(fixed.data()), fixed.size(), 0, &handle, message,
+    require(libera_render_describe(reinterpret_cast<const uint8_t*>(fixed.data()), fixed.size(), 0, 0, &handle, message,
         sizeof(message)) == LIBERA_OK && handle);
 
     auto info = LiberaRenderDescriptionInfo{};
@@ -246,7 +246,7 @@ void corpus(const std::filesystem::path& directory)
             if (json.front() != '{') continue; // binary-format placeholders
             auto handle = LiberaRenderDescriptionHandle{};
             char message[512];
-            if (libera_render_describe(json.data(), json.size(), 1, &handle, message, sizeof(message)) != LIBERA_OK)
+            if (libera_render_describe(json.data(), json.size(), 1, 0, &handle, message, sizeof(message)) != LIBERA_OK)
             {
                 std::fprintf(stderr, "%s: %s\n", entry.path().string().c_str(), message);
                 std::abort();

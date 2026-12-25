@@ -1713,6 +1713,14 @@
     "lod_view_smoke": {
       "files": [
         {
+          "from": "draw-order/feature-levels-godot-1.lfxp",
+          "to": "feature-levels-godot-1.lfxp"
+        },
+        {
+          "from": "draw-order/feature-levels-godot-3.lfxp",
+          "to": "feature-levels-godot-3.lfxp"
+        },
+        {
           "from": "draw-order/quality-lod-fade-shape.lfxp",
           "to": "quality-lod-fade-shape.lfxp"
         },

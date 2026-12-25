@@ -1,5 +1,6 @@
 {
   "NotDrawn.Own": "{0} では描かれません。",
+  "NotDrawn.StillUsed": "Feature Level {0} では、まだ次のノードが使っています：{1}",
   "NotDrawn.Inside": "中に {0} つ、{1} で描かれないノードがあります。",
   "NotDrawn.InsideStops": "{0} では、エフェクト全体が再生を始めません。",
   "NotDrawn.Limited": "{0} では制限があります：{1}",

@@ -620,7 +620,8 @@ struct GpuScopeConfig {
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     std::vector<gpu_payload::NodePackUse> nodePacks; // #326
 };
-auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, const Textures& textures,
+// featureLevel: godot_adapter::featureLevel of the package.
+auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, std::uint32_t featureLevel, const Textures& textures,
     GpuScopeConfig& out, godot::String& error) -> Result;
 
 } // namespace liberafx::godot_adapter::gpu_detail

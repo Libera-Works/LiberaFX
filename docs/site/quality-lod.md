@@ -29,6 +29,33 @@ A row above is the **parent**. Uncheck a draw or a group at a tier and nothing b
 
 A small **LOD** mark next to a check means the row draws in some LODs only at that tier (see below).
 
+#### Off for a Feature Level {#feature-levels}
+
+When the [Target Renderers](engine-differences.md#renderers) of your project
+have different **Feature Levels**, the table gets one more column for each of
+those levels, after the quality tiers. The heading's tooltip names the
+renderers. Use it for a row that a small renderer cannot draw, or should not:
+uncheck GPU sparks at Feature Level 1, for example, and give that level simpler
+ones.
+
+- A row draws where its quality tier **and** the Feature Level of the renderer
+  in use are checked. Everything is checked at first.
+- A row that is off at a level is no longer [grey](engine-differences.md#grey-nodes)
+  for the renderers of that level, and what is inside it is not either. A
+  texture or material beside the rows stays grey until every row that uses it is
+  off there.
+- The engine does not make what only such rows use. So an effect starts in a
+  renderer that could not play one of its rows. In Unity the pipeline can change
+  while the game runs: there everything is made, and what is off is not drawn.
+- The exported effect knows the level of each renderer. Export your effects
+  again after you changed a level in the project settings.
+- **When off** counts here too: with **Hide** the simulation goes on. GPU particles
+  that a renderer cannot run do not run there with either choice.
+- Fluids and Post Process Screens have no row yet.
+
+Feature Levels are LIBERA FX's own scale, not the one of your engine or of
+Direct3D.
+
 #### See one level in the graph {#quality-view}
 
 In the row of buttons of the **Outliner**, open **Quality: All** and check the
@@ -57,7 +84,7 @@ half transparent on their own.
 Spawnable Group, CPU Particle and GPU Particle rows have a **When off** choice at the end of the row:
 
 - **Hide** (default) — where the row is off, it is only not drawn. Its simulation keeps running, so it shows its current state as soon as it is on again.
-- **Stop** — at the quality tiers where the row is off (its own check, or a parent's), its simulation stops too: its particles and running Spawnable instances end, its spawns are dropped, and it costs nothing. When the tier turns it on again it starts **empty** at the effect's current age: nothing is replayed and nothing catches up (a group spawned once at the start does not come back; a burst at age 0 does not fire again). LOD distances never stop a simulation: cameras share it.
+- **Stop** — at the quality tiers and Feature Levels where the row is off (its own check, or a parent's), its simulation stops too: its particles and running Spawnable instances end, its spawns are dropped, and it costs nothing. When the tier turns it on again it starts **empty** at the effect's current age: nothing is replayed and nothing catches up (a group spawned once at the start does not come back; a burst at age 0 does not fire again). LOD distances never stop a simulation: cameras share it.
 
 Use Stop for a heavier version of a system kept for high tiers: make one CPU or GPU Particle per tier, check each at its own tiers, and set both to Stop, so only the one for the current tier runs. Anything that reads a stopped row (signals, fields, topology) sees it empty. Spawns a stopped Spawnable Group drops are counted in the statistics (`qualityStopSpawns`, [Limits and costs](limits-and-costs.md#what-is-counted)).
 
@@ -153,4 +180,4 @@ Where an engine differs: [Engine differences](engine-differences.md).
 
 ## For AI clients
 
-`libera_quality_lod` reads and edits the effect's hysteresis, transition (seconds), LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups) and When off (`whenOff`: `hide` or `stop`), and its budget (action `budget`). `libera_quality_settings` reads and edits the project's tier names, default tier, LOD presets, LOD transition and budget groups. `libera_statistics` with `profilePath` (and `tier`) measures the effect under a profile's budget and says why it would be hidden or stopped.
+`libera_quality_lod` reads and edits the effect's hysteresis, transition (seconds), LOD distances and presets, and each row's membership (draws, cards and Spawnable Groups), the Feature Levels it is off at (action `featureLevel`) and When off (`whenOff`: `hide` or `stop`), and its budget (action `budget`). `libera_quality_settings` reads and edits the project's tier names, default tier, LOD presets, LOD transition and budget groups. `libera_statistics` with `profilePath` (and `tier`) measures the effect under a profile's budget and says why it would be hidden or stopped.

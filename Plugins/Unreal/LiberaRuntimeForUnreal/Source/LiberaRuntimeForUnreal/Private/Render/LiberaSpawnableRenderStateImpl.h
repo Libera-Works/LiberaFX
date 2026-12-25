@@ -717,6 +717,9 @@ struct FLiberaSpawnableRenderState::FImpl
     // One white texel (shared): the texture of a built-in sprite or decal, which draws its quad or box in the colour.
     UTexture2D* MakeWhiteTexture();
 
+    // #391: LIBERA FX's Feature Level of the renderer in use for the package; what is off at it is not made. 0: none.
+    uint32 FeatureLevel = 0;
+
     // #139: a scope's render configuration arrives as Core's draw descriptions (liberafx::draw::describeRender); the
     // readers below only resolve engine assets, check material parameters and pick engine materials.
     bool ReadDraws(const std::vector<std::uint8_t>& bytes, const liberafx::SpawnablePackage& package, FDefinition& definition);

@@ -112,7 +112,8 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     }
     auto impl = std::make_shared<Impl>();
     auto root = GpuScopeConfig{};
-    auto result = readGpuScope(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration,
+    const auto level = featureLevel(package); // #391
+    auto result = readGpuScope(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, level,
         textureBindings, root, error);
     const auto addPacks = [&](const std::vector<gpu_payload::NodePackUse>& packs) {
         for (const auto& pack : packs)
@@ -142,7 +143,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         auto definition = EmitterTemplate{};
         definition.containerId = entry.containerId;
         auto scope = GpuScopeConfig{};
-        result = readGpuScope(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, textureBindings, scope, error);
+        result = readGpuScope(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, level, textureBindings, scope, error);
         addPacks(scope.nodePacks);
         definition.emitters = std::move(scope.emitters);
         definition.fluids = std::move(scope.fluids);

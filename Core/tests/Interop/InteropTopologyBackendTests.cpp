@@ -47,7 +47,7 @@ struct Player {
             &size) == LIBERA_OK);
         auto description = LiberaRenderDescriptionHandle{};
         char message[256];
-        require(libera_render_describe(json.data(), size, 0, &description, message, sizeof(message)) == LIBERA_OK);
+        require(libera_render_describe(json.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
         auto info = LiberaRenderDescriptionInfo{};
         info.structSize = sizeof(info);
         require(libera_render_description_info(description, &info) == LIBERA_OK);

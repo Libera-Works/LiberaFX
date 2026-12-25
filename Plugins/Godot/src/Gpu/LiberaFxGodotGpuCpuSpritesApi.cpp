@@ -2,6 +2,7 @@
 // LiberaFxGodotGpuCpuSprites.cpp.
 #include "LiberaFxGodotGpuCpuSpritesState.h"
 #include "../Procedural/LiberaFxGodotProceduralGpu.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace liberafx::godot_adapter {
@@ -27,10 +28,11 @@ void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws)
     auto* server = RenderingServer::get_singleton();
     if (!server || !server->get_rendering_device()) return;
     auto chain = false, textures = false, models = false, sorts = false, batches = false, values = false, parameters = false, worldPorts = false, worldOffset = false;
+    const auto level = featureLevel(package); // #391
     const auto read = [&](const std::vector<std::uint8_t>& configuration) {
         auto description = draw::RenderDescription{};
         // A configuration that cannot be read is left to play, which reports it.
-        if (configuration.empty() || draw::describeRender(configuration.data(), configuration.size(), description) != Result::Ok) return;
+        if (configuration.empty() || draw::describeRender(configuration.data(), configuration.size(), description, false, nullptr, level) != Result::Ok) return;
         textures |= std::any_of(description.procedural.begin(), description.procedural.end(),
             [](const auto& resource) { return resource.kind == draw::ProceduralKind::Texture; });
         if (!cpuSpritesOnGpu()) return;

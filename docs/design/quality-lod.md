@@ -159,6 +159,9 @@ and every renderer's `target` payload (CPU, Ribbon, Direct and GPU renderer bind
 - Validation (Core): ≤ 64 bands per tier (`kLbMaxLodBands`, a corrupt-data limit, not a design limit), distances finite,
   > 0, increasing, ≤ 1e9 m; band indices in range; ≤ 4096 entries; a target's `levels` names an existing entry;
   hysteresis 0–0.5. Anything else is `InvalidBinary` at load.
+- `offAt` (#391, target-renderers.md §12), only when a row is off at a Feature Level: one number per entry, bit l - 1 for
+  level l. A draw that is on at every tier has an entry too then. The package's header then has the flag 2097152, so an
+  older runtime refuses it instead of drawing everything.
 
 ### 4.2 Core
 

@@ -25,7 +25,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
 
     public CompiledPreviewMessage? Prepare(PreviewPublication publication, bool force,
         ResourceIdentityRenderContext? resources = null, bool supportsCurveDelta = false,
-        bool supportsParameterDelta = true)
+        bool supportsParameterDelta = true, string? engine = null)
     {
         var sameSignalStream = _signalDocument == publication.DocumentId &&
             ReferenceEquals(_signalGraph, publication.Graph);
@@ -102,6 +102,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 }, resourceContext: resources);
             // An automatic end does not wait for GPU particles without a known longest lifetime (#290): engines refuse it.
             if (package.RootGpuLifetime is { Known: false }) package = package with { AutoDestroyWhenIdle = false };
+            if (engine is not null) package = package.WithRendererLevels(engine); // #391: the preview shows what the engine's export does
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length > MaxPackageBytes)
                 throw new InvalidDataException("The preview package exceeds the 16 MiB packet limit.");

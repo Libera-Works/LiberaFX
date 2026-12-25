@@ -164,6 +164,7 @@ namespace LiberaFx.Unity
             return new LiberaFxPreparedScope
             {
                 templateId = templateId,
+                levels = scopeLevels,
                 renderView = renderView,
                 gpuContainerCount = (int)info.containerCount,
                 parentScopes = ParentScopes(payload),

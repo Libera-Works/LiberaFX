@@ -167,9 +167,10 @@ auto scope() -> Scope
     return out;
 }
 
-auto read(const Scope& scope, ScopePayload& out, draw::DescribeError* error = nullptr) -> Result
+auto read(const Scope& scope, ScopePayload& out, draw::DescribeError* error = nullptr, std::uint32_t featureLevel = 0) -> Result
 {
     auto json = ScopeJson{};
+    json.featureLevel = featureLevel;
     json.containers = reinterpret_cast<const std::uint8_t*>(scope.containers.data());
     json.containerBytes = scope.containers.size();
     json.programs = reinterpret_cast<const std::uint8_t*>(scope.programs.data());
@@ -689,6 +690,22 @@ void rendererRules()
     rejects(withPrograms(R"("mode":"fixed","extent":[1,2,3])", R"("mode":"fixed")"), "extent");
     rejects(withPrograms(R"("mode":"fixed","extent":[1,2,3])", R"("mode":"sometimes")"), "mode");
     {
+        // #391: a renderer that is off at the Feature Level is never drawn, and a ribbon is gone; the program stays.
+        auto off = withPrograms(R"("group":1,"order":3)", R"("group":1,"order":3,"levels":1)");
+        off.programs = replace(off.programs, R"("rule":"trail")", R"("rule":"trail","target":{"kind":"framebuffer","levels":0})");
+        off.render = replace(off.render, R"("renderView")", R"("drawLevels":{"entries":[[true,true,true,true,true],[true,true,true,true,true]],"offAt":[1,3]},"renderView")");
+        for (auto level = 0u; level <= 3; ++level)
+        {
+            auto payload = ScopePayload{};
+            require(read(off, payload, nullptr, level) == Result::Ok && payload.programs.size() == 1 && payload.fluids2D.size() == 1);
+            const auto hidden = level == 1 || level == 2;
+            const auto& renderer = payload.programs[0].renderers.at(0);
+            require(renderer.leftOut == hidden && levels::leftOut(payload.levels, renderer.target.levels) == hidden &&
+                renderer.renderGraph.stride == 16 && payload.programs[0].drawn() == (level != 1));
+            require(payload.programs[0].topologyDraws.size() == (level == 1 ? 0u : 1u));
+        }
+    }
+    {
         // Two render steps need two bindings; a program may carry several renderers.
         const auto step = R"({"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null})";
         auto twice = withPrograms(step, std::string(step) + R"(,{"id":"render2","kind":"RenderSprite"})");
@@ -902,6 +919,15 @@ void fluidRules()
         payload.generatedDrawBindings[0].output == GeneratedOutput::Color && payload.generatedDrawBindings[0].mainTexture);
     binding.programs = replace(binding.programs, R"("outputId":"ColorOutput")", R"("outputId":"DyeOutput")");
     rejects(binding, "main texture");
+    {
+        // #391: a draw that is off at the Feature Level needs no texture.
+        auto off = binding;
+        off.programs = replace(off.programs, R"("outputId":"DyeOutput")", R"("outputId":"ColorOutput")");
+        off.render = replace(off.render, R"("renderView")", R"("drawLevels":{"entries":[[true,true,true,true,true]],"offAt":[1]},"renderView")");
+        off.render = replace(off.render, R"({"kind":"ribbon",)", R"({"kind":"ribbon","target":{"levels":0},)");
+        for (auto level = 0u; level <= 3; ++level)
+            require(read(off, payload, nullptr, level) == Result::Ok && payload.generatedDrawBindings.size() == (level == 1 ? 0u : 1u));
+    }
     // A slot of an Engine Material: of a Model, Metaball or Decal renderer; no other kind reads one.
     binding.programs = replace(binding.programs, R"("mainTexture":true,"name":"")", R"("mainTexture":false,"name":"FluidTexture")");
     rejects(binding, "draw target");

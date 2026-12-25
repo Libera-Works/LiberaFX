@@ -90,6 +90,7 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
             return Impl->Fail(TEXT("Invalid or duplicate engine asset binding."));
         identities.Add(binding.Identity);
     }
+    if (draws) Impl->FeatureLevel = liberafx::featureLevelOf(package, LiberaRendererId(Impl->Owner.GetWorld())); // #391
     if (package.templates.size() > 128) return Impl->Fail(TEXT("The engine adapter supports at most 128 templates."));
     auto root = MakeUnique<FDefinition>();
     if ((draws && !Impl->ReadDraws(package.rootRenderConfiguration, package, *root)) ||

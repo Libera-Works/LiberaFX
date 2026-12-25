@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <string>
@@ -31,6 +32,12 @@ inline auto rendererId() -> const std::string&
         return std::string(method.utf8().get_data());
     }();
     return id;
+}
+
+// The Feature Level of this run for a package: what is off at it is not made. 0: nothing is off.
+inline auto featureLevel(const SpawnablePackage& package) -> std::uint32_t
+{
+    return withoutPicture() ? 0u : featureLevelOf(package, rendererId());
 }
 
 } // namespace liberafx::godot_adapter

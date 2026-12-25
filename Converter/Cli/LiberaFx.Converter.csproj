@@ -92,6 +92,7 @@
     <Compile Include="..\..\Editor\Models\Graph\DrawOrderEdits.cs" Link="Models\DrawOrderEdits.cs" />
     <Compile Include="..\Cpu\DrawOrderLowering.cs" Link="Services\DrawOrderLowering.cs" />
     <Compile Include="..\Cpu\DrawLevelsLowering.cs" Link="Services\DrawLevelsLowering.cs" />
+    <Compile Include="..\Cpu\ProceduralLevels.cs" Link="Services\ProceduralLevels.cs" />
     <Compile Include="..\..\Editor\Models\Graph\ParticleMaterialBindings.cs" Link="Models\ParticleMaterialBindings.cs" />
     <Compile Include="..\Cpu\ParticleMaterialCompilation.cs" Link="Services\ParticleMaterialCompilation.cs" />
     <Compile Include="..\Cpu\ParticleMaterialRenderCompilation.cs" Link="Services\ParticleMaterialRenderCompilation.cs" />
@@ -235,6 +236,7 @@
     <Compile Include="..\..\Editor\Models\Graph\TargetRenderers.cs" Link="Models\TargetRenderers.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererJudge.cs" Link="Models\RendererJudge.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererNeeds.cs" Link="Models\RendererNeeds.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\FeatureLevelUse.cs" Link="Models\FeatureLevelUse.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererReport.cs" Link="Models\RendererReport.cs" />
     <Compile Include="..\..\Editor\Services\Procedural\TextureMotion.cs" Link="Services\TextureMotion.cs" />
     <Compile Include="..\..\Editor\Services\Procedural\ProceduralPixelProgram.cs" Link="Services\ProceduralPixelProgram.cs" />

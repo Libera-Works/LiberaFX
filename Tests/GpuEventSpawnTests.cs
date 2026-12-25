@@ -47,7 +47,7 @@ internal static class GpuEventSpawnTests
         var message = new byte[512];
         var containers = JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers,
             new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
-        Require(read(containers, (ulong)containers.Length, programBytes, (ulong)programBytes.Length, render, (ulong)render.Length, out var payload, message, (ulong)message.Length) == 0,
+        Require(read(containers, (ulong)containers.Length, programBytes, (ulong)programBytes.Length, render, (ulong)render.Length, 0, out var payload, message, (ulong)message.Length) == 0,
             "Core reads the programs: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
         try
         {
@@ -62,7 +62,7 @@ internal static class GpuEventSpawnTests
         }
         finally { Export<Destroy>("libera_gpu_payload_destroy")(payload); }
         var brokenBytes = System.Text.Encoding.UTF8.GetBytes(broken);
-        Require(read(containers, (ulong)containers.Length, brokenBytes, (ulong)brokenBytes.Length, render, (ulong)render.Length, out _, message, (ulong)message.Length) != 0 &&
+        Require(read(containers, (ulong)containers.Length, brokenBytes, (ulong)brokenBytes.Length, render, (ulong)render.Length, 0, out _, message, (ulong)message.Length) != 0 &&
             System.Text.Encoding.UTF8.GetString(message).Contains("no GPU program of the scope publishes", StringComparison.Ordinal),
             "Core refuses an event spawn of an unpublished set: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
 
@@ -155,7 +155,7 @@ internal static class GpuEventSpawnTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
-        byte[] render, ulong renderBytes, out nint payload, byte[] message, ulong messageCapacity);
+        byte[] render, ulong renderBytes, uint featureLevel, out nint payload, byte[] message, ulong messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ProgramInfo(nint payload, uint index, byte[] info);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(nint payload);
 }

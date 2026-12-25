@@ -734,9 +734,10 @@ auto detail::Reader::metaball(const json::Value& item, std::string_view where, M
 }
 
 auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out, bool includePreview,
-    DescribeError* error) -> Result
+    DescribeError* error, std::uint32_t featureLevel) -> Result
 {
     auto reader = Reader{};
+    reader.featureLevel = featureLevel;
     auto result = RenderDescription{};
     const auto finish = [&](bool ok) {
         if (error) *error = reader.error;
@@ -774,7 +775,7 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
             result.sortGroups.push_back(static_cast<std::int32_t>(order));
         }
         reader.sortGroups = result.sortGroups;
-        if (auto message = std::string{}; levels::parse(root["drawLevels"], result.levels, message) != Result::Ok)
+        if (auto message = std::string{}; levels::parse(root["drawLevels"], result.levels, message, featureLevel) != Result::Ok)
             return finish(reader.fail("drawLevels", message));
         reader.levelEntries = result.levels.entries.size();
         const auto& nodes = root["nodes"];
@@ -811,6 +812,9 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
             for (auto other = 0u; other < index; ++other)
                 if (result.draws[other].nodeId == result.draws[index].nodeId)
                     return finish(reader.fail("render configuration", "two draws have the same nodeId"));
+        result.draws.erase(std::remove_if(result.draws.begin(), result.draws.end(), [&](const Draw& draw) {
+            return levels::leftOut(result.levels, draw.target.levels);
+        }), result.draws.end());
         if (!rowBindings(reader, root["gpuDrawTransforms"], "gpuDrawTransforms", 4, result.gpuDrawTransforms) ||
             !rowBindings(reader, root["gpuEmitterTransforms"], "gpuEmitterTransforms", 4, result.gpuEmitterTransforms) ||
             !rowBindings(reader, root["gpuDiscontinuity"], "gpuDiscontinuity", 6, result.gpuDiscontinuity) ||

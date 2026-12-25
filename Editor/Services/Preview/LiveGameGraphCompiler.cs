@@ -12,7 +12,7 @@ public sealed record LiveGameGraphSource(GraphSnapshot Graph, string Name, strin
 public static class LiveGameGraphCompiler
 {
     public static byte[] Compile(LiveGameGraphSource source, VfxCompileOptions? options = null,
-        ResourceIdentityRenderContext? resourceContext = null)
+        ResourceIdentityRenderContext? resourceContext = null, string? engine = null)
     {
         var libraries = string.IsNullOrWhiteSpace(source.GroupDirectory)
             ? Array.Empty<GroupAssetLibrary>() : [new GroupAssetLibrary(source.GroupDirectory)];
@@ -21,6 +21,7 @@ public static class LiveGameGraphCompiler
         // Use the SAME package compiler/converter as saved .lfxp, not a bespoke
         // parameter patch or preview payload. Never mutate the source/history.
         var package = SpawnableGroupPackage.Compile(graph, options: options, resourceContext: resourceContext);
+        if (engine is not null) package = package.WithRendererLevels(engine); // #391
         // The same rule as Core's validateLiveRestart (Core/Source/Live/LbLivePackage.h), checked here so the editor
         // reports it before sending: On Start alone is kept (a Direct Draw lowers to a one-particle burst on start;
         // the restarted instance fires it again), but not with templates it could spawn.

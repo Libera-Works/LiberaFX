@@ -51,6 +51,28 @@ auto parseUuid(std::string_view text, std::array<std::uint8_t, 16> &out) noexcep
   return nibbles == 32;
 }
 
+// The package's list of the engine's renderers.
+auto readRendererLevels(const json::Value &root, std::vector<RendererLevel> &out) -> Result
+{
+  out.clear();
+  if (!root.isObject() || !root.has("featureLevels")) return Result::Ok;
+  const auto &list = root["featureLevels"];
+  if (!list.isObject() || list.size() == 0 || list.size() > kLbMaxRendererLevels) return Result::InvalidBinary;
+  for (const auto &[id, value] : list.members()) {
+    const auto level = value.integer(0);
+    if (id.empty() || id.size() > SpawnableHost::kLbMaxRendererId || level < 1 || level > 3) return Result::InvalidBinary;
+    out.push_back({std::string(id), static_cast<std::uint8_t>(level)});
+  }
+  return Result::Ok;
+}
+
+auto levelIn(const std::vector<RendererLevel> &levels, std::string_view renderer) noexcept -> std::uint8_t
+{
+  for (const auto &known : levels)
+    if (known.id == renderer) return known.level;
+  return 0;
+}
+
 } // namespace spawnable_host_quality_stops_detail
 using namespace spawnable_host_quality_stops_detail;
 
@@ -85,16 +107,19 @@ auto SpawnableHost::Impl::loadQualityStops(const json::Value &root) -> Result
 
 auto SpawnableHost::Impl::loadRendererLevels(const json::Value &root) -> Result
 {
-  rendererLevels.clear();
-  if (!root.isObject() || !root.has("featureLevels")) return Result::Ok;
-  const auto &list = root["featureLevels"];
-  if (!list.isObject() || list.size() == 0 || list.size() > kLbMaxRendererLevels) return Result::InvalidBinary;
-  for (const auto &[id, value] : list.members()) {
-    const auto level = value.integer(0);
-    if (id.empty() || id.size() > SpawnableHost::kLbMaxRendererId || level < 1 || level > 3) return Result::InvalidBinary;
-    rendererLevels.push_back({std::string(id), static_cast<std::uint8_t>(level)});
-  }
-  return Result::Ok;
+  return readRendererLevels(root, rendererLevels);
+}
+
+auto featureLevelOf(const SpawnablePackage &package, std::string_view renderer) -> std::uint8_t
+{
+  const auto &bytes = package.rootRenderConfiguration;
+  const auto text = std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+  auto levels = std::vector<RendererLevel>{};
+  auto root = json::Value{};
+  if (renderer.empty() || text.find("\"featureLevels\"") == std::string_view::npos || !json::parse(text, root) ||
+      readRendererLevels(root, levels) != Result::Ok)
+    return 0;
+  return levelIn(levels, renderer);
 }
 
 auto SpawnableHost::Impl::stoppedTiersOf(const QualityStop &stop) const noexcept -> std::uint8_t
@@ -132,9 +157,7 @@ auto SpawnableHost::setRenderer(std::string_view id) -> Result
   auto &host = *impl_;
   if (host.renderer == id) return Result::Ok;
   host.renderer = std::string(id);
-  auto level = std::uint8_t{};
-  for (const auto &known : host.rendererLevels)
-    if (known.id == id) level = known.level;
+  const auto level = levelIn(host.rendererLevels, id);
   if (level == host.featureLevel) return Result::Ok;
   host.featureLevel = level;
   return host.configureStops();

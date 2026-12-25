@@ -17,16 +17,17 @@ public sealed class QualityLodMcpTools
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = "libera_quality_lod", Destructive = false, OpenWorld = false)]
-    [Description("Read or edit the active effect's quality and LOD: which draws, particles and Spawnable Groups play at each quality tier (0..4) and camera distance. action: read (default), hysteresis (value), transition (value), preset (tier, presetId), bands (tier, bands \"20, 60\"), membership (nodeId, tier, \"all\", \"never\" or \"0,1\"), whenOff (nodeId, \"stop\" or \"hide\"), budget (group, priority, whenOver). Returns the whole table with notes. Read the help before the first edit: parent rule, what stops a simulation, fading, budgets.")]
-    [McpToolHelp("Read or edit the active effect's quality and LOD (Draw Order card › Quality and LOD). The game passes the quality tier (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project may rename them); each camera picks its own LOD from its distance (to the effect's owner for root rows, to each Spawnable instance's Instance Matrix position for rows inside a Spawnable Group; an unconnected Instance Matrix pin is the world origin). Drawing only, except rows set to Stop (whenOff): a Spawnable Group or CPU / GPU Particle row with whenOff 'stop' also stops its simulation at the quality tiers it is off at (its particles and instances end, spawns are dropped, it starts empty when on again); LOD distances never stop a simulation, and Hide (the default) only stops drawing. One table for the whole effect: rows are draws (CPU Particle, GPU Particle, Direct Draw) with their renderer cards, and Spawnable Groups with the rows they hold. Each row has per tier a membership: all (every distance), LOD indices it draws in, or never. A row draws only where every row above it draws (the parent rule): a row whose parent is off at a tier cannot be edited there. The effect has one set of LOD bands per tier (increasing distances in metres; LOD i = nearer than bands[i]; farther than the last, only rows with 'all' draw) from a project preset (presetId) or custom, and one hysteresis (0..0.5, a fraction of the border distance) and one transition (0..10 seconds; unset = the project's value from libera_quality_settings, 0.5 by default: when a camera crosses a border, draws that turn off or on there keep drawing that long so a Procedural Material with the LOD Fade operation, or an engine material that uses the LIBERA LOD Fade helper, can fade them; draws without LOD Fade switch at once; 0 = always at once); each Spawnable Group instance measures from its own position. A tier without bands (the default) draws its rows at every distance. An Effect node row plays its own effect's LOD (all or never only) and its inner rows are read-only. action: read (default), hysteresis (value), transition (value in seconds; negative = use the project's value), preset (tier, presetId; empty presetId = custom, keeping the distances), bands (tier, bands as \"20, 60\"; rows keep their distances, a removed distance drops out, no bands left = every distance), membership (nodeId, tier, membership \"all\", \"never\" or LOD indices \"0,1\"), whenOff (nodeId of a Spawnable Group or CPU / GPU Particle row, membership \"stop\" or \"hide\"), budget (group, priority, whenOver). Budget (#233) is opt-in: by default every limit is unlimited and nothing is ranked, hidden or stopped (classic behaviour). With limits set, the game's shared effect world counts live instances, CPU particles and GPU slots against limits of the platform profile (.lfxprofile budgetEffects / maxCpuParticles / maxGpuParticles, and per project budget group [budget.<Group>]; each a number or 'unlimited', unset = unlimited); while over, the least significant instances (lower priority, then farther from the nearest camera, then younger, then a stable id: deterministic) are reduced by their whenOver: hide (simulate, draw nothing), stop (like a Stop row: particles and spawns end, comes back empty) or never (always kept, still counted). A reduced instance comes back when it fits under 90% and was reduced at least 0.5 s. group is a project budget group (libera_quality_settings) or empty; priority -1000000..1000000 (higher is kept), the game may override it per instance. Presets are baked when the effect compiles. Returns the tiers, the bands, the budget, the rows (nodeId, kind, membership, whenOff on rows that simulate, children) and notes a compile would print.")]
+    [Description("Read or edit the active effect's quality and LOD: which draws, particles and Spawnable Groups play at each quality tier (0..4) and camera distance. action: read (default), hysteresis (value), transition (value), preset (tier, presetId), bands (tier, bands \"20, 60\"), membership (nodeId, tier, \"all\", \"never\" or \"0,1\"), whenOff (nodeId, \"stop\" or \"hide\"), featureLevel (nodeId, featureLevel 1..3, membership \"on\" or \"off\"), budget (group, priority, whenOver). Returns the whole table with notes. Read the help before the first edit: parent rule, what stops a simulation, fading, budgets.")]
+    [McpToolHelp("Read or edit the active effect's quality and LOD (Draw Order card › Quality and LOD). The game passes the quality tier (0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic; the project may rename them); each camera picks its own LOD from its distance (to the effect's owner for root rows, to each Spawnable instance's Instance Matrix position for rows inside a Spawnable Group; an unconnected Instance Matrix pin is the world origin). Drawing only, except rows set to Stop (whenOff): a Spawnable Group or CPU / GPU Particle row with whenOff 'stop' also stops its simulation at the quality tiers it is off at (its particles and instances end, spawns are dropped, it starts empty when on again); LOD distances never stop a simulation, and Hide (the default) only stops drawing. One table for the whole effect: rows are draws (CPU Particle, GPU Particle, Direct Draw) with their renderer cards, and Spawnable Groups with the rows they hold. Each row has per tier a membership: all (every distance), LOD indices it draws in, or never. A row draws only where every row above it draws (the parent rule): a row whose parent is off at a tier cannot be edited there. The effect has one set of LOD bands per tier (increasing distances in metres; LOD i = nearer than bands[i]; farther than the last, only rows with 'all' draw) from a project preset (presetId) or custom, and one hysteresis (0..0.5, a fraction of the border distance) and one transition (0..10 seconds; unset = the project's value from libera_quality_settings, 0.5 by default: when a camera crosses a border, draws that turn off or on there keep drawing that long so a Procedural Material with the LOD Fade operation, or an engine material that uses the LIBERA LOD Fade helper, can fade them; draws without LOD Fade switch at once; 0 = always at once); each Spawnable Group instance measures from its own position. A tier without bands (the default) draws its rows at every distance. An Effect node row plays its own effect's LOD (all or never only) and its inner rows are read-only. action: read (default), hysteresis (value), transition (value in seconds; negative = use the project's value), preset (tier, presetId; empty presetId = custom, keeping the distances), bands (tier, bands as \"20, 60\"; rows keep their distances, a removed distance drops out, no bands left = every distance), membership (nodeId, tier, membership \"all\", \"never\" or LOD indices \"0,1\"), whenOff (nodeId of a Spawnable Group or CPU / GPU Particle row, membership \"stop\" or \"hide\"), featureLevel (nodeId, featureLevel 1..3, membership \"on\" or \"off\"), budget (group, priority, whenOver). Feature Levels group renderers by how much they can do: 1 minimal, 2 reduced, 3 full (the project's target renderers say which has which). A row that is off at a level is not drawn, and nothing is prepared for it, in the renderers of that level; whenOff holds there too, and so does the parent rule. Such a row no longer counts as not drawn for them. Use it for what a renderer cannot draw, never a tier. Budget (#233) is opt-in: by default every limit is unlimited and nothing is ranked, hidden or stopped (classic behaviour). With limits set, the game's shared effect world counts live instances, CPU particles and GPU slots against limits of the platform profile (.lfxprofile budgetEffects / maxCpuParticles / maxGpuParticles, and per project budget group [budget.<Group>]; each a number or 'unlimited', unset = unlimited); while over, the least significant instances (lower priority, then farther from the nearest camera, then younger, then a stable id: deterministic) are reduced by their whenOver: hide (simulate, draw nothing), stop (like a Stop row: particles and spawns end, comes back empty) or never (always kept, still counted). A reduced instance comes back when it fits under 90% and was reduced at least 0.5 s. group is a project budget group (libera_quality_settings) or empty; priority -1000000..1000000 (higher is kept), the game may override it per instance. Presets are baked when the effect compiles. Returns the tiers, the bands, the budget, the rows (nodeId, kind, membership, whenOff on rows that simulate, children) and notes a compile would print.")]
     public static Task<string> QualityLod(ActiveGraphProvider graphs,
-        [Description("read, hysteresis, transition, preset, bands, membership, whenOff or budget.")] string action = "read",
+        [Description("read, hysteresis, transition, preset, bands, membership, whenOff, featureLevel or budget.")] string action = "read",
         [Description("Quality tier 0..4 (preset, bands, membership).")] int tier = 2,
         [Description("Hysteresis 0..0.5 (hysteresis), or the transition in seconds 0..10 (transition).")] double value = 0.1,
         [Description("A project LOD preset id (preset); empty for custom bands.")] string? presetId = null,
         [Description("Band distances in metres, comma-separated (bands).")] string? bands = null,
         [Description("Row node GUID (membership): a renderer card, a draw or a Spawnable Group, nodeId from read.")] string? nodeId = null,
-        [Description("all, never, or LOD indices such as \"0,1\" (membership); stop or hide (whenOff).")] string? membership = null,
+        [Description("all, never, or LOD indices such as \"0,1\" (membership); stop or hide (whenOff); on or off (featureLevel).")] string? membership = null,
+        [Description("Feature Level 1..3 (featureLevel).")] int featureLevel = 0,
         [Description("Budget group name (budget); empty = none; omit to keep.")] string? group = null,
         [Description("Budget priority -1000000..1000000, higher is kept (budget); omit to keep.")] int? priority = null,
         [Description("hide, stop or never (budget); omit to keep.")] string? whenOver = null) =>
@@ -73,6 +74,18 @@ public sealed class QualityLodMcpTools
                     DrawLevelsEdits.SetStop(root, row, stop);
                     graph.SetQualityStop(row, stop);
                     break;
+                case "featureLevel":
+                    var limited = Guid.TryParse(nodeId, out var limitedGuid) ? limitedGuid : throw new ArgumentException("nodeId must be a GUID.");
+                    if (!LiberaFeatureLevels.IsValid(featureLevel)) throw new ArgumentException("featureLevel is 1 (minimal), 2 (reduced) or 3 (full).");
+                    var on = membership?.Trim() switch
+                    {
+                        "on" => true,
+                        "off" => false,
+                        _ => throw new ArgumentException("featureLevel takes membership \"on\" or \"off\".")
+                    };
+                    DrawLevelsEdits.SetFeatureLevelOn(root, limited, featureLevel, on);
+                    graph.SetFeatureLevelOn(limited, featureLevel, on);
+                    break;
                 case "budget":
                     var current = DrawLevelsEdits.Budget(root);
                     var budget = current with
@@ -86,7 +99,7 @@ public sealed class QualityLodMcpTools
                     DrawLevelsEdits.SetBudget(root, budget);
                     graph.SetEffectBudget(budget);
                     break;
-                default: throw new ArgumentException("action is read, hysteresis, transition, preset, bands, membership, whenOff or budget.");
+                default: throw new ArgumentException("action is read, hysteresis, transition, preset, bands, membership, whenOff, featureLevel or budget.");
             }
             return Describe(graph);
         });
@@ -188,17 +201,20 @@ public sealed class QualityLodMcpTools
             readOnly = row.ReadOnly ? true : (bool?)null,
             membership = row.Membership.Select(item => item.All ? (object)"all" : item.IsNever ? "never" : item.Bands),
             whenOff = DrawLevels.CanStop(row.Node) ? (DrawLevels.Stops(row.Node) ? "stop" : "hide") : null,
+            offAtFeatureLevels = row.OffAt == 0 ? null : DrawLevels.LevelsOf(row.OffAt),
             children = row.Children.Count == 0 ? null : row.Children.Select(Row).ToArray()
         };
+        var rows = graph.QualityLodRows();
         return new
         {
             tiers = QualityLevels.Tiers.Select((tier, index) => new { index, tier.Name, tier.Used }),
+            featureLevels = graph.FeatureLevelColumns(rows).Select(column => new { level = column.Level, renderers = column.Renderers.Select(renderer => renderer.Id) }),
             hysteresis = levels.Hysteresis,
             transition = levels.Transition,
             budget = levels.Budget ?? EffectBudget.Default,
             bands = levels.Tiers.Select((tier, index) => new { tier = index, presetId = tier.Preset, bands = tier.Bands }),
             notes = graph.QualityLodNotes(),
-            rows = graph.QualityLodRows().Select(Row).ToArray()
+            rows = rows.Select(Row).ToArray()
         };
     }
 

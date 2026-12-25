@@ -333,7 +333,7 @@ namespace LiberaFx.Unity
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_read(byte* containers, ulong containerBytes, byte* programs,
-            ulong programBytes, byte* renderConfiguration, ulong renderConfigurationBytes, out IntPtr payload, byte* message,
+            ulong programBytes, byte* renderConfiguration, ulong renderConfigurationBytes, uint featureLevel, out IntPtr payload, byte* message,
             ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_read_program(byte* delivery, ulong deliveryBytes, out IntPtr payload,
@@ -399,7 +399,7 @@ namespace LiberaFx.Unity
             ulong capacity, out ulong count);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int libera_render_describe(byte* json, ulong byteCount, uint includePreview, out IntPtr description,
+        internal static extern int libera_render_describe(byte* json, ulong byteCount, uint includePreview, uint featureLevel, out IntPtr description,
             byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern void libera_render_description_destroy(IntPtr description);
@@ -421,6 +421,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_level(IntPtr description, int entry, uint tier, int band,
             out byte enabled, out byte limited);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_level_off_at(IntPtr description, int entry, out uint featureLevels);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_draw_levels_entry(IntPtr description, uint draw, out int entry);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -583,7 +585,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Reads containers, the program manifest and the render configuration of one scope (any may be empty).</summary>
-        internal static NativeGpuPayload Read(byte[] containers, byte[] programs, byte[] renderConfiguration)
+        internal static NativeGpuPayload Read(byte[] containers, byte[] programs, byte[] renderConfiguration, uint featureLevel = 0)
         {
             NativeDescriptions.ValidateLayout();
             _ = LiberaFxProjectShaders.Current; // #327: Core knows the project's operators before a package names them
@@ -598,7 +600,7 @@ namespace LiberaFx.Unity
             fixed (byte* p = programs)
             fixed (byte* r = renderConfiguration)
                 result = NativeDescriptions.libera_gpu_payload_read(c, (ulong)containers.Length, p, (ulong)programs.Length, r,
-                    (ulong)renderConfiguration.Length, out handle, message, 1024);
+                    (ulong)renderConfiguration.Length, featureLevel, out handle, message, 1024);
             if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
                 throw new InvalidOperationException("GPU payload rejected by Core (" + result + "): " + NativeDescriptions.Message(message));
             return new NativeGpuPayload(handle);
@@ -833,8 +835,9 @@ namespace LiberaFx.Unity
                 "libera_render_description_info");
         }
 
-        /// <summary>Describes a render configuration; includePreview keeps the preview-only debug draws.</summary>
-        internal static NativeRenderDescription Describe(byte[] json, bool includePreview)
+        /// <summary>Describes a render configuration; includePreview keeps the preview-only debug draws, and what is off at featureLevel
+        /// (NativeSpawnableHost.FeatureLevel; 0 = none) is left out.</summary>
+        internal static NativeRenderDescription Describe(byte[] json, bool includePreview, uint featureLevel = 0)
         {
             NativeDescriptions.ValidateLayout();
             var message = stackalloc byte[1024];
@@ -842,7 +845,7 @@ namespace LiberaFx.Unity
             IntPtr handle;
             int result;
             fixed (byte* bytes = json)
-                result = NativeDescriptions.libera_render_describe(bytes, (ulong)json.Length, includePreview ? 1u : 0u,
+                result = NativeDescriptions.libera_render_describe(bytes, (ulong)json.Length, includePreview ? 1u : 0u, featureLevel,
                     out handle, message, 1024);
             if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
                 throw new InvalidOperationException("Render configuration rejected by Core (" + result + "): " +
@@ -888,6 +891,10 @@ namespace LiberaFx.Unity
             }
             var all = new bool[entries, LiberaFxLodLevels.TierCount];
             var masks = new ulong[entries, LiberaFxLodLevels.TierCount];
+            var offAt = new uint[entries];
+            for (var entry = 0; entry < entries; ++entry)
+                NativeDescriptions.Require(NativeDescriptions.libera_render_description_level_off_at(Handle, entry, out offAt[entry]),
+                    "libera_render_description_level_off_at");
             for (var entry = 0; entry < entries; ++entry)
                 for (var tier = 0u; tier < LiberaFxLodLevels.TierCount; ++tier)
                 {
@@ -905,7 +912,7 @@ namespace LiberaFx.Unity
                 "libera_render_description_lod_default_tier");
             NativeDescriptions.Require(NativeDescriptions.libera_render_description_lod_transition(Handle, out var transition),
                 "libera_render_description_lod_transition");
-            return new LiberaFxLodLevels(hysteresis, bands, all, masks, (int)defaultTier, transition);
+            return new LiberaFxLodLevels(hysteresis, bands, all, masks, (int)defaultTier, transition, offAt);
         }
 
         internal NativeDrawInfo Draw(uint draw)

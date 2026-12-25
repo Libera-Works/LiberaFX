@@ -15,7 +15,8 @@ namespace LiberaFx.Views.Graph;
 // #146/#185/#247 the Quality and LOD page of the Draw Stack screen (docs/design/quality-lod.md §5). One table for the
 // whole effect. Quality Profiles: one row per draw (CPU Particle, GPU Particle, Direct Draw) with its renderer cards
 // below it, and per Spawnable Group with its own rows below it; one check per quality tier. A row above is the parent:
-// off at a tier, the rows below it do not draw there and their checks are disabled. LOD: one card per tier (the
+// off at a tier, the rows below it do not draw there and their checks are disabled. #391: after the tiers one check per
+// Feature Level, when the checked renderers of the effect's engines have more than one. LOD: one card per tier (the
 // effect's bands, each Spawnable instance measuring from its own position) with "+ LOD"; selecting a card opens its
 // LODs in the Inspector (QualityLodInspector). No LOD = the checks above at every distance. Every change is one undo
 // step. Notes list what a compile would warn about.
@@ -178,14 +179,24 @@ public sealed class QualityLodView : UserControl
     {
         var text = LocalizationService.Shared;
         var editable = !graph.IsReadOnly;
-        var grid = new Grid { Margin = new Thickness(0, 4, 0, 4), ColumnDefinitions = new ColumnDefinitions("Auto" + string.Concat(tiers.Select(_ => ",Auto")) + ",Auto") };
+        var levels = graph.FeatureLevelColumns(rows);
+        var last = tiers.Count + levels.Count + 1;
+        var grid = new Grid { Margin = new Thickness(0, 4, 0, 4), ColumnDefinitions = new ColumnDefinitions("Auto" + string.Concat(Enumerable.Repeat(",Auto", last))) };
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         AddCell(grid, new TextBlock { Text = text.Get("QualityLod.Draw"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 16, 4) }, 0, 0);
         for (var column = 0; column < tiers.Count; column++)
             AddCell(grid, new TextBlock { Text = QualityLevels.Tiers[tiers[column]].Name, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 18, 4), HorizontalAlignment = HorizontalAlignment.Center }, 0, column + 1);
+        for (var column = 0; column < levels.Count; column++)
+        {
+            var (level, renderers) = levels[column];
+            var heading = new TextBlock { Name = "FeatureLevel_" + level, Text = text.Get("QualityLod.FeatureLevel", level), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 18, 4), HorizontalAlignment = HorizontalAlignment.Center };
+            ToolTip.SetTip(heading, text.Get("TargetRenderers.FeatureLevel" + level) + "\n" + (renderers.Count == 0 ? text.Get("QualityLod.FeatureLevelUnused")
+                : string.Join(", ", renderers.Select(renderer => renderer.Name))) + "\n" + text.Get("TargetRenderers.Settings.FeatureLevelHelp"));
+            AddCell(grid, heading, 0, tiers.Count + 1 + column);
+        }
         var whenOff = new TextBlock { Text = text.Get("QualityLod.WhenOff"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) };
         ToolTip.SetTip(whenOff, text.Get("QualityLod.WhenOffTip"));
-        AddCell(grid, whenOff, 0, tiers.Count + 1);
+        AddCell(grid, whenOff, 0, last);
         var row = 1;
         foreach (var place in DrawLevelsTree.Walk(rows))
         {
@@ -195,7 +206,9 @@ public sealed class QualityLodView : UserControl
             var membership = place.Row.Membership;
             for (var column = 0; column < tiers.Count; column++)
                 AddCell(grid, ProfileCell(graph, place, tiers[column], membership[tiers[column]], editable), row, column + 1);
-            if (DrawLevels.CanStop(place.Row.Node)) AddCell(grid, WhenOffCell(graph, place, editable), row, tiers.Count + 1);
+            for (var column = 0; column < levels.Count; column++)
+                AddCell(grid, FeatureLevelCell(graph, place, levels[column].Level, editable), row, tiers.Count + 1 + column);
+            if (DrawLevels.CanStop(place.Row.Node)) AddCell(grid, WhenOffCell(graph, place, editable), row, last);
             row++;
         }
         var table = new Border { Child = grid, Padding = new Thickness(8, 4), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left };
@@ -230,6 +243,30 @@ public sealed class QualityLodView : UserControl
             cell.Children.Add(limited);
         }
         return cell;
+    }
+
+    // #391: a row's check at a Feature Level (target-renderers.md §12). The parent rule is the one of the tiers.
+    private Control FeatureLevelCell(GraphWorkspaceViewModel graph, DrawLevelsPlace place, int level, bool editable)
+    {
+        var text = LocalizationService.Shared;
+        var bit = DrawLevels.LevelBit(level);
+        var off = place.Ancestors.FirstOrDefault(ancestor => (ancestor.OffAt & bit) != 0);
+        var name = text.Get("QualityLod.FeatureLevel", level);
+        var check = new CheckBox
+        {
+            Name = $"FeatureLevel_{place.Row.Node.Id:N}_{level}",
+            IsChecked = (place.Row.OffAt & bit) == 0,
+            IsEnabled = editable && !place.Row.ReadOnly && off is null,
+            MinWidth = 0,
+            Margin = new Thickness(0, 2, 18, 2),
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        AutomationProperties.SetName(check, $"{place.Row.Node.Name} · {name}");
+        if (place.Row.ReadOnly) ToolTip.SetTip(check, text.Get("QualityLod.ReadOnlyCopy"));
+        else if (off is not null) ToolTip.SetTip(check, text.Get("QualityLod.ParentOff", off.Node.Name, name));
+        var id = place.Row.Node.Id;
+        check.IsCheckedChanged += (_, _) => { if (!graph.SetFeatureLevelOn(id, level, check.IsChecked == true)) QueueRefresh(); };
+        return check;
     }
 
     // #231 Hide or Stop (quality-lod.md §8.1): Spawnable Groups and CPU / GPU Particles only.

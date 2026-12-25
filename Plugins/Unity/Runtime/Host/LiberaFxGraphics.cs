@@ -18,12 +18,14 @@ namespace LiberaFx.Unity
         private static readonly HashSet<string> toldRenderer = new HashSet<string>(StringComparer.Ordinal);
         private static RenderPipelineAsset lastPipeline;
         private static string lastRenderer;
+        internal static string RendererForVerification; // null: the pipeline in use
 
         /// <summary>#391 (docs/design/target-renderers.md §12): the renderer in use, by its id in the engine definition
         /// (Unity.json). Another pipeline gives the name of its type, which Core then warns of. A quality level or a script can
         /// change it at any time, and no event of Unity tells every change, so it is looked at each time.</summary>
         internal static string RendererId()
         {
+            if (RendererForVerification != null) return RendererForVerification;
             var pipeline = GraphicsSettings.currentRenderPipeline;
             if (lastRenderer != null && ReferenceEquals(pipeline, lastPipeline)) return lastRenderer;
             lastPipeline = pipeline;
@@ -33,10 +35,12 @@ namespace LiberaFx.Unity
 
         /// <summary>Says to the host which renderer draws, so that Core knows what is off at its Feature Level. Before every
         /// advance: the host passes on only a change. Warns once for each package when it does not know this renderer.</summary>
-        internal static NativeResult ReportRenderer(NativeSpawnableHost host, UnityEngine.Object package, UnityEngine.Object owner)
+        internal static NativeResult ReportRenderer(NativeSpawnableHost host, UnityEngine.Object package, UnityEngine.Object owner,
+            out bool changed)
         {
+            changed = false;
             if (Missing) return NativeResult.Ok;
-            var result = host.SetRenderer(RendererId(), out var changed);
+            var result = host.SetRenderer(RendererId(), out changed);
             if (result != NativeResult.Ok || !changed) return result;
             if (host.GetRendererWarning(out var warning) == NativeResult.Ok && warning.Length != 0 && toldRenderer.Add(package.name))
                 Debug.LogWarning("LiberaFx: " + package.name + ": " + warning, owner);

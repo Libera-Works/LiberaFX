@@ -200,9 +200,11 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaDrawResource {
 } LiberaDrawResource;
 
 /* Reads a render configuration. includePreview keeps preview-only debug draws. On failure *outDescription is 0 and,
-   when message is given, the reason (UTF-8, NUL-terminated, truncated to capacity) is written there. */
+   when message is given, the reason (UTF-8, NUL-terminated, truncated to capacity) is written there.
+   featureLevel: libera_spawnable_host_feature_level of the effect that plays (#391). What is switched off at that level is not in the
+   description, so nothing has to be prepared for it; ask again when the level has changed. 0 describes everything. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_describe(
-    const uint8_t* json, uint64_t byteCount, uint32_t includePreview, LiberaRenderDescriptionHandle* outDescription,
+    const uint8_t* json, uint64_t byteCount, uint32_t includePreview, uint32_t featureLevel, LiberaRenderDescriptionHandle* outDescription,
     char* message, uint64_t messageCapacity);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_render_description_destroy(LiberaRenderDescriptionHandle description);
 
@@ -260,6 +262,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level(
     LiberaRenderDescriptionHandle description, int32_t entry, uint32_t tier, int32_t band, uint8_t* outEnabled,
     uint8_t* outLimited);
+/* #391: the Feature Levels that the entry is off at: bit l - 1 for level l; 0 for an entry out of range. For an engine whose
+   renderer can change while an effect plays: it describes the draws with featureLevel 0 and leaves them out itself. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_off_at(
+    LiberaRenderDescriptionHandle description, int32_t entry, uint32_t* outFeatureLevels);
 enum { LIBERA_LOD_NO_LEVELS = -1, LIBERA_LOD_BEYOND_BANDS = -1, LIBERA_LOD_NO_PREVIOUS_BAND = -2 };
 /* The band of a distance with hysteresis: previous = the view's band last frame (LIBERA_LOD_NO_PREVIOUS_BAND for a new
    view). Engines keep previous per (instance, view). */

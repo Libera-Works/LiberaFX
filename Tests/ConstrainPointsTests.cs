@@ -220,7 +220,7 @@ internal static class ConstrainPointsTests
         Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 8, 64 * 1024 * 1024, 1024, 10000, out var host), "create");
         var json = package.RootRenderConfiguration;
         var message = new byte[256];
-        Check(Export<Describe>("libera_render_describe")(json, (ulong)json.Length, 0, out var description, message, (uint)message.Length),
+        Check(Export<Describe>("libera_render_describe")(json, (ulong)json.Length, 0, 0, out var description, message, (uint)message.Length),
             "describe: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
         Check(Export<AdapterCreate>("libera_ribbon_adapter_create")(description, 0, out var adapter), "ribbon adapter");
         Export<DescriptionDestroy>("libera_render_description_destroy")(description);
@@ -323,7 +323,7 @@ internal static class ConstrainPointsTests
         [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string[] tags, uint tagCount, double[] domainToEffect,
         double[] boxMin, double[] boxSize, uint[] dims, float[] cells);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong bytes, uint preview, out IntPtr description, byte[] message, uint capacity);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong bytes, uint preview, uint featureLevel, out IntPtr description, byte[] message, uint capacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DescriptionDestroy(IntPtr description);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterCreate(IntPtr description, uint draw, out IntPtr adapter);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void AdapterDestroy(IntPtr adapter);

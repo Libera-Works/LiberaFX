@@ -124,11 +124,28 @@ public sealed partial class GraphWorkspaceViewModel
     public bool SetDrawLevel(Guid nodeId, int tier, TierMembership membership) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetMembership(root, nodeId, tier, membership), "Messages.History.QualityLodEdit");
 
-    /// <summary>The Quality Profiles check of a row at a tier.</summary>
+    /// <summary>#391 a row's check at a Feature Level (1..3).</summary>
+    public bool SetFeatureLevelOn(Guid nodeId, int level, bool on) =>
+        ApplyDrawOrderEdit(root => DrawLevelsEdits.SetFeatureLevelOn(root, nodeId, level, on), "Messages.History.QualityLodEdit");
+
+    /// <summary>
+    /// #391 the Feature Level columns of the table: the levels of the renderers that the project checks for the effect's engines, with these
+    /// renderers. None while all of them have the same level. A level that a row is already off at always has its column.
+    /// </summary>
+    public IReadOnlyList<(int Level, IReadOnlyList<TargetRendererChoice> Renderers)> FeatureLevelColumns(IReadOnlyList<DrawLevelsRow> rows)
+    {
+        var used = TargetRenderers.For(EngineTargets.Effective(_document.CreateSnapshot()));
+        var levels = used.Select(choice => choice.LiberaFeatureLevel!.Value).Distinct().ToArray();
+        var off = DrawLevels.LevelsOf(DrawLevelsTree.Walk(rows).Aggregate(0, (mask, place) => mask | place.Row.OffAt));
+        return [.. (levels.Length > 1 ? levels.Union(off) : off).Order().Select(level =>
+            (level, (IReadOnlyList<TargetRendererChoice>)[.. used.Where(choice => choice.LiberaFeatureLevel == level)]))];
+    }
+
     /// <summary>#231 a row's When off: Stop (its simulation stops where it is off at the tier) or Hide.</summary>
     public bool SetQualityStop(Guid nodeId, bool stop) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetStop(root, nodeId, stop), "Messages.History.QualityLodEdit");
 
+    /// <summary>The Quality Profiles check of a row at a tier.</summary>
     public bool SetQualityOn(Guid nodeId, int tier, bool on) =>
         ApplyDrawOrderEdit(root => DrawLevelsEdits.SetTierOn(root, nodeId, tier, on), "Messages.History.QualityLodEdit");
 

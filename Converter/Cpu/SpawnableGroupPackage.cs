@@ -91,6 +91,16 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #97: the engine id (EngineTargets) an exported package was made for; its asset references are that engine's.
     // Empty: not engine-specific (live preview, packages without engine assets). Runtimes refuse another engine's.
     public string TargetEngine { get; init; } = "";
+    /// <summary>#391: a row is off at a Feature Level (header flag 2097152).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UsesFeatureLevels { get; init; }
+
+    /// <summary>The package for one engine: its id, and with rows that are off at a Feature Level the level of each of its renderers.</summary>
+    public SpawnableGroupPackage For(string engine) => WithRendererLevels(engine) with { TargetEngine = engine };
+
+    /// <summary>#391: the levels of an engine's renderers alone, for a preview: it plays in that engine and is not an export for it.</summary>
+    public SpawnableGroupPackage WithRendererLevels(string engine) => !UsesFeatureLevels ? this
+        : this with { RootRenderConfiguration = DrawLevelsLowering.AddRendererLevels(RootRenderConfiguration, engine) };
     // #141: the saved asset (.lfxproj) the package comes from (GraphSnapshot.AssetId); Empty when it has none. Games
     // key asset overrides ("tune while playing") by it.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -600,6 +610,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             GameIoPorts = rootBuild.GameIoPorts,
             GlobalGameIo = PackageGlobal.From(rootBuild.GameIoPorts, globalCards),
             RootRenderConfiguration = rootBuild.RenderConfiguration,
+            UsesFeatureLevels = drawLevels.UsesFeatureLevels,
             CpuPrograms = rootBuild.CpuPrograms,
             // #465: the CPU cannot count GPU particles that stay. (CPU ones keep the effect because they live; for an Effect
             // node its GpuLifetime says it, so that Finish can end it.)
@@ -612,7 +623,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             RootGpuLifetime = rootGpuLifetime,
             RootLifeNodeId = rootLife?.Id
         };
-        return package;
+        // #391: a texture or material that only draws which are off at a Feature Level use is off there too.
+        return !drawLevels.UsesFeatureLevels ? package : package with
+        {
+            RootRenderConfiguration = ProceduralLevels.AddTo(package.RootRenderConfiguration, package.RootGpuPrograms),
+            Templates = [.. package.Templates.Select(template => template with { RenderConfiguration = ProceduralLevels.AddTo(template.RenderConfiguration, template.GpuPrograms) })]
+        };
     }
 
     private static void RequireLifeSeconds(GraphSnapshot graph, GraphNodeSnapshot life, string owner)

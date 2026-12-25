@@ -170,6 +170,19 @@ void damaged()
         LIBERAFX_CHECK(create(std::string(kLbLevels) + ",\"simulationStops\":[" + stop("cpu", {}, kLbSystem, 0, offAt) + "]", host) ==
             Result::InvalidBinary);
 }
+// An engine that reads the draws before it makes the host asks the package: the same answer as the host's.
+void beforeTheHost()
+{
+    const auto level = [](std::string_view properties, std::string_view renderer) {
+        auto data = listening();
+        const auto render = "{\"type\":\"render_config\"," + std::string(properties) + "}";
+        data.rootRenderConfiguration.assign(render.begin(), render.end());
+        return featureLevelOf(data, renderer);
+    };
+    LIBERAFX_CHECK(level(kLbLevels, "wide") == 3 && level(kLbLevels, "narrow") == 1);
+    LIBERAFX_CHECK(level(kLbLevels, "SomePipeline") == 0 && level(kLbLevels, "") == 0);
+    LIBERAFX_CHECK(level("\"defaultQualityTier\":2", "wide") == 0);
+}
 } // namespace
 
 int main()
@@ -177,6 +190,7 @@ int main()
     particlesOfTheRoot();
     tiersAndLevelsJoin();
     groups();
+    beforeTheHost();
     warnings();
     damaged();
     std::cout << "PASS: renderers and Feature Levels\n";

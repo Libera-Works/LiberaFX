@@ -322,15 +322,17 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     auto payload = lbgpu::ScopePayload{};
     auto describeError = liberafx::draw::DescribeError{};
     const auto scope = lbgpu::ScopeJson{snapshots.data(), snapshots.size(), programs.data(), programs.size(),
-        renderConfiguration.data(), renderConfiguration.size()};
+        renderConfiguration.data(), renderConfiguration.size(), FeatureLevel};
     const auto result = lbgpu::readGpuPayload(scope, payload, &describeError);
     if (result != liberafx::Result::Ok)
         return Fail(TEXT("Invalid GPU payload: ") + Text(describeError.message),
             result == liberafx::Result::UnsupportedBinary ? ELiberaRuntimeResult::UnsupportedBinary : ELiberaRuntimeResult::InvalidValueType);
     definition.bGpuParts = !payload.empty();
     if (LiberaWithoutGraphics()) return true; // #390: only this part of the effect does not run
+    const auto runs = LiberaRunsGpuPrograms(Owner.GetWorld());
     for (auto& program : payload.programs)
     {
+        if (!runs && !program.drawn()) continue; // #391: off at this renderer's level, so the effect plays without it
         const auto id = Guid(program.nodeId);
         const auto gpuIndex = definition.Gpu.Num();
         definition.GpuNodeIds.Add(id);

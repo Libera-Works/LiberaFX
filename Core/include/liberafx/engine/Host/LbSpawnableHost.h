@@ -736,4 +736,8 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
+// #391: the Feature Level that the package gives to a renderer, as SpawnableHost::featureLevel after setRenderer: for an engine that
+// reads the draws before it makes the host. 0: none.
+LIBERA_RUNTIME_CORE_API auto featureLevelOf(const SpawnablePackage& package, std::string_view renderer) -> std::uint8_t;
+
 }

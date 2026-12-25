@@ -186,7 +186,8 @@ public static partial class DrawOrderTests
         File.WriteAllBytes(Path.Combine(directory, QualityStopGpuFixture), SpawnableGroupPackageBinary.Serialize(package));
     }
 
-    private static void WriteQualityLodFixture(string directory)
+    // Three 1 m sprites at the owner: red "All", green "High" and blue "Near", each with its quality / LOD entry. y: of the green one.
+    private static GraphSnapshot ThreeSprites(double y, string high, string near)
     {
         GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
         {
@@ -198,7 +199,7 @@ public static partial class DrawOrderTests
         var owner = Make("OwnerMatrix");
         var nodes = new List<GraphNodeSnapshot> { owner };
         var edges = new List<GraphConnectionSnapshot>();
-        void Sprite(string name, double x, double[] color, string levels)
+        void Sprite(string name, double x, double[] color, string levels, double y = 0)
         {
             var draw = Node(DirectDrawSchema.Kind, CpuParticleSchema.CreateChild(DirectDrawSchema.Kind)) with { Name = name };
             var tint = Make("Color", Value("value", "color", color));
@@ -226,19 +227,24 @@ public static partial class DrawOrderTests
                     Nodes = draw.ChildGraph.Nodes.Select(node => DrawOrder.IsRenderer(node.Kind) ? Renderer(node) : node).ToArray()
                 }
             };
-            var local = Make("MatrixCompose", Value("row0", "vector4", new[] { 1.0, 0.0, 0.0, x }));
+            var local = Make("MatrixCompose", Value("row0", "vector4", new[] { 1.0, 0.0, 0.0, x }),
+                Value("row1", "vector4", new[] { 0.0, 1.0, 0.0, y }));
             var placed = Make("MatrixMultiply");
             nodes.AddRange([local, placed, draw]);
             edges.AddRange([new(owner.Id, placed.Id, "parent", "value"), new(local.Id, placed.Id, "local", "value"),
                 new(placed.Id, draw.Id, "drawMatrix", "value")]);
         }
         Sprite("All", -1.2, [1, 0, 0, 1], "");
-        Sprite("High", 0, [0, 1, 0, 1], "[false,true,true,true,true]");
-        Sprite("Near", 1.2, [0, 0, 1, 1], "[false,false,[0],[0],[0]]");
+        Sprite("High", 0, [0, 1, 0, 1], high, y);
+        Sprite("Near", 1.2, [0, 0, 1, 1], near);
+        return new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false };
+    }
+
+    private static void WriteQualityLodFixture(string directory)
+    {
         var near = new LodTierBands(null, [20]);
-        var graph = new GraphSnapshot(nodes, edges)
+        var graph = ThreeSprites(0, "[false,true,true,true,true]", "[false,false,[0],[0],[0]]") with
         {
-            AutoDestroyWhenIdle = false,
             LodLevels = new ScopeLodLevels(DrawLevels.DefaultHysteresis, [LodTierBands.None, LodTierBands.None, near, near, near])
         };
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));

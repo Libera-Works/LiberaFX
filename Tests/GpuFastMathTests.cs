@@ -18,7 +18,7 @@ internal static class GpuFastMathTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
-        byte[] render, ulong renderBytes, out nint payload, byte[] message, ulong messageCapacity);
+        byte[] render, ulong renderBytes, uint featureLevel, out nint payload, byte[] message, ulong messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(nint payload);
 
     private static readonly GpuInstructionOpcode[] FastOpcodes =
@@ -57,7 +57,7 @@ internal static class GpuFastMathTests
             var configuration = package.RootRenderConfiguration;
             var message = new byte[512];
             result = Export<Read>("libera_gpu_payload_read")(containers, (ulong)containers.Length, package.RootGpuPrograms,
-                (ulong)package.RootGpuPrograms.Length, configuration, (ulong)configuration.Length, out var payload, message, (ulong)message.Length);
+                (ulong)package.RootGpuPrograms.Length, configuration, (ulong)configuration.Length, 0, out var payload, message, (ulong)message.Length);
             Require(result == 0, "Core reads the Fast-op programs: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
             Export<Destroy>("libera_gpu_payload_destroy")(payload);
         }

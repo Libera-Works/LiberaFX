@@ -31,7 +31,7 @@ public static class MaterialMergeReport
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int Describe(byte[] json, ulong byteCount, uint includePreview, out IntPtr description, byte[] message, ulong capacity);
+    private delegate int Describe(byte[] json, ulong byteCount, uint includePreview, uint featureLevel, out IntPtr description, byte[] message, ulong capacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void Destroy(IntPtr description);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -59,7 +59,7 @@ public static class MaterialMergeReport
             {
                 if (configuration.Length == 0) continue;
                 var message = new byte[512];
-                if (describe(configuration, (ulong)configuration.Length, 0, out var description, message, (ulong)message.Length) != 0)
+                if (describe(configuration, (ulong)configuration.Length, 0, 0, out var description, message, (ulong)message.Length) != 0)
                     throw new InvalidOperationException("Core rejected a render configuration: " +
                         Encoding.UTF8.GetString(message, 0, Math.Max(0, Array.IndexOf(message, (byte)0))));
                 try

@@ -53,7 +53,7 @@ public static class GpuBatchReport
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int ReadPayload(byte[] containers, ulong containerBytes, byte[] programs, ulong programBytes,
-        byte[] render, ulong renderBytes, out IntPtr payload, [Out] byte[] message, ulong messageCapacity);
+        byte[] render, ulong renderBytes, uint featureLevel, out IntPtr payload, [Out] byte[] message, ulong messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void DestroyPayload(IntPtr payload);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -103,7 +103,7 @@ public static class GpuBatchReport
                 Array.Clear(message);
                 var containers = SpawnableGroupPackageBinary.GpuContainerBytes(template.GpuContainers);
                 var result = read(containers, (ulong)containers.Length, template.GpuPrograms, (ulong)template.GpuPrograms.Length, template.RenderConfiguration,
-                    (ulong)template.RenderConfiguration.Length, out var payload, message, (ulong)message.Length);
+                    (ulong)template.RenderConfiguration.Length, 0, out var payload, message, (ulong)message.Length);
                 if (result != 0 || payload == IntPtr.Zero)
                     throw new InvalidOperationException("Core rejected a template's GPU programs: " +
                         System.Text.Encoding.UTF8.GetString(message, 0, Math.Max(0, Array.IndexOf(message, (byte)0))));

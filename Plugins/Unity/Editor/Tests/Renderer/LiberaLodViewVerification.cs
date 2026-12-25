@@ -147,6 +147,53 @@ namespace LiberaFx.Unity.Editor
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon"); // #254/#258
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon");
             GpuStop(directory);
+            FeatureLevels(directory, near);
+        }
+
+        // #391 feature-levels-unity*.lfxp: at level 1 red and blue, at level 3 red, green and magenta (a GPU sprite with a Procedural
+        // Material that nothing else uses). Then the pipeline changes while the effect plays, in both directions.
+        static void FeatureLevels(string directory, Camera camera)
+        {
+            camera.transform.position = new Vector3(0, 0, -5);
+            camera.transform.LookAt(Vector3.zero);
+            camera.fieldOfView = 2 * Mathf.Atan(2.2f / 5) * Mathf.Rad2Deg;
+            LiberaFxQuality.Tier = 2;
+            LiberaFxLodViews.Redecide();
+            try
+            {
+                foreach (var (file, renderers) in new[] { ("feature-levels-unity-1.lfxp", new[] { (string)null }), ("feature-levels-unity-3.lfxp", new[] { (string)null }),
+                    ("feature-levels-unity.lfxp", new[] { "urp", "builtin", "urp", "another" }) })
+                {
+                    var path = Path.Combine(directory, file);
+                    Require(File.Exists(path), "Missing fixture " + path);
+                    var bytes = File.ReadAllBytes(path);
+                    LiberaFxGraphics.RendererForVerification = renderers[0];
+                    var copy = Play("Feature Levels", bytes, GpuBindings(bytes));
+                    var time = 5 / 60d;
+                    foreach (var renderer in renderers)
+                    {
+                        LiberaFxGraphics.RendererForVerification = renderer;
+                        for (var frame = 0; frame < 8; ++frame)
+                            Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, file + ": advance failed: " + copy.LastError);
+                        var image = Capture(camera);
+                        var (red, green, blue) = Count(image);
+                        var magenta = 0;
+                        foreach (var pixel in image.GetPixels())
+                            if (pixel.r > 0.5f && pixel.g < 0.25f && pixel.b > 0.5f) magenta++;
+                        Object.DestroyImmediate(image);
+                        var where = file + (renderer == null ? "" : " in " + renderer) + $" (red {red} green {green} blue {blue} magenta {magenta})";
+                        Debug.Log("OBS: " + where);
+                        var known = renderer != "another"; // a renderer that the package does not know switches nothing off
+                        var minimal = renderer == "builtin" || file.EndsWith("-1.lfxp", StringComparison.Ordinal);
+                        Check(red > MinimumPixels, "Red always draws: " + where);
+                        Check(green > MinimumPixels == (!known || !minimal) && magenta > MinimumPixels == (!known || !minimal), "Green and the GPU particle are off at level 1 only: " + where);
+                        Check(blue > MinimumPixels == (!known || minimal), "Blue is off at level 3 only: " + where);
+                    }
+                    copy.Stop();
+                    Object.DestroyImmediate(copy.gameObject);
+                }
+            }
+            finally { LiberaFxGraphics.RendererForVerification = null; }
         }
 
         // #254/#258 quality-lod-skip-*-trail.lfxp, a red Trail ribbon near-only with no transition: with both cameras at 30 m

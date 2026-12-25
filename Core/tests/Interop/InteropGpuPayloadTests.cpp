@@ -46,7 +46,7 @@ auto read(const std::string& containers, const std::string& programs, const std:
 {
     return libera_gpu_payload_read(reinterpret_cast<const uint8_t*>(containers.data()), containers.size(),
         reinterpret_cast<const uint8_t*>(programs.data()), programs.size(), reinterpret_cast<const uint8_t*>(render.data()),
-        render.size(), &handle, message, capacity);
+        render.size(), 0, &handle, message, capacity);
 }
 
 // Every getter on one payload; returns the number of programs.
@@ -250,7 +250,7 @@ void crafted()
     require(handle == nullptr && std::strstr(message, "expected builtin:fluid-water"));
     require(read("[]", programs, "", handle, message, sizeof(message)) == LIBERA_INVALID_BINARY && !handle);
     require(std::strstr(message, "container"));
-    require(libera_gpu_payload_read(nullptr, 1, nullptr, 0, nullptr, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+    require(libera_gpu_payload_read(nullptr, 1, nullptr, 0, nullptr, 0, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
     // #455: a Flow Map brings a texture and is not drawn; nothing else has one.
     const auto flowMap = [&](const char* model, const char* rest)
     {
@@ -274,7 +274,7 @@ void crafted()
         require(std::strstr(message, "a Flow Map, and nothing else, needs a texture"));
     }
     // Empty scopes read empty.
-    require(libera_gpu_payload_read(nullptr, 0, nullptr, 0, nullptr, 0, &handle, nullptr, 0) == LIBERA_OK && handle);
+    require(libera_gpu_payload_read(nullptr, 0, nullptr, 0, nullptr, 0, 0, &handle, nullptr, 0) == LIBERA_OK && handle);
     require(walk(handle) == 0);
     libera_gpu_payload_destroy(handle);
 }
@@ -445,7 +445,7 @@ auto corpus(const std::filesystem::path& directory) -> int
             const auto sample = entry.path().parent_path().filename() == "node-pack-sample";
             if (sample) setProjectOperators(entry.path().parent_path() / "godot" / "libera-interpreter.json");
             const auto result = libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(),
-                render.data(), render.size(), &handle, message, sizeof(message));
+                render.data(), render.size(), 0, &handle, message, sizeof(message));
             if (sample) setProjectOperators({});
             // #326: a package with a project's shader function is refused without the project's interpreter, and read with it (#327).
             const auto name = entry.path().filename().string();
@@ -458,7 +458,7 @@ auto corpus(const std::filesystem::path& directory) -> int
                 const auto again = [&](const char* version, const char* running, const char* notice) {
                     setProjectOperators(list(version));
                     require(libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(),
-                        render.data(), render.size(), &handle, message, sizeof(message)) == LIBERA_OK);
+                        render.data(), render.size(), 0, &handle, message, sizeof(message)) == LIBERA_OK);
                     walk(handle);
                     nodePack(handle, running, notice);
                     libera_gpu_payload_destroy(handle);

@@ -406,6 +406,15 @@ void proceduralModels()
     require(description.procedural[0].kind == ProceduralKind::Model && !description.procedural[0].identity.empty() &&
         description.procedural[0].definition.steps.size() == 2 && description.proceduralBytes > 0 &&
         description.proceduralBytes == description.procedural[0].definition.counts.retainedBytes);
+    // #391: a resource that nothing uses at the Feature Level is not described there.
+    auto resource = modelResource(node, "", fixed);
+    resource.insert(1, "\"offAt\":1,");
+    const auto json = proceduralConfig(resource);
+    for (auto level = 0u; level <= 3; ++level)
+        require(describeRender(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), description, false, nullptr, level) == Result::Ok &&
+            description.procedural.size() == (level == 1 ? 0u : 1u));
+    resource.replace(resource.find(":1,"), 3, ":8,");
+    require(describe(proceduralConfig(resource), description) == Result::InvalidBinary);
     const auto where = std::string("\"step\":1,\"block\":0");
     require(describe(proceduralConfig(modelResource(node, modelInput(where), live)), description) == Result::Ok);
     const auto& made = description.procedural[0];

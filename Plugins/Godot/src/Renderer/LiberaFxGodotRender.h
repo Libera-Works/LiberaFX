@@ -350,7 +350,7 @@ private:
     static auto showsFluid(const CpuParticleDraw& draw) -> bool;
     // #139: a scope's render configuration through Core's draw::describeRender (LiberaFxGodotRenderConfig.cpp): its
     // Ribbon renderers, CPU particle renderers and Render View, with Godot's resources resolved.
-    static auto readDraws(const std::vector<std::uint8_t>& bytes,
+    static auto readDraws(const std::vector<std::uint8_t>& bytes, std::uint32_t featureLevel,
                           const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings,
                           const MaterialBindings& materialBindings,

@@ -11,7 +11,7 @@ internal static class RendererParameters
 {
     private static readonly string[] Reserved =
         [RenderTargets.ParameterId, RenderTargets.BlendParameterId, DrawOrder.GroupParameterId, DrawOrder.OrderParameterId,
-            DrawLevels.RendererParameterId,
+            DrawLevels.RendererParameterId, DrawLevels.OffAtParameterId,
             .. RendererBounds.ParameterIds];
 
     public static bool IsReserved(string id) => Reserved.Contains(id, StringComparer.Ordinal);
@@ -46,6 +46,9 @@ internal static class RendererParameters
         // #146/#185 the card's membership per quality tier and LOD band ("" = every tier and distance). The Quality and
         // LOD screen edits it.
         parameters.Add(new NodeParameterDefinition(DrawLevels.RendererParameterId, "Quality and LOD", "string",
+            JsonSerializer.SerializeToElement("")) { Hidden = true });
+        // #391 the Feature Levels the card is off at ("" = none).
+        parameters.Add(new NodeParameterDefinition(DrawLevels.OffAtParameterId, "Off at Feature Levels", "string",
             JsonSerializer.SerializeToElement("")) { Hidden = true });
         AddBounds(parameters, RendererBounds.IsGpuOnly(cards));
     }

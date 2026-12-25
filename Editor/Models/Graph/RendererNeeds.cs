@@ -10,9 +10,10 @@ namespace LiberaFx.Models.Graph;
 /// <summary>
 /// #391: what a node needs from around it. <paramref name="FluidTargets"/>: the nodes of the effect that show a fluid's texture.
 /// <paramref name="Materials"/>: by outer pin of the particle or Direct Draw whose graph is judged, the material on it.
+/// <paramref name="OffAt"/>: the Feature Levels at which something around the graph is off, as a mask.
 /// <paramref name="Key"/> is the same for the same content: what is inside a graph is remembered for it.
 /// </summary>
-public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOnlyDictionary<string, GraphNodeSnapshot> Materials, string Key)
+public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOnlyDictionary<string, GraphNodeSnapshot> Materials, string Key, int OffAt = 0)
 {
     private static readonly IReadOnlyDictionary<string, GraphNodeSnapshot> NoMaterials = new Dictionary<string, GraphNodeSnapshot>();
     private static readonly ConditionalWeakTable<IReadOnlyList<NodeParameterSnapshot>, Guid[]> Consumers = [];
@@ -45,7 +46,14 @@ public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOn
     /// <summary>For the graph inside <paramref name="owner"/>, which is a node of <paramref name="level"/>.</summary>
     public RendererNeedsScope Enter(GraphNodeSnapshot owner, GraphSnapshot level)
     {
-        var outside = Materials.Count == 0 ? this : this with { Materials = NoMaterials, Key = Key[..(Key.IndexOf(';') + 1)] };
+        // The key: the levels ("1!") when there are some, the fluid targets, then the materials.
+        var offAt = OffAt | FeatureLevelUse.OffAt(owner, level);
+        var outside = this;
+        if (Materials.Count != 0 || offAt != OffAt)
+        {
+            var key = OffAt == 0 ? Key : Key[2..];
+            outside = this with { Materials = NoMaterials, OffAt = offAt, Key = (offAt == 0 ? "" : offAt + "!") + key[..(key.IndexOf(';') + 1)] };
+        }
         if (owner.ChildGraph is not { } child || !RendererInputs.IsHolder(owner.Kind) ||
             !ReadsMaterials.GetValue(child, graph => new(graph.Nodes.Any(RendererNeeds.AsksForMaterial))).Value) return outside;
         var found = new SortedDictionary<string, GraphNodeSnapshot>(StringComparer.Ordinal);
@@ -167,6 +175,10 @@ internal static class Reroutes
         }
         return null;
     }
+
+    /// <summary>The nodes that take what a Named Reroute declares, without a wire. None for another node.</summary>
+    public static IEnumerable<GraphNodeSnapshot> Usages(GraphSnapshot level, GraphNodeSnapshot node) => node.Kind.Value != "NamedRerouteDeclaration" || Name(node).Length == 0 ? []
+        : level.Nodes.Where(other => other.Kind.Value == "NamedRerouteUsage" && Name(other) == Name(node));
 
     private static string Name(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString()!.Trim() : "";

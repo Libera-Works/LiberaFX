@@ -5,6 +5,7 @@
 #include "LiberaFxGodotProceduralMesh.h"
 #include "LiberaFxGodotProceduralGpu.h"
 #include "LiberaFxGodotTextureAssets.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -46,7 +47,7 @@ struct Definition
     std::map<std::string, ResourceDefinition> resources;
 };
 // The procedural resources of a scope's render configuration, keyed by id text (sprites::idText).
-static auto prepare(const SpawnablePackage& package, const std::vector<std::uint8_t>& bytes, const Bindings& bindings, Definition& output) -> Result
+static auto prepare(const SpawnablePackage& package, const std::vector<std::uint8_t>& bytes, std::uint32_t level, const Bindings& bindings, Definition& output) -> Result
 {
     if (bytes.empty())
     {
@@ -54,7 +55,7 @@ static auto prepare(const SpawnablePackage& package, const std::vector<std::uint
     }
     auto description = draw::RenderDescription{};
     auto error = draw::DescribeError{};
-    if (const auto read = draw::describeRender(bytes.data(), bytes.size(), description, false, &error); read != Result::Ok)
+    if (const auto read = draw::describeRender(bytes.data(), bytes.size(), description, false, &error, level); read != Result::Ok)
     {
         UtilityFunctions::push_error(String("LiberaFX procedural resources: ") + String::utf8(error.message.c_str()));
         return read;
@@ -341,14 +342,15 @@ ProceduralPackageRenderer::ProceduralPackageRenderer() : impl_(std::make_unique<
 ProceduralPackageRenderer::~ProceduralPackageRenderer() = default;
 auto ProceduralPackageRenderer::prepare(const SpawnablePackage& package, const Bindings& textures) -> Result
 {
-    auto result = procedural_godot::prepare(package, package.rootRenderConfiguration, textures, impl_->rootDefinition);
+    const auto level = featureLevel(package); // #391
+    auto result = procedural_godot::prepare(package, package.rootRenderConfiguration, level, textures, impl_->rootDefinition);
     if (result != Result::Ok)
     {
         return result;
     }
     for (const auto& item : package.templates)
     {
-        auto definition = Definition{}; result = procedural_godot::prepare(package, item.renderConfiguration, textures, definition);
+        auto definition = Definition{}; result = procedural_godot::prepare(package, item.renderConfiguration, level, textures, definition);
         if (result != Result::Ok)
         {
             return result;

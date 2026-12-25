@@ -149,7 +149,7 @@ static void logProcedural(LiberaRenderDescriptionHandle description)
 
 /* The scope's GPU payload: the programs, renderers and fluids an engine dispatches and draws on the GPU. */
 static int logGpu(const uint8_t* containers, uint64_t containerBytes, const uint8_t* programs, uint64_t programBytes,
-    const uint8_t* render, uint64_t renderBytes)
+    const uint8_t* render, uint64_t renderBytes, uint32_t level)
 {
     static const char* renderers[] = {"sprite", "model", "metaball"};
     static const char* resources[] = {"texture2d", "scene-depth"};
@@ -159,7 +159,7 @@ static int logGpu(const uint8_t* containers, uint64_t containerBytes, const uint
     char id[9];
     uint32_t p, r;
     if (containerBytes == 0 && programBytes == 0) return 1;
-    if (libera_gpu_payload_read(containers, containerBytes, programs, programBytes, render, renderBytes, &payload,
+    if (libera_gpu_payload_read(containers, containerBytes, programs, programBytes, render, renderBytes, level, &payload,
             message, sizeof(message)) != LIBERA_OK) {
         printf("gpu payload failed: %s\n", message);
         return 0;
@@ -221,14 +221,15 @@ static int describe(Adapter* adapter, const uint8_t* container, Draws* out)
     LiberaResult result = LIBERA_OK;
     char message[256] = {0};
     char id[9];
-    uint32_t i;
+    uint32_t i, level = 0; /* of the renderer in use: what is off at it is left out (reportRenderer comes first) */
     int ok;
     memset(out, 0, sizeof(*out));
+    libera_spawnable_host_feature_level(adapter->host, &level);
     if (container) memcpy(out->container, container, 16);
     ok = copyPayload(adapter, container, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, &json, &size) &&
         copyPayload(adapter, container, LIBERA_SPAWNABLE_GPU_CONTAINERS, &containers, &containerBytes) &&
         copyPayload(adapter, container, LIBERA_SPAWNABLE_GPU_PROGRAMS, &programs, &programBytes);
-    if (ok && size > 0) result = libera_render_describe(json, size, 0, &description, message, sizeof(message));
+    if (ok && size > 0) result = libera_render_describe(json, size, 0, level, &description, message, sizeof(message));
     if (ok && result != LIBERA_OK) {
         printf("describe failed: %d %s\n", (int)result, message);
         ok = 0;
@@ -250,7 +251,7 @@ static int describe(Adapter* adapter, const uint8_t* container, Draws* out)
         logProcedural(description);
         libera_render_description_destroy(description);
     }
-    if (ok) ok = logGpu(containers, containerBytes, programs, programBytes, json, size);
+    if (ok) ok = logGpu(containers, containerBytes, programs, programBytes, json, size, level);
     free(json);
     free(containers);
     free(programs);

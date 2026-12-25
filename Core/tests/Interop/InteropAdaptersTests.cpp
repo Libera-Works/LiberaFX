@@ -36,7 +36,7 @@ void ribbon(const char* path)
         &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
     char message[256];
-    require(libera_render_describe(json.data(), size, 0, &description, message, sizeof(message)) == LIBERA_OK);
+    require(libera_render_describe(json.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
     auto info = LiberaRenderDescriptionInfo{};
     info.structSize = sizeof(info);
     require(libera_render_description_info(description, &info) == LIBERA_OK);
@@ -98,7 +98,7 @@ void procedural(const char* path)
     const auto json = load(path);
     auto description = LiberaRenderDescriptionHandle{};
     char message[256];
-    require(libera_render_describe(json.data(), json.size(), 0, &description, message, sizeof(message)) == LIBERA_OK);
+    require(libera_render_describe(json.data(), json.size(), 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
     auto count = 0u;
     require(libera_render_description_procedural_count(description, &count) == LIBERA_OK && count == 3);
     auto kinds = 0u;
@@ -149,7 +149,7 @@ void procedural(const char* path)
     const auto at = text.find("\"definition\":\"");
     require(at != std::string::npos);
     text[at + 14] = text[at + 14] == 'A' ? 'B' : 'A';
-    require(libera_render_describe(reinterpret_cast<const uint8_t*>(text.data()), text.size(), 0, &description,
+    require(libera_render_describe(reinterpret_cast<const uint8_t*>(text.data()), text.size(), 0, 0, &description,
         message, sizeof(message)) == LIBERA_INVALID_BINARY && !description);
     std::printf("procedural: %u resources\n", count);
 }
@@ -166,7 +166,7 @@ void modelOfASpline(const char* path)
     require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size, &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
     char text[512];
-    require(libera_render_describe(json.data(), size, 0, &description, text, sizeof(text)) == LIBERA_OK);
+    require(libera_render_describe(json.data(), size, 0, 0, &description, text, sizeof(text)) == LIBERA_OK);
     auto count = 0u;
     require(libera_render_description_procedural_count(description, &count) == LIBERA_OK);
     auto adapter = LiberaProceduralAdapterHandle{};
@@ -234,7 +234,7 @@ void ribbonViews(const char* path)
         &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
     char message[256];
-    require(libera_render_describe(json.data(), size, 0, &description, message, sizeof(message)) == LIBERA_OK);
+    require(libera_render_describe(json.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
     auto info = LiberaRenderDescriptionInfo{};
     info.structSize = sizeof(info);
     require(libera_render_description_info(description, &info) == LIBERA_OK);

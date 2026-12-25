@@ -158,6 +158,24 @@ int main()
              std::string{R"({"drawLevels":{"entries":[[true,null,true,true,true]]}})"}})
         LIBERAFX_CHECK(parseText(bad, levels, message) == Result::InvalidBinary && !message.empty());
 
+    // #391: the Feature Levels an entry is off at. It is left out at those, whatever the tier; without a level nothing is.
+    {
+        const auto masks = std::string{R"({"drawLevels":{"entries":[[true,true,true,true,true],[true,true,true,true,true]],"offAt":[1,6]}})"};
+        LIBERAFX_CHECK(parseText(masks, levels, message) == Result::Ok && !leftOut(levels, 0) && !leftOut(levels, 1) && enabled(levels, 0, 2, 0));
+        auto value = json::Value{};
+        LIBERAFX_CHECK(json::parse(masks, value));
+        for (auto level = 1u; level <= 3; ++level)
+        {
+            LIBERAFX_CHECK(parse(value["drawLevels"], levels, message, level) == Result::Ok);
+            LIBERAFX_CHECK(leftOut(levels, 0) == (level == 1) && leftOut(levels, 1) == (level != 1) && !leftOut(levels, kLbNoLevels) && !leftOut(levels, 2));
+            for (auto tier = 0u; tier < kLbQualityTierCount; ++tier)
+                LIBERAFX_CHECK(enabled(levels, 0, tier, 0) == (level != 1) && limited(levels, 0, tier) == (level == 1));
+        }
+        for (const auto* bad : {"[1]", "[1,8]", "[1,-1]", "[1,\"2\"]", "3"})
+            LIBERAFX_CHECK(parseText(R"({"drawLevels":{"entries":[[true,true,true,true,true],[true,true,true,true,true]],"offAt":)" + std::string(bad) + "}}",
+                               levels, message) == Result::InvalidBinary);
+    }
+
     // Through the render description and the C ABI: the ribbon's target names entry 1.
     const auto levelsJson = text.substr(text.find(':') + 1, text.size() - text.find(':') - 2);
     const auto described = config(R"({"kind":"framebuffer","order":0,"levels":1})", levelsJson);
@@ -168,8 +186,25 @@ int main()
     LIBERAFX_CHECK(liberafx::draw::describeRender(reinterpret_cast<const std::uint8_t*>(plain.data()), plain.size(),
                        description) == Result::Ok && description.draws[0].target.levels == kLbNoLevels);
     auto* handle = LiberaRenderDescriptionHandle{};
+    // #391: the draw is not in the description at the level it is off at.
+    {
+        const auto off = config(R"({"kind":"framebuffer","order":0,"levels":0})", R"({"entries":[[true,true,true,true,true]],"offAt":[1]})");
+        for (auto level = 0u; level <= 4; ++level)
+        {
+            auto info = LiberaRenderDescriptionInfo{};
+            info.structSize = sizeof(info);
+            const auto result = libera_render_describe(reinterpret_cast<const std::uint8_t*>(off.data()), off.size(), 0, level, &handle, nullptr, 0);
+            LIBERAFX_CHECK(result == (level > 3 ? LIBERA_INVALID_ARGUMENT : LIBERA_OK));
+            if (result != LIBERA_OK) continue;
+            LIBERAFX_CHECK(libera_render_description_info(handle, &info) == LIBERA_OK && info.drawCount == (level == 1 ? 0u : 1u));
+            auto mask = 9u;
+            LIBERAFX_CHECK(libera_render_description_level_off_at(handle, 0, &mask) == LIBERA_OK && mask == 1);
+            LIBERAFX_CHECK(libera_render_description_level_off_at(handle, 1, &mask) == LIBERA_OK && mask == 0);
+            libera_render_description_destroy(handle);
+        }
+    }
     char error[256]{};
-    LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(described.data()), described.size(), 0,
+    LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(described.data()), described.size(), 0, 0,
                        &handle, error, sizeof error) == LIBERA_OK);
     auto count = std::uint64_t{};
     auto hysteresis = 0.0;
@@ -213,7 +248,7 @@ int main()
     libera_render_description_destroy(handle);
     for (const auto& broken : {config(R"({"order":0})", R"({"tiers":[[5,1],[],[],[],[]]})"),
              config(R"({"order":0,"levels":0})", ""), config(R"({"order":0,"levels":3})", levelsJson)})
-        LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(broken.data()), broken.size(), 0, &handle,
+        LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(broken.data()), broken.size(), 0, 0, &handle,
                            error, sizeof error) != LIBERA_OK);
     // #249 per-view LOD Fade: views that see the same LOD Fade share one variant; a fifth value joins the nearest.
     {

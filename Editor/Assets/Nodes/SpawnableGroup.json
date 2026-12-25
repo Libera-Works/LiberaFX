@@ -23,6 +23,7 @@
     { "id": "instanceMatrixBinding", "name": "Instance Matrix binding", "displayNameKey": "Editor.Parameter.InstanceMatrixBinding", "type": "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", "defaultValue": 0 },
     { "id": "sortGroups", "name": "Sort groups", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "drawLevels", "name": "Quality and LOD", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "offAtFeatureLevels", "name": "Off at Feature Levels", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "effectAsset", "name": "Effect asset", "type": "string", "defaultValue": "", "hidden": true }
   ]
 }

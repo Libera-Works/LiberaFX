@@ -82,7 +82,8 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
         return proceduralResult;
     }
     auto rootMissing = MissingRenderers{candidate->missingRenderers_};
-    auto result = readDraws(package.rootRenderConfiguration, meshBindings,
+    const auto level = featureLevel(package); // #391
+    auto result = readDraws(package.rootRenderConfiguration, level, meshBindings,
         textureBindings, materialBindings, candidate->rootDraws_,
         candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr, candidate->rootRenderView_, candidate->unmerged_, rootMissing, error); // #128
     if (result != Result::Ok) {
@@ -97,7 +98,7 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
         definition.containerId = item.containerId;
         auto view = godot::String{};
         auto missing = MissingRenderers{candidate->missingRenderers_};
-        result = readDraws(item.renderConfiguration, meshBindings, textureBindings,
+        result = readDraws(item.renderConfiguration, level, meshBindings, textureBindings,
             materialBindings, definition.draws, definition.cpuParticles,
             gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, candidate->unmerged_, missing, error);
         if (result != Result::Ok) {

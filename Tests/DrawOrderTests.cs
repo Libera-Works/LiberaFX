@@ -421,6 +421,7 @@ public static partial class DrawOrderTests
         Write("draw-order-front.lfxp", 1);
         WriteRenderViewFixtures(directory);
         WriteQualityLodFixture(directory);
+        WriteFeatureLevelFixtures(directory);
         WriteQualityLodFadeFixture(directory);
         WriteExposureFixtures(directory); // #284
         WriteQualityLodSkipFixtures(directory);

@@ -115,6 +115,24 @@ public static class DrawLevelsEdits
         SetMembership(root, nodeId, tier, on ? TierMembership.Always : TierMembership.Never);
 
     /// <summary>
+    /// #391 the check of a row at a Feature Level (1..3). Refused inside an Effect node copy and while a row above it is off there.
+    /// </summary>
+    public static GraphSnapshot SetFeatureLevelOn(GraphSnapshot root, Guid nodeId, int level, bool on)
+    {
+        var bit = DrawLevels.LevelBit(level);
+        var place = Editable(root, nodeId);
+        if (place.Ancestors.FirstOrDefault(ancestor => (ancestor.OffAt & bit) != 0) is { } off)
+            throw new InvalidOperationException($"'{off.Node.Name}' above '{place.Row.Node.Name}' is off at Feature Level {level}.");
+        var before = place.Row.OffAt;
+        var mask = on ? before & ~bit : before | bit;
+        return mask == before ? root : DrawOrderEdits.Apply(root, new Dictionary<Guid, IReadOnlyList<NodeParameterSnapshot>>
+        {
+            [nodeId] = DrawOrderEdits.With(place.Row.Node.Parameters, DrawLevels.OffAtParameterId, "string",
+                JsonSerializer.SerializeToElement(DrawLevels.SerializeOffAt(mask)))
+        });
+    }
+
+    /// <summary>
     /// The check of one LOD (band index; the band count = beyond the last band) in a tier's LOD list. Beyond the last
     /// band a row draws only when it draws at every distance, so checking it needs every band on and unchecking any band
     /// unchecks it. A row keeps at least one band: turn it off in Quality Profiles instead.
@@ -169,11 +187,17 @@ public static class DrawLevelsEdits
 
     private static DrawLevelsPlace Editable(GraphSnapshot root, Guid nodeId, int tier)
     {
+        var place = Editable(root, nodeId);
+        if (place.Ancestors.FirstOrDefault(ancestor => ancestor.Membership[tier].IsNever) is { } off)
+            throw new InvalidOperationException($"'{off.Node.Name}' above '{place.Row.Node.Name}' is off at that tier.");
+        return place;
+    }
+
+    private static DrawLevelsPlace Editable(GraphSnapshot root, Guid nodeId)
+    {
         var place = DrawLevelsTree.Find(DrawLevelsTree.Build(root), nodeId)
             ?? throw new InvalidOperationException("Only Spawnable Groups, draws and renderer cards have a quality / LOD membership.");
         if (place.Row.ReadOnly) throw new InvalidOperationException($"'{place.Row.Node.Name}' is inside an Effect node copy; edit its effect file.");
-        if (place.Ancestors.FirstOrDefault(ancestor => ancestor.Membership[tier].IsNever) is { } off)
-            throw new InvalidOperationException($"'{off.Node.Name}' above '{place.Row.Node.Name}' is off at that tier.");
         return place;
     }
 

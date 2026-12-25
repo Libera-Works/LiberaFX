@@ -310,7 +310,7 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | **7** | One engine test per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear |
 
 | **8** (built) | §12: the renderer's Feature Level in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
-| **9** | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level; fluids and Post Process Screens have a row |
+| **9** (built, without the rows of fluids and Post Process Screens, which come on their own) | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level |
 | **10** | §14: the import check of materials in Unreal | |
 | **11** (built, after 3) | §15: the drop-down with the quality levels in the Outliner, half transparent cards and rows | Only a view; no file changes |
 
@@ -429,13 +429,17 @@ page's list of required calls names it. (d) Live preview sends the id in its hel
 ### What "off" means when the effect starts
 
 A moving texture in Compatibility stops the whole effect today, before anything is drawn. So it is not enough to hide the row. **Core
-leaves the draws of such rows out of the description** that the engines prepare from (`libera_render_describe` gets the renderer). An engine
-then never sees them, and materials, textures and meshes that only they use are not made. No engine needs a rule of its own.
+leaves the draws of such rows out of the description** that the engines prepare from (`libera_render_describe` gets the Feature Level). An
+engine then never sees them, and materials, textures and meshes that only they use are not made. For the procedural resources the compiler
+writes the levels at which nothing uses one (`"offAt"` on the resource); one that nothing names stays.
+
+A GPU Particle keeps its renderer, because every program has exactly one: Core gives a plain sprite without any resource, whose entry no
+tier draws. Its ribbons are left out. Where a renderer cannot run GPU particles, the plugin leaves a program out that draws nothing.
 
 - **Hide:** the CPU simulation goes on, as at a tier, because Signals, Fields and events may depend on it.
 - **Stop:** the simulation stops too, and a Spawnable Group does not spawn.
-- **A GPU Particle or fluid** that the renderer cannot run at all is left out with either setting. The table then shows "Stop" for a
-  Feature Level where no checked renderer can run it, because Hide would promise something that does not happen.
+- **A GPU Particle or fluid** that the renderer cannot run at all is left out with either setting: there is nothing that could go
+  on. The page says so; the column "When off" stays one setting for the row.
 
 ### Groups, Effect nodes, a change while playing
 
@@ -443,10 +447,10 @@ then never sees them, and materials, textures and meshes that only they use are 
   `simulationStops` entry, and spawn requests are dropped.
 - **Effect nodes:** the settings inside the linked effect hold there and are shown read-only; the row of the copy adds its own. Both are
   the same three levels, so they are simply joined. Bands had to be treated differently because they are counted per effect.
-- **Unity changes the pipeline while playing:** the plugin sets the renderer again. Core gives a new description, and the plugin prepares
-  its drawing objects again at the next step. Particles, Signals and time go on. A stopped row that comes back starts empty, as after a
-  change of tier. The plugin already listens for the change (`activeRenderPipelineTypeChanged`), but not every drawing object is made again
-  today. That part is the largest risk of request 8 and gets a test with a change in both directions.
+- **Unity changes the pipeline while playing:** the plugin sets the renderer again, and that is all. In Unity every draw is prepared, also
+  one that is off, and the test at each draw asks the level in use too (`LiberaFxLodLevels.Off`). To leave the draws out and make them at a
+  change would lose the particles on the GPU and the history of the trails, and no renderer of Unity fails to start an effect. The price is
+  the memory of what is off. Particles, Signals and time go on; a stopped row that comes back starts empty, as after a change of tier.
 - The same sequence of tiers and Feature Levels gives the same particles, so nothing changes for determinism. Two players with different
   renderers and a Stop row do not have the same particles; a game that needs that uses Hide.
 

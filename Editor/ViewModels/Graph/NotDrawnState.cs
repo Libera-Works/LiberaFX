@@ -7,11 +7,12 @@ namespace LiberaFx.ViewModels.Graph;
 /// #391: what a card, a tile and the Inspector say about the project's checked renderers: the node's own answers, and how many nodes
 /// inside it are not drawn. The text is made when somebody reads it, so it is always in the current language.
 /// </summary>
-public sealed record NotDrawnState(RendererJudge Judge, RendererVerdict? Own, NotDrawnInside Inside, bool OpensFile = false)
+public sealed record NotDrawnState(RendererJudge Judge, RendererVerdict? Own, NotDrawnInside Inside, bool OpensFile = false, string StillUsed = "")
 {
     /// <summary>Null when there is nothing to say.</summary>
     internal static NotDrawnState? Of(RendererJudge judge, GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope, bool opensFile = false) =>
-        Create(judge, judge.Of(node, level, scope), judge.Inside(node, level, scope), opensFile);
+        judge.Of(node, level, scope) is var own && Create(judge, own, judge.Inside(node, level, scope), opensFile) is { } state
+            ? state with { StillUsed = UsersAt(own, node, level) } : null;
 
     internal static NotDrawnState? Create(RendererJudge judge, RendererVerdict? own, NotDrawnInside inside, bool opensFile = false) =>
         inside.Count == 0 && own is not { IsNotDrawn: true } and not { Notes.Count: > 0 } ? null : new(judge, own, inside, opensFile);
@@ -41,10 +42,17 @@ public sealed record NotDrawnState(RendererJudge Judge, RendererVerdict? Own, No
             yield return Get("EngineThen." + answer.Support.Then);
             if (answer.Support.Why is { } why) yield return Sentence(why);
         }
+        if (StillUsed.Length > 0) yield return StillUsed;
         if (Inside.Count == 0) yield break;
         yield return Inside.Count == 1 ? Get("NotDrawn.InsideOne", Names(Judge.In(Inside.Missing))) : Get("NotDrawn.Inside", Inside.Count, Names(Judge.In(Inside.Missing)));
         if (!Inside.Stops.IsZero) yield return Get("NotDrawn.InsideStops", Names(Judge.In(Inside.Stops)));
     }
+
+    // A node that rows share: switched off in some of them, it is still missing for the others. Which ones, for each level.
+    private static string UsersAt(RendererVerdict? own, GraphNodeSnapshot node, GraphSnapshot level) => string.Join(Environment.NewLine,
+        (own?.NotDrawn ?? []).SelectMany(answer => answer.Renderers).Select(renderer => renderer.LiberaFeatureLevel).OfType<int>().Distinct().Order()
+            .Select(number => (Level: number, Users: FeatureLevelUse.StillUsedBy(node, level, number))).Where(item => item.Users.Count > 0)
+            .Select(item => Get("NotDrawn.StillUsed", item.Level, string.Join(Get("NotDrawn.Separator"), item.Users.Select(user => user.Name)))));
 
     /// <summary>A line of the export and of the log.</summary>
     internal static string Report(RendererReportLine line) =>

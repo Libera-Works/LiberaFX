@@ -256,18 +256,19 @@ using namespace interop_gpu_payload_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(const uint8_t* containers, uint64_t containerBytes,
     const uint8_t* programs, uint64_t programBytes, const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes,
-    LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity)
+    uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity)
 {
     if (!outPayload) return LIBERA_INVALID_ARGUMENT;
     *outPayload = nullptr;
     if (message && messageCapacity) message[0] = '\0';
     if ((!containers && containerBytes) || (!programs && programBytes) || (!renderConfiguration && renderConfigurationBytes) ||
-        containerBytes > SIZE_MAX || programBytes > SIZE_MAX || renderConfigurationBytes > SIZE_MAX)
+        containerBytes > SIZE_MAX || programBytes > SIZE_MAX || renderConfigurationBytes > SIZE_MAX ||
+        featureLevel > liberafx::levels::kLbMaxFeatureLevel)
         return LIBERA_INVALID_ARGUMENT;
     auto* handle = new (std::nothrow) LiberaGpuPayload{};
     if (!handle) return LIBERA_OUT_OF_MEMORY;
     auto json = ScopeJson{containers, static_cast<std::size_t>(containerBytes), programs, static_cast<std::size_t>(programBytes),
-        renderConfiguration, static_cast<std::size_t>(renderConfigurationBytes)};
+        renderConfiguration, static_cast<std::size_t>(renderConfigurationBytes), featureLevel};
     auto error = liberafx::draw::DescribeError{};
     const auto result = readGpuPayload(json, handle->payload, &error);
     return finishRead(result, error, handle, outPayload, message, messageCapacity);

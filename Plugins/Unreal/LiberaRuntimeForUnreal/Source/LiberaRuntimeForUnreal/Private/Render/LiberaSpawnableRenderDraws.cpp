@@ -69,7 +69,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     if (bytes.empty()) return true;
     auto description = draw::RenderDescription{};
     auto describeError = draw::DescribeError{};
-    if (draw::describeRender(bytes.data(), bytes.size(), description, true, &describeError) != liberafx::Result::Ok)
+    if (draw::describeRender(bytes.data(), bytes.size(), description, true, &describeError, FeatureLevel) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid render configuration: ") + Text(describeError.message));
     // The GPU bindings of the render configuration (Draw / Emitter Matrix rows, spawn rates, bursts) arrive with the
     // GPU payload (ReadGpu).

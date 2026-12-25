@@ -94,6 +94,11 @@ int main()
     for (const auto& wrong : {withSystems(0, {{1, 1}, {2, 2}}), withSystems(random, {{1, 1}}), withSystems(0, {{2, 1}, {1, 1}}),
         withSystems(0, {{1, 0}}), withSystems(0, {{1, 3}}), withSystems(0, {}), withFlags(random)})
         require(liberafx::loadSpawnablePackage(wrong.data(), wrong.size(), package) == liberafx::Result::InvalidBinary);
+    // #391: the flag of the Feature Levels has no data; the next bit is still unknown.
+    const auto featureLevels = withFlags(liberafx::kLbPackageHeaderFeatureLevels);
+    require(liberafx::loadSpawnablePackage(featureLevels.data(), featureLevels.size(), package) == liberafx::Result::Ok);
+    const auto unknown = withFlags(liberafx::kLbPackageHeaderFeatureLevels << 1);
+    require(liberafx::loadSpawnablePackage(unknown.data(), unknown.size(), package) != liberafx::Result::Ok);
     auto otherPackage = bytes;
     put(otherPackage.data() + 16, 2, 4);
     require(liberafx::loadSpawnablePackage(otherPackage.data(), otherPackage.size(), package) ==

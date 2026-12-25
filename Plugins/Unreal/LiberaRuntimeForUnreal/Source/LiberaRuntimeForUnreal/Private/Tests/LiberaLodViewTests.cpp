@@ -53,6 +53,8 @@
 //    strip (CPU: listed off, built frames stand still) and shows its whole trail on the first frame back.
 //  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
 //    frame back on High holds at most what one frame spawns.
+//  - #391 feature-levels-unreal-{1,3}.lfxp: rows that are off at Feature Level 1 or 3, in a package that says that every
+//    renderer has that level.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodViewTest, "Libera.Runtime.LodViews",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -64,7 +66,8 @@ constexpr int32 Size = 128;
 TMap<FString, int32> Count(const TArray<FFloat16Color>& pixels)
 {
     const TPair<const TCHAR*, FVector> colours[] = {{TEXT("red"), FVector(1, 0, 0)}, {TEXT("green"), FVector(0, 1, 0)},
-        {TEXT("blue"), FVector(0, 0, 1)}, {TEXT("yellow"), FVector(1, 1, 0)}};
+        {TEXT("blue"), FVector(0, 0, 1)}, {TEXT("yellow"), FVector(1, 1, 0)},
+        {TEXT("magenta"), FVector(1, 0, 1)}};
     auto counts = TMap<FString, int32>{};
     for (const auto& pixel : pixels)
     {
@@ -484,6 +487,27 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     TestTrue(TEXT("High: the GPU system runs"), high > 0);
     TestEqual(TEXT("Low: a stopped GPU system has no particles"), low, 0);
     TestTrue(TEXT("Back on High it resumes empty, without a catch-up"), back >= 0 && back < high / 4 + 1);
+
+    // #391: a row that is off at the renderer's Feature Level is not drawn and nothing is made for it. Red is always on; blue is off
+    // at level 3; green, and a GPU sprite whose Procedural Material (magenta) nothing else uses, at level 1.
+    for (const auto level : {1, 3})
+    {
+        const auto name = FString::Printf(TEXT("feature-levels-unreal-%d"), level);
+        TArray<uint8> levelBytes;
+        if (!TestTrue(TEXT("Read ") + name, FFileHelper::LoadFileToArray(levelBytes, *FPaths::Combine(directory, name + TEXT(".lfxp"))))) return false;
+        auto* levelPackage = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Accept ") + name, levelPackage->SetPackageBytes(levelBytes), ELiberaRuntimeResult::Ok)) return false;
+        effect->Stop();
+        effect->Package = levelPackage;
+        if (!TestEqual(FString::Printf(TEXT("Play %s: %s"), *name, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+        tick(8);
+        const auto seen = read(nearView, name);
+        const auto full = level == 3;
+        TestTrue(name + TEXT(": red"), seen.FindRef(TEXT("red")) > 20);
+        TestEqual(name + TEXT(": green, off at level 1"), seen.FindRef(TEXT("green")) > 20, full);
+        TestEqual(name + TEXT(": the GPU sprite, off at level 1"), seen.FindRef(TEXT("magenta")) > 20, full);
+        TestEqual(name + TEXT(": blue, off at level 3"), seen.FindRef(TEXT("blue")) > 20, !full);
+    }
     return !HasAnyErrors();
 }
 #if WITH_EDITOR

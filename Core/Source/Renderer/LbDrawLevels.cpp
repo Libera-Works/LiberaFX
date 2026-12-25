@@ -24,7 +24,7 @@ auto bandsHash(const std::vector<double>& bands) noexcept -> std::uint32_t
 
 } // namespace detail
 
-auto parse(const json::Value& value, DrawLevels& out, std::string& message) -> Result
+auto parse(const json::Value& value, DrawLevels& out, std::string& message, std::uint32_t featureLevel) -> Result
 {
     out = {};
     if (value.isNull()) return Result::Ok;
@@ -102,6 +102,21 @@ auto parse(const json::Value& value, DrawLevels& out, std::string& message) -> R
         }
         result.entries.push_back(membership);
     }
+    const auto& masks = value["offAt"];
+    if (!masks.isNull())
+    {
+        if (!masks.isArray() || masks.size() != result.entries.size()) return fail("offAt must have a value for each entry");
+        for (auto index = 0u; index < masks.size(); ++index)
+        {
+            const auto mask = masks.at(index).integer(-1);
+            if (mask < 0 || mask >= 1 << kLbMaxFeatureLevel) return fail("offAt must be 0..7");
+            auto& entry = result.entries[index];
+            entry.offAt = static_cast<std::uint8_t>(mask);
+            if (!offAt(entry.offAt, featureLevel)) continue;
+            entry.leftOut = true;
+            entry.tiers.fill({false, 0});
+        }
+    }
     out = std::move(result);
     return Result::Ok;
 }
@@ -139,6 +154,11 @@ auto enabled(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier, s
     const auto& slot = levels.entries[static_cast<std::size_t>(entry)].tiers[std::min(tier, kLbQualityTierCount - 1)];
     if (slot.all) return true;
     return band >= 0 && band < 64 && (slot.bands >> static_cast<unsigned>(band) & 1u) != 0;
+}
+
+auto leftOut(const DrawLevels& levels, std::int32_t entry) noexcept -> bool
+{
+    return entry >= 0 && static_cast<std::size_t>(entry) < levels.entries.size() && levels.entries[static_cast<std::size_t>(entry)].leftOut;
 }
 
 auto limited(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier) noexcept -> bool

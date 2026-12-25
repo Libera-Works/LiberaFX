@@ -405,7 +405,9 @@ struct DescribeError final {
 // knows and for a Procedural Model of an older converter, InsufficientWork when the procedural resources exceed kLbMaxProceduralBytes. Two draws (or two entries of one
 // GPU binding list) with the same node id are malformed, and so is a draw naming a procedural resource the
 // configuration does not hold (or one of another kind; only Model renderers take a Procedural Model).
+// #391 featureLevel: the level of the renderer in use (SpawnableHost::featureLevel); the draws and procedural resources that are off
+// at it are not in the description. 0 describes everything.
 LIBERA_RUNTIME_CORE_API auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out,
-    bool includePreview = false, DescribeError* error = nullptr) -> Result;
+    bool includePreview = false, DescribeError* error = nullptr, std::uint32_t featureLevel = levels::kLbNoFeatureLevel) -> Result;
 
 } // namespace liberafx::draw

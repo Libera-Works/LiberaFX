@@ -1,5 +1,6 @@
 {
   "NotDrawn.Own": "Not drawn in {0}.",
+  "NotDrawn.StillUsed": "At Feature Level {0} it is still used by: {1}.",
   "NotDrawn.Inside": "{0} nodes inside are not drawn in {1}.",
   "NotDrawn.InsideStops": "The whole effect does not start in {0}.",
   "NotDrawn.Limited": "Limited in {0}: {1}",

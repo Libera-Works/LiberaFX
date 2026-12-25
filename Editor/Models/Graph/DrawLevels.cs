@@ -158,6 +158,32 @@ public static class DrawLevels
     public static bool Stops(GraphNodeSnapshot node) =>
         CanStop(node) && DrawOrder.Text(node.Parameters, WhenOffParameterId) == StopValue;
 
+    // ---- Feature Levels (#391, target-renderers.md §12) ------------------------------------------------------------
+
+    /// <summary>The Feature Levels a row is off at (hidden, JSON: [1]); absent = on at all. It never names a renderer.</summary>
+    public const string OffAtParameterId = "offAtFeatureLevels";
+    private const string OffAtForm = "\"offAtFeatureLevels\" is a list of Feature Levels, such as [1]: 1 (minimal), 2 (reduced) or 3 (full).";
+
+    /// <summary>The bit of a Feature Level in a mask of them.</summary>
+    public static int LevelBit(int level) => LiberaFeatureLevels.IsValid(level) ? 1 << (level - 1)
+        : throw new ArgumentOutOfRangeException(nameof(level), "A Feature Level is 1 (minimal), 2 (reduced) or 3 (full).");
+
+    /// <summary>The Feature Levels the row itself is off at, as a mask.</summary>
+    public static int OffAt(GraphNodeSnapshot node)
+    {
+        if (DrawOrder.Text(node.Parameters, OffAtParameterId) is not { Length: > 0 } json) return 0;
+        int[]? levels;
+        try { levels = JsonSerializer.Deserialize<int[]>(json); }
+        catch (JsonException) { throw new InvalidDataException(OffAtForm); }
+        return levels is not null && levels.All(LiberaFeatureLevels.IsValid) ? levels.Aggregate(0, (mask, level) => mask | LevelBit(level)) : throw new InvalidDataException(OffAtForm);
+    }
+
+    /// <summary>The stored form of a mask; "" for none.</summary>
+    public static string SerializeOffAt(int mask) => mask == 0 ? "" : JsonSerializer.Serialize(LevelsOf(mask));
+
+    public static IReadOnlyList<int> LevelsOf(int mask) =>
+        [.. Enumerable.Range(LiberaFeatureLevels.Minimal, LiberaFeatureLevels.Full).Where(level => (mask & LevelBit(level)) != 0)];
+
     // ---- renderer ------------------------------------------------------------------------------------------------
 
     /// <summary>A row's membership (always five entries); every tier and distance when nothing is stored.</summary>

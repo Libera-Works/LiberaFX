@@ -4,6 +4,7 @@
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotProjectShader.h"
 #include "LiberaFxGodotShaderCache.h"
+#include "../Host/LiberaFxGodotGraphics.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <algorithm>
@@ -76,10 +77,11 @@ void PackageGpuRenderer::prewarmPrograms(const SpawnablePackage& package, const 
     if (!Thread::is_main_thread() || !server || !server->get_rendering_device()) return;
     auto impl = std::make_shared<Impl>();
     auto error = String{};
+    const auto level = featureLevel(package); // #391
     const auto read = [&](const auto& scope, const auto& containers, const auto& programs) {
         auto config = GpuScopeConfig{};
         // A scope that cannot be read (an unbound texture, say) is left to play, which reports it.
-        if (readGpuScope(containers, programs, scope, textureBindings, config, error) != Result::Ok || config.emitters.empty()) return;
+        if (readGpuScope(containers, programs, scope, level, textureBindings, config, error) != Result::Ok || config.emitters.empty()) return;
         auto definition = EmitterTemplate{};
         definition.emitters = std::move(config.emitters);
         impl->templates.push_back(std::move(definition));

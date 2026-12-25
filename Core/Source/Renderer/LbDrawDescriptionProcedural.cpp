@@ -273,6 +273,13 @@ auto detail::procedural(Reader& reader, const json::Value& root, RenderDescripti
     for (auto index = std::size_t{}; index < list.size(); ++index)
     {
         const auto where = "proceduralResources[" + std::to_string(index) + "]";
+        // #391: everything that uses it is off at these Feature Levels.
+        if (const auto& off = list.at(index)["offAt"]; !off.isNull())
+        {
+            const auto mask = off.integer(-1);
+            if (mask < 1 || mask >= 1 << levels::kLbMaxFeatureLevel) return reader.fail(where + ".offAt", "must be 1..7");
+            if (levels::offAt(static_cast<std::uint32_t>(mask), reader.featureLevel)) continue;
+        }
         auto item = ProceduralResource{};
         if (!resource(reader, list.at(index), where, item)) return false;
         if (!byNode.emplace(item.nodeId, out.procedural.size()).second)

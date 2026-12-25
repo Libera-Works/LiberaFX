@@ -19,7 +19,7 @@ internal sealed class BindingsPackagePreviewSender(string signalControl = "unity
     private bool _changedSincePackage; // the engine's package is older than the values it plays
 
     public CompiledPreviewMessage? Prepare(PreviewPublication publication, bool force,
-        ResourceIdentityRenderContext? resources, bool supportsCurveDelta = false)
+        ResourceIdentityRenderContext? resources, bool supportsCurveDelta = false, string? engine = null)
     {
         var sameGraph = _last is { } last && last.DocumentId == publication.DocumentId &&
             ReferenceEquals(last.Graph, publication.Graph) &&
@@ -72,6 +72,7 @@ internal sealed class BindingsPackagePreviewSender(string signalControl = "unity
             }, resourceContext: resources);
         // An automatic end does not wait for GPU particles without a known longest lifetime (#290): engines refuse it.
         if (package.RootGpuLifetime is { Known: false }) package = package with { AutoDestroyWhenIdle = false };
+        if (engine is not null) package = package.WithRendererLevels(engine); // #391, as in PackagePreviewSender
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         var metadata = JsonSerializer.SerializeToUtf8Bytes(resources?.UnityPreviewBindings(), JsonOptions);
         if (metadata.Length > CompiledPreviewProtocol.MaxSceneBytes ||

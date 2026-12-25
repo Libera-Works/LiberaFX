@@ -28,6 +28,7 @@ public static partial class QualityLodTests
             Presets();
             SpawnableScope();
             Stops();
+            FeatureLevels();
             Rows();
             Persistence();
             Edits();

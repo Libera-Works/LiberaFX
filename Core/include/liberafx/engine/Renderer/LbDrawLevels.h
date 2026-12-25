@@ -15,6 +15,9 @@
 //   "drawLevels": { "hysteresis": 0.1, "tiers": [[10, 30], [], [], [], []],
 //                   "entries": [ [false, false, [0], true, true] ] }
 //   a renderer's "target": { ..., "levels": 0 }
+// #391 (target-renderers.md §12): "offAt": [1, 0, 4] beside "entries", only when one is not 0: the Feature Levels that each entry
+// is off at (bit l - 1 = level l). The readers of a scope get the level of the renderer in use and leave the draws of such an entry
+// out, so an engine prepares nothing for them.
 
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 
@@ -61,6 +64,8 @@ struct TierMembership final {
 
 struct Membership final {
     std::array<TierMembership, kLbQualityTierCount> tiers{};
+    std::uint8_t offAt = 0;   // #391 bit l - 1: off at Feature Level l
+    bool leftOut = false; // off at the Feature Level that was read for; its tiers are then never
 };
 
 struct DrawLevels final {
@@ -74,8 +79,21 @@ struct DrawLevels final {
     std::vector<Membership> entries;
 };
 
-// Reads the "drawLevels" member (null = not present). InvalidBinary with a message on malformed or out-of-range data.
-LIBERA_RUNTIME_CORE_API auto parse(const json::Value& value, DrawLevels& out, std::string& message) -> Result;
+// #391 a renderer whose Feature Level is not known (or a reader that wants the whole scope): nothing is left out.
+inline constexpr std::uint32_t kLbNoFeatureLevel = 0, kLbMaxFeatureLevel = 3;
+// Whether a mask of Feature Levels has this one.
+constexpr auto offAt(std::uint32_t mask, std::uint32_t featureLevel) noexcept -> bool
+{
+    return featureLevel != kLbNoFeatureLevel && featureLevel <= kLbMaxFeatureLevel && (mask >> (featureLevel - 1) & 1u) != 0;
+}
+
+// Reads the "drawLevels" member (null = not present) for a renderer of this Feature Level. InvalidBinary with a message on
+// malformed or out-of-range data.
+LIBERA_RUNTIME_CORE_API auto parse(const json::Value& value, DrawLevels& out, std::string& message,
+    std::uint32_t featureLevel = kLbNoFeatureLevel) -> Result;
+
+// #391 whether the draws with this entry are off at the Feature Level the scope was read for.
+LIBERA_RUNTIME_CORE_API auto leftOut(const DrawLevels& levels, std::int32_t entry) noexcept -> bool;
 
 // The band of a distance (kLbBeyondBands past the last). With a previous band (not kLbNoPreviousBand), the band only
 // changes once the distance has passed the border by the hysteresis fraction: farther at border × (1 + h), nearer at

@@ -287,14 +287,14 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
 
 } // namespace
 
-auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, const Textures& textures,
+auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, std::uint32_t featureLevel, const Textures& textures,
     GpuScopeConfig& out, String& error) -> Result
 {
     out = GpuScopeConfig{};
     auto scope = payload::ScopePayload{};
     auto failure = draw::DescribeError{};
     const auto json = payload::ScopeJson{containers.data(), containers.size(), manifest.data(), manifest.size(),
-        renderConfig.data(), renderConfig.size()};
+        renderConfig.data(), renderConfig.size(), featureLevel};
     project_shader::current(); // #326: the project's operators are known before a package names them
     if (const auto read = payload::readGpuPayload(json, scope, &failure); read != Result::Ok)
         return fail(error, String::utf8(failure.message.c_str()), read);

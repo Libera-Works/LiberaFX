@@ -38,6 +38,8 @@ public static partial class SpawnableGroupPackageBinary
     // ascending order of the ids; and, without data, that one of them is truly random.
     private const uint HeaderSystemSeeds = 524288;
     private const uint HeaderSystemTrulyRandom = 1048576;
+    // #391: no data: a row is off at a Feature Level (docs/design/target-renderers.md §12).
+    private const uint HeaderFeatureLevels = 2097152;
     private static uint SystemSeedFlags(IReadOnlyList<PackageSystemSeed> systems) => (systems.Count == 0 ? 0u : HeaderSystemSeeds) |
         (systems.Any(system => system.Source == SystemSeedSource.TrulyRandom) ? HeaderSystemTrulyRandom : 0u);
     private static bool HasSeeds(SpawnableGroupPackage package) => package.Seed != 0 || package.Templates.Any(template => template.Seed is not null);
@@ -109,7 +111,7 @@ public static partial class SpawnableGroupPackageBinary
             (package.RootLifeNodeId is null ? 0u : HeaderRootLife) |
             (package.ValueRoutes.Count == 0 ? 0u : HeaderValueRoutes) |
             (package.Templates.Any(template => template.Name.Length != 0) ? HeaderGroupNames : 0u) |
-            (package.WarmupTime == 0 ? 0u : HeaderWarmup));
+            (package.WarmupTime == 0 ? 0u : HeaderWarmup) | (package.UsesFeatureLevels ? HeaderFeatureLevels : 0u));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -300,7 +302,7 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup | HeaderSystemSeeds | HeaderSystemTrulyRandom)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle | HeaderTemplateBodies | HeaderDependencies | HeaderSeeds | HeaderSeedShared | HeaderSeedTrulyRandom | HeaderTakesShared | HeaderLibraries | HeaderCostWeight | HeaderInstanceMatrix | HeaderRootGpuLifetime | HeaderGlobalGameIo | HeaderTemplateLife | HeaderRootLife | HeaderValueRoutes | HeaderGroupNames | HeaderWarmup | HeaderSystemSeeds | HeaderSystemTrulyRandom | HeaderFeatureLevels)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -477,6 +479,7 @@ public static partial class SpawnableGroupPackageBinary
             Seed = seed,
             SeedSource = seedSource,
             SystemSeeds = systemSeeds,
+            UsesFeatureLevels = (headerFlags & HeaderFeatureLevels) != 0,
             TakesSharedSeed = (headerFlags & HeaderTakesShared) != 0,
             CostWeight = costWeight,
             RootGpuLifetime = rootGpuLifetime,

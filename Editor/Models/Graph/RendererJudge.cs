@@ -42,7 +42,7 @@ public sealed class RendererJudge
     private static IReadOnlyList<EngineDefinition>? _definitions;
     private static readonly List<(string[] Engines, RendererJudge? Judge)> Judges = [];
 
-    private readonly Dictionary<IReadOnlyList<string>, RendererVerdict> _verdicts = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<IReadOnlyList<string>, RendererVerdict?[]> _verdicts = new(ReferenceEqualityComparer.Instance);
     private readonly ConditionalWeakTable<GraphSnapshot, Dictionary<string, NotDrawnInside>> _inside = [];
     private int _motion = TextureMotion.Version;
 
@@ -75,22 +75,24 @@ public sealed class RendererJudge
     }
 
     /// <summary>By the kind alone, for a list of nodes that can be added. Null when a node of this kind needs nothing that a renderer can lack.</summary>
-    public RendererVerdict? Of(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { } definition ? Of(definition.Needs) : null;
+    public RendererVerdict? Of(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { } definition ? Of(definition.Needs, 0) : null;
 
     /// <summary>For a node where it stands: <paramref name="level"/> is the graph that holds it. Null when it needs nothing that a renderer can lack.</summary>
-    public RendererVerdict? Of(GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope) => Of(RendererNeeds.Of(node, level, scope));
+    public RendererVerdict? Of(GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope) =>
+        Of(RendererNeeds.Of(node, level, scope), scope.OffAt | FeatureLevelUse.OffAt(node, level));
 
-    private RendererVerdict? Of(IReadOnlyList<string> needs)
+    // offAt: the Feature Levels at which the node is switched off. Their renderers have nothing to draw there.
+    private RendererVerdict? Of(IReadOnlyList<string> needs, int offAt)
     {
         if (needs.Count == 0) return null;
         lock (_verdicts)
         {
-            if (!_verdicts.TryGetValue(needs, out var verdict)) _verdicts.Add(needs, verdict = Judge(needs));
-            return verdict;
+            if (!_verdicts.TryGetValue(needs, out var verdicts)) _verdicts.Add(needs, verdicts = new RendererVerdict?[8]);
+            return verdicts[offAt] ??= Judge(needs, offAt);
         }
     }
 
-    private RendererVerdict Judge(IReadOnlyList<string> needs)
+    private RendererVerdict Judge(IReadOnlyList<string> needs, int offAt)
     {
         BigInteger missing = 0, stops = 0;
         var notDrawn = new List<(EngineFeature Feature, EngineFeatureSupport Support, TargetRendererChoice Renderer)>();
@@ -98,6 +100,7 @@ public sealed class RendererJudge
         for (var index = 0; index < Renderers.Count; index++)
         {
             var renderer = Renderers[index];
+            if (renderer.LiberaFeatureLevel is { } level && (offAt & DrawLevels.LevelBit(level)) != 0) continue;
             var answers = needs.Select(id => (Feature: EngineFeatures.Find(id)!, Support: renderer.Renderer!.Support(id), Renderer: renderer)).ToArray();
             // One reason is enough: the one that stops the effect, else the first.
             var worst = answers.Where(answer => answer.Support.Is == EngineFeatureSupport.No)

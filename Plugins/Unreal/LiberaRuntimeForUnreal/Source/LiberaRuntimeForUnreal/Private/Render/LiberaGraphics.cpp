@@ -24,10 +24,17 @@ void LiberaWarnOfEmptyValues(const liberafx::SpawnableHost& host, const UObject&
     if (!warning.empty()) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: %s"), *package.GetName(), UTF8_TO_TCHAR(warning.c_str()));
 }
 
+// Unreal's own feature level, not LIBERA FX's: below SM5 the mobile renderer draws.
+static auto EngineLevel(const UWorld* world) -> ERHIFeatureLevel::Type
+{
+    return world ? world->GetFeatureLevel() : ERHIFeatureLevel::Type(GMaxRHIFeatureLevel);
+}
+
+bool LiberaRunsGpuPrograms(const UWorld* world) { return EngineLevel(world) >= ERHIFeatureLevel::SM5; }
+
 std::string LiberaRendererId(const UWorld* world)
 {
-    // Unreal's own feature level, not LIBERA FX's: below SM5 the mobile renderer draws.
-    const auto level = world ? world->GetFeatureLevel() : GMaxRHIFeatureLevel;
+    const auto level = EngineLevel(world);
     if (level < ERHIFeatureLevel::SM5) return "mobile";
     return IsForwardShadingEnabled(GetFeatureLevelShaderPlatform(level)) ? "forward" : "deferred";
 }

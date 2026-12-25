@@ -27,7 +27,7 @@ public static class EffectBinary
         if (graph.ResourceIdentities is not null || ResourceIdentityExport.HasEmbeddedMetadata(graph))
             throw new InvalidDataException(
                 "Portable resource identities require explicit resource mapping export; unresolved identities cannot be discarded.");
-        return SpawnableGroupPackage.Compile(graph) with { TargetEngine = targetEngine };
+        return SpawnableGroupPackage.Compile(graph).For(targetEngine);
     }
 
     public static byte[] Compile(GraphSnapshot graph, ResourceIdentityRenderContext context, string targetEngine) =>
@@ -36,7 +36,7 @@ public static class EffectBinary
     public static SpawnableGroupPackage Build(GraphSnapshot graph, ResourceIdentityRenderContext context, string targetEngine)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return SpawnableGroupPackage.Compile(graph, resourceContext: context) with { TargetEngine = targetEngine };
+        return SpawnableGroupPackage.Compile(graph, resourceContext: context).For(targetEngine);
     }
 
     public static byte[] Compile(GraphSnapshot graph, ResourceIdentityRenderContext context)

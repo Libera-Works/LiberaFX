@@ -157,7 +157,7 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
         var options = IncludeDebugDraw && destination.SupportsDebugDisconnect ? VfxCompileOptions.LiveTransfer : null;
         var resourceContext = resolveResources is null ? null : await resolveResources(source.Graph, destination.Endpoint.Engine, token);
         SetStatus("Compiling", source.Name);
-        var package = await Task.Run(() => LiveGameGraphCompiler.Compile(source, options, resourceContext), token).WaitAsync(token);
+        var package = await Task.Run(() => LiveGameGraphCompiler.Compile(source, options, resourceContext, destination.Endpoint.Engine), token).WaitAsync(token);
         token.ThrowIfCancellationRequested();
         SetStatus("Applying", source.Name, target);
         Accept(await destination.ReplaceAsync(target, package, token), "Applied");

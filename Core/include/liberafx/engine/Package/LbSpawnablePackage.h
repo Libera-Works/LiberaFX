@@ -228,6 +228,9 @@ inline constexpr std::uint32_t kLbPackageHeaderSystemSeeds = 524288u;
 // #416: no data: a system is set to Truly Random, so the play takes one number from the truly random source (as it does with
 // SeedTrulyRandom).
 inline constexpr std::uint32_t kLbPackageHeaderSystemTrulyRandom = 1048576u;
+// #391: no data: a row is off at a Feature Level, so a runtime that does not know the levels refuses the package
+// (docs/design/target-renderers.md §12). The levels are in the render configurations.
+inline constexpr std::uint32_t kLbPackageHeaderFeatureLevels = 2097152u;
 // Every header flag this build reads; a package with another one is refused.
 inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep |
     kLbPackageHeaderTemplateEndWhenIdle | kLbPackageHeaderTemplateBodies | kLbPackageHeaderDependencies |
@@ -235,7 +238,7 @@ inline constexpr std::uint32_t kLbPackageHeaderKnown = kLbPackageHeaderAssetId |
     kLbPackageHeaderRootGpuLifetime | kLbPackageHeaderGlobalGameIo | kLbPackageHeaderTemplateLife |
     kLbPackageHeaderRootLife | kLbPackageHeaderValueRoutes | kLbPackageHeaderGroupNames | kLbPackageHeaderSeedShared |
     kLbPackageHeaderSeedTrulyRandom | kLbPackageHeaderTakesShared | kLbPackageHeaderWarmup |
-    kLbPackageHeaderSystemSeeds | kLbPackageHeaderSystemTrulyRandom;
+    kLbPackageHeaderSystemSeeds | kLbPackageHeaderSystemTrulyRandom | kLbPackageHeaderFeatureLevels;
 
 // #416: where an effect's seed comes from when its placement gives none.
 enum class SeedSource : std::uint8_t { Fixed = 0, Shared = 1, TrulyRandom = 2 };

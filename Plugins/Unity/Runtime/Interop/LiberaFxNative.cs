@@ -127,6 +127,10 @@ namespace LiberaFx.Unity
                     return result;
                 }
 
+                /// <summary>#391: the Feature Level of that renderer in this package (1 to 3; 0 = none).</summary>
+                internal int FeatureLevel =>
+                    Native.libera_spawnable_host_feature_level(Alive, out var level) == NativeResult.Ok ? (int)level : 0;
+
                 internal NativeResult GetRendererWarning(out string warning)
                 {
                     warning = "";

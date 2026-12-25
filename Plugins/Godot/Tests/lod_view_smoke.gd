@@ -20,6 +20,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 #     whole trail (at least half the red it showed before), so the Trail history kept running;
 #   - #231 (RenderingDevice renderers): quality-stop-gpu.lfxp, a GPU Particle set to Stop and off on Low, has no particle
 #     alive on Low, and the first frame back on High holds at most what one frame spawns.
+#   - #391: feature-levels-godot-{1,3}.lfxp, rows that are off at Feature Level 1 or 3.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
 const SIZE := Vector2i(320, 240)
 const MIN_PIXELS := 20
@@ -153,6 +154,9 @@ func run() -> void:
 		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon")
 	if RenderingServer.get_rendering_device() != null:
 		await gpu_stop(near_view)
+	place(near_camera, 5.0)
+	for level in [1, 3]:
+		await feature_level(near_view, level)
 	set_tier(-1)
 	if failures == 0:
 		print("PASS: Godot draws each card only in the cameras whose quality tier and LOD band include it")
@@ -357,6 +361,44 @@ func ribbon_entry(player: Variant, kind: String) -> Dictionary:
 		if str(draw.get("kind", "")) == kind:
 			return {"state": str(draw.get("state", "")), "built": int(draw.get("built", 0))}
 	return {"state": "missing", "built": -1}
+
+
+# #391 feature-levels-godot-{1,3}.lfxp: a row that is off at the renderer's Feature Level is not drawn and nothing is made for it.
+# Red is always on; blue is off at level 3; green, and a GPU sprite whose Procedural Material (magenta) nothing else uses, at level 1.
+func feature_level(view: SubViewport, level: int) -> void:
+	var file := "feature-levels-godot-%d.lfxp" % level
+	var package := FileAccess.get_file_as_bytes("res://" + file)
+	if package.is_empty():
+		fail("compiler fixture res://%s is missing" % file)
+		return
+	var holder := Node3D.new()
+	view.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	holder.add_child(player)
+	set_tier(2)
+	if player._play_package(package) != 0 or not player.is_playing():
+		fail("%s does not play: %s" % [file, player.get_gpu_error()])
+		return
+	player.set_process(false)
+	for i in range(8):
+		player._advance(1.0 / 60.0)
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image: Image = load("res://liberafx_test_capture.gd").save(view.get_texture().get_image(), "feature_level_%d" % level)
+	var seen := count(image)
+	var magenta := 0
+	for y in range(0, image.get_height(), 2):
+		for x in range(0, image.get_width(), 2):
+			var c := image.get_pixel(x, y)
+			if c.r > 0.5 and c.g < 0.25 and c.b > 0.5:
+				magenta += 1
+	print("OBS: Feature Level %d: %s, magenta %d" % [level, str(seen), magenta])
+	if seen.red <= MIN_PIXELS or (seen.green > MIN_PIXELS) != (level == 3) or (seen.blue > MIN_PIXELS) != (level == 1):
+		fail("Feature Level %d: red and %s draw: %s" % [level, "green" if level == 3 else "blue", str(seen)])
+	if (magenta > MIN_PIXELS) != (level == 3 and RenderingServer.get_rendering_device() != null):
+		fail("Feature Level %d: the GPU sprite draws at level 3 only (magenta %d)" % [level, magenta])
+	player.stop()
+	holder.queue_free()
 
 
 # #236: the cards listed "off (quality/LOD)" and their built frames.

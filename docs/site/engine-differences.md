@@ -73,8 +73,9 @@ A node with an error keeps its red frame, grey or not.
   The Inspector says it.
 - Click the mark in the Inspector to open the Target Renderers page.
 
-With no renderer chosen, no node is grey. For now the editor decides by the kind
-of node: a Procedural Texture that moves is not recognized yet.
+With no renderer chosen, no node is grey. A row that you
+[switch off at the renderer's Feature Level](quality-lod.md#feature-levels) is
+handled, so it is not grey for that renderer either.
 
 ### The table
 

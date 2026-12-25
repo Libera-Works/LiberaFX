@@ -163,6 +163,7 @@ namespace LiberaFx.Unity
     {
         // The scope's procedural resources as Core described them; null without any.
         internal LiberaFxProceduralDescription procedural;
+        internal LiberaFxLodLevels levels; // the scope's quality / LOD table; null when no draw is limited
         public string templateId;
         // The scope's GPU container snapshots (GPU particle programs and fluids).
         public int gpuContainerCount;

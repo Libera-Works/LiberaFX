@@ -31,6 +31,11 @@ namespace liberafx::json { class Value; }
 #include <vector>
 
 namespace liberafx {
+// #391: one renderer of the package's engine and its Feature Level.
+struct RendererLevel final {
+  std::string id;
+  std::uint8_t level = 0;
+};
 // #144 stage 5: the reserved World matrix property an unconnected placement reads (Editor/Models/Graph/WorldOriginLowering.cs).
 inline constexpr const char *kLbWorldOriginProperty = "__LFX_WORLD_ORIGIN";
 }
@@ -434,10 +439,6 @@ struct SpawnableHost::Impl final {
   std::vector<QualityStop> qualityStops;
   // #391 (docs/design/target-renderers.md §12): the Feature Level of each renderer of the package's engine
   // ("featureLevels"), the id the engine reported and its level (0: none).
-  struct RendererLevel final {
-    std::string id;
-    std::uint8_t level = 0;
-  };
   std::vector<RendererLevel> rendererLevels;
   std::string renderer;
   std::uint8_t featureLevel = 0;

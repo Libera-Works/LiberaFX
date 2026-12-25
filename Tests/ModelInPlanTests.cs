@@ -178,7 +178,7 @@ internal static class ModelInPlanTests
             Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var message = new byte[512];
             var render = compiled.RootRenderConfiguration;
-            Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
+            Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
             var index = JsonDocument.Parse(render).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
             Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));
             var frame = 0;
@@ -272,7 +272,7 @@ internal static class ModelInPlanTests
             Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var message = new byte[512];
             var render = compiled.RootRenderConfiguration;
-            Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
+            Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
             var index = JsonDocument.Parse(render).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
             Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));
             Check(Export<Advance>("libera_spawnable_host_advance")(host, 0, 0));
@@ -311,7 +311,7 @@ internal static class ModelInPlanTests
     private delegate int SetMesh(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string identity, float[] vertices, uint vertexCount, uint[] indices, uint indexCount);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Freeze(ulong host, uint set, float[]? values, ulong capacity, out ulong floats, uint[]? indices, ulong indexCapacity, out ulong indexCount, out uint primitive);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong size, uint includePreview, out nint description, byte[] message, ulong capacity);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong size, uint includePreview, uint featureLevel, out nint description, byte[] message, ulong capacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateAdapter(nint description, uint index, out nint adapter);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Update(nint adapter, ulong host, nint scope, double time, out uint dirty);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Model(nint adapter, nint view);

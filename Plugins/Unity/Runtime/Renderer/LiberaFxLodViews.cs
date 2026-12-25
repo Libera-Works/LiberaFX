@@ -19,9 +19,13 @@ namespace LiberaFx.Unity
         internal readonly int defaultTier;
         readonly bool[,] all;
         readonly ulong[,] masks;
+        readonly uint[] offAt;
+        /// <summary>#391: the Feature Level of the renderer in use (NativeSpawnableHost.FeatureLevel; 0 = none). The project's
+        /// pipeline can change while an effect plays, so every draw is prepared, and those that are off are not drawn.</summary>
+        internal int featureLevel;
 
         internal LiberaFxLodLevels(double hysteresis, double[][] bands, bool[,] all, ulong[,] masks,
-            int defaultTier = (int)HostQualityTier.High, double transition = 0.5)
+            int defaultTier = (int)HostQualityTier.High, double transition = 0.5, uint[] offAt = null)
         {
             this.transition = transition;
             this.defaultTier = Mathf.Clamp(defaultTier, 0, TierCount - 1);
@@ -29,6 +33,7 @@ namespace LiberaFx.Unity
             this.bands = bands;
             this.all = all;
             this.masks = masks;
+            this.offAt = offAt;
         }
 
         internal int EntryCount => all.GetLength(0);
@@ -37,6 +42,7 @@ namespace LiberaFx.Unity
         internal bool Enabled(int entry, int tier, int band)
         {
             if (entry < 0 || entry >= EntryCount) return true;
+            if (Off(entry)) return false;
             tier = Mathf.Clamp(tier, 0, TierCount - 1);
             if (all[entry, tier]) return true;
             return band >= 0 && band < 64 && (masks[entry, tier] >> band & 1ul) != 0;
@@ -44,10 +50,14 @@ namespace LiberaFx.Unity
 
         /// <summary>The entry draws at no distance at this tier (its check is off there).</summary>
         internal bool Never(int entry, int tier) =>
-            Limited(entry, tier) && masks[entry, Mathf.Clamp(tier, 0, TierCount - 1)] == 0;
+            Off(entry) || Limited(entry, tier) && masks[entry, Mathf.Clamp(tier, 0, TierCount - 1)] == 0;
 
         internal bool Limited(int entry, int tier) =>
-            entry >= 0 && entry < EntryCount && !all[entry, Mathf.Clamp(tier, 0, TierCount - 1)];
+            entry >= 0 && entry < EntryCount && (Off(entry) || !all[entry, Mathf.Clamp(tier, 0, TierCount - 1)]);
+
+        /// <summary>#391: off at the Feature Level in use, whatever the tier and the distance.</summary>
+        internal bool Off(int entry) =>
+            featureLevel > 0 && offAt != null && entry >= 0 && entry < offAt.Length && (offAt[entry] >> (featureLevel - 1) & 1u) != 0;
     }
 
     /// <summary>
@@ -193,6 +203,7 @@ namespace LiberaFx.Unity
         {
             if (LiberaFxSharedSimulation.HiddenByBudget(owner) || LiberaFxGameTags.HiddenByGame(owner)) return false; // #233 budget, #289 game Hidden
             var levels = sort?.lod;
+            if (levels != null && owner && levels.Off(sort.lodEntry)) return false; // #391
             // Render Texture slot draws are drawn by Libera's own pass, not per camera: they keep building.
             if (levels == null || sort.lodEntry < 0 || !owner || !string.IsNullOrEmpty(sort.slot)) return true;
             var tier = CurrentTier(levels);

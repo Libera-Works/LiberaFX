@@ -45,6 +45,35 @@ auto ribbonValueRows(Reader& reader, const json::Value& render, ScopePayload& sc
     return true;
 }
 
+// #391: what is off at the Feature Level. A ribbon goes; the renderer stays, because every program has one, but names nothing that
+// an engine would have to make: its entry is off at every tier, so it is never drawn while the particles live on.
+void leaveOut(const levels::DrawLevels& levels, Program& program)
+{
+    const auto off = [&](const draw::Target& target) { return levels::leftOut(levels, target.levels); };
+    for (auto& renderer : program.renderers)
+    {
+        if (!off(renderer.target)) continue;
+        auto hidden = Renderer{};
+        hidden.leftOut = true;
+        hidden.flowId = std::move(renderer.flowId);
+        hidden.material = "builtin:default-sprite-alpha";
+        hidden.sizeScale = renderer.sizeScale;
+        hidden.renderGraph = std::move(renderer.renderGraph);
+        hidden.target.levels = renderer.target.levels;
+        hidden.bounds = renderer.bounds;
+        hidden.json = std::move(renderer.json);
+        renderer = std::move(hidden);
+    }
+    auto& draws = program.topologyDraws;
+    for (auto index = draws.size(); index-- > 0;)
+    {
+        if (draws[index].publishOnly || !off(draws[index].target)) continue; // a Point Set is made from the first kind
+        draws.erase(draws.begin() + static_cast<std::ptrdiff_t>(index));
+        for (auto& row : program.pointSetPublishes)
+            if (row.topology != kLbNoTopologyDraw && row.topology > index) --row.topology;
+    }
+}
+
 struct RowBinding final {
     Id id{};
     std::vector<Id> rows;
@@ -138,6 +167,22 @@ auto hasNode(const json::Value& list, const Id& id, std::string_view kind) -> bo
     return false;
 }
 
+// #391: a draw of the configuration that is off at the Feature Level, so no engine has it to give a texture to.
+auto drawLeftOut(const json::Value& render, const levels::DrawLevels& levels, const Id& id) -> bool
+{
+    for (const auto* list : {"nodes", "cpuParticles"})
+    {
+        for (const auto& draw : render[list].items())
+        {
+            auto found = Id{};
+            if (!nodeId(draw["nodeId"], found) || found != id) continue;
+            const auto& entry = draw["target"]["levels"];
+            return !entry.isNull() && levels::leftOut(levels, static_cast<std::int32_t>(entry.integer(levels::kLbNoLevels)));
+        }
+    }
+    return false;
+}
+
 auto generatedDrawBindings(Reader& reader, const json::Value& manifest, const json::Value& render, ScopePayload& scope) -> bool
 {
     const auto& entries = manifest["generatedDrawBindings"];
@@ -179,7 +224,7 @@ auto generatedDrawBindings(Reader& reader, const json::Value& manifest, const js
                 ? other.mainTexture == binding.mainTexture : other.slot == binding.slot && other.name == binding.name);
         });
         if (!found || duplicate) return reader.fail(at, "unknown or duplicate draw target");
-        scope.generatedDrawBindings.push_back(std::move(binding));
+        if (!drawLeftOut(render, scope.levels, binding.nodeId)) scope.generatedDrawBindings.push_back(std::move(binding));
     }
     return true;
 }
@@ -287,7 +332,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
             scope.sortGroups.push_back(static_cast<std::int32_t>(order));
         }
         reader.sortGroups = scope.sortGroups;
-        if (auto message = std::string{}; levels::parse(render["drawLevels"], scope.levels, message) != Result::Ok)
+        if (auto message = std::string{}; levels::parse(render["drawLevels"], scope.levels, message, json.featureLevel) != Result::Ok)
             return reader.fail("drawLevels", message);
         reader.levelEntries = scope.levels.entries.size();
         if (!renderBindings(reader, render, scope.containers.size(), bindings)) return false;
@@ -346,6 +391,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
         }
         scope.programs.push_back(std::move(program));
     }
+    for (auto& program : scope.programs) leaveOut(scope.levels, program);
     if (!ribbonValueRows(reader, render, scope)) return false;
     if (!bindings.rates.empty()) return reader.fail("gpuSpawnRates", "a spawn rate binding names no GPU particle program");
     if (!bindings.discontinuity.empty()) return reader.fail("gpuDiscontinuity", "a binding names no GPU particle program");
@@ -410,6 +456,7 @@ using namespace gpu_payload_detail;
 auto readGpuPayload(const ScopeJson& json, ScopePayload& out, draw::DescribeError* error) -> Result
 {
     auto reader = Reader{};
+    reader.featureLevel = json.featureLevel;
     auto scope = ScopePayload{};
     auto ok = false;
     try

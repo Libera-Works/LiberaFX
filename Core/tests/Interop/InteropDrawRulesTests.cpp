@@ -68,7 +68,7 @@ void sprite(const char* renderJson)
     const auto json = std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
     auto description = LiberaRenderDescriptionHandle{};
     char message[256];
-    require(libera_render_describe(json.data(), json.size(), 0, &description, message, sizeof(message)) == LIBERA_OK);
+    require(libera_render_describe(json.data(), json.size(), 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
     auto described = LiberaRenderDescriptionInfo{};
     described.structSize = sizeof(described);
     require(libera_render_description_info(description, &described) == LIBERA_OK);

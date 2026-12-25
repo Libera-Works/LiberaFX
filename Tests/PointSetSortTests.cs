@@ -116,7 +116,7 @@ internal static class PointSetSortTests
         var describe = Export<Describe>("libera_render_describe");
         var json = package.RootRenderConfiguration;
         var message = new byte[256];
-        Check(describe(json, (ulong)json.Length, 0, out var description, message, (uint)message.Length),
+        Check(describe(json, (ulong)json.Length, 0, 0, out var description, message, (uint)message.Length),
             "describe: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
         var create = Export<AdapterCreate>("libera_ribbon_adapter_create");
         var adapters = new List<IntPtr>();
@@ -273,7 +273,7 @@ internal static class PointSetSortTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int RootFinished(ulong host, out uint finished);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int Describe(byte[] json, ulong bytes, uint preview, out IntPtr description, byte[] message, uint capacity);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int Describe(byte[] json, ulong bytes, uint preview, uint featureLevel, out IntPtr description, byte[] message, uint capacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void DescriptionDestroy(IntPtr description);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate int AdapterCreate(IntPtr description, uint draw, out IntPtr adapter);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void AdapterDestroy(IntPtr adapter);

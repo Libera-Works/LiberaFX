@@ -27,6 +27,8 @@ public sealed record DrawLevelsRow(GraphNodeSnapshot Node, DrawLevelsRowKind Kin
     public bool ReadOnly { get; init; }
 
     public IReadOnlyList<TierMembership> Membership => DrawLevels.Membership(Node);
+    /// <summary>The Feature Levels the row itself is off at, as a mask (#391).</summary>
+    public int OffAt => DrawLevels.OffAt(Node);
 }
 
 /// <summary>A row with the rows above it (outermost first).</summary>
@@ -34,6 +36,12 @@ public sealed record DrawLevelsPlace(DrawLevelsRow Row, IReadOnlyList<DrawLevels
 {
     /// <summary>Every row above it draws at this tier, so the row's own check counts (and can be edited).</summary>
     public bool ParentsOn(int tier) => Ancestors.All(ancestor => !ancestor.Membership[tier].IsNever);
+
+    /// <summary>The Feature Levels a row above it is off at.</summary>
+    public int OffAbove => Ancestors.Aggregate(0, (mask, ancestor) => mask | ancestor.OffAt);
+
+    /// <summary>The Feature Levels it does not play at: its own and those of every row above it, Effect node copies included.</summary>
+    public int EffectiveOffAt => OffAbove | Row.OffAt;
 
     /// <summary>The nearest Effect node copy at or above the row (whose bands the row counts), or null for the effect's.</summary>
     public DrawLevelsRow? BandSource => Row.OwnBands ? Row : Ancestors.LastOrDefault(ancestor => ancestor.OwnBands);

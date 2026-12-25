@@ -112,6 +112,7 @@ enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2, D
 // A renderer binding (rendererBindings): one per RenderSprite flow step, in flow order.
 struct Renderer final {
     std::string flowId;
+    bool leftOut = false; // #391: off at the Feature Level: a sprite without a texture that no tier draws
     RendererKind kind = RendererKind::Sprite;
     // "builtin:default-sprite-alpha", "builtin:default-metaball", "builtin:default-decal",
     // "builtin:procedural-material", "builtin:engine-material" (with materials); a model's own text is kept as is.
@@ -330,6 +331,17 @@ struct Program final {
     std::optional<MatrixRows> emitterMatrix; // gpuEmitterTransforms
     std::optional<std::array<Id, 6>> discontinuity; // gpuDiscontinuity: Happened/Kind/Distance, Offset, Delta rows 0-3
     std::optional<BurstTrigger> burstTrigger; // gpuBurstTriggers
+
+    // #391: false when everything that this program draws is off at the Feature Level. An engine that cannot run GPU particles
+    // in that renderer then leaves the program out.
+    auto drawn() const noexcept -> bool
+    {
+        for (const auto& renderer : renderers)
+            if (!renderer.leftOut) return true;
+        for (const auto& draw : topologyDraws)
+            if (!draw.publishOnly) return true;
+        return false;
+    }
 };
 
 struct Fluid2D final {
@@ -404,6 +416,8 @@ struct ScopeJson final {
     std::size_t programBytes = 0;
     const std::uint8_t* renderConfiguration = nullptr;
     std::size_t renderConfigurationBytes = 0;
+    // #391 the Feature Level of the renderer in use (SpawnableHost::featureLevel): the renderers that are off at it are left out.
+    std::uint32_t featureLevel = levels::kLbNoFeatureLevel;
 };
 
 // Reads one scope. On failure out is unchanged and error (when given) says why: InvalidBinary for malformed or

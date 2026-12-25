@@ -80,8 +80,18 @@ namespace LiberaFx.Unity
         // Before every advance: the renderer in use (#391) and the quality tier.
         private NativeResult PublishQuality(NativeSpawnableHost current)
         {
-            var result = LiberaFxGraphics.ReportRenderer(current, package, this);
+            var result = LiberaFxGraphics.ReportRenderer(current, package, this, out var changed);
+            if (changed) ApplyFeatureLevel(current);
             return result == NativeResult.Ok ? current.SetHostQuality(ReadHostQuality()) : result;
+        }
+
+        // #391: what is off at the Feature Level of the renderer in use is not drawn.
+        private void ApplyFeatureLevel(NativeSpawnableHost current)
+        {
+            var level = current.FeatureLevel;
+            if (rootDefinition?.levels != null) rootDefinition.levels.featureLevel = level;
+            foreach (var definition in templateDefinitions.Values)
+                if (definition.levels != null) definition.levels.featureLevel = level;
         }
 
         private NativeSpawnableHost host;
@@ -762,6 +772,7 @@ namespace LiberaFx.Unity
                 // The first step births the burst: Skeletal Mesh poses and Engine Splines must already be there.
                 NativeInstance.Check(PublishPointSetPoses(current));
                 NativeInstance.Check(PublishQuality(current));
+                ApplyFeatureLevel(current); // a prepared host may know its renderer already
                 var result = NativeResult.QueueRejected;
                 for (var attempt = 0; attempt < 16; ++attempt)
                 {

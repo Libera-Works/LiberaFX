@@ -411,10 +411,10 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuAncestorProducer {
 } LiberaGpuAncestorProducer;
 
 /* Reads one scope. Any span may be empty (NULL with 0 bytes). On failure *outPayload is 0 and, when message is given,
-   the reason (UTF-8, NUL-terminated, truncated to capacity) is written there. */
+   the reason (UTF-8, NUL-terminated, truncated to capacity) is written there. featureLevel: as in libera_render_describe. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(
     const uint8_t* containers, uint64_t containerBytes, const uint8_t* programs, uint64_t programBytes,
-    const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes, LiberaGpuPayloadHandle* outPayload,
+    const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes, uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload,
     char* message, uint64_t messageCapacity);
 /* Reads one GPU program delivery on its own (a programs[i].delivery object or a standalone .lfxgpu bundle;
    gpu_payload::readGpuProgram): the payload holds that program only, without containers, fluids or bindings. */

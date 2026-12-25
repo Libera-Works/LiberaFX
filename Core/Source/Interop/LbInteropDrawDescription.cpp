@@ -75,17 +75,17 @@ auto textures(const Draw& draw, std::uint32_t list) -> const std::vector<Texture
 using namespace interop_draw_description_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_render_describe(const uint8_t* json, uint64_t byteCount, uint32_t includePreview,
-    LiberaRenderDescriptionHandle* outDescription, char* message, uint64_t messageCapacity)
+    uint32_t featureLevel, LiberaRenderDescriptionHandle* outDescription, char* message, uint64_t messageCapacity)
 {
     if (!outDescription) return LIBERA_INVALID_ARGUMENT;
     *outDescription = nullptr;
     if (message && messageCapacity) message[0] = '\0';
-    if (!json || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    if (!json || byteCount > SIZE_MAX || featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
     auto* handle = new (std::nothrow) LiberaRenderDescription{};
     if (!handle) return LIBERA_OUT_OF_MEMORY;
     auto error = DescribeError{};
     const auto result = describeRender(json, static_cast<std::size_t>(byteCount), handle->description,
-        includePreview != 0, &error);
+        includePreview != 0, &error, featureLevel);
     if (result != liberafx::Result::Ok)
     {
         delete handle;
@@ -416,6 +416,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_level(LiberaRenderDes
     const auto& levels = description->description.levels;
     if (outEnabled) *outEnabled = liberafx::levels::enabled(levels, entry, tier, band) ? 1 : 0;
     if (outLimited) *outLimited = liberafx::levels::limited(levels, entry, tier) ? 1 : 0;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_off_at(LiberaRenderDescriptionHandle description,
+    int32_t entry, uint32_t* outFeatureLevels)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    if (!outFeatureLevels) return LIBERA_INVALID_ARGUMENT;
+    const auto& entries = description->description.levels.entries;
+    *outFeatureLevels = entry >= 0 && static_cast<std::size_t>(entry) < entries.size() ? entries[static_cast<std::size_t>(entry)].offAt : 0u;
     return LIBERA_OK;
 }
 

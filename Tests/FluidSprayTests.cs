@@ -122,7 +122,7 @@ internal static class FluidSprayTests
             new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
         var message = new byte[512];
         var result = Export<Read>("libera_gpu_payload_read")(containers, (ulong)containers.Length, bytes, (ulong)bytes.Length, package.RootRenderConfiguration,
-            (ulong)package.RootRenderConfiguration.Length, out _, message, (ulong)message.Length);
+            (ulong)package.RootRenderConfiguration.Length, 0, out _, message, (ulong)message.Length);
         var text = System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0');
         Require(result != 0 && text.Contains(reason, StringComparison.Ordinal), $"Core refuses it with '{reason}': {result} {text}");
     }
@@ -143,5 +143,5 @@ internal static class FluidSprayTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Message(ulong host, byte[] text, uint capacity, out uint written);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
-        byte[] render, ulong renderBytes, out nint payload, byte[] message, ulong messageCapacity);
+        byte[] render, ulong renderBytes, uint featureLevel, out nint payload, byte[] message, ulong messageCapacity);
 }
