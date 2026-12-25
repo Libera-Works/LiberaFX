@@ -52,9 +52,11 @@ public static class FixedChoiceLowering
     private readonly record struct Fixed(double Number, bool IsBool);
 
     /// <param name="running">Nodes that look like a number but stand for a value of the running effect (a wire of a GPU kernel).</param>
-    public static GraphSnapshot Lower(GraphSnapshot graph, IReadOnlySet<Guid>? running = null)
+    public static GraphSnapshot Lower(GraphSnapshot graph, IReadOnlySet<Guid>? running = null) => Again(MathPrecision.Lower(graph), running);
+
+    /// <summary>The same for a graph whose maths nodes are settled: a node set to exact no longer says so, and would become a fast one.</summary>
+    public static GraphSnapshot Again(GraphSnapshot graph, IReadOnlySet<Guid>? running)
     {
-        graph = MathPrecision.Lower(graph);
         if (!Contains(graph)) return graph;
         return Lower(new Scope(GroupExposedItems.Materialize(graph), null, new Dictionary<Guid, GraphConnectionSnapshot>()) { Running = running }, graph);
     }

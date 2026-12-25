@@ -165,7 +165,7 @@ public static partial class GpuKernelGroups
         var graph = GroupExposedItems.Materialize(FixedChoiceLowering.Lower(new GraphSnapshot(nodes, edges), running));
         graph = GroupBoundaryLowering.Lower(RerouteLowering.Lower(graph));
         // Once more without the borders of groups, which hide that a branch only gives a value. Then only what is read.
-        graph = Read(FixedChoiceLowering.Lower(graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() }, running), sinks.Keys);
+        graph = Read(FixedChoiceLowering.Again(graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() }, running), sinks.Keys);
         var emitter = new List<GpuNode>();
         graph = EmitterInputs(graph, $"__group_{card.Id}_", sources, emitter);
         graph = Read(GraphPolymorphism.Lower(ParticleRandomLowering.Lower(graph, place)), sinks.Keys);

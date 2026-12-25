@@ -12,6 +12,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.Tests;
 using LiberaFx.ViewModels.Graph;
@@ -35,6 +36,7 @@ internal static class GpuKernelGroupTests
         VerifyValues();
         VerifyEveryNode();
         VerifyProgram();
+        VerifyPrecision();
         VerifyMistakes();
         VerifyLinked();
         VerifyEditor(null);
@@ -259,6 +261,25 @@ internal static class GpuKernelGroupTests
         Require(GpuKernelGroups.Stages(Particle(item, true, "spawn")).Single().Value == NodePlace.GpuSpawn, "Or in Spawn.");
         Require(GpuKernelGroups.Expand(particle).ChildGraph!.Nodes.All(node => node.Kind != GraphNodeKind.GraphGroup), "The compiled document has no group left.");
         _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(new([particle], [])));
+    }
+
+    /// <summary>#361: a maths node in a group follows the project, or what is set on the node.</summary>
+    private static void VerifyPrecision()
+    {
+        var before = MathPrecision.Current;
+        try
+        {
+            foreach (var (project, own, exact) in new[] { ("fast", "", false), ("fast", "exact", true), ("fast", "fast", false), ("exact", "", true), ("exact", "fast", false), ("exact", "exact", true) })
+            {
+                MathPrecision.Current = project;
+                foreach (var (kind, pin, whole, fast) in new[] { ("Sin", "a", GpuOp.Sin, GpuOp.FSin), ("Exp", "a", GpuOp.Exp, GpuOp.FExp), ("Pow", "a", GpuOp.Pow, GpuOp.FPow) })
+                {
+                    var made = Expanded(Particle(One(kind, pin, (MathPrecision.ParameterId, "string", own)), true)).Program.Kernels.Single(kernel => kernel.Id == "update").Nodes;
+                    Require(made.Any(node => node.Op == (exact ? whole : fast)) && made.All(node => node.Op != (exact ? fast : whole)), $"{kind} in a group, project {project}, node \"{own}\": the wrong formula.");
+                }
+            }
+        }
+        finally { MathPrecision.Current = before; }
     }
 
     private static void VerifyMistakes()
