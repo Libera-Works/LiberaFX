@@ -19,8 +19,9 @@ public static class GpuSamples
             let animatedPosition = @Position * frequency + drift * time * 0.33;
             @Velocity = curlnoise(animatedPosition, 17u, 3i, 0.5) * strength + drift;
             @Position += @Velocity * dt;
-            let quick = 0.3 * dot(@Velocity, @Velocity);
-            @Color = float4(0.03, quick, 0.25 + quick, clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1));
+            let speed = dot(@Velocity, @Velocity);
+            let quick = 0.44 * speed;
+            @Color = float4(quick * quick, quick, 0.25 + speed, clamp(@Age, 0, 1) * clamp(@Lifetime - @Age, 0, 1));
             """, "update", KernelStage.Update);
         return program with { Id = "curlCloud100k", SpawnRate = capacity / 8d,
             Kernels = [spawn, update], Flow = program.Flow.Select(flow => flow.Kind == FlowKind.Spawn
