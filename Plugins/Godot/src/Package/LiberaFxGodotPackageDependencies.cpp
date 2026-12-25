@@ -157,6 +157,7 @@ void LiberaFxEffect::warnLeftOut(const godot::PackedByteArray& bytes) const
     if (!seen.first(bytes.ptr(), static_cast<std::size_t>(bytes.size()))) return;
     const auto parts = parts_for_rendering_device(bytes, {});
     const auto particles = static_cast<bool>(parts["particles"]), fluids = static_cast<bool>(parts["fluids"]);
+    if (!particles && !fluids) return; // switched off for this renderer by the author
     const auto* settings = godot::ProjectSettings::get_singleton();
     const auto fell = settings && settings->get_setting_with_override("rendering/renderer/rendering_method") != godot::Variant(String("gl_compatibility"));
     godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": its ",

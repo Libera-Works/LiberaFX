@@ -304,6 +304,8 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
   simulate it, drops its bursts and, on the first stopped frame, clears its particles, spawn carry and cursor. Its clock
   keeps following the effect (Unreal `ULiberaGpuEffectRuntime::HoldStopped`, Unity `LiberaFxRenderScope.HoldStopped`,
   Godot `PackageGpuRenderer::advance`, which uses the host's time).
+- **Fluid (#391):** the same question with the fluid's node id. While it is stopped the engine neither steps nor draws it and hands a Field a fluid that
+  stands still; on the first stopped frame it goes back to the state before its first step. Grids and textures stay.
 - Signals, Fields, topology and readbacks that read a stopped row see it empty. A row set to Stop only makes sense when
   nothing relies on its simulation while it is off; the default stays Hide.
 
@@ -323,7 +325,7 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
 - The root render configuration gains `"simulationStops"` (written only when a row set to Stop is off at some tier):
   `{ "kind": "spawnable", "container": "<group id>", "tiers": 2 }` and
   `{ "kind": "cpu", "container": "<group id>" (absent: the root), "system": "<CPU Particle id>", "tiers": 3 }`,
-  `{ "kind": "gpu", ... }` likewise for a GPU Particle;
+  `{ "kind": "gpu", ... }` likewise for a GPU Particle, and for a fluid that is off somewhere (#391), which has no Hide or Stop;
   `{ "kind": "screen", ... }` for a Post Process Screen that is off somewhere (#391), which has no Hide or Stop;
   `tiers` has bit t set where the row is off at tier t. A system inside an Effect node's shared body (#180) is named by
   the shared copy's id. Compiler: `DrawLevelsLowering` (`Stops`, `AddStops`).
@@ -450,8 +452,7 @@ the switch has gone, so an artist can fade one, the other, both or neither. It r
   `LiberaLodViewVerification` and `lod_view_smoke` (off while no view is near, built frames still, the first frame
   back shows the whole trail).
 - Unreal GPU quality Stop (#231, #258): the first stopped frame clears the particle buffer in place
-  (`AddClearUAVPass`) and restarts the spawn cursor, carry and bursts; buffers, materials and view hooks stay (a fluid
-  still restarts from a fresh state).
+  (`AddClearUAVPass`) and restarts the spawn cursor, carry and bursts; buffers, materials and view hooks stay.
 - Tests: Unreal `Libera.Runtime.LodViews` (two scene captures: one fading yellow, one red), Godot `lod_view_smoke`
   (two SubViewport cameras), Unity `LiberaLodViewVerification` (two cameras), with `quality-lod-fade.lfxp` and
   `quality-lod-fade-gpu.lfxp` (`--draw-order-fixtures`): CPU and GPU sprites whose Procedural Material reads the value;

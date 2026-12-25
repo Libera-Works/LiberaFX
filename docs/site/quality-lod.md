@@ -29,6 +29,8 @@ A row above is the **parent**. Uncheck a draw or a group at a tier and nothing b
 
 A **Post Process Screen** has a row at the end of the table. It is on or off per tier; it has no LODs, because its falloffs already fade it with distance.
 
+A **fluid** has a row too, on or off per tier, without LODs: every camera shares its simulation. Where the row is off the fluid does not run and is not drawn, and the draws that show its texture are not drawn either. A Field that reads it finds it standing still. When it is on again it starts from the beginning. Its grid stays in memory all the time.
+
 A small **LOD** mark next to a check means the row draws in some LODs only at that tier (see below).
 
 #### Off for a Feature Level {#feature-levels}
@@ -53,7 +55,6 @@ ones.
   again after you changed a level in the project settings.
 - **When off** counts here too: with **Hide** the simulation goes on. GPU particles
   that a renderer cannot run do not run there with either choice.
-- Fluids have no row yet.
 
 Feature Levels are LIBERA FX's own scale, not the one of your engine or of
 Direct3D.
@@ -78,8 +79,6 @@ of them looks normal.
 
 Half transparent is not [grey](engine-differences.md#grey-nodes): grey means
 that a renderer your project chose cannot draw the node. A node can be both.
-Fluids have no row in the table, so they never become half transparent on their
-own.
 
 #### When off: Hide or Stop {#when-off}
 

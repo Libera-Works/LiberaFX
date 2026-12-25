@@ -52,6 +52,11 @@ void FLiberaGpuFluidFieldReadback::RemoveGrid()
     ENQUEUE_RENDER_COMMAND(LiberaGpuRemoveFluidGrid)([id](FRHICommandListImmediate&) { LiberaFluidGridTable().remove(id); });
 }
 
+void FLiberaGpuFluidFieldReadback::ForgetGrid()
+{
+    LiberaFluidGridTable().remove(GridId.load());
+}
+
 FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bLate,
     const TCHAR* name, uint32& wordCount)
 {

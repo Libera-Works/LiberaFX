@@ -128,8 +128,8 @@ public static class DrawLevelsLowering
         foreach (var place in DrawLevelsTree.Walk(DrawLevelsTree.Build(graph, scopes)))
         {
             var node = place.Row.Node;
-            var screen = place.Row.Kind == DrawLevelsRowKind.Screen; // it has nothing to hide or stop: off is off
-            if (!screen && !DrawLevels.Stops(node)) continue;
+            var screen = place.Row.Kind == DrawLevelsRowKind.Screen; // it has nothing to hide or stop, and a fluid always stops: off is off
+            if (!screen && place.Row.Kind != DrawLevelsRowKind.Fluid && !DrawLevels.Stops(node)) continue;
             var membership = DrawLevelsTree.Effective(place);
             var tiers = 0;
             for (var tier = 0; tier < membership.Count; tier++)
@@ -305,7 +305,8 @@ public static class DrawLevelsLowering
         IReadOnlyList<DrawLevelsRow> rows;
         try { rows = DrawLevelsTree.Build(graph, scopes); }
         catch (InvalidDataException error) { throw new InvalidDataException("Quality and LOD: " + error.Message, error); }
-        foreach (var place in DrawLevelsTree.Walk(rows))
+        var places = DrawLevelsTree.Walk(rows).ToArray();
+        foreach (var place in places)
         {
             try
             {
@@ -321,6 +322,17 @@ public static class DrawLevelsLowering
                 throw new InvalidDataException($"Quality and LOD of '{place.Row.Node.Name}' (node {place.Row.Node.Id:D}): {error.Message}", error);
             }
         }
+        // #391: what shows the texture of a fluid is off where the fluid is.
+        var fluids = places.Where(place => place.Row.Kind == DrawLevelsRowKind.Fluid && (place.EffectiveOffAt != 0 || DrawLevelsTree.Effective(place).Any(tier => tier.IsNever)))
+            .ToDictionary(place => place.Row.Node.Id);
+        if (fluids.Count == 0) return result;
+        foreach (var card in FluidUse.Of(graph))
+            foreach (var fluid in card.Select(id => fluids.GetValueOrDefault(id)))
+                if (fluid is not null && result.TryGetValue(card.Key, out var membership))
+                {
+                    result[card.Key] = DrawLevelsTree.Effective(fluid).Select((tier, slot) => DrawLevels.Intersect(tier, membership[slot])).ToArray();
+                    offAt[card.Key] |= fluid.EffectiveOffAt;
+                }
         return result;
     }
 

@@ -461,6 +461,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TUniquePtr<FLiberaFluidGridLease> FluidGrid;
     // The pool cap refused the grid: the fluid does not run (counted once, never retried).
     bool bFluidDropped = false;
+    bool bFluidStarted = false; // the grids hold this fluid, not what the pool left in them
     // Effect space in Unreal world for pushing Fields.
     FMatrix44f FluidEffectToHost = FMatrix44f::Identity;
     // Tests: the pushing Field rows and word count of the last fluid step.
@@ -477,6 +478,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // Column vectors, as every matrix here: the plane of the fluid (surface units; x, y along it, z its height) to the host.
     // Top-down water lies flat, as in Unity and Godot: its y is the z of the effect, and its height the y.
     FMatrix44f FluidDomainToHost() const;
+    // The next step of the fluid clears its grids and begins at time 0 (#391).
+    void RestartFluid();
     void DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
 
     void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);

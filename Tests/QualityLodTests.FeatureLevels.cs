@@ -5,6 +5,7 @@ using Avalonia.LogicalTree;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -29,6 +30,7 @@ public static partial class QualityLodTests
             FeatureLevelPackage();
             FeatureLevelResources();
             FeatureLevelJudgement();
+            FluidRows();
             FeatureLevelPage();
         }
         finally { TargetRenderers.Current = before; }
@@ -169,6 +171,45 @@ public static partial class QualityLodTests
         Require(NotDrawnState.Of(judge, texture, one, RendererNeedsScope.Of(one))!.Text.Contains(LocalizationService.Shared.Get("NotDrawn.StillUsed", 1, second.Name), StringComparison.Ordinal),
             "The Inspector says which row still uses it.");
         Require(Missing(With(one, second.Id, "[1]")) == "", "With both draws off it is handled.");
+    }
+
+    // A fluid is on or off per tier and Feature Level. Off is stopped, and what shows its texture is off with it.
+    private static void FluidRows()
+    {
+        TargetRenderers.Current = [new(Minimal), new(Reduced), new(Full)];
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var (fluids, producer) = LocalFieldTestGraphs.AddFluid(workspace);
+        var drawn = workspace.CreateDirectRibbonNode([new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var ribbon);
+        Require(workspace.TryConnectNodes(workspace.CreateNode(new("RibbonPointList")), drawn, out _, targetPortId: RibbonRendererSchema.PointsPin(ribbon)), "The ribbon needs points.");
+        GpuParticleEditorService.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(ribbon, "assetPath") }], requireValid: true);
+        var graph = workspace.CreateSnapshot();
+        var rows = DrawLevelsTree.Build(graph);
+        Require(rows.Single(row => row.Node.Id == producer.Id) is { Kind: DrawLevelsRowKind.Fluid, TiersOnly: true, Children.Count: 0 } row && !DrawLevels.CanStop(row.Node), "A fluid has a row, without Hide or Stop.");
+        Rejected(() => { try { DrawLevelsEdits.SetMembership(graph, producer.Id, 0, new TierMembership(false, [0])); } catch (InvalidOperationException error) { throw new InvalidDataException(error.Message); } },
+            "has no LOD", "A fluid in one LOD band");
+        Require(FluidUse.Of(graph) is var shown && shown.Count == 1 && shown[ribbon].Single() == producer.Id, "The ribbon shows the fluid.");
+
+        var plain = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
+        Require(!ScopeLevels(plain, null).TryGetProperty(DrawLevelsLowering.StopsProperty, out _) && !ScopeLevels(plain, null).TryGetProperty(DrawLevelsLowering.Property, out _), "A fluid that is on everywhere writes nothing.");
+        var off = DrawLevelsEdits.SetFeatureLevelOn(DrawLevelsEdits.SetTierOn(graph, producer.Id, 0, false), producer.Id, 1, false);
+        var render = ScopeLevels(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(off)), null);
+        Require(render.GetProperty(DrawLevelsLowering.StopsProperty).GetRawText() == $"[{{\"kind\":\"gpu\",\"system\":\"{producer.Id:D}\",\"tiers\":1,\"offAt\":1}}]",
+            "The package stops the fluid: " + render.GetProperty(DrawLevelsLowering.StopsProperty).GetRawText());
+        Require(render.GetProperty(DrawLevelsLowering.Property).GetProperty("entries").GetRawText() == "[[false,true,true,true,true]]" &&
+            render.GetProperty(DrawLevelsLowering.Property).GetProperty(DrawLevelsLowering.OffAtProperty).GetRawText() == "[1]", "The ribbon is off with its fluid: " + render.GetRawText());
+
+        var judge = new RendererJudge(RendererJudge.For(EngineTargets.All)!.Renderers);
+        string Missing(GraphSnapshot judged) => string.Join(' ', judge.In(judge.Inside(judged, RendererNeedsScope.Of(judged)).Missing).Select(renderer => renderer.Id));
+        Require(Missing(graph) == Minimal && Missing(off) == "", $"The minimal renderer has no fluids, and the fluid is off there: '{Missing(graph)}' '{Missing(off)}'");
+        Require(QualityFade.Of(off, 1).Contains(producer.Id) && !QualityFade.Of(off, 2).Contains(producer.Id), "The fluid fades at the quality where it is off.");
+
+        var fluid = LocalFieldTestGraphs.Find(graph, producer.Id);
+        // Through an Engine Material on the pin of the particle, beyond a Reroute.
+        var root = RenderTargetTests.CpuSample(out var system, null);
+        var card = DrawLevelsEdits.Entries(root, null).Single().Renderer;
+        var material = root.Nodes.Single(node => node.Id != system.Id);
+        var state = GpuParticleEditorService.ReadState(fluid) with { GeneratedConsumers = [new(material.Id, "texture0")] };
+        Require(FluidUse.Of(root with { Nodes = [.. root.Nodes, GpuParticleEditorService.WithState(fluid, state)] })[card.Id].Single() == producer.Id, "The card shows the fluid of its material.");
     }
 
     private static void FeatureLevelPage()

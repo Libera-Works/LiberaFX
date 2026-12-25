@@ -40,6 +40,8 @@
       "name": "Fluid workspace",
       "type": "gpuState",
       "defaultValue": {}
-    }
+    },
+    { "id": "drawLevels", "name": "Quality", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "offAtFeatureLevels", "name": "Off at Feature Levels", "type": "string", "defaultValue": "", "hidden": true }
   ]
 }

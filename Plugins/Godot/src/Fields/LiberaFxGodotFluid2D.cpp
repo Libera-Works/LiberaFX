@@ -63,6 +63,7 @@ struct FluidState final {
     Transform3D drawRelative;
     Basis lightAxes; // What the material has: effect axes to world, for the light of the shading.
     RID drawItem;
+    bool stopped = false; // #391: off at the quality tier or Feature Level in use
 };
 
 auto transformFromRows(const std::array<std::array<double, 4>, 4>& matrix,
@@ -618,6 +619,15 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             state->lightAxes = effectToWorld.basis;
             state->material->set_shader_parameter("effect_to_world", state->lightAxes);
         }
+        const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
+            state->program.nodeId.data());
+        if (stopped && !state->stopped) {
+            impl_->bridge->restart(state->resources, state->program.settings);
+        }
+        state->stopped = stopped;
+        if (stopped) {
+            continue;
+        }
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         const auto localDelta = std::min(delta, localTime);
         Fluid2DFrame frame{};
@@ -729,7 +739,7 @@ void PackageFluid2DRenderer::synchronizePresentation(bool exiting)
             world.is_valid() ? world->get_scenario() : RID{});
         impl_->server->instance_set_transform(state->drawItem, state->drawTransform);
         impl_->server->instance_set_visible(state->drawItem,
-            world.is_valid() && ownerVisible && scope->is_visible_in_tree());
+            world.is_valid() && ownerVisible && scope->is_visible_in_tree() && !state->stopped);
     }
 }
 
@@ -768,7 +778,8 @@ auto PackageFluid2DRenderer::fluidFieldSources() const -> std::vector<gpu_detail
     for (const auto& state : impl_->active)
         if (state->resources.fluidField)
             sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
-                state->resources.fluidField, gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId)});
+                state->resources.fluidField, gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId),
+                state->stopped});
     return sources;
 }
 

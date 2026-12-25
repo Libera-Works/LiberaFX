@@ -4,7 +4,7 @@
 #include "liberafx/engine/Fields/LbFluidField.h"
 
 bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, uint32 source,
-    const double* fieldDraw)
+    const double* fieldDraw, bool stopped)
 {
     const auto* field = gpu.GetFluidField();
     double boxMin[3], boxSize[3];
@@ -13,7 +13,7 @@ bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& inst
     // Registered standing still first, so the next advance can tell whether a Field collects the tags; the
     // fluid reduces only while one does, and reads back only while the CPU reads it.
     const auto registered = FluidFieldSources.Contains(source);
-    const auto readers = registered ? Owner.GetFluidFieldSourceReaders(source) : 0u;
+    const auto readers = registered && !stopped ? Owner.GetFluidFieldSourceReaders(source) : 0u;
     const auto collected = (readers & liberafx::gpu::kLbFluidReadByCpu) != 0;
     gpu.SetFluidFieldReaders(readers);
     auto cells = TArray<float>{};

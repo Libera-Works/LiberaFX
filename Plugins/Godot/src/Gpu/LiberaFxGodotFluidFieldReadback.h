@@ -129,6 +129,7 @@ struct FluidFieldSource {
     std::uint32_t id = 0;
     std::shared_ptr<FluidFieldReadbackState> readback;
     SpawnableScope scope{}; // #377: whose source it is
+    bool stopped = false; // #391: it stands still for whoever reads it
 };
 
 // Main thread: each fluid is registered standing still first, so the next advance tells whether a Field collects its

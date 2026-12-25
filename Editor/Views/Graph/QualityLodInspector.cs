@@ -138,7 +138,7 @@ public sealed class QualityLodInspector : UserControl
             var any = false;
             foreach (var place in DrawLevelsTree.Walk(rows))
             {
-                if (place.Row.Kind == DrawLevelsRowKind.Screen || place.Row.Membership[tier].IsNever || !place.ParentsOn(tier) || place.Ancestors.Any(ancestor => ancestor.OwnBands)) continue;
+                if (place.Row.Kind is DrawLevelsRowKind.Screen or DrawLevelsRowKind.Fluid || place.Row.Membership[tier].IsNever || !place.ParentsOn(tier) || place.Ancestors.Any(ancestor => ancestor.OwnBands)) continue;
                 _panel.Children.Add(LodCheck(graph, place, tier, band, bands.Bands.Count, editable));
                 any = true;
             }

@@ -46,6 +46,8 @@ struct FLiberaGpuFluidFieldReadback
     void GridMade(FRDGBuilder& graph, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect);
     // Any thread: the fluid stopped, nobody finds its grid any more.
     void RemoveGrid();
+    // Render thread: nobody finds its grid until it steps again.
+    void ForgetGrid();
 
     uint32 Bytes() const { return uint32(Source.CellCount()) * 16u; }
     // Render thread: whether something on the GPU read this fluid in the last advance.

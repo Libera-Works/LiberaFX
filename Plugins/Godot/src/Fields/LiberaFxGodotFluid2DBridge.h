@@ -148,6 +148,12 @@ public:
         });
     }
 
+    // #391: the fluid is switched off: back to the state it has before its first step, for when it is on again.
+    void restart(const FluidResources& resources, const Fluid2DSettings& settings)
+    {
+        enqueue([this, resources, settings]() { restartOnRenderThread(resources, settings); });
+    }
+
     auto release(FluidResources resources, String& error) -> Result;
 
     // #191: makes the World Field buffer hold `words` (main thread; waits only when it grows). Growing
@@ -194,6 +200,13 @@ private:
 
     auto allocateOnRenderThread(const Fluid2DSettings& settings, const Fluid2DPlan& plan,
         FluidResources& resources, String& detail) -> Result;
+
+    void clearOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings);
+
+    // The water of the models that have some, at its level.
+    auto fillOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings, String& detail) -> Result;
+
+    void restartOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings);
 
     void dispatchOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings,
         const Fluid2DPlan& plan, const Fluid2DFrame& frame, const PackedByteArray& worldFields,

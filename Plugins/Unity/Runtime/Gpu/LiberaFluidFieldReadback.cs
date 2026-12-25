@@ -132,6 +132,9 @@ namespace LiberaFx.Unity
             return lanes;
         }
 
+        /// <summary>The fluid is switched off: its readers find no grid until it steps again.</summary>
+        internal void Stop() => LiberaFluidGrids.Remove(GridId);
+
         public void Dispose()
         {
             disposed = true;

@@ -1134,9 +1134,13 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
     {
         // #258: only the particles go: the particle buffer is cleared in place (every slot dead) and the spawn carry,
         // cursor and bursts restart; buffers, materials, renderers and view hooks stay, so stopping and resuming
-        // allocates nothing. The clock, frame index and spawn total carry on (same as Unity and Godot). A fluid has no
-        // particle buffer: it still starts from a fresh state.
-        if (bIsPlaying && State && !State->bFluid2D && !State->Volume)
+        // allocates nothing. The clock, frame index and spawn total carry on (same as Unity and Godot). A fluid (#391)
+        // keeps its grids and textures too, for those that show it, and begins anew with its next step.
+        if (bIsPlaying && State && (State->bFluid2D || State->Volume))
+        {
+            ENQUEUE_RENDER_COMMAND(LiberaGpuRestartStoppedFluid)([state = State](FRHICommandListImmediate&) { state->RestartFluid(); });
+        }
+        else if (bIsPlaying && State)
         {
             InvalidateParticleScope();
             ENQUEUE_RENDER_COMMAND(LiberaGpuClearStoppedParticles)(

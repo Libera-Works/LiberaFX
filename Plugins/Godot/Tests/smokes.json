@@ -1741,6 +1741,14 @@
           "to": "quality-stop-gpu.lfxp"
         },
         {
+          "from": "draw-order/quality-stop-fluid-2d.lfxp",
+          "to": "quality-stop-fluid-2d.lfxp"
+        },
+        {
+          "from": "draw-order/quality-stop-fluid-3d.lfxp",
+          "to": "quality-stop-fluid-3d.lfxp"
+        },
+        {
           "from": "draw-order/quality-lod-fade.lfxp",
           "to": "quality-lod-fade.lfxp"
         },

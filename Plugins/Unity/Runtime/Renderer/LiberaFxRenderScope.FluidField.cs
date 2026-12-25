@@ -17,17 +17,17 @@ namespace LiberaFx.Unity
         {
             if (host == null) return;
             foreach (var fluid in fluidPrograms)
-                if (fluid.FluidField != null) HandOffFluidField(host, FieldSourceId(fluid.NodeId), fluid.FluidField);
+                if (fluid.FluidField != null) HandOffFluidField(host, FieldSourceId(fluid.NodeId), fluid.FluidField, fluid.Stopped);
             foreach (var volume in volumePrograms)
-                if (volume.FluidField != null) HandOffFluidField(host, FieldSourceId(volume.NodeId), volume.FluidField);
+                if (volume.FluidField != null) HandOffFluidField(host, FieldSourceId(volume.NodeId), volume.FluidField, volume.Stopped);
         }
 
-        private void HandOffFluidField(NativeInstance.NativeSpawnableHostBase host, uint source, LiberaFluidFieldReadback field)
+        private void HandOffFluidField(NativeInstance.NativeSpawnableHostBase host, uint source, LiberaFluidFieldReadback field, bool stopped)
         {
             fluidFieldHost = host;
             var grid = field.Grid;
             var registered = fluidFieldSources.TryGetValue(source, out var flowing);
-            field.Readers = registered ? host.FluidFieldSourceReaders(source) : 0;
+            field.Readers = registered && !stopped ? host.FluidFieldSourceReaders(source) : 0;
             var collected = (field.Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByCpu) != 0;
             var fresh = field.Consume(out var cells, out var domainToEffect);
             var flows = fresh && collected && cells.Length == grid.CellCount * 4;

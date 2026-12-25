@@ -79,7 +79,7 @@ public sealed class RendererJudge
 
     /// <summary>For a node where it stands: <paramref name="level"/> is the graph that holds it. Null when it needs nothing that a renderer can lack.</summary>
     public RendererVerdict? Of(GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope) =>
-        Of(RendererNeeds.Of(node, level, scope), scope.OffAt | FeatureLevelUse.OffAt(node, level));
+        Of(RendererNeeds.Of(node, level, scope), scope.OffAt | FeatureLevelUse.OffAt(node, level) | scope.FluidOffAt(node, level));
 
     // offAt: the Feature Levels at which the node is switched off. Their renderers have nothing to draw there.
     private RendererVerdict? Of(IReadOnlyList<string> needs, int offAt)

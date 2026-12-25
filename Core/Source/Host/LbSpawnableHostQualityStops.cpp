@@ -7,6 +7,7 @@
 //                        { "kind": "cpu", "container": "<uuid>" (absent: the root), "system": "<uuid>", "tiers": 3 },
 //                        { "kind": "gpu", "container": "<uuid>", "system": "<uuid>", "tiers": 1 },
 //                        { "kind": "screen", "system": "<uuid>", "tiers": 1 } ]
+//   A fluid is of the kind "gpu" too.
 //   A Post Process Screen has nothing to stop: postProcessEntries leaves it out. It is always of the root.
 //   tiers: bit t = stopped at quality tier t (0 Low .. 4 Cinematic).
 //   "offAt" (absent: 0): bit l - 1 = stopped at Feature Level l, whatever the tier.
@@ -137,17 +138,25 @@ auto checksRenderer(const SpawnablePackage &package, std::string_view renderer) 
   return std::any_of(list.begin(), list.end(), [&](const json::Value &id) { return id.string() == renderer && !renderer.empty(); });
 }
 
+auto systemsOffAt(const SpawnablePackage &package, std::string_view kind, std::uint8_t featureLevel)
+    -> std::vector<std::array<std::uint8_t, 16>>
+{
+  const auto &bytes = package.rootRenderConfiguration;
+  const auto text = std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+  auto off = std::vector<std::array<std::uint8_t, 16>>{};
+  auto root = json::Value{};
+  if (featureLevel == 0 || text.find("\"simulationStops\"") == std::string_view::npos || !json::parse(text, root)) return off;
+  for (const auto &item : root["simulationStops"].items())
+    if (auto id = std::array<std::uint8_t, 16>{}; item["kind"].string() == kind &&
+        ((item["offAt"].integer() >> (featureLevel - 1)) & 1) != 0 && parseUuid(item["system"].string(), id))
+      off.push_back(id);
+  return off;
+}
+
 // A Screen is a pair of ports: its values, whose node id names it in simulationStops, and its control rows.
 auto drawsScreen(const SpawnablePackage &package, std::uint8_t featureLevel) -> bool
 {
-  const auto &bytes = package.rootRenderConfiguration;
-  auto off = std::vector<std::array<std::uint8_t, 16>>{};
-  auto root = json::Value{};
-  if (featureLevel != 0 && json::parse(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), root))
-    for (const auto &item : root["simulationStops"].items())
-      if (auto id = std::array<std::uint8_t, 16>{}; item["kind"].string() == "screen" &&
-          ((item["offAt"].integer() >> (featureLevel - 1)) & 1) != 0 && parseUuid(item["system"].string(), id))
-        off.push_back(id);
+  const auto off = systemsOffAt(package, "screen", featureLevel);
   auto values = true;
   for (const auto &port : package.gameIoPorts) {
     if (port.kind != static_cast<std::uint8_t>(NamedIoKind::PostProcess)) continue;

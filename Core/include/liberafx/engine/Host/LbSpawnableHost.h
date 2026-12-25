@@ -16,6 +16,7 @@
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Host/LbJobScheduler.h"
 #include "liberafx/engine/Host/LbThreads.h"
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -742,6 +743,9 @@ LIBERA_RUNTIME_CORE_API auto featureLevelOf(const SpawnablePackage& package, std
 // Whether the author checked the effect for this renderer in the editor (a project that checks none writes no list). Only the engine can look
 // into its own materials, so its import asks.
 LIBERA_RUNTIME_CORE_API auto checksRenderer(const SpawnablePackage& package, std::string_view renderer) -> bool;
+// The systems of a kind ("gpu": GPU Particles and fluids, "screen") that the package stops at this Feature Level (0: none).
+LIBERA_RUNTIME_CORE_API auto systemsOffAt(const SpawnablePackage& package, std::string_view kind, std::uint8_t featureLevel)
+    -> std::vector<std::array<std::uint8_t, 16>>;
 // Whether the package has a Post Process Screen that is on at this Feature Level (0: at any).
 LIBERA_RUNTIME_CORE_API auto drawsScreen(const SpawnablePackage& package, std::uint8_t featureLevel) -> bool;
 

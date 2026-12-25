@@ -77,6 +77,8 @@ public:
     void dispatch(const Resources& resources, const liberafx::gpu::Fluid3DSettings& settings,
         const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
         godot::PackedByteArray worldFields, std::array<float, 16> domainToEffect);
+    // #391: the fluid is switched off: zeroed grids, and time from 0, for when its start passes run again.
+    void restart(const Resources& resources);
     // Fills the light grid of a lit fluid from its volume textures (after dispatch, when they or the light changed).
     void dispatchLight(const Resources& resources, const liberafx::gpu::Fluid3DLightPlan& plan);
     // Writes the records of one Point Set of the water, after the frame's dispatch.
@@ -107,6 +109,7 @@ private:
         const liberafx::gpu::Fluid3DPlan& plan, const liberafx::gpu::Fluid3DFrame& frame,
         const godot::PackedByteArray& worldFields, const std::array<float, 16>& domainToEffect);
     void releaseOnRenderThread(Resources& resources);
+    void clearOnRenderThread(const Resources& resources);
     auto allocateGrid(const liberafx::gpu::FluidGridKey& key, fluid_pool::Grid& grid) -> bool;
     void recordError(const godot::String& detail);
 

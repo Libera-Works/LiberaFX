@@ -222,7 +222,7 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
         auto ids = std::vector<std::uint64_t>{};
         auto latency = 0;
         const auto registered = fieldSources.count(source) != 0;
-        const auto collected = registered && host.gpuFieldSourceCollected(source);
+        const auto collected = registered && !item.stopped && host.gpuFieldSourceCollected(source);
         item.readback->enabled.store(collected);
         const auto fresh = item.readback->consume(points, ids, latency);
         // Points arrive a few frames late; nobody collecting clears them.

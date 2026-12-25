@@ -174,12 +174,8 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
     if (acquired == liberafx::gpu::FluidGridAcquire::Failed)
         return fail(detail, "Could not allocate a Fluid 3D grid buffer", Result::InsufficientWork);
     for (auto index = 0; index < liberafx::gpu::kLbFluid3DFieldCount; ++index)
-    {
         resources.fields[index] = grid.buffers[static_cast<std::size_t>(index)];
-        if (acquired == liberafx::gpu::FluidGridAcquire::Reused)
-            device_->buffer_clear(resources.fields[index], 0,
-                static_cast<std::uint32_t>(resources.cells * 16 * (index == static_cast<int>(Fluid3DField::Published) ? 2 : 1)));
-    }
+    if (acquired == liberafx::gpu::FluidGridAcquire::Reused) clearOnRenderThread(resources);
     resources.gridKey = key;
     resources.pooled = true;
     const auto nodes = liberafx::gpu::makeFluid3DNodes(settings);
@@ -479,6 +475,24 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         std::lock_guard<std::mutex> guard(resources.readback->lock);
         resources.readback->pending[slot] = false;
     }
+}
+
+void Bridge::clearOnRenderThread(const Resources& resources)
+{
+    for (auto index = 0; index < liberafx::gpu::kLbFluid3DFieldCount; ++index)
+        device_->buffer_clear(resources.fields[index], 0,
+            static_cast<std::uint32_t>(resources.cells * 16 * (index == static_cast<int>(Fluid3DField::Published) ? 2 : 1)));
+}
+
+void Bridge::restart(const Resources& resources)
+{
+    auto self = shared_from_this();
+    enqueue([self, resources]() {
+        if (!self->device_ || !resources.uniforms.is_valid()) return;
+        self->clearOnRenderThread(resources);
+        *resources.time = 0;
+        if (resources.fluidField) gpu_detail::removeFluidGrid(*self->device_, *resources.fluidField);
+    });
 }
 
 void Bridge::dispatchLight(const Resources& resources, const liberafx::gpu::Fluid3DLightPlan& plan)

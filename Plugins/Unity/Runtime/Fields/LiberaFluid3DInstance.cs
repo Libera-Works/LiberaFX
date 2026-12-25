@@ -151,6 +151,20 @@ namespace LiberaFx.Unity
             light?.SmokeMoved();
         }
 
+        /// <summary>As LiberaFluid2DInstance.HoldStopped. What has not started is not drawn.</summary>
+        internal void HoldStopped(bool stopped)
+        {
+            if (stopped && !Stopped)
+            {
+                started = false;
+                LastSubsteps = 0;
+                FluidField?.Stop();
+            }
+            Stopped = stopped;
+        }
+
+        internal bool Stopped { get; private set; }
+
         internal void Step(double delta)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid3DInstance));

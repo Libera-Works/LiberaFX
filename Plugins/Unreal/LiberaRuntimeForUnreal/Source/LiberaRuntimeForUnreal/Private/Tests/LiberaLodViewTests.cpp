@@ -53,6 +53,7 @@
 //    strip (CPU: listed off, built frames stand still) and shows its whole trail on the first frame back.
 //  - #231 quality-stop-gpu.lfxp: a GPU Particle set to Stop and off on Low: no particle alive on Low, and the first
 //    frame back on High holds at most what one frame spawns.
+//  - #391 quality-stop-fluid-{2d,3d}.lfxp: a fluid that is off on Low.
 //  - #391 feature-levels-unreal-{1,3}.lfxp: rows that are off at Feature Level 1 or 3, in a package that says that every
 //    renderer has that level.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodViewTest, "Libera.Runtime.LodViews",
@@ -463,7 +464,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
                 auto report = FString{};
                 if (!runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), bytes, report))
                 {
-                    // A stopped system holds a fresh state whose particle buffer is made by its next step: none exist.
+                    // A system that was stopped before its first step has no particle buffer.
                     if (runtime->IsQualityStopped()) continue;
                     AddError(TEXT("GPU particle readback: ") + report);
                     return -1;
@@ -487,6 +488,37 @@ bool FLiberaLodViewTest::RunTest(const FString&)
     TestTrue(TEXT("High: the GPU system runs"), high > 0);
     TestEqual(TEXT("Low: a stopped GPU system has no particles"), low, 0);
     TestTrue(TEXT("Back on High it resumes empty, without a catch-up"), back >= 0 && back < high / 4 + 1);
+
+    // #391: a fluid that is off on Low: fire on High, none on Low, and less on the first frames back than before, for it began anew.
+    for (const auto* kind : {TEXT("2d"), TEXT("3d")})
+    {
+        const auto name = FString::Printf(TEXT("quality-stop-fluid-%s"), kind);
+        TArray<uint8> fluidBytes;
+        if (!TestTrue(TEXT("Read ") + name, FFileHelper::LoadFileToArray(fluidBytes, *FPaths::Combine(directory, name + TEXT(".lfxp"))))) return false;
+        auto* fluidPackage = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(TEXT("Accept ") + name, fluidPackage->SetPackageBytes(fluidBytes), ELiberaRuntimeResult::Ok)) return false;
+        effect->Stop();
+        effect->Package = fluidPackage;
+        SetLiberaQualityTier(2);
+        if (!TestEqual(FString::Printf(TEXT("Play %s: %s"), *name, *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+        const auto lit = [&](int32 tier, int32 frames)
+        {
+            SetLiberaQualityTier(tier);
+            tick(frames);
+            read(nearView, name + FString::Printf(TEXT("-%d"), tier));
+            TArray<FFloat16Color> pixels;
+            nearView->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
+            auto count = int32{};
+            for (const auto& pixel : pixels) count += pixel.R.GetFloat() > .1f;
+            return count;
+        };
+        const auto fire = lit(2, 60), none = lit(0, 5), again = lit(2, 0), later = lit(2, 57);
+        AddInfo(FString::Printf(TEXT("%s: High %d, Low %d, first frames back %d, later %d"), *name, fire, none, again, later));
+        TestTrue(name + TEXT(": fire on High"), fire > 20);
+        TestEqual(name + TEXT(": none on Low"), none, 0);
+        TestTrue(name + TEXT(": back on High it begins anew"), again * 4 < fire * 3 && later * 2 > fire);
+    }
+    SetLiberaQualityTier(2);
 
     // #391: a row that is off at the renderer's Feature Level is not drawn and nothing is made for it. Red is always on; blue is off
     // at level 3; green, and a GPU sprite whose Procedural Material (magenta) nothing else uses, at level 1.

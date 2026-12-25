@@ -12,18 +12,34 @@ namespace LiberaFx.Unity
         internal IReadOnlyList<LiberaFluid3DInstance> VolumesForDiagnostics => volumePrograms;
 
         // Each fluid after those that push it, whether they are flat or not (docs/design/fluid-fields.md section 6).
-        private void StepFluids(double delta)
+        private void StepFluids(NativeInstance.NativeSpawnableHostBase host, double delta)
         {
+            HoldStoppedFluids(host);
             var last = 0u;
             foreach (var fluid in fluidPrograms) last = Math.Max(last, fluid.StepOrder);
             foreach (var volume in volumePrograms) last = Math.Max(last, volume.StepOrder);
             for (var step = 0u; step <= last; ++step)
             {
                 foreach (var fluid in fluidPrograms)
-                    if (fluid.StepOrder == step) fluid.Step(delta);
+                    if (fluid.StepOrder == step && !fluid.Stopped) fluid.Step(delta);
                 foreach (var volume in volumePrograms)
-                    if (volume.StepOrder == step) volume.Step(delta);
+                    if (volume.StepOrder == step && !volume.Stopped) volume.Step(delta);
             }
+        }
+
+        // #391: a fluid whose row is off at the quality tier or Feature Level is stopped, as a GPU particle that is set to Stop.
+        private void HoldStoppedFluids(NativeInstance.NativeSpawnableHostBase host)
+        {
+            if (host == null) return;
+            foreach (var fluid in fluidPrograms) fluid.HoldStopped(FluidStopped(host, fluid.NodeId));
+            foreach (var volume in volumePrograms) volume.HoldStopped(FluidStopped(host, volume.NodeId));
+        }
+
+        private readonly Dictionary<string, byte[]> fluidIds = new Dictionary<string, byte[]>();
+        private bool FluidStopped(NativeInstance.NativeSpawnableHostBase host, string nodeId)
+        {
+            if (!fluidIds.TryGetValue(nodeId, out var id)) fluidIds[nodeId] = id = new NativeSignal(nodeId).Id;
+            return host.GpuSystemStopped(rootScope ? null : containerId, id);
         }
 
         // domain -> world: the coordinate basis times the Draw Matrix (identity when unconnected). The owner's
@@ -55,7 +71,7 @@ namespace LiberaFx.Unity
                 var source = FieldSourceId(volume.NodeId);
                 fieldSourceHost = host;
                 var registered = fieldSources.TryGetValue(source, out var hasPoints);
-                var collected = registered && host.GpuFieldSourceCollected(source);
+                var collected = registered && !volume.Stopped && host.GpuFieldSourceCollected(source);
                 volume.FieldReadback.Enabled = collected;
                 var fresh = volume.FieldReadback.Consume(out var points, out var ids);
                 if (registered && !(fresh && collected) && (collected || !hasPoints)) continue;

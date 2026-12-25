@@ -6,6 +6,8 @@
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -36,9 +38,12 @@ auto needsOf(const draw::RenderDescription& description) -> std::uint32_t
     return needs;
 }
 
-auto needsOf(const gpu_payload::ScopePayload& scope) -> std::uint32_t
+// off: the systems that never run at the renderer's Feature Level.
+auto needsOf(const gpu_payload::ScopePayload& scope, const std::vector<std::array<std::uint8_t, 16>>& off) -> std::uint32_t
 {
-    auto needs = scope.fluids2D.empty() && scope.fluids3D.empty() ? 0u : kLbNeedsFluids;
+    const auto runs = [&](const auto& fluid) { return std::find(off.begin(), off.end(), fluid.nodeId) == off.end(); };
+    auto needs = std::any_of(scope.fluids2D.begin(), scope.fluids2D.end(), runs) ||
+        std::any_of(scope.fluids3D.begin(), scope.fluids3D.end(), runs) ? kLbNeedsFluids : 0u;
     for (const auto& program : scope.programs)
     {
         if (!program.drawn()) continue;
@@ -77,13 +82,14 @@ auto readPackageNeeds(const std::uint8_t* bytes, std::size_t count, std::string_
     auto package = SpawnablePackage{};
     if (const auto result = loadSpawnablePackage(bytes, count, package); result != Result::Ok) return result;
     const auto level = featureLevelOf(package, renderer);
+    const auto off = systemsOffAt(package, "gpu", level);
     auto needs = std::uint32_t{};
     const auto add = [&](const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
         const std::vector<std::uint8_t>& render) {
         auto scope = gpu_payload::ScopePayload{};
         const auto json = gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(), render.data(), render.size(), level};
         if (const auto result = gpu_payload::readGpuPayload(json, scope, nullptr); result != Result::Ok) return result;
-        needs |= needsOf(scope);
+        needs |= needsOf(scope, off);
         if (render.empty()) return Result::Ok;
         auto description = draw::RenderDescription{};
         const auto result = draw::describeRender(render.data(), render.size(), description, false, nullptr, level);

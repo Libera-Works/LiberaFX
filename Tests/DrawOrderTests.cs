@@ -427,6 +427,7 @@ public static partial class DrawOrderTests
         WriteQualityLodSkipFixtures(directory);
         WriteQualityLodViewFixtures(directory);
         WriteQualityStopGpuFixture(directory);
+        WriteQualityStopFluidFixtures(directory);
         WriteInstanceLodFixture(directory); // #262
         WriteGpuChildrenFixture(directory); // #274
         WritePerViewFixtures(directory); // #285

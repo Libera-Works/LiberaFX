@@ -50,10 +50,10 @@ internal static class PackageNeedsTests
         try
         {
             TargetRenderers.Current = [new("Unity/builtin", 1), new("Unity/urp", 3)];
-            foreach (var (name, need) in new[] { ("GpuCurl100k", "gpuParticles"), ("HitFlash", "postProcess") })
+            foreach (var (name, need) in new[] { ("GpuCurl100k", "gpuParticles"), ("HitFlash", "postProcess"), ("Fluid3DFire", "fluids") })
             {
                 var graph = ParticleSamples.Create(name);
-                foreach (var node in graph.Nodes.Where(node => GraphNodeDefinition.Find(node.Kind)?.Needs.Contains(need) == true).ToArray())
+                foreach (var node in DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Select(place => place.Row.Node).Where(node => GraphNodeDefinition.Find(node.Kind)?.Needs.Contains(need) == true).Reverse().ToArray())   // the cards before their particle
                     graph = DrawLevelsEdits.SetFeatureLevelOn(graph, node.Id, 1, false);
                 var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph).For("Unity"));
                 Require(!Needs(package, "builtin").Contains(need, StringComparison.Ordinal), $"{name}: {need} is off at Feature Level 1 and counts.");

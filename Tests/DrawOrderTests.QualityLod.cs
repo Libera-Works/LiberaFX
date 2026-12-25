@@ -2,6 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Samples;
 using LiberaFx.Views.Gpu;
 
 namespace LiberaFx.Tests;
@@ -24,6 +25,11 @@ public static partial class DrawOrderTests
     /// spawns (it resumes empty, no catch-up).
     /// </summary>
     public const string QualityStopGpuFixture = "quality-stop-gpu.lfxp";
+
+    /// <summary>#391 quality-stop-fluid-2d.lfxp, quality-stop-fluid-3d.lfxp: the samples FluidFire and Fluid3DFire, off on Low. Engine checks see
+    /// the fire on High, nothing on Low, and less fire on the first frames back on High than before: it began anew.</summary>
+    public static readonly (string File, string Sample)[] QualityStopFluidFixtures =
+        [("quality-stop-fluid-2d.lfxp", "FluidFire"), ("quality-stop-fluid-3d.lfxp", "Fluid3DFire")];
 
     /// <summary>
     /// #249/#285 quality-lod-fade.lfxp (quality-lod.md §8.2.9): one white 1 m Direct Draw sprite at the owner, drawn at
@@ -184,6 +190,21 @@ public static partial class DrawOrderTests
         Require(stops.GetArrayLength() == 1 && stops[0].GetProperty("kind").GetString() == "gpu" && stops[0].GetProperty("tiers").GetInt32() == 1,
             $"{QualityStopGpuFixture} stops its GPU Particle on Low: {stops}");
         File.WriteAllBytes(Path.Combine(directory, QualityStopGpuFixture), SpawnableGroupPackageBinary.Serialize(package));
+    }
+
+    private static void WriteQualityStopFluidFixtures(string directory)
+    {
+        foreach (var (file, sample) in QualityStopFluidFixtures)
+        {
+            var graph = ParticleSamples.Create(sample);
+            var fluid = DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Single(place => place.Row.Kind == DrawLevelsRowKind.Fluid).Row.Node;
+            var package = SpawnableGroupPackage.Compile(DrawLevelsEdits.SetTierOn(graph, fluid.Id, 0, false));
+            using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+            var stops = render.RootElement.GetProperty(DrawLevelsLowering.StopsProperty);
+            Require(stops.GetArrayLength() == 1 && stops[0].GetProperty("system").GetGuid() == fluid.Id && stops[0].GetProperty("tiers").GetInt32() == 1,
+                $"{file} stops its fluid on Low: {stops}");
+            File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
+        }
     }
 
     // Three 1 m sprites at the owner: red "All", green "High" and blue "Near", each with its quality / LOD entry. y: of the green one.

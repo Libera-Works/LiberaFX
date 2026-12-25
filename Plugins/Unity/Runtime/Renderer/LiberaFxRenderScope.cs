@@ -262,7 +262,9 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxRenderScope));
             Apply(host, effectTime);
-            foreach (var volume in volumePrograms) volume.Start();
+            HoldStoppedFluids(host);
+            foreach (var volume in volumePrograms)
+                if (!volume.Stopped) volume.Start();
             foreach (var gpu in gpuPrograms) gpu.StartSimulation();
             if (scopeObject) scopeObject.SetActive(true);
             var localTime = LocalTime(effectTime);
@@ -271,7 +273,7 @@ namespace LiberaFx.Unity
                 if (localTime > float.MaxValue)
                     throw new InvalidOperationException("GPU scope initial age exceeds Unity float range.");
                 var emitterPosition = Vector3.zero;
-                StepFluids(localTime);
+                StepFluids(host, localTime);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning && !HoldStopped(host, gpu, (float)localTime))
                         gpu.StepSpawnable((float)localTime, emitterPosition, extraBurst: ConsumeBurst(gpu),
@@ -331,7 +333,7 @@ namespace LiberaFx.Unity
             if (delta > 0)
             {
                 var emitterPosition = Vector3.zero;
-                StepFluids(delta);
+                StepFluids(host, delta);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning && !HoldStopped(host, gpu, (float)delta))
                         gpu.StepSpawnable((float)delta, emitterPosition, extraBurst: ConsumeBurst(gpu),
@@ -583,7 +585,7 @@ namespace LiberaFx.Unity
                     if (result != NativeResult.Ok) throw new InvalidOperationException("GPU scope emission end could not be read: " + result);
                     if (!gpuEmissionOpen) gpuPendingBursts.Clear();
                 }
-                StepFluids(stepSeconds);
+                StepFluids(host, stepSeconds);
                 foreach (var gpu in gpuPrograms)
                 {
                     if (!gpu || !gpu.IsRunning) continue;

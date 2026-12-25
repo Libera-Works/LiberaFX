@@ -392,6 +392,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             {
                 return Fail(TEXT("An owned GPU runtime was destroyed externally."));
             }
+            // #231 (quality-lod.md §8.1): off at the tier or Feature Level: a GPU Particle set to Stop, or a fluid (#391).
+            const auto stopped = Owner.IsGpuSystemStopped(instance->Container, instance->GpuRuntimeNodeIds[gpuIndex]);
             // #144 stage 5: unchanged for a host's life; a pooled host that is reused gets its new origin here.
             gpu->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin());
             if (const auto* materials = instance->Definition->GpuProceduralMaterials.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
@@ -493,7 +495,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 TArray<uint64> ids;
                 auto latency = int32{};
                 const auto registered = GpuFieldSources.Contains(source);
-                const auto collected = registered && Owner.IsGpuFieldSourceCollected(source);
+                const auto collected = registered && !stopped && Owner.IsGpuFieldSourceCollected(source);
                 gpu->SetFieldReduceEnabled(collected);
                 const auto fresh = gpu->ConsumeFieldPoints(points, ids, latency);
                 // Points arrive a few frames late; nobody collecting clears them.
@@ -519,7 +521,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
                 uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
                     instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
-                if (!PublishFluidField(*instance, *gpu, FCrc::MemCrc32(key, sizeof(key)), fieldDraw)) return false;
+                if (!PublishFluidField(*instance, *gpu, FCrc::MemCrc32(key, sizeof(key)), fieldDraw, stopped)) return false;
             }
             if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->GetParticleFieldCount() > 0)
             {
@@ -533,7 +535,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 return Fail(TEXT("GPU draw Matrix binding is invalid."));
             if (instance->GpuRuntimeIsFluid[gpuIndex] && gpu->IsFluid3D())
             {
-                if (!gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
+                if (!gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible && !stopped,
                         LiberaFluidSceneLight(Owner, *gpu).GetPtrOrNull()))
                     return Fail(gpu->LastError.IsEmpty()
                         ? TEXT("GPU Fluid 3D presentation transform is invalid.") : gpu->LastError);
@@ -541,7 +543,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             else if (instance->GpuRuntimeIsFluid[gpuIndex])
             {
                 const auto localToWorld = connected ? drawTransform : ownerMatrix;
-                if (!gpu->SetFluidPresentation(localToWorld, visible, &ownerMatrix))
+                if (!gpu->SetFluidPresentation(localToWorld, visible && !stopped, &ownerMatrix))
                     return Fail(gpu->LastError.IsEmpty()
                         ? TEXT("GPU fluid presentation transform is invalid.") : gpu->LastError);
             }
@@ -551,6 +553,16 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 return Fail(gpu->LastError.IsEmpty()
                     ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);
             }
+            // It is scheduled without simulation (no delta; a burst counter is consumed and dropped); its particles are cleared
+            // once and it resumes empty, a fluid from its start.
+            const auto stageStopped = [&]()
+            {
+                if (!boundaryOnly && !gpu->HoldStopped(static_cast<float>(delta)))
+                    return Fail(gpu->LastError.IsEmpty() ? TEXT("A stopped GPU system could not be cleared.") : gpu->LastError);
+                PendingGpuDispatches.Add(FLiberaScopedGpuDispatch{
+                    {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]}, 0.f, 0.f, 0u, !boundaryOnly});
+                return true;
+            };
             if (fixedStep > 0 && fixedSteps > 0)
             {
                 auto dispatch = FLiberaScopedGpuDispatch{
@@ -558,6 +570,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)), 0,
                     !instance->bGpuEmissionOpen};
                 if (!StageFixedSteps(*instance, gpuIndex, fixedSteps, dispatch)) return false;
+                if (stopped)
+                {
+                    if (!stageStopped()) return false;
+                    continue;
+                }
                 PendingGpuDispatches.Add(MoveTemp(dispatch));
                 continue;
             }
@@ -596,16 +613,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 }
                 triggeredBurst = burstPlan.Burst;
             }
-            // #231 (quality-lod.md §8.1): a GPU Particle set to Stop and off at the tier is scheduled without simulation
-            // (no delta, no burst: its burst counter is consumed above and dropped); its particles are cleared once and
-            // it resumes empty.
-            if (!instance->GpuRuntimeIsFluid[gpuIndex] &&
-                Owner.IsGpuSystemStopped(instance->Container, instance->GpuRuntimeNodeIds[gpuIndex]))
+            if (stopped)
             {
-                if (!boundaryOnly && !gpu->HoldStopped(static_cast<float>(delta)))
-                    return Fail(gpu->LastError.IsEmpty() ? TEXT("A stopped GPU system could not be cleared.") : gpu->LastError);
-                PendingGpuDispatches.Add(FLiberaScopedGpuDispatch{
-                    {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]}, 0.f, 0.f, 0u, !boundaryOnly});
+                if (!stageStopped()) return false;
                 continue;
             }
             PendingGpuDispatches.Add(FLiberaScopedGpuDispatch{

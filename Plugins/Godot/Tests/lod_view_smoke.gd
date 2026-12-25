@@ -20,6 +20,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 #     whole trail (at least half the red it showed before), so the Trail history kept running;
 #   - #231 (RenderingDevice renderers): quality-stop-gpu.lfxp, a GPU Particle set to Stop and off on Low, has no particle
 #     alive on Low, and the first frame back on High holds at most what one frame spawns.
+#   - #391 (RenderingDevice renderers): quality-stop-fluid-{2d,3d}.lfxp, a fluid that is off on Low.
 #   - #391: feature-levels-godot-{1,3}.lfxp, rows that are off at Feature Level 1 or 3.
 # Needs a real window; LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
 const SIZE := Vector2i(320, 240)
@@ -154,6 +155,9 @@ func run() -> void:
 		await skip_while_unseen(near_view, near_camera, far_camera, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon")
 	if RenderingServer.get_rendering_device() != null:
 		await gpu_stop(near_view)
+		place(near_camera, 5.0)
+		for kind in ["2d", "3d"]:
+			await fluid_stop(near_view, "quality-stop-fluid-%s.lfxp" % kind)
 	place(near_camera, 5.0)
 	for level in [1, 3]:
 		await feature_level(near_view, level)
@@ -441,6 +445,42 @@ func gpu_stop(parent: Node) -> void:
 		fail("Low: a stopped GPU system has no particles: %s" % str(counts))
 	if counts[2] < 0 or counts[2] >= counts[0] / 4 + 1:
 		fail("Back on High it resumes empty, without a catch-up: %s" % str(counts))
+	player.stop()
+	holder.queue_free()
+
+
+# #391 a fluid that is off on Low: fire on High, none on Low, and less on the first frames back than before, for it began anew.
+func fluid_stop(view: SubViewport, file: String) -> void:
+	var package := FileAccess.get_file_as_bytes("res://" + file)
+	if package.is_empty():
+		fail("compiler fixture res://%s is missing" % file)
+		return
+	var holder := Node3D.new()
+	view.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	holder.add_child(player)
+	set_tier(2)
+	if player._play_package(package) != 0 or not player.is_playing():
+		fail("%s does not play: %s" % [file, player.get_gpu_error()])
+		return
+	player.set_process_internal(false)
+	var lit := []
+	for step in [[2, 60], [0, 5], [2, 3], [2, 57]]:
+		set_tier(step[0])
+		for i in range(step[1]):
+			player._advance(1.0 / 60.0)
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var image: Image = load("res://liberafx_test_capture.gd").save(view.get_texture().get_image(), "%s_%d" % [file.get_basename(), lit.size()])
+		var pixels := 0
+		for y in range(0, image.get_height(), 2):
+			for x in range(0, image.get_width(), 2):
+				if image.get_pixel(x, y).r > 0.1:
+					pixels += 1
+		lit.append(pixels)
+	print("OBS: %s lit High %d, Low %d, first frames back %d, later %d" % ([file] + lit))
+	if lit[0] <= MIN_PIXELS or lit[1] != 0 or lit[2] * 4 >= lit[0] * 3 or lit[3] * 2 <= lit[0]:
+		fail("%s: fire on High, none on Low, and back on High it begins anew: %s" % [file, str(lit)])
 	player.stop()
 	holder.queue_free()
 

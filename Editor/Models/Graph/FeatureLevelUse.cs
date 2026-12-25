@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
@@ -38,12 +39,12 @@ public static class FeatureLevelUse
     }
 
     private static bool IsRow(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.SpawnableGroup || RendererInputs.IsHolder(node.Kind) || RendererInputs.IsCard(node.Kind) ||
-        node.Kind.Value == DrawLevelsTree.ScreenKindName;
+        node.Kind.Value == DrawLevelsTree.ScreenKindName || GpuParticleEditorService.IsFluid(node.Kind);
 
     private static bool IsOffSomewhere(GraphNodeSnapshot node) => IsRow(node) && (Own(node) != 0 || node.ChildGraph?.Nodes.Any(IsOffSomewhere) == true);
 
     // A value that cannot be read is told by the table and the export.
-    private static int Own(GraphNodeSnapshot node)
+    internal static int Own(GraphNodeSnapshot node)
     {
         try { return DrawLevels.OffAt(node); }
         catch (InvalidDataException) { return 0; }

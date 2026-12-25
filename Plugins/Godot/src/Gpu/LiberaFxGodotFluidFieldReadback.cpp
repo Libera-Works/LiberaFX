@@ -184,7 +184,7 @@ auto FluidFieldHandOff::handOff(SpawnableHost& host, const std::vector<FluidFiel
         const auto& config = item.readback->config;
         seen.insert(item.id);
         const auto registered = registered_.count(item.id) != 0;
-        const auto readers = registered ? host.fluidFieldSourceReaders(item.id) : 0u;
+        const auto readers = registered && !item.stopped ? host.fluidFieldSourceReaders(item.id) : 0u;
         const auto collected = (readers & liberafx::gpu::kLbFluidReadByCpu) != 0;
         item.readback->readers.store(readers);
         auto cells = std::vector<float>{};

@@ -14,7 +14,8 @@ extern "C" {
 #pragma pack(push, 8)
 /* #231 (docs/design/quality-lod.md §8.1): *outStopped = 1 while the GPU Particle system systemId (its node id) of the
    scope containerId (null: the root) is set to Stop and its row is off at the host's quality tier. The engine then
-   skips its simulation and clears its particles; when it turns back on the system starts empty. */
+   skips its simulation and clears its particles; when it turns back on the system starts empty. The same with the node id of a
+   fluid that is off (#391): do not step or draw it, and begin it anew. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_system_stopped(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], const uint8_t systemId[16], uint8_t* outStopped);
 

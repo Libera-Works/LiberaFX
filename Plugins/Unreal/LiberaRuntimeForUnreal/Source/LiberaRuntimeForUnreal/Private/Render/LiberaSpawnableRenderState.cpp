@@ -335,11 +335,12 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                     instance->Container, instance->Id, drawTransform, connected))
                 return;
             const auto localToWorld = connected ? drawTransform : ownerMatrix;
+            const auto shown = visible && !Impl->Owner.IsGpuSystemStopped(instance->Container, instance->GpuRuntimeNodeIds[gpuIndex]);
             const auto updated = instance->GpuRuntimeIsFluid[gpuIndex]
                 ? (instance->Gpu[gpuIndex]->IsFluid3D()
-                    ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, visible,
+                    ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, shown,
                         LiberaFluidSceneLight(Impl->Owner, *instance->Gpu[gpuIndex]).GetPtrOrNull())
-                    : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, visible, &ownerMatrix))
+                    : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, shown, &ownerMatrix))
                 : instance->Gpu[gpuIndex]->SetDrawTransform(localToWorld, true);
             if (!updated)
             {

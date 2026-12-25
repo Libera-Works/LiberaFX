@@ -11,13 +11,15 @@ namespace LiberaFx.Models.Graph;
 /// #391: what a node needs from around it. <paramref name="FluidTargets"/>: the nodes of the effect that show a fluid's texture.
 /// <paramref name="Materials"/>: by outer pin of the particle or Direct Draw whose graph is judged, the material on it.
 /// <paramref name="OffAt"/>: the Feature Levels at which something around the graph is off, as a mask.
+/// <paramref name="FluidsOff"/>: of the fluid targets, those whose fluid is off at some Feature Levels, with these as a mask.
 /// <paramref name="Key"/> is the same for the same content: what is inside a graph is remembered for it.
 /// </summary>
-public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOnlyDictionary<string, GraphNodeSnapshot> Materials, string Key, int OffAt = 0)
+public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOnlyDictionary<string, GraphNodeSnapshot> Materials, string Key, int OffAt = 0,
+    IReadOnlyDictionary<Guid, int>? FluidsOff = null)
 {
     private static readonly IReadOnlyDictionary<string, GraphNodeSnapshot> NoMaterials = new Dictionary<string, GraphNodeSnapshot>();
     private static readonly ConditionalWeakTable<IReadOnlyList<NodeParameterSnapshot>, Guid[]> Consumers = [];
-    private static readonly ConditionalWeakTable<GraphSnapshot, Guid[]> TargetsBelow = [];
+    private static readonly ConditionalWeakTable<GraphSnapshot, (Guid Id, int OffAt)[]> TargetsBelow = [];
     private static readonly ConditionalWeakTable<GraphSnapshot, StrongBox<bool>> ReadsMaterials = [];
 
     public static RendererNeedsScope Empty { get; } = new(new HashSet<Guid>(), NoMaterials, "");
@@ -26,7 +28,9 @@ public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOn
     public static RendererNeedsScope Of(GraphSnapshot root)
     {
         var targets = FluidTargetsIn(root);
-        return targets.Length == 0 ? Empty : new(targets.ToHashSet(), NoMaterials, string.Join(',', targets.Select(id => id.ToString("N")).Order(StringComparer.Ordinal)) + ";");
+        return targets.Length == 0 ? Empty : new(targets.Select(target => target.Id).ToHashSet(), NoMaterials,
+            string.Join(',', targets.Select(target => target.Id.ToString("N") + (target.OffAt == 0 ? "" : "!" + target.OffAt)).Order(StringComparer.Ordinal)) + ";",
+            FluidsOff: targets.Where(target => target.OffAt != 0).ToDictionary(target => target.Id, target => target.OffAt));
     }
 
     /// <summary>For the graph at the end of <paramref name="path"/>.</summary>
@@ -66,16 +70,28 @@ public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOn
         };
     }
 
-    private static Guid[] FluidTargetsIn(GraphSnapshot graph) => TargetsBelow.GetValue(graph, static found =>
+    /// <summary>The Feature Levels at which the node shows a fluid that is off: it is not drawn there.</summary>
+    public int FluidOffAt(GraphNodeSnapshot node, GraphSnapshot level)
     {
-        var targets = new List<Guid>();
+        if (FluidsOff is not { Count: > 0 } off) return 0;
+        var material = RendererInputs.OuterPin(level, node.Id, RendererInputs.MaterialPort) is { } pin ? Materials.GetValueOrDefault(pin) : null;
+        return off.GetValueOrDefault(node.Id) | (material is null ? 0 : off.GetValueOrDefault(material.Id));
+    }
+
+    // A target of two fluids is off where one of them is.
+    private static (Guid Id, int OffAt)[] FluidTargetsIn(GraphSnapshot graph) => TargetsBelow.GetValue(graph, static found =>
+    {
+        var targets = new List<(Guid Id, int OffAt)>();
         foreach (var node in found.Nodes)
         {
             if (GpuParticleEditorService.IsFluid(node.Kind) && node.Parameters is { } parameters)
-                targets.AddRange(Consumers.GetValue(parameters, _ => RendererNeeds.Read(node, state => (state.GeneratedConsumers ?? []).Select(consumer => consumer.TargetNodeId).ToArray(), [])));
+            {
+                var offAt = FeatureLevelUse.Own(node);
+                targets.AddRange(Consumers.GetValue(parameters, _ => RendererNeeds.FluidConsumers(node)).Select(id => (id, offAt)));
+            }
             if (node.ChildGraph is { } child) targets.AddRange(FluidTargetsIn(child));
         }
-        return targets.Count == 0 ? [] : [.. targets.Distinct()];
+        return targets.Count == 0 ? [] : [.. targets.GroupBy(target => target.Id).Select(same => (same.Key, same.Aggregate(0, (mask, target) => mask | target.OffAt)))];
     });
 }
 
@@ -150,6 +166,9 @@ public static class RendererNeeds
     private static bool IsDecal(GraphNodeDefinition definition) => definition.TypeName is "CpuParticleDecalRenderer" or "GpuParticleDecalRenderer";
     private static double SoftDistance(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "softDistance")?.Value is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : 0;
+
+    /// <summary>The nodes that show the fluid's texture: renderer cards and Engine Materials.</summary>
+    internal static Guid[] FluidConsumers(GraphNodeSnapshot fluid) => Read(fluid, state => (state.GeneratedConsumers ?? []).Select(consumer => consumer.TargetNodeId).ToArray(), []);
 
     // A GPU state that cannot be read is told by the graph's own checks.
     internal static T Read<T>(GraphNodeSnapshot node, Func<GpuEditorState, T> read, T otherwise)

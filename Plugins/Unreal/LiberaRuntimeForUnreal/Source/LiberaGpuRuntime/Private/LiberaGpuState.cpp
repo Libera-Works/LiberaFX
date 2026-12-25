@@ -182,6 +182,19 @@ FMatrix44f FLiberaGpuState::FluidDomainToHost() const
     return matrix;
 }
 
+void FLiberaGpuState::RestartFluid()
+{
+    bFluidStarted = false;
+    FluidSimulationTime = 0;
+    FluidServed = 0;
+    if (Volume)
+    {
+        Volume->Started = false;
+        Volume->Time = 0;
+    }
+    if (FluidField) FluidField->ForgetGrid();
+}
+
 void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& gpuFrame)
 {
     using namespace liberafx::gpu;
@@ -197,8 +210,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
         return;
     }
     FluidDiscardedDelta += frame.discardedDelta;
-    auto firstUse = FluidFields.Num() != 7 || !FluidFields.IsValidIndex(0) || !FluidFields[0];
-    if (firstUse)
+    if (FluidFields.Num() != 7 || !FluidFields.IsValidIndex(0) || !FluidFields[0])
     {
         // #123: the grids and outputs come from the pool (an idle set after Prewarm or a previous play).
         if (bFluidDropped) return;
@@ -216,7 +228,10 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
         FluidOutput = FluidGrid->Grid.Outputs[0];
         FluidFieldOutput = FluidGrid->Grid.Outputs[1];
         FluidColorOutput = FluidGrid->Grid.Outputs[2];
+        bFluidStarted = false;
     }
+    const auto firstUse = !bFluidStarted;
+    bFluidStarted = true;
     FRDGBuilder graph(commandList);
     auto fields = TArray<FRDGBufferRef>{};
     fields.SetNum(7);

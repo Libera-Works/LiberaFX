@@ -170,6 +170,21 @@ namespace LiberaFx.Unity
             DiscardedDelta = 0;
         }
 
+        /// <summary>#391: off at the quality tier or Feature Level in use. It is neither simulated nor drawn, a Field finds it standing still,
+        /// and when it is on again it begins anew.</summary>
+        internal void HoldStopped(bool stopped)
+        {
+            if (stopped && !Stopped)
+            {
+                Reset();
+                FluidField?.Stop();
+            }
+            Stopped = stopped;
+            if (submission != null) submission.enabled = !stopped;
+        }
+
+        internal bool Stopped { get; private set; }
+
         internal void Step(double delta)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid2DInstance));
@@ -314,7 +329,7 @@ namespace LiberaFx.Unity
                 ? new Vector3(settings.domainWidth * sizeScale, sizeScale, settings.domainHeight * sizeScale)
                 : new Vector3(settings.domainWidth * sizeScale, settings.domainHeight * sizeScale, 1);
             submission.SetMatrix(placement * Matrix4x4.Scale(scale));
-            submission.enabled = true;
+            submission.enabled = !Stopped;
         }
 
         internal byte[][] DrawRows => drawRows;

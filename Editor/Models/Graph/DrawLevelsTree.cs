@@ -1,3 +1,5 @@
+using LiberaFx.Services.Gpu;
+
 namespace LiberaFx.Models.Graph;
 
 // #247 the rows of the Quality and LOD table (docs/design/quality-lod.md §5): one table for the whole effect. Its top
@@ -12,6 +14,8 @@ public enum DrawLevelsRowKind
     Group,
     Draw,
     Card,
+    /// <summary>A Fluid 2D or 3D (#391): on or off per tier only, since all views share its simulation. Off is stopped, and what shows its texture is off too.</summary>
+    Fluid,
     /// <summary>A Post Process Screen (#391): on or off per tier only, for the whole effect.</summary>
     Screen
 }
@@ -26,7 +30,7 @@ public sealed record DrawLevelsRow(GraphNodeSnapshot Node, DrawLevelsRowKind Kin
     /// <summary>An Effect node copy: it counts its own effect's bands, so its row is on or off per tier only.</summary>
     public bool OwnBands { get; init; }
     /// <summary>It has no LOD bands of this effect: on or off per tier.</summary>
-    public bool TiersOnly => OwnBands || Kind == DrawLevelsRowKind.Screen;
+    public bool TiersOnly => OwnBands || Kind is DrawLevelsRowKind.Screen or DrawLevelsRowKind.Fluid;
     /// <summary>A row inside an Effect node copy: shown, not edited.</summary>
     public bool ReadOnly { get; init; }
 
@@ -139,6 +143,9 @@ public static class DrawLevelsTree
                 Scope = child, OwnBands = copy, ReadOnly = readOnly
             });
         }
+        var graph = scope.GroupId is { } group ? DrawOrderEdits.Find(root, group)?.ChildGraph : root;
+        if (graph is not null)
+            rows.AddRange(Fluids(graph).Select(node => new DrawLevelsRow(node, DrawLevelsRowKind.Fluid, []) { ReadOnly = readOnly }));
         // Over everything that is drawn; the compiler takes them at the top of the effect only.
         if (scope.GroupId is null)
             rows.AddRange(root.Nodes.Where(node => node.Kind.Value == ScreenKindName).Select(node => new DrawLevelsRow(node, DrawLevelsRowKind.Screen, []) { ReadOnly = readOnly }));
@@ -146,6 +153,10 @@ public static class DrawLevelsTree
     }
 
     public const string ScreenKindName = "PostProcessScreen";
+
+    // They are in the scope's Local Field graph; the compiler has moved them out into the scope.
+    private static IEnumerable<GraphNodeSnapshot> Fluids(GraphSnapshot scope) =>
+        (GraphLayers.LocalField(scope)?.ChildGraph?.Nodes ?? []).Concat(scope.Nodes).Where(node => GpuParticleEditorService.IsFluid(node.Kind));
 
     // The scope holding a Spawnable Group's node: the innermost other scope whose graph path starts its own.
     private static DrawOrderScope Parent(IReadOnlyList<DrawOrderScope> scopes, DrawOrderScope scope) =>

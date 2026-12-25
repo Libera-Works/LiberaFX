@@ -63,6 +63,7 @@ struct VolumeState final {
     // #399: frames that stepped since the start (the random step of the spray), and whether the last records may hold points.
     std::uint32_t steppedFrames = 0;
     bool sprayed = false;
+    bool stopped = false; // #391: off at the quality tier or Feature Level in use
 };
 
 // Whether the owner shows the effect. Only visibility comes from the owner: its transform never places a volume.
@@ -347,7 +348,20 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         state->domainToWorld = domainToWorld;
         state->domainRelative = domainRelative;
         const auto relight = impl_->lightChanged(*state, domainToWorld);
-        state->draw->update(domainToWorld, visible, state->light.draw);
+        const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
+            state->program.nodeId.data());
+        state->draw->update(domainToWorld, visible && !stopped, state->light.draw);
+        constexpr auto unit = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        if (stopped)
+        {
+            if (!state->stopped) impl_->bridge->restart(state->resources);
+            state->stopped = true;
+            state->started = false;
+            const auto cleared = impl_->spray(host, *state, unit, 0, detail);
+            if (cleared != Result::Ok) return cleared;
+            continue;
+        }
+        state->stopped = false;
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         auto frame = liberafx::gpu::Fluid3DFrame{};
         if (!liberafx::gpu::makeFluid3DFrame(state->program.settings, std::min(delta, localTime), frame))
@@ -356,7 +370,6 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (state->started && frame.substeps == 0)
         {
             if (lit && relight) impl_->bridge->dispatchLight(state->resources, state->light);
-            constexpr auto unit = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
             const auto cleared = impl_->spray(host, *state, unit, 0, detail);
             if (cleared != Result::Ok) return cleared;
             continue;
@@ -454,7 +467,7 @@ auto PackageFluid3DRenderer::fieldSources() const -> std::vector<Fluid3DFieldSou
         if (state->resources.readback)
             sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
                 &state->program.fieldTags, state->resources.readback, nullptr,
-                gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId)});
+                gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId), state->stopped});
     return sources;
 }
 
@@ -464,7 +477,7 @@ auto PackageFluid3DRenderer::fluidFieldSources() const -> std::vector<gpu_detail
     for (const auto& state : impl_->active)
         if (state->resources.fluidField)
             sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
-                state->resources.fluidField, gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId)});
+                state->resources.fluidField, gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId), state->stopped});
     return sources;
 }
 

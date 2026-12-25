@@ -317,7 +317,7 @@ generated files are up to date. (b) In the engine: one test per renderer plays o
 | **7** | One engine test per renderer. First Godot (three renderers in one build), then Unity Built-in and URP, then Unreal Forward and Mobile | The question marks in §5 disappear |
 
 | **8** (built) | §12: the renderer's Feature Level in Core and in the C ABI, the three plugins report it, conformance checks | A plugin says which renderer is in use; nothing changes in a picture |
-| **9** (built, without the rows of fluids, which come on their own) | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level |
+| **9** (built) | §12: the columns in the table, compiler, package, Core; MCP | A row can be off for a Feature Level |
 | **10** (built, at the import only) | §14: the import check of materials in Unreal, and its project settings for §6 | |
 | **11** (built, after 3) | §15: the drop-down with the quality levels in the Outliner, half transparent cards and rows | Only a view; no file changes |
 
@@ -390,6 +390,13 @@ is refused in both files, with the three meanings in the message.
   them off but a Spawnable Group around them. A Post Process Screen's row is on or off, for tiers and Feature Levels: no LOD bands (it has
   falloffs) and no "When off" (it has no simulation). It is an item `{ "kind": "screen", "system": "<first row of its values>" }` of
   `simulationStops`, and Core does not hand out a Screen that is off, so no plugin knows about it.
+- **A fluid's row** is on or off, for tiers and Feature Levels. No LOD bands, because all cameras share the simulation, and no "When off": off
+  always stops it. The compiler writes the item `"gpu"` of `simulationStops` that a GPU Particle has, so an engine asks one question for
+  both, and a budget's Stop stops fluids too. A stopped fluid is not simulated and not drawn, stands still for a Field, and begins anew when it
+  is on again. Its grid stays allocated, so a change of tier makes nothing. **What shows it is off with it:** the compiler takes the
+  fluid's tiers and levels away from every draw that has its texture, directly or through the Engine Material on the draw's pin. The
+  Material may be shared, so it is never the Material that is switched off. A GPU Particle that reads the fluid's velocity in its simulation
+  goes on and finds an empty texture.
 - The parent rule stays: a row above that is off greys out the checks below it.
 - **When off** (Hide or Stop) is one setting for the row and holds for tiers and Feature Levels alike.
 - **The judgement of §3** leaves out a row for the renderers of the levels it is off at, and everything inside it. A shared node beside the
@@ -519,7 +526,7 @@ transparent with all and with nothing checked too: it is never drawn, and that i
   An owner whose own row is on is drawn while one draw inside it is; when all of them are off, it fades, but its stages do not, because they
   still run. A Graph Group has no row and follows the draws inside it. A LOD that is off changes nothing as long as the row is drawn at some
   distance.
-- **What does not fade:** nodes that draw nothing and are not inside such an owner, and what has no row in the table yet (fluids). A group that holds one of these is drawn.
+- **What does not fade:** nodes that draw nothing and are not inside such an owner. A group that holds one of these is drawn.
 - **Off at every level:** the tooltip of the card and the Inspector say so in words. Nothing is written on the card.
 - **Where:** the cards of the graph, the pages of CPU and GPU particles, the layers, the Local Fields, the draw order and the rows of the
   Outliner. The root page stays as it is.

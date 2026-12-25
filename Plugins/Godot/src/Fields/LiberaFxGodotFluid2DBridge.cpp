@@ -400,12 +400,7 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
     resources.gridKey = key;
     resources.pooled = true;
     if (acquired == liberafx::gpu::FluidGridAcquire::Reused) {
-        for (const auto& field : resources.fields) {
-            device_->buffer_clear(field, 0, static_cast<std::uint32_t>(fieldBytes));
-        }
-        for (const auto& texture : grid.textures) {
-            device_->texture_clear(texture, Color(0, 0, 0, 0), 0, 1, 0, 1);
-        }
+        clearOnRenderThread(resources, settings);
     }
 
     auto initialUniforms = PackedByteArray{};
@@ -425,6 +420,50 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
         releaseOnRenderThread(resources);
         return error(detail, "Could not bind a Fluid2D pass to its native fields", Result::NotReady);
     }
+    const auto filled = fillOnRenderThread(resources, settings, detail);
+    if (filled != Result::Ok) {
+        releaseOnRenderThread(resources);
+    }
+    return filled;
+}
+
+void FluidRenderBridge::clearOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings)
+{
+    const auto bytes = settings.width * settings.height * 16u; // allocate checked that it fits
+    for (const auto& field : resources.fields) {
+        device_->buffer_clear(field, 0, bytes);
+    }
+    for (const auto& texture : {resources.output, resources.fieldOutput, resources.colorOutput}) {
+        device_->texture_clear(texture, Color(0, 0, 0, 0), 0, 1, 0, 1);
+    }
+}
+
+void FluidRenderBridge::restartOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings)
+{
+    if (!device_ || !resources.uniforms.is_valid()) {
+        return;
+    }
+    clearOnRenderThread(resources, settings);
+    *resources.simulationTime = 0;
+    *resources.served = 0;
+    if (resources.fluidField) gpu_detail::removeFluidGrid(*device_, *resources.fluidField);
+    auto uniforms = PackedByteArray{};
+    if (uniforms.resize(kLbUniformBytes) != OK) {
+        recordError("Could not stage Fluid2D uniforms");
+        return;
+    }
+    const auto values = liberafx::gpu::makeFluid2DUniforms(settings, 0);
+    std::memcpy(uniforms.ptrw(), &values, kLbUniformBytes);
+    auto detail = String{};
+    if (device_->buffer_update(resources.uniforms, 0, kLbUniformBytes, uniforms) != OK) {
+        recordError("Could not upload Fluid2D uniforms");
+    } else if (fillOnRenderThread(resources, settings, detail) != Result::Ok) {
+        recordError(detail);
+    }
+}
+
+auto FluidRenderBridge::fillOnRenderThread(const FluidResources& resources, const Fluid2DSettings& settings, String& detail) -> Result
+{
     if (settings.model == 1 || settings.model == 2)
     {
         const auto initialize = passIndex(Fluid2DPass::InitializeWater);
@@ -450,7 +489,6 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
                 {
                     if (set.is_valid()) device_->free_rid(set);
                 }
-                releaseOnRenderThread(resources);
                 return error(detail, "Could not initialize native water storage", Result::NotReady);
             }
         }

@@ -60,6 +60,7 @@ struct Fluid3DFieldSource final {
     // are already in effect world through its DomainToEffect).
     const float* drawRows = nullptr;
     SpawnableScope scope{}; // #377: whose source it is
+    bool stopped = false; // #391: it has no points
 };
 
 void registerFluid3DClasses();

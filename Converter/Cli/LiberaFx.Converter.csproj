@@ -236,6 +236,7 @@
     <Compile Include="..\..\Editor\Models\Graph\TargetRenderers.cs" Link="Models\TargetRenderers.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererJudge.cs" Link="Models\RendererJudge.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererNeeds.cs" Link="Models\RendererNeeds.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\FluidUse.cs" Link="Models\FluidUse.cs" />
     <Compile Include="..\..\Editor\Models\Graph\FeatureLevelUse.cs" Link="Models\FeatureLevelUse.cs" />
     <Compile Include="..\..\Editor\Models\Graph\RendererReport.cs" Link="Models\RendererReport.cs" />
     <Compile Include="..\..\Editor\Services\Procedural\TextureMotion.cs" Link="Services\TextureMotion.cs" />

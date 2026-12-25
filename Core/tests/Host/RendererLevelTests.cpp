@@ -109,6 +109,8 @@ void checkedRenderers()
     // A package with a Screen: its values, then its control rows. It is off at level 1.
     with(R"({"type":"render_config","featureLevels":{"wide":3,"narrow":1},"simulationStops":[{"kind":"screen","system":"01000000-0000-0000-0000-000000000000","tiers":0,"offAt":1}]})");
     LIBERAFX_CHECK(!drawsScreen(package, 0));
+    LIBERAFX_CHECK(systemsOffAt(package, "screen", 1).size() == 1 && systemsOffAt(package, "screen", 1)[0] == particleSystem());
+    LIBERAFX_CHECK(systemsOffAt(package, "screen", 0).empty() && systemsOffAt(package, "screen", 3).empty() && systemsOffAt(package, "gpu", 1).empty());
     auto port = SpawnablePackageGameIoPort{};
     port.kind = 5; // Post Process
     port.nodeId = particleSystem();

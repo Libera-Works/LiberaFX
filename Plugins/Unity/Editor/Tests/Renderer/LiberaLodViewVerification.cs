@@ -147,6 +147,8 @@ namespace LiberaFx.Unity.Editor
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-cpu-trail.lfxp", "cpuRibbon"); // #254/#258
             SkipWhileUnseen(directory, near, far, "quality-lod-skip-gpu-trail.lfxp", "gpuRibbon");
             GpuStop(directory);
+            FluidStop(directory, near, "quality-stop-fluid-2d.lfxp");
+            FluidStop(directory, near, "quality-stop-fluid-3d.lfxp");
             FeatureLevels(directory, near);
         }
 
@@ -316,6 +318,40 @@ namespace LiberaFx.Unity.Editor
             Check(high > 0, $"High: the GPU system runs ({high}).");
             Check(low == 0, $"Low: a stopped GPU system has no particles ({low}).");
             Check(back < high / 4 + 1, $"Back on High it resumes empty, without a catch-up ({back} vs {high}).");
+            copy.Stop();
+            Object.DestroyImmediate(copy.gameObject);
+        }
+
+        // #391 a fluid that is off on Low: fire on High, none on Low, and less on the first frames back than before, for it began anew.
+        static void FluidStop(string directory, Camera camera, string file)
+        {
+            var path = Path.Combine(directory, file);
+            Require(File.Exists(path), "Missing fixture " + path);
+            camera.transform.position = new Vector3(0, 0, -5);
+            camera.transform.LookAt(Vector3.zero);
+            camera.fieldOfView = 2 * Mathf.Atan(2.2f / 5) * Mathf.Rad2Deg;
+            LiberaFxQuality.Tier = 2;
+            var bytes = File.ReadAllBytes(path);
+            var copy = Play("Quality Stop Fluid", bytes, GpuBindings(bytes));
+            var time = 3 / 60d;
+            int Lit(int tier, int frames)
+            {
+                LiberaFxQuality.Tier = tier;
+                for (var frame = 0; frame < frames; ++frame)
+                    Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, file + ": advance failed: " + copy.LastError);
+                var image = Capture(camera);
+                var lit = 0;
+                foreach (var pixel in image.GetPixels()) if (pixel.r > 0.1f) lit++;
+                Object.DestroyImmediate(image);
+                return lit;
+            }
+            var high = Lit(2, 60);
+            var low = Lit(0, 5);
+            var back = Lit(2, 3);
+            var later = Lit(2, 57);
+            var seen = $"{file} lit High {high}, Low {low}, first frames back {back}, later {later}";
+            Debug.Log("OBS: " + seen);
+            Check(high > MinimumPixels && low == 0 && back * 4 < high * 3 && later * 2 > high, "Fire on High, none on Low, and back on High it begins anew: " + seen);
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
         }
