@@ -5,7 +5,7 @@
 
 A new project gets the plugin as a user installs it, a scene with one effect for each kind of renderer (Tools/FinishedGame/shots.json)
 and a player without Development Build: Mono, or IL2CPP with Managed Stripping Level High. Each game runs with every graphics API that
-the build has. Its pictures are compared with the scene in the editor's Play mode. Pictures and logs: <output>/pictures, <output>/logs;
+the build has and must end with 0. Its pictures are compared with the scene in the editor's Play mode. Pictures and logs: <output>/pictures, <output>/logs;
 <output>/pictures/<pipeline>.png shows all of them. For the release checklist, not for every landing: about 20 minutes for each
 pipeline. Run it below Invoke-WithEngineLock.py --engine unity."""
 import argparse
@@ -94,8 +94,11 @@ class Project:
         """api: '' is what the game takes by itself."""
         title = f'{name}-{api}' if api else name
         folder, log = engine_run.new_folder(self.pictures / title), self.logs / f'{title}.log'
+        # Unity 6.3 keeps its Direct3D 12 pipelines in the folder for temporary files, one file for all games of one name, and can crash at quit
+        # when an earlier game left it (docs/site/troubleshooting.md, unity-d3d12-quit). With a folder of its own each game starts the same way.
+        temporary = str(engine_run.new_folder(self.options.output / 'temporary' / title))
         ended = finished_game.run([str(program), '-pictures', str(folder), '-logFile', str(log), '-screen-fullscreen', '0', *([f'-force-{api}'] if api else [])],
-                                  self.logs / f'{title}.console.log', 10, window=True)
+                                  self.logs / f'{title}.console.log', 10, {'TMP': temporary, 'TEMP': temporary}, window=True)
         text = files.read_text(log) if log.exists() else ''
         faults = [f'the log: {line.strip()}' for line in dict.fromkeys(match[0] for match in MISSING.finditer(text))]
         if not ended.passed or not (folder / 'results.json').is_file():

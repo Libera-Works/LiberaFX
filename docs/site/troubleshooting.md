@@ -115,6 +115,18 @@ for the first time during that run, makes Godot crash while it quits. The import
   res://addons/liberafx/liberafx.gdextension
   ```
 
+## A finished Unity game crashes when it quits on Direct3D 12 {#unity-d3d12-quit}
+
+A game built with Unity 6.3 can end with exit code `-1073741819` (`0xC0000005`, access violation in `D3D12Core.dll`) after everything
+else has finished: the game has run normally and `OnApplicationQuit` has been called. This is a Unity bug, not LIBERA FX. It also
+happens in a project without LIBERA FX, with one ordinary quad.
+
+Unity keeps the Direct3D 12 pipelines of the earlier starts in `%TEMP%\<Company Name>\<Product Name>\dx12_pso_cache_lib.bin`. When a
+shader in that file is used with other render states only, for example another blend mode, Unity crashes while it quits.
+
+* Delete the file and start the game again. It can come back when the game shows other things in its next start.
+* Or put Direct3D 11 first in **Project Settings > Player > Other Settings > Graphics APIs for Windows**.
+
 ## An effect looks one frame behind when the camera turns back to it
 
 Renderer cards that no camera drew for 2 frames are skipped (the simulation keeps running), and the first frame back

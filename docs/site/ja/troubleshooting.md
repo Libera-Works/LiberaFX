@@ -108,6 +108,18 @@ GPU のノードパック `libera.nodes.gpu` がエンジンのシェーダー�
   res://addons/liberafx/liberafx.gdextension
   ```
 
+## 完成した Unity のゲームが Direct3D 12 で終了するときに落ちる {#unity-d3d12-quit}
+
+Unity 6.3 でビルドしたゲームは、ほかの処理がすべて終わったあとで、終了コード `-1073741819`（`0xC0000005`、`D3D12Core.dll` の
+アクセス違反）で終わることがあります。ゲームは最後まで普通に動いていて、`OnApplicationQuit` も呼ばれています。これは LIBERA FX ではなく
+Unity の不具合です。LIBERA FX のないプロジェクトで、普通の四角形を 1 枚出すだけでも起きます。
+
+Unity は、以前の起動で使った Direct3D 12 のパイプラインを `%TEMP%\<Company Name>\<Product Name>\dx12_pso_cache_lib.bin` に残します。
+このファイルにあるシェーダーを、別の描画状態（たとえば別のブレンド）だけで使うと、終了の途中で落ちます。
+
+* このファイルを消して、ゲームをもう一度起動してください。次の起動で違うものを表示すると、また起きることがあります。
+* または、**Project Settings > Player > Other Settings > Graphics APIs for Windows** で Direct3D 11 を先頭にしてください。
+
 ## カメラを戻したとき、エフェクトが 1 フレーム遅れて見える
 
 2 フレーム続けてどのカメラにも描かれなかった描画カードは省かれます（シミュレーションは続きます）。戻った最初の 1 フレームは、
