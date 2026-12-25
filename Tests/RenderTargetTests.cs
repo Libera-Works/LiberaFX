@@ -188,19 +188,18 @@ public static class RenderTargetTests
         Require(defaults.Count == 1, "The default slot list is Distortion only.");
         var distortion = defaults[0];
         Require(distortion.Name == Slot && distortion.Blend == RenderTargetSlot.BlendAdd && distortion.DepthTest &&
-            distortion.Clear.SequenceEqual([0d, 0, 0, 0]) && distortion.Consumer == "builtin:distortion-composite" &&
+            distortion.Clear.SequenceEqual([0d, 0, 0, 0]) && PostProcessModules.ReadsBuffer(Slot) &&
             distortion.Channels.Count == 4 &&
             distortion.Channels.Take(2).All(channel => channel.Range == RenderTargetChannel.Signed && channel.Label.Length > 0) &&
             distortion.Channels.Skip(2).All(channel => channel.Range == RenderTargetChannel.Unit),
-            "Distortion: RG signed (U / V offset), Add, clear 0, depth test on, consumer builtin:distortion-composite.");
+            "Distortion: RG signed (U / V offset), Add, clear 0, depth test on, read by the module Distortion.");
         Require(ReferenceEquals(RenderTargets.Current, RenderTargets.DefaultSlots) || RenderTargets.Current.SequenceEqual(defaults),
             "Without a project list the defaults apply.");
-        Require(RenderTargets.Consumers.Contains("builtin:distortion-composite"), "The distortion composite is a known consumer.");
 
         // Round trip and limits.
         var json = RenderTargets.SerializeSlots(defaults);
         Require(RenderTargets.ParseSlots(json).Single() is { Name: Slot, Blend: "Add" }, "A slot list round-trips: " + json);
-        RenderTargetSlot Make(string name, string blend = "Max") => distortion with { Name = name, Blend = blend, Consumer = null };
+        RenderTargetSlot Make(string name, string blend = "Max") => distortion with { Name = name, Blend = blend };
         RenderTargets.Validate(Enumerable.Range(0, RenderTargets.MaximumSlots).Select(i => Make("Slot" + i)).ToArray());
         RequireRejected(() => RenderTargets.Validate(Enumerable.Range(0, RenderTargets.MaximumSlots + 1).Select(i => Make("Slot" + i)).ToArray()),
             "at most 8", "Nine slots");
@@ -217,7 +216,6 @@ public static class RenderTargetTests
         RequireRejected(() => RenderTargets.Validate([Make("Mask") with { Channels = distortion.Channels.Take(3).ToArray() }]),
             "four channels", "Three channels");
         RequireRejected(() => RenderTargets.Validate([Make("Mask") with { Clear = [0, 0, double.NaN, 0] }]), "finite RGBA clear", "A NaN clear");
-        RequireRejected(() => RenderTargets.Validate([Make("Mask") with { Consumer = "builtin:nothing" }]), "unknown consumer", "An unknown consumer");
 
         // The project's list is what the compiler resolves against.
         RenderTargets.Current = [distortion, Make("Mask")];

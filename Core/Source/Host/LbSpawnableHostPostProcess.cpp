@@ -6,13 +6,11 @@
 #include <array>
 #include <cmath>
 
-// #112 Post Process Screens as seen by one drawing camera (docs/design/post-process.md §1.1, §2).
+// What an effect asks of the engine's post process, as one drawing camera sees it (docs/design/post-process.md §2).
 namespace liberafx
 {
 namespace spawnable_host_post_process_detail
 {
-constexpr auto kMaxScreens = std::size_t{16};
-
 double dot(const double *a, const double *b) noexcept { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
 // A place as the camera sees it: 0 to 1 over the view, V down; the middle when it is behind the camera.
@@ -74,64 +72,6 @@ struct EffectView final
 };
 } // namespace spawnable_host_post_process_detail
 using namespace spawnable_host_post_process_detail;
-
-auto SpawnableHost::postProcessEntries(const double hostCameraToWorld[16], const double hostProjection[4],
-    post_process::Entry *out, std::size_t capacity, std::size_t &count) const -> Result
-{
-    count = 0;
-    if (!hostCameraToWorld || !hostProjection || (capacity && !out)) return Result::InvalidArgument;
-    // #124: the projection in effect space (orthographic height in metres).
-    auto projection = std::array<double, 4>{};
-    if (renderProjectionFromHost(impl_->coordinateBasis, hostProjection, projection.data()) != Result::Ok)
-        return Result::InvalidArgument;
-    if (!impl_->gameIo) return Result::Ok;
-    auto rows = std::array<double, kMaxScreens * 32>{};
-    std::uint8_t nodes[kMaxScreens][16]{};
-    auto screens = std::size_t{};
-    auto status = impl_->gameIo->postProcessScreens(rows.data(), nodes, kMaxScreens, screens);
-    if (status != Result::Ok) return status;
-    if (screens > kMaxScreens) return Result::InvalidBinary;
-    // #391: a Screen that is off at the quality tier or Feature Level is not there, so no engine looks for a camera for it.
-    auto shown = std::size_t{};
-    for (auto index = std::size_t{}; index < screens; ++index)
-    {
-        if (impl_->screenOff(nodes[index])) continue;
-        if (shown != index) std::copy_n(rows.data() + index * 32, 32, rows.data() + shown * 32);
-        ++shown;
-    }
-    screens = shown;
-    if (screens > capacity)
-    {
-        count = screens;
-        return capacity == 0 && !out ? Result::Ok : Result::InsufficientWork;
-    }
-
-    auto view = EffectView{};
-    status = view.set(impl_->coordinateBasis, hostCameraToWorld, projection.data(), impl_->ownerMatrix.data());
-    if (status != Result::Ok) return status;
-
-    for (auto index = std::size_t{}; index < screens; ++index)
-    {
-        const auto *values = rows.data() + index * 32;
-        const auto *control = values + 16;
-        auto &entry = out[index];
-        entry = {};
-        for (auto lane = std::size_t{}; lane < post_process::kLbParameters; ++lane)
-            entry.values[lane] = std::isfinite(values[lane]) ? static_cast<float>(values[lane]) : 0.0f;
-        const auto weight = view.weight(control[0], control[1], control[2], control[3] >= .5);
-        // The blur centre at the effect: its projection, in screen UV (0, 0 top left).
-        if (control[6] >= .5 && view.effect.ahead)
-        {
-            entry.values[post_process::BlurCentreU] = view.effect.u;
-            entry.values[post_process::BlurCentreV] = view.effect.v;
-        }
-        entry.weight = static_cast<float>(weight);
-        entry.priority = std::isfinite(control[4]) ? static_cast<std::int32_t>(std::clamp(control[4], -1e6, 1e6)) : 0;
-        entry.mode = control[5] >= .5 ? post_process::Mode::Override : post_process::Mode::Blend;
-    }
-    count = screens;
-    return Result::Ok;
-}
 
 auto SpawnableHost::postProcessModules(const double hostCameraToWorld[16], const double hostProjection[4],
     std::array<post_process::ModuleEntry, post_process::kLbModules> &out, std::size_t &count) const -> Result

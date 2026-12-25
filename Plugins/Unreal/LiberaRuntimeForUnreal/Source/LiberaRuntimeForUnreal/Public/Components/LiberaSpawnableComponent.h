@@ -477,15 +477,12 @@ public:
     void CollectSharedRender(liberafx::SpawnableHost* host, uint64 generation, FLiberaPrepareDraws& draws);
     /** #256: the host the render state reads (game thread, or the shared preparation). */
     liberafx::SpawnableHost* RenderHost() const;
-    /** #112: appends this effect's Post Process Screens as seen by one camera (Unreal world, columns Right, Up,
-        Forward, Position; Projection: the host projection of LiberaCameraProjection.h, #124). False when nothing plays. */
     /** #128: whether View draws the effect root's Render View (its post process takes part in that view). */
     bool DrawsRootRenderView(const class FSceneView& View) const;
     /** #128: the Render View the effect root draws into (Game before the package is prepared). */
     FName GetRootRenderView() const;
-    bool CollectPostProcess(const double CameraToWorld[16], const double Projection[4],
-        TArray<liberafx::post_process::Entry>& Out) const;
-    /** #526: the same for the Output Properties "PostProcess.<module>.<value>". */
+    /** #526: appends what this effect asks for on the screen (its Output Properties "PostProcess.<module>.<value>") as seen by one camera (Unreal
+        world, columns Right, Up, Forward, Position; Projection: the host projection of LiberaCameraProjection.h). False when that is nothing. */
     bool CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
         TArray<liberafx::post_process::ModuleEntry>& Out) const;
     /** Broadcast after a shared simulation frame for this component completes (game thread). */

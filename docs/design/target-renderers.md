@@ -385,9 +385,8 @@ is refused in both files, with the three meanings in the message.
   names those renderers. With one level there are no columns, unless a row of this effect is already off at it: a setting that has an
   effect is never invisible.
 - **Fluids and Post Process Screens get a row each** (user, 2026-12-23), with the quality tiers too. They had none, so nothing could switch
-  them off but a Spawnable Group around them. A Post Process Screen's row is on or off, for tiers and Feature Levels: no LOD bands (it has
-  falloffs) and no "When off" (it has no simulation). It is an item `{ "kind": "screen", "system": "<first row of its values>" }` of
-  `simulationStops`, and Core does not hand out a Screen that is off, so no plugin knows about it.
+  them off but a Spawnable Group around them. The row of a Post Process Screen went with the node (#526): the game turns a module off or
+  down in the Controller, also by its own quality setting.
 - **A fluid's row** is on or off, for tiers and Feature Levels. No LOD bands, because all cameras share the simulation, and no "When off": off
   always stops it. The compiler writes the item `"gpu"` of `simulationStops` that a GPU Particle has, so an engine asks one question for
   both, and a budget's Stop stops fluids too. A stopped fluid is not simulated and not drawn, stands still for a Field, and begins anew when it

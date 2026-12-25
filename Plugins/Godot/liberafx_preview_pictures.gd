@@ -237,6 +237,7 @@ func _add_light(view: SubViewport) -> Environment:
 	world.environment.ambient_light_color = Color.WHITE
 	world.environment.ambient_light_energy = 0.3
 	view.add_child(world)
+	view.add_child(ClassDB.instantiate(&"LiberaPostProcessController"))
 	var sun := DirectionalLight3D.new()
 	view.add_child(sun)
 	sun.rotation_degrees = Vector3(-50, -30, 0)

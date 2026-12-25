@@ -151,6 +151,14 @@ The four Set Material Param cards of one type each became one card with a **Type
 CandleFlame, SimpleFlame and FieldSmokeSwirl, which have the card for a number, would not compile any more. In these three files only the
 `Kind` of that card has a new name, changed as text. The edit is a commit of its own, so that it can be taken back alone.
 
+**No node that changes the screen (2026-12-25, #526).** Decided by our recommendation, under the user's standing instruction of
+2026-12-25. They were sent the pictures and can object. The node Post Process Screen goes before the first release, so HitFlash would not
+compile any more. The node became seven Output Properties with the same values and the same wires, and five nodes that make the colour and the constants. In Godot no pixel of the
+converted project differs by more than 5 of 255 from the old one, at five moments of the pulse. Unreal's flash now follows the exposure
+(`post-process.md` §6.3): at most 11 of 255 apart in a dark room and in a bright scene (5.8). The project's one
+history entry, its start, no longer keeps a copy of the graph, because that copy had the old node. No particle count or position changed; in `expected.json` the counts of nodes, wires and ports, the package size
+and its hash are new.
+
 **Interpolate instead of Smoothing (2026-12-23, #409).** The user allowed this one conversion (passed on by the coordinator).
 GpuRibbonDust had Smoothing 2 on its Trail, and the setting is gone. It got an Interpolate node with 2 pieces a link below the
 Trail: the parameter went away, and one node and one more wire came. Everything else in the file stayed, and so did

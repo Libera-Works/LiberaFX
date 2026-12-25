@@ -29,6 +29,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Render/LiberaPostProcessController.h"
 #include "Render/LiberaRenderTargets.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
@@ -38,11 +39,11 @@
 
 // #112 render targets (docs/design/post-process.md §1.2–§1.4, §2.1) on a real RHI. Renderers under the Distortion
 // slot draw the builtin:distortion-ring Procedural Material into the slot (registered here as a game texture to read
-// it back), never into the scene colour; the distortion composite then resamples the scene. Checks per fixture:
+// it back), never into the scene colour; the module Distortion then moves the scene (a Controller stands in the world, #526). Checks per fixture:
 //  - framebuffer-default.lfxp: the default CPU particle still draws into the scene; the slot stays empty.
 //  - cpu / gpu / direct-distortion.lfxp: over a flat background the capture is unchanged (nothing in the scene
 //    colour, and a flat image distorts to itself) while the slot holds non-zero RG; over a patterned background the
-//    composite moves pixels; unregistering the slot skips renderers and composite (no error, scene as before play).
+//    module moves pixels; unregistering the slot skips the renderers (no error, scene as before play).
 //  - #132 cpu-engine / direct-ribbon-distortion.lfxp (RenderTargetMeshFixtures): a CPU sprite with an Engine Material
 //    and a Direct Ribbon draw their meshes into the slot with their material (both bound here to the plugin's unlit
 //    sprite material), the same checks. direct-model / gpu-model-distortion.lfxp draw the engine cube with its lit
@@ -52,7 +53,7 @@
 //  - #341 gpu-ribbon-distortion.lfxp: a GPU ribbon with a Procedural Material draws into the slot as a surface; the same checks.
 //  - #132 gpu-ribbon-plain-distortion.lfxp: a GPU ribbon without a material does too, in the colour of its points.
 //  - #132 In Use: with the Distortion slot switched to clearMode InUse, the Engine Material sprites' Add draws
-//    accumulate in the view's kept texture across captures; after Stop the slot is cleared once and the composite stops.
+//    accumulate in the view's kept texture across captures; after Stop the slot is cleared once.
 // Fixtures: `CommentImageSmokeTests --render-target-fixtures <dir>` (run-ue-tests.py: -LiberaRenderTargetFixtures);
 // -LiberaRenderTargetOutput=<dir> saves the captures and slot textures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRenderTargetTest, "Libera.Runtime.RenderTargets",
@@ -209,6 +210,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         if (!TestNotNull(TEXT("Render target subsystem"), targets) ||
             !TestTrue(TEXT("Auto-created default slots bind Distortion"), targets->IsRenderTargetBound(DistortionSlot)))
             return false;
+        world->SpawnActor<ALiberaPostProcessController>();
         // The slot as a game texture: every view copies it here.
         auto* slotTexture = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
         slotTexture->ClearColor = FLinearColor::Transparent;
@@ -258,7 +260,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         view->bCaptureEveryFrame = false;
         view->bCaptureOnMovement = false;
         view->FOVAngle = 90;
-        // Final colour runs the post-process chain, where the slots are drawn and composited; stable frames only.
+        // Final colour runs the post-process chain, where the slots are drawn and read; stable frames only.
         view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
         // A view state, so an In Use slot keeps one texture for this view across captures.
         view->bAlwaysPersistRenderingState = true;
@@ -367,13 +369,13 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
             const auto again = slotCoverage(slot, largestSlot);
             AddInfo(FString::Printf(TEXT("In Use: largest |RG| %f, then %f (%d slot pixels)"), first, largestSlot, again));
             TestTrue(TEXT("In Use keeps the slot while drawn into (Add accumulates)"), covered > 20 && largestSlot > first * 1.5f);
-            // Nothing draws any more: cleared once, the composite stops (scene as before play).
+            // Nothing draws any more: cleared once (scene as before play).
             effect->Stop();
             tick(1);
             if (!TestTrue(TEXT("Capture In Use after Stop"), capturePixels(scene, slot))) return false;
             const auto stopped = CountDifferent(scene, flatBefore, 2e-3f, largest);
             TestEqual(TEXT("In Use: the slot is cleared once nothing draws"), slotCoverage(slot, largestSlot), 0);
-            TestEqual(TEXT("In Use: the consumer stops"), stopped, 0);
+            TestEqual(TEXT("In Use: the picture is as before"), stopped, 0);
             if (!TestTrue(TEXT("Capture In Use stopped again"), capturePixels(scene, slot))) return false;
             TestEqual(TEXT("In Use: the slot stays clear"), slotCoverage(slot, largestSlot), 0);
             return true;
@@ -399,14 +401,14 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
                 }
                 TestEqual(TEXT("Every slot texel has the material's colour"), blended, 0);
             }
-            // Over a patterned background the composite moves pixels near the rings.
+            // Over a patterned background the module moves pixels near the rings.
             background->GetStaticMeshComponent()->SetMaterial(0, pattern);
             tick(1);
             if (!TestTrue(TEXT("Capture the patterned background while playing"), capturePixels(scene, slot))) return false;
             const auto distorted = CountDifferent(scene, patternBefore, 2e-3f, largest);
             AddInfo(FString::Printf(TEXT("%s over a patterned background: %d pixels distorted (largest %f)"), file, distorted, largest));
-            TestTrue(TEXT("The distortion composite changes the scene near the rings"), distorted > 20);
-            // Unbound: renderers and composite are skipped, no error, the scene is as before play.
+            TestTrue(TEXT("The module Distortion changes the scene near the rings"), distorted > 20);
+            // Unbound: the renderers are skipped, no error, the scene is as before play.
             targets->UnregisterRenderTarget(DistortionSlot);
             TestFalse(TEXT("The slot is unbound"), targets->IsRenderTargetBound(DistortionSlot));
             tick(1);

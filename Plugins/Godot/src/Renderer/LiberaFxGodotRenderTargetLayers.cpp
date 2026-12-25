@@ -5,6 +5,7 @@
 #include "LiberaFxGodotRenderTargetLayerPass.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotScreenValues.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
@@ -320,7 +321,8 @@ void sync()
             {
                 const auto exiting = callable_mp_static(&releaseCamera).bind(id);
                 if (!camera->is_connected("tree_exiting", exiting)) camera->connect("tree_exiting", exiting);
-                if (handle.second == "Distortion") (void)render_views::warnInPlace(viewport, *node, "a Distortion draw"); // #125
+                if (handle.second == "Distortion" && !render_views::warnInPlace(viewport, *node, "a Distortion draw") && // #125
+                    !screen_values::controllerOf(*node)) screen_values::reportMissing(*node);
                 value.views.push_back(create(*server, *viewport, id, handle.second));
                 found = std::prev(value.views.end());
             }

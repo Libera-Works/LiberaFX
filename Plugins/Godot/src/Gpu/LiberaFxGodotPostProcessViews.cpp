@@ -1,7 +1,5 @@
-// Post Process views (#112): the players' Screen entries per drawing camera, merged per view, and how the
-// composite effect gets onto a camera's compositor.
+// What the players ask of the modules (#526) for each drawing camera, and how LIBERA's passes get onto a camera's compositor.
 #include "LiberaFxGodotPostProcess.h"
-#include "LiberaFxGodotPostProcessBloom.h"
 #include "LiberaFxGodotPostProcessController.h"
 #include "LiberaFxGodotRenderTargetLayerPass.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
@@ -9,116 +7,30 @@
 #include "LiberaFxGodotScreenEffect.h"
 #include "LiberaFxGodotScreenRect.h"
 #include "LiberaFxGodotScreenValues.h"
-#include "LiberaFxGodotViewports.h"
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
-#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/object.hpp>
-#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
-#include <limits>
+#include <iterator>
 #include <map>
-#include <mutex>
 #include <vector>
 
 namespace liberafx::godot_adapter {
 using namespace godot;
 
 namespace {
-struct View final {
-    Transform3D cameraTransform;
-    std::map<std::uint64_t, std::vector<post_process::Entry>> players;
-    std::map<std::uint64_t, std::vector<post_process::ModuleEntry>> modules; // #526
-};
+// By camera, then by player. Main thread.
+using Entries = std::map<std::uint64_t, std::vector<post_process::ModuleEntry>>;
 
-struct Views final {
-    std::mutex mutex;
-    std::map<std::uint64_t, View> cameras;
-    std::vector<Transform3D> others; // drawing cameras that no effect sends to
-    bool following = false; // beforeDraw is connected; main thread
-};
-
-Views& views()
+std::map<std::uint64_t, Entries>& cameras()
 {
-    static Views state;
+    static std::map<std::uint64_t, Entries> state;
     return state;
-}
-
-// Caller holds the mutex.
-void removePlayer(Views& state, std::uint64_t player)
-{
-    for (auto camera = state.cameras.begin(); camera != state.cameras.end();) {
-        camera->second.players.erase(player);
-        camera->second.modules.erase(player);
-        if (camera->second.players.empty() && camera->second.modules.empty()) {
-            camera = state.cameras.erase(camera);
-        } else {
-            ++camera;
-        }
-    }
-}
-
-auto distance(const Transform3D& a, const Transform3D& b) -> real_t
-{
-    return a.origin.distance_squared_to(b.origin) + (a.basis.get_column(2) - b.basis.get_column(2)).length_squared();
-}
-
-// Caller holds the mutex.
-auto merged(const View& view, post_process::Block& block) -> bool
-{
-    auto entries = std::vector<post_process::Entry>{};
-    for (const auto& [player, items] : view.players) {
-        entries.insert(entries.end(), items.begin(), items.end());
-    }
-    auto active = std::uint32_t{};
-    block = post_process::merge(entries.data(), entries.size(), active);
-    return active > 0;
-}
-
-// frame_pre_draw (main thread), while an effect sends Screens: everything has moved, so the cameras are where the
-// picture is drawn from, and the bloom of all effects is known.
-void beforeDraw()
-{
-    auto& state = views();
-    auto blooms = std::vector<std::pair<Camera3D*, float>>{};
-    {
-        const auto lock = std::lock_guard{state.mutex};
-        for (auto view = state.cameras.begin(); view != state.cameras.end();) {
-            auto* camera = Object::cast_to<Camera3D>(ObjectDB::get_instance(ObjectID(view->first)));
-            if (!camera || !camera->is_inside_tree()) {
-                view = state.cameras.erase(view);
-                continue;
-            }
-            view->second.cameraTransform = camera->get_camera_transform().orthonormalized();
-            auto block = post_process::Block{};
-            if (merged(view->second, block) && block[post_process::Bloom] != 0) {
-                blooms.emplace_back(camera, block[post_process::Bloom]);
-            }
-            ++view;
-        }
-        state.others.clear();
-        for (const auto id : viewports::drawing()) {
-            const auto* viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(ObjectID(id)));
-            const auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
-            if (camera && camera->is_inside_tree() && state.cameras.count(camera->get_instance_id()) == 0) {
-                state.others.push_back(camera->get_camera_transform().orthonormalized());
-            }
-        }
-    }
-    for (const auto& [camera, delta] : blooms) {
-        bloom::apply(*camera, delta);
-    }
-    bloom::endFrame();
-    if (state.cameras.empty() && !bloom::active()) {
-        state.following = false;
-        RenderingServer::get_singleton()->disconnect("frame_pre_draw", callable_mp_static(&beforeDraw));
-    }
 }
 
 bool hasEffectFor(const TypedArray<CompositorEffect>& effects, std::int64_t camera)
@@ -135,62 +47,26 @@ bool hasEffectFor(const TypedArray<CompositorEffect>& effects, std::int64_t came
 
 void publishPostProcessEntries(std::uint64_t player, const std::vector<SeenEntries>& seen)
 {
-    auto& state = views();
-    {
-        const auto lock = std::lock_guard{state.mutex};
-        removePlayer(state, player);
-        for (const auto& item : seen) {
-            auto& view = state.cameras[item.camera];
-            if (item.count != 0) view.players[player].assign(item.entries.begin(), item.entries.begin() + item.count);
-            if (item.moduleCount != 0) view.modules[player].assign(item.modules.begin(), item.modules.begin() + item.moduleCount);
-        }
-    }
-    auto* server = RenderingServer::get_singleton();
-    if (!seen.empty() && !state.following && server) {
-        state.following = server->connect("frame_pre_draw", callable_mp_static(&beforeDraw)) == OK;
+    withdrawPostProcessEntries(player);
+    for (const auto& item : seen) {
+        cameras()[item.camera][player].assign(item.modules.begin(), item.modules.begin() + item.count);
     }
 }
 
 void withdrawPostProcessEntries(std::uint64_t player)
 {
-    auto& state = views();
-    const auto lock = std::lock_guard{state.mutex};
-    removePlayer(state, player);
+    auto& all = cameras();
+    for (auto camera = all.begin(); camera != all.end();) {
+        camera->second.erase(player);
+        camera = camera->second.empty() ? all.erase(camera) : std::next(camera);
+    }
 }
 
 void moduleEntries(std::uint64_t camera, std::vector<post_process::ModuleEntry>& entries)
 {
-    auto& state = views();
-    const auto lock = std::lock_guard{state.mutex};
-    const auto found = state.cameras.find(camera);
-    if (found == state.cameras.end()) return;
-    for (const auto& [player, items] : found->second.modules) entries.insert(entries.end(), items.begin(), items.end());
-}
-
-bool mergedPostProcessBlock(std::uint64_t camera, const Transform3D& renderTransform, post_process::Block& block)
-{
-    auto& state = views();
-    const auto lock = std::lock_guard{state.mutex};
-    if (camera != 0) {
-        const auto found = state.cameras.find(camera);
-        return found != state.cameras.end() && merged(found->second, block);
-    }
-    // A shared compositor (WorldEnvironment) or one the user added: the view drawn from this transform.
-    const View* chosen = nullptr;
-    auto nearest = std::numeric_limits<real_t>::max();
-    for (const auto& [id, view] : state.cameras) {
-        const auto away = distance(view.cameraTransform, renderTransform);
-        if (away < nearest) {
-            nearest = away;
-            chosen = &view;
-        }
-    }
-    for (const auto& other : state.others) {
-        if (distance(other, renderTransform) < nearest) {
-            return false;
-        }
-    }
-    return chosen && merged(*chosen, block);
+    const auto found = cameras().find(camera);
+    if (found == cameras().end()) return;
+    for (const auto& [player, items] : found->second) entries.insert(entries.end(), items.begin(), items.end());
 }
 
 namespace {
@@ -336,12 +212,7 @@ void registerPostProcessClasses()
 
 void shutdownPostProcess()
 {
-    auto& state = views();
-    if (auto* server = RenderingServer::get_singleton(); server && state.following) {
-        server->disconnect("frame_pre_draw", callable_mp_static(&beforeDraw));
-    }
-    state.following = false;
-    bloom::shutdown();
+    cameras().clear();
     screen_values::shutdown();
     screen_draw::release();
 }

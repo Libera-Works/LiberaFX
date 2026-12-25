@@ -16,13 +16,13 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// Render targets (docs/design/post-process.md §1.2–§1.4, §2.1, #112 R3) in the built-in pipeline and in URP
     /// (LiberaFxPostProcessFeature on the renderer): sprites under a Render Texture target draw into their slot's
-    /// per-camera texture, never into the scene, and the Distortion slot's consumer bends the image.
+    /// per-camera texture, never into the scene, and the module Distortion bends the image.
     /// Slot mechanics (LiberaRenderTargetVerification.Slots.cs): blends, per-renderer overrides and target.order within a
     /// slot, depth test, EveryFrame / InUse, unbinding, resolution scale, a game texture.
     /// Packages: CommentImageSmokeTests --render-target-fixtures DIR (framebuffer-default, cpu-, gpu- and
     /// direct-distortion.lfxp, the Distortion Ring material); LIBERAFX_RENDER_TARGET_FIXTURE_DIR=DIR. In front of black
     /// and white stripes, each distortion package must write the Distortion slot, leave the scene unchanged with the
-    /// composite off, and bend the stripes with it on; the Framebuffer package draws into the scene.
+    /// Controller off, and bend the stripes with it on; the Framebuffer package draws into the scene.
     /// LIBERAFX_RENDER_TARGET_ARTIFACTS keeps the captures. Built-in runs in Play Mode, URP then in Edit Mode; Run exits the Editor itself (no -quit);
     /// a missing URP fails only with LIBERAFX_RENDER_TARGET_REQUIRE_URP=1.
     /// </summary>
@@ -38,6 +38,7 @@ namespace LiberaFx.Unity.Editor
         static readonly List<string> failures = new List<string>();
         static readonly List<GameObject> stripes = new List<GameObject>();
         static LiberaFxEffect effect;
+        static LiberaFxPostProcessController controller;
         static Camera camera;
         static RenderTexture target;
         static string pipeline = "builtin";
@@ -142,9 +143,10 @@ namespace LiberaFx.Unity.Editor
         static void StartPipeline()
         {
             report += "-- " + pipeline + "\n";
-            Check(LiberaFxRenderTargetSlots.Find("Distortion") is { Blend: LiberaFxRenderTargetBlend.Add, DepthTest: true } distortion &&
-                distortion.Consumer == LiberaFxRenderTargetSlots.DistortionComposite && !distortion.KeepWhileInUse,
-                "The shipped slots define Distortion (Add, depth test, distortion composite, EveryFrame).");
+            Check(LiberaFxRenderTargetSlots.Find("Distortion") is { Blend: LiberaFxRenderTargetBlend.Add, DepthTest: true } distortion && !distortion.KeepWhileInUse,
+                "The shipped slots define Distortion (Add, depth test, EveryFrame).");
+            foreach (var place in LiberaFxPostProcessSetup.Incomplete()) LiberaFxPostProcessSetup.Add(place);
+            controller = new GameObject("controller").AddComponent<LiberaFxPostProcessController>();
             SlotChecks(pipeline);
             MeshSlotChecks(pipeline);
             Stripes();
@@ -236,10 +238,10 @@ namespace LiberaFx.Unity.Editor
         static void CheckPackage(string name)
         {
             var label = pipeline + " " + name;
-            LiberaFxPostProcess.Enabled = false;
+            controller.enabled = false;
             Render(label + "-warmup");
             var off = Render(label + "-off");
-            LiberaFxPostProcess.Enabled = true;
+            controller.enabled = true;
             var on = Render(label + "-on");
             var slot = LiberaFxRenderTargetSlots.GetSlotTexture(camera, "Distortion");
             var written = 0;
@@ -254,8 +256,8 @@ namespace LiberaFx.Unity.Editor
             var drawnIntoScene = Differences(background, off);
             var bent = Differences(off, on);
             var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
-            var line = label + ": slot texels " + written + ", scene pixels changed without the composite " + drawnIntoScene +
-                ", pixels bent by the composite " + bent + ", GPU runtimes " + gpu.Length;
+            var line = label + ": slot texels " + written + ", scene pixels changed without the Controller " + drawnIntoScene +
+                ", pixels bent by the module " + bent + ", GPU runtimes " + gpu.Length;
             Debug.Log(line);
             report += line + "\n";
             if (name == "framebuffer-default")
@@ -282,7 +284,7 @@ namespace LiberaFx.Unity.Editor
                 Check(onGpu, "The CPU sprite under a Render Texture target draws through the GPU sprite chain: " + line);
             }
             Check(drawnIntoScene == 0, "Sprites under a Render Texture target never draw into the scene: " + line);
-            Check(bent > 20, "The distortion composite bends the stripes behind the ring: " + line);
+            Check(bent > 20, "The module Distortion bends the stripes behind the ring: " + line);
             Check(name != "gpu-distortion" || gpu.Length == 1, "The GPU particle runs: " + line);
             if (name == "direct-masked-distortion") CheckDownwards(label);
         }
@@ -398,12 +400,11 @@ namespace LiberaFx.Unity.Editor
             SessionState.EraseBool(Key);
             SessionState.EraseBool(UrpKey);
             if (camera) Object.DestroyImmediate(camera.gameObject);
-            LiberaFxPostProcess.Enabled = true;
             GraphicsSettings.defaultRenderPipeline = null;
             if (error == null && failures.Count > 0)
                 error = new InvalidOperationException(failures.Count + " checks failed:\n  " + string.Join("\n  ", failures));
             if (error != null) Debug.LogError(report + "Render targets FAILED: " + error);
-            else Debug.Log(report + "PASS: Unity draws sprites, models, ribbons, metaball materials and Engine Material sprites into render target slots (blend, order, depth, clear) and the distortion composite reads them, built-in and URP");
+            else Debug.Log(report + "PASS: Unity draws sprites, models, ribbons, metaball materials and Engine Material sprites into render target slots (blend, order, depth, clear) and the module Distortion reads them, built-in and URP");
             EditorApplication.Exit(error == null ? 0 : 1);
         }
 

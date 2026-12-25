@@ -190,8 +190,8 @@ internal static class SettingsFontsTests
         Dispatcher.UIThread.RunJobs();
         var rows = settings.FindControl<StackPanel>("RenderTargetRows")!;
         string[] shown = [.. rows.GetVisualDescendants().OfType<TextBlock>().Where(item => item.IsEffectivelyVisible).Select(item => item.Text ?? "")];
-        foreach (var key in new[] { "Settings.Name", "Settings.Blend", "Settings.DepthTest", "Settings.Consumer", "Settings.Clear", "Settings.ClearMode", "Settings.ChannelLabel",
-                     "Settings.Signed", "Settings.Remove", "Blend.Add", "ClearMode.EveryFrame", "Consumer.builtin:distortion-composite" })
+        foreach (var key in new[] { "Settings.Name", "Settings.Blend", "Settings.DepthTest", "Settings.Clear", "Settings.ClearMode", "Settings.ChannelLabel",
+                     "Settings.Signed", "Settings.Remove", "Blend.Add", "ClearMode.EveryFrame" })
             Require(shown.Contains(text.Get("RenderTarget." + key)) && text.Get("RenderTarget." + key) != "RenderTarget." + key, $"{key} is not shown in {text.SelectedLanguage.Id}: {string.Join(" | ", shown)}");
         foreach (var (name, key) in new[] { ("RenderTargetsProject", "RenderTarget"), ("MaterialParametersProject", "MaterialParameters"), ("GlobalGameIoProject", "GlobalGameIo"), ("NodePacksProject", "NodePacks"), ("TargetRenderersProject", "TargetRenderers"), ("QualityLevelsProject", "QualityLod") })
             Require(settings.FindControl<TextBlock>(name)!.Text == text.Get(key + ".Settings.Project", model.TeamProfiles.Active.Name), name + " follows the language.");

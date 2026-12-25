@@ -32,7 +32,7 @@ public static class QualityFade
             {
                 var offHere = offAbove | off.GetValueOrDefault(node.Id);
                 var inside = node.ChildGraph is { } child ? Visit(child, offHere) : null;
-                // A debug draw and a Post Process Screen in a place where it cannot play have no row: they are drawn wherever their owners are.
+                // A debug draw has no row: it is drawn wherever its owners are.
                 if (inside is null && (off.ContainsKey(node.Id) || Draws(node.Kind))) inside = ~offHere;
                 if ((offHere & levels) == levels || inside is { } tiers && (tiers & levels) == 0) faded.Add(node.Id);
                 if (inside is { } more) drawn = (drawn ?? 0) | more;
@@ -51,5 +51,5 @@ public static class QualityFade
     }
 
     private static bool Draws(GraphNodeKind kind) =>
-        PreviewVisibilityFilter.IsToggleable(kind) || GpuParticleEditorService.IsFluid(kind) || kind.Value == PostProcessLowering.KindName;
+        PreviewVisibilityFilter.IsToggleable(kind) || GpuParticleEditorService.IsFluid(kind);
 }

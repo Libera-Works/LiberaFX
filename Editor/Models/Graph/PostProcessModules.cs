@@ -12,11 +12,22 @@ public static class PostProcessModules
     /// <summary>Names that begin with this belong to LIBERA FX.</summary>
     public const string Prefix = "PostProcess.";
 
-    private static readonly Lazy<IReadOnlyList<PostProcessProperty>> Loaded = new(() => BuiltInAssets.Read("PostProcess", "Modules", Read));
+    private static readonly Lazy<Content> Loaded = new(() => BuiltInAssets.Read("PostProcess", "Modules", Read));
 
-    public static IReadOnlyList<PostProcessProperty> Properties => Loaded.Value;
+    public static IReadOnlyList<PostProcessProperty> Properties => Loaded.Value.Properties;
+
+    /// <summary>A module changes the screen with what stands in this render target slot.</summary>
+    public static bool ReadsBuffer(string slot) => Loaded.Value.Buffers.Contains(slot);
+
+    /// <summary>The translation key of a property's name for people.</summary>
+    public static string LabelKey(PostProcessProperty property) => "PostProcess.Property." + property.Name[Prefix.Length..];
 
     public static PostProcessProperty? Find(string name) => Properties.FirstOrDefault(property => property.Name == name);
+
+    /// <summary>The parameters of the Output Property node for it.</summary>
+    public static IReadOnlyList<NodeParameterSnapshot> Parameters(PostProcessProperty property) =>
+        [new("name", "string", JsonSerializer.SerializeToElement(property.Name)),
+         new("valueType", GraphNodeDefinition.Find(GraphNodeKind.OutputProperty)!.Parameters.First(parameter => parameter.Id == "valueType").Type, JsonSerializer.SerializeToElement(property.ValueType))];
 
     /// <summary>The effect asks for something on the screen with this node, not only for how strong or how far.</summary>
     public static bool Draws(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.OutputProperty &&
@@ -33,7 +44,7 @@ public static class PostProcessModules
         if (valueType != property.ValueType) throw new InvalidDataException($"The Output Property '{name}' has the Type {property.Type}.");
     }
 
-    private static IReadOnlyList<PostProcessProperty> Read(Stream stream)
+    private static Content Read(Stream stream)
     {
         var file = JsonSerializer.Deserialize<ModuleFile>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web)
         { ReadCommentHandling = JsonCommentHandling.Skip }) ?? throw new InvalidDataException("PostProcess/Modules.json is empty.");
@@ -45,10 +56,12 @@ public static class PostProcessModules
                 "Float" => 0, "Color" => 4, "Bool" => 6, "WorldPosition" => 7,
                 _ => throw new InvalidDataException($"PostProcess/Modules.json: unknown type '{entry.Type}'.")
             });
-        return [.. modules.SelectMany(module => module.Parameters.Select(entry => Of(module.Name, entry))), .. effect.Select(entry => Of(null, entry))];
+        return new([.. modules.SelectMany(module => module.Parameters.Select(entry => Of(module.Name, entry))), .. effect.Select(entry => Of(null, entry))],
+            modules.Select(module => module.Buffer).OfType<string>().ToHashSet(StringComparer.Ordinal));
     }
 
+    private sealed record Content(IReadOnlyList<PostProcessProperty> Properties, IReadOnlySet<string> Buffers);
     private sealed record ModuleFile(int SchemaVersion, List<ModuleEntry>? Modules, List<Entry>? Effect);
-    private sealed record ModuleEntry(string Name, List<Entry> Parameters);
+    private sealed record ModuleEntry(string Name, List<Entry> Parameters, string? Buffer = null);
     private sealed record Entry(string Name, string Type);
 }

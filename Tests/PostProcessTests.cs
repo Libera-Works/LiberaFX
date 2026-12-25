@@ -2,109 +2,57 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Commands;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
-// #112 Post Process Screen (docs/design/post-process.md): the node lowers to two PostProcess Game I/O ports, the
-// runtime evaluates its inputs every frame, applies the distance and screen falloffs for one camera and the C ABI
-// merges several Screens by priority and mode.
+// #526 (docs/design/post-process.md §2, §3): the Output Properties that the engine's post process reads: their names and types, what the editor
+// offers, their values for one camera with the falloffs, and the merge of several effects.
 internal static class PostProcessTests
 {
     public static void Run()
     {
-        var graph = Screens();
-        GraphValidator.ValidateDocument(graph);
-        var package = SpawnableGroupPackage.Compile(graph);
-        var ports = package.GameIoPorts.Where(port => port.Kind == GameIoPortKind.PostProcess).ToArray();
-        Require(ports.Length == 4 && ports.All(port => port.Width == 16 && port.RuntimeNodeIds?.Count == 4) &&
-            ports[0].Name == PostProcessLowering.PortPrefix + "0.values" && ports[1].Name == PostProcessLowering.PortPrefix + "0.control",
-            $"Two Screens lower to values and control ports: {string.Join(", ", ports.Select(port => port.Name))}.");
-        Expect(() => SpawnableGroupPackage.Compile(new GraphSnapshot([Node("OutputProperty", Text("name", PostProcessLowering.PortPrefix + "x"))], [])),
-            "reserved for Post Process");
-        var particle = Node("CpuParticle");
-        Expect(() => PostProcessLowering.Validate(new GraphSnapshot([particle with { ChildGraph = new GraphSnapshot([Node(PostProcessLowering.KindName)], []) }], [])),
-            "top of the Effect Graph");
-
-        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        try
-        {
-            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-            var create = Export<CreateHost>("libera_spawnable_host_create");
-            var advance = Export<Advance>("libera_spawnable_host_advance");
-            var release = Export<Release>("libera_spawnable_host_release");
-            var owner = Export<SetOwner>("libera_spawnable_host_set_owner_matrix");
-            var entries = Export<Entries>("libera_spawnable_host_post_process_entries");
-            var merge = Export<Merge>("libera_post_process_merge");
-            var bytes = SpawnableGroupPackageBinary.Serialize(package);
-            Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-            try
-            {
-                double[] camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-                // #124: (mode, vertical FOV or orthographic height, aspect, near); 90 degrees perspective by default.
-                double[] projection = [0, Math.PI / 2, 16 / 9.0, .1];
-                Entry[] Read(double[] position)
-                {
-                    // No node reads the Owner Matrix (NODE_NOT_FOUND), but the host keeps it for the falloffs.
-                    var placed = owner(host, [1, 0, 0, position[0], 0, 1, 0, position[1], 0, 0, 1, position[2], 0, 0, 0, 1]);
-                    Require(placed is 0 or 8, "The host takes the Owner Matrix: " + placed);
-                    Check(advance(host, .5, .5));
-                    var items = new Entry[4];
-                    Check(entries(host, camera, projection, items, 4, out var count));
-                    Require(count == 2, $"Both Screens are read ({count}).");
-                    return items[..2];
-                }
-                // Exactly one axis direction is in front of the camera; there the effect is on screen, at the centre.
-                var directions = new[] { new[] { 10d, 0, 0 }, [-10d, 0, 0], [0, 10d, 0], [0, -10d, 0], [0, 0, 10d], [0, 0, -10d] };
-                var seen = directions.Select(Read).ToArray();
-                var front = Enumerable.Range(0, 6).Where(index => seen[index][0].weight > 0).ToArray();
-                Require(front.Length == 1, $"One direction is on screen: {string.Join(", ", seen.Select(item => item[0].weight))}.");
-                var screen = seen[front[0]];
-                Require(Close(screen[0].values[0], 1) && Close(screen[0].values[8], .5) && Close(screen[0].weight, .5) &&
-                    Close(screen[0].values[12], .5) && Close(screen[0].values[13], .5) && screen[0].priority == 2 && screen[0].mode == 0,
-                    $"The Screen reads exposure 1, flash = time, weight .5 at 10 of 5…15 and the blur centre on the effect: {Describe(screen[0])}.");
-                Require(Close(screen[1].values[6], .5) && Close(screen[1].weight, 1) && screen[1].priority == 1 && screen[1].mode == 1,
-                    $"The second Screen is an Override at priority 1: {Describe(screen[1])}.");
-                var far = Read(directions[front[0]].Select(value => value * 2).ToArray());
-                Require(far[0].weight == 0 && Close(far[1].weight, 1), "Past Falloff End the Screen fades out; without falloff it stays.");
-
-                var block = new float[16];
-                Check(merge(screen, 2, block, out var active));
-                Require(active == 2 && Close(block[0], .5) && Close(block[6], .5) && Close(block[8], .25),
-                    $"Override at priority 1 and the Blend above it add: {string.Join(", ", block)} ({active}).");
-                Check(merge([], 0, block, out active));
-                Require(active == 0 && block[0] == 0 && Close(block[12], .5), "No Screen gives the neutral block.");
-                Require(entries(host, camera, projection, new Entry[1], 1, out var needed) != 0 && needed == 2,
-                    "Too small a buffer reports the count.");
-
-                // #124: an orthographic camera (4 units high) keeps an effect 5 units to the side of the view axis off
-                // screen at any depth, where the 90 degree perspective still sees it; 1 unit to the side stays on screen.
-                var ahead = directions[front[0]];
-                var sides = directions.Where(direction => direction.Zip(ahead, (a, b) => a * b).Sum() == 0).ToArray();
-                foreach (var side in sides)
-                {
-                    double[] At(double scale) => ahead.Zip(side, (a, b) => a + b * scale / 10).ToArray();
-                    Require(Read(At(5))[0].weight > 0, "The perspective camera sees the effect 5 units to the side.");
-                    projection = [1, 4, 16 / 9.0, .1];
-                    var outside = Read(At(5))[0].weight;
-                    var inside = Read(At(1))[0];
-                    projection = [0, Math.PI / 2, 16 / 9.0, .1];
-                    Require(outside == 0 && inside.weight > 0, $"Orthographic screen falloff: {outside} at 5, {inside.weight} at 1.");
-                    var centre = Math.Abs(inside.values[12] - .5) + Math.Abs(inside.values[13] - .5);
-                    Require(centre > .1, "The orthographic blur centre moves with the side offset, not the depth: " + Describe(inside));
-                }
-                projection = [2, 1, 1, .1];
-                Require(entries(host, camera, projection, new Entry[4], 4, out _) != 0, "An invalid projection is rejected.");
-            }
-            finally { Check(release(host)); }
-        }
-        finally { NativeLibrary.Free(library); }
+        Offers();
         Modules();
-        ScreensSwitchedOff();
-        Console.WriteLine("Post Process: the names of Modules.json, their values for a camera and their merge; Screen lowering, reserved names, placement, native entries (values, falloffs, blur centre) and merge passed.");
+        Console.WriteLine("Post Process: the names of Modules.json, what the editor offers, their values for a camera and their merge passed.");
     }
 
-    // #526: Output Properties with the names of Modules.json, through the package and the C interface.
+    // Add Node has an entry for each name; the Name field offers them, and a name sets the Type.
+    private static void Offers()
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        GraphNodeSnapshot Saved(GraphNodeViewModel node) => workspace.CreateSnapshot().Nodes.Single(item => item.Id == node.Id);
+        var entries = NodeCatalogViewModel.BuildEntries(workspace, null, null);
+        var text = LocalizationService.Shared;
+        foreach (var property in PostProcessModules.Properties)
+        {
+            var key = PostProcessModules.LabelKey(property);
+            Require(text.Get(key) != key, $"{property.Name} has a name for people.");
+            var preset = entries.Single(entry => entry.Preset is { Kind: NamedNodePreset.PostProcess } found && found.Name == property.Name).Preset!;
+            Require(NamedNodePreset.Parse(preset.Identifier) == preset, "The entry can be dragged.");
+            var made = Saved(workspace.CreatePresetNode(preset));
+            Require(made.Kind == GraphNodeKind.OutputProperty && GameIoSchema.Effective(GraphNodeDefinition.Find(made.Kind)!, made.Parameters).InputPorts!.Single() is { } port &&
+                (property.ValueType != 7 || port.PortType == "FloatX3"), $"{property.Name} is an Output Property with its Type.");
+        }
+        Require(NodeCatalogViewModel.GroupEntries(entries, "Radial Blur").SelectMany(group => group.Nodes).Any(entry => entry.Preset?.Name == "PostProcess.RadialBlur.Strength"), "Add Node finds the blur by name.");
+        var node = workspace.CreateNode(GraphNodeKind.OutputProperty);
+        var field = new NodeParameterEditorViewModel(workspace, node, node.Definition.Parameters.First(parameter => parameter.Id == "name"));
+        Require(field.NameOffers.Count == PostProcessModules.Properties.Count, "The Name field offers the names.");
+        field.ValueText = "PostProcess.Flash.Color";
+        Require(Saved(node).Parameters!.Single(parameter => parameter.Id == "valueType").Value.GetInt32() == 4, "The name sets the Type.");
+        field.ValueText = "Flash";
+        Require(Saved(node).Parameters!.Single(parameter => parameter.Id == "valueType").Value.GetInt32() == 4, "Another name leaves the Type alone.");
+        // A project names the engines it is for: a node that asks for something on the screen needs a renderer that shows it.
+        var asks = Saved(workspace.CreatePresetNode(new(NamedNodePreset.PostProcess, "PostProcess.Vignette.Strength")));
+        var level = new GraphSnapshot([asks], []);
+        Require(RendererNeeds.Of(asks, level, RendererNeedsScope.Of(level)).Contains("postProcess") &&
+            !RendererNeeds.Of(Saved(node), level, RendererNeedsScope.Of(level)).Contains("postProcess"), "Only a node that changes the screen needs the post process.");
+    }
+
+    // Output Properties with the names of Modules.json, through the package and the C interface.
     private static void Modules()
     {
         GraphNodeSnapshot Give(string name, int type, string kind = "OutputProperty") => Node(kind, Text("name", name),
@@ -193,69 +141,12 @@ internal static class PostProcessTests
 
     private static string Describe(ModuleEntry entry) => $"{entry.module}: [{string.Join(", ", entry.values)}] w {entry.weight} p {entry.priority} m {entry.mode}";
 
-    // #391: a Screen has a row in the Quality and LOD table, on or off per quality tier and per Feature Level.
-    private static void ScreensSwitchedOff()
-    {
-        var (low, small, always) = (Node(PostProcessLowering.KindName, Number("bloom", 1)), Node(PostProcessLowering.KindName, Number("bloom", 2)), Node(PostProcessLowering.KindName, Number("bloom", 4)));
-        var graph = new GraphSnapshot([low, small, always], []) { AutoDestroyWhenIdle = false };
-        var rows = DrawLevelsTree.Build(graph);
-        Require(rows.Count == 3 && rows.All(row => row is { Kind: DrawLevelsRowKind.Screen, TiersOnly: true, Children.Count: 0 }) && !DrawLevels.CanStop(low), "Each Screen has a row, without Hide or Stop.");
-        Expect(() => DrawLevelsEdits.SetMembership(graph, low.Id, 0, new TierMembership(false, [0])), "has no LOD");
-        graph = DrawLevelsEdits.SetTierOn(graph, low.Id, 0, false);
-        graph = DrawLevelsEdits.SetFeatureLevelOn(graph, small.Id, 1, false);
-        var package = SpawnableGroupPackage.Compile(graph);
-        using (var render = JsonDocument.Parse(package.For("Godot").RootRenderConfiguration))
-            Require(render.RootElement.GetProperty(DrawLevelsLowering.StopsProperty).GetRawText() ==
-                $"[{{\"kind\":\"screen\",\"system\":\"{PostProcessLowering.RowId(low.Id):D}\",\"tiers\":1}},{{\"kind\":\"screen\",\"system\":\"{PostProcessLowering.RowId(small.Id):D}\",\"tiers\":0,\"offAt\":1}}]",
-                "The package names the Screens that are off somewhere: " + render.RootElement.GetRawText());
-
-        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        try
-        {
-            T Call<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
-            var bytes = SpawnableGroupPackageBinary.Serialize(package.For("Godot"));
-            Check(Call<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-            try
-            {
-                // The bloom of each Screen that is left.
-                string Bloom(string renderer, byte tier, double time)
-                {
-                    Check(Call<SetRenderer>("libera_spawnable_host_set_renderer")(host, renderer));
-                    Check(Call<SetQuality>("libera_spawnable_host_set_quality")(host, 1, tier, 1, (ulong)(time * 4) + 1));
-                    Check(Call<Advance>("libera_spawnable_host_advance")(host, time, .25));
-                    var items = new Entry[4];
-                    double[] camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], projection = [0, Math.PI / 2, 1, .1];
-                    Check(Call<Entries>("libera_spawnable_host_post_process_entries")(host, camera, projection, items, 4, out var count));
-                    Require(items.Take((int)count).All(item => item.weight == 1), "What is on has its whole weight.");
-                    return string.Join(' ', items.Take((int)count).Select(item => item.values[14]));
-                }
-                var seen = new[] { Bloom("forwardPlus", 2, 0), Bloom("forwardPlus", 0, .25), Bloom("compatibility", 2, .5), Bloom("compatibility", 0, .75), Bloom("forwardPlus", 4, 1) };
-                Require(seen.SequenceEqual(["1 2 4", "2 4", "1 4", "4", "1 2 4"]), "A Screen is there where its tier and its Feature Level are on: " + string.Join(" | ", seen));
-            }
-            finally { Check(Call<Release>("libera_spawnable_host_release")(host)); }
-        }
-        finally { NativeLibrary.Free(library); }
-    }
-
-    // Engine acceptance (Unreal Libera.Runtime.PostProcess): the same two Screens as post-process.lfxp.
+    // Engine acceptance: every module at once, one that only its falloff ends, and an effect that asks for nothing.
     public static void WriteFixtures(string directory)
     {
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Supply an absolute NEW isolated fixture directory.");
         Directory.CreateDirectory(directory);
-        File.WriteAllBytes(Path.Combine(directory, "post-process.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Screens())));
-        // #404: only the bloom of the engine itself, for an engine that has one that LIBERA FX can reach (Unity's URP).
-        File.WriteAllBytes(Path.Combine(directory, "post-process-bloom.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
-            new GraphSnapshot([Node(PostProcessLowering.KindName, Number("bloom", 2))], []) { AutoDestroyWhenIdle = false })));
-        // #387: the same bloom, gone at 15 m from the camera; and an effect without a Screen, which must not touch a camera.
-        File.WriteAllBytes(Path.Combine(directory, "post-process-bloom-near.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
-            new GraphSnapshot([Node(PostProcessLowering.KindName, Number("bloom", 2), Number("falloffStart", 5), Number("falloffEnd", 15))], []) { AutoDestroyWhenIdle = false })));
-        File.WriteAllBytes(Path.Combine(directory, "no-screen.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
-            new GraphSnapshot([Node("Time")], []) { AutoDestroyWhenIdle = false })));
-        // #404: the whole radial blur and nothing else, its centre where the effect is.
-        File.WriteAllBytes(Path.Combine(directory, "post-process-blur.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
-            new GraphSnapshot([Node(PostProcessLowering.KindName, Number("radialBlur", 1))], []) { AutoDestroyWhenIdle = false })));
-        // #526: every module at once, and for each that a Screen has too, that Screen: an engine must show the same with either.
         void Write(string name, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         Write("modules", AllModules());
         // How the projects of Tools/FinishedGame were made: graphs of the tests that no sample has.
@@ -269,50 +160,39 @@ internal static class PostProcessTests
             new LiberaFx.Services.Project.ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxproj"), project.ToArray());
         }
-        Write("screen-RadialBlur", new([Node(PostProcessLowering.KindName, Number("radialBlur", .8))], []) { AutoDestroyWhenIdle = false });
-        Write("screen-ChromaticAberration", new([Node(PostProcessLowering.KindName, Number("aberration", .03))], []) { AutoDestroyWhenIdle = false });
-        Write("screen-Vignette", new([Node(PostProcessLowering.KindName, Number("vignette", .7))], []) { AutoDestroyWhenIdle = false });
-        Write("screen-Flash", new([Node(PostProcessLowering.KindName, Number("flashR", .5), Number("flashG", .2), Number("flashB", .1))], []) { AutoDestroyWhenIdle = false });
+        // A red flash of .6: all of it at 5 m, half at 10 m, none at 15 m, none when the effect is out of view.
+        Write("post-process", Asks([("Flash.Color", (.6, 0d, 0d)), ("FalloffStart", 5d), ("FalloffEnd", 15d), ("FadeOffScreen", true)]));
+        Write("post-process-blur", Asks([("RadialBlur.Strength", 1d)]));
+        Write("vignette", Asks([("Vignette.Strength", .5)]));
+        Write("nothing", new([Node("Time")], []) { AutoDestroyWhenIdle = false });
     }
 
     // #526: radial blur .8 at the effect, chromatic aberration .03, negative .4, vignette .7, flash (.5, .2, .1).
-    private static GraphSnapshot AllModules()
+    private static GraphSnapshot AllModules() => Asks([("RadialBlur.Strength", .8), ("ChromaticAberration.Strength", .03), ("Negative.Strength", .4),
+        ("Vignette.Strength", .7), ("Flash.Color", (.5, .2, .1))]);
+
+    // One Output Property with a constant for each: a number, a truth value or a colour.
+    private static GraphSnapshot Asks(IEnumerable<(string Name, object Value)> values)
     {
         var nodes = new List<GraphNodeSnapshot>();
         var wires = new List<GraphConnectionSnapshot>();
-        GraphNodeSnapshot Give(string name)
+        foreach (var (name, value) in values)
         {
-            var property = PostProcessModules.Find(name)!;
-            var output = Node("OutputProperty", Text("name", name),
-                new NodeParameterSnapshot("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000001", JsonSerializer.SerializeToElement(property.ValueType)));
-            nodes.Add(output);
-            return output;
+            var output = Node("OutputProperty", [.. PostProcessModules.Parameters(PostProcessModules.Find("PostProcess." + name)!)]);
+            GraphNodeSnapshot[] source;
+            if (value is ValueTuple<double, double, double> colour)
+            {
+                source = [Node("ComposeVector4", Number("r", colour.Item1), Number("g", colour.Item2), Number("b", colour.Item3), Number("a", 1)), Node("Vector4ToColor")];
+                wires.Add(new(source[0].Id, source[1].Id, "a", "value"));
+            }
+            else source = [value is bool flag ? Node("Bool", new NodeParameterSnapshot("value", "bool", JsonSerializer.SerializeToElement(flag))) : Node("Float", Number("value", (double)value))];
+            nodes.AddRange([.. source, output]);
+            wires.Add(new(source[^1].Id, output.Id, "value"));
         }
-        foreach (var (name, value) in new[] { ("RadialBlur", .8), ("ChromaticAberration", .03), ("Negative", .4), ("Vignette", .7) })
-        {
-            var number = Node("Add", Number("a", value), Number("b", 0));
-            nodes.Add(number);
-            wires.Add(new(number.Id, Give($"PostProcess.{name}.Strength").Id, "value"));
-        }
-        var (four, tint) = (Node("ComposeVector4", Number("r", .5), Number("g", .2), Number("b", .1), Number("a", 1)), Node("Vector4ToColor"));
-        nodes.AddRange([four, tint]);
-        wires.AddRange([new(four.Id, tint.Id, "a", "value"), new(tint.Id, Give("PostProcess.Flash.Color").Id, "value")]);
         return new GraphSnapshot(nodes.ToArray(), wires.ToArray()) { AutoDestroyWhenIdle = false };
     }
 
-    // A flash Screen (exposure 1, flash red = time, falloff 5…15 m, fades off screen, priority 2) and an Override
-    // vignette .5 at priority 1.
-    private static GraphSnapshot Screens()
-    {
-        var time = Node("Time");
-        var flash = Node(PostProcessLowering.KindName, Number("exposure", 1), Number("falloffStart", 5), Number("falloffEnd", 15),
-            Flag("screenFalloff", true), Number("priority", 2));
-        var cover = Node(PostProcessLowering.KindName, Number("vignette", .5), Number("priority", 1), Number("mode", 1));
-        return new GraphSnapshot([time, flash, cover], [new(time.Id, flash.Id, "flashR")]);
-    }
-
     private static bool Close(double value, double expected) => Math.Abs(value - expected) < 1e-4;
-    private static string Describe(Entry entry) => $"[{string.Join(", ", entry.values)}] w {entry.weight} p {entry.priority} m {entry.mode}";
 
     private static void Expect(Action action, string fragment)
     {
@@ -328,7 +208,6 @@ internal static class PostProcessTests
             Parameters: parameters.Length == 0 ? null : parameters);
     }
     private static NodeParameterSnapshot Number(string id, double value) => new(id, "float", JsonSerializer.SerializeToElement(value));
-    private static NodeParameterSnapshot Flag(string id, bool value) => new(id, "bool", JsonSerializer.SerializeToElement(value));
     private static NodeParameterSnapshot Text(string id, string value) => new(id, "string", JsonSerializer.SerializeToElement(value));
     private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
     private static void Check(int result) => Require(result == 0, "Native Post Process operation failed: " + result);

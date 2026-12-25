@@ -431,9 +431,31 @@ public sealed class ParameterEditorHost : ContentControl
             text.MaxHeight = 280;
             return text;
         }
+        if (parameter.NameOffers.Count != 0) return WithOffers(text, parameter);
         return Compact && parameter.Type is "float" or "int"
             ? WrapEllipsisDisplay(text, nameof(parameter.ValueText))
             : text;
+    }
+
+    // A name can be typed, or taken from a list.
+    private static Control WithOffers(TextBox text, NodeParameterEditorViewModel parameter)
+    {
+        var button = new Button { Name = "NameOffers", Content = "▾", Padding = new Thickness(6, 2), Margin = new Thickness(4, 0, 0, 0) };
+        ToolTip.SetTip(button, LocalizationService.Shared.Get("PostProcess.Group"));
+        AutomationProperties.SetName(button, LocalizationService.Shared.Get("PostProcess.Group"));
+        button.Click += (_, _) =>
+        {
+            var menu = new MenuFlyout();
+            foreach (var offer in parameter.NameOffers)
+            {
+                var item = new MenuItem { Header = offer.Name };
+                item.Click += (_, _) => parameter.ValueText = offer.Value;
+                menu.Items.Add(item);
+            }
+            menu.ShowAt(button);
+        };
+        Grid.SetColumn(button, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { text, button } };
     }
 
     // An installed font (each shown in its own face), or the first entry: empty, the default.

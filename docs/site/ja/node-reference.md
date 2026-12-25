@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 488 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 487 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -66,7 +66,6 @@ title: 標準ノード図鑑
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (16)](#family-group-point-sets)
-  - [ポストプロセス (1)](#family-group-post-process)
   - [プレビュー (1)](#family-group-preview)
   - [Procedural (92)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -4616,42 +4615,6 @@ title: 標準ノード図鑑
   - セクション（カンマ区切り。名前* で前方一致、#0 で番号） `sections` (`string`): `""`
   - Low（重み 0） `low` (`float`): `0`
   - High（重み 1） `high` (`float`): `1`
-
-### ポストプロセス {#family-group-post-process}
-
-<span id="node-postprocessscreen"></span>
-#### ポストプロセス（画面）
-
-`PostProcessScreen` — エフェクトに合わせて画面全体を変えます：露出、色、ビネット、色収差、フラッシュ、放射ブラー、ブルーム、ゆがみの強さ。値はすべて「何もしない」からの変化量です（0 = 何もしない）。「重み」で全部をまとめて強めたり弱めたりします。減衰は、カメラからの距離と、エフェクトが画面の外にあるときに効きます。画面に複数のエフェクトがあるときは、優先度とモードで合わせます。
-
-- **入力:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
-- **出力:** なし
-- **使える場所:** Effect Graph
-- **エンジンに必要な機能:** ポストプロセス（画面）（[レンダラーごとの表](engine-differences.md#renderers)）
-- **設定と既定値:**
-  - 露出（EV） `exposure` (`float`): `0`
-  - 彩度 `saturation` (`float`): `0`
-  - コントラスト `contrast` (`float`): `0`
-  - 色合い R `tintR` (`float`): `0`
-  - 色合い G `tintG` (`float`): `0`
-  - 色合い B `tintB` (`float`): `0`
-  - ビネット `vignette` (`float`): `0`
-  - 色収差 `aberration` (`float`): `0`
-  - フラッシュ R `flashR` (`float`): `0`
-  - フラッシュ G `flashG` (`float`): `0`
-  - フラッシュ B `flashB` (`float`): `0`
-  - 放射ブラー `radialBlur` (`float`): `0`
-  - ブラーの中心 U `blurCenterU` (`float`): `0.5`
-  - ブラーの中心 V `blurCenterV` (`float`): `0.5`
-  - ブルーム `bloom` (`float`): `0`
-  - ゆがみの強さ `distortion` (`float`): `0`
-  - 重み `weight` (`float`): `1`
-  - 減衰の開始 `falloffStart` (`float`): `0`
-  - 減衰の終わり `falloffEnd` (`float`): `0`
-  - 画面の外で消す `screenFalloff` (`bool`): `false`
-  - ブラーの中心をエフェクトに `autoBlurCenter` (`bool`): `true`
-  - 優先度 `priority` (`int`): `0`
-  - モード `mode` (`PostProcessMode`): 合わせる (0) — 選択肢: 合わせる / 上書き
 
 ### プレビュー {#family-group-preview}
 

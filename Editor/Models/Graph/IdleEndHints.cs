@@ -63,8 +63,7 @@ internal static class IdleEndHints
         return found;
     }
 
-    private static bool IsDrawn(GraphNodeSnapshot node) => DirectDrawSchema.IsNode(node.Kind) || node.Kind.Value == "PostProcessScreen" ||
-        PostProcessModules.Draws(node);
+    private static bool IsDrawn(GraphNodeSnapshot node) => DirectDrawSchema.IsNode(node.Kind) || PostProcessModules.Draws(node);
 
     // Whether a wire leads from one node to the other, through any number of nodes.
     private static bool Leads(GraphSnapshot graph, Guid from, Guid to)
@@ -100,7 +99,7 @@ internal static class IdleEndHints
                 yield return (group.Id, "Root.GroupNeverEnds");
 
         var works = groups.Length != 0 || nodes.Any(node => ParticleEmission.IsContainer(node.Kind));
-        // A drawn thing without anything that ends (Direct Draw, Post Process Screen) stays until it is stopped.
+        // A drawn thing without anything that ends (Direct Draw) stays until it is stopped.
         if (!works && nodes.Any(IsDrawn)) yield break;
         var signals = root.Nodes.Where(node => node.Kind.Value == "InputSignal" && root.Connections.Any(edge => edge.SourceNodeId == node.Id)).ToArray();
         foreach (var signal in signals) yield return (signal.Id, "Root.EndsBeforeSignal");

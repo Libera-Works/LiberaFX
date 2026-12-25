@@ -27,7 +27,7 @@ One row per **draw** (a CPU Particle, GPU Particle or Direct Draw) with its **re
 
 A row above is the **parent**. Uncheck a draw or a group at a tier and nothing below it draws at that tier; the checks below it are greyed out until you check the parent again. With the parent checked, each card can still be switched on its own. ▼ / ▶ fold a row's children away.
 
-A **Post Process Screen** has a row at the end of the table. It is on or off per tier; it has no LODs, because its falloffs already fade it with distance.
+[Post process values](engine-integration.md#post-process) have no row: the game turns them down or off for a quality setting in its Post Process Controller.
 
 A **fluid** has a row too, on or off per tier, without LODs: every camera shares its simulation. Where the row is off the fluid does not run and is not drawn, and the draws that show its texture are not drawn either. A Field that reads it finds it standing still. When it is on again it starts from the beginning. Its grid stays in memory all the time.
 

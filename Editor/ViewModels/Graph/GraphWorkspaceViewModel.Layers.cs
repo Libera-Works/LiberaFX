@@ -355,7 +355,19 @@ public sealed partial class GraphWorkspaceViewModel
              ? ProceduralResourceSchema.MaterialPresets.Select(name => new NamedNodePreset(NamedNodePreset.Material, name))
              : [],
          // #165: External Points that read bones, under the name people look for.
-         .. IsAttributeLayer ? [new NamedNodePreset(NamedNodePreset.Bones, "Bones")] : Array.Empty<NamedNodePreset>()];
+         .. IsAttributeLayer ? [new NamedNodePreset(NamedNodePreset.Bones, "Bones")] : Array.Empty<NamedNodePreset>(),
+         // #526: what an effect can ask for on the screen: Output Properties with these names.
+         .. IsRootGraph ? PostProcessModules.Properties.Select(property => new NamedNodePreset(NamedNodePreset.PostProcess, property.Name)) : []];
+
+    /// <summary>#526: an Output Property that the engine's post process reads.</summary>
+    public GraphNodeViewModel CreatePostProcessNode(string name, double? x = null, double? y = null)
+    {
+        var property = PostProcessModules.Find(name) ?? throw new InvalidOperationException($"There is no '{name}'.");
+        var node = CreateNodeCore(GraphNodeKind.OutputProperty, x, y, false, PostProcessModules.Parameters(property),
+            name: LiberaFx.Services.Settings.LocalizationService.Shared.Get(PostProcessModules.LabelKey(property)));
+        SelectNode(node);
+        return node;
+    }
 
     /// <summary>#165: an External Points card that reads bones and sockets of the character the effect is placed on.</summary>
     public GraphNodeViewModel CreateBonePoints(double? x = null, double? y = null)
@@ -386,6 +398,7 @@ public sealed partial class GraphWorkspaceViewModel
         NamedNodePreset.Topology => CreateTopologyDrawNode(preset.Name, x, y),
         NamedNodePreset.Material => CreateMaterialPresetNode(preset.Name, x, y),
         NamedNodePreset.Bones => CreateBonePoints(x, y),
+        NamedNodePreset.PostProcess => CreatePostProcessNode(preset.Name, x, y),
         _ => throw new InvalidOperationException($"Unknown node preset '{preset.Kind}'.")
     };
 
@@ -496,12 +509,16 @@ public sealed record NamedNodePreset(string Kind, string Name)
     public const string Material = "material";
     /// <summary>#165: External Points with From = Bones and sockets.</summary>
     public const string Bones = "bones";
+    /// <summary>#526: an Output Property of Core/Shared/PostProcess/Modules.json (Name = its whole name).</summary>
+    public const string PostProcess = "postprocess";
     public static readonly GraphNodeKind BonesKind = new(LiberaFx.Converter.Cpu.PointSetTable.ExternalPointsKind);
     public static readonly GraphNodeKind MaterialKind = new(ProceduralResourceSchema.MaterialId);
-    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : Kind == Material ? MaterialKind : Kind == Bones ? BonesKind : DirectDrawSchema.Kind;
+    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : Kind == Material ? MaterialKind : Kind == Bones ? BonesKind : Kind == PostProcess ? GraphNodeKind.OutputProperty : DirectDrawSchema.Kind;
     public string Identifier => Kind + ":" + Name;
+    /// <summary>What the node is made with, as far as it decides which renderers show it.</summary>
+    public IReadOnlyList<NodeParameterSnapshot>? Parameters => Kind == PostProcess && PostProcessModules.Find(Name) is { } property ? PostProcessModules.Parameters(property) : null;
 
     public static NamedNodePreset? Parse(string identifier) =>
-        identifier.IndexOf(':') is var colon and > 0 && identifier[..colon] is Field or Topology or Material or Bones
+        identifier.IndexOf(':') is var colon and > 0 && identifier[..colon] is Field or Topology or Material or Bones or PostProcess
             ? new(identifier[..colon], identifier[(colon + 1)..]) : null;
 }

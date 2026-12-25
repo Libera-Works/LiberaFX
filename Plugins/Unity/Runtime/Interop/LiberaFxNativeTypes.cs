@@ -126,19 +126,6 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeParticleFloat4 { public float x, y, z, w; }
 
-    // #112 Post Process (LiberaPostProcessEntry, 80 bytes): one Post Process Screen as seen by one camera.
-    // values = the 16 parameters (deltas; 12-13 the blur centre in screen UV, top left origin), weight with the
-    // distance and screen falloffs applied, mode 0 Blend / 1 Override.
-    [StructLayout(LayoutKind.Sequential, Size = 80)]
-    internal unsafe struct NativePostProcessEntry
-    {
-        public fixed float values[16];
-        public float weight;
-        public int priority;
-        public uint mode;
-        public uint reserved;
-    }
-
     // #526 (LiberaPostProcessModule, 48 bytes): what one effect asks of one module, as one camera sees it; or all of them merged.
     [StructLayout(LayoutKind.Sequential, Size = 48)]
     internal unsafe struct NativePostProcessModule
@@ -589,11 +576,6 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_point_set_reference_topology(float* points, uint built, uint pointCapacity, uint* segments,
             uint segmentCount, uint pointLimit, uint primitiveLimit, uint* output, ulong capacity, out ulong words);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_post_process_entries(ulong host, double* cameraToWorld, double* projection,
-            NativePostProcessEntry* entries, uint capacity, out uint count);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_post_process_merge(NativePostProcessEntry* entries, uint count, float* block, out uint active);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_post_process_modules(ulong host, double* cameraToWorld, double* projection,
             NativePostProcessModule* entries, uint capacity, out uint count);

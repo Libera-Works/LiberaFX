@@ -1246,24 +1246,19 @@ and refreshes the graph context before the next shared message.
 - **Light that ignores the exposure** (#284): `ImageExposureCompensation` in a Procedural Material, last before the output, with
   `exposureCompensation` 0 (follows the camera's exposure, default) to 1 (looks the same at every exposure). It changes the
   picture in Unreal and Unity URP (Post Exposure), not in Godot. Sample: `ReferenceMagicFire`.
-- **Post Process Screen** (`PostProcessScreen`, #112) changes the whole screen
-  while the effect plays. Put it at the top of the Effect Graph only (not in
-  groups, particles or spawned groups; at most 16). Its Float inputs are
-  changes from neutral (0 = nothing): `exposure`, `saturation`, `contrast`,
-  `tintR/G/B`, `vignette`, `aberration`, `flashR/G/B`, `radialBlur`,
-  `blurCenterU/V`, `bloom`, `distortion`, plus `weight`; wire curves or time
-  into them. Params `falloffStart`/`falloffEnd` (metres from the camera),
-  `screenFalloff`, `autoBlurCenter`, `priority`, `mode` (0 Blend, 1 Override).
-  Unreal, Godot (Forward+, LiberaPostProcessEffect on the camera's
-  Compositor, added by the player) and Unity (built-in automatically; URP 17+
-  needs Libera Fx Post Process Feature on the renderer) apply it, including
-  radial blur. Not yet: Godot bloom, HDRP, and render targets (below). Sample:
-  `libera_create_particle_sample` style `HitFlash`.
+- **Post process** (#526): an effect never changes the screen itself; it gives values. Add an `OutputProperty` node at the top of the
+  Effect Graph with one of these names (the name sets the type): `PostProcess.RadialBlur.Strength`, `.RadialBlur.Center`
+  (World Position; without it the effect's place), `.ChromaticAberration.Strength` (0 to 0.05), `.Negative.Strength`, `.Vignette.Strength`,
+  `.Flash.Color`, and once for the effect `PostProcess.Weight`, `.FalloffStart`, `.FalloffEnd` (metres from the camera), `.FadeOffScreen`,
+  `.Priority`, `.Override`. 0 = no change; wire curves or time into them. Another name that begins with `PostProcess.` does not compile. Exposure, colour
+  grading and bloom belong to the game: give an Output Property with a name of your own. The game places one **LIBERA Post Process
+  Controller** in its scene, else nothing is seen; place and order are set on the engine's own asset
+  (docs/site/engine-integration.md#post-process). Sample: `libera_create_particle_sample` style `HitFlash`.
 - **Render targets** (#112): every renderer card sits under a **Target**:
   the **Framebuffer** (a new node's default; removable, at most one) or a **Render Texture** that
   names one of the project's slots (Settings > Project > Render Targets; at most 8;
   default `Distortion` = RG signed UV offset, Add, clear 0, depth test on,
-  read by `builtin:distortion-composite`). The card is unchanged; under a
+  read by the module Distortion of the Post Process Controller). The card is unchanged; under a
   Render Texture it writes its material's RGBA into the slot. Set the
   renderer node's hidden `renderTarget` parameter (`''` = Framebuffer, or a
   slot name) with `libera_graph_set_parameter`; in the UI use a Target card's
@@ -1389,7 +1384,7 @@ and refreshes the graph context before the next shared message.
   (`builtin:glowing-line`) and for sprites (`builtin:glowing-line-sprite`): white core, light color, full color, soft edge.
   Set its Line color, keep the ribbon's RGB at 1 and fade with the alpha. Unreal draws
   CPU, GPU and Direct sprites with a Procedural or default material into the
-  slot and runs the Distortion composite (slots bound by Libera Render Target
+  slot, which the module Distortion reads (slots bound by Libera Render Target
   Subsystem; Auto Create Default Slots is on by default), plus Model, CPU and
   Direct Ribbon renderers and Engine Material sprites (unlit or translucent
   materials; GPU particle ribbons are skipped). Godot draws the same sprites (slots bound by the LiberaRenderTargets

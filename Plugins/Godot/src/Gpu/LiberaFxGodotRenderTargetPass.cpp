@@ -269,7 +269,7 @@ auto RenderTargetPass::buffer(RenderingDevice& rd, std::vector<std::pair<RID, st
 }
 
 auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers, RenderSceneData& scene,
-    std::uint64_t scenario, std::uint64_t camera, Vector2i& distortionSize) -> RID
+    std::uint64_t scenario, std::uint64_t camera) -> RID
 {
     auto frame = snapshot(scenario);
     const auto internal = buffers.get_internal_size();
@@ -356,7 +356,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
         if (draws.empty())
         {
             // Nothing draws into the slot in this view: a game texture still shows the clear value, an In Use slot is
-            // cleared once (a finished effect leaves no stale image), and the consumer does not run.
+            // cleared once (a finished effect leaves no stale image), and nothing reads it.
             if ((pass.texture.is_valid() && !definition.inUse) || slot.hasContent)
             {
                 const auto list = rd.draw_list_begin(slot.framebuffer, RenderingDevice::DRAW_CLEAR_COLOR_0, clearColors, 1.0, 0, region);
@@ -468,7 +468,6 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
         if (definition.distortion && !distortion.is_valid())
         {
             distortion = target;
-            distortionSize = size;
         }
     }
     return distortion;

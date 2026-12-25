@@ -1,13 +1,14 @@
 // #391: what a package needs of an engine's renderer, for the check at an import (docs/design/target-renderers.md, section 6).
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
-#include "liberafx/engine/Host/LbNamedIo.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include "liberafx/engine/Renderer/LbPostProcess.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -86,6 +87,15 @@ auto needsOf(const std::vector<std::uint8_t>& cpuPrograms, const std::vector<std
     }
     return 0;
 }
+
+// #526: an Output Property that belongs to a module, not only one about how strong or how far.
+auto asksForScreen(const SpawnablePackage& package) -> bool
+{
+    return std::any_of(package.gameIoPorts.begin(), package.gameIoPorts.end(), [](const auto& port) {
+        const auto index = post_process::propertyIndex(port.name.c_str());
+        return index >= 0 && static_cast<std::size_t>(index) < post_process::kLbModuleProperties;
+    });
+}
 } // namespace liberafx::package_needs_detail
 
 namespace liberafx
@@ -121,7 +131,7 @@ auto readPackageNeeds(const std::uint8_t* bytes, std::size_t count, std::string_
     for (const auto& entry : package.templates)
         if (const auto result = add(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, entry.cpuPrograms);
             result != Result::Ok) return result;
-    if (drawsScreen(package, level)) needs |= kLbNeedsPostProcess;
+    if (asksForScreen(package)) needs |= kLbNeedsPostProcess;
     out = needs;
     return Result::Ok;
 }

@@ -14,7 +14,7 @@ namespace LiberaFx.Unity.Editor
     {
         const string SlotJson = @"[
   { ""name"": ""Distortion"", ""channels"": [ { ""label"": ""U offset"", ""range"": ""signed"" }, { ""label"": ""V offset"", ""range"": ""signed"" }, {}, {} ],
-    ""blend"": ""Add"", ""clear"": [ 0, 0, 0, 0 ], ""clearMode"": ""EveryFrame"", ""depthTest"": true, ""consumer"": ""builtin:distortion-composite"" },
+    ""blend"": ""Add"", ""clear"": [ 0, 0, 0, 0 ], ""clearMode"": ""EveryFrame"", ""depthTest"": true },
   { ""name"": ""Test"", ""channels"": [ { ""label"": ""R"" }, { ""label"": ""G"" }, { ""label"": ""B"" }, { ""label"": ""A"" } ],
     ""blend"": ""Add"", ""clear"": [ 0, 0, 0, 0 ], ""clearMode"": ""EveryFrame"", ""depthTest"": true },
   { ""name"": ""Keep"", ""channels"": [ { ""label"": ""R"" }, {}, {}, {} ],

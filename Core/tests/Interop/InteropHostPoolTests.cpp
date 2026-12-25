@@ -184,16 +184,16 @@ void reuseMatchesFresh(const std::string& path, const char* label,
         const auto sampledRight=libera_spawnable_host_world_field_sample(fresh,0,position,1,right);
         if (sampledLeft!=sampledRight || (sampledLeft==LIBERA_OK && std::memcmp(left,right,sizeof(left))!=0))
             fail("the World Field");
-        // Post Process Screens fall off with the distance from the camera to the Owner Matrix.
+        // What an effect asks of the post process falls off with the distance from the camera to the Owner Matrix.
         const double camera[16]={1,0,0,0, 0,1,0,0, 0,0,1,-10, 0,0,0,1};
         const double projection[4]={0,1.0,1.0,0.1};
-        LiberaPostProcessEntry screensLeft[16]{}, screensRight[16]{};
+        LiberaPostProcessModule screensLeft[LIBERA_POST_PROCESS_MODULES]{}, screensRight[LIBERA_POST_PROCESS_MODULES]{};
         auto screenCountLeft=std::uint32_t{}, screenCountRight=std::uint32_t{};
-        const auto screensResultLeft=libera_spawnable_host_post_process_entries(reused,camera,projection,screensLeft,16,&screenCountLeft);
-        const auto screensResultRight=libera_spawnable_host_post_process_entries(fresh,camera,projection,screensRight,16,&screenCountRight);
+        const auto screensResultLeft=libera_spawnable_host_post_process_modules(reused,camera,projection,screensLeft,LIBERA_POST_PROCESS_MODULES,&screenCountLeft);
+        const auto screensResultRight=libera_spawnable_host_post_process_modules(fresh,camera,projection,screensRight,LIBERA_POST_PROCESS_MODULES,&screenCountRight);
         if (screensResultLeft!=screensResultRight || screenCountLeft!=screenCountRight ||
             std::memcmp(screensLeft,screensRight,sizeof(screensLeft))!=0)
-            fail("a Post Process Screen");
+            fail("the post process");
         for (const auto& id : systems)
         {
             auto a=std::uint32_t{}, b=std::uint32_t{};
@@ -238,7 +238,7 @@ void reuseFixtures(const std::string& root)
         check(libera_spawnable_host_set_fluid_field_source(host,8,tags,1,domainToEffect,box,size,dims,cells.data()));
         check(libera_spawnable_host_set_owner_matrix(host,ownerMatrix));
     });
-    // Post Process Screens: the previous user's Owner Matrix must not move the distance falloff.
+    // Post process values: the previous user's Owner Matrix must not move the distance falloff.
     reuseMatchesFresh(root+"/pp/post-process.lfxp","Owner Matrix",[&](LiberaSpawnableHostHandle host) {
         const double far[16]={1,0,0,0, 0,1,0,0, 0,0,1,500, 0,0,0,1};
         // NotReady: no node reads the Owner Matrix (no Game IO), but the host keeps it for the Post Process falloffs.

@@ -33,7 +33,7 @@ namespace LiberaFx.Unity.Editor
             (DepthFade, "urp", level => level.DepthTexture, "Soft particles (Depth Fade): Needs Depth Texture in the URP asset.", "It is off in {0}, unless the camera switches it on."),
             (Decals, "urp", level => level.DecalFeature, "Decals: The URP renderer needs the Decal feature.", "It is missing in {0}, unless the camera uses another renderer."),
             (Decals, "builtin", _ => false, "Decals: Unity's decals need URP.", "URP is not used in {0}."),
-            (PostProcess, "urp", level => level.PostProcessFeature, "Post Process Screen: The URP renderer needs the LIBERA FX Post Process feature.", "It is missing in {0}, unless the camera uses another renderer."),
+            (PostProcess, "urp", level => level.PostProcessFeature, "Post Process: The URP renderer needs the LIBERA FX Post Process feature.", "It is missing in {0}, unless the camera uses another renderer."),
             (RenderTargets, "urp", level => level.PostProcessFeature, "Render Target: The URP renderer needs the LIBERA FX Post Process feature.", "It is missing in {0}, unless the camera uses another renderer.")
         };
 

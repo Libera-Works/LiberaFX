@@ -57,6 +57,8 @@ func play(name: String) -> int:
 	root.add_child(effect)
 	if name == "trail":
 		effect.topology_backend = 1 # the kernels on a local device
+	if name == "post-process":
+		root.add_child(ClassDB.instantiate("LiberaPostProcessController"))
 	var bytes := FileAccess.get_file_as_bytes("res://%s.lfxp" % name)
 	if name == "gpu-scene-depth":
 		bytes[28] = 0 # as in scene_depth_smoke: a manually ended root

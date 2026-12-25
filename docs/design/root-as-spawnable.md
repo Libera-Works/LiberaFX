@@ -199,7 +199,7 @@ Tests: `liberafx_inner_signal_tests`, `liberafx_spawnable_package_version_tests`
 never changes what idle means. On: the scope ends as soon as nothing is left to do. Off: it waits for Signals until its Life
 Time, Finish, Stop or its owner's end. An effect with only Signals and values follows the same rule and lasts one step with
 the switch on (before, it stayed for good when played alone). GPU work without a known end keeps an effect, and so does an
-effect that only draws (Direct Draw, Post Process Screen).
+effect that only draws (Direct Draw, post process values).
 **Known and left as it is:** a running group without a Life Time that starts nothing more does not hold the end back. The
 effect begins to end, refuses Signals and then waits for that group for good. **Graph problems** names this, an Input Signal
 that can come too late, and an effect with only values (`IdleEndHints`). Tests: `--wait-for-signal`, `liberafx_finish_tests`.

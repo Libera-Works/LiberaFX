@@ -10,9 +10,7 @@ public enum GameIoPortKind : byte
     InputSignal,
     OutputProperty,
     OutputSignal,
-    OwnerMatrix,
-    // #112: a Post Process Screen's values or control rows (compiler-made, read by the runtime, not the game).
-    PostProcess
+    OwnerMatrix
 }
 
 /// <param name="IsWorld">#144 stage 5: a World Position (Float3) or a world transform (the reserved camera and
@@ -623,8 +621,6 @@ public static class GameIoSchema
         {
             throw new InvalidDataException("A Game I/O port name is not valid UTF-8.", ex);
         }
-        if (name.StartsWith("__LFX_POST_PROCESS", StringComparison.Ordinal))
-            throw new InvalidDataException("The Game I/O name is reserved for Post Process Screen.");
         if (name.StartsWith("__LFX_CAMERA", StringComparison.Ordinal))
         {
             throw new InvalidDataException("The Game I/O name is reserved for Current Camera.");

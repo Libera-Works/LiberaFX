@@ -96,6 +96,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         .Select(choice => choice with { Name = Id == MathPrecision.ParameterId && choice.Value.Length == 0 && MathPrecision.IsNode(_node.BaseDefinition.Kind)
             ? LocalizationService.Shared.Get("ScalarMath.Precision.ProjectIs", GraphNodeViewModel.MathPrecisionName(MathPrecision.Current))
             : LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
+    /// <summary>#526: names that mean something to LIBERA FX, for a field where any name can stand: what the engine's post process reads.</summary>
+    public IReadOnlyList<NodeParameterChoice> NameOffers => _exposed is null && Id == "name" && _node.BaseDefinition.Kind == GraphNodeKind.OutputProperty && _graph.IsRootGraph
+        ? [.. PostProcessModules.Properties.Select(property => new NodeParameterChoice(property.Name, LocalizationService.Shared.Get(PostProcessModules.LabelKey(property))))] : [];
     /// <summary>The text of a Text card (#116) is edited in its dialog; null for every other parameter.</summary>
     internal LiberaFx.Views.PointSets.TextCardEditor? CreateTextCardEditor() => _exposed is null && GraphWorkspaceViewModel.IsText(_node.BaseDefinition.Kind) &&
         Id == LiberaFx.Converter.Cpu.TextPointSource.TextParameter ? new(_graph, _node) : null;

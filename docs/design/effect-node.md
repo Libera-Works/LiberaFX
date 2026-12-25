@@ -242,8 +242,7 @@ deep. Spawnable nesting stays limited to 12 levels.
 
 ## Limits
 
-- Not supported in the source effect: Post Process Screen. It changes the whole screen, so it belongs to the effect that the game
-  plays (stays refused).
+- The [post process values](post-process.md) of the source effect become pins of the node, like its other Output Properties (#526).
 - **A placed effect's Field stays where the effect was placed** (user, 2026-12-23, #377). It stands at the node's Matrix of the moment the instance started and does not follow a later
   change of it. An effect played alone does the same: its Fields stay where the owner was at the start. If one is ever made
   to follow, the other has to change too.

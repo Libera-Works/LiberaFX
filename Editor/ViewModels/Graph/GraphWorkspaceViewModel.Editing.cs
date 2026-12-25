@@ -405,6 +405,8 @@ public sealed partial class GraphWorkspaceViewModel
             parameters = ShapeCards.WithShape(node.BaseDefinition, node.Parameters, value.GetString()!);
         if (GlobalGameIoCard.KindOf(node.BaseDefinition.Kind) is not null) // #290
             parameters = [.. GlobalGameIoCard.Edited(node.BaseDefinition.Kind, parameters, id)];
+        if (id == "name" && node.BaseDefinition.Kind == GraphNodeKind.OutputProperty && PostProcessModules.Find(value.GetString()!) is { } asked) // #526: the name says the Type
+            parameters = [.. parameters.Where(parameter => parameter.Id is not ("name" or "valueType")), .. PostProcessModules.Parameters(asked)];
         parameters = WithPointFile(node, parameters, id); // #115
         parameters = WithSdfMesh(node, parameters, id); // #115
         if (IsText(node.BaseDefinition.Kind) && IsTextChoice(id)) parameters = WithTextLetters(node, parameters); // #116

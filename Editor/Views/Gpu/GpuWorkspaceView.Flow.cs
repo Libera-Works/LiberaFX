@@ -281,7 +281,7 @@ public partial class GpuWorkspaceView : UserControl
             addTarget.Click += (_, _) =>
             {
                 var menu = LiberaFx.Views.Graph.CpuParticleFlowView.BuildAddTargetMenu(rendererCards.Select(item => item.Slot),
-                    OfferedRenderers, RendererLabel, (def, slot) => Run(() => AddRenderer(vm, def, slot)), vm.Graph.NotDrawnKind);
+                    OfferedRenderers, RendererLabel, (def, slot) => Run(() => AddRenderer(vm, def, slot)), (def, slot) => vm.Graph.NotDrawnKind(def, slot));
                 addTarget.Flyout = menu;
                 menu.ShowAt(addTarget);
             };

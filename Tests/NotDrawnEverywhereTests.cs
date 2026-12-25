@@ -34,7 +34,7 @@ internal static class NotDrawnEverywhereTests
     }
 
     // Two screens in a group and a fluid: Compatibility draws none of them, and the fluid is left out too.
-    private static GraphSnapshot Effect() => new([Node("GraphGroup", "Smoke", new([Node("PostProcessScreen", "Screen A"), Node("PostProcessScreen", "Screen B")], [])), Node("Float")], []);
+    private static GraphSnapshot Effect() => new([Node("GraphGroup", "Smoke", new([NotDrawnTests.ScreenNode("Screen A"), NotDrawnTests.ScreenNode("Screen B")], [])), Node("Float")], []);
 
     public static void Run()
     {
@@ -82,8 +82,9 @@ internal static class NotDrawnEverywhereTests
         var graph = Open(Effect());
         var entries = NodeCatalogViewModel.BuildEntries(graph, null, null);
         NodeCatalogEntryViewModel Entry(string kind) => entries.First(entry => entry.KindName == Definition(kind).Kind.Value);
-        Require(Entry("PostProcessScreen") is { NotDrawn.IsNotDrawn: true, CanCreate: true } && Entry("Float").NotDrawn is null, "the node list has no mark, or refuses the node.");
-        var before = Entry("PostProcessScreen");
+        NodeCatalogEntryViewModel Screen() => entries.Single(entry => entry.Preset == NotDrawnTests.Screen);
+        Require(Screen() is { NotDrawn.IsNotDrawn: true, CanCreate: true } && Entry("GpuParticle").NotDrawn is not null && Entry("Float").NotDrawn is null, "the node list has no mark, or refuses the node.");
+        var before = Screen();
         TargetRenderers.Current = [];
         graph.RefreshTypeDiagnostics();
         Require(NodeCatalogViewModel.BuildEntries(graph, null, null).All(entry => entry.NotDrawn is null), "a mark stays when nothing is checked.");
@@ -91,7 +92,7 @@ internal static class NotDrawnEverywhereTests
         graph.RefreshTypeDiagnostics();
         // A renderer in a menu is judged in its slot: Unreal Mobile draws a sprite on the screen, but not into a target.
         IReadOnlyList<GraphNodeDefinition> Offered(string kind) => RendererCardContext.Offered(GraphNodeDefinition.All, RendererCardContext.CpuParticle, card => card.Name, kind);
-        var menu = CpuParticleFlowView.BuildAddTargetMenu([], Offered, definition => definition.Name, (_, _) => { }, graph.NotDrawnKind);
+        var menu = CpuParticleFlowView.BuildAddTargetMenu([], Offered, definition => definition.Name, (_, _) => { }, (definition, slot) => graph.NotDrawnKind(definition, slot));
         MenuItem Item(int target, string kind) => ((MenuItem)menu.Items[target]!).Items.OfType<MenuItem>().First(item => ((GraphNodeDefinition)item.Tag!).TypeName == kind);
         Require(Item(0, "CpuParticleSpriteDraw").Icon is null && Item(1, "CpuParticleSpriteDraw").Icon is NotDrawnMark { Jumps: false } &&
             Item(0, "CpuParticleDecalRenderer").Icon is NotDrawnMark && ToolTip.GetTip(Item(0, "CpuParticleDecalRenderer")) is string { Length: > 0 }, "the menu of the renderers has the wrong marks.");
@@ -137,7 +138,7 @@ internal static class NotDrawnEverywhereTests
         var nodes = answer.GetProperty("nodes");
         Require(answer.GetProperty("renderers")[0].GetProperty("notDrawn").GetInt32() == 2 && nodes.GetArrayLength() == 2 && nodes[0].GetProperty("path").GetArrayLength() == 1 &&
             nodes[0].GetProperty("notDrawnIn")[0].GetProperty("renderers")[0].GetString() == Compatibility && nodes[0].GetProperty("notDrawnIn")[0].GetProperty("then").GetString() == EngineFeatureSupport.LeftOut, answer.ToString());
-        var types = Answer(LiberaFxMcpTools.ListNodeTypes(provider, kinds: [Definition("PostProcessScreen").Kind.Value, Definition("Float").Kind.Value]));
+        var types = Answer(LiberaFxMcpTools.ListNodeTypes(provider, kinds: [Definition("GpuParticle").Kind.Value, Definition("Float").Kind.Value]));
         Require(types.EnumerateArray().Count(type => type.TryGetProperty("notDrawnIn", out _)) == 1, "the node types do not say notDrawnIn.");
         TargetRenderers.Current = [];
         provider.Graph.RefreshTypeDiagnostics();

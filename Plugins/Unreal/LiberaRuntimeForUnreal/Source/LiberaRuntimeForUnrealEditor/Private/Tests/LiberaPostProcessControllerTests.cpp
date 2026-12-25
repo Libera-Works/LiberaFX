@@ -20,9 +20,9 @@
 #include "SceneViewExtension.h"
 
 // #526 (docs/design/post-process.md §5.1, §8): the Controller and the shipped materials. Two views side by side, as a split screen, look at a wall
-// of squares. modules.lfxp gives the values of all modules, screen-RadialBlur.lfxp one of them with the old node, direct-distortion.lfxp draws
+// of squares. modules.lfxp gives the values of all modules, post-process.lfxp a flash that ends with the distance, direct-distortion.lfxp draws
 // into the buffer Distortion (--post-process-fixtures, --render-target-fixtures). Checks: without a Controller nothing changes and the log says once
-// what to place; Radial Blur and Distortion are the pictures of the old pass; each view has the centre of the blur in its own place; the flash is
+// what to place; the flash is weaker further away; each view has the centre of the blur in its own place; the flash is
 // as strong at any exposure; priority and location of an instance decide the order; a material in the view's own settings is not added
 // twice; the weights and the switch work.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPostProcessControllerTest, "Libera.Runtime.PostProcessController",
@@ -224,9 +224,7 @@ bool FLiberaPostProcessControllerTest::RunTest(const FString&)
     stage.Draw(TEXT("warm"));
     const auto plain = stage.Draw(TEXT("plain"));
     TestEqual(TEXT("Without a Controller no module changes the screen"), Different(plain, stage.Show(TEXT("modules.lfxp"), TEXT("no-controller")), Noise), 0);
-    const auto oldBlur = stage.Show(TEXT("screen-RadialBlur.lfxp"), TEXT("old-RadialBlur"));
-    const auto oldRing = stage.Show(TEXT("direct-distortion.lfxp"), TEXT("old-Distortion"));
-    TestTrue(TEXT("The old pass shows the blur and the distortion"), Different(plain, oldBlur) > pixels / 4 && Different(plain, oldRing) > 100);
+    TestEqual(TEXT("nor does Distortion"), Different(plain, stage.Show(TEXT("direct-distortion.lfxp"), TEXT("no-controller-Distortion")), Noise), 0);
 
     auto* controller = scene.World->SpawnActor<ALiberaPostProcessController>();
     if (!TestEqual(TEXT("The Controller has the shipped materials"), controller->Materials.Num(), 6)) return false;
@@ -238,16 +236,29 @@ bool FLiberaPostProcessControllerTest::RunTest(const FString&)
     };
     only(EModule::Distortion);
     const auto ring = stage.Show(TEXT("direct-distortion.lfxp"), TEXT("new-Distortion"));
-    AddInfo(FString::Printf(TEXT("Distortion: %d pixels change, %d differ from the old pass"), Different(plain, ring), Different(oldRing, ring, 8)));
-    TestTrue(TEXT("Distortion is what the old pass shows"), Different(plain, ring) > 100 && Different(oldRing, ring, 8) <= pixels / 1000);
+    AddInfo(FString::Printf(TEXT("Distortion: %d pixels change"), Different(plain, ring)));
+    TestTrue(TEXT("Distortion moves the picture"), Different(plain, ring) > 100);
     controller->SetModuleWeight(EModule::Distortion, .5f);
     TestTrue(TEXT("Half the weight is half the distortion"), Different(ring, stage.Show(TEXT("direct-distortion.lfxp"), TEXT("half-Distortion"))) > 20);
+
+    // All of the flash of .6 up to 5 m, none from 15 m on.
+    if (!stage.Play(TEXT("post-process.lfxp"))) return false;
+    only(EModule::Flash);
+    for (const auto& [metres, red] : {TPair<float, float>{3, .6f}, TPair<float, float>{10, .3f}, TPair<float, float>{16, 0}})
+    {
+        scene.Actor->SetActorLocation(FVector(metres * 100, 0, 0));
+        for (auto step = 0; step < 3; ++step) scene.Step();
+        stage.Draw(TEXT("falloff"));
+        TArray<float> flash;
+        const auto on = controller->GetModuleValues(EModule::Flash, flash, 0);
+        TestTrue(*FString::Printf(TEXT("At %.0f m the flash is %.1f"), metres, red), red > 0 ? on && FMath::IsNearlyEqual(flash[0], red, 5e-3f) : !on);
+    }
+    stage.End();
 
     if (!stage.Play(TEXT("modules.lfxp"))) return false;
     only(EModule::RadialBlur);
     const auto blur = stage.Draw(TEXT("new-RadialBlur"));
-    AddInfo(FString::Printf(TEXT("Radial Blur: %d pixels change, %d differ from the old pass"), Different(plain, blur), Different(oldBlur, blur, 8)));
-    TestTrue(TEXT("Radial Blur is what the old pass shows"), Different(oldBlur, blur, 8) <= pixels / 1000);
+    TestTrue(TEXT("Radial Blur changes the picture"), Different(plain, blur) > pixels / 4);
     for (auto side = 0; side < 2; ++side)
     {
         TArray<float> values;

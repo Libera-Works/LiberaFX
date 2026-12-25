@@ -24,7 +24,7 @@ const UNLIT := "shader_type spatial;
 render_mode unshaded;
 uniform vec4 Color : source_color = vec4(1.0);
 void fragment() { ALBEDO = Color.rgb; }"
-const SLOT := '[{"name":"Distortion","channels":[{"label":"U","range":"signed"},{"label":"V","range":"signed"},{"label":"","range":"unit"},{"label":"","range":"unit"}],"blend":"Add","clear":[0,0,0,0],"clearMode":"%s","depthTest":true,"consumer":"builtin:distortion-composite"}]'
+const SLOT := '[{"name":"Distortion","channels":[{"label":"U","range":"signed"},{"label":"V","range":"signed"},{"label":"","range":"unit"},{"label":"","range":"unit"}],"blend":"Add","clear":[0,0,0,0],"clearMode":"%s","depthTest":true}]'
 
 var view: SubViewport
 var camera: Camera3D
@@ -148,6 +148,8 @@ func make_scene(sample: Dictionary, size: Vector2i) -> void:
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	camera = Camera3D.new()
 	view.add_child(camera)
+	if ClassDB.class_exists("LiberaPostProcessController"): # without one no effect changes the screen (#526)
+		view.add_child(ClassDB.instantiate("LiberaPostProcessController"))
 	camera.fov = FIELD_OF_VIEW
 	camera.far = 10000.0
 	camera.near = 0.02

@@ -672,26 +672,79 @@ Procedural Material は割り当て不要です。GPU パーティクルのリ�
 <span id="post-process"></span>
 ## ポストプロセス
 
-Effect Graph の一番上に **ポストプロセス（画面）** ノードを置くと、エフェクトの再生中に画面全体を変えられます。変えられるのは、露出、彩度、コントラスト、色合い、ビネット、色収差、フラッシュ、放射ブラー、ブルーム、ゆがみの強さです。入力はすべて「何もしない」からの変化量なので、0 なら何も起きません。入力にカーブやシグナルをつなぐと、タイミングを合わせられます。**重み** で全部をまとめて強めたり弱めたりします。**減衰の開始** と **減衰の終わり**（カメラからエフェクトまでのメートル）で、距離に応じてウェイトを弱めます。**画面の外で消す** をオンにすると、エフェクトが画面の外にあるときはウェイトが 0 になります。**ブラーの中心をエフェクトに** をオンにすると、放射ブラーの中心が画面上のエフェクトの位置になります。画面に複数のエフェクトがあるときは、**優先度** と **モード** で合わせ方が決まります。上書きは、それより優先度の低いものをすべて置き換えます。合わせるのカードは、上書きと同じかそれより高い優先度のものが足されます。
+エフェクトは、自分では画面を変えません。エフェクトは**値**を出すだけです。シーンに置いた **LIBERA Post Process Controller** が、その値をマテリアルに渡します。マテリアルは、エンジン本来のポストプロセスの中で動きます。だから、動かす場所・順番・強さはゲーム側で決められます。
 
-ノードと減衰の計算はランタイムがします。エンジンは、カメラごとに合わせた 1 つのブロックを使います。
+![炎のあるシーン。左は Controller なし、右は炎に向かう放射ブラー、ビネット、色収差あり](../images/post-process-controller.png)
+
+### エフェクト側 {#post-process-values}
+
+Effect Graph の一番上に **Output Property** を足し、**名前** を一覧から選びます。**ノードを追加** でモジュールの名前を探しても足せます。カーブやシグナルをつなぐと、タイミングを合わせられます。0 なら何も変わりません。
+
+| 名前 | 型 | 意味 |
+| --- | --- | --- |
+| `PostProcess.RadialBlur.Strength` | Float | 0 から 1 |
+| `PostProcess.RadialBlur.Center` | World Position | ブラーの中心の位置。なければエフェクトの位置 |
+| `PostProcess.ChromaticAberration.Strength` | Float | 画面の幅の 0 から 0.05 |
+| `PostProcess.Negative.Strength` | Float | 0 から 1 |
+| `PostProcess.Vignette.Strength` | Float | 0 から 1 |
+| `PostProcess.Flash.Color` | Color | 足す光。RGB × A |
+| `PostProcess.Weight` | Float | このエフェクトの値すべてに掛ける（1） |
+| `PostProcess.FalloffStart`、`PostProcess.FalloffEnd` | Float | カメラからのメートル。開始までは全部、終わりから先は 0（オフ） |
+| `PostProcess.FadeOffScreen` | Bool | エフェクトが画面の外にある間は何もしない（オフ） |
+| `PostProcess.Priority` | Float | 整数。大きいほど優先（0） |
+| `PostProcess.Override` | Bool | 優先度の低いエフェクトを置き換える（オフ） |
+
+ゆがみの値は、ここにはありません。ゆがみは、パーティクルが[レンダーターゲット](render-targets.md)の **Distortion** に描きます。いくつかのエフェクトが同時に再生中なら、フラッシュは足し合わせ、ほかの値はいちばん強いものを使います。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。
+
+露出、コントラスト、彩度、色合い、ブルームを変えたいときは、好きな名前の Output Property で値を出し、ゲームが自分のボリュームや環境に設定します。
+
+### ゲーム側 {#post-process-controller}
+
+- **Unreal**：アクター **LIBERA Post Process Controller** をレベルに置きます。一覧 **Materials** に、モジュールごとのマテリアルが入っています。場所や順番を変えるときは、マテリアルインスタンスをプロジェクトに複製し、**Blendable Location** と **Blendable Priority** を設定して、一覧に入れます。代わりに Post Process Volume に入れることもできます。
+- **Unity、URP 17 以降**：レンダラーのアセットを選び、**Assets → LIBERA FX → Add Post Process** を実行します。次に、シーンのオブジェクトにコンポーネント **Libera Fx Post Process Controller** を足します。順番は、レンダラーの一覧でフィーチャーをドラッグして変えます。場所は、フィーチャーの **Injection Point** で変えます。
+- **Unity、ビルトインのパイプライン**：Controller を足し、カメラに **Libera Fx Screen Material** を、`Runtime/PostProcess` のマテリアル 1 つにつき 1 つ足します。コンポーネントの順に動きます。
+- **Godot**：ノード **LiberaPostProcessController** をシーンに足します。順番や場所を変えるときは、このノードの **Add LIBERA passes** を押します。Compositor に、モジュールごとの **LiberaScreenEffect** が並びます。それを動かすか、コールバックの種類を変えます。トーンマッピングの後で使うモジュールは、CanvasLayer に **LiberaScreenRect** を置きます。
+
+Controller は、ワールドに 1 つ置きます。ないと、どのエフェクトも画面を変えません。そのときはログに 1 回だけ出ます。Controller には、全体の重みと、モジュールごとの重みがあります。ゲームのオプションに「画面のフラッシュを弱く」を作るときに使えます。
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| オンとオフ | `bPostProcessEnabled` | `enabled` | `enabled` |
+| 全体 | `Weight` | `Weight` | `weight` |
+| モジュール 1 つ | `SetModuleWeight` | `SetModuleWeight` | `set_module_weight` |
+| カメラがいま受け取る値 | `GetModuleValues` | `TryGetModuleValues` | `get_module_values` |
+
+自分で作ったマテリアルからも、同じ値を読めます。Unreal はパラメーター `Libera<Module><Value>`、Unity はグローバル `_Libera<Module><Value>`、Godot は uniform `libera_<module>_<value>` です。たとえば `LiberaRadialBlurStrength` です。バッファーは `LiberaDistortion`、`_LiberaDistortion`、`libera_distortion` です。
+
+### 自分のエンジンで使う {#post-process-own-engine}
 
 ```c
-LiberaPostProcessEntry entries[64]; uint32_t used = 0, count = 0, active = 0; float block[16];
+LiberaPostProcessModule entries[64], merged[16]; uint32_t used = 0, count = 0, on = 0;
 再生中のエフェクトのホストごとに:
-    libera_spawnable_host_post_process_entries(host, cameraToWorld, projection,
+    libera_spawnable_host_post_process_modules(host, cameraToWorld, projection,
                                                entries + used, 64 - used, &count);
     used += count;
-libera_post_process_merge(entries, used, block, &active);  // active == 0 ならパスを飛ばす
+libera_post_process_merge_modules(entries, used, weights, 6, merged, 16, &on);  // オンのモジュールだけ
 ```
 
-`cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。`projection` はエンジンの単位での 4 つの値で、方式（0 透視、1 平行投影）、縦の画角（ラジアン）または平行投影の高さ、縦横比（幅÷高さ）、ニアです。`libera_render_graph_set_view(graph, cameraToWorld, projection)` は同じ 4 つの値をエフェクト空間（高さとニアはメートル）で受け取り、Render View の **Projection** 出力に渡します。変換には `LbRenderGraph.h` の `renderProjectionFromHost` を使います。16 個の値は設計メモ（`docs/design/post-process.md`）の表のとおりです。各エンジンのプラグインが、このブロックを自動で反映します。描画するカメラごとに、再生中のすべての Libera エフェクトを合わせます。
+`cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。`projection` はエンジンの単位での 4 つの値で、方式（0 透視、1 平行投影）、縦の画角（ラジアン）または平行投影の高さ、縦横比（幅÷高さ）、ニアです。`libera_render_graph_set_view(graph, cameraToWorld, projection)` は同じ 4 つの値をエフェクト空間（高さとニアはメートル）で受け取り、Render View の **Projection** 出力に渡します。変換には `LbRenderGraph.h` の `renderProjectionFromHost` を使います。
+`weights` は、モジュールごとの数値です。1 なら変わりません。モジュールの番号と値は `Core/Shared/PostProcess/Modules.json` に、シェーダーは `Core/Shared/Shaders/PostModules` にあります。ブラーの位置は、このカメラの画面上の点になっています。
 
-- **Unreal**：プラグインのビュー拡張が、そのビューの最終的なポストプロセス設定を変えます。変えるのは、露出のバイアス、彩度、コントラスト、シーンの色合い、ビネット、色収差（フリンジ）、フラッシュ（カラーオフセット）、ブルームの強さです。放射ブラーは、半透明の描画のあと、トーンマッピングの前に、Libera 独自のパスでかけます。
-- **Godot**：コンポジターエフェクト `LiberaPostProcessEffect` が、半透明の描画のあと、トーンマッピングの前に動きます（Forward+ と Mobile）。プレイヤーが、カメラの Compositor（WorldEnvironment に Compositor があればそちら）に自動で足します。自分で足してもかまいません。エフェクトのワールドを描くすべてのカメラに、それぞれの位置で計算した値でかかります（画面分割、ミニマップ）。**Camera Path** を設定したエフェクトは、そのカメラだけにかけます。ブルームは、カメラの Environment の **Glow** に足します。Glow がオフのときはオンにします。ブルームが変わっている間、カメラは Environment のコピーで描くので、元の Environment の値は変わりません。コピーを最新に保つ負荷は、デスクトップでカメラ 1 台、1 フレームあたり約 0.01 ms（CPU）です。かかるのは、ブルームの変化量が 0 でない間だけです。
-- **Unity**：ビルトインのパイプラインでは、カメラのコマンドバッファーが自動で足されます。URP 17 以降では、レンダラーのアセットに **Libera Fx Post Process Feature** を足してください。URP では、ブルームの変化量もカメラの Bloom に足します。HDRP には対応していません。
+### 以前の Post Process Screen ノードから {#post-process-screen-node}
 
-Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Core/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラにも反映します。画面の外の判定とブラーの中心は、平行投影の高さで計算します。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。パーティクルによるゆがみは[Render Target](render-targets.md)で作ります。Render Texture ターゲットの下のレンダラーがスロットに書き、スロットの読み手（`builtin:distortion-composite`）が映像をゆがめます。パッケージには各レンダラーの `target` とスコープの `renderTargetSlots` が入ります。3 つのエンジンとも、スロットへ描き、ディストーション合成を実行します。スロットはゲームが割り当てます。Unreal は **Libera Render Target Subsystem**（[Unreal でのスロット](render-targets.md#slots-in-unreal)）、Unity は `LiberaFxRenderTargetSlots`、Godot は `LiberaRenderTargets` を使います（各エンジンが描けるものは[エンジンごとの違い](engine-differences.md)を参照してください）。
+プレビュー版には **ポストプロセス（画面）**（Post Process Screen）ノードがありました。Output Property に置き換えてください。
+
+| 以前の入力 | 新しい名前 |
+| --- | --- |
+| 放射ブラー | `PostProcess.RadialBlur.Strength` |
+| ブラーの中心 U・V、ブラーの中心をエフェクトに | `PostProcess.RadialBlur.Center`。なければエフェクトの位置 |
+| 色収差 | `PostProcess.ChromaticAberration.Strength` |
+| ビネット | `PostProcess.Vignette.Strength` |
+| フラッシュ R・G・B | `PostProcess.Flash.Color` |
+| 重み、減衰の開始、減衰の終わり、画面の外で消す、優先度 | `PostProcess.` の後に同じ名前 |
+| モード：上書き | `PostProcess.Override` |
+| ゆがみ | **Distortion** に描くマテリアルの強さ |
+| 露出、彩度、コントラスト、色合い、ブルーム | 自分で決めた名前の Output Property。ゲームが設定する |
 
 ## Topology のバックエンド {#topology-backend}
 

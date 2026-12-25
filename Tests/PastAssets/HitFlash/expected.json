@@ -2,8 +2,8 @@
   "asset": "HitFlash",
   "load": {
     "problems": [],
-    "nodes": 53,
-    "connections": 54,
+    "nodes": 64,
+    "connections": 59,
     "historyEntries": 1
   },
   "compile": {
@@ -11,7 +11,7 @@
     "templates": 0,
     "cpuSystems": 1,
     "gpuContainers": 0,
-    "gameIoPorts": 3,
+    "gameIoPorts": 8,
     "warmupTime": 0,
     "render": {
       "cpuParticles": 1,
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 18753,
-    "packageSha256": "7ec43bb8acdb862a3339cdf8f70bc50f00b1935a71248f5d4e6c9ef83f32c017"
+    "packageBytes": 18007,
+    "packageSha256": "a4edf4d9dd4dd6ee2dfd1f8041a65d932b5382590b9686f9ea2008642008fcd5"
   },
   "play": {
     "step": "1/60",

@@ -277,15 +277,6 @@
       "fix": "Lower the Pieces per link, the Trail points or the Capacity."
     },
     {
-      "id": "post-process-screens",
-      "class": "temporary",
-      "title": "Post Process Screens per effect",
-      "value": "16 Post Process Screen nodes",
-      "behavior": "compileError",
-      "description": "An effect contains at most 16 Post Process Screen nodes.",
-      "fix": "Combine screens."
-    },
-    {
       "id": "procedural-texture-size",
       "class": "constraint",
       "title": "Procedural Texture size",

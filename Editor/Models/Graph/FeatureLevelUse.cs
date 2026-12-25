@@ -39,7 +39,7 @@ public static class FeatureLevelUse
     }
 
     private static bool IsRow(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.SpawnableGroup || RendererInputs.IsHolder(node.Kind) || RendererInputs.IsCard(node.Kind) ||
-        node.Kind.Value == DrawLevelsTree.ScreenKindName || GpuParticleEditorService.IsFluid(node.Kind);
+        GpuParticleEditorService.IsFluid(node.Kind);
 
     private static bool IsOffSomewhere(GraphNodeSnapshot node) => IsRow(node) && (Own(node) != 0 || node.ChildGraph?.Nodes.Any(IsOffSomewhere) == true);
 

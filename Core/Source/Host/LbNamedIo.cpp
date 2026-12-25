@@ -51,7 +51,7 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
     for (const auto& existing : ports)
     {
         if (existing.name == name && existing.kind != NamedIoKind::OwnerMatrix &&
-            source.kind != NamedIoKind::OwnerMatrix && source.kind != NamedIoKind::PostProcess &&
+            source.kind != NamedIoKind::OwnerMatrix &&
             !(source.signalValue && &existing == &ports.back()) && !source.signalPosition)
         {
             return Result::InvalidArgument;
@@ -59,22 +59,19 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
     }
     auto property = source.kind == NamedIoKind::InputProperty ||
                     source.kind == NamedIoKind::OutputProperty ||
-                    source.kind == NamedIoKind::OwnerMatrix ||
-                    source.kind == NamedIoKind::PostProcess;
+                    source.kind == NamedIoKind::OwnerMatrix;
     auto signal = source.kind == NamedIoKind::InputSignal ||
                   source.kind == NamedIoKind::OutputSignal;
     auto matrix = source.width == 16;
     auto nodeCount = static_cast<unsigned>(source.nodeCount == 0 ? 1 : source.nodeCount);
     if ((!property && !signal) ||
         (signal && (source.width || source.isColor || nodeCount != 1)) ||
-        ((source.kind == NamedIoKind::OwnerMatrix || source.kind == NamedIoKind::PostProcess) &&
-         (!matrix || source.isColor)) ||
+        (source.kind == NamedIoKind::OwnerMatrix && (!matrix || source.isColor)) ||
         (property && ((!matrix && (source.width < 1 || source.width > 4 ||
                                     (source.isColor && source.width != 4))) ||
                       (matrix && (source.isColor || nodeCount != 4)) ||
                       (!matrix && nodeCount != 1))) ||
-        (source.isWorld && (signal || source.kind == NamedIoKind::OwnerMatrix ||
-                            source.kind == NamedIoKind::PostProcess || source.isColor ||
+        (source.isWorld && (signal || source.kind == NamedIoKind::OwnerMatrix || source.isColor ||
                             (source.width != 3 && !matrix))))
     {
         return Result::InvalidArgument;
@@ -139,7 +136,7 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
             }
         }
     }
-    else if (source.kind == NamedIoKind::OutputProperty || source.kind == NamedIoKind::PostProcess)
+    else if (source.kind == NamedIoKind::OutputProperty)
     {
         auto rowWidth = matrix ? 4u : source.width;
         for (auto row = 0u; row < nodeCount; ++row)
@@ -261,7 +258,7 @@ auto NamedIo::resetBindings() noexcept -> Result
                     status=value.instance.bindParameter(port.nodeIds[row].data(),0,static_cast<std::uint8_t>(lane),port.parameters[row*width+lane]);
                 if (status==Result::Ok && port.signalValue) status=value.instance.bindValue(port.nodeIds[row].data(),port.values[row]);
             }
-        } else if (port.kind==NamedIoKind::OutputProperty || port.kind==NamedIoKind::PostProcess) {
+        } else if (port.kind==NamedIoKind::OutputProperty) {
             for (auto row=0u;row<port.nodeCount && status==Result::Ok;++row)
                 status=value.instance.bindValue(port.nodeIds[row].data(),port.values[row]);
         } else status=value.instance.bindSignal(port.nodeId.data(),port.signal);

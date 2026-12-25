@@ -15,6 +15,7 @@
 #include "LiberaPreviewConnectionInvitation.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaEditorConnectionComponent.h"
+#include "Render/LiberaPostProcessController.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialExpressionAdd.h"

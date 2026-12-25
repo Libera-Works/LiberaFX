@@ -65,7 +65,7 @@ internal static class NotDrawnRuleTests
         var before = RenderTargets.Current;
         try
         {
-            RenderTargets.Current = [.. RenderTargets.DefaultSlots, RenderTargets.DefaultSlots[0] with { Name = "Mask", Consumer = null }];
+            RenderTargets.Current = [.. RenderTargets.DefaultSlots, RenderTargets.DefaultSlots[0] with { Name = "Mask" }];
             Same("a sprite in a slot of the game", Needs(Sprite, values: (RenderTargets.ParameterId, "Mask")), "cpuSprites", "renderTargets");
             Same("a model in a slot of the game", Needs(Model, values: (RenderTargets.ParameterId, "Mask")), "cpuModels", "renderTargetModels");
             Same("a sprite in the Distortion slot", Needs(Sprite, values: (RenderTargets.ParameterId, "Distortion")), "cpuSprites", "renderTargets", "distortion");

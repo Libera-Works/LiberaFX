@@ -34,35 +34,6 @@ auto NamedIo::Impl::setParameters(const ParameterHandle* parameters, const doubl
     return Result::Ok;
 }
 
-auto NamedIo::postProcessScreens(double* out, std::uint8_t (*nodes)[16], std::size_t capacity, std::size_t& count) const noexcept -> Result
-{
-    count = 0;
-    const named_io_detail::Port* values = nullptr;
-    for (const auto& port : impl_->ports)
-    {
-        if (port.kind != NamedIoKind::PostProcess) continue;
-        if (!values)
-        {
-            values = &port;
-            continue;
-        }
-        if (nodes && count < capacity) std::memcpy(nodes[count], values->nodeId.data(), 16);
-        if (out && count < capacity)
-        {
-            auto lanes = std::array<double, 16>{};
-            for (const auto* item : {values, &port})
-            {
-                const auto result = impl_->readOutputValues(*item, lanes);
-                if (result != Result::Ok) return result;
-                std::memcpy(out + count * 32 + (item == values ? 0 : 16), lanes.data(), sizeof(lanes));
-            }
-        }
-        ++count;
-        values = nullptr;
-    }
-    return values ? Result::InvalidBinary : Result::Ok;
-}
-
 auto NamedIo::postProcessProperty(std::size_t& next, std::size_t& property, double values[4]) const noexcept -> Result
 {
     for (; next < impl_->ports.size(); ++next)

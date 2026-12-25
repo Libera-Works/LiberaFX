@@ -46,7 +46,7 @@ func run() -> void:
 			"project.lfxsettings sets the slot list"):
 		return
 	# Back to the shipped default (Distortion) for the drawing checks below.
-	var defaults := '[{"name":"Distortion","channels":[{"label":"U offset","range":"signed"},{"label":"V offset","range":"signed"},{"label":"","range":"unit"},{"label":"","range":"unit"}],"blend":"Add","clear":[0,0,0,0],"clearMode":"EveryFrame","depthTest":true,"consumer":"builtin:distortion-composite"}]'
+	var defaults := '[{"name":"Distortion","channels":[{"label":"U offset","range":"signed"},{"label":"V offset","range":"signed"},{"label":"","range":"unit"},{"label":"","range":"unit"}],"blend":"Add","clear":[0,0,0,0],"clearMode":"EveryFrame","depthTest":true}]'
 	if not check(ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", defaults) and
 			ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names") == PackedStringArray([SLOT]),
 			"The default slot list is restored"):
@@ -64,7 +64,7 @@ func run() -> void:
 			return
 	if RenderingServer.get_current_rendering_method() == "forward_plus" and not await layer("slot-direct-model", true):
 		return
-	print("PASS: Godot draws sprites under a Render Texture target into the slot and composites the distortion")
+	print("PASS: Godot draws sprites under a Render Texture target into the slot, and the module Distortion reads it")
 	print("PASS: Godot draws models, ribbons, metaballs and Engine Material sprites under a Render Texture target through the slot's layer")
 	quit(0)
 
@@ -172,7 +172,7 @@ func distortion(name: String, game_texture: bool) -> bool:
 			return false
 	if not check(drawn_in_scene == 0, label + ": nothing under the target draws into the scene (%d)" % drawn_in_scene):
 		return false
-	return check(changed > 20, label + ": the distortion composite moves scene pixels (%d)" % changed)
+	return check(changed > 20, label + ": the module Distortion moves scene pixels (%d)" % changed)
 
 
 # A renderer drawn through the slot's layer view (#132), the game's RGBA16F texture registered for the slot.
@@ -297,6 +297,7 @@ func make_scene(board: bool) -> Dictionary:
 	camera.far = 100.0
 	viewport.add_child(camera)
 	camera.make_current()
+	viewport.add_child(ClassDB.instantiate("LiberaPostProcessController"))
 	if board:
 		# A grey/white checkerboard behind the effect (8 texels per square): distortion shows as moved edges.
 		var image := Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)

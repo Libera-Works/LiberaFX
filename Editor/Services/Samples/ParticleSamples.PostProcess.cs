@@ -1,5 +1,4 @@
 using LiberaFx.Models.Graph;
-using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Services.Samples;
 
@@ -7,7 +6,7 @@ public static partial class ParticleSamples
 {
     // #112 Post Process (docs/design/post-process.md): a continuous spark stream (rate only) and a hit on the screen every two seconds.
     // One pulse (1 at the hit, fading with exp(-12 t)) drives a warm flash, a radial blur towards the effect,
-    // a little chromatic aberration and a vignette, all on one Post Process Screen at the top of the graph.
+    // a little chromatic aberration and a vignette: Output Properties that the engine's post process reads (#526).
     private static GraphSnapshot HitFlash()
     {
         var root = new Builder();
@@ -27,17 +26,29 @@ public static partial class ParticleSamples
             root.Wire(pulse, node, "a", "value");
             return node;
         }
-        var screen = root.Add(PostProcessLowering.KindName, "Hit on the screen",
-            ("falloffStart", "float", 10d), ("falloffEnd", "float", 40d), ("screenFalloff", "bool", true));
-        root.Wire(Scaled("Flash red", 3), screen, "flashR");
-        root.Wire(Scaled("Flash green", 2), screen, "flashG");
-        root.Wire(Scaled("Flash blue", 1), screen, "flashB");
-        root.Wire(Scaled("Radial blur", 0.6), screen, "radialBlur");
-        root.Wire(Scaled("Chromatic aberration", 0.01), screen, "aberration");
-        root.Wire(Scaled("Vignette", 0.4), screen, "vignette");
-        root.Comment("Hit Flash: every two seconds a pulse drives the Post Process Screen — a warm flash, a radial blur " +
-            "towards the effect, chromatic aberration and a vignette. The Screen fades from 10 m to 40 m away and when the " +
-            "effect leaves the view. Change the pulse curve or the scale nodes to retime the hit.");
+        Guid Asks(string label, string name)
+        {
+            var property = PostProcessModules.Find(name)!;
+            return root.Add(GraphNodeKind.OutputProperty.Value, label,
+                [.. PostProcessModules.Parameters(property).Select(item => (item.Id, item.Type, (object)item.Value))]);
+        }
+        var light = root.Add("ComposeVector4", "Flash (RGB, linear)", ("a", "float", 1d));
+        root.Wire(Scaled("Flash red", 3), light, "r");
+        root.Wire(Scaled("Flash green", 2), light, "g");
+        root.Wire(Scaled("Flash blue", 1), light, "b");
+        var tint = root.Add("Vector4ToColor", "Flash color");
+        root.Wire(light, tint, "a", "value");
+        root.Wire(tint, Asks("Flash", "PostProcess.Flash.Color"), "value");
+        root.Wire(Scaled("Radial blur", 0.6), Asks("Radial Blur", "PostProcess.RadialBlur.Strength"), "value");
+        root.Wire(Scaled("Chromatic aberration", 0.01), Asks("Chromatic Aberration", "PostProcess.ChromaticAberration.Strength"), "value");
+        root.Wire(Scaled("Vignette", 0.4), Asks("Vignette", "PostProcess.Vignette.Strength"), "value");
+        root.Wire(root.Add("Float", "Full strength up to 10 m", ("value", "float", 10d)), Asks("Falloff Start", "PostProcess.FalloffStart"), "value");
+        root.Wire(root.Add("Float", "Gone at 40 m", ("value", "float", 40d)), Asks("Falloff End", "PostProcess.FalloffEnd"), "value");
+        root.Wire(root.Add("Bool", "Gone when the effect is out of view", ("value", "bool", true)), Asks("Fade Off Screen", "PostProcess.FadeOffScreen"), "value");
+        root.Comment("Hit Flash: every two seconds a pulse asks the engine's post process for a warm flash, a radial blur " +
+            "towards the effect, chromatic aberration and a vignette. It fades from 10 m to 40 m away and when the " +
+            "effect leaves the view. Change the pulse curve or the scale nodes to retime the hit. " +
+            "The level needs a LIBERA Post Process Controller.");
         return root.Graph;
     }
 }

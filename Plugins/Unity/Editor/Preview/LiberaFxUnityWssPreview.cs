@@ -289,6 +289,7 @@ namespace LiberaFx.Unity
             if (!root)
             {
                 root = new GameObject("LIBERA FX preview") { hideFlags = HideFlags.HideAndDontSave };
+                root.AddComponent<LiberaFxPostProcessController>(); // without one an effect does not change the screen
                 FollowPlacement();
             }
             var owner = new GameObject(index == 0 ? "LIBERA FX WSS preview" : "LIBERA FX WSS preview " + index) { hideFlags = HideFlags.HideAndDontSave };

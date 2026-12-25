@@ -102,14 +102,14 @@ internal static class EngineRendererTests
         foreach (var node in GraphNodeDefinition.All)
         {
             var draws = node.IsParticleRenderer || node.RendererCards.Count > 0 ||
-                node.TypeName is "GpuParticle" or "Fluid2D" or "Fluid3D" or "ProceduralTexture" or "ProceduralMaterial" or "PostProcessScreen";
+                node.TypeName is "GpuParticle" or "Fluid2D" or "Fluid3D" or "ProceduralTexture" or "ProceduralMaterial";
             Require(!draws || node.Needs.Count > 0, $"the node {node.TypeName} draws, and its definition has no \"needs\".");
         }
         IReadOnlyList<string> Needs(string type) => GraphNodeDefinition.All.Single(node => node.TypeName == type).Needs;
         Require(Needs("GpuParticleDecalRenderer").SequenceEqual(["gpuParticles", "decals"]), "the GPU Decal Renderer needs two features.");
         Require(Needs("ImageDepthFade").SequenceEqual(["depthFade"]) && Needs("Comment").Count == 0, "needs are not read from the node files.");
         // Every feature is asked for by a node, except those that a rule finds (target-renderers.md §4).
-        var rules = new[] { "movingTextures", "gpuSurfaceMaterials", "decalFluidTextures", "renderTargets", "renderTargetModels", "distortion" };
+        var rules = new[] { "movingTextures", "gpuSurfaceMaterials", "decalFluidTextures", "renderTargets", "renderTargetModels", "distortion", "postProcess" };
         var asked = GraphNodeDefinition.All.SelectMany(node => node.Needs).Concat(rules).ToHashSet(StringComparer.Ordinal);
         Require(asked.SetEquals(EngineFeatures.All.Select(feature => feature.Id)), "a feature is needed by no node and no rule.");
     }

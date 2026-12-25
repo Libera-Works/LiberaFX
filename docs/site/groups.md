@@ -178,7 +178,7 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 * The other effect plays as if the game had played it alone where the node's **Matrix** is at the start: birth positions, shapes and Fields all count from there. What reads its owner's matrix goes on following **Matrix**.
 * **Effect Age** in the other effect counts from the start of the effect that the game plays, so it is not 0 when the node starts later. For what begins with the other effect, use **Instance Age** (or **Time**) in its file. **Graph problems** names an Effect node whose effect reads Effect Age.
 * An effect that reads **External Points** or **Shared Points** is the exception. These points are places in the game's world, so the effect counts from the origin of the effect around it, and only what reads its owner's matrix follows the node.
-* The other effect cannot have a **Post Process Screen**. It changes the whole screen, so it belongs to the effect that the game plays: put it at the top of this effect.
+* The [post process values](engine-integration.md#post-process-values) of the other effect become pins of the node, like its other Output Properties. Connect them to Output Properties of this effect to change the screen.
 * An effect with a Field, Topology or Attribute graph cannot be made unique, because an ordinary Spawnable Group cannot hold those graphs.
 * **Owner Discontinuity** in the other effect tells of a jump of this effect's owner, also when **Matrix** is wired.
 * Effect nodes that play the same file at the same revision store its programs once in the package. Each one is still its own instance, with its own inputs and Matrix. An Effect node you Make Unique stores its own copy ([Limits and costs](limits-and-costs.md#effect-nodes)).

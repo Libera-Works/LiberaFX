@@ -86,7 +86,9 @@ namespace LiberaFx.Unity
         /// <summary>This Controller does nothing, because another one came first.</summary>
         internal bool IsSecond => active.IndexOf(this) is var own && own > 0 && active.FindIndex(item => item && World(item) == World(this)) < own;
 
-        internal static bool Any => active.Count != 0;
+        static bool IsPreview(LiberaFxPostProcessController item) => item && item.gameObject.hideFlags == HideFlags.HideAndDontSave;
+
+        internal static bool Any => active.Exists(item => !IsPreview(item));
 
         internal const string MissingText = "changes the screen, but the scene has no Controller for it, so nothing is seen of that. " +
             "Add a GameObject with the component Libera Fx Post Process Controller; its button adds the materials to the renderer.";
@@ -95,13 +97,15 @@ namespace LiberaFx.Unity
         {
             if (reportedMissing || active.Count != 0) return false;
             reportedMissing = true;
-            Debug.LogWarning("LIBERA FX: the effect '" + effect.name + "' " + MissingText + " This is said once.", effect);
+            Debug.LogWarning("LIBERA FX: " + (effect ? "the effect '" + effect.name + "' " : "an effect that draws into the render target Distortion ") + MissingText + " This is said once.", effect);
             return true;
         }
 
         void OnEnable()
         {
-            active.Add(this);
+            // That of the live preview only fills in: one of the scene comes first, whenever it is added.
+            var preview = active.FindIndex(IsPreview);
+            active.Insert(preview < 0 || IsPreview(this) ? active.Count : preview, this);
             LiberaFxPostProcess.EnsureBuiltinHook();
             if (!IsSecond || reportedSecond) return;
             reportedSecond = true;

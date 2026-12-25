@@ -8,7 +8,7 @@ namespace LiberaFx.Models.Graph;
 // Target card above it does. Every renderer node stores its Target in the hidden "renderTarget" parameter that the
 // definition loader adds to every definition with renderer cards: "" is the Framebuffer, any other value the name
 // of a render target slot of the project. The Target cards in the editor group the renderer cards by that value.
-// Target card definitions, the known consumers and the default slot list are data: Editor/Assets/RenderTargets.
+// Target card definitions and the default slot list are data: Editor/Assets/RenderTargets.
 
 /// <summary>One channel of a render target slot: what a material author writes there (documentation only).</summary>
 public sealed record RenderTargetChannel(string Label = "", string Range = RenderTargetChannel.Unit)
@@ -19,10 +19,10 @@ public sealed record RenderTargetChannel(string Label = "", string Range = Rende
 
 /// <summary>
 /// A named screen buffer of the project (post-process.md §1.3). The runtime owns the texture: a game registers
-/// one per slot name; an unbound slot skips its renderers and its consumer.
+/// one per slot name; an unbound slot skips its renderers.
 /// </summary>
 public sealed record RenderTargetSlot(string Name, IReadOnlyList<RenderTargetChannel> Channels, string Blend,
-    IReadOnlyList<double> Clear, bool DepthTest, string? Consumer, string ClearMode = RenderTargetSlot.ClearEveryFrame)
+    IReadOnlyList<double> Clear, bool DepthTest, string ClearMode = RenderTargetSlot.ClearEveryFrame)
 {
     public const string BlendAdd = "Add";
     public const string BlendMax = "Max";
@@ -33,7 +33,7 @@ public sealed record RenderTargetSlot(string Name, IReadOnlyList<RenderTargetCha
 
     /// <summary>Cleared to Clear at the start of every frame (the default).</summary>
     public const string ClearEveryFrame = "EveryFrame";
-    /// <summary>Kept between frames while something draws into it; cleared once and its consumer skipped when nothing does.</summary>
+    /// <summary>Kept between frames while something draws into it; cleared once when nothing does.</summary>
     public const string ClearInUse = "InUse";
     public static readonly IReadOnlyList<string> ClearModes = [ClearEveryFrame, ClearInUse];
 }
@@ -64,9 +64,7 @@ public static class RenderTargets
     /// <summary>The Target cards, Framebuffer first.</summary>
     public static IReadOnlyList<RenderTargetCardDefinition> Cards => Definitions.Cards;
     public static RenderTargetCardDefinition Card(string kind) => Cards.Single(card => card.Kind == kind);
-    /// <summary>Post-process materials a slot may name as its consumer (post-process.md §1.5).</summary>
-    public static IReadOnlyList<string> Consumers => Definitions.Consumers;
-    /// <summary>The slot list of a new project: Distortion (RG signed UV offset, Add, depth test, distortion composite).</summary>
+    /// <summary>The slot list of a new project: Distortion (RG signed UV offset, Add, depth test).</summary>
     public static IReadOnlyList<RenderTargetSlot> DefaultSlots => Definitions.DefaultSlots;
 
     /// <summary>
@@ -114,8 +112,6 @@ public static class RenderTargets
                 throw new InvalidDataException($"Render target slot '{slot.Name}' clears EveryFrame or InUse.");
             if (slot.Clear is not { Count: 4 } || slot.Clear.Any(value => !double.IsFinite(value) || Math.Abs(value) > 65504))
                 throw new InvalidDataException($"Render target slot '{slot.Name}' needs a finite RGBA clear value.");
-            if (!string.IsNullOrEmpty(slot.Consumer) && !Consumers.Contains(slot.Consumer))
-                throw new InvalidDataException($"Render target slot '{slot.Name}': unknown consumer '{slot.Consumer}'. Known: {string.Join(", ", Consumers)}.");
         }
     }
 
@@ -248,20 +244,18 @@ public static class RenderTargets
         if (cards.Length != 2 || cards[0].Kind != Framebuffer || cards[0].PicksSlot ||
             cards[1].Kind != RenderTexture || !cards[1].PicksSlot || cards.Any(card => string.IsNullOrWhiteSpace(card.Name)))
             throw new InvalidDataException("The render target definitions need a Framebuffer card and a Render Texture card that picks a slot.");
-        var definitions = new DefinitionFile(cards, file.Consumers ?? [], []);
+        var definitions = new DefinitionFile(cards, []);
         _definitions = definitions;
         var slots = file.DefaultSlots ?? [];
         Validate(slots);
         return definitions with { DefaultSlots = slots };
     }
 
-    private sealed record DefinitionFile(IReadOnlyList<RenderTargetCardDefinition> Cards, IReadOnlyList<string> Consumers,
-        IReadOnlyList<RenderTargetSlot> DefaultSlots);
+    private sealed record DefinitionFile(IReadOnlyList<RenderTargetCardDefinition> Cards, IReadOnlyList<RenderTargetSlot> DefaultSlots);
 
     private sealed class DefinitionJson
     {
         public List<CardJson>? Targets { get; set; }
-        public List<string>? Consumers { get; set; }
         public List<RenderTargetSlot>? DefaultSlots { get; set; }
     }
 

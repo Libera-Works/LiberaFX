@@ -522,7 +522,7 @@ public:
     {
         return handleEvents(host, gpu, gpuError, forced);
     }
-    // #128: the root scope's Render View (Post Process Screens merge into the camera that draws it).
+    // #128: the root scope's Render View (the post process values go to the camera that draws it).
     auto rootRenderView() const -> const godot::String& { return rootRenderView_; }
 private:
     void synchronizeScope(godot::Node3D& scope, std::vector<RenderInstance>& renderables,

@@ -12,6 +12,8 @@ Bend what is behind an effect: air that shimmers over a fire, or a ring that run
 
 You choose this with the **Target** above a renderer. Under **Framebuffer**, the usual one, the renderer draws to the screen. Under **Distortion** it shifts the picture: the red of its material moves it sideways, and the green up and down. Motion, shape and Material pin of the renderer stay the same.
 
+The picture moves only when a [Post Process Controller](engine-integration.md#post-process-controller) stands in the scene.
+
 **Distortion** is the first of the project's **slots**. A slot keeps the four numbers of a material (R, G, B, A) for an effect on the whole screen. A project can have [slots of its own](#render-target-slots-project-settings).
 
 ## Target cards in the Flow
@@ -148,13 +150,12 @@ in use.
 | R, G, B, A | A label and **signed** (on) or 0..1 for each channel. This is guidance for material authors. |
 | Blend | **Add**, **Max**, **Alpha** or **Multiply** (destination × source). Add and Max do not depend on draw order; Alpha and Multiply do. A renderer may override it (Slot blend). |
 | Clear RGBA | The value the slot is cleared to (`r, g, b, a`). |
-| Clear | **EveryFrame** (default): cleared at the start of every view. **InUse**: kept between frames while any effect draws into the slot; when none does, cleared and its consumer stopped. |
+| Clear | **EveryFrame** (default): cleared at the start of every view. **InUse**: kept between frames while any effect draws into the slot; when none does, it is cleared. |
 | Depth test | Fragments behind the scene are discarded, so the effect sits in the world. |
-| Consumer | The post-process that reads the slot, **Distortion composite** (`builtin:distortion-composite`) or **(none)**. |
 
 The game owns the textures, not the effect: it registers one texture per slot
 name and picks the format and size (RG8, RG16F, half size). A slot without a
-texture is skipped: its renderers and its consumer do nothing in that view.
+texture is skipped: its renderers do nothing in that view.
 This is not an error.
 
 If a renderer names a slot that the project does not define (for example after

@@ -53,7 +53,7 @@ public:
     // The views whose cameras the package reads (Game first when read), from its __LFX_CAMERA* ports. Empty: the
     // adapter need not sample cameras. InvalidBinary when a reserved port has the wrong kind or width.
     static auto cameraViews(const SpawnableHost& host, std::vector<std::string>& views) -> Result;
-    // The package reads the owner transform (an Owner Matrix port, or Post Process screens measured from it).
+    // The package reads the owner transform (an Owner Matrix port, or post process values measured from it).
     static auto needsOwner(const SpawnableHost& host) -> bool;
 
     FrameInputSettings settings;

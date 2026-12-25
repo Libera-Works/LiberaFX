@@ -1,6 +1,6 @@
 extends SceneTree
 
-# #311: the compute programs of the fluids, Post Process, Scene Depth, the render target layers and the compute topologies
+# #311: the compute programs of the fluids, Scene Depth, the render target layers and the compute topologies
 # are shared (LiberaFxGodotShaderCache.h), so no user may free one another user still holds. Per kind, with a scene (its
 # own viewport, camera and effect) as the user:
 #   - A and B run together: B makes no program;
@@ -8,7 +8,6 @@ extends SceneTree
 #   - B ends too, then C is made new: a right result again. It makes no program either, except the topology kernels: their
 #     device ends with its last ribbon, so C makes them again on a new one.
 # A result is right when it could not come from an earlier frame: each check clears or advances first.
-# Forward+ runs every kind; Mobile has no Post Process composite and leaves that one out.
 const GpuParticles := preload("res://gpu_particles.generated.gd")
 const SLOT := "Distortion"
 const SIZE := Vector2i(128, 128)
@@ -48,8 +47,6 @@ func run() -> void:
 	probe = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(probe)
 	var kinds := ["fluid_2d", "fluid_3d", "scene_depth", "layer", "topology"]
-	if RenderingServer.get_current_rendering_method() == "forward_plus":
-		kinds.push_front("post_process") # first: every camera an effect is seen by gets this program
 	for kind: String in kinds:
 		await share(kind)
 	probe.free()
@@ -129,12 +126,6 @@ func begin(kind: String) -> Dictionary:
 		"topology":
 			for backend in [0, 1]: # the CPU as the measure, then the kernels
 				add(user, "trail", backend).set_process_internal(false)
-		"post_process":
-			var holder := Node3D.new()
-			holder.position = Vector3(0, 0, -10) # as in post_process_smoke: 10 m in front of the camera
-			viewport.add_child(holder)
-			add(user, "post-process", -1, holder)
-			await frames(48)
 	return user
 
 
@@ -237,12 +228,6 @@ func right(user: Dictionary) -> bool:
 				same = same and absf(cpu.vertices[k] - gpu.vertices[k]) <= 1e-3 * maxf(1.0, absf(cpu.vertices[k]))
 			print("OBS: topology: %d floats, %d updates, fallback %s" % [gpu.vertices.size(), int(gpu.compute_updates) - updates, gpu.fallback_name])
 			return same and int(gpu.compute_updates) > updates and gpu.fallback == 0
-		"post_process":
-			await frames(3)
-			var image: Image = user.viewport.get_texture().get_image()
-			var centre := image.get_pixel(SIZE.x / 2, SIZE.y / 2)
-			print("OBS: post_process: centre ", centre)
-			return centre.r - centre.g > 0.05 and centre.r > 0.36 # a red flash over the grey 0.3
 	return false
 
 

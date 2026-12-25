@@ -429,7 +429,7 @@ struct SpawnableHost::Impl final {
   };
   // #231: a row set to Stop, read from the root render configuration ("simulationStops").
   struct QualityStop final {
-    std::uint8_t kind = 0; // 0 Spawnable Group, 1 CPU Particle, 2 GPU Particle, 3 Post Process Screen
+    std::uint8_t kind = 0; // 0 Spawnable Group, 1 CPU Particle, 2 GPU Particle
     bool root = true;      // CPU / GPU: a system of the root scope (else of `container`)
     std::array<std::uint8_t, 16> container{};
     std::array<std::uint8_t, 16> system{};
@@ -437,8 +437,6 @@ struct SpawnableHost::Impl final {
     std::uint8_t offAt = 0; // #391: bit l - 1 = stopped at Feature Level l
   };
   std::vector<QualityStop> qualityStops;
-  // A Post Process Screen that is off at the quality tier or Feature Level in use; node: the first row of its values.
-  auto screenOff(const std::uint8_t node[16]) const noexcept -> bool;
   // #391 (docs/design/target-renderers.md §12): the Feature Level of each renderer of the package's engine
   // ("featureLevels"), the id the engine reported and its level (0: none).
   std::vector<RendererLevel> rendererLevels;
@@ -1273,7 +1271,7 @@ struct SpawnableHost::Impl final {
       return byte != '[' && byte != ']' && byte != ' ' && byte != '\t' && byte != '\r' && byte != '\n';
     });
   }
-  bool rootDraws = false; // the root has a renderer (its render configuration lists it) or a Post Process Screen
+  bool rootDraws = false; // the root has a renderer (its render configuration lists it) or gives post process values
   using RetirementCursor = spawnable_host_detail::RetirementCursor;
   using FinishCursor = spawnable_host_detail::FinishCursor;
   auto finishIfQuiescent() -> Result;

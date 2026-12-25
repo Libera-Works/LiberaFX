@@ -23,10 +23,10 @@ public:
     struct FSlot
     {
         FLiberaRenderTargetSlotPass Pass;
-        // The slot's consumer is builtin:distortion-composite.
+        // The module Distortion reads the slot (#526).
         bool bDistortion = false;
         // clearMode InUse: each view keeps its texture while anything draws into the slot; when nothing does, the
-        // texture is dropped (cleared once: a game texture is cleared, the consumer stops).
+        // texture is dropped (cleared once: a game texture is cleared).
         bool bInUse = false;
         // A game-registered texture the view's slot is copied into (kept alive by the subsystem while bound).
         FTextureRenderTargetResource* Texture = nullptr;

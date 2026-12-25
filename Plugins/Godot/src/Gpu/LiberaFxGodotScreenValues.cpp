@@ -170,7 +170,10 @@ auto isSecond(const LiberaPostProcessController& controller) -> bool
 
 void add(LiberaPostProcessController& controller)
 {
-    state().controllers.push_back(&controller);
+    // That of the live preview only fills in: one of the scene comes first, whenever it is added.
+    auto& all = state().controllers;
+    const auto isPreview = [](const auto* item) { return item->has_meta("libera_preview"); };
+    all.insert(isPreview(&controller) ? all.end() : std::find_if(all.begin(), all.end(), isPreview), &controller);
     follow(true);
 }
 

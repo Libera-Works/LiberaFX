@@ -99,9 +99,9 @@ handled, so it is not grey for that renderer either.
 | [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ? | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
 | [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process Screen](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | △ (16) | ✓ | △ (17) | ✗\* |
+| [Post Process](engine-integration.md#post-process) | ✓ | ? | ? | ✓ (15) | ✓ | ✓ | △ (16) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ? |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | ? | ✗\* | ✓ (15) | ✓ | ✓ | △ (19) | ? |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (17) | ? | ✗\* | ✓ (15) | ✓ | ✓ | △ (18) | ? |
 | [Distortion](render-targets.md) | ✓ | ? | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗\* |
 
 1. Needs Shader Model 5. The whole effect does not start.
@@ -119,10 +119,9 @@ handled, so it is not grey for that renderer either.
 13. While MSAA is on, a Fake Light is an engine light.
 14. A Fake Light is an engine light there.
 15. The URP renderer needs the LIBERA FX Post Process feature.
-16. The bloom change has no effect.
-17. Light above 2 is cut.
-18. Only unlit or translucent materials draw into the target.
-19. Negative values and the depth test need Forward+.
+16. Light above 2 is cut.
+17. Only unlit or translucent materials draw into the target.
+18. Negative values and the depth test need Forward+.
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other
@@ -134,7 +133,7 @@ An engine of your own states its renderers in the
 **Settings that the editor cannot see.** Some parts also need a setting of the engine's project. The plugins look at it and warn:
 
 * **Unity** looks at every quality level that an installed platform uses, not only at the one you work with: **Depth Texture** in its URP
-  asset for soft particles, the **Decal** feature for decals, and the **LIBERA FX Post Process** feature for Post Process Screens and
+  asset for soft particles, the **Decal** feature for decals, and the **LIBERA FX Post Process** feature for post process values and
   Render Targets. The warning names the levels. It comes once after the import of an effect, and once for all effects when you build,
   because a changed quality level imports nothing again. It looks at the asset's default renderer; a camera can use another one.
 * **Unreal Engine** warns at the import of an effect when one of its Engine Materials reads the scene's base color, normal, roughness or
@@ -296,16 +295,15 @@ table, look there.
   not count; one that updates *When Visible* or *Once* always counts, because
   Godot does not tell whether it draws. Unity's GPU cards are evaluated for
   any camera that sees them, even while skipped.
-* **Post Process Screen:** Unity draws it in the built-in pipeline and in URP
-  with `LiberaFxPostProcessFeature`; HDRP is not supported. Godot draws it
+* **Post Process:** Every engine needs a [Post Process Controller](engine-integration.md#post-process-controller) in the scene. Unity draws it in the
+  built-in pipeline and in URP with the features of **Add Post Process**; HDRP is not supported. Godot draws it
   in Forward+ and Mobile, not in Compatibility. On Mobile light above 2 is cut,
   because the picture keeps no more, unless **HDR 2D** is on; below that both
-  renderers show the same. The cost on a phone has not been measured. The bloom change goes to the engine's own bloom:
-  Unreal, URP and Godot (its Glow) have one, the built-in pipeline does not.
+  renderers show the same. The cost on a phone has not been measured.
 * **Render targets:** Unreal and Unity (built-in pipeline and URP with
   `LiberaFxPostProcessFeature`) draw CPU, GPU and Direct sprites with a
-  Procedural or default material into their slot and run the Distortion
-  composite. Under a Render Texture target, Unreal draws Model, Ribbon and
+  Procedural or default material into their slot, and the
+  module Distortion reads it. Under a Render Texture target, Unreal draws Model, Ribbon and
   Metaball renderers and Engine Material sprites into the slot with their own
   material,
   unlit or translucent only (emissive to RGB, opacity to A; a lit opaque
@@ -316,7 +314,7 @@ table, look there.
   Metaball and Ribbon renderers and Engine Material sprites into their slot
   through a layer view (their own Godot materials; signed values and the depth
   test need Forward+; a lit material, such as the built-in metaball surface,
-  gets the directional, omni and spot lights the camera sees, but no ambient light). Godot runs the Distortion composite in Forward+ and
+  gets the directional, omni and spot lights the camera sees, but no ambient light). Godot runs the module Distortion in Forward+ and
   Mobile; its cost on a phone has not been measured. All three keep **InUse** slots
   while something draws into them. Framebuffer renderers draw as usual
   everywhere.

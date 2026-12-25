@@ -2,7 +2,7 @@
 // definitions, the game's slot bindings (LiberaRenderTargets) and the draw registry. Players submit each sprite
 // renderer's draw on the main thread (one entry per renderer, replaced every frame); the CompositorEffect
 // (LiberaPostProcessEffect, LiberaFxGodotRenderTargetPass) reads a snapshot on the render thread, draws every bound
-// slot of its view after transparency and hands the distortion composite its input. Everything here is guarded by
+// slot of its view after transparency and hands the module Distortion its input. Everything here is guarded by
 // one mutex.
 #pragma once
 
@@ -29,7 +29,7 @@ struct SlotDefinition final {
     std::array<float, 4> clear{};
     bool inUse = false; // clearMode InUse: kept while any effect draws into it
     bool depthTest = true;
-    bool distortion = false; // consumer builtin:distortion-composite
+    bool distortion = false; // the module Distortion reads it (#526)
     std::int32_t usedChannels = 4;
 };
 
@@ -86,7 +86,7 @@ auto slotIndex(const std::string& name) -> int;
 auto slotDefinition(const std::string& name, SlotDefinition& out) -> bool;
 
 // #132, main thread: a renderer drawn through the slot's layer view. It counts as drawing into the slot (In Use,
-// the consumer) while the layer manager marks it active (its node is in the tree and visible).
+// what reads it) while the layer manager marks it active (its node is in the tree and visible).
 auto addLayer(const std::string& slot, std::int8_t blend, std::int32_t order) -> std::uint64_t;
 void setLayerState(std::uint64_t key, bool active, std::uint64_t scenario);
 void removeLayer(std::uint64_t key);

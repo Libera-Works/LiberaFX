@@ -17,8 +17,9 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "RHIGlobals.h"
+#include "Render/LiberaPostProcessController.h"
 
-// #404: the picture of a Post Process Screen's radial blur (post-process-blur.lfxp, --post-process-fixtures), whose centre is
+// #404: the picture of the module Radial Blur (post-process-blur.lfxp, --post-process-fixtures), whose centre is
 // where the effect is: a quarter of the picture right of its middle. Behind it stands a wall of black and white columns. The blur
 // runs along the lines to the centre: left of it, across the columns, they lose their contrast; straight above and below, along
 // them, and at the centre itself they keep it. After Stop the picture is the one before the play.
@@ -79,10 +80,11 @@ bool FLiberaPostProcessRadialBlurTest::RunTest(const FString&)
     if (!scene.Load(directory, TEXT("post-process-blur.lfxp"))) return false;
     // The camera looks along +X; 5 m away, 90 degrees show 10 m. The effect is 2.5 m right of the middle.
     scene.Actor->SetActorLocation(FVector(500, 250, 0));
+    scene.World->SpawnActor<ALiberaPostProcessController>();
     auto stage = FScopeView();
     stage.Open(scene, FVector::ZeroVector, FRotator::ZeroRotator);
     stage.View->FOVAngle = 90;
-    stage.View->bAlwaysPersistRenderingState = true; // the view's Post Process values are kept by its view state
+    stage.View->bAlwaysPersistRenderingState = true; // the view's buffer is kept by its view state
     auto* wall = scene.World->SpawnActor<AStaticMeshActor>(FVector(1000, 0, 0), FRotator(90, 0, 0));
     wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
     wall->GetStaticMeshComponent()->SetStaticMesh(plane);

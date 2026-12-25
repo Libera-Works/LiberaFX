@@ -294,7 +294,7 @@ internal static partial class ShaderSdkTests
                 Require(!errors.ContainsKey(name), $"Godot compiles {name}:\n" + string.Join("\n", errors.GetValueOrDefault(name) ?? []));
                 Require(name.EndsWith(".gdshader", StringComparison.Ordinal) || log.Contains("LIBERA_OK " + name, StringComparison.Ordinal), $"Godot compiled {name}.");
             }
-            Require(log.Contains("LIBERA_SAME 6", StringComparison.Ordinal), "Each module of the screen gives what the composite gave with only its value (#526):\n" +
+            Require(log.Contains("LIBERA_SAME 6", StringComparison.Ordinal), "Each module of the screen draws what its formula says (#526):\n" +
                 string.Join("\n", log.Split('\n').Where(line => line.Contains("LIBERA_SAME", StringComparison.Ordinal) || line.Contains("LIBERA_DIFFERENT", StringComparison.Ordinal))));
             Console.WriteLine($"Godot compiled {expected.Count} shader source(s), and the six modules of the screen draw what they must.");
         }
@@ -362,7 +362,7 @@ func check() -> void:
         screen(rd)
     print("LIBERA_DONE")
 
-# #526: a picture of noise through each module, against the composite with only that value.
+# #526: a picture of noise through each module, against the formula of docs/design/post-process.md worked out here, without a shader.
 const SIZE := Vector2i(96, 64)
 
 func texture(rd: RenderingDevice, pixels: PackedByteArray) -> RID:
@@ -409,6 +409,43 @@ func draw(rd: RenderingDevice, module: String, pass_name: String, from: RID, buf
     rd.sync()
     return rd.texture_get_data(target, 0).to_float32_array()
 
+# The picture at uv, with the filter and the clamped edge of the sampler.
+func read(picture: PackedFloat32Array, uv: Vector2) -> Vector4:
+    var at := uv.clamp(Vector2.ZERO, Vector2.ONE) * Vector2(SIZE) - Vector2(0.5, 0.5)
+    var first := at.floor()
+    var part := at - first
+    var sum := Vector4.ZERO
+    for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+        var texel := Vector2i((first + corner).clamp(Vector2.ZERO, Vector2(SIZE) - Vector2.ONE))
+        var lane := (texel.y * SIZE.x + texel.x) * 4
+        var weight := (part.x if corner.x > 0.0 else 1.0 - part.x) * (part.y if corner.y > 0.0 else 1.0 - part.y)
+        sum += Vector4(picture[lane], picture[lane + 1], picture[lane + 2], picture[lane + 3]) * weight
+    return sum
+
+func wanted(module: String, picture: PackedFloat32Array, offsets: PackedFloat32Array, pixel: int, light: float, v: Array) -> Vector4:
+    var uv := (Vector2(pixel % SIZE.x, floori(float(pixel) / SIZE.x)) + Vector2(0.5, 0.5)) / Vector2(SIZE)
+    var from_centre := uv - Vector2(0.5, 0.5)
+    var own := read(picture, uv)
+    var colour := Vector3(own.x, own.y, own.z)
+    match module:
+        "Distortion":
+            return read(picture, uv - Vector2(offsets[pixel * 4], offsets[pixel * 4 + 1]) * v[0])
+        "RadialBlur": # the mean of 12 places, up to a quarter of the way to the centre
+            for tap in range(1, 12):
+                var there := read(picture, uv.lerp(Vector2(v[1], v[2]), v[0] * 0.25 * tap / 12.0))
+                colour += Vector3(there.x, there.y, there.z)
+            colour /= 12.0
+        "ChromaticAberration": # the strength is reached in the corners
+            colour.x = read(picture, uv + from_centre * v[0] * sqrt(2.0)).x
+            colour.z = read(picture, uv - from_centre * v[0] * sqrt(2.0)).z
+        "Vignette": # nothing up to 0.35 of the way to a corner
+            colour *= 1.0 - v[0] * smoothstep(0.35, 1.0, from_centre.length() * sqrt(2.0))
+        "Flash":
+            colour += Vector3(v[0], v[1], v[2]) / light
+        "Negative":
+            colour = colour.lerp((Vector3.ONE - colour * light).max(Vector3.ZERO) / light, v[0])
+    return Vector4(colour.x, colour.y, colour.z, own.w)
+
 func screen(rd: RenderingDevice) -> void:
     var random := RandomNumberGenerator.new()
     random.seed = 526
@@ -420,36 +457,28 @@ func screen(rd: RenderingDevice) -> void:
     var from := texture(rd, picture.to_byte_array())
     var buffer := texture(rd, offsets.to_byte_array())
     var same := 0
-    for item in [["Distortion", {}, [1.0]], ["RadialBlur", {11: 0.8, 12: 0.3, 13: 0.6}, [0.8, 0.3, 0.6]], ["ChromaticAberration", {7: 0.03}, [0.03]],
-            ["Vignette", {6: 0.7}, [0.7]], ["Flash", {8: 0.5, 9: 1.5, 10: 4.0}, [0.5, 1.5, 4.0]], ["Negative", {}, [0.4]]]:
+    for item in [["Distortion", [1.0]], ["RadialBlur", [0.8, 0.3, 0.6]], ["ChromaticAberration", [0.03]], ["Vignette", [0.7]],
+            ["Flash", [0.5, 1.5, 4.0]], ["Negative", [0.4]]]:
+        var good := true
         for light: float in [1.0, 0.5]:
-            var block := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.5, 0, 0])
-            for lane: int in item[1]:
-                block[lane] = item[1][lane]
-            var wanted := PackedInt32Array([SIZE.x, SIZE.y, 0, 0]).to_byte_array()
-            wanted.append_array(PackedFloat32Array([1.0 / SIZE.x, 1.0 / SIZE.y, 1.0 / SIZE.x, 1.0 / SIZE.y]).to_byte_array())
-            wanted.append_array(block.to_byte_array())
-            wanted.append_array(PackedFloat32Array([1.0, 1.0 if item[0] == "Distortion" else 0.0, 0.0, light]).to_byte_array())
-            var before := draw(rd, "post-process-draw-kLbPostProcessDraw*", "Composite", from, buffer, wanted)
             var values := PackedFloat32Array([1.0 / SIZE.x, 1.0 / SIZE.y, light, 0.0, 0.0, 0.0, 0.0, 0.0])
-            for lane in item[2].size():
-                values[4 + lane] = item[2][lane]
+            for lane in item[1].size():
+                values[4 + lane] = item[1][lane]
             var now := draw(rd, "post-modules-draw-kLbPostModulesDraw*", item[0], from, buffer, values.to_byte_array())
             var most := 0.0
-            for lane in now.size():
-                var expected := before[lane]
-                if item[0] == "Negative" and lane % 4 != 3: # the composite never had it
-                    expected = lerpf(picture[lane], maxf(0.0, 1.0 - picture[lane] * light) / light, 0.4)
-                most = maxf(most, absf(now[lane] - expected))
             var changed := 0.0
             for lane in now.size():
+                if lane % 4 == 0:
+                    var expected := wanted(item[0], picture, offsets, floori(lane / 4.0), light, item[1])
+                    for channel in 4:
+                        most = maxf(most, absf(now[lane + channel] - expected[channel]))
                 changed = maxf(changed, absf(now[lane] - picture[lane]))
             # One that moves the picture may differ by one step of the filter (its weights have 8 bits, the noise goes to 3).
             var allowed: float = 3.0 / 256.0 if item[0] in ["Distortion", "RadialBlur", "ChromaticAberration"] else 0.002
             if now.is_empty() or most > allowed or changed < 0.1:
-                print("LIBERA_DIFFERENT ", item[0], " light ", light, ": ", most, " from the composite, ", changed, " from the picture")
-                same -= 1
-        same += 1
+                print("LIBERA_DIFFERENT ", item[0], " light ", light, ": ", most, " from the formula, ", changed, " from the picture")
+                good = false
+        same += 1 if good else 0
     print("LIBERA_SAME ", same)
 """;
 

@@ -22,30 +22,17 @@ TStaticArray<double, 16> CameraToWorld(const FVector& location, const FRotator& 
 }
 }
 
-void ApplyLiberaPostProcess(FPostProcessSettings& Settings, const float Block[16])
-{
-    Settings.AutoExposureBias += Block[Exposure];
-    Settings.ColorSaturation.W *= 1.0f + Block[Saturation];
-    Settings.ColorContrast.W *= 1.0f + Block[Contrast];
-    Settings.SceneColorTint *= FLinearColor(1.0f + Block[TintR], 1.0f + Block[TintG], 1.0f + Block[TintB], 1.0f);
-    Settings.VignetteIntensity = FMath::Max(Settings.VignetteIntensity, Block[Vignette]);
-    // Unreal's fringe is in percent of the screen; the block is a fraction of the screen width.
-    Settings.SceneFringeIntensity = FMath::Max(Settings.SceneFringeIntensity, Block[Aberration] * 100.0f);
-    Settings.ColorOffset += FVector4(Block[FlashR], Block[FlashG], Block[FlashB], 0.0);
-    Settings.BloomIntensity = FMath::Max(0.0f, Settings.BloomIntensity + Block[Bloom]);
-}
-
 bool ULiberaPostProcessSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
     const auto* world = Outer ? Outer->GetWorld() : nullptr;
     return world && (world->WorldType == EWorldType::Game || world->WorldType == EWorldType::PIE ||
-        world->WorldType == EWorldType::Editor);
+        world->WorldType == EWorldType::Editor || world->WorldType == EWorldType::EditorPreview);
 }
 
 void ULiberaPostProcessSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
-    // #112 render targets: the view extension draws the world's slots before the composite reads the Distortion slot.
+    // #112 render targets: the view extension draws the world's slots before the materials read the buffer Distortion.
     auto* renderTargets = Collection.InitializeDependency<ULiberaRenderTargetSubsystem>();
     Extension = FSceneViewExtensions::NewExtension<FLiberaPostProcessViewExtension>(GetWorld(), this,
         renderTargets ? renderTargets->GetRegistry() : nullptr);
@@ -55,33 +42,6 @@ void ULiberaPostProcessSubsystem::Deinitialize()
 {
     Extension.Reset();
     Super::Deinitialize();
-}
-
-bool ULiberaPostProcessSubsystem::MergeForCamera(const FVector& Location, const FRotator& Rotation, const FVector4d& Projection,
-    float OutBlock[16]) const
-{
-    return Merge(Location, Rotation, Projection, nullptr, OutBlock);
-}
-
-bool ULiberaPostProcessSubsystem::MergeForView(const FSceneView& View, const FVector4d& Projection, float OutBlock[16]) const
-{
-    return Merge(View.ViewLocation, View.ViewRotation, Projection, &View, OutBlock);
-}
-
-bool ULiberaPostProcessSubsystem::Merge(const FVector& Location, const FRotator& Rotation, const FVector4d& Projection,
-    const FSceneView* View, float OutBlock[16]) const
-{
-    const auto camera = CameraToWorld(Location, Rotation);
-    const double projection[4]{Projection.X, Projection.Y, Projection.Z, Projection.W};
-    TArray<Entry> entries;
-    const auto* world = GetWorld();
-    for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
-        if (it->GetWorld() == world && it->IsRegistered() && (!View || it->DrawsRootRenderView(*View)))
-            it->CollectPostProcess(camera.GetData(), projection, entries);
-    auto active = std::uint32_t{};
-    const auto block = merge(entries.GetData(), static_cast<std::size_t>(entries.Num()), active);
-    FMemory::Memcpy(OutBlock, block.data(), sizeof(float) * 16);
-    return active != 0;
 }
 
 bool ULiberaPostProcessSubsystem::AddController(ALiberaPostProcessController* Controller)
@@ -133,14 +93,19 @@ void ULiberaPostProcessSubsystem::ReportMissingController(const FSceneView& View
     if (bToldMissingController) return;
     const auto camera = CameraToWorld(View.ViewLocation, View.ViewRotation);
     const double projection[4]{Projection.X, Projection.Y, Projection.Z, Projection.W};
+    const auto say = [this](const FString& who)
+    {
+        bToldMissingController = true;
+        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s changes the screen, but the world has no Controller for it, so nothing is seen of that. ")
+            TEXT("Place the actor LIBERA Post Process Controller in the level. This is said once for each world."), *who);
+    };
+    const auto* targets = GetWorld()->GetSubsystem<ULiberaRenderTargetSubsystem>();
+    if (targets && targets->DrawsDistortion()) return say(TEXT("an effect that draws into the render target Distortion"));
     auto entries = TArray<ModuleEntry>{};
     for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
     {
         if (it->GetWorld() != GetWorld() || !it->IsRegistered() || !it->CollectPostProcessModules(camera.GetData(), projection, entries)) continue;
-        bToldMissingController = true;
-        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: the effect of '%s' changes the screen, but the world has no Controller for it, so nothing is seen of that. ")
-            TEXT("Place the actor LIBERA Post Process Controller in the level. This is said once for each world."), *GetNameSafe(it->GetOwner()));
-        return;
+        return say(FString::Printf(TEXT("the effect of '%s'"), *GetNameSafe(it->GetOwner())));
     }
 }
 

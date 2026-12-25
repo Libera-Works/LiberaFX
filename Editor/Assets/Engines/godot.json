@@ -40,7 +40,7 @@
         "decalFluidTextures": { "is": "no", "from": "run", "check": "godot:fluid_2d_draw_consumers_smoke", "then": "leftOut", "why": "EngineWhy.decalFluidGodot" },
         "lights": { "is": "yes", "from": "run", "check": "godot:fake_lights_smoke" },
         "sceneDepth": { "is": "yes", "from": "run", "check": "godot:scene_depth_smoke" },
-        "postProcess": { "is": "yes", "from": "run", "check": "godot:post_process_views_smoke" },
+        "postProcess": { "is": "yes", "from": "run", "check": "godot:post_process_controller_smoke" },
         "renderTargets": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" },
         "renderTargetModels": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" },
         "distortion": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" }
@@ -69,7 +69,7 @@
         "decalFluidTextures": { "is": "no", "from": "run", "check": "godot:fluid_2d_draw_consumers_smoke", "then": "leftOut", "why": "EngineWhy.decalFluidGodot" },
         "lights": { "is": "limited", "from": "run", "check": "godot:fake_lights_smoke", "why": "EngineWhy.fakeLightMsaa" },
         "sceneDepth": { "is": "yes", "from": "run", "check": "godot:scene_depth_smoke" },
-        "postProcess": { "is": "limited", "from": "run", "check": "godot:post_process_views_smoke", "why": "EngineWhy.lightAboveTwo" },
+        "postProcess": { "is": "limited", "from": "run", "check": "godot:post_process_controller_smoke", "why": "EngineWhy.lightAboveTwo" },
         "renderTargets": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" },
         "renderTargetModels": { "is": "limited", "from": "run", "check": "godot:render_target_smoke", "why": "EngineWhy.targetNeedsForwardPlus" },
         "distortion": { "is": "yes", "from": "run", "check": "godot:render_target_smoke" }

@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 488 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 487 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -66,7 +66,6 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (16)](#family-group-point-sets)
-  - [Post Process (1)](#family-group-post-process)
   - [Preview (1)](#family-group-preview)
   - [Procedural (92)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -4616,42 +4615,6 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
   - Sections (comma separated; Name* by prefix, #0 by number) `sections` (`string`): `""`
   - Low (weight 0) `low` (`float`): `0`
   - High (weight 1) `high` (`float`): `1`
-
-### Post Process {#family-group-post-process}
-
-<span id="node-postprocessscreen"></span>
-#### Post Process Screen
-
-`PostProcessScreen` — Screen-wide effects driven by the effect: exposure, colour, vignette, chromatic aberration, flash, radial blur, bloom and distortion strength. Every value is a change from neutral (0 = nothing). Weight scales them all; the falloffs fade it with distance from the camera and when the effect is off screen. Several effects in view merge by Priority and Mode.
-
-- **Inputs:** Exposure `exposure`: `Float`, Saturation `saturation`: `Float`, Contrast `contrast`: `Float`, Tint R `tintR`: `Float`, Tint G `tintG`: `Float`, Tint B `tintB`: `Float`, Vignette `vignette`: `Float`, Chromatic Aberration `aberration`: `Float`, Flash R `flashR`: `Float`, Flash G `flashG`: `Float`, Flash B `flashB`: `Float`, Radial Blur `radialBlur`: `Float`, Blur Centre U `blurCenterU`: `Float`, Blur Centre V `blurCenterV`: `Float`, Bloom `bloom`: `Float`, Distortion Scale `distortion`: `Float`, Weight `weight`: `Float`
-- **Outputs:** None
-- **Usable in:** Effect Graph
-- **Needs from the engine:** Post Process Screen ([what each renderer can draw](engine-differences.md#renderers))
-- **Settings and defaults:**
-  - Exposure (EV) `exposure` (`float`): `0`
-  - Saturation `saturation` (`float`): `0`
-  - Contrast `contrast` (`float`): `0`
-  - Tint R `tintR` (`float`): `0`
-  - Tint G `tintG` (`float`): `0`
-  - Tint B `tintB` (`float`): `0`
-  - Vignette `vignette` (`float`): `0`
-  - Chromatic Aberration `aberration` (`float`): `0`
-  - Flash R `flashR` (`float`): `0`
-  - Flash G `flashG` (`float`): `0`
-  - Flash B `flashB` (`float`): `0`
-  - Radial Blur `radialBlur` (`float`): `0`
-  - Blur Centre U `blurCenterU` (`float`): `0.5`
-  - Blur Centre V `blurCenterV` (`float`): `0.5`
-  - Bloom `bloom` (`float`): `0`
-  - Distortion Scale `distortion` (`float`): `0`
-  - Weight `weight` (`float`): `1`
-  - Falloff Start `falloffStart` (`float`): `0`
-  - Falloff End `falloffEnd` (`float`): `0`
-  - Fade Off Screen `screenFalloff` (`bool`): `false`
-  - Blur Centre at Effect `autoBlurCenter` (`bool`): `true`
-  - Priority `priority` (`int`): `0`
-  - Mode `mode` (`PostProcessMode`): Blend (0) — Options: Blend / Override
 
 ### Preview {#family-group-preview}
 

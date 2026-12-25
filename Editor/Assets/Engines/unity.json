@@ -35,7 +35,7 @@
         "decalFluidTextures": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run" },
         "lights": { "is": "no", "from": "code", "then": "leftOut", "why": "EngineWhy.lightsNotYet" },
         "sceneDepth": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunUrp" },
-        "postProcess": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaPostProcessVerification.RunUrp", "why": "EngineWhy.needsUrpFeature" },
+        "postProcess": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp", "why": "EngineWhy.needsUrpFeature" },
         "renderTargets": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run", "why": "EngineWhy.needsUrpFeature" },
         "renderTargetModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run", "why": "EngineWhy.needsUrpFeature" },
         "distortion": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run", "why": "EngineWhy.needsUrpFeature" }
@@ -62,7 +62,7 @@
         "decalFluidTextures": { "is": "no", "from": "code", "then": "leftOut", "why": "EngineWhy.decalNeedsUrp" },
         "lights": { "is": "no", "from": "code", "then": "leftOut", "why": "EngineWhy.lightsNotYet" },
         "sceneDepth": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture" },
-        "postProcess": { "is": "limited", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaPostProcessVerification.Run", "why": "EngineWhy.noBloom" },
+        "postProcess": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run" },
         "renderTargets": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" },
         "renderTargetModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" },
         "distortion": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run" }

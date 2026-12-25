@@ -237,8 +237,6 @@ public static class NodeAvailability
                 ? " Spawn runs once, so there is no later step to remember for. To pass a value from Spawn to another place, use an attribute."
             : CpuParticleSchema.IsConstraintCard(problem.Node.Kind)
                 ? " It belongs in a Constraint card of its particle's Connect, the stage after Update."
-            : PostProcessLowering.IsNode(problem.Node.Kind)
-                ? " " + PostProcessLowering.OnlyAtTheTop
             : problem.Node.Kind.Value == "InstanceRemaining"
                 ? " Read it in the graph that has the Life Time, and hand the value on."
             : problem.Node.Kind.Value == "PointSetCurveFollow"

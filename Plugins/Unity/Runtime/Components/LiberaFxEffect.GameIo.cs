@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    public enum LiberaFxGameIoPortKind : byte { InputProperty, InputSignal, OutputProperty, OutputSignal, OwnerMatrix, PostProcess }
+    public enum LiberaFxGameIoPortKind : byte { InputProperty, InputSignal, OutputProperty, OutputSignal, OwnerMatrix }
 
     /// <summary>A Game I/O port of an effect: the name its Signals and properties are called by, and what it takes.</summary>
     public readonly struct LiberaFxGameIoPort

@@ -168,7 +168,7 @@ namespace LiberaFx.Unity
                 textures?.TryGetValue(definition.Name, out slotTexture);
                 if (pass.draws.Count == 0)
                 {
-                    // Nothing draws: the consumer stops; a slot that held content is cleared once (and its game texture).
+                    // Nothing draws: a slot that held content is cleared once (and its game texture).
                     if (slotTexture == null || !slotTexture.content) continue;
                     slotTexture.content = false;
                     pass.texture = slotTexture.texture;
@@ -208,7 +208,7 @@ namespace LiberaFx.Unity
                 pass.clear = !definition.KeepWhileInUse || !slotTexture.content;
                 slotTexture.content = true;
                 frame.Commit(pass);
-                if (definition.Consumer == LiberaFxRenderTargetSlots.DistortionComposite && frame.Distortion == null)
+                if (definition.Name == LiberaFxRenderTargetSlots.Distortion && frame.Distortion == null)
                     frame.Distortion = slotTexture.texture;
             }
             return frame.Passes.Count == 0 ? null : frame;
@@ -325,7 +325,7 @@ namespace LiberaFx.Unity
         internal Camera Camera { get; private set; }
         // World to clip for the slot textures (render into texture), set when the frame is recorded.
         internal Matrix4x4 ViewProjection { get; set; }
-        // The first drawn slot whose consumer is the distortion composite (its RG are screen UV offsets).
+        // The slot that the module Distortion reads, when something draws into it (its RG are screen UV offsets).
         internal RenderTexture Distortion { get; set; }
         // A slot with draws tests them against the scene depth.
         internal bool NeedsDepth

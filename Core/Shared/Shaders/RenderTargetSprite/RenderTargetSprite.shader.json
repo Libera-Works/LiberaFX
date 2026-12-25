@@ -2,7 +2,7 @@
   // Sprites under a Render Texture target (docs/design/post-process.md §1.2–§1.4, §2.1): one quad per instance
   // drawn into a render target slot's per-view texture, not into the scene colour. The engine glue clears the
   // texture to the slot's clear value, sets the slot's blend and draws after translucency; the consumer
-  // (builtin:distortion-composite) reads it afterwards.
+  // (the module Distortion) reads it afterwards.
   //   Instances: 4 float4 per instance: three host affine rows of the unit quad (local x, y in -0.5..0.5,
   //              translation in w, relative to Origin), then the colour. All-zero rows = dead slot (skipped).
   //   Custom:    CustomStride float4 per instance: the sprite system channels 4-19 (current rect, next rect,

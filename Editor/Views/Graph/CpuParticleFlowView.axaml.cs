@@ -477,7 +477,7 @@ public partial class CpuParticleFlowView : UserControl
         var menu = BuildAddTargetMenu(graph.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
                 RibbonRendererSchema.Is(node.Definition.Kind)).Select(node => RenderTargets.Slot(node.Parameters)),
             kind => RendererCardContext.Offered(graph.AvailableNodeDefinitions, context, Label, kind),
-            def => Label(def.Card(context)!), (def, slot) => AddRenderer(graph, def, def.Card(context)!.Name, slot), graph.NotDrawnKind);
+            def => Label(def.Card(context)!), (def, slot) => AddRenderer(graph, def, def.Card(context)!.Name, slot), (def, slot) => graph.NotDrawnKind(def, slot));
         anchor.Flyout = menu;
         menu.ShowAt(anchor);
     }

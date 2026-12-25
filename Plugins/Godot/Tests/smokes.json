@@ -632,7 +632,7 @@
       "testHooks": true
     },
     "shared_programs_smoke": {
-      "$comment": "#311: the compute programs of the fluids, Post Process, Scene Depth, render target layers and compute topologies are shared: one user ends while another goes on, and a new one starts after the last has ended.",
+      "$comment": "#311: the compute programs of the fluids, Scene Depth, render target layers and compute topologies are shared: one user ends while another goes on, and a new one starts after the last has ended.",
       "files": [
         {
           "from": "f2d/fluid-only.lfxp",
@@ -653,10 +653,6 @@
         {
           "from": "topo/trail.lfxp",
           "to": "trail.lfxp"
-        },
-        {
-          "from": "pp/post-process.lfxp",
-          "to": "post-process.lfxp"
         }
       ],
       "repoFiles": [],
@@ -5078,22 +5074,6 @@
           "to": "modules.lfxp"
         },
         {
-          "from": "pp/screen-RadialBlur.lfxp",
-          "to": "screen-RadialBlur.lfxp"
-        },
-        {
-          "from": "pp/screen-ChromaticAberration.lfxp",
-          "to": "screen-ChromaticAberration.lfxp"
-        },
-        {
-          "from": "pp/screen-Vignette.lfxp",
-          "to": "screen-Vignette.lfxp"
-        },
-        {
-          "from": "pp/screen-Flash.lfxp",
-          "to": "screen-Flash.lfxp"
-        },
-        {
           "from": "rt/direct-distortion.lfxp",
           "to": "direct-distortion.lfxp"
         }
@@ -5108,24 +5088,6 @@
       "args": [],
       "timeoutSeconds": 180
     },
-    "post_process_smoke": {
-      "files": [
-        {
-          "from": "pp/post-process.lfxp",
-          "to": "post-process.lfxp"
-        }
-      ],
-      "repoFiles": [],
-      "renderers": [
-        "mobile",
-        "forward_plus"
-      ],
-      "window": true,
-      "env": {},
-      "args": [],
-      "timeoutSeconds": 180,
-      "$comment": "The header requires Forward+ (not headless, not gl_compatibility)."
-    },
     "post_process_views_smoke": {
       "files": [
         {
@@ -5133,16 +5095,12 @@
           "to": "post-process.lfxp"
         },
         {
-          "from": "pp/post-process-bloom.lfxp",
-          "to": "post-process-bloom.lfxp"
+          "from": "pp/nothing.lfxp",
+          "to": "nothing.lfxp"
         },
         {
-          "from": "pp/post-process-bloom-near.lfxp",
-          "to": "post-process-bloom-near.lfxp"
-        },
-        {
-          "from": "pp/no-screen.lfxp",
-          "to": "no-screen.lfxp"
+          "from": "pp/vignette.lfxp",
+          "to": "vignette.lfxp"
         }
       ],
       "repoFiles": [],
@@ -5154,7 +5112,7 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
-      "$comment": "Two views of one world and Godot's glow (#387)."
+      "$comment": "Two views of one world (#387, #526)."
     },
     "procedural_resources_smoke": {
       "files": [

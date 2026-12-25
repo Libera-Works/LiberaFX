@@ -18,7 +18,7 @@ class FLiberaPostProcessScreen final : public TSharedFromThis<FLiberaPostProcess
 public:
     using FValues = TStaticArray<liberafx::post_process::ModuleEntry, liberafx::post_process::kLbModules>; // by number - 1; module 0: off
 
-    /** Game thread. Controller null: the world has none, and the old pass draws. */
+    /** Game thread. Controller null: the world has none, and nothing changes the screen. */
     void SetupView(FSceneView& View, const ALiberaPostProcessController* Controller, const FValues& Values);
     const FValues* Find(int32 PlayerIndex) const { return LastValues.Find(PlayerIndex); }
 

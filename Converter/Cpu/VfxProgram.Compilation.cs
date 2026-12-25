@@ -87,9 +87,6 @@ public sealed partial class VfxProgram
         graph = TemporalValueSchema.Lower(graph);
         var lifeNodeId = graph.Nodes.SingleOrDefault(node => node.Kind.Value == "LifeTime")?.Id;
         var (loweredGameIo, gameIoPorts) = GameIoSchema.Lower(graph, options?.UsePreviewValues == true);
-        var (loweredPostProcess, postProcessPorts) = PostProcessLowering.Lower(loweredGameIo);
-        loweredGameIo = loweredPostProcess;
-        gameIoPorts = [.. gameIoPorts, .. postProcessPorts];
         graph = LowerLifecycle(loweredGameIo, lifeNodeId is not null);
         // The diagnostics travel as data; the editor turns them into its localized text (GraphTypeDiagnostics.Presenter).
         GraphTypeDiagnostics.Validate(graph);

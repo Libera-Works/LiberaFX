@@ -727,7 +727,7 @@ private:
     bool detectReattach_ = true;
     double teleportDistance_ = 0;
     bool detectCameraCut_ = true;
-    // #112: the root Post Process Screens seen by the drawing camera, after every advance
+    // #526: the post process values seen by the drawing camera, after every advance
     // (LiberaFxGodotPlayerPostProcess.cpp).
     Result publishPostProcess(SpawnableHost& host) const;
 

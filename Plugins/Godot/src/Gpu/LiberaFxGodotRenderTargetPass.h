@@ -3,7 +3,7 @@
 // (RenderSceneBuffersRD.get_texture("LiberaFX", <slot>), #526) or into the game's own RenderingDevice texture, clears it to the slot's clear value, draws every sprite renderer submitted for the slot
 // with the Shader SDK RenderTargetSprite pass (Procedural Materials through the imported pixel interpreter), with the
 // slot's blend or each renderer's override and the depth test against the scene depth, in Sort Order. The texture of
-// the slot whose consumer is builtin:distortion-composite then feeds the composite.
+// the module Distortion then reads the slot of that name.
 #pragma once
 
 #include "LiberaFxGodotRenderTargetLayerPass.h"
@@ -35,7 +35,7 @@ public:
     // views of `camera`, 0 = the nearest camera transform) and returns the distortion composite's input with its
     // size, or an invalid RID when nothing drew into it.
     auto render(godot::RenderingDevice& rd, godot::RenderSceneBuffersRD& buffers, godot::RenderSceneData& scene,
-        std::uint64_t scenario, std::uint64_t camera, godot::Vector2i& distortionSize) -> godot::RID;
+        std::uint64_t scenario, std::uint64_t camera) -> godot::RID;
 
 private:
     struct SlotTexture final {

@@ -1,5 +1,6 @@
 #include "../Preview/LiberaEditorPreviewSessionDetail.h"
 #include "LiberaTestSkip.h"
+#include "Render/LiberaPostProcess.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewDeferredTabTest, "Libera.Editor.Preview.DeferredTabRestoration",
@@ -122,6 +123,8 @@ bool FLiberaPreviewEmptySceneTest::RunTest(const FString&)
     session.bPreviewRequested = true;
     TestTrue(TEXT("An empty isolated preview initializes without a transport"), session.Tick(0));
     if (!TestTrue(TEXT("Empty preview actor exists"), session.previewActor.IsValid())) { session.Stop(); return false; }
+    const auto* screen = session.world->GetSubsystem<ULiberaPostProcessSubsystem>();
+    TestTrue(TEXT("The preview has a Post Process Controller, so an effect can change its screen"), screen && screen->GetController());
     auto gridWasEnabled = IsPreviewGridEnabled(*session.previewScene, *session.viewportClient);
     TogglePreviewGrid(*session.previewScene, *session.viewportClient);
     session.Tick(0);

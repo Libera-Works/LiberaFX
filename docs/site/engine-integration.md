@@ -761,26 +761,93 @@ Camera-facing ribbons face each camera that draws them: in split screen every vi
 
 ## Post Process
 
-A **Post Process Screen** node at the top of the Effect Graph changes the whole screen while the effect plays: exposure, saturation, contrast, tint, vignette, chromatic aberration, flash, radial blur, bloom and distortion strength. Every input is a change from neutral, so 0 does nothing. Wire curves or signals into the inputs to time them. **Weight** scales them all. **Falloff Start** and **Falloff End** (metres from the camera to the effect) fade the weight with distance; **Fade Off Screen** drops it to 0 when the effect is outside the view. **Blur Centre at Effect** puts the radial blur centre where the effect is on screen. When several effects are in view, **Priority** and **Mode** decide how they combine: an Override replaces everything of lower priority, and Blend cards at or above it add.
+An effect does not change the screen by itself. It gives **values**, and a **LIBERA Post Process Controller** in the scene passes them to
+materials that run in the engine's own post process. So the game chooses where they run, in which order, and how strong they are.
 
-The runtime evaluates the nodes and the falloffs; the engine applies one merged block per camera:
+![A scene with a fire: on the left without a Controller, on the right with a radial blur towards the fire, a vignette and chromatic aberration](images/post-process-controller.png)
+
+### In the effect {#post-process-values}
+
+Add an **Output Property** at the top of the Effect Graph and choose its **Name** from the list, or search the module in **Add Node**. Wire a curve or a
+Signal into it to time it. 0 changes nothing.
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `PostProcess.RadialBlur.Strength` | Float | 0 to 1 |
+| `PostProcess.RadialBlur.Center` | World Position | the point the blur goes out from; without it, the place of the effect |
+| `PostProcess.ChromaticAberration.Strength` | Float | 0 to 0.05 of the screen's width |
+| `PostProcess.Negative.Strength` | Float | 0 to 1 |
+| `PostProcess.Vignette.Strength` | Float | 0 to 1 |
+| `PostProcess.Flash.Color` | Color | the light that is added: RGB × A |
+| `PostProcess.Weight` | Float | multiplies all values of this effect (1) |
+| `PostProcess.FalloffStart`, `PostProcess.FalloffEnd` | Float | metres from the camera: full until Start, nothing from End on (off) |
+| `PostProcess.FadeOffScreen` | Bool | nothing while the effect is outside the view (off) |
+| `PostProcess.Priority` | Float | a whole number; larger is more important (0) |
+| `PostProcess.Override` | Bool | replaces effects of lower priority (off) |
+
+Distortion has no value here: particles draw it into the [render target](render-targets.md) **Distortion**. When several effects play, flashes add up
+and the strongest of the other values counts. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) uses a flash, radial blur, chromatic
+aberration and vignette on a timed pulse.
+
+For exposure, contrast, saturation, tint and bloom, give an Output Property with a name of your own and let the game set it on its own volume or environment.
+
+### In the game {#post-process-controller}
+
+- **Unreal**: place the actor **LIBERA Post Process Controller** in the level. Its list **Materials** holds one material for each module. To change a place or an
+  order, duplicate a material instance into your project, set **Blendable Location** and **Blendable Priority**, and put it into the list. You can put it into
+  a Post Process Volume instead.
+- **Unity, URP 17 or later**: select the renderer asset and choose **Assets → LIBERA FX → Add Post Process**. Then add the component
+  **Libera Fx Post Process Controller** to an object in the scene. To change the order, drag the features in the renderer's list; to change the place, set
+  their **Injection Point**.
+- **Unity, built-in pipeline**: add the Controller, and one **Libera Fx Screen Material** to the camera for each material in
+  `Runtime/PostProcess`. They run in the order of the components.
+- **Godot**: add the node **LiberaPostProcessController** to the scene. To change the order or the place, press **Add LIBERA passes** on it: the Compositor
+  then lists one **LiberaScreenEffect** for each module. Move them, or set their callback type. For a module after tone mapping, place a
+  **LiberaScreenRect** in a CanvasLayer.
+
+Place one Controller in each world. Without one, no effect changes the screen, and the log says so once. The Controller has a weight for everything and
+one for each module, so a game can offer "less screen flash" in its options:
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| On or off | `bPostProcessEnabled` | `enabled` | `enabled` |
+| Everything | `Weight` | `Weight` | `weight` |
+| One module | `SetModuleWeight` | `SetModuleWeight` | `set_module_weight` |
+| What a camera gets now | `GetModuleValues` | `TryGetModuleValues` | `get_module_values` |
+
+A material of your own can read the same values: Unreal parameters `Libera<Module><Value>`, Unity globals `_Libera<Module><Value>`, Godot uniforms
+`libera_<module>_<value>`, for example `LiberaRadialBlurStrength`. The buffer is `LiberaDistortion`, `_LiberaDistortion` or `libera_distortion`.
+
+### In an engine of your own {#post-process-own-engine}
 
 ```c
-LiberaPostProcessEntry entries[64]; uint32_t used = 0, count = 0, active = 0; float block[16];
+LiberaPostProcessModule entries[64], merged[16]; uint32_t used = 0, count = 0, on = 0;
 for each playing effect host:
-    libera_spawnable_host_post_process_entries(host, cameraToWorld, projection,
+    libera_spawnable_host_post_process_modules(host, cameraToWorld, projection,
                                                entries + used, 64 - used, &count);
     used += count;
-libera_post_process_merge(entries, used, block, &active);  // active == 0: skip the pass
+libera_post_process_merge_modules(entries, used, weights, 6, merged, 16, &on);  // only modules that are on
 ```
 
-`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. `projection` is four doubles in your engine's units: mode (0 perspective, 1 orthographic), vertical field of view in radians or orthographic view height, aspect (width / height) and near. `libera_render_graph_set_view(graph, cameraToWorld, projection)` takes the same four values in effect space (heights and near in metres) for the Render View's **Projection** output; `renderProjectionFromHost` in `LbRenderGraph.h` converts them. The 16 floats follow the table in the design notes (`docs/design/post-process.md`). The engine plugins apply the block by themselves. Each merges every playing Libera effect for each drawing camera:
+`cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. `projection` is four doubles in your engine's units: mode (0 perspective, 1 orthographic), vertical field of view in radians or orthographic view height, aspect (width / height) and near. `libera_render_graph_set_view(graph, cameraToWorld, projection)` takes the same four values in effect space (heights and near in metres) for the Render View's **Projection** output; `renderProjectionFromHost` in `LbRenderGraph.h` converts them.
+`weights` holds one number for each module, 1 = unchanged. The numbers and values of the modules are in `Core/Shared/PostProcess/Modules.json`, and the
+shaders in `Core/Shared/Shaders/PostModules`. The place of the blur is already a point on the screen of this camera.
 
-- **Unreal**: the plugin's view extension changes the view's final post-process settings (exposure bias, saturation, contrast, scene tint, vignette, fringe for chromatic aberration, colour offset for the flash, bloom intensity). The radial blur runs in a Libera pass after translucency and before tone mapping.
-- **Godot**: a `LiberaPostProcessEffect` compositor effect runs after transparent objects and before tone mapping (Forward+ and Mobile). The player adds it to its camera's Compositor, or to the WorldEnvironment's Compositor when there is one. You can also add it yourself. Every camera that draws the effect's world gets the Screen, each with the values of its own place (split screen, a minimap); an effect with a **Camera Path** sends it to that camera only. Bloom goes to the **Glow** of the camera's Environment and switches it on where it is off: while there is a bloom change, the camera draws with a copy, so your Environment keeps its numbers. Keeping the copy up to date costs about 0.01 ms of CPU time per camera and frame on a desktop, only while there is a bloom change.
-- **Unity**: the built-in pipeline gets a camera command buffer automatically. For URP 17 or later, add **Libera Fx Post Process Feature** to the renderer asset. URP also adds the bloom change to the camera's Bloom. HDRP is not supported.
+### From the node Post Process Screen {#post-process-screen-node}
 
-Godot and Unity apply every part of the block with the shared Libera composite shader (`Core/Shared/Shaders/PostProcess`). Unreal uses the same shader for the radial blur. Orthographic cameras get Screens too: the screen falloff and the blur centre follow the orthographic view height. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) shows a flash, radial blur, chromatic aberration and vignette on a timed pulse. Distortion from particles goes through [render targets](render-targets.md): renderers under a Render Texture target write into a slot, and the slot's consumer (`builtin:distortion-composite`) bends the image. Packages carry each renderer's `target` and the scope's `renderTargetSlots`. All three engines draw into slots and run the Distortion composite: the game binds slots with **Libera Render Target Subsystem** in Unreal ([Slots in Unreal](render-targets.md#slots-in-unreal)), `LiberaFxRenderTargetSlots` in Unity and `LiberaRenderTargets` in Godot ([Engine differences](engine-differences.md) lists what each engine draws).
+Preview versions had a node **Post Process Screen**. Replace it with Output Properties:
+
+| Old input | New |
+| --- | --- |
+| Radial Blur | `PostProcess.RadialBlur.Strength` |
+| Blur Centre U, V; Blur Centre at Effect | `PostProcess.RadialBlur.Center`; without it, the effect |
+| Chromatic Aberration | `PostProcess.ChromaticAberration.Strength` |
+| Vignette | `PostProcess.Vignette.Strength` |
+| Flash R, G, B | `PostProcess.Flash.Color` |
+| Weight, Falloff Start, Falloff End, Fade Off Screen, Priority | the same names after `PostProcess.` |
+| Mode: Override | `PostProcess.Override` |
+| Distortion | the strength in the material that draws into **Distortion** |
+| Exposure, Saturation, Contrast, Tint, Bloom | an Output Property of your own, set by the game |
 
 ## Topology backend {#topology-backend}
 

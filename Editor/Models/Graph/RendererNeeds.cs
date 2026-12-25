@@ -104,14 +104,15 @@ public static class RendererNeeds
     [Flags]
     private enum Extra
     {
-        None = 0, MovingTexture = 1, DepthFade = 2, RenderTarget = 4, RenderTargetModel = 8, Distortion = 16, SurfaceMaterial = 32, Fluid = 64, DecalFluid = 128, SceneDepth = 256
+        None = 0, MovingTexture = 1, DepthFade = 2, RenderTarget = 4, RenderTargetModel = 8, Distortion = 16, SurfaceMaterial = 32, Fluid = 64, DecalFluid = 128, SceneDepth = 256, PostProcess = 512
     }
 
     private const string StillTextures = "stillTextures";
     private static readonly (Extra Extra, string Feature)[] Features =
     [
         (Extra.MovingTexture, "movingTextures"), (Extra.DepthFade, "depthFade"), (Extra.RenderTarget, "renderTargets"), (Extra.RenderTargetModel, "renderTargetModels"),
-        (Extra.Distortion, "distortion"), (Extra.SurfaceMaterial, "gpuSurfaceMaterials"), (Extra.Fluid, "fluids"), (Extra.DecalFluid, "decalFluidTextures"), (Extra.SceneDepth, "sceneDepth")
+        (Extra.Distortion, "distortion"), (Extra.SurfaceMaterial, "gpuSurfaceMaterials"), (Extra.Fluid, "fluids"), (Extra.DecalFluid, "decalFluidTextures"), (Extra.SceneDepth, "sceneDepth"),
+        (Extra.PostProcess, "postProcess")
     ];
     private static readonly ConcurrentDictionary<(GraphNodeKind Kind, Extra Extra), IReadOnlyList<string>> Lists = [];
     private static readonly ConditionalWeakTable<IReadOnlyList<NodeParameterSnapshot>, StrongBox<bool>> ReadsSceneDepth = [];
@@ -136,14 +137,14 @@ public static class RendererNeeds
         if (definition.TypeName == "EngineMaterial") return scope.FluidTargets.Contains(node.Id) ? Extra.Fluid : Extra.None;
         if (GpuParticleEditorService.IsGpu(node.Kind) && !GpuParticleEditorService.IsFluid(node.Kind) && node.Parameters is { } parameters)
             return ReadsSceneDepth.GetValue(parameters, _ => new(Read(node, state => GpuSceneDepth.Uses(state.Program), false))).Value ? Extra.SceneDepth : Extra.None;
-        if (definition.RendererCards.Count == 0) return Extra.None;
+        if (definition.RendererCards.Count == 0) return PostProcessModules.Draws(node) ? Extra.PostProcess : Extra.None;
 
         var extra = Extra.None;
         if (RenderTargets.Slot(node) is { } slot)
         {
             extra |= IsSprite(definition) ? Extra.RenderTarget : Extra.RenderTargetModel;
-            // A slot with a consumer changes the picture itself: the only consumer there is distorts it.
-            if (RenderTargets.FindSlot(slot)?.Consumer is { Length: > 0 }) extra |= Extra.Distortion;
+            // What stands in this buffer distorts the picture itself.
+            if (PostProcessModules.ReadsBuffer(slot)) extra |= Extra.Distortion;
         }
         var material = RendererInputs.OuterPin(level, node.Id, RendererInputs.MaterialPort) is { } pin ? scope.Materials.GetValueOrDefault(pin) : null;
         if (material is null && SoftDistance(node) > 0) extra |= Extra.DepthFade;

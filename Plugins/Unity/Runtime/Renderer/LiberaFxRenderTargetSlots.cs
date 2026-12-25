@@ -19,8 +19,6 @@ namespace LiberaFx.Unity
         /// <summary>clearMode InUse: the content is kept between frames while any effect draws into the slot.</summary>
         public bool KeepWhileInUse { get; internal set; }
         public bool DepthTest { get; internal set; } = true;
-        /// <summary>The post-process that reads the slot (builtin:distortion-composite), or empty.</summary>
-        public string Consumer { get; internal set; } = "";
         /// <summary>1 + the last channel that carries a label (R and G only: 2).</summary>
         public int UsedChannels { get; internal set; }
     }
@@ -32,7 +30,7 @@ namespace LiberaFx.Unity
     /// of a format and resolution scale (RegisterRenderTargetFormat) or copied into the game's RenderTexture after
     /// every camera (RegisterRenderTarget). With AutoCreateDefaultSlots (on by default) every slot is bound to a
     /// camera-sized texture (RG16F when only R and G carry labels, else RGBA16F). An unbound slot is skipped: its
-    /// renderers and its consumer do nothing. Sprites under a Render Texture target draw into these textures after
+    /// renderers do nothing. Sprites under a Render Texture target draw into these textures after
     /// the scene's translucency (built-in: a camera command buffer; URP: LiberaFxPostProcessFeature); the Distortion
     /// slot's consumer is the post-process composite (LiberaFxPostProcess).
     /// </summary>
@@ -41,7 +39,7 @@ namespace LiberaFx.Unity
 #endif
     public static partial class LiberaFxRenderTargetSlots
     {
-        public const string DistortionComposite = "builtin:distortion-composite";
+        public const string Distortion = "Distortion"; // the slot that the module Distortion reads
         public const int MaximumSlots = 8;
 
         sealed class Binding
@@ -61,7 +59,6 @@ namespace LiberaFx.Unity
             public float[] clear;
             public string clearMode;
             public bool depthTest = true;
-            public string consumer;
         }
         [Serializable] sealed class FileJson { public SlotJson[] defaultSlots; public SlotJson[] slots; public SlotJson[] renderTargetSlots; }
 
@@ -152,7 +149,7 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        /// <summary>The slot is skipped: its renderers and its consumer do nothing.</summary>
+        /// <summary>The slot is skipped: its renderers do nothing.</summary>
         public static void UnregisterRenderTarget(string slot)
         {
             EnsureBindings();
@@ -250,13 +247,10 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Render target slot '" + name + "' clears EveryFrame or InUse.");
                 if (slot.clear == null || slot.clear.Length != 4 || slot.clear.Any(value => float.IsNaN(value) || Math.Abs(value) > 65504))
                     throw new InvalidOperationException("Render target slot '" + name + "' needs a finite RGBA clear value.");
-                var consumer = slot.consumer ?? "";
-                if (consumer.Length != 0 && consumer != DistortionComposite)
-                    throw new InvalidOperationException("Render target slot '" + name + "': unknown consumer '" + consumer + "'. Known: " + DistortionComposite + ".");
                 result.Add(new LiberaFxRenderTargetSlotDefinition
                 {
                     Name = name, Blend = blend, Clear = new Color(slot.clear[0], slot.clear[1], slot.clear[2], slot.clear[3]),
-                    KeepWhileInUse = mode == "InUse", DepthTest = slot.depthTest, Consumer = consumer, UsedChannels = used
+                    KeepWhileInUse = mode == "InUse", DepthTest = slot.depthTest, UsedChannels = used
                 });
             }
             return result.ToArray();

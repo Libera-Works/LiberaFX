@@ -172,7 +172,6 @@ internal static class EffectNodePlayTests
                 SpawnableGroupPackage.Compile(At(new(Path.GetFullPath("nested.lfxproj"), placed, "5", []), Far));
                 compiled++;
             }
-            catch (InvalidDataException exception) when (exception.Message.Contains("Post Process Screen must be at the top", StringComparison.Ordinal)) { }
             catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or KeyNotFoundException or ArgumentException)
             {
                 different.Add($"{Path.GetFileNameWithoutExtension(path)} without its matrix wires does not compile in an Effect node: {exception.GetType().Name} {exception.Message}");

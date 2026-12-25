@@ -1,7 +1,7 @@
 // #112 render targets (docs/design/post-process.md §1.2–§1.4, §2.1): renderers under a Render Texture target never
 // draw into the scene colour. CPU, Direct Draw and GPU sprites submit their quads to the world's render target
 // registry, which draws them into the slot's per-view texture after translucency (LiberaRenderTargetRegistry.h);
-// the slot's consumer then reads it. Models, ribbons, metaballs and Engine Material sprites are primitives that only the
+// a material of the post process can then read it. Models, ribbons, metaballs and Engine Material sprites are primitives that only the
 // slot's mesh pass draws (FLiberaDrawPlacement::Slot).
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpriteMaterials.h"

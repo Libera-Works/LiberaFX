@@ -1,7 +1,7 @@
 # Post process: effects give values, materials change the screen (#526)
 
-Status: design of 2026-12-25, after a trial in all three engines (§7). The recommendations of §6 are decided (by recommendation, 2026-12-25). It replaces the design of 2026-12-10 (#112). Until
-request 6 of §8 has landed, the node Post Process Screen and the plugins' own pass still do the work.
+Status: design of 2026-12-25, after a trial in all three engines (§7). The recommendations of §6 are decided (by recommendation, 2026-12-25). It replaces the design of 2026-12-10 (#112).
+Built in the six requests of §8.
 
 Decided by the user:
 
@@ -79,8 +79,7 @@ and not nodes in the graph.
 ### 2.3 In the editor and in the package
 
 - An author uses the ordinary **Output Property** node. Its Name offers the list of §2.1 and §2.2; choosing one sets the Type.
-  Add Node finds the same entries by name ("Radial Blur" gives an Output Property with that name). Both come with request 6, when
-  every engine reads them.
+  Add Node finds the same entries by name ("Radial Blur" gives an Output Property with that name).
 - An effect inside an **Effect node** hands these values out as pins of the node, like its other Output Properties. The outer effect
   decides what becomes of them.
 - The beginning `PostProcess.` is reserved. A name that is not in the table, or a wrong type, is an error when the effect is built.
@@ -136,7 +135,6 @@ Numbers of modules are never given twice. An engine that does not know a number 
 - One Controller for each world. **Without one, no effect changes the screen.** A second one does nothing and says so once in the log.
 - When an effect that gives such values, or draws into the buffer Distortion, plays in a world without a Controller, the log says so
   **once**, with what to place. The inspector of the effect says the same in Unity, where the plugin knows the names without playing it.
-  (Until request 6 the old pass still shows Distortion without a Controller, so that message comes with request 6.)
 - The weights also hold for Distortion: they become its material's strength.
 - Weights of modules are shown in the inspector as one slider for each module of the table.
 - The Controller has no place and no order: these are on the engine's asset.
@@ -215,21 +213,20 @@ change of size, and a material that still held it drew nothing (seen in the tria
 
 ### 5.4 Preview
 
-The Live Preview scene of each plugin holds a Controller with the shipped materials. An author sees the effect as a game with the
-defaults shows it.
+The Live Preview of each plugin has a Controller with the shipped materials. An author sees the effect as a game with the
+defaults shows it. In Unity and Godot the preview plays in the open scene: a Controller of the scene comes first there. In Unity the renderer needs the features of §5.2.
 
 ## 6. Decided by recommendation on 2026-12-25
 
 ### 6.1 The node Post Process Screen goes
 
-It goes in the last request before the release candidate, in one step with the block of 16 numbers, the composite shader and the
+It went in the last request before the release candidate, in one step with the block of 16 numbers, the composite shader and the
 `consumer` of a slot. Keeping it means two ways to say the same thing, one of which a game cannot move.
 
 - **HitFlash** is written again by its generator with Output Properties and must look as before (compared with its old pictures).
 - **Projects made with a preview version** show the node as an unknown node and keep all its data. The documentation has one table
   "old input → new name". As before, there is no reader for old formats before the first release.
-- **The frozen HitFlash in `Tests/PastAssets`** is converted once in request 6. The user sees the old and the new picture side by side
-  before it lands.
+- **The frozen HitFlash in `Tests/PastAssets`** was converted once in request 6 (`past-assets.md`), after old and new pictures side by side.
 - Several Screens in one effect, each with its own distance, become one set of values for each effect. No bundled sample uses more than one.
 
 ### 6.2 Exposure, contrast, saturation, tint and bloom go to the game
@@ -365,7 +362,7 @@ A slot definition (project data, shipped with the engine plugin like the engine 
 | `depthTest` | Fragments behind the scene depth are discarded (the target sits in the world) |
 
 - At most 8 slots per project. The default project defines one: **Distortion** = RG signed UV offset (fraction of
-  width, height), Add, clear 0, depth test on. The field `consumer` goes with request 6 (§8): the buffer only offers its texture, and the material that reads it is the game's.
+  width, height), Add, clear 0, depth test on. A slot names no consumer: the buffer only offers its texture, and the material that reads it is the game's.
 - **Runtime binding.** The plugin makes, binds and frees one texture for each slot and view; the game has nothing to
   make. Format and size can be set by the game; a material's RGBA is narrowed by the texture format.
 - **Unbound slot = skipped.** When a slot has no texture, every renderer under a Target with that slot and the

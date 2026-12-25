@@ -250,7 +250,7 @@ auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool 
   if (state ? state->data->dynamicEmissionKeepAlive : packageData.dynamicEmissionKeepAlive) {
     return Result::Ok;
   }
-  // #194: a scope that only draws lifetime-less things (Direct Draws, a Post Process Screen) stays until stopped.
+  // #194: a scope that only draws lifetime-less things (Direct Draws, post process values) stays until stopped.
   if (lifetimeless(scope)) {
     return Result::Ok;
   }

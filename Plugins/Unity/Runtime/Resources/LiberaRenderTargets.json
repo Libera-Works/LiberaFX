@@ -15,7 +15,6 @@
       "picksSlot": true
     }
   ],
-  "consumers": [ "builtin:distortion-composite" ],
   "defaultSlots": [
     {
       "name": "Distortion",
@@ -28,8 +27,7 @@
       "blend": "Add",
       "clear": [ 0, 0, 0, 0 ],
       "clearMode": "EveryFrame",
-      "depthTest": true,
-      "consumer": "builtin:distortion-composite"
+      "depthTest": true
     }
   ]
 }

@@ -4,6 +4,7 @@
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaRenderTargetDefaults.h"
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotScreenValues.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/json.hpp>
@@ -24,7 +25,6 @@ namespace liberafx::godot_adapter::render_targets {
 namespace {
 
 constexpr auto maximumSlots = std::size_t{8};
-constexpr auto distortionComposite = "builtin:distortion-composite";
 
 struct Binding final {
     Format format = Format::RG16F;
@@ -141,14 +141,7 @@ auto readSlot(const godot::Variant& value, SlotDefinition& slot, std::string& er
     }
     const auto depthTest = object.get("depthTest", true);
     slot.depthTest = depthTest.get_type() != godot::Variant::BOOL || static_cast<bool>(depthTest);
-    const auto consumer = object.get("consumer", godot::Variant{});
-    const auto consumerText = consumer.get_type() == godot::Variant::STRING ? std::string(godot::String(consumer).utf8().get_data()) : "";
-    if (!consumerText.empty() && consumerText != distortionComposite)
-    {
-        error = "Render target slot '" + slot.name + "': unknown consumer '" + consumerText + "'. Known: " + distortionComposite + ".";
-        return false;
-    }
-    slot.distortion = consumerText == distortionComposite;
+    slot.distortion = slot.name == "Distortion";
     return true;
 }
 
@@ -318,7 +311,9 @@ void Handle::ensureView(godot::Node& node)
     auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
     if (!camera || camera->get_instance_id() == camera_) return;
     camera_ = camera->get_instance_id();
-    if (slot_ == "Distortion") (void)render_views::warnInPlace(viewport, node, "a Distortion draw"); // #125: it bends the effect alone
+    // #125: in a place it bends the effect alone.
+    if (slot_ == "Distortion" && !render_views::warnInPlace(viewport, node, "a Distortion draw") && !screen_values::controllerOf(node))
+        screen_values::reportMissing(node);
     ensurePostProcessEffect(camera);
 }
 

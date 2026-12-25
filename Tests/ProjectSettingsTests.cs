@@ -216,7 +216,7 @@ internal static class ProjectSettingsTests
     }
 
     private static readonly RenderTargetSlot Glow = new("Glow",
-        [new("Glow R"), new("Glow G"), new("Glow B"), new("Weight")], RenderTargetSlot.BlendAdd, [0, 0, 0, 0], true, null);
+        [new("Glow R"), new("Glow G"), new("Glow B"), new("Weight")], RenderTargetSlot.BlendAdd, [0, 0, 0, 0], true);
 
     private static void TwoUsers(string root)
     {

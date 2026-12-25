@@ -102,6 +102,10 @@ internal static class NotDrawnTests
         Require(State(Node("GpuParticleDecalRenderer")).Text.Contains("Decals are not built.", StringComparison.Ordinal), "a sentence of an engine definition is lost.");
     }
 
+    // A node that changes the screen: an Output Property with a name of LIBERA FX's own (#526).
+    internal static readonly NamedNodePreset Screen = new(NamedNodePreset.PostProcess, "PostProcess.Vignette.Strength");
+    internal static GraphNodeSnapshot ScreenNode(string name) => Snapshot(GraphNodeKind.OutputProperty.Value, name: name) with { Parameters = Screen.Parameters };
+
     private static GraphNodeSnapshot Snapshot(string kind, GraphSnapshot? child = null, string? name = null)
     {
         var definition = GraphNodeDefinition.Find(Kind(kind)) ?? throw new InvalidOperationException(kind);
@@ -131,7 +135,7 @@ internal static class NotDrawnTests
             graph.EnterScopeGraph([]);
             var root = graph.CreateSnapshot();
             // Graph Groups in each other, the layers and the particle's hidden graphs.
-            var inner = Snapshot("GraphGroup", new GraphSnapshot([Snapshot("PostProcessScreen", name: "Screen A"), Snapshot("PostProcessScreen", name: "Screen B")], []), "Inner");
+            var inner = Snapshot("GraphGroup", new GraphSnapshot([ScreenNode("Screen A"), ScreenNode("Screen B")], []), "Inner");
             var group = Snapshot("GraphGroup", new GraphSnapshot([inner], []), "Outer");
             root = GraphLayers.Ensure(root, GraphLayer.Field, out var field);
             root = GraphLayers.Ensure(root, GraphLayer.Topology, out _);
@@ -216,7 +220,7 @@ internal static class NotDrawnTests
     // 2,000 nodes in 5 levels: every level holds 400, one of them the group with the next level.
     private static GraphSnapshot LargeGraph(int levels = 5)
     {
-        var nodes = Enumerable.Range(0, 399).Select(index => Snapshot(index % 10 == 0 ? "PostProcessScreen" : "Float") with { X = index % 20 * 300, Y = index / 20 * 200 });
+        var nodes = Enumerable.Range(0, 399).Select(index => (index % 10 == 0 ? ScreenNode("Screen") : Snapshot("Float")) with { X = index % 20 * 300, Y = index / 20 * 200 });
         return new GraphSnapshot([.. nodes, Snapshot("GraphGroup", levels == 1 ? new GraphSnapshot([], []) : LargeGraph(levels - 1))], []);
     }
 
@@ -429,7 +433,7 @@ internal static class NotDrawnTests
         GpuParticleEditorService.Create(graph, 0, 0);
         GpuParticleEditorService.Create(graph, 0, 320);
         graph.EnterScopeGraph([]);
-        var error = graph.CreateNode(Kind("PostProcessScreen"), 480, 330);
+        var error = graph.CreatePresetNode(Screen, 480, 330);
         var opened = "";
         var view = new GraphEditorView { DataContext = graph };
         var window = new Window { Content = view, Width = 900, Height = 760 };

@@ -11,9 +11,7 @@ namespace liberafx {
 struct SpawnablePackageGlobal;
 
 enum class NamedIoKind : std::uint8_t {
-    InputProperty, InputSignal, OutputProperty, OutputSignal, OwnerMatrix,
-    // #112: a Post Process Screen's values or control rows (16 lanes); read by the runtime, never published.
-    PostProcess
+    InputProperty, InputSignal, OutputProperty, OutputSignal, OwnerMatrix
 };
 
 struct NamedIoPort final {
@@ -115,9 +113,6 @@ public:
     // #290: the owner's matrix (row-major, absolute, 16 values), where an Output Signal without a position is sent from.
     // The caller keeps it alive. Without one: what setOwnerMatrix got, else the origin.
     void setOwnerPlace(const double* ownerMatrix) noexcept;
-    // #112: the Post Process Screens' current rows, 32 doubles each (16 values, then 16 control lanes), in
-    // compile order. count = how many Screens; out may be null to ask only for the count.
-    Result postProcessScreens(double* out, std::uint8_t (*nodes)[16], std::size_t capacity, std::size_t& count) const noexcept;
     // #526: the Output Properties that post_process::propertyIndex knows, one for each call: starts at next = 0, NodeNotFound
     // after the last. values: of the last completed evaluation, a World Position absolute.
     Result postProcessProperty(std::size_t& next, std::size_t& property, double values[4]) const noexcept;

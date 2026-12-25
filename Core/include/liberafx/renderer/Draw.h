@@ -11,28 +11,6 @@ extern "C" {
 
 /* Host ABI records keep this packing whatever the includer uses (see Base.h). */
 #pragma pack(push, 8)
-/* #112 Post Process (docs/design/post-process.md): one Post Process Screen as seen by one camera. values = the 16
-   parameters (deltas; 12-13 the blur centre in screen UV), weight already includes the distance and screen
-   falloffs, mode 0 Blend / 1 Override. */
-typedef struct LiberaPostProcessEntry {
-    float values[16];
-    float weight;
-    int32_t priority;
-    uint32_t mode;
-    uint32_t reserved;
-} LiberaPostProcessEntry;
-/* The root Post Process Screens for one drawing camera, in host convention: cameraToWorld row-major with columns
-   Right, Up, Forward and Position in host world and units; projection as for libera_render_graph_set_view but with
-   the orthographic height and near in host units (the host's coordinate basis converts them). *count is always set;
-   LIBERA_INSUFFICIENT_WORK when capacity is smaller (nothing written). At most 16 Screens. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_entries(
-    LiberaSpawnableHostHandle host, const double cameraToWorld[16], const double projection[4],
-    LiberaPostProcessEntry* entries, uint32_t capacity, uint32_t* count);
-/* Merges every effect's entries for one view into the 16-float block (priority, Override / Blend, sum or max,
-   clamped). out is neutral and *active 0 when nothing takes part, so the engine can skip the pass. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_post_process_merge(
-    const LiberaPostProcessEntry* entries, uint32_t count, float out[16], uint32_t* active);
-
 /* #526 What effects ask of the engine's post process (docs/design/post-process.md §2, §3): their Output Properties
    "PostProcess.<module>.<parameter>". A module is one change of the screen, one material of the engine; its number never changes, and a
    later version can add some. */
@@ -52,7 +30,9 @@ typedef struct LiberaPostProcessModule {
     float weight;     /* after the falloffs */
     float values[8];  /* in the order above, then zeros */
 } LiberaPostProcessModule;
-/* One entry for each module that this effect gives a value, as one drawing camera sees it (cameraToWorld and projection as above).
+/* One entry for each module that this effect gives a value, as one drawing camera sees it, in host convention: cameraToWorld row-major with
+   columns Right, Up, Forward and Position in host world and units; projection as for libera_render_graph_set_view but with the
+   orthographic height and near in host units (the host's coordinate basis converts them).
    *count is always set; LIBERA_INSUFFICIENT_WORK when capacity is smaller (nothing written). LIBERA_POST_PROCESS_MODULES are enough. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_modules(
     LiberaSpawnableHostHandle host, const double cameraToWorld[16], const double projection[4],

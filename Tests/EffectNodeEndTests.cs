@@ -14,8 +14,7 @@ internal static class EffectNodeEndTests
     // effect-node.md, Limits: the only reasons for which a bundled effect may be refused. Any other one is a fault.
     private static readonly string[] Limits =
     [
-        ", whose GPU particles or fluid a Field reads; an Effect node cannot play such an effect yet.",
-        "Post Process Screen must be at the top of the Effect Graph, not inside a group, particle system or spawned group."
+        ", whose GPU particles or fluid a Field reads; an Effect node cannot play such an effect yet."
     ];
 
     public static void Run(string library)

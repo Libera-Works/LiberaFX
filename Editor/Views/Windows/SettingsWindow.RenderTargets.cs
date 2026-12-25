@@ -50,7 +50,7 @@ public partial class SettingsWindow
         var name = "Target";
         for (var suffix = 2; names.Contains(name); ++suffix) name = "Target" + suffix;
         AddRenderTargetRow(new RenderTargetSlot(name,
-            [new(), new(), new(), new()], RenderTargetSlot.BlendAdd, [0, 0, 0, 0], true, null));
+            [new(), new(), new(), new()], RenderTargetSlot.BlendAdd, [0, 0, 0, 0], true));
     }
 
     private void OnDefaultRenderTargetsClick(object? sender, RoutedEventArgs e)
@@ -67,19 +67,17 @@ public partial class SettingsWindow
             LoadRenderTargets(model.TeamProfiles.Active);
     }
 
-    /// <summary>One slot's editors: name, blend, depth test, consumer, clear RGBA and the four channels.</summary>
+    /// <summary>One slot's editors: name, blend, depth test, clear RGBA and the four channels.</summary>
     private sealed class RenderTargetSlotRow
     {
         private readonly TextBox _name = new() { Width = FieldWidth };
         private readonly ComboBox _blend = Choice("RenderTarget.Blend.", RenderTargetSlot.Blends);
         private readonly CheckBox _depthTest = new();
-        private readonly ComboBox _consumer = Choice("RenderTarget.Consumer.", [NoConsumer, .. RenderTargets.Consumers]);
         private readonly TextBox _clear = new() { Width = FieldWidth };
         private readonly ComboBox _clearMode = Choice("RenderTarget.ClearMode.", RenderTargetSlot.ClearModes);
         private readonly TextBox[] _labels = new TextBox[4];
         private readonly CheckBox[] _signed = new CheckBox[4];
         private const double FieldWidth = 220;
-        private const string NoConsumer = "None";
 
         public Border View { get; }
         public string Name => _name.Text?.Trim() ?? "";
@@ -89,14 +87,13 @@ public partial class SettingsWindow
             _name.Text = slot.Name;
             _blend.SelectedItem = slot.Blend;
             _depthTest.IsChecked = slot.DepthTest;
-            _consumer.SelectedItem = string.IsNullOrEmpty(slot.Consumer) ? NoConsumer : slot.Consumer;
             _clear.Text = string.Join(", ", slot.Clear.Select(value => value.ToString(CultureInfo.InvariantCulture)));
             _clearMode.SelectedItem = slot.ClearMode;
             // A label is always in front of its field, or above its column, and every slot has the same columns.
             var settings = new Grid { ColumnDefinitions = new("110,Auto"), ColumnSpacing = 8, RowSpacing = 4, Margin = new Avalonia.Thickness(0, 0, 20, 8) };
             foreach (var (key, field) in new (string, Control)[]
                      {
-                         ("Name", _name), ("Blend", _blend), ("DepthTest", _depthTest), ("Consumer", _consumer), ("Clear", _clear), ("ClearMode", _clearMode)
+                         ("Name", _name), ("Blend", _blend), ("DepthTest", _depthTest), ("Clear", _clear), ("ClearMode", _clearMode)
                      })
             {
                 var row = settings.RowDefinitions.Count;
@@ -165,12 +162,10 @@ public partial class SettingsWindow
             if (clear.Length != 4 || !clear.Select((item, index) =>
                     double.TryParse(item, NumberStyles.Float, CultureInfo.InvariantCulture, out values[index])).All(parsed => parsed))
                 values = [double.NaN, double.NaN, double.NaN, double.NaN];
-            var consumer = _consumer.SelectedItem as string;
             return new RenderTargetSlot(Name,
                 Enumerable.Range(0, 4).Select(c => new RenderTargetChannel(_labels[c].Text?.Trim() ?? "",
                     _signed[c].IsChecked == true ? RenderTargetChannel.Signed : RenderTargetChannel.Unit)).ToArray(),
                 _blend.SelectedItem as string ?? RenderTargetSlot.BlendAdd, values, _depthTest.IsChecked == true,
-                consumer is not null && RenderTargets.Consumers.Contains(consumer) ? consumer : null,
                 _clearMode.SelectedItem as string ?? RenderTargetSlot.ClearEveryFrame);
         }
     }

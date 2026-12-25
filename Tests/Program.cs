@@ -1960,6 +1960,7 @@ internal static class Program
         }
         if (args is ["--post-process"])
         {
+            InitializeIsolatedUi();
             LiberaFx.Tests.PostProcessTests.Run();
             return;
         }

@@ -30,10 +30,10 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     /// <summary>For a menu: a new node of this kind, or a new renderer in this render-target slot. It can be added all the same.</summary>
-    internal NotDrawnState? NotDrawnKind(GraphNodeDefinition definition, string? slot = null)
+    internal NotDrawnState? NotDrawnKind(GraphNodeDefinition definition, string? slot = null, IReadOnlyList<NodeParameterSnapshot>? parameters = null)
     {
         if (RendererJudge is not { } judge) return null;
-        var node = new GraphNodeSnapshot(Guid.Empty, definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: slot is null ? null
+        var node = new GraphNodeSnapshot(Guid.Empty, definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: slot is null ? parameters
             : [new(RenderTargets.ParameterId, "", System.Text.Json.JsonSerializer.SerializeToElement(slot))]);
         return NotDrawnState.Of(judge, node, new([node], []), RendererNeedsScope.Empty) is { IsNotDrawn: true } state ? state : null;
     }

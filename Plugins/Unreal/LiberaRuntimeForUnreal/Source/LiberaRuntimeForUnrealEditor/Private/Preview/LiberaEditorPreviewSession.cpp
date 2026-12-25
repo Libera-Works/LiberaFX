@@ -467,6 +467,10 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
         auto actor = world->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, parameters);
         if (!actor) { Stop(); return false; }
         previewActor.Reset(actor);
+        // Without a Controller an effect does not change the screen (#526).
+        auto controllerParameters = FActorSpawnParameters{};
+        controllerParameters.ObjectFlags = RF_Transient;
+        world->SpawnActor<ALiberaPostProcessController>(controllerParameters);
 
         auto rootComponent = NewObject<USceneComponent>(actor, NAME_None, RF_Transient);
         actor->SetRootComponent(rootComponent);

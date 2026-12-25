@@ -1,7 +1,7 @@
 // Camera projections for the Libera runtime (#124, docs/design/camera-views.md). A host projection is four
 // doubles in Unreal units: X mode (0 perspective / 1 orthographic), Y the vertical field of view in radians or the
 // orthographic view height, Z aspect = width / height, W the near plane distance. liberafx::renderProjectionFromHost
-// turns it into effect space (metres) for the Render Graph; libera_spawnable_host_post_process_entries takes it as is.
+// turns it into effect space (metres) for the Render Graph; libera_spawnable_host_post_process_modules takes it as is.
 #pragma once
 
 #include "CoreMinimal.h"

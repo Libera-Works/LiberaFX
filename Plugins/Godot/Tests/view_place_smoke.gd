@@ -874,7 +874,7 @@ func many_places() -> void:
 
 func cards_without_effect() -> void:
 	if compatibility:
-		return # no Post Process and no Distortion in that renderer
+		return # no passes and no Distortion in that renderer
 	var screen := screen_of(CELL)
 	var ui := ui_of(screen)
 	pattern_rect(ui)
@@ -887,11 +887,11 @@ func cards_without_effect() -> void:
 	add_effect(place, "post-process", 40)
 	await settle()
 	var after := shot(screen)
-	print("OBS: with a Post Process card in the place | ", text(difference(before, after)))
-	check(difference(before, after).y == 0.0, "a Post Process card changes a place: %s" % text(difference(before, after)))
+	print("OBS: with an effect that changes the screen in the place | ", text(difference(before, after)))
+	check(difference(before, after).y == 0.0, "a change of the screen changes a place: %s" % text(difference(before, after)))
 	add_effect(place, "DistortionShockwave", 12)
 	await settle()
-	for card in ["a Post Process card", "a Distortion draw"]:
+	for card in ["a change of the screen", "a Distortion draw"]:
 		var said := told.with(card)
 		check(said.size() == 1 and "Result" in said[0], "%s: one warning that names the place, not %d" % [card, said.size()])
 		if said.size() > 0:

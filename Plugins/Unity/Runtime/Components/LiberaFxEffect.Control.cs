@@ -205,13 +205,12 @@ namespace LiberaFx.Unity
         private NativeSpawnableHost ownerPortHost;
         private bool ownerPortPresent;
 
-        // Which owner ports the package has (#112 Post Process registration); Core writes the Owner Matrix itself.
+        // Which owner ports the package has (#526: and whether it asks for something on the screen); Core writes the Owner Matrix itself.
         private NativeResult ScanOwnerPorts(NativeSpawnableHost current)
         {
             if (!ReferenceEquals(ownerPortHost, current))
             {
                 ownerPortPresent = false;
-                postProcessPresent = false;
                 screenValuesPresent = false;
                 for (var index = 0u; index < 256; index++)
                 {
@@ -227,10 +226,6 @@ namespace LiberaFx.Unity
                     if (name == "OwnerMatrix")
                     {
                         ownerPortPresent = true;
-                    }
-                    else if (name != null && name.StartsWith(PostProcessPortPrefix, StringComparison.Ordinal))
-                    {
-                        postProcessPresent = true;
                     }
                     else if (GivesScreenValues(name))
                     {

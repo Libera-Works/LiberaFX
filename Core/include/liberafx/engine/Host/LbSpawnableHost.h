@@ -285,14 +285,10 @@ public:
                           double effectOut[16]) const;
     Result instancePosition(const std::uint8_t containerId[16], GeneratorInstanceId instanceId,
                             double hostOut[3]) const;
-    // #112 Post Process (docs/design/post-process.md): the root Post Process Screens as seen by one drawing camera
-    // (host camera-to-world, columns Right, Up, Forward, Position in host units, and the host projection: mode,
-    // vertical FOV in radians or orthographic height in host units, width/height, near in host units; #124).
-    // Each entry's weight already includes the distance and screen falloffs; merge them with post_process::merge.
-    Result postProcessEntries(const double hostCameraToWorld[16], const double hostProjection[4],
-        post_process::Entry* out, std::size_t capacity, std::size_t& count) const;
-    // #526: the same for the Output Properties "PostProcess.…" (docs/design/post-process.md §2): one entry for each module
-    // that the effect gives a value, for post_process::mergeModules.
+    // What the effect asks of the engine's post process (docs/design/post-process.md §2), as one drawing camera sees it (host camera-to-world, columns
+    // Right, Up, Forward, Position in host units, and the host projection: mode, vertical FOV in radians or orthographic height in host
+    // units, width/height, near in host units; #124): one entry for each module that its Output Properties "PostProcess.…" give a value, for
+    // post_process::mergeModules. The weight already includes the falloffs.
     Result postProcessModules(const double hostCameraToWorld[16], const double hostProjection[4],
         std::array<post_process::ModuleEntry, post_process::kLbModules>& out, std::size_t& count) const;
     // EffectWorld use only: owner thread, before any host of the frame runs.
@@ -743,10 +739,8 @@ LIBERA_RUNTIME_CORE_API auto featureLevelOf(const SpawnablePackage& package, std
 // Whether the author checked the effect for this renderer in the editor (a project that checks none writes no list). Only the engine can look
 // into its own materials, so its import asks.
 LIBERA_RUNTIME_CORE_API auto checksRenderer(const SpawnablePackage& package, std::string_view renderer) -> bool;
-// The systems of a kind ("gpu": GPU Particles and fluids, "screen") that the package stops at this Feature Level (0: none).
+// The systems of a kind ("gpu": GPU Particles and fluids) that the package stops at this Feature Level (0: none).
 LIBERA_RUNTIME_CORE_API auto systemsOffAt(const SpawnablePackage& package, std::string_view kind, std::uint8_t featureLevel)
     -> std::vector<std::array<std::uint8_t, 16>>;
-// Whether the package has a Post Process Screen that is on at this Feature Level (0: at any).
-LIBERA_RUNTIME_CORE_API auto drawsScreen(const SpawnablePackage& package, std::uint8_t featureLevel) -> bool;
 
 }

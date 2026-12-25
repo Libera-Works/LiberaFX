@@ -15,9 +15,7 @@ public enum DrawLevelsRowKind
     Draw,
     Card,
     /// <summary>A Fluid 2D or 3D (#391): on or off per tier only, since all views share its simulation. Off is stopped, and what shows its texture is off too.</summary>
-    Fluid,
-    /// <summary>A Post Process Screen (#391): on or off per tier only, for the whole effect.</summary>
-    Screen
+    Fluid
 }
 
 /// <summary>One row of the Quality and LOD table.</summary>
@@ -30,7 +28,7 @@ public sealed record DrawLevelsRow(GraphNodeSnapshot Node, DrawLevelsRowKind Kin
     /// <summary>An Effect node copy: it counts its own effect's bands, so its row is on or off per tier only.</summary>
     public bool OwnBands { get; init; }
     /// <summary>It has no LOD bands of this effect: on or off per tier.</summary>
-    public bool TiersOnly => OwnBands || Kind is DrawLevelsRowKind.Screen or DrawLevelsRowKind.Fluid;
+    public bool TiersOnly => OwnBands || Kind == DrawLevelsRowKind.Fluid;
     /// <summary>A row inside an Effect node copy: shown, not edited.</summary>
     public bool ReadOnly { get; init; }
 
@@ -146,13 +144,8 @@ public static class DrawLevelsTree
         var graph = scope.GroupId is { } group ? DrawOrderEdits.Find(root, group)?.ChildGraph : root;
         if (graph is not null)
             rows.AddRange(Fluids(graph).Select(node => new DrawLevelsRow(node, DrawLevelsRowKind.Fluid, []) { ReadOnly = readOnly }));
-        // Over everything that is drawn; the compiler takes them at the top of the effect only.
-        if (scope.GroupId is null)
-            rows.AddRange(root.Nodes.Where(node => node.Kind.Value == ScreenKindName).Select(node => new DrawLevelsRow(node, DrawLevelsRowKind.Screen, []) { ReadOnly = readOnly }));
         return rows;
     }
-
-    public const string ScreenKindName = "PostProcessScreen";
 
     // They are in the scope's Local Field graph; the compiler has moved them out into the scope.
     private static IEnumerable<GraphNodeSnapshot> Fluids(GraphSnapshot scope) =>

@@ -41,17 +41,13 @@ struct LIBERARUNTIMEFORUNREAL_API FLiberaRenderTargetSlotDefinition
     FLinearColor Clear = FLinearColor::Transparent;
 
     /** "EveryFrame" (cleared at the start of every view) or "InUse" (each view keeps its texture while any renderer
-        draws into the slot; when none does, it is cleared once and the consumer stops). */
+        draws into the slot; when none does, it is cleared once). */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     FString ClearMode = TEXT("EveryFrame");
 
     /** Fragments behind the scene depth are discarded. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     bool bDepthTest = true;
-
-    /** The post-process material that reads the slot (builtin:distortion-composite), or empty. */
-    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
-    FString Consumer;
 
     /** Channels a material author fills (labels of R, G, B, A are not empty), for the auto-created format. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
@@ -73,7 +69,7 @@ public:
 
     /** Convenience for samples and prototypes: each world registers every slot at start, as a per-view texture of
         the view's size (RG16F when the slot uses only R and G, else RGBA16F). Turn it off to register slots
-        yourself (ULiberaRenderTargetSubsystem); an unbound slot skips its renderers and its consumer. */
+        yourself (ULiberaRenderTargetSubsystem); an unbound slot skips its renderers. */
     UPROPERTY(Config, EditAnywhere, Category = "Render Targets")
     bool bAutoCreateDefaultSlots = true;
 };
@@ -98,8 +94,8 @@ LIBERARUNTIMEFORUNREAL_API int8 LiberaRenderTargetBlendIndex(const FString& Blen
 /**
  * Render targets at runtime (docs/design/post-process.md §1.3, §2.1): the runtime, not an effect, owns the textures.
  * Register a texture per slot name; renderers under a Render Texture target draw into it with the slot's blend and
- * depth test after translucency, cleared each view (In Use slots: kept while drawn into), then the slot's consumer runs (Distortion: the composite
- * resamples the scene colour). An unbound slot skips its renderers and its consumer (not an error).
+ * depth test after translucency, cleared each view (In Use slots: kept while drawn into), then the materials of the post process can read it (Distortion:
+ * the module of that name). An unbound slot skips its renderers (not an error).
  */
 UCLASS()
 class LIBERARUNTIMEFORUNREAL_API ULiberaRenderTargetSubsystem final : public UWorldSubsystem
@@ -119,11 +115,11 @@ public:
 
     /** Binds a slot to a game texture: every view draws the slot at the view's size in Texture's format and copies
         (resamples) it into Texture afterwards, so game materials can read it. With several views Texture holds the last
-        one. The slot's consumer still runs per view. False for an unknown slot or no texture. */
+        one. False for an unknown slot or no texture. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Render Targets")
     bool RegisterRenderTarget(FName Slot, UTextureRenderTarget2D* Texture);
 
-    /** Unbinds a slot (also one the auto-created defaults bound): its renderers and consumer are skipped. */
+    /** Unbinds a slot (also one the auto-created defaults bound): its renderers are skipped. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Render Targets")
     void UnregisterRenderTarget(FName Slot);
 

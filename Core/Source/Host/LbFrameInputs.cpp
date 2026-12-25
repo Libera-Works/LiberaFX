@@ -82,7 +82,7 @@ auto FrameInputs::needsOwner(const SpawnableHost& host) -> bool
     const auto& ports = host.package().gameIoPorts;
     return std::any_of(ports.begin(), ports.end(), [](const SpawnablePackageGameIoPort& port) {
         return port.kind == static_cast<std::uint8_t>(NamedIoKind::OwnerMatrix) ||
-            port.kind == static_cast<std::uint8_t>(NamedIoKind::PostProcess) || post_process::propertyIndex(port.name.c_str()) >= 0;
+            post_process::propertyIndex(port.name.c_str()) >= 0;
     });
 }
 

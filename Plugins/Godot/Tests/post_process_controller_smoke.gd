@@ -1,15 +1,15 @@
 extends SceneTree
 
 # #526 (docs/design/post-process.md §5.3, §8): the Controller, the entries of a Compositor and the rects after tone mapping. Two SubViewports with
-# cameras of their own look at a wall of small squares in one world. modules.lfxp gives the values of all modules; screen-X.lfxp gives one of
-# them with the old node, and direct-distortion.lfxp draws into the buffer Distortion.
-# Checks: without a Controller nothing changes and the log says once what to place; with one module on, the picture is that of the old pass
-# with this value, in both views; Negative is its formula; the order in the Compositor changes the picture; weights and switches work; a
+# cameras of their own look at a wall of small squares in one world. modules.lfxp gives the values of all modules, and
+# direct-distortion.lfxp draws into the buffer Distortion.
+# Checks: without a Controller nothing changes and the log says once what to place; with one module on, the picture is the plain one
+# with the module's formula worked out here, in both views; the order in the Compositor changes the picture; weights and switches work; a
 # Compositor of the game stays as it is until it gets the passes; a rect takes its module over, also after a change of the size.
 # Fixtures: CommentImageSmokeTests --post-process-fixtures and --render-target-fixtures. Needs a RenderingDevice.
 
 const SIZE := Vector2i(256, 160)
-const COMPARED := {"RadialBlur": 2, "ChromaticAberration": 3, "Vignette": 5, "Flash": 6}
+const COMPARED := {"RadialBlur": 2, "ChromaticAberration": 3, "Negative": 4, "Vignette": 5, "Flash": 6}
 
 class Ear extends Logger:
 	var missing := 0
@@ -53,12 +53,6 @@ func run() -> void:
 	expect(ear.missing == 1, "The log says once what to place (%d)" % ear.missing)
 	all.free()
 
-	var before := {}
-	for name: String in COMPARED:
-		before[name] = await shown("screen-" + name, "old-" + name)
-	var old_ring := await shown("direct-distortion", "old-Distortion")
-	expect(different(plain, old_ring) > 100, "The old pass shows the distortion")
-
 	for camera in cameras:
 		camera.compositor = null
 	controller = ClassDB.instantiate("LiberaPostProcessController")
@@ -70,21 +64,11 @@ func run() -> void:
 	for name: String in COMPARED:
 		only(COMPARED[name])
 		var now := await picture("new-" + name)
-		var other := different(before[name], now)
-		print("OBS: ", name, " changes ", different(plain, now), " pixels, differs from the old pass in ", other)
-		expect(different(plain, now) > 1000 and other <= 20, name + " is what the old pass shows")
+		var other := different(expected(COMPARED[name], plain, all.global_position), now)
+		print("OBS: ", name, " changes ", different(plain, now), " pixels, differs from its formula in ", other)
+		expect(different(plain, now) > 1000 and other <= 40, name + " is its formula")
 	var effects: Array[CompositorEffect] = cameras[1].compositor.compositor_effects
 	expect(effects.size() == 7 and effects[0].is_class("LiberaPostProcessEffect") and effects[6].module == 6, "The camera got the buffers and six passes in the shipped order")
-	only(4)
-	var negative := await picture("new-Negative")
-	var wrong := 0
-	for y in SIZE.y:
-		for x in SIZE.x:
-			var light := plain.get_pixel(x, y).srgb_to_linear().g
-			if absf(Color(0, lerpf(light, 1.0 - light, 0.4), 0).linear_to_srgb().g - negative.get_pixel(x, y).g) > 0.02:
-				wrong += 1
-	expect(wrong <= 20 and different(plain, negative) > 1000, "Negative is its formula (%d pixels are not)" % wrong)
-
 	only(2)
 	await frames(3)
 	for side in 2:
@@ -129,8 +113,8 @@ func run() -> void:
 		camera.compositor = null
 	only(1)
 	var ring := await shown("direct-distortion", "new-Distortion")
-	print("OBS: Distortion differs from the old pass in ", different(old_ring, ring))
-	expect(different(plain, ring) > 100 and different(old_ring, ring) <= 20, "Distortion is what the old pass shows")
+	print("OBS: Distortion changes ", different(plain, ring))
+	expect(different(plain, ring) > 100, "Distortion moves the picture")
 	controller.set_module_weight(1, 0.5)
 	expect(different(ring, await shown("direct-distortion", "half-Distortion")) > 20, "Half the weight is half the distortion")
 	controller.set_module_weight(1, 1.0)
@@ -145,8 +129,8 @@ func run() -> void:
 		layer.add_child(rect)
 		rects.append(rect)
 	var rect_ring := await shown("direct-distortion", "rect-Distortion")
-	print("OBS: Distortion in a rect: ", different(old_ring, rect_ring, 0.08), " pixels are far from the entry's, ", different(plain, rect_ring), " from the plain picture")
-	expect(different(old_ring, rect_ring, 0.08) < different(plain, old_ring) / 4, "A rect draws the module, and the entry leaves it to the rect")
+	print("OBS: Distortion in a rect: ", different(ring, rect_ring, 0.08), " pixels are far from the entry's, ", different(plain, rect_ring), " from the plain picture")
+	expect(different(ring, rect_ring, 0.08) < different(plain, ring) / 4, "A rect draws the module, and the entry leaves it to the rect")
 	expect(different(plain, await picture("rect-idle")) == 0, "A rect without an effect draws nothing")
 	for viewport in views:
 		viewport.size = SIZE / 2
@@ -223,6 +207,55 @@ func shown(fixture: String, label: String) -> Image:
 	player.free()
 	await frames(3)
 	return image
+
+
+# The module's formula (Core/Shared/Shaders/PostModules) on the plain picture, with the values of modules.lfxp.
+func expected(module: int, plain: Image, at: Vector3) -> Image:
+	var result := Image.create(plain.get_width(), plain.get_height(), false, Image.FORMAT_RGBA8)
+	for side in 2:
+		var view := Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
+		view.blit_rect(plain, Rect2i(Vector2i(SIZE.x * side, 0), SIZE), Vector2i.ZERO)
+		view.convert(Image.FORMAT_RGBAF)
+		to_linear(view)
+		var centre := cameras[side].unproject_position(at) / Vector2(SIZE)
+		for y in SIZE.y:
+			for x in SIZE.x:
+				var uv := (Vector2(x, y) + Vector2(0.5, 0.5)) / Vector2(SIZE)
+				var from := uv - Vector2(0.5, 0.5)
+				var colour := sampled(view, uv)
+				match module:
+					2:
+						for tap in range(1, 12):
+							colour += sampled(view, uv.lerp(centre, 0.8 * 0.25 * tap / 12.0))
+						colour /= 12.0
+					3:
+						var apart := from * 0.03 * sqrt(2.0)
+						colour = Color(sampled(view, uv + apart).r, colour.g, sampled(view, uv - apart).b)
+					4:
+						colour = colour.lerp(Color(maxf(0, 1 - colour.r), maxf(0, 1 - colour.g), maxf(0, 1 - colour.b)), 0.4)
+					5:
+						colour *= 1.0 - 0.7 * smoothstep(0.35, 1.0, from.length() * sqrt(2.0))
+					6:
+						colour += Color(0.5, 0.2, 0.1)
+				colour.a = 1.0
+				result.set_pixel(SIZE.x * side + x, y, colour.clamp().linear_to_srgb())
+	return result
+
+
+func to_linear(image: Image) -> void:
+	for y in image.get_height():
+		for x in image.get_width():
+			image.set_pixel(x, y, image.get_pixel(x, y).srgb_to_linear())
+
+
+# As the sampler reads, between four texels.
+func sampled(image: Image, uv: Vector2) -> Color:
+	var at := uv.clamp(Vector2.ZERO, Vector2.ONE) * Vector2(SIZE) - Vector2(0.5, 0.5)
+	var low := Vector2i(at.floor())
+	var part := at - at.floor()
+	var texel := func(x: int, y: int) -> Color: return image.get_pixelv(Vector2i(x, y).clamp(Vector2i.ZERO, SIZE - Vector2i.ONE))
+	var above: Color = texel.call(low.x, low.y).lerp(texel.call(low.x + 1, low.y), part.x)
+	return above.lerp(texel.call(low.x, low.y + 1).lerp(texel.call(low.x + 1, low.y + 1), part.x), part.y)
 
 
 func order(_player: Variant, modules: Array) -> Image:

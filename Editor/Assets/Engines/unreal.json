@@ -39,7 +39,7 @@
         "decalFluidTextures": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.Spawnable.GeneratedDrawFramebuffer" },
         "lights": { "is": "no", "from": "code", "then": "leftOut", "why": "EngineWhy.lightsNotYet" },
         "sceneDepth": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.SceneDepth" },
-        "postProcess": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.PostProcessRadialBlur" },
+        "postProcess": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.PostProcessController" },
         "renderTargets": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.RenderTargets" },
         "renderTargetModels": { "is": "limited", "from": "run", "check": "unreal:Libera.Runtime.RenderTargets", "why": "EngineWhy.targetUnlitOrTranslucent" },
         "distortion": { "is": "yes", "from": "run", "check": "unreal:Libera.Runtime.RenderTargets" }

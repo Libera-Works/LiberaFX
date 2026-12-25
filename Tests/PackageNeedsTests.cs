@@ -51,7 +51,7 @@ internal static class PackageNeedsTests
         try
         {
             TargetRenderers.Current = [new("Unity/builtin", 1), new("Unity/urp", 3)];
-            foreach (var (name, need) in new[] { ("GpuCurl100k", "gpuParticles"), ("HitFlash", "postProcess"), ("Fluid3DFire", "fluids") })
+            foreach (var (name, need) in new[] { ("GpuCurl100k", "gpuParticles"), ("Fluid3DFire", "fluids") })
             {
                 var graph = ParticleSamples.Create(name);
                 foreach (var node in DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Select(place => place.Row.Node).Where(node => GraphNodeDefinition.Find(node.Kind)?.Needs.Contains(need) == true).Reverse().ToArray())   // the cards before their particle

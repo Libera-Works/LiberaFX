@@ -341,6 +341,10 @@ func _connect(invitation: String, certificate: String) -> Error:
 	_apply_placement()
 	_preview_player = ClassDB.instantiate(&"LiberaFxEffect")
 	_preview_root.add_child(_preview_player)
+	# Without a Controller an effect does not change the screen; one of the edited scene comes first.
+	var controller: Node = ClassDB.instantiate(&"LiberaPostProcessController")
+	controller.set_meta("libera_preview", true)
+	_preview_root.add_child(controller)
 	_preview_client = LivePreviewScript.new()
 	_preview_root.add_child(_preview_client)
 	_preview_client.connect("connection_closed", _on_connection_closed)

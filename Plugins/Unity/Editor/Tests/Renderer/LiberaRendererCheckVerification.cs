@@ -37,7 +37,7 @@ namespace LiberaFx.Unity.Editor
                 Same("soft", "Soft particles (Depth Fade): Needs Depth Texture in the URP asset. It is off in the quality level Low, unless the camera switches it on.");
                 Same("decal", "Decals: The URP renderer needs the Decal feature. It is missing in the quality levels Low and Medium, unless the camera uses another renderer.",
                     "Decals: Unity's decals need URP. URP is not used in the quality level Old.");
-                Same("screen", "Post Process Screen: The URP renderer needs the LIBERA FX Post Process feature. It is missing in the quality levels Low and Medium, unless the camera uses another renderer.");
+                Same("screen", "Post Process: The URP renderer needs the LIBERA FX Post Process feature. It is missing in the quality levels Low and Medium, unless the camera uses another renderer.");
                 Same("target", "Render Target: The URP renderer needs the LIBERA FX Post Process feature. It is missing in the quality levels Low and Medium, unless the camera uses another renderer.");
                 Same("plain");
                 void Same(string name, params string[] wanted)
@@ -69,7 +69,7 @@ namespace LiberaFx.Unity.Editor
                 Application.logMessageReceived += Listen;
                 try { AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport); }
                 finally { Application.logMessageReceived -= Listen; }
-                Require(said.Contains("LIBERA FX: " + Root + "/Screen.lfxp: Post Process Screen: ") && said.Contains(name) && !said.Contains("Plain.lfxp"), "The import says: " + said);
+                Require(said.Contains("LIBERA FX: " + Root + "/Screen.lfxp: Post Process: ") && said.Contains(name) && !said.Contains("Plain.lfxp"), "The import says: " + said);
                 var build = LiberaFxRendererCheck.ForBuild(own, new[] { Root + "/Screen.lfxp", Root + "/Plain.lfxp" });
                 Require(build.Contains("Effects: " + Root + "/Screen.lfxp") && !build.Contains("Plain"), "A build says: " + build);
                 Require(LiberaFxRendererCheck.ForBuild(own, new[] { Root + "/Plain.lfxp" }).Length == 0, "Nothing to say for an effect without needs.");

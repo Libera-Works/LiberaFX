@@ -59,7 +59,6 @@ TEST_SHADERS = SHADERS | {".cpp", ".h"}
 # file -> (how many lines, reason).
 ALLOWED: dict[str, tuple[int, str]] = {
     "Core/Source/Interop/LbInteropCpuSpriteGpu.cpp": (1, "the size of another struct"),
-    "Core/Source/Interop/LbInteropPostProcess.cpp": (1, "the size of another struct"),
     "Core/include/liberafx/engine/Gpu/LbGpuVerificationInterop.h": (1, "the size of another struct"),
     "Core/include/liberafx/renderer/Procedural.h": (1, "the size of another struct"),
     "Core/include/liberafx/renderer/Ribbon.h": (1, "the record in the C ABI; Core asserts that it is the same"),

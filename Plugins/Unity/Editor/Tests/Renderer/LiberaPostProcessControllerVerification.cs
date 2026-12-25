@@ -10,11 +10,10 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #526 (docs/design/post-process.md §8): the Controller and the shipped materials, Run in the built-in pipeline, RunUrp in URP.
     /// Two views (in URP side by side in one picture; Unity stretches an image effect of the built-in pipeline over the whole of a render texture)
-    /// look at a wall of small squares. modules.lfxp gives all values; screen-X.lfxp gives one with the old node.
-    /// Checks: without a Controller nothing changes and the log says once what to place; with only one module on, the picture is that of the
-    /// old pass with this value; Negative is its formula; Distortion moves the picture as the old pass does; each view has the centre of the blur
-    /// in its own place; the order of two materials changes the picture; weights and the switch of the Controller work; the materials are
-    /// added once.
+    /// look at a wall of small squares. modules.lfxp gives all values.
+    /// Checks: without a Controller nothing changes and the log says once what to place; with only one module on, the picture is the plain one
+    /// with the module's formula worked out here on the CPU; Distortion moves the picture; each view has the centre of the blur in its own place;
+    /// the order of two materials changes the picture; weights and the switch of the Controller work; the materials are added once.
     /// Fixtures: --post-process-fixtures DIR and --render-target-fixtures DIR2; LIBERAFX_POST_PROCESS_FIXTURE_DIR, LIBERAFX_RENDER_TARGET_FIXTURE_DIR.
     /// </summary>
     [InitializeOnLoad]
@@ -24,9 +23,9 @@ namespace LiberaFx.Unity.Editor
         const string UrpKey = "LiberaPostProcessControllerVerification.Urp";
         const int Wide = 256, High = 128;
         static readonly Camera[] cameras = new Camera[2];
-        static readonly string[] compared = { "RadialBlur", "ChromaticAberration", "Vignette", "Flash" };
+        static readonly LiberaFxPostProcessModule[] compared = { LiberaFxPostProcessModule.RadialBlur, LiberaFxPostProcessModule.ChromaticAberration,
+            LiberaFxPostProcessModule.Negative, LiberaFxPostProcessModule.Vignette, LiberaFxPostProcessModule.Flash };
         static LiberaFxEffect modules, ring;
-        static LiberaFxEffect[] screens;
         static LiberaFxPostProcessController controller;
         static RenderPipelineAsset previousPipeline;
         static readonly RenderTexture[] targets = new RenderTexture[2]; // URP: the same one twice
@@ -97,7 +96,6 @@ namespace LiberaFx.Unity.Editor
                 wall.GetComponent<Renderer>().material = new Material(Shader.Find(Urp ? "Universal Render Pipeline/Unlit" : "Unlit/Texture")) { mainTexture = squares };
 
                 modules = Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "modules.lfxp"));
-                screens = compared.Select(name => Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "screen-" + name + ".lfxp"))).ToArray();
                 ring = Play(Fixture("LIBERAFX_RENDER_TARGET_FIXTURE_DIR", "direct-distortion.lfxp"), new Vector3(-1, -2, 0));
                 startFrame = Time.frameCount;
                 EditorApplication.update += Check;
@@ -133,7 +131,7 @@ namespace LiberaFx.Unity.Editor
         // One effect is seen, the others lie on a layer that no camera draws: all of them stay at the same time.
         static void Show(LiberaFxEffect only)
         {
-            foreach (var effect in screens.Append(modules).Append(ring))
+            foreach (var effect in new[] { modules, ring })
                 foreach (var part in effect.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = effect == only ? 0 : 31;
             foreach (var camera in cameras) camera.cullingMask = ~(1 << 31);
         }
@@ -144,19 +142,13 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.update -= Check;
             try
             {
-                foreach (var effect in screens.Append(modules).Append(ring)) Require(string.IsNullOrEmpty(effect.LastError), effect.name + ": " + effect.LastError);
+                foreach (var effect in new[] { modules, ring }) Require(string.IsNullOrEmpty(effect.LastError), effect.name + ": " + effect.LastError);
                 Show(null);
                 Render("warm");
                 var plain = Render("plain");
                 Show(modules);
                 Require(Different(plain, Render("no-controller")) == 0, "Without a Controller no module changes the screen.");
                 Require(warnings == 1, "The log says once what to place (" + warnings + ").");
-
-                // What the old pass shows.
-                var before = screens.Select((effect, index) => { Show(effect); return Render("old-" + compared[index]); }).ToArray();
-                Show(ring);
-                var oldRing = Render("old-Distortion");
-                Require(Different(plain, oldRing) > 100, "The old pass shows the distortion.");
 
                 foreach (var item in LiberaFxPostProcessSetup.Incomplete()) LiberaFxPostProcessSetup.Add(item);
                 Require(LiberaFxPostProcessSetup.Incomplete().Length == 0, "Every material is there.");
@@ -165,26 +157,15 @@ namespace LiberaFx.Unity.Editor
                 Show(null);
                 Require(Different(plain, Render("controller-alone")) == 0, "A Controller without an effect changes nothing.");
                 Show(modules);
-                for (var index = 0; index < compared.Length; ++index)
+                foreach (var module in compared)
                 {
-                    Only((LiberaFxPostProcessModule)Enum.Parse(typeof(LiberaFxPostProcessModule), compared[index]));
-                    var now = Render("new-" + compared[index]);
-                    var changed = Different(plain, now);
-                    var other = Different(before[index], now);
-                    report += compared[index] + ": changes " + changed + " pixels, differs from the old pass in " + other + "\n";
-                    Require(changed > 1000 && other <= 20, compared[index] + " is what the old pass shows: " + report);
+                    Only(module);
+                    var now = Render("new-" + module);
+                    var expected = Expected(module, plain);
+                    int changed = Different(plain, now), other = Different(expected, now);
+                    report += module + ": changes " + changed + " pixels, differs from its formula in " + other + "\n";
+                    Require(changed > 1000 && other <= 40, report);
                 }
-                Only(LiberaFxPostProcessModule.Negative);
-                var negative = Render("new-Negative");
-                var wrong = 0;
-                for (var index = 0; index < plain.Length; ++index)
-                {
-                    float Expected(byte value) { var linear = Mathf.GammaToLinearSpace(value / 255f); return 255 * Mathf.LinearToGammaSpace(Mathf.Lerp(linear, Mathf.Max(0, 1 - linear), .4f)); }
-                    if (Mathf.Abs(Expected(plain[index].g) - negative[index].g) > 5) ++wrong;
-                }
-                report += "Negative: " + wrong + " pixels are not the formula\n";
-                Require(QualitySettings.activeColorSpace == ColorSpace.Gamma || wrong <= 20, report);
-                Require(Different(plain, negative) > 1000, "Negative changes the picture.");
 
                 // The values that each view got.
                 Only(LiberaFxPostProcessModule.RadialBlur);
@@ -204,8 +185,8 @@ namespace LiberaFx.Unity.Editor
                 Show(ring);
                 Only(LiberaFxPostProcessModule.Distortion);
                 var newRing = Render("new-Distortion");
-                report += "Distortion: differs from the old pass in " + Different(oldRing, newRing) + "\n";
-                Require(Different(plain, newRing) > 100 && Different(oldRing, newRing) <= 20, report);
+                report += "Distortion: changes " + Different(plain, newRing) + "\n";
+                Require(Different(plain, newRing) > 100, report);
                 controller.SetModuleWeight(LiberaFxPostProcessModule.Distortion, .5f);
                 var half = Different(newRing, Render("half-Distortion"));
                 Require(half > 20, "Half the weight is half the distortion (" + half + ").");
@@ -214,7 +195,7 @@ namespace LiberaFx.Unity.Editor
                 Show(modules);
                 foreach (var item in LiberaFxPostProcessSetup.Modules) controller.SetModuleWeight(item, 1);
                 var all = Render("all");
-                Require(Different(before[3], all) > 1000, "All modules together.");
+                Require(Different(plain, all) > 1000, "All modules together.");
                 controller.Weight = 0;
                 Require(Different(plain, Render("weight-0")) == 0, "Weight 0 is off.");
                 controller.Weight = 1;
@@ -263,6 +244,64 @@ namespace LiberaFx.Unity.Editor
                 RenderTexture.active = previous;
                 UnityEngine.Object.Destroy(picture);
             }
+        }
+
+        // The module's formula (Core/Shared/Shaders/PostModules) on the plain picture, with the values of modules.lfxp.
+        static Color32[] Expected(LiberaFxPostProcessModule module, Color32[] plain)
+        {
+            const int width = Wide / 2;
+            var gamma = QualitySettings.activeColorSpace == ColorSpace.Gamma;
+            var expected = new Color32[plain.Length];
+            for (var side = 0; side < 2; ++side)
+            {
+                var from = side * width;
+                Vector3 Texel(int x, int y)
+                {
+                    var pixel = plain[Mathf.Clamp(y, 0, High - 1) * Wide + from + Mathf.Clamp(x, 0, width - 1)];
+                    var colour = new Vector3(pixel.r, pixel.g, pixel.b) / 255;
+                    return gamma ? colour : new Vector3(Mathf.GammaToLinearSpace(colour.x), Mathf.GammaToLinearSpace(colour.y), Mathf.GammaToLinearSpace(colour.z));
+                }
+                // As the sampler reads: V down, half way between texels at the borders of a texel.
+                Vector3 At(Vector2 uv)
+                {
+                    float x = Mathf.Clamp01(uv.x) * width - .5f, y = (1 - Mathf.Clamp01(uv.y)) * High - .5f;
+                    int left = Mathf.FloorToInt(x), low = Mathf.FloorToInt(y);
+                    return Vector3.Lerp(Vector3.Lerp(Texel(left, low), Texel(left + 1, low), x - left), Vector3.Lerp(Texel(left, low + 1), Texel(left + 1, low + 1), x - left), y - low);
+                }
+                var place = cameras[side].WorldToViewportPoint(modules.transform.position);
+                var centre = new Vector2(place.x, 1 - place.y);
+                for (var y = 0; y < High; ++y)
+                    for (var x = 0; x < width; ++x)
+                    {
+                        var uv = new Vector2((x + .5f) / width, 1 - (y + .5f) / High);
+                        var middle = uv - new Vector2(.5f, .5f);
+                        var colour = At(uv);
+                        switch (module)
+                        {
+                            case LiberaFxPostProcessModule.RadialBlur:
+                                for (var tap = 1; tap < 12; ++tap) colour += At(Vector2.Lerp(uv, centre, .8f * .25f * tap / 12));
+                                colour /= 12;
+                                break;
+                            case LiberaFxPostProcessModule.ChromaticAberration:
+                                var apart = middle * (.03f * Mathf.Sqrt(2));
+                                colour = new Vector3(At(uv + apart).x, colour.y, At(uv - apart).z);
+                                break;
+                            case LiberaFxPostProcessModule.Negative:
+                                colour = Vector3.Lerp(colour, Vector3.Max(Vector3.zero, Vector3.one - colour), .4f);
+                                break;
+                            case LiberaFxPostProcessModule.Vignette:
+                                var edge = Mathf.Clamp01((middle.magnitude * Mathf.Sqrt(2) - .35f) / .65f);
+                                colour *= 1 - .7f * edge * edge * (3 - 2 * edge);
+                                break;
+                            case LiberaFxPostProcessModule.Flash:
+                                colour += new Vector3(.5f, .2f, .1f);
+                                break;
+                        }
+                        byte Out(float value) => (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(gamma ? value : Mathf.LinearToGammaSpace(value)));
+                        expected[y * Wide + from + x] = new Color32(Out(colour.x), Out(colour.y), Out(colour.z), 255);
+                    }
+            }
+            return expected;
         }
 
         static int Different(Color32[] a, Color32[] b)

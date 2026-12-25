@@ -22,7 +22,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderTargets, Log, All);
 namespace
 {
 constexpr int32 MaximumSlots = 8;
-const TCHAR* DistortionComposite = TEXT("builtin:distortion-composite");
+const TCHAR* Distortion = TEXT("Distortion"); // the slot that the module Distortion reads (#526)
 
 bool ReadSlot(const TSharedPtr<FJsonObject>& object, FLiberaRenderTargetSlotDefinition& slot, FString& error)
 {
@@ -84,13 +84,6 @@ bool ReadSlot(const TSharedPtr<FJsonObject>& object, FLiberaRenderTargetSlotDefi
     slot.Clear = FLinearColor(float(values[0]), float(values[1]), float(values[2]), float(values[3]));
     slot.bDepthTest = true;
     object->TryGetBoolField(TEXT("depthTest"), slot.bDepthTest);
-    slot.Consumer.Reset();
-    object->TryGetStringField(TEXT("consumer"), slot.Consumer);
-    if (!slot.Consumer.IsEmpty() && slot.Consumer != DistortionComposite)
-    {
-        error = FString::Printf(TEXT("Render target slot '%s': unknown consumer '%s'. Known: %s."), *name, *slot.Consumer, DistortionComposite);
-        return false;
-    }
     return true;
 }
 
@@ -324,7 +317,7 @@ FRDGTextureRef FLiberaRenderTargetRegistry::Render(FRDGBuilder& Graph, const FSc
             draws.Add(draw);
         }
         // #132 In Use: a view's texture survives while anything draws into the slot; with nothing to draw it is
-        // dropped, so the consumer stops and the next draw starts from the clear value.
+        // dropped, and the next draw starts from the clear value.
         const auto keepKey = TPair<FName, uint32>(slot.Pass.Slot, viewKey);
         const auto keeps = slot.bInUse && viewKey != 0;
         FRDGTextureRef kept = nullptr;
@@ -383,7 +376,7 @@ bool ULiberaRenderTargetSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
     const auto* world = Outer ? Outer->GetWorld() : nullptr;
     return world && (world->WorldType == EWorldType::Game || world->WorldType == EWorldType::PIE ||
-        world->WorldType == EWorldType::Editor);
+        world->WorldType == EWorldType::Editor || world->WorldType == EWorldType::EditorPreview);
 }
 
 void ULiberaRenderTargetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -472,7 +465,7 @@ bool ULiberaRenderTargetSubsystem::DrawsDistortion() const
     if (!Registry) return false;
     const auto used = Registry->GetSlotsInUse();
     for (const auto& slot : GetLiberaRenderTargetSlots())
-        if (slot.Consumer == DistortionComposite && used.Contains(slot.Name) && Bindings.Contains(slot.Name)) return true;
+        if (slot.Name == Distortion && used.Contains(slot.Name) && Bindings.Contains(slot.Name)) return true;
     return false;
 }
 
@@ -490,7 +483,7 @@ void ULiberaRenderTargetSubsystem::PublishBindings()
         slot.Pass.bDepthTest = definition.bDepthTest;
         slot.Pass.Format = PixelFormat(binding->Format);
         slot.Pass.Scale = binding->Scale;
-        slot.bDistortion = definition.Consumer == DistortionComposite;
+        slot.bDistortion = definition.Name == Distortion;
         slot.bInUse = definition.ClearMode == TEXT("InUse");
         if (auto* texture = binding->Texture.Get())
         {

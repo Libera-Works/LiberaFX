@@ -162,7 +162,7 @@ public sealed class NodeCatalogViewModel : Tool
             .Concat(graph.NamedNodePresets().Select(preset =>
             {
                 var canCreate = graph.CanCreateNode(preset.NodeKind, out var reason);
-                return new NodeCatalogEntryViewModel(preset, canCreate, reason) { NotDrawn = GraphNodeDefinition.Find(preset.NodeKind) is { } definition ? graph.NotDrawnKind(definition) : null };
+                return new NodeCatalogEntryViewModel(preset, canCreate, reason) { NotDrawn = GraphNodeDefinition.Find(preset.NodeKind) is { } definition ? graph.NotDrawnKind(definition, parameters: preset.Parameters) : null };
             }))
             .ToArray();
     }
@@ -316,6 +316,18 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
             Group = $"{text.Get("Editor.CoreNodes")} / {text.GetOrDefault("PointSet.Group", "Point Sets")}";
             SearchTerms = $"{text.GetNodeSearchTerms("PointSet.Preset.Bones", OriginalName)} {text.GetNodeSearchTerms("PointSet.Group", "Point Sets")} " +
                           string.Join(" ", GraphNodeDefinition.Find(preset.NodeKind)?.Keywords ?? []);
+            return;
+        }
+        if (preset.Kind == NamedNodePreset.PostProcess)
+        {
+            var key = PostProcessModules.LabelKey(PostProcessModules.Find(preset.Name)!);
+            Name = text.GetNodeLabel(key, preset.Name);
+            OriginalName = preset.Name;
+            KindName = preset.NodeKind.Value;
+            Namespace = "PostProcess";
+            QualifiedName = preset.Name;
+            Group = $"{text.Get("Editor.CoreNodes")} / {text.Get("PostProcess.Group")}";
+            SearchTerms = $"{text.GetNodeSearchTerms(key, preset.Name)} {text.GetNodeSearchTerms("PostProcess.Group", "Post Process")} {preset.Name}";
             return;
         }
         Name = (field ? "◇ " : "◆ ") + preset.Name;
