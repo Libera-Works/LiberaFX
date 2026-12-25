@@ -35,6 +35,10 @@ public static partial class GpuRenderGraph
             return (_nodes, results);
         }
 
+        /// <summary>In a kernel, a lane of a vector that was just made of numbers is that number.</summary>
+        private string? Lane(string vector, int index) => IsKernel && _nodes.FirstOrDefault(item => item.Id == vector) is { Op: GpuOp.Compose, Inputs: var lanes } &&
+            lanes.Count == Width(_types[vector]) ? lanes[index] : null;
+
         /// <summary>The nodes that read the particle or draw a random number. In a Render Graph other nodes do that (Render Particle).</summary>
         private static void AddKernelNodes(Action<Action<Translation>, ReadOnlySpan<string>> add)
         {
@@ -95,8 +99,10 @@ public static partial class GpuRenderGraph
             /// <summary>The output pins of this node that a wire reads.</summary>
             public IReadOnlyList<string> ReadPorts => builder._read[node.Id];
 
+            /// <summary>The random number <paramref name="unit"/> between two pins; between 0 and 1 it is that number itself.</summary>
             public string Range(string low, string high, GpuType result, string unit)
             {
+                if (Source(low) is null && Source(high) is null && Default(low, Width(result)).All(value => value == 0) && Default(high, Width(result)).All(value => value == 1)) return unit;
                 var from = Input(low, result);
                 return Emit(result, GpuOp.Lerp, from, Input(high, result), unit);
             }

@@ -171,24 +171,25 @@ public static partial class GpuKernelGroups
         graph = Read(GraphPolymorphism.Lower(ParticleRandomLowering.Lower(graph, place)), sinks.Keys);
         var (made, values) = GpuRenderGraph.TranslateKernelNodes(group, graph, $"__group_{card.Id}_", sources, sinks);
         foreach (var (output, stand) in ends) results[output] = values[stand];
-        return Spread([.. emitter, .. made], sinks.Keys.Select(sink => values[sink]));
+        return Spread([.. emitter, .. made], sinks.Keys.Select(sink => values[sink]), sources.Values.Where(source => source.Item2 == GpuType.Float).Select(source => source.Item1).ToHashSet(StringComparer.Ordinal));
     }
 
     /// <summary>
     /// A number that becomes a vector only to scale one goes in as the number: the GPU's arithmetic does that itself, the CPU's needs a
     /// card for it. Then the operators that something reads.
+    /// <paramref name="numbers"/>: the numbers that come in from outside the group.
     /// </summary>
-    private static IReadOnlyList<GpuNode> Spread(List<GpuNode> nodes, IEnumerable<string> ends)
+    private static IReadOnlyList<GpuNode> Spread(List<GpuNode> nodes, IEnumerable<string> ends, IReadOnlySet<string> numbers)
     {
         var byId = nodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
-        string? Number(string id) => byId.GetValueOrDefault(id) is { Op: GpuOp.Compose, Inputs: [var first, ..] all } && byId.GetValueOrDefault(first) is { Type: GpuType.Float } && all.All(input => input == first) ? first : null;
+        string? Number(string id) => byId.GetValueOrDefault(id) is { Op: GpuOp.Compose, Inputs: [var first, ..] all } && (numbers.Contains(first) || byId.GetValueOrDefault(first) is { Type: GpuType.Float }) && all.All(input => input == first) ? first : null;
         for (var index = 0; index < nodes.Count; index++)
         {
             var node = nodes[index];
             if (GpuOperationRegistry.Operations[node.Op].Policy is not (TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast)) continue;
-            var numbers = node.Inputs.Select(Number).ToArray();
-            if (numbers.All(number => number is not null)) continue; // the result keeps its type from one of them
-            nodes[index] = byId[node.Id] = node with { Inputs = node.Inputs.Select((input, at) => numbers[at] ?? input).ToList() };
+            var narrow = node.Inputs.Select(Number).ToArray();
+            if (narrow.All(number => number is not null)) continue; // the result keeps its type from one of them
+            nodes[index] = byId[node.Id] = node with { Inputs = node.Inputs.Select((input, at) => narrow[at] ?? input).ToList() };
         }
         var read = new HashSet<string>(StringComparer.Ordinal);
         var waiting = new Stack<string>(ends);

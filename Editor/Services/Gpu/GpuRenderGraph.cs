@@ -348,7 +348,7 @@ public static partial class GpuRenderGraph
             _ => throw new InvalidDataException("GPU Render Graph values have 1 to 4 components.")
         };
         private string Component(string source, int index) =>
-            Width(_types[source]) == 1 ? source : Emit(GpuOp.Component, GpuType.Float, [source], component: index);
+            Width(_types[source]) == 1 ? source : Lane(source, index) ?? Emit(GpuOp.Component, GpuType.Float, [source], component: index);
 
         /// <summary>Converts between float widths: broadcast a scalar, drop lanes, or fill missing lanes.</summary>
         private string Coerce(string source, GpuType target, double fill = 0)

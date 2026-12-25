@@ -37,6 +37,7 @@ internal static class GpuKernelGroupTests
         VerifyEveryNode();
         VerifyProgram();
         VerifyPrecision();
+        VerifyRandomNumber();
         VerifyMistakes();
         VerifyLinked();
         VerifyEditor(null);
@@ -75,6 +76,7 @@ internal static class GpuKernelGroupTests
             ("Add", One("Add", "a", ("b", "float", 2d)), true), ("Multiply without a wire", One("Multiply", "a", ("b", "float", 3d)), false),
             ("Sine", One("Sin", "a"), true), ("Particle Age", One("CpuParticleAge", null), false), ("Time", clock, false),
             ("Random Float", One("RandomFloat", null, ("min", "float", 2d), ("max", "float", 5d), ("nodeSeed", "float", 7d)), false),
+            ("Random Float from 0 to 1", One("RandomFloat", null, ("min", "float", 0d), ("max", "float", 1d), ("nodeSeed", "float", 7d)), false),
             ("Random Vector", Lane("RandomVector3", "y"), false), ("Random Unit Sphere x", Lane("RandomUnitSphere", "x"), false),
             ("Random Unit Sphere y", Lane("RandomUnitSphere", "y"), false), ("Random In Sphere z", Lane("RandomInSphere", "z"), false),
             ("F-Curve over a wire", One("FloatFCurve", "time", ("lut", "string", "off")), true), ("F-Curve over the time", One("FloatFCurve", null, ("lut", "string", "off")), false),
@@ -280,6 +282,17 @@ internal static class GpuKernelGroupTests
             }
         }
         finally { MathPrecision.Current = before; }
+    }
+
+    /// <summary>A Random Float from 0 to 1 is the random number itself; with other limits, or a wire to one, it is a Lerp of it.</summary>
+    private static void VerifyRandomNumber()
+    {
+        int Lerps(double low, double high) => Expanded(Particle(One("RandomFloat", null, ("min", "float", low), ("max", "float", high), ("nodeSeed", "float", 7d)), false)).Program
+            .Kernels.Single(kernel => kernel.Id == "update").Nodes.Count(node => node.Op == GpuOp.Lerp && node.Id.Contains(Card, StringComparison.Ordinal));
+        Require(Lerps(0, 1) == 0, "A Random Float from 0 to 1 needs no Lerp.");
+        Require(Lerps(2, 5) == 1 && Lerps(0, 2) == 1 && Lerps(-1, 1) == 1, "With other limits it needs one.");
+        var wired = Expanded(Particle(One("RandomFloat", "min", ("max", "float", 1d)), true)).Program.Kernels.Single(kernel => kernel.Id == "update");
+        Require(wired.Nodes.Any(node => node.Op == GpuOp.Lerp && node.Id.Contains(Card, StringComparison.Ordinal)), "A wire to a limit needs one too.");
     }
 
     private static void VerifyMistakes()
