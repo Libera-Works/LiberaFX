@@ -20,6 +20,9 @@ namespace LiberaFx.Unity
         internal string sharedKey;
         internal readonly LiberaFxProceduralDefinition definition;
 
+        /// <summary>#380 _LiberaEngineModel of a Procedural Material on an imported mesh (LiberaEngineMesh.hlsl).</summary>
+        internal static float EngineModel(Mesh mesh) => mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0) ? 1 : 2;
+
         internal static LiberaFxProceduralResource Acquire(LiberaFxProceduralDescription description, LiberaFxProceduralDefinition definition,
             Dictionary<string, LiberaFxProceduralResource> resources, LiberaFxRenderStatisticsCounter statistics,
             CoordinateBasis? basis = null)

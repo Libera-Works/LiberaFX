@@ -82,8 +82,8 @@ namespace LiberaFx.Unity.Editor
                     // Direct Draw: the middle at 0 m. The particles: born after 1 s and 2 s, at 0.75 and 1.75 m.
                     var v = Mathf.Repeat((direct ? .5f : 1.25f) - ((y + .5f) / 64 - 1), 1);
                     if (u >= .5f) ++halves;
-                    if (item.noUv) { seen.Add(color); continue; }
-                    if (v < .06f || v > .94f || Math.Abs(color.r - u) < .02f && Math.Abs(color.g - v) < .05f && Math.Abs(color.b - .5f) < .01f) continue;
+                    if (item.noUv) { seen.Add(color); u = v = 0; }
+                    if (!item.noUv && (v < .06f || v > .94f) || Math.Abs(color.r - u) < .02f && Math.Abs(color.g - v) < .05f && Math.Abs(color.b - .5f) < .01f) continue;
                     if (wrong++ == 0) first = color + " where (" + u + ", " + v + ", 0.5) belongs";
                 }
             var squares = direct ? 4 : 8;

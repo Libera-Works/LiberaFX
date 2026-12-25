@@ -71,16 +71,16 @@ void CheckSquares(FAutomationTestBase& test, const LiberaMaterialParameterPixels
         const auto color = FVector(shown.Pixels[index].R.GetFloat(), shown.Pixels[index].G.GetFloat(), shown.Pixels[index].B.GetFloat());
         if (color.X + color.Y + color.Z < 0.01) continue;
         ++drawn;
-        const auto u = FMath::Frac((index % size + 0.5) / metre + 0.5); // the squares stand 2 m apart, at -3, -1, 1 and 3 m
+        auto u = FMath::Frac((index % size + 0.5) / metre + 0.5); // the squares stand 2 m apart, at -3, -1, 1 and 3 m
         // Direct Draw: the middle at 0 m. The particles: born after 1 s and 2 s, at 0.75 and 1.75 m.
-        const auto v = FMath::Frac((direct ? 0.5 : 1.25) - (7.0 - (index / size + 0.5) / metre) + 8);
+        auto v = FMath::Frac((direct ? 0.5 : 1.25) - (7.0 - (index / size + 0.5) / metre) + 8);
         halves += u >= 0.5;
         if (!uvs)
         {
             seen.Add(color.ToString());
-            continue;
+            u = v = 0;
         }
-        if (v < 0.06 || v > 0.94 || (FMath::Abs(color.X - u) < 0.02 && FMath::Abs(color.Y - v) < 0.05 && FMath::Abs(color.Z - 0.5) < 0.01)) continue;
+        if ((uvs && (v < 0.06 || v > 0.94)) || (FMath::Abs(color.X - u) < 0.02 && FMath::Abs(color.Y - v) < 0.05 && FMath::Abs(color.Z - 0.5) < 0.01)) continue;
         if (wrong++ == 0) first = FString::Printf(TEXT("%s where (%.3f, %.3f, 0.5) belongs"), *color.ToString(), u, v);
     }
     const auto whole = (direct ? 4 : 8) * metre * metre;

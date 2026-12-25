@@ -266,7 +266,7 @@ namespace LiberaFx.Unity
                         if (parameter.kind == "scalar") state.SetFloat(id, lanes.Length > 0 ? ToFloat(lanes[0]) : 0);
                         else state.SetVector(id, new Vector4(Lane(lanes, 0), Lane(lanes, 1), Lane(lanes, 2), Lane(lanes, 3)));
                     }
-                    if (onEngineModel) state.SetFloat(EngineModelId, 1);
+                    if (onEngineModel) state.SetFloat(EngineModelId, LiberaFxProceduralResource.EngineModel(mesh));
                     var submission = new LiberaFxRenderSubmission(state, statistics)
                         { owner = parent, useMeshRendererLighting = true, sort = definition.sort };
                     submission.Configure(mesh, materials[slot], slot, parent.gameObject.layer, statistics);

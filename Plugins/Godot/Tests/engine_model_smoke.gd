@@ -67,9 +67,10 @@ func square(package: String, how: String, uvs: bool) -> void:
 				halves += 1
 			if not uvs:
 				seen[pixel_color.to_html()] = true
-				continue
+				u = 0.0
+				v = 0.0
 			var shown := linear(pixel_color)
-			if v < 0.06 or v > 0.94 or (absf(shown.x - u) < 0.02 and absf(shown.y - v) < 0.05 and absf(shown.z - 0.5) < 0.01):
+			if (uvs and (v < 0.06 or v > 0.94)) or (absf(shown.x - u) < 0.02 and absf(shown.y - v) < 0.05 and absf(shown.z - 0.5) < 0.01):
 				continue
 			wrong += 1
 			if first.is_empty():

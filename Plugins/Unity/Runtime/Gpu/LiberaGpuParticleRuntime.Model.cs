@@ -85,7 +85,7 @@ namespace LiberaFx.Unity
             foreach (var block in modelProperties)
             {
                 pixels?.BindFragment(block);
-                if (modelId == null) block.SetFloat(EngineModelId, 1);
+                if (modelId == null) block.SetFloat(EngineModelId, LiberaFxProceduralResource.EngineModel(mesh));
             }
             if (modelId == null) return;
             proceduralModelDraw = true;

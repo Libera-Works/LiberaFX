@@ -476,6 +476,11 @@ ENDCG } } }
                 VerifyTower(item);
                 return;
             }
+            if (item.square && !item.values) // before the worlds: it stands in one
+            {
+                VerifySquare(item);
+                return;
+            }
             if (item.world != World.None)
             {
                 VerifyWorld(item, components);
@@ -494,11 +499,6 @@ ENDCG } } }
             if (item.color)
             {
                 Pixels(item, 0, (at, color) => Near(color, 1, 1, 1));
-                return;
-            }
-            if (item.square && !item.values)
-            {
-                VerifySquare(item);
                 return;
             }
             if (item.square) VerifySquareRoute(item);
