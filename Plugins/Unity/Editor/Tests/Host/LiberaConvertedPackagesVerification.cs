@@ -111,44 +111,9 @@ namespace LiberaFx.Unity.Editor
                 }
                 Object.DestroyImmediate(effect.gameObject);
                 if (++at < Cases.Length) Load();
-                else
-                {
-                    FlowMap();
-                    Finish(null);
-                }
+                else Finish(null);
             }
             catch (Exception error) { Finish(error); }
-        }
-
-        static void FlowMap()
-        {
-            const string identity = "/Game/FX/T_GodotFlow.T_GodotFlow";
-            var file = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_FLOW_MAP_FIXTURE");
-            Require(!string.IsNullOrEmpty(file) && File.Exists(file), "Set LIBERAFX_UNITY_FLOW_MAP_FIXTURE.");
-            File.Copy(file, AssetPath, true);
-            AssetDatabase.ImportAsset(AssetPath, ImportAssetOptions.ForceSynchronousImport);
-            var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(AssetPath);
-            var owner = new GameObject("Flow map");
-            owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure the flow map: " + effect.LastError);
-            owner.SetActive(true);
-            Require(effect.Play() != NativeResult.Ok && effect.LastError.Contains("'" + identity + "'") && effect.LastError.Contains("Render Assets"),
-                "The error names the missing texture and where to add it: " + effect.LastError);
-            Object.DestroyImmediate(owner);
-
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = identity, texture = Texture2D.grayTexture } });
-            owner = new GameObject("Flow map with its texture");
-            owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure the flow map with its texture: " + effect.LastError);
-            owner.SetActive(true);
-            Require(effect.Play() == NativeResult.Ok && string.IsNullOrEmpty(effect.LastError), "The flow map plays with its texture: " + effect.LastError);
-            Object.DestroyImmediate(owner);
-            Object.DestroyImmediate(bindings);
-            report += "flow map: the error names the texture, and it plays with it\n";
         }
 
         static int Lit(string label)

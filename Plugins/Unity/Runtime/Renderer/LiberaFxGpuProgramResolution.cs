@@ -35,7 +35,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Unity GPU renderer size binding is mismatched for " + nodeId + ".");
             var generated = GeneratedResources(payload, index, info.resourceCount);
             var generatedIds = new HashSet<string>(generated.Select(reference => reference.resourceId), StringComparer.Ordinal);
-            var programTextures = WithNamedTextures(metadata, configured.textures, nodeId);
+            var programTextures = configured.textures ?? Array.Empty<LiberaGpuTextureBinding>();
             ValidateGpuTextures(metadata, programTextures, nodeId, generatedIds, gpuProgram);
             var materials = RendererMaterials(payload, index, NativeDescriptions.ListMaterials, renderer.materialCount);
             var textures = RendererTextures(payload, index, NativeDescriptions.ListTextures, renderer.textureCount);
@@ -353,23 +353,6 @@ namespace LiberaFx.Unity
             string slot, bool hasBounds, uint boundsMode, double padding, double* center, double* extent) =>
             LiberaFxDrawSort.FromCore(targetKind, slotBlend, sortGroup, globalOrder, order, slot, hasBounds, boundsMode, padding,
                 new[] { center[0], center[1], center[2] }, new[] { extent[0], extent[1], extent[2] });
-
-        // The Flow Maps the simulation reads: the entry's own textures first, then what the import, the overrides or the
-        // binding asset's Render Assets have for the name in the package.
-        private LiberaGpuTextureBinding[] WithNamedTextures(LiberaGpuMetadata metadata, LiberaGpuTextureBinding[] own, string nodeId)
-        {
-            var textures = new List<LiberaGpuTextureBinding>(own ?? Array.Empty<LiberaGpuTextureBinding>());
-            foreach (var resource in metadata.resources)
-            {
-                if (resource.kind != "FlowMap2D" || textures.Exists(texture => texture?.resourceId == resource.id)) continue;
-                if (!renderAssets.TryGetValue(resource.path, out var asset) || !asset.texture)
-                    throw new InvalidOperationException("The GPU particles of node " + nodeId + " read the texture '" + resource.path + "' (" +
-                        resource.id + "), which Unity does not find. Add an entry with this name as the Asset Identity and your texture to the Resource " +
-                        "Overrides in the import settings of the effect, or to the Render Assets of its Engine Bindings.");
-                textures.Add(new LiberaGpuTextureBinding { resourceId = resource.id, texture = asset.texture });
-            }
-            return textures.ToArray();
-        }
 
         private static void ValidateGpuTextures(LiberaGpuMetadata metadata,
             LiberaGpuTextureBinding[] bindings, string nodeId, ISet<string> generated = null, LiberaGpuProgram program = null)

@@ -207,8 +207,7 @@ path or by GUID. Its import settings have **Resource Overrides** and
 assign the asset to **Package**. Assign a binding asset
 (**Assets → Create → LiberaFx → Unity Bindings**) to **Engine Bindings** when
 the package needs keys the importer cannot resolve. GPU particles need no
-binding: a texture that they read, such as a Flow Map, is found as every other
-asset is. Enable **Play On Enable** and enter Play
+binding. Enable **Play On Enable** and enter Play
 Mode, or call `Play()` explicitly. Inspect `LastError` on failure and use
 `SignalReceived` and `PropertyChanged` to observe authored outputs.
 

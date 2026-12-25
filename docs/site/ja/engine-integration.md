@@ -196,8 +196,8 @@ Windows の例は次のとおりです。
 `LiberaFxEffect` を追加し、**Package** にアセットを割り当てます。
 インポーターが解決できないキーがあるときは、割り当てアセット
 （**Assets → Create → LiberaFx → Unity Bindings**）を **Engine Bindings** に指定します。
-GPU パーティクルに割り当ては要りません。Flow Map のように GPU パーティクルが読むテクスチャも、
-ほかのアセットと同じ方法で見つかります。**Play On Enable** を有効にして Play Mode に入るか、
+GPU パーティクルに割り当ては要りません。
+**Play On Enable** を有効にして Play Mode に入るか、
 `Play()` を呼びます。開始に失敗した場合は `LastError` を確認し、出力は
 `SignalReceived` と `PropertyChanged` で受け取ります。
 

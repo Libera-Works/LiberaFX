@@ -316,11 +316,8 @@ before native OnStart. The package's authored parameter name remains unchanged;
 the mapping only selects the Unity property used by MaterialPropertyBlock.
 
 GPU nodes require the package's executable `GpuPrograms` payload. They play
-without a GPU program binding. A simulation texture that the package names (a
-Flow Map) is looked up like every other asset: import, Resource Overrides, then
-the binding asset's Render Assets; without it Play fails and LastError names it.
-An entry in GPU Programs, by node GUID, can still replace such a texture; its
-size scale must be the renderer's. The package carries the program (register packets for the shared
+without a GPU program binding. An entry in GPU Programs, by node GUID, still
+wins; its size scale must be the renderer's. The package carries the program (register packets for the shared
 interpreter in Resources), the Render Graph and the sprite or model material
 choice (resolved through the material bindings); there is no per-effect
 ComputeShader, and runtime shader compilation and filesystem-path loading are
