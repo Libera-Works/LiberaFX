@@ -63,6 +63,7 @@ namespace LiberaFx.Unity.Editor
             internal bool live;    // #380 a Procedural Model that changes while it plays (LiberaLiveShapeCases.cs)
             internal bool square, noUv; // #380 a Procedural Material on an Engine Model (LiberaEngineModelCases.cs)
             internal bool tower;   // #192 a Procedural Model that starts from the engine's cube (LiberaModelShapeCases.cs)
+            internal bool strip, spread; // #351 a movement in a texture (LiberaVertexTextureCases.cs); spread: each particle has its own start
             internal bool space;   // #403 the place in the model (LiberaModelSpaceCases.cs)
             internal bool graph;   // with a Shader Graph of its two sub graphs
             internal bool urp, deferred;
@@ -99,7 +100,7 @@ namespace LiberaFx.Unity.Editor
             new Case { name = "URP sub graph, Glow", package = "parameters-cpu-model", shader = "Glow", route = "expanded", pick = "studio.params/Glow" },
             new Case { name = "URP sub graph, ParticleTime", package = "parameters-cpu-model", shader = "Time", route = "expanded", pick = "libera.params/ParticleTime" },
             new Case { name = "URP sub graph, a name the list lacks", package = "parameters-cpu-model", shader = "Gone", route = "expanded", pick = "studio.params/Gone" }
-        }.Concat(SpaceGraphCases()).Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(EngineModelCases()).Concat(UvCases()).Concat(SpaceCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
+        }.Concat(SpaceGraphCases()).Concat(WorldCases()).Concat(LiveCases()).Concat(TowerCases()).Concat(EngineModelCases()).Concat(StripCases()).Concat(UvCases()).Concat(SpaceCases()).Concat(RibbonCases()).Concat(SurfaceCases()).ToArray();
 
         static LiberaMaterialParameterVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -122,6 +123,7 @@ namespace LiberaFx.Unity.Editor
                 WriteUvAssets();
                 WriteLiveShaders();
                 WriteSpaceShaders();
+                WriteStripShaders();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 SessionState.SetString(UrpNote, urp != null ? "" : note);
@@ -332,6 +334,11 @@ ENDCG } } }
                 owner.transform.rotation = step >= 0 && cases[step].world == World.Pair ? pairTurn : Quaternion.Euler(20, 35, 15);
                 owner.transform.localScale = Vector3.one * .5f;
             }
+            if (step >= 0 && cases[step].strip)
+            {
+                owner.transform.rotation = spaceTurn;
+                owner.transform.localScale = Vector3.one * StripScale;
+            }
             if (step >= 0 && cases[step].space)
             {
                 owner.transform.rotation = spaceTurn;
@@ -432,6 +439,11 @@ ENDCG } } }
                 BeginSquare(item);
                 return;
             }
+            if (item.strip)
+            {
+                BeginStrip(item);
+                return;
+            }
             if (item.tower)
             {
                 BeginTower(item);
@@ -479,6 +491,11 @@ ENDCG } } }
             if (item.square && !item.values) // before the worlds: it stands in one
             {
                 VerifySquare(item);
+                return;
+            }
+            if (item.strip)
+            {
+                VerifyStrip(item, components);
                 return;
             }
             if (item.world != World.None)

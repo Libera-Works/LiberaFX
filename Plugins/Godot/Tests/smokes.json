@@ -3566,6 +3566,39 @@
       "timeoutSeconds": 120,
       "testHooks": true
     },
+    "vertex_texture_smoke": {
+      "$comment": "#351: a movement in a texture, played by a material of the project on an Engine Model: every vertex where the texture puts it, turned and scaled with its particle, a place of its own for each, of CPU Particles (GPU chain and CPU instances) and GPU Particles.",
+      "files": [
+        {
+          "from": "material-parameters/parameters-cpu-model.lfxp",
+          "to": "parameters-cpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/parameters-gpu-model.lfxp",
+          "to": "parameters-gpu-model.lfxp"
+        },
+        {
+          "from": "material-parameters/godot/studio.gdshaderinc",
+          "to": "liberafx/params/studio.gdshaderinc"
+        }
+      ],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/Tests/material_parameter_smoke.gd",
+          "to": "material_parameter_smoke.gd"
+        }
+      ],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": true
+    },
     "material_parameter_smoke": {
       "$comment": "#300: four effects of one template per renderer draw with one material whose shader reads named parameters (text shader and the Libera Parameter node); every particle shows its own values and the defaults; unknown parameters are refused by name, materials that show none are said once, plain effects use nothing.",
       "files": [

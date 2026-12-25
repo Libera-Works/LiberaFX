@@ -61,28 +61,6 @@ namespace LiberaMaterialParameterPixels
 constexpr TCHAR kLbMaterial[] = TEXT("/Game/LiberaTests/M_Parameters");
 constexpr int32 kLbEffects = 4, kLbSize = 256;
 
-// The project's shader file for one test; what was there before comes back.
-struct FProjectFile
-{
-    FString Path = FPaths::Combine(LiberaProjectShaderDirectory(), TEXT("studio.ush"));
-    FString Text;
-    TArray<uint8> Previous;
-    bool bPrevious = false;
-    explicit FProjectFile(const FString& fixtures)
-    {
-        bPrevious = IFileManager::Get().FileExists(*Path) && FFileHelper::LoadFileToArray(Previous, *Path);
-        FFileHelper::LoadFileToString(Text, *FPaths::Combine(fixtures, TEXT("unreal"), TEXT("studio.ush")));
-        Write(Text);
-    }
-    ~FProjectFile()
-    {
-        if (bPrevious) FFileHelper::SaveArrayToFile(Previous, *Path);
-        else Delete();
-    }
-    void Write(const FString& text) const { FFileHelper::SaveStringToFile(text, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); }
-    void Delete() const { IFileManager::Get().Delete(*Path, false, true, true); }
-};
-
 // What a test material shows as its emissive colour.
 enum class EShow { Glow, Defaults, Heat, Time, GlowInVertexStage, Flipbook, ParticleColor, ParticleValues };
 const TCHAR* const kLbShown[]{TEXT("glow"), TEXT("defaults"), TEXT("heat"), TEXT("time"), TEXT("custom node"), TEXT("flipbook defaults"),
@@ -325,6 +303,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         effect->EffectCameraOverride = camera;
         effect->AssetBindings.Add({kLbMaterial, material});
         if (pose.Model) effect->AssetBindings.Add({TEXT("/Game/LiberaTests/SM_TwoSlots"), pose.Model});
+        if (pose.Cube) effect->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), pose.Cube});
         if (pose.Texture) effect->AssetBindings.Add({TEXT("/Game/LiberaTests/T_Blue"), pose.Texture});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
