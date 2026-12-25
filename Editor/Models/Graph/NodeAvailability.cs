@@ -244,7 +244,7 @@ public static class NodeAvailability
             : problem.Node.Kind.Value == "PointSetCurveFollow"
                 ? " It moves a particle, so it belongs in Spawn or Update. For a place on the curve use Sample Curve."
             : problem.Node.Kind.Value.StartsWith("PointSet", StringComparison.Ordinal) && GraphNodeDefinition.Find(problem.Node.Kind)?.Places.IsUsable(NodePlace.CpuUpdate) == true
-                ? " Read the Point Set in Update, or in the graph of the effect, and hand the value on, for example by an attribute."
+                ? " Read the Point Set in Update, or in the graph of the effect, and hand the value on, for example by an attribute. A small CPU particle system that keeps its points can do this."
                 : "";
 
     /// <summary>Compile check: every node of the document is usable where it is. Throws for the first that is not.</summary>
