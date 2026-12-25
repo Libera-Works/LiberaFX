@@ -84,6 +84,8 @@ fought over the engines, and a one-minute test waited up to an hour for a lock.
 - **The last landing of a batch is the full run.** Put everything that waits into one candidate and start its runner with `LIBERAFX_UNITY_GROUPS=off` and
   `LIBERAFX_FIXTURE_CACHE=off` (shared starts and kept fixtures are for the runs before). When `settings.json` shows both and `tests.txt` names every suite, the green candidate is the
   head that goes to `main`: no second full run.
+  How: `stop`, set both variables, `start`, then `submit` the last commit with `--tests` naming every suite (`suite:<id>`, the ids that
+  `Select-Tests --base main` prints). `try` takes three tests at most, and `Select-Tests --run` by hand has no engine projects.
 - **When a red's cause is known, stop the runner** (`stop --now`) instead of letting it search. Repair on the commit of the request that caused it, hand
   the repair in as its own request, and run the red test by hand on the new combination while the fast suites of the next run already go.
 - **Gather, then start.** A change of Core or of the converter selects nearly everything, so five requests in one run cost the same as one. When a run has just begun with a
