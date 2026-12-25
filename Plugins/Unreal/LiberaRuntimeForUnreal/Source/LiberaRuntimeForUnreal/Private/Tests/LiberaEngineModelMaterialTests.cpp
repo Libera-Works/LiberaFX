@@ -19,6 +19,7 @@
 namespace LiberaEngineModelMaterial
 {
 // It faces the camera, which looks along +X: Y is right. Each half has its own four vertices and its own slot.
+// Without UVs it has one channel of zeros, as the importer makes it: the engine draws no mesh without a channel.
 UStaticMesh* TwoSlots(bool uvs, bool nanite)
 {
     auto* mesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -28,7 +29,6 @@ UStaticMesh* TwoSlots(bool uvs, bool nanite)
     auto* description = mesh->CreateMeshDescription(0);
     auto attributes = FStaticMeshAttributes(*description);
     attributes.Register();
-    if (!uvs) attributes.GetVertexInstanceUVs().SetNumChannels(0);
     for (auto half = 0; half < 2; ++half)
     {
         const auto slot = FName(half == 0 ? TEXT("Left") : TEXT("Right"));
