@@ -1,7 +1,8 @@
 # Culling in Core (#571, #394)
 
-Status: proposed 2026-12-26. The border is decided (user, 2026-12-26): the plugin hands over to the scene and draws; whether something is in view,
-and a division of space if it proves good, is one question in every engine, so Core answers it once. Nothing is built or measured yet.
+Status: decided 2026-12-26. The border is decided (user, 2026-12-26): the plugin hands over to the scene and draws; whether something is in view,
+and a division of space if it proves good, is one question in every engine, so Core answers it once. B is written with
+its tests; nothing is measured yet.
 The setting itself is in [bounds.md](bounds.md) §7.
 
 ## 1. The border
@@ -34,13 +35,34 @@ while the simulation may be in the next frame.
 - In, for each view: its planes with a count, so a view without a far plane and an orthographic one work.
 - Out: groups of views, and for each group the numbers of the draws that stay, **in the order of the input**, since that is the drawing order of
   see-through draws. Views with the same bits for all draws share a group, whose test is "in view of any of them".
-- *Unknown* and *never cull* pass the box, not the bits. When in doubt a draw stays: rounding only ever keeps.
+- *Unknown* and *never cull* pass the box, not the bits. When in doubt a draw stays: rounding only ever keeps, also 100 km from the origin, where a float
+  steps by 8 mm.
+- *Around the view*: a box of the mode Camera is given relative to the view's place, and B puts it at each view. So it is right for every view and after a
+  camera cut, and A needs no camera for it.
+- The result does not depend on the thread or on the compiler's vector code (`LbFloatPolicy.h`).
 - C ABI: one call with pointers to arrays, so Unity pays for one native call, not for one per effect.
 
 **Units.** Boxes and planes are in the engine's own units and axes. Core converts the package's metres when it makes the table, planes are never converted.
 
 **LOD later.** The bits come from the plugin at first. The bands keep state for each view (hysteresis, fade), so they do not belong into B. They can be
 worked out in A, from the same views, when the loops of the three plugins move to Core.
+
+**The order in a frame.** Each engine: the simulation, then A, then the views, then B where it is used, then the drawing.
+
+| | Simulation and A | The views of this frame are known | B, or the engine's own test |
+| --- | --- | --- | --- |
+| **Unreal** | game thread, `OnWorldPostActorTick`: after all actors and after the player cameras have moved | game thread, when a view family is set up, after A | render thread, when the family begins: B for the direct draw, with the snapshot of A that belongs to this frame |
+| **Unity** | `LateUpdate` of the shared simulation, last in the order of scripts | when a camera begins to render, after A | there, once for each camera |
+| **Godot** | the process step of the effects | at `frame_pre_draw`: a script may still move a camera after the effects | the engine, after `frame_pre_draw` |
+
+Which cameras A uses, and what a camera cut does:
+
+- **B never uses an old view.** It gets the planes that the picture is drawn with, so a cut costs nothing where a list is used.
+- **Only the mode Camera needs a camera before that**, and only where the engine tests the box (Godot, Unreal's ordinary primitives). Unreal takes the players'
+  cameras as they are after the actors, and those of scene captures where they are then. Only a camera that the game moves later than that, in the
+  same frame, is missed. Godot places these boxes at `frame_pre_draw`, where everything has moved; today it does so in the process step.
+- **The visibility skip** asks about the last frame. After a cut, a draw that was out of view shows what was built last, for one frame (Unreal;
+  [visibility-skip.md](visibility-skip.md)). Its box is of this frame all the same, since A works out every box in every frame, also of skipped draws.
 
 ## 3. What each engine does with it
 
@@ -79,5 +101,6 @@ effects ([draw-batching.md](draw-batching.md)).
 1. B with its tests and its time. It needs nothing else, and #394 needs it first.
 2. A for GPU particles, after the cost trial of the measuring; the three engines take the box. This is what #571 promises.
 3. Unity hands over only what is on the list; Godot's and Unity's visibility skip ask B.
-4. The CPU boxes that plugins still measure move into the worker. After Tuesday 29 December: it touches every CPU draw and is only speed.
+4. The CPU boxes that plugins still measure move into the worker. After Tuesday 29 December: it touches every CPU draw and is only speed. How soon after
+   that depends on what #394 measures for it on the game thread.
 5. LOD bits in A. Later, on its own.
