@@ -2,6 +2,7 @@
 // (liberafx/Fields.h, liberafx/Gpu.h), checked against the Core headers they wrap.
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
+#include "liberafx/engine/Fields/LbFluid3DDraw.h"
 #include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
@@ -149,6 +150,47 @@ void fluid3d()
     require(libera_fluid3d_field_grid(&settings, LIBERA_FLUID_READ_BY_GPU, &grid) == LIBERA_OK && grid.dims[0] * grid.dims[1] * grid.dims[2] <= 262144);
 }
 
+// The draw of a volume for one camera: a box that is turned by 90 degrees about y, twice as large and moved.
+void fluid3dDraw()
+{
+    auto native = gpu::Fluid3DSettings{};
+    native.model = 2;
+    native.sourceTemperature = 0;
+    auto settings = mirror<LiberaFluid3DSettings>(native);
+    auto view = LiberaFluid3DDrawView{sizeof(LiberaFluid3DDrawView), 0,
+        {0, 0, -2, 0, 0, 2, 0, 0, 2, 0, 0, 0, 10, 20, 30, 1}, {14, 26, 20}, {0, 0, 1}, {8, 16, 24}, 0};
+    auto draw = LiberaFluid3DDraw{};
+    draw.structSize = sizeof(draw);
+    const auto is = [](const float (&value)[4], float x, float y, float z, float w) {
+        return value[0] == x && value[1] == y && value[2] == z && value[3] == w;
+    };
+    require(libera_fluid3d_draw(&settings, &view, &draw) == LIBERA_OK && draw.visible == 1);
+    require(is(draw.camera, 5, 3, 2, 1));
+    require(is(draw.forward, -2, 0, 0, 10)); // the box's origin lies 10 in front of the eye
+    require(is(draw.grid, 8, 16, 24, static_cast<float>(native.marchSteps)));
+    require(is(draw.domain, native.domainWidth, native.domainHeight, native.domainDepth, native.absorption));
+    require(is(draw.color, native.colorR, native.colorG, native.colorB, native.colorA));
+    require(is(draw.look, 2, 1e-3f, native.emission, native.foam) && is(draw.light, 0.35f, 1, 0.25f, 0));
+    // The same box and eye far from the origin give the same numbers.
+    const auto near = draw;
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        view.domainToHost[12 + axis] += 1e9;
+        view.eye[axis] += 1e9;
+    }
+    require(libera_fluid3d_draw(&settings, &view, &draw) == LIBERA_OK && std::memcmp(&near, &draw, sizeof(draw)) == 0);
+    // Orthographic: the direction to the viewer along the box's axes.
+    view.orthographic = 1;
+    require(libera_fluid3d_draw(&settings, &view, &draw) == LIBERA_OK && is(draw.camera, 0.5f, 0, 0, 0));
+    for (auto row = 0; row < 3; ++row) view.domainToHost[row] = 0; // flat
+    require(libera_fluid3d_draw(&settings, &view, &draw) == LIBERA_OK && draw.visible == 0 && is(draw.grid, 0, 0, 0, 0));
+    view.orthographic = 2;
+    require(libera_fluid3d_draw(&settings, &view, &draw) == LIBERA_INVALID_ARGUMENT);
+    view.orthographic = 0;
+    draw.structSize = 4;
+    require(libera_fluid3d_draw(&settings, &view, &draw) == LIBERA_INVALID_ARGUMENT);
+}
+
 struct Engine {
     uint64_t next = 1;
     std::map<uint64_t, LiberaFluidGridKey> alive;
@@ -256,6 +298,7 @@ int main()
 {
     fluid2d();
     fluid3d();
+    fluid3dDraw();
     gridPool();
     particleField();
     layout();

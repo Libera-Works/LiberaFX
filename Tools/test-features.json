@@ -3289,6 +3289,7 @@
         "Core/Shared/Shaders/Fluid3DVolumeLit/**",
         "Core/Shared/Shaders/Fluid3DVolumeTexture/**",
         "Core/include/liberafx/engine/Fields/LbFluid3D.h",
+        "Core/include/liberafx/engine/Fields/LbFluid3DDraw.h",
         "Core/include/liberafx/engine/Fields/LbFluid3DLight.h",
         "Core/Source/Gpu/Fluid3DReference.cmake",
         "Core/Source/Gpu/LbFluid3DReference.h",

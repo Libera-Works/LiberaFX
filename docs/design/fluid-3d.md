@@ -63,6 +63,8 @@ SDK の raster パス `Fluid3DVolume`。領域の箱の 36 頂点を描き、ピ
 
 明るさ: 出す色は線形の光で、描く先のテクスチャが光をどう持つかはエンジン側が合わせる（§5.2）。
 
+描画の定数（#574）: 設定とカメラと箱の置き場所から決まる 7 つ（`Camera`・`Grid`・`Domain`・`Color`・`Look`・`Light`・`Forward`）は、Core の `makeFluid3DDraw`（`LbFluid3DDraw.h`、C ABI は `libera_fluid3d_draw`）が作る。エンジンが足すのは、行列（`DomainToHost`・`ViewProjection`・`PreViewTranslation`）と深度の読み方（`Scene`・`SceneMap`）だけ。箱が平らなときは、どのエンジンも描かない。
+
 深度と順番（#470）:
 
 - 光線はシーンの深度で止まる（`LiberaFluid3DVolumeSolid`、定数 `Scene`・`SceneMap`・`Forward`）。3 つのモデルとも同じ。

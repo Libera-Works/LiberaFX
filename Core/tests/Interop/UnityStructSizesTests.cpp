@@ -39,7 +39,7 @@ const Struct kStructs[] = {
     SAME_NAME(Fluid2DSettings), SAME_NAME(Fluid3DSettings), SAME_NAME(FluidDispatch), SAME_NAME(FluidFrame),
     SAME_NAME(Fluid2DUniforms), SAME_NAME(Fluid3DConstants), SAME_NAME(Fluid3DNodes), SAME_NAME(FluidGridKey),
     SAME_NAME(Fluid3DLight), SAME_NAME(Fluid3DSceneLight), SAME_NAME(Fluid3DLightPlan), SAME_NAME(Fluid3DEventConstants),
-    SAME_NAME(FluidGridPoolStatistics),
+    SAME_NAME(Fluid3DDrawView), SAME_NAME(Fluid3DDraw), SAME_NAME(FluidGridPoolStatistics),
     SAME_NAME(PreviewFrame), SAME_NAME(PreviewAdapter), SAME_NAME(PreviewClock), SAME_NAME(PreviewStep), SAME_NAME(PreviewInvitation),
     SAME_NAME(ProceduralResource), SAME_NAME(AdapterScope), SAME_NAME(RibbonCamera),
     SAME_NAME(TopologyComputeFrame), SAME_NAME(TopologyComputeReadback), SAME_NAME(TopologyComputeExecutor),

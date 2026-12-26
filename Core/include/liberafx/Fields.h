@@ -344,6 +344,25 @@ typedef struct LiberaFluid3DLightPlan {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSettings* settings,
     const LiberaFluid3DSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* plan);
 
+/* The draw of a Fluid 3D for one camera (LbFluid3DDraw.h). Host positions may be relative to any point, the same one for the box and the eye. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluid3DDrawView {
+    uint32_t structSize;
+    uint32_t orthographic;
+    double domainToHost[16]; /* column-major, affine */
+    double eye[3];           /* host axes */
+    double forward[3];       /* the direction of view, length 1, host axes */
+    uint32_t cells[3];       /* texels of the volume textures */
+    uint32_t reserved;
+} LiberaFluid3DDrawView;
+/* Constants of the shader modules fluid-3d-volume, fluid-3d-volume-lit and fluid-3d-extent, with the names that they have there. */
+typedef struct LiberaFluid3DDraw {
+    uint32_t structSize;
+    uint32_t visible; /* 0: the box is flat or not finite; nothing is drawn and the constants are 0 */
+    float camera[4], grid[4], domain[4], color[4], look[4], light[4], forward[4];
+} LiberaFluid3DDraw;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_draw(const LiberaFluid3DSettings* settings,
+    const LiberaFluid3DDrawView* view, LiberaFluid3DDraw* outDraw);
+
 /* ---- Fluid Field: the coarse grid a fluid reduces for World Fields ---- */
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluidFieldGrid {

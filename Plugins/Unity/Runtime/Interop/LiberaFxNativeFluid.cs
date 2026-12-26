@@ -52,6 +52,23 @@ namespace LiberaFx.Unity
         public fixed float grid[7 * 4], draw[5 * 4];
     }
 
+    // The draw for one camera (LiberaFluid3DDrawView, LiberaFluid3DDraw).
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeFluid3DDrawView
+    {
+        public uint structSize, orthographic;
+        public fixed double domainToHost[16], eye[3], forward[3];
+        public fixed uint cells[3];
+        public uint reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeFluid3DDraw
+    {
+        public uint structSize, visible;
+        public UnityEngine.Vector4 camera, grid, domain, color, look, light, forward;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeFluid3DSettings
     {
@@ -196,6 +213,9 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid3d_light(ref NativeFluid3DSettings settings, ref NativeFluid3DSceneLight scene,
             double* boxToWorld, ref NativeFluid3DLightPlan plan);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid3d_draw(ref NativeFluid3DSettings settings, ref NativeFluid3DDrawView view,
+            ref NativeFluid3DDraw draw);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid_grid_bytes(ref NativeFluidGridKey key, out ulong bytes);
@@ -250,6 +270,7 @@ namespace LiberaFx.Unity
             Check<NativeFluid2DSettings>(508); Check<NativeFluid3DSettings>(664); Check<NativeFluidDispatch>(20);
             Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(608); Check<NativeFluid3DConstants>(272); Check<NativeFluid3DEventConstants>(128);
             Check<NativeFluid3DLight>(88); Check<NativeFluid3DSceneLight>(40); Check<NativeFluid3DLightPlan>(216);
+            Check<NativeFluid3DDrawView>(200); Check<NativeFluid3DDraw>(120);
             Check<NativeFluid3DNodes>(512); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);
         }
 

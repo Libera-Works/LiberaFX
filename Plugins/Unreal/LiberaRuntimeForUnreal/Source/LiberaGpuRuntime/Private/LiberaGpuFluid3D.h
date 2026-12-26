@@ -135,6 +135,7 @@ struct FLiberaFluid3DScene
     FVector4f Map = FVector4f(1, 1, 0, 0);
     FVector Forward = FVector::ForwardVector; // host axes
     FVector Eye = FVector::ZeroVector;        // relative to the instance origin
+    bool bOrthographic = false;
 
     // depthRect: the part of Depth that shows the pixels of rect.
     static FLiberaFluid3DScene Of(const FSceneView& view, const FVector& hostOrigin, FRDGTextureRef depth, FIntRect depthRect, FIntRect rect);
@@ -253,22 +254,20 @@ public:
     // The domain box, ray marched by its far side (premultiplied over the scene colour).
     // #144 stage 5: DomainToHost is relative to the instance origin hostOrigin (host world, double).
     void AddVolumePass(FRDGBuilder& graph, const FSceneView& view, const FVector& hostOrigin, FRDGTextureRef target,
-        FIntRect rect, const TCHAR* profileName, float light, const FLiberaFluid3DScene& scene = {},
+        FIntRect rect, const TCHAR* profileName, float light, const FLiberaFluid3DScene& scene,
         FRDGTextureRef extent = nullptr, FIntRect extentRect = {})
     {
         AddVolumePass(graph, FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip()),
             hostOrigin + view.ViewMatrices.GetPreViewTranslation(),
-            view.IsPerspectiveProjection() ? FVector4d(view.ViewMatrices.GetViewOrigin() - hostOrigin, 1)
-                : FVector4d(-view.ViewMatrices.GetViewToWorld().GetUnitAxis(EAxis::Z), 0),
             view.GetFeatureLevel(), target, rect, profileName, light, scene, extent, extentRect);
     }
 
     // translatedViewProjection takes host positions plus preViewTranslation (UE row-vector form).
-    // camera: the position relative to the instance origin (w 1, perspective) or the direction toward the viewer (w 0, orthographic).
+    // scene: also the camera, its eye relative to the instance origin.
     // light: what the target stores for 1.0 of light. extent: also draws where the water begins and ends into it (#470).
     void AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
-        const FVector4d& camera, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
-        const TCHAR* profileName, float light = 1.0f, const FLiberaFluid3DScene& scene = {},
+        ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
+        const TCHAR* profileName, float light, const FLiberaFluid3DScene& scene,
         FRDGTextureRef extent = nullptr, FIntRect extentRect = {});
 };
 

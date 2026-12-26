@@ -618,11 +618,14 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, flo
         auto target = graph.CreateTexture(FRDGTextureDesc::Create2D(FIntPoint(128, 128), PF_R8G8B8A8,
             FClearValueBinding::Transparent, TexCreate_RenderTargetable | TexCreate_ShaderResource), TEXT("LiberaGpu.Fluid3DTestTarget"));
         AddClearRenderTargetPass(graph, target, FLinearColor::Transparent);
-        volume->AddVolumePass(graph, FMatrix44f(viewProjection), -eye, FVector4d(eye, 1), GMaxRHIFeatureLevel, target,
-            FIntRect(0, 0, 128, 128), TEXT("LiberaGpu.Fluid3DTest"));
+        const auto toward = (eye - centre).GetSafeNormal();
+        auto camera = FLiberaFluid3DScene{};
+        camera.Forward = -toward;
+        camera.Eye = eye;
+        volume->AddVolumePass(graph, FMatrix44f(viewProjection), -eye, GMaxRHIFeatureLevel, target,
+            FIntRect(0, 0, 128, 128), TEXT("LiberaGpu.Fluid3DTest"), 1.0f, camera);
         AddEnqueueCopyPass(graph, &readback, target);
         // An orthographic camera's rays are parallel: its picture is that of a perspective camera very far away.
-        const auto toward = (eye - centre).GetSafeNormal();
         const auto farAway = diagonal * 1000.0;
         TUniquePtr<FRHIGPUTextureReadback> pictures[2];
         for (auto index = 0; index < 2; ++index)
@@ -635,8 +638,10 @@ bool ULiberaGpuEffectRuntime::VerifyFluid3DFramebuffer(int32& coveredPixels, flo
                 : FMatrix(FReversedZPerspectiveMatrix(FMath::Atan(diagonal * 0.6 / farAway), 128.0, 128.0, diagonal * 0.05));
             auto picture = graph.CreateTexture(target->Desc, TEXT("LiberaGpu.Fluid3DTestCamera"));
             AddClearRenderTargetPass(graph, picture, FLinearColor::Transparent);
-            volume->AddVolumePass(graph, FMatrix44f(look * projection), -from, orthographic ? FVector4d(toward, 0) : FVector4d(from, 1),
-                GMaxRHIFeatureLevel, picture, FIntRect(0, 0, 128, 128), TEXT("LiberaGpu.Fluid3DTest"));
+            camera.Eye = from;
+            camera.bOrthographic = orthographic;
+            volume->AddVolumePass(graph, FMatrix44f(look * projection), -from, GMaxRHIFeatureLevel, picture, FIntRect(0, 0, 128, 128),
+                TEXT("LiberaGpu.Fluid3DTest"), 1.0f, camera);
             pictures[index] = MakeUnique<FRHIGPUTextureReadback>(TEXT("LiberaGpu.Fluid3DTestCamera"));
             AddEnqueueCopyPass(graph, pictures[index].Get(), picture);
         }

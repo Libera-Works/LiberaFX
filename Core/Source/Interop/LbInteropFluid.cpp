@@ -3,6 +3,7 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid3DDraw.h"
 #include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
@@ -286,6 +287,26 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSetting
     std::memcpy(&kept, &plan->version, sizeof(kept));
     if (!gpu::updateFluid3DLight(s, from, boxToWorld, kept) && gpu::fluid3DLit(s)) return LIBERA_INVALID_ARGUMENT;
     std::memcpy(&plan->version, &kept, sizeof(kept));
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_draw(const LiberaFluid3DSettings* settings, const LiberaFluid3DDrawView* view,
+    LiberaFluid3DDraw* outDraw)
+{
+    auto s = gpu::Fluid3DSettings{};
+    if (!view || view->structSize < sizeof(LiberaFluid3DDrawView) || view->orthographic > 1 || !outDraw ||
+        outDraw->structSize < sizeof(LiberaFluid3DDraw) || !read(settings, s) || !gpu::validFluid3DSettings(s))
+        return LIBERA_INVALID_ARGUMENT;
+    auto from = gpu::Fluid3DDrawView{};
+    std::copy_n(view->domainToHost, 16, from.domainToHost.begin());
+    std::copy_n(view->eye, 3, from.eye.begin());
+    std::copy_n(view->forward, 3, from.forward.begin());
+    std::copy_n(view->cells, 3, from.cells);
+    from.orthographic = view->orthographic;
+    auto constants = gpu::Fluid3DDrawConstants{};
+    outDraw->visible = gpu::makeFluid3DDraw(s, from, constants) ? 1u : 0u;
+    static_assert(sizeof(LiberaFluid3DDraw) - offsetof(LiberaFluid3DDraw, camera) == sizeof(constants));
+    std::memcpy(outDraw->camera, &constants, sizeof(constants));
     return LIBERA_OK;
 }
 

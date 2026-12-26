@@ -297,32 +297,38 @@ namespace LiberaFx.Unity
             submission.Update(Vector3.zero, null);
         }
 
+        unsafe NativeFluid3DDraw DrawOf(Camera camera)
+        {
+            var view = new NativeFluid3DDrawView { structSize = (uint)sizeof(NativeFluid3DDrawView), orthographic = camera.orthographic ? 1u : 0u };
+            for (var index = 0; index < 16; index++) view.domainToHost[index] = domainToWorld[index];
+            Vector3 eye = camera.transform.position, forward = camera.transform.forward;
+            for (var axis = 0; axis < 3; axis++) { view.eye[axis] = eye[axis]; view.forward[axis] = forward[axis]; }
+            view.cells[0] = (uint)volumeSource.Width; view.cells[1] = (uint)volumeSource.Height; view.cells[2] = (uint)volumeSource.Depth;
+            var native = settings.Native();
+            var draw = new NativeFluid3DDraw { structSize = (uint)sizeof(NativeFluid3DDraw) };
+            NativeFluid.Require(NativeFluid.libera_fluid3d_draw(ref native, ref view, ref draw), "libera_fluid3d_draw");
+            return draw;
+        }
+
         void Draw(Camera camera)
         {
             if (disposed || !visible || !started) return;
-            var determinant = domainToWorld.determinant;
-            if (float.IsNaN(determinant) || Math.Abs(determinant) < 1e-12f) return;
-            // Perspective: the camera's position (w 1). Orthographic: the direction toward the viewer, -Forward (w 0).
-            Vector4 local = camera.orthographic ? domainToWorld.inverse.MultiplyVector(-camera.transform.forward)
-                : domainToWorld.inverse.MultiplyPoint3x4(camera.transform.position);
-            local.w = camera.orthographic ? 0 : 1;
             if (volumeSource == null || !volumeSource.Fields) return;
+            var draw = DrawOf(camera);
+            if (draw.visible == 0) return;
             volumeSource.Bind(properties);
             light?.Bind(properties, volumeSource, domainToWorld);
             properties.SetMatrix(DomainToHostId, domainToWorld);
-            properties.SetVector(CameraId, local);
-            properties.SetVector(GridId, new Vector4(volumeSource.Width, volumeSource.Height, volumeSource.Depth, settings.marchSteps));
-            properties.SetVector(DomainId, new Vector4(settings.domainWidth, settings.domainHeight, settings.domainDepth, settings.absorption));
-            properties.SetVector(ColorId, new Vector4(settings.colorR, settings.colorG, settings.colorB, settings.colorA));
-            properties.SetVector(LookId, new Vector4(settings.model, Math.Max(settings.sourceTemperature, 1e-3f), settings.emission, settings.foam));
-            properties.SetVector(LightId, new Vector4(.35f, 1, .25f, 0));
+            properties.SetVector(CameraId, draw.camera);
+            properties.SetVector(GridId, draw.grid);
+            properties.SetVector(DomainId, draw.domain);
+            properties.SetVector(ColorId, draw.color);
+            properties.SetVector(LookId, draw.look);
+            properties.SetVector(LightId, draw.light);
             properties.SetFloat(ExposureCompensationId, settings.exposureCompensation);
-            var forward = camera.transform.forward;
-            Vector4 along = domainToWorld.transpose.MultiplyVector(forward);
-            along.w = Vector3.Dot(forward, (Vector3)domainToWorld.GetColumn(3) - camera.transform.position);
             properties.SetVector(SceneId, LiberaFxWaterExtent.DepthRead(camera, extent ? LiberaFxWaterExtent.AskForDepth(camera) : LiberaFxSoftParticles.HasDepth(camera)));
             properties.SetVector(SceneMapId, new Vector4(1, 1, 0, 0));
-            properties.SetVector(ForwardId, along);
+            properties.SetVector(ForwardId, draw.forward);
             if (settings.model == 2)
             {
                 properties.SetMatrix(ViewProjectionId, LiberaFxDrawView.IntoTexture(camera));

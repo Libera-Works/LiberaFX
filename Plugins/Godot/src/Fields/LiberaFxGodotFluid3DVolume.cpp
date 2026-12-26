@@ -5,6 +5,7 @@
 #include "LiberaFluid3DVolumeLitShader.h"
 #include "LiberaFluid3DVolumeShader.h"
 #include "LiberaFxGodotWaterExtent.h"
+#include "liberafx/engine/Fields/LbFluid3DDraw.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
@@ -377,7 +378,6 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
             for (auto k = 0; k < 4; ++k) sum += float(projection.columns[k][row]) * viewColumns[column * 4 + k];
             viewProjection[column * 4 + row] = sum;
         }
-    // Perspective: the camera's position (w 1). Orthographic: the direction toward the viewer, the camera's +Z (w 0).
     const auto orthographic = projection.columns[2][3] == 0;
     const auto camera = scene->get_cam_transform();
     const auto size = buffers->get_internal_size();
@@ -392,13 +392,27 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         const auto& source = volume->source;
         auto light = VolumeDraw::Lit{};
         if (!volume->read(domainToWorld, light) || !source.fields.is_valid() || source.width == 0 || source.height == 0 || source.depth == 0) continue;
-        if (std::abs(domainToWorld.basis.determinant()) < 1e-12) continue;
+        const auto& s = volume->settings;
+        auto drawView = liberafx::gpu::Fluid3DDrawView{};
+        for (auto row = 0; row < 3; ++row)
+        {
+            const auto index = static_cast<std::size_t>(row);
+            for (auto column = 0; column < 3; ++column) drawView.domainToHost[static_cast<std::size_t>(column * 4 + row)] = domainToWorld.basis.rows[row][column];
+            drawView.domainToHost[12 + index] = domainToWorld.origin[row];
+            drawView.eye[index] = camera.origin[row];
+            drawView.forward[index] = forward[row];
+        }
+        drawView.cells[0] = source.width;
+        drawView.cells[1] = source.height;
+        drawView.cells[2] = source.depth;
+        drawView.orthographic = orthographic ? 1 : 0;
+        auto draw = liberafx::gpu::Fluid3DDrawConstants{};
+        if (!liberafx::gpu::makeFluid3DDraw(s, drawView, draw)) continue;
         const auto lit = source.light.is_valid();
         auto& program = (lit ? lit_ : plain_)[manySamples ? 1 : 0];
         const auto pipelineRid = pipelineOf(program, lit);
         if (!pipelineRid.is_valid()) continue;
         const auto byteCount = lit ? litConstantBytes : constantBytes;
-        const auto& s = volume->settings;
         auto bytes = PackedByteArray{};
         bytes.resize(byteCount + sceneBytes);
         bytes.fill(0);
@@ -406,24 +420,14 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         transformColumns(domainToWorld, columns);
         putMatrix(bytes.ptrw(), columns);
         putMatrix(bytes.ptrw() + 64, viewProjection);
-        const auto worldToDomain = domainToWorld.affine_inverse();
-        const auto local = orthographic ? worldToDomain.basis.xform(camera.basis.get_column(2)) : worldToDomain.xform(camera.origin);
-        const float vectors[7][4] = {
-            {0, 0, 0, 0},
-            {float(local.x), float(local.y), float(local.z), orthographic ? 0.0f : 1.0f},
-            {float(source.width), float(source.height), float(source.depth), float(s.marchSteps)},
-            {s.domainWidth, s.domainHeight, s.domainDepth, s.absorption},
-            {s.colorR, s.colorG, s.colorB, s.colorA},
-            {float(s.model), std::max(s.sourceTemperature, 1.e-3f), s.emission, s.foam},
-            {0.35f, 1.0f, 0.25f, 0}};
+        // PreViewTranslation stays 0, then the seven constants of the draw but Forward, which comes after Scene and SceneMap.
+        const std::array<float, 4> vectors[7] = {{}, draw.camera, draw.grid, draw.domain, draw.color, draw.look, draw.light};
         std::memcpy(bytes.ptrw() + 128, vectors, sizeof(vectors));
         if (lit) std::memcpy(bytes.ptrw() + constantBytes, light.data(), sizeof(light));
-        const auto axis = domainToWorld.basis.transposed().xform(forward);
-        const float along[4] = {float(axis.x), float(axis.y), float(axis.z), float(forward.dot(domainToWorld.origin - camera.origin))};
         std::memcpy(bytes.ptrw() + byteCount, sceneRead, sizeof(sceneRead));
         const float samePixel[4] = {1, 1, 0, 0};
         std::memcpy(bytes.ptrw() + byteCount + 16, samePixel, sizeof(samePixel));
-        std::memcpy(bytes.ptrw() + byteCount + 32, along, sizeof(along));
+        std::memcpy(bytes.ptrw() + byteCount + 32, draw.forward.data(), sizeof(draw.forward));
         if (rd->buffer_update(constants_, 0, byteCount + sceneBytes, bytes) != OK) continue;
         // Bindings: 0 Fields, 1 Heat, 2 LightGrid when lit (sampler3D), then SceneDepth and the constants.
         constexpr auto sampled = RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE;
@@ -449,7 +453,7 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         own.resize(extentConstantBytes);
         std::memcpy(own.ptrw(), bytes.ptr(), 128);
         std::memcpy(own.ptrw() + 128, vectors, 64);
-        std::memcpy(own.ptrw() + 192, along, sizeof(along));
+        std::memcpy(own.ptrw() + 192, draw.forward.data(), sizeof(draw.forward));
         if (rd->buffer_update(extentConstants_, 0, extentConstantBytes, own) != OK) continue;
         auto few = TypedArray<RDUniform>{};
         few.append(uniform(sampled, 0, {sampler_, heat}));

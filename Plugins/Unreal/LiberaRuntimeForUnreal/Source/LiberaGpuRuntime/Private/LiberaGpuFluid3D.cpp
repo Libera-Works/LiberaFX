@@ -2,6 +2,7 @@
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuState.h"
 #include "SystemTextures.h"
+#include "liberafx/engine/Fields/LbFluid3DDraw.h"
 
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuFluid3D, TEXT("LiberaFX GPU Fluid 3D"));
@@ -221,12 +222,13 @@ FLiberaFluid3DScene FLiberaFluid3DScene::Of(const FSceneView& view, const FVecto
     auto scene = FLiberaFluid3DScene{};
     scene.Forward = view.GetViewDirection();
     scene.Eye = view.ViewMatrices.GetViewOrigin() - hostOrigin;
+    scene.bOrthographic = !view.IsPerspectiveProjection();
     if (!depth || rect.Area() <= 0 || depthRect.Area() <= 0) return scene;
     scene.Depth = depth;
     // The engine's ConvertFromDeviceZ: d * X + Y + 1 / (d * Z - W).
     const auto& z = view.InvDeviceZToWorldZTransform;
     const auto perspective = view.IsPerspectiveProjection();
-    if (FMath::IsNearlyZero(perspective ? z.Z : z.X, 1.e-30f)) return FLiberaFluid3DScene{nullptr, scene.Read, scene.Map, scene.Forward, scene.Eye};
+    if (FMath::IsNearlyZero(perspective ? z.Z : z.X, 1.e-30f)) return FLiberaFluid3DScene{nullptr, scene.Read, scene.Map, scene.Forward, scene.Eye, scene.bOrthographic};
     scene.Read = perspective ? FVector4f(1 / z.Z, -z.W / z.Z, 0, 0) : FVector4f(z.X, (z.Y - (z.W != 0 ? 1 / z.W : 0)) / z.X, 1, 0);
     const auto scale = FVector2f(float(depthRect.Width()) / rect.Width(), float(depthRect.Height()) / rect.Height());
     scene.Map = FVector4f(scale.X, scale.Y, depthRect.Min.X - rect.Min.X * scale.X, depthRect.Min.Y - rect.Min.Y * scale.Y);
@@ -265,28 +267,26 @@ static void AddLiberaFluid3DDraw(FRDGBuilder& graph, Parameters* parameters, ERH
 }
 
 void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
-    const FVector4d& camera, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
+    ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
     const TCHAR* profileName, float light, const FLiberaFluid3DScene& scene, FRDGTextureRef extent, FIntRect extentRect)
 {
     if (!bVisible || !VolumeSource.IsReady()) return;
     FRDGTextureRef fields = nullptr, heat = nullptr, lightGrid = nullptr;
     VolumeSource.Resolve(graph, fields, heat);
-    // The camera (or, w 0, the direction toward it) in domain metres, in double precision (host positions can be far from the origin).
-    const auto hostToDomain = FMatrix44d(DomainToHost).Inverse();
-    double local[3];
-    for (auto row = 0; row < 3; ++row)
-        local[row] = hostToDomain.M[row][0] * camera.X + hostToDomain.M[row][1] * camera.Y +
-            hostToDomain.M[row][2] * camera.Z + hostToDomain.M[row][3] * camera.W;
     // The textures' size: the simulation grid, or the asset's texels (cells of the same domain box).
-    const auto cells = VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Asset
-        ? FVector3f(VolumeSource.AssetFields->GetSizeXYZ()) : FVector3f(Settings.width, Settings.height, Settings.depth);
-    // How far a domain position lies along the view axis.
-    auto forward = FVector4f(0, 0, 0, 0);
+    const auto asset = VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Asset;
+    const auto cells = asset ? VolumeSource.AssetFields->GetSizeXYZ() : FIntVector(Settings.width, Settings.height, Settings.depth);
+    auto drawView = liberafx::gpu::Fluid3DDrawView{};
     for (auto row = 0; row < 3; ++row)
     {
-        for (auto column = 0; column < 3; ++column) forward[column] += float(scene.Forward[row] * DomainToHost.M[row][column]);
-        forward.W += float(scene.Forward[row] * (DomainToHost.M[row][3] - scene.Eye[row]));
+        for (auto column = 0; column < 4; ++column) drawView.domainToHost[column * 4 + row] = DomainToHost.M[row][column];
+        drawView.eye[row] = scene.Eye[row];
+        drawView.forward[row] = scene.Forward[row];
+        drawView.cells[row] = static_cast<uint32>(cells[row]);
     }
+    drawView.orthographic = scene.bOrthographic ? 1 : 0;
+    auto draw = liberafx::gpu::Fluid3DDrawConstants{};
+    if (!liberafx::gpu::makeFluid3DDraw(Settings, drawView, draw)) return;
     // Both draws have the same constants under their module's names; the lit one adds the light grid and its colours.
 #define LIBERA_FLUID3D_DRAW_CONSTANTS(Name) \
     parameters->Name##Fields = fields; \
@@ -295,16 +295,16 @@ void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& tran
     parameters->Name##DomainToHost = DomainToHost.GetTransposed(); \
     parameters->Name##ViewProjection = translatedViewProjection; \
     parameters->Name##PreViewTranslation = FVector4f(FVector3f(preViewTranslation), 0); \
-    parameters->Name##Camera = FVector4f(float(local[0]), float(local[1]), float(local[2]), float(camera.W)); \
-    parameters->Name##Grid = FVector4f(cells.X, cells.Y, cells.Z, Settings.marchSteps); \
-    parameters->Name##Domain = FVector4f(Settings.domainWidth, Settings.domainHeight, Settings.domainDepth, Settings.absorption); \
-    parameters->Name##Color = FVector4f(Settings.colorR, Settings.colorG, Settings.colorB, Settings.colorA); \
-    parameters->Name##Look = FVector4f(float(Settings.model), FMath::Max(Settings.sourceTemperature, 1.e-3f), Settings.emission, Settings.foam); \
-    parameters->Name##Light = FVector4f(0.35f, 1.0f, 0.25f, 0); \
+    parameters->Name##Camera = LiberaFluid3DVector(draw.camera); \
+    parameters->Name##Grid = LiberaFluid3DVector(draw.grid); \
+    parameters->Name##Domain = LiberaFluid3DVector(draw.domain); \
+    parameters->Name##Color = LiberaFluid3DVector(draw.color); \
+    parameters->Name##Look = LiberaFluid3DVector(draw.look); \
+    parameters->Name##Light = LiberaFluid3DVector(draw.light); \
     parameters->Name##SceneDepth = scene.Depth ? scene.Depth : GSystemTextures.GetBlackDummy(graph); \
     parameters->Name##Scene = FVector4f(scene.Read.X, scene.Read.Y, scene.Read.Z, scene.Depth ? 1.0f : 0.0f); \
     parameters->Name##SceneMap = scene.Map; \
-    parameters->Name##Forward = forward; \
+    parameters->Name##Forward = LiberaFluid3DVector(draw.forward); \
     parameters->RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
     if (Light.Update(graph, Settings, DomainToHost, fields, heat, lightGrid))
     {
@@ -333,7 +333,7 @@ void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& tran
     own->LiberaFluid3DExtentCamera = parameters->LiberaFluid3DVolumeCamera;
     own->LiberaFluid3DExtentGrid = parameters->LiberaFluid3DVolumeGrid;
     own->LiberaFluid3DExtentDomain = parameters->LiberaFluid3DVolumeDomain;
-    own->LiberaFluid3DExtentForward = forward;
+    own->LiberaFluid3DExtentForward = parameters->LiberaFluid3DVolumeForward;
     own->RenderTargets[0] = FRenderTargetBinding(extent, ERenderTargetLoadAction::ELoad);
     AddLiberaFluid3DDraw<FLiberaFluid3DExtentVS, FLiberaFluid3DExtentPS>(graph, own, featureLevel, extentRect, profileName, 0);
 }
