@@ -357,8 +357,9 @@ auto cpuRendererGpu(Reader& reader, const json::Value& item, const std::string& 
         return false;
     // #394: an uploaded CPU particle has no Seed, Alive or Custom0..2 of its own (docs/design/particle-layout.md, "Uploaded CPU particles"):
     // its seed and Custom values are CustomData words, and another value uses the place.
-    if (program->reads & ~kLbCpuParticleReads)
+    if (program->reads & ~gpu::kLbGpuUploadReads)
         return reader.fail(where, "the packet reads Seed, Alive or a Custom value from the particle, where a CPU particle has none");
+    out.particleLayout = gpu::gpuUploadLayout(program->reads);
     const auto& inputs = graph["cpuInputs"];
     if (!inputs.isArray()) return reader.fail(where + ".cpuInputs", "must be an array");
     for (auto index = std::size_t{}; index < inputs.size(); ++index)

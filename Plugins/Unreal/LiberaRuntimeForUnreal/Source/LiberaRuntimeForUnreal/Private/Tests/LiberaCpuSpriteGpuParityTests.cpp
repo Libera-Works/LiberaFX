@@ -176,7 +176,8 @@ bool FLiberaCpuSpriteGpuParityTest::RunTest(const FString&)
         if (!TestTrue(TEXT("GPU writer"), sprites.Configure(caseDraw))) return false;
         auto frame = FLiberaGpuCpuSpriteFrame{};
         frame.Count = int32(count);
-        frame.Particles.SetNumUninitialized(int32(count * liberafx::kLbCpuSpriteGpuParticleWords));
+        frame.ParticleLayout = caseDraw.gpuRenderGraph->particleLayout;
+        frame.Particles.SetNumUninitialized(int32(count * liberafx::gpu::gpuUploadWords(frame.ParticleLayout)));
         frame.Custom.SetNumUninitialized(int32(count * caseDraw.gpuRenderGraph->customStride));
         double lanes[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         if (!TestTrue(TEXT("Pack"), liberafx::packCpuSpriteGpuParticles(*caseDraw.gpuRenderGraph, particles.GetData(), count,

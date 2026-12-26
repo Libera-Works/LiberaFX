@@ -242,18 +242,30 @@ default), load a named value, store a row. No shader writes a row number or a by
 - **Pools (#278)** are keyed by the program content. The layout comes from the program, so all slots of one pool have the
   same layout. Two programs with different layouts never share a pool; today two different programs do not share one either.
 - **Batches of GPU systems (#274)** are batches inside a pool, so they need nothing new.
-- **Uploaded CPU particles (#394, design, not built)** use the record of §3.1 with only the rows that the draw reads. Rows 0 and 1
-  are always there. Row V is there when the Render Graph's packet reads Velocity or Rotation, row C when it reads Color. A usual
-  sprite has rows 0, 1 and C: 48 bytes instead of 80, or 64 with Velocity or Rotation. Core works the rows out from the packet when it
-  loads the program, so the package does not change.
-  - **The instance random value** takes the lane of Seed in row 1. The seed of a CPU particle is never read there: its Render Graph
-    reads Seed from `CustomData`. So the word of Custom1 is free, which stage 3c needs.
-  - **Alive:** only living particles are uploaded, close together. A bit in the layout word says so, and the kernel does not look at
-    Lifetime. So a living CPU particle with a Lifetime of 0 keeps its value.
+- **Uploaded CPU particles (#394)** have only the rows that the draw reads, dense. `Layout.json` (`upload`) says which attribute is in
+  which row; the generator writes the function that packs them, the one that reads them in a shader, and the list of what a packet may read.
+
+  | Row | x | y | z | w | There when |
+  |---|---|---|---|---|---|
+  | 0 | Position | | | Age | always |
+  | 1 | Lifetime | instance random | Size | | always |
+  | V | Velocity | | | Rotation | the packet reads Velocity or Rotation |
+  | C | Color | | | | the packet reads Color |
+
+  That is 32 to 64 bytes for each particle instead of 80. Core works the rows out from the packet when it loads the program
+  (`CpuSpriteGpuProgram::particleLayout`), so the package does not change. The word goes to the kernels as the constant
+  `ParticleLayout`: the number of rows in the lowest four bits, then one bit for V and one for C. 0 is the full record of a GPU particle.
+  - **The instance random value** has the lane of Seed. The seed of a CPU particle is never read there: its Render Graph reads Seed from
+    `CustomData`. So the word of Custom1 is free, which stage 3c needs.
+  - **Alive:** only living particles are uploaded, close together, so the shader does not look for it. A living CPU particle with a
+    Lifetime of 0 keeps its value.
+  - **A packet that reads Seed, Alive or Custom0 to 2** cannot have an uploaded particle. The converter then leaves the draw on the CPU
+    path and names the node in the reason; Core refuses such a package when it loads. All packages of our samples and tests load.
+  - **A row that is absent** reads its default (Velocity and Rotation 0, Color 1). Nothing but the packet reads those attributes.
   - **Batches of several effects (#265):** all members of a batch run the same Render Graph packet, because its hash is part of the
     batch key. So they have the same rows, and the number of batches does not change. Nothing new goes into the key.
-  - **The kernels** load a particle through one generated function that knows the layout word (§3.5) and fills today's local struct.
-    Until stage 4, GPU particles keep the record of 80 bytes: a value of the layout word means "the old record".
+  - **Buffers of rows:** every particle buffer has elements of 16 bytes (`uint4`), so one kernel reads both forms. A shader source still
+    loads a `LiberaParticle`; the resource has `"rows": true` and, for these kernels, `"layout": "ParticleLayout"` (`shader-sdk.md`).
 - **CPU particles** keep their columns. The CPU and GPU sides share names, types and defaults, not bytes.
 
 ### 3.7 Other layouts we looked at

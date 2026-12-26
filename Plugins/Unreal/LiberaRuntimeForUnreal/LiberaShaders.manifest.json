@@ -1320,6 +1320,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuModelParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Slots",
           "engineName": "LiberaGpuModelSlots",
           "slot": -1
@@ -1421,6 +1426,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuParticleSortParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Info",
           "engineName": "LiberaGpuParticleSortInfo",
           "slot": -1
@@ -1442,7 +1452,7 @@
       "moduleVersion": 9,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "1014567b6e52b432a7ac499ffb070bbf8b127e6af2d286aff915122bf428b31c",
+      "textHash": "761b8ac7d9491dc33ebeef0ae6e1168b4bea8f396413482d89ea00a586127416",
       "bindings": [
         {
           "name": "Particles",
@@ -1848,6 +1858,11 @@
           "name": "PositionSlot",
           "engineName": "LiberaGpuRenderBatchPositionSlot",
           "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuRenderBatchParticleLayout",
+          "slot": -1
         }
       ]
     },
@@ -1931,6 +1946,11 @@
           "name": "ViewProjection",
           "engineName": "LiberaGpuRenderViewProjection",
           "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuRenderParticleLayout",
+          "slot": -1
         }
       ]
     },
@@ -1988,6 +2008,11 @@
         {
           "name": "ParticleBase",
           "engineName": "LiberaGpuSpriteParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuSpriteParticleLayout",
           "slot": -1
         },
         {

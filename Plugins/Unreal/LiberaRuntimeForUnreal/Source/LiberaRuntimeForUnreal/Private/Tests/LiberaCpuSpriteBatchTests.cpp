@@ -99,7 +99,8 @@ bool FLiberaCpuSpriteBatchTest::RunTest(const FString&)
         {
             auto& frame = members.AddDefaulted_GetRef();
             frame.Count = int32(count);
-            frame.Particles.SetNumUninitialized(int32(count * liberafx::kLbCpuSpriteGpuParticleWords));
+            frame.ParticleLayout = draw.gpuRenderGraph->particleLayout;
+            frame.Particles.SetNumUninitialized(int32(count * liberafx::gpu::gpuUploadWords(frame.ParticleLayout)));
             frame.Custom.SetNumUninitialized(int32(count * draw.gpuRenderGraph->customStride));
             if (!TestTrue(TEXT("Pack"), liberafx::packCpuSpriteGpuParticles(*draw.gpuRenderGraph, particles.GetData(), count,
                     customSlots ? custom.GetData() : nullptr, std::size_t(customSlots), frame.Particles.GetData(),

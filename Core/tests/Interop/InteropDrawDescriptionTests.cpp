@@ -78,10 +78,13 @@ void readCpuSpriteGpu(LiberaRenderDescriptionHandle handle, uint32_t index, cons
     particles[1].position[0] = 2;
     particles[1].life = 1;
     const auto custom = std::vector<double>(2 * std::max(customSlots, 1u), 0.5);
-    auto words = std::vector<std::uint32_t>(2 * LIBERA_CPU_SPRITE_GPU_PARTICLE_WORDS);
+    auto words = std::vector<std::uint32_t>(8 * (gpu.particleLayout & LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS));
     auto customWords = std::vector<float>(2 * std::max(gpu.customStride, 1u));
-    require(libera_cpu_sprite_gpu_pack(inputs.data(), inputCount, gpu.customStride, particles.data(), 2, custom.data(),
-        customSlots, words.data(), gpu.customStride ? customWords.data() : nullptr, nullptr) == LIBERA_OK);
+    require(libera_cpu_sprite_gpu_pack(inputs.data(), inputCount, gpu.customStride, gpu.particleLayout, particles.data(), 2, custom.data(),
+        customSlots, words.data(), gpu.customStride ? customWords.data() : nullptr, nullptr) == LIBERA_OK && words[0] == 0 &&
+        words[4 * (gpu.particleLayout & LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS)] == 0x40000000u);
+    require(libera_cpu_sprite_gpu_pack(inputs.data(), inputCount, gpu.customStride, gpu.particleLayout + 1, particles.data(), 2, custom.data(),
+        customSlots, words.data(), gpu.customStride ? customWords.data() : nullptr, nullptr) == LIBERA_INVALID_ARGUMENT);
     const double rows[12]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     auto box = LiberaCpuSpriteGpuBox{};
     require(libera_cpu_sprite_gpu_position_box(particles.data(), 2, rows, &box) == LIBERA_OK && box.valid && box.max[0] == 2);

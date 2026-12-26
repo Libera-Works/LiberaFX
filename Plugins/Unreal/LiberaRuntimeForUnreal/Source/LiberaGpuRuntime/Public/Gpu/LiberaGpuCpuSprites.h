@@ -19,7 +19,8 @@ struct FLiberaGpuCpuSpriteBounds;
 // One frame of a CPU sprite draw, packed on the game thread and read on the render thread.
 struct FLiberaGpuCpuSpriteFrame
 {
-    TArray<uint32> Particles; // liberafx::kLbCpuSpriteGpuParticleWords per particle
+    TArray<uint32> Particles; // liberafx::gpu::gpuUploadWords(ParticleLayout) per particle
+    uint32 ParticleLayout = 0; // the draw's CpuSpriteGpuProgram::particleLayout (#394)
     TArray<float> Custom;     // the program's customStride floats per particle (empty when 0)
     int32 Count = 0;
     // Render View and draw context in effect space (row-major, column vectors: M[row][3] is the translation), as the

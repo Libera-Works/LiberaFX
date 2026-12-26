@@ -395,7 +395,12 @@ public static partial class GpuRenderGraph
         }
 
         private string Uniform(string name) => Emit(GpuOp.ReadUniform, GpuType.Float4, uniform: name);
-        private string Attribute(string name, GpuType type) => Emit(GpuOp.ReadAttribute, type, attribute: name);
+        private string _translating = renderer.Name; // the node whose values are being made
+        private string Attribute(string name, GpuType type)
+        {
+            if (cpuParticles) RequireUploaded(name, _translating);
+            return Emit(GpuOp.ReadAttribute, type, attribute: name);
+        }
 
         /// <summary>Draw rows times (v, w): w = 1 transforms a point, w = 0 a vector.</summary>
         private string Draw(string value, double w)
@@ -606,6 +611,7 @@ public static partial class GpuRenderGraph
             {
                 var definition = definitions[node.Kind];
                 var translation = new Translation(this, definition, node, PortType(node.PortType, node.Name), incoming[node.Id], values);
+                _translating = node.Name;
 
                 if (inputs.TryGetValue(node.Id, out var binding))
                 {

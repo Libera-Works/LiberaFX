@@ -9,18 +9,10 @@
 
 // #151 fix 2b (docs/design/cpu-particle-speed.md, "Fix 2b"): a CPU Sprite Renderer whose draw carries gpuRenderGraph
 // draws through the engine's GPU sprite path. The engine reads the live CPU particles (RenderParticle) as for the CPU
-// path, packs them here into the GPU particle layout and the program's CustomData words, uploads both and runs the GPU
+// path, packs them here into the rows the program reads and the program's CustomData words, uploads both and runs the GPU
 // Render Graph, sort, sprite-instances and scene-writer chain. The packed values are the ones the CPU Render Graph
 // evaluator reads for the same particle (only the precision changes, to float).
 namespace liberafx {
-
-// Words of one GPU particle (gpu/LbGpuLayout.generated.h).
-inline constexpr std::size_t kLbCpuSpriteGpuParticleWords = gpu::kLbGpuParticleWords;
-// The fixed attributes an uploaded CPU particle has, one bit for each packet slot (RenderProgram::reads). Its Seed and its
-// Particle Custom values are CustomData words, and only living particles are uploaded.
-inline constexpr std::uint32_t kLbCpuParticleReads = 1u << gpu::kLbGpuParticlePositionSlot | 1u << gpu::kLbGpuParticleVelocitySlot |
-    1u << gpu::kLbGpuParticleColorSlot | 1u << gpu::kLbGpuParticleSizeSlot | 1u << gpu::kLbGpuParticleRotationSlot |
-    1u << gpu::kLbGpuParticleAgeSlot | 1u << gpu::kLbGpuParticleLifetimeSlot;
 
 // Render Particle Seed of the CPU Render Graph: SplitMix64 of the particle ID, in [0, 1).
 LIBERA_RUNTIME_CORE_API auto renderParticleSeed(std::uint64_t id) noexcept -> double;
@@ -28,15 +20,31 @@ LIBERA_RUNTIME_CORE_API auto renderParticleSeed(std::uint64_t id) noexcept -> do
 // The CPU sprite instance random (system channel 19 of a non-procedural CPU sprite, the same in every engine).
 LIBERA_RUNTIME_CORE_API auto cpuSpriteRandom01(std::uint64_t id) noexcept -> float;
 
-// Packs count particles: particleWords gets kLbCpuSpriteGpuParticleWords words each (position, age, velocity, life,
-// color, size, rotation, 0, then seedAlive = (0, 1, bits of the instance random, 0): randoms[index] when given (a
-// procedural sprite's material value standard[3]), else cpuSpriteRandom01(id)); customWords gets
+// Packs count particles: particleWords gets gpu::gpuUploadWords(program.particleLayout) words each (Layout.json, upload: the
+// rows the packet reads; the place of the seed holds the instance random: randoms[index] when given (a procedural sprite's
+// material value standard[3]), else cpuSpriteRandom01(id)); customWords gets
 // program.customStride floats each (may be null when customStride is 0), filled from program.inputs. custom holds the
 // particles' Particle Custom values, customSlots doubles each (the CPU evaluator's custom input). InvalidArgument when
 // an input reads a custom slot at or past customSlots, or a buffer is missing.
 LIBERA_RUNTIME_CORE_API auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuProgram& program,
     const RenderParticle* particles, std::size_t count, const double* custom, std::size_t customSlots,
     std::uint32_t* particleWords, float* customWords, const float* randoms = nullptr) noexcept -> Result;
+
+// #394: the same straight from the particles' columns, in one pass, with what the engine wants to know about them
+// (SpawnableHost::cpuParticleReadSprites). The bits are those of cpuParticleReadRender and packCpuSpriteGpuParticles.
+struct CpuSpriteGpuBox;
+struct CpuSpriteUpload final {
+    const draw::CpuSpriteGpuProgram* program = nullptr;
+    std::size_t customSlots = 0;        // the Render Graph's Particle Custom slots; an input past them is an InvalidArgument
+    std::uint32_t* particles = nullptr; // as particleWords and customWords above
+    float* custom = nullptr;
+    bool materialRandoms = false;       // the instance random is the material value standard[3]
+    // Null: not asked for. The box grows by the positions through rows (cpuSpriteGpuPositionBox), the diagonal by the particle
+    // sizes (cpuSpriteGpuSizeReach).
+    const double* rows = nullptr;
+    CpuSpriteGpuBox* box = nullptr;
+    double* diagonal = nullptr;
+};
 
 // Auto bounds of a CPU sprite drawn on the GPU (docs/design/cpu-particle-speed.md, "Bounds"), when its program's
 // positionSource says the drawn Position is the particle position (through the Draw Matrix or not): the box of the
@@ -66,6 +74,9 @@ LIBERA_RUNTIME_CORE_API auto cpuSpriteGpuReach(const float* instances, std::size
 // under-reaches). Negative when the program's size is not known or no particle is finite.
 LIBERA_RUNTIME_CORE_API auto cpuSpriteGpuSizeReach(const draw::CpuSpriteGpuProgram& program, const RenderParticle* particles,
     std::size_t count, double sizeScale, double lengthScale) noexcept -> double;
+// The same from the largest diagonal of the particle sizes (negative: none is finite; a constant size does not ask).
+LIBERA_RUNTIME_CORE_API auto cpuSpriteGpuDiagonalReach(const draw::CpuSpriteGpuProgram& program, double diagonal, double sizeScale,
+    double lengthScale) noexcept -> double;
 
 // The reach added to the position box: the larger of the last two measured on the GPU, grown by 25 % (sizes change
 // slowly, so a frame or two of lag stays inside it). Before a measurement (or where the GPU never draws, as in tests

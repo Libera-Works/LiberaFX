@@ -36149,39 +36149,6 @@ const char* const kLbFluid2DMoveWater =
 R"LFX(
 #version 450
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 2D (docs/design/fluid-2d.md): smoke, side-view water, shallow water and combustion
-// on a W x H grid of four-component cells (index x + W * y). The engine runs the passes of
-// Fluid2DCompiler (liberafx::gpu::makeFluid2DPlan); each pass reads Read0/Read1 and writes
-// distinct Write0/Write1 buffers or the Output texture.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,rgba16f) uniform writeonly image2D _Output;
-layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=6) uniform sampler2D _SourceMap;
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Source;
-    vec4 Force;
-    vec4 Color;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 ForceNodes[25];
-    vec4 Placement[5];
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -36233,6 +36200,39 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 2D (docs/design/fluid-2d.md): smoke, side-view water, shallow water and combustion
+// on a W x H grid of four-component cells (index x + W * y). The engine runs the passes of
+// Fluid2DCompiler (liberafx::gpu::makeFluid2DPlan); each pass reads Read0/Read1 and writes
+// distinct Write0/Write1 buffers or the Output texture.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,rgba16f) uniform writeonly image2D _Output;
+layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=6) uniform sampler2D _SourceMap;
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Source;
+    vec4 Force;
+    vec4 Color;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 ForceNodes[25];
+    vec4 Placement[5];
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -38408,39 +38408,6 @@ const char* const kLbFluid2DWaterNormal =
 R"LFX(
 #version 450
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 2D (docs/design/fluid-2d.md): smoke, side-view water, shallow water and combustion
-// on a W x H grid of four-component cells (index x + W * y). The engine runs the passes of
-// Fluid2DCompiler (liberafx::gpu::makeFluid2DPlan); each pass reads Read0/Read1 and writes
-// distinct Write0/Write1 buffers or the Output texture.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,rgba16f) uniform writeonly image2D _Output;
-layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=6) uniform sampler2D _SourceMap;
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Source;
-    vec4 Force;
-    vec4 Color;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 ForceNodes[25];
-    vec4 Placement[5];
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -38492,6 +38459,39 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 2D (docs/design/fluid-2d.md): smoke, side-view water, shallow water and combustion
+// on a W x H grid of four-component cells (index x + W * y). The engine runs the passes of
+// Fluid2DCompiler (liberafx::gpu::makeFluid2DPlan); each pass reads Read0/Read1 and writes
+// distinct Write0/Write1 buffers or the Output texture.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,rgba16f) uniform writeonly image2D _Output;
+layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=6) uniform sampler2D _SourceMap;
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Source;
+    vec4 Force;
+    vec4 Color;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 ForceNodes[25];
+    vec4 Placement[5];
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -40667,39 +40667,6 @@ const char* const kLbFluid2DSharpenWater =
 R"LFX(
 #version 450
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 2D (docs/design/fluid-2d.md): smoke, side-view water, shallow water and combustion
-// on a W x H grid of four-component cells (index x + W * y). The engine runs the passes of
-// Fluid2DCompiler (liberafx::gpu::makeFluid2DPlan); each pass reads Read0/Read1 and writes
-// distinct Write0/Write1 buffers or the Output texture.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,rgba16f) uniform writeonly image2D _Output;
-layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=6) uniform sampler2D _SourceMap;
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Source;
-    vec4 Force;
-    vec4 Color;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 ForceNodes[25];
-    vec4 Placement[5];
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -40751,6 +40718,39 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 2D (docs/design/fluid-2d.md): smoke, side-view water, shallow water and combustion
+// on a W x H grid of four-component cells (index x + W * y). The engine runs the passes of
+// Fluid2DCompiler (liberafx::gpu::makeFluid2DPlan); each pass reads Read0/Read1 and writes
+// distinct Write0/Write1 buffers or the Output texture.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,rgba16f) uniform writeonly image2D _Output;
+layout(set=0,binding=5,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=6) uniform sampler2D _SourceMap;
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Source;
+    vec4 Force;
+    vec4 Color;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 ForceNodes[25];
+    vec4 Placement[5];
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader

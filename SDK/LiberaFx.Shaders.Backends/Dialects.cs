@@ -286,7 +286,6 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
             }).Append('\n');
             bindings.Add(new(resource.Name, engine, slot++));
         }
-        if (!material) DeclareRows(module, output, includeWritable, usage);
         if (module.Constants.Count != 0)
         {
             if (material)
@@ -312,6 +311,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
                 output.Append("} pc;\n");
             }
         }
+        if (!material) DeclareRows(module, output, includeWritable, usage);
         return bindings;
     }
 

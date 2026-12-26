@@ -20,5 +20,12 @@
     { "slot": 9, "id": "Custom0", "type": "Float", "row": "sizeRotation", "lane": 3 },
     { "slot": 10, "id": "Custom1", "type": "Float", "row": "seedAlive", "lane": 2 },
     { "slot": 11, "id": "Custom2", "type": "Float", "row": "seedAlive", "lane": 3 }
+  ],
+  "uploadComment": "#394: the rows a CPU particle is uploaded with, dense. A row with a name is there only when the draw's packet reads an attribute of it; without it the shader reads the default. An attribute with a use holds another value, so no packet may read it; what is not listed has no place at all. An uploaded particle is alive.",
+  "upload": [
+    { "attributes": [ { "id": "Position", "lane": 0 }, { "id": "Age", "lane": 3 } ] },
+    { "attributes": [ { "id": "Lifetime", "lane": 0 }, { "id": "Seed", "lane": 1, "use": "the bits of the sprite's random value, 0 to 1" }, { "id": "Size", "lane": 2 } ] },
+    { "name": "Velocity", "attributes": [ { "id": "Velocity", "lane": 0, "default": 0 }, { "id": "Rotation", "lane": 3, "default": 0 } ] },
+    { "name": "Color", "attributes": [ { "id": "Color", "lane": 0, "default": 1 } ] }
   ]
 }

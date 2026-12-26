@@ -519,7 +519,7 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
             draw.extras = out.Extras.GetData();
         }
     }
-    out.Particles.SetNumUninitialized(count * static_cast<int32>(liberafx::kLbCpuSpriteGpuParticleWords));
+    out.Particles.SetNumUninitialized(count * static_cast<int32>(liberafx::gpu::gpuUploadWords(program.particleLayout)));
     out.Custom.SetNumUninitialized(count * static_cast<int32>(program.customStride));
     draw.particles = out.Particles.GetData();
     draw.custom = out.Custom.GetData();

@@ -84,6 +84,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // #250 fixed-step render interpolation: each slot drawn between its previous step and its last step by Alpha. A slot
 // that holds another particle than before (dead then, dead now, another seed, or younger: the slot was reused) draws
@@ -92,15 +105,15 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer PreviousBlock { uvec4 _Previous[]; };
 layout(set=0,binding=2,std430) writeonly buffer DrawnBlock { uvec4 _Drawn[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
-LiberaParticle LiberaLoad__Previous(uint index) { return LiberaParticle_LOAD(_Previous, index); }
-void LiberaStore__Drawn(uint index, LiberaParticle value) { LiberaParticle_STORE(_Drawn, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     float Alpha;
     uint ParticleBase;
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Previous(uint index) { return LiberaParticle_LOAD(_Previous, index); }
+void LiberaStore__Drawn(uint index, LiberaParticle value) { LiberaParticle_STORE(_Drawn, index, value); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -195,7 +208,8 @@ void BlendMain(uvec3 id)
         float alpha = pc.Alpha;
         LiberaParticleSetPosition(p, LiberaBlend3(LiberaParticleGetPosition(q), LiberaParticleGetPosition(p), alpha));
         LiberaParticleSetAge(p, LiberaBlend1(LiberaParticleGetAge(q), LiberaParticleGetAge(p), alpha));
-        LiberaParticleSetColor(p, LiberaBlend4(LiberaParticleGetColor(q), LiberaParticleGetColor(p), alpha));
+)LFX"
+R"LFX(        LiberaParticleSetColor(p, LiberaBlend4(LiberaParticleGetColor(q), LiberaParticleGetColor(p), alpha));
         LiberaParticleSetSize(p, LiberaBlend2(LiberaParticleGetSize(q), LiberaParticleGetSize(p), alpha));
         LiberaParticleSetRotation(p, LiberaBlend1(LiberaParticleGetRotation(q), LiberaParticleGetRotation(p), alpha));
     }

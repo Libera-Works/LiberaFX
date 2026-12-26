@@ -50,7 +50,7 @@ batch. So the batch code does not change those files: it only consumes them.
 ## 3. Segments
 
 The batch owns one particle buffer that is the concatenation of every member's packed particles
-(`liberafx::kLbCpuSpriteGpuParticleWords` per particle, as today), one **segment table** (10 `float4` per member) and a
+(the rows the program reads, `particle-layout.md` §3.6: the members run one program, so all have the same rows), one **segment table** (10 `float4` per member) and a
 per-particle member index (`SegmentOf`, written with the pack, so the kernel needs no search):
 
 | `float4` | Member value |

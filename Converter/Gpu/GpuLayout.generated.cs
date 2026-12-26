@@ -54,4 +54,7 @@ public static class GpuParticleLayout
         new("Custom1", GpuType.Float),
         new("Custom2", GpuType.Float),
     });
+
+    /// <summary>The fixed attributes a CPU particle has when it is drawn on the GPU (#394). A packet for it reads no other.</summary>
+    public static IReadOnlyList<GpuAttributeSlot> Uploaded { get; } = Array.AsReadOnly(new[] { GpuAttributeSlot.Position, GpuAttributeSlot.Age, GpuAttributeSlot.Lifetime, GpuAttributeSlot.Size, GpuAttributeSlot.Velocity, GpuAttributeSlot.Rotation, GpuAttributeSlot.Color });
 }

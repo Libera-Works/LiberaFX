@@ -84,6 +84,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // GPU Model Renderer instances. The Render Graph gives, in effect world space, a position, three
 // model axes and a per-axis scale (M = [x*sx, y*sy, z*sz, position]). The host instance transform
@@ -93,16 +106,17 @@ layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) writeonly buffer InstancesBlock { vec4 _Instances[]; };
 layout(set=0,binding=3,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(set=0,binding=4,std140) uniform Parameters
 {
     uint Capacity;
     uint OutputStride;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Slots;
     uvec4 MoreSlots;
     vec4 Rows[6];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -200,7 +214,8 @@ vec4 LiberaInstanceRow(uint r, vec3 position, vec3 c0, vec3 c1, vec3 c2)
 
 bool LiberaInstanceFinite(vec4 v)
 {
-    return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
+)LFX"
+R"LFX(    return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
         (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
 #endif
@@ -233,8 +248,7 @@ void InstancesMain(uvec3 id)
     vec3 scale = LiberaGpuModelOutput3(row, more.x);
     // Effect-space model columns.
     vec3 c0 = LiberaGpuModelOutput3(row, slots.y) * scale.x;
-)LFX"
-R"LFX(    vec3 c1 = LiberaGpuModelOutput3(row, slots.z) * scale.y;
+    vec3 c1 = LiberaGpuModelOutput3(row, slots.z) * scale.y;
     vec3 c2 = LiberaGpuModelOutput3(row, slots.w) * scale.z;
     vec4 color = vec4(_Outputs[row + more.y], _Outputs[row + more.y + 1u],
         _Outputs[row + more.y + 2u], _Outputs[row + more.y + 3u]);

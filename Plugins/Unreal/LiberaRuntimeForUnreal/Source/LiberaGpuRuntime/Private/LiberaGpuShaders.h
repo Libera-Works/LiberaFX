@@ -341,6 +341,7 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuRenderOutputs)
         SHADER_PARAMETER(uint32, LiberaGpuRenderCapacity)
         SHADER_PARAMETER(uint32, LiberaGpuRenderParticleBase) // #278: the system's first particle in its pool
+        SHADER_PARAMETER(uint32, LiberaGpuRenderParticleLayout) // #394: 0 or the layout word of uploaded CPU particles
         SHADER_PARAMETER(uint32, LiberaGpuRenderOutputStride)
         SHADER_PARAMETER(float, LiberaGpuRenderTime)
         SHADER_PARAMETER(float, LiberaGpuRenderSizeScale)
@@ -376,6 +377,7 @@ class FLiberaGpuRenderGraphBatchCS : public FGlobalShader
         SHADER_PARAMETER(float, LiberaGpuRenderBatchTime)
         SHADER_PARAMETER(FVector4f, LiberaGpuRenderBatchViewProjection)
         SHADER_PARAMETER(uint32, LiberaGpuRenderBatchPositionSlot)
+        SHADER_PARAMETER(uint32, LiberaGpuRenderBatchParticleLayout) // #394: 0 or the layout word of uploaded CPU particles
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {

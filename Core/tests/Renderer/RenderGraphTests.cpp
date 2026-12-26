@@ -407,6 +407,7 @@ void verifyCpuSpritePrepare(const std::filesystem::path& folder)
     auto program = draw::CpuSpriteGpuProgram{};
     program.customStride = 5;
     program.inputs = {{Source::Seed, 0, 0, 1}, {Source::Orientation, 0, 1, 4}};
+    program.particleLayout = gpu::gpuUploadLayout(gpu::kLbGpuUploadReads);
     program.sizeSource = draw::CpuSpriteGpuProgram::SizeSource::Particle;
     const double rows[12]{2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0};
     std::uint32_t slots[18]{};
@@ -428,7 +429,7 @@ void verifyCpuSpritePrepare(const std::filesystem::path& folder)
             std::copy_n(rows, 12, draw.rows);
             draw.lengthScale = 2;
             draw.localTime = static_cast<float>(index);
-            target.particles.assign(draw.count * kLbCpuSpriteGpuParticleWords, 1);
+            target.particles.assign(draw.count * gpu::gpuUploadWords(program.particleLayout), 1);
             target.custom.assign(draw.count * program.customStride, -1.0f);
             draw.particles = target.particles.data();
             draw.custom = target.custom.data();
@@ -550,7 +551,7 @@ void verifyCpuParticleReads(const std::vector<std::uint8_t>& configuration, cons
         auto altered = text;
         altered.replace(at, original.size(), base64(packet));
         auto description = draw::RenderDescription{};
-        const auto held = (kLbCpuParticleReads >> slot & 1u) != 0;
+        const auto held = (gpu::kLbGpuUploadReads >> slot & 1u) != 0;
         require((draw::describeRender(reinterpret_cast<const std::uint8_t*>(altered.data()), altered.size(), description) == Result::Ok) == held,
             "A CPU sprite's packet reads only what an uploaded particle has: slot " + std::to_string(slot));
     }
@@ -582,7 +583,7 @@ void verifyCpuSpriteGpuProgram(const std::filesystem::path& folder)
                 require(program.slots[slot] == item.renderSlots[slot], "GPU and CPU sprite slots match.");
             require(item.gpuRenderGraph->positionSource != draw::CpuSpriteGpuProgram::PositionSource::None ||
                     !item.gpuRenderGraph->boundsFallback.empty(), "A CPU sprite without CPU bounds says why.");
-            require((program.reads & ~kLbCpuParticleReads) == 0 && (program.reads & 1u << gpu::kLbGpuParticlePositionSlot) != 0,
+            require((program.reads & ~gpu::kLbGpuUploadReads) == 0 && (program.reads & 1u << gpu::kLbGpuParticlePositionSlot) != 0,
                 "The packet's reads are known.");
             if (sprites == 1) verifyCpuParticleReads(*configuration, program);
         }
@@ -596,6 +597,7 @@ void verifyCpuSpriteGpuPacking()
     using Source = draw::CpuSpriteGpuInput::Source;
     auto program = draw::CpuSpriteGpuProgram{};
     program.customStride = 8;
+    program.particleLayout = gpu::gpuUploadLayout(gpu::kLbGpuUploadReads);
     program.inputs = {{Source::Seed, 0, 0, 1}, {Source::Id, 0, 1, 1}, {Source::NormalizedAge, 0, 2, 1},
         {Source::Orientation, 0, 3, 4}, {Source::Custom, 1, 7, 1}};
     auto particles = std::vector<RenderParticle>(2);
@@ -613,21 +615,47 @@ void verifyCpuSpriteGpuPacking()
     particles[1].orientation[3] = 0;
     particles[1].id = 5;
     const double custom[]{10, 11, 20, 21};
-    auto words = std::vector<std::uint32_t>(2 * kLbCpuSpriteGpuParticleWords);
+    auto words = std::vector<std::uint32_t>(2 * gpu::gpuUploadWords(program.particleLayout));
     auto floats = std::vector<float>(2 * program.customStride, -1.0f);
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) == Result::Ok,
         "CPU sprite GPU packing failed.");
-    const auto packed = liberafx::gpu::readGpuParticle(words.data(), 0);
+    const auto randomOf = [&](std::size_t index) { return gpu::readGpuUpload(words.data(), index, program.particleLayout).seed; };
+    const auto bitsOf = [](float value) {
+        auto bits = std::uint32_t{};
+        std::memcpy(&bits, &value, sizeof(bits));
+        return bits;
+    };
+    const auto packed = gpu::readGpuUpload(words.data(), 0, program.particleLayout);
     require(packed.position[0] == 1.5f && packed.velocity[2] == -2.0f && packed.age == 1.0f && packed.lifetime == 4.0f && packed.size[0] == 3.0f &&
-        packed.size[1] == 4.0f && packed.rotation == 0.25f && packed.alive && packed.custom1 == cpuSpriteRandom01(77), "GPU particle words hold the CPU particle.");
+        packed.size[1] == 4.0f && packed.rotation == 0.25f && packed.alive && packed.seed == bitsOf(cpuSpriteRandom01(77)), "GPU particle words hold the CPU particle.");
     require(floats[0] == static_cast<float>(renderParticleSeed(77)) && floats[1] == 77.0f && floats[2] == 0.25f &&
         floats[3] == 1.0f && floats[6] == 0.0f && floats[7] == 11.0f, "CustomData inputs hold the CPU values.");
     require(floats[8 + 2] == 0.0f && floats[8 + 6] == 1.0f && floats[8 + 7] == 21.0f, "Life 0 and zero orientation read as on the CPU.");
     const float randoms[]{0.25f, 0.75f};
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data(), randoms) ==
-        Result::Ok && liberafx::gpu::readGpuParticle(words.data(), 0).custom1 == 0.25f &&
-        liberafx::gpu::readGpuParticle(words.data(), 1).custom1 == 0.75f,
+        Result::Ok && randomOf(0) == bitsOf(0.25f) && randomOf(1) == bitsOf(0.75f),
         "A procedural sprite's material random replaces the CPU instance random.");
+    // #394: a packet that does not read a row does not get it; the shader reads the default.
+    for (const auto reads : {0u, 1u << gpu::kLbGpuParticleVelocitySlot, 1u << gpu::kLbGpuParticleRotationSlot, 1u << gpu::kLbGpuParticleColorSlot,
+             gpu::kLbGpuUploadReads}) {
+        const auto velocity = (reads & (1u << gpu::kLbGpuParticleVelocitySlot | 1u << gpu::kLbGpuParticleRotationSlot)) != 0;
+        const auto color = (reads & 1u << gpu::kLbGpuParticleColorSlot) != 0;
+        program.particleLayout = gpu::gpuUploadLayout(reads);
+        const auto each = gpu::gpuUploadWords(program.particleLayout);
+        require(gpu::gpuUploadKnown(program.particleLayout) && each == 8u + (velocity ? 4u : 0u) + (color ? 4u : 0u), "The rows follow the reads.");
+        particles[1].color[1] = 0.5;
+        particles[1].velocity[0] = 7;
+        words.assign(2 * each + 1, 0xDEADBEEFu);
+        require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) == Result::Ok &&
+            words.back() == 0xDEADBEEFu, "Packing stays in its rows.");
+        const auto second = gpu::readGpuUpload(words.data(), 1, program.particleLayout);
+        require(second.age == 3.0f && second.lifetime == 0.0f && second.velocity[0] == (velocity ? 7.0f : 0.0f) &&
+            second.color[1] == (color ? 0.5f : 1.0f) && second.color[3] == 1.0f && second.alive, "A row that is absent reads its default.");
+    }
+    program.particleLayout = gpu::gpuUploadLayout(0) + 1;
+    require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) == Result::InvalidArgument,
+        "A layout that does not exist is refused.");
+    program.particleLayout = gpu::gpuUploadLayout(0);
     program.inputs.push_back({Source::Custom, 2, 4, 1});
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) ==
         Result::InvalidArgument, "A custom slot past the evaluator's is rejected.");

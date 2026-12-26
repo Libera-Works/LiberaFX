@@ -6,10 +6,7 @@
 namespace liberafx {
 namespace cpu_sprite_prepare_detail {
 
-constexpr std::uint32_t kReadParticles = 256;     // read and packed at once
-constexpr std::uint32_t kReadCustom = 1024;       // and at most so many custom values,
-constexpr std::uint32_t kMostCustom = 4096;       // or one particle's when it has more
-constexpr std::uint32_t kPieceParticles = 8192;   // of one draw in one job at least; a multiple of kReadParticles
+constexpr std::uint32_t kPieceParticles = 8192;   // of one draw in one job at least
 constexpr std::uint64_t kDrawWork = 32;           // what a draw costs without particles, in particles
 constexpr std::uint64_t kSmallestWork = 1024;     // of a job: handing out less costs more than it saves
 constexpr std::uint64_t kJobsPerLane = 4;
@@ -21,7 +18,7 @@ struct Piece final {
     std::uint32_t end = 0;
     Result result = Result::Ok;
     CpuSpriteGpuBox positions;
-    double reach = -1;
+    double diagonal = -1;
 };
 
 // As one pass over the particles: the first of equal values stays.
@@ -42,57 +39,42 @@ auto extraSlots(const CpuSpritePrepareDraw& draw) noexcept -> std::uint32_t
 
 auto usable(const CpuSpritePrepareDraw& draw) noexcept -> bool
 {
-    return draw.host && draw.program && draw.customSlots <= kMostCustom && (draw.count == 0 || draw.particles) &&
+    return draw.host && draw.program && (draw.count == 0 || draw.particles) &&
         (draw.count == 0 || draw.program->customStride == 0 || draw.custom) &&
         (extraSlots(draw) == 0 || (draw.materialSlots && draw.extras));
 }
 
-// Reads and packs count particles from offset on. The buffers are the caller's.
-auto step(const CpuSpritePrepareDraw& draw, std::uint32_t offset, std::uint32_t count, RenderParticle* particles, double* custom,
-    Piece& piece) noexcept -> Result
+void run(Piece& piece) noexcept
 {
-    auto written = std::size_t{};
-    const auto complete = [&](Result result) { return result == Result::Ok && written != count ? Result::NotReady : result; };
-    if (const auto result = complete(draw.host->cpuParticleReadRender(draw.scope, draw.systemId, offset, particles, count, written,
-            draw.customSlots ? custom : nullptr, draw.customSlots)); result != Result::Ok) return result;
-    float randoms[kReadParticles];
-    if (draw.materials) {
-        auto* values = draw.materials + offset;
-        if (const auto result = complete(draw.host->cpuParticleReadMaterial(draw.scope, draw.systemId, offset, values, count,
-                written, draw.materialSlots)); result != Result::Ok) return result;
-        if (const auto extras = extraSlots(draw)) {
-            if (const auto result = complete(draw.host->cpuParticleReadMaterialCustom(draw.scope, draw.systemId, offset,
-                    draw.materialSlots + 16, extras, draw.extras + std::size_t{offset} * extras, count, written));
-                result != Result::Ok) return result;
-        }
-        for (auto index = 0u; index < count; ++index) {
-            randoms[index] = values[index].standard[3];
-            values[index].color[0] = draw.localTime;
-            values[index].color[1] = values[index].color[2] = values[index].color[3] = 1;
-        }
-    } else if (draw.materialRandoms) {
-        if (const auto result = complete(draw.host->cpuParticleReadMaterialRandom(draw.scope, draw.systemId, offset, randoms, count,
-                written)); result != Result::Ok) return result;
-    }
-    const auto stride = std::size_t{draw.program->customStride};
-    if (const auto result = packCpuSpriteGpuParticles(*draw.program, particles, count, draw.customSlots ? custom : nullptr,
-            draw.customSlots, draw.particles + offset * kLbCpuSpriteGpuParticleWords,
-            stride ? draw.custom + offset * stride : nullptr, draw.materials || draw.materialRandoms ? randoms : nullptr); result != Result::Ok) return result;
-    if (draw.bounds) extend(piece.positions, cpuSpriteGpuPositionBox(particles, count, draw.rows));
-    if (draw.reaches)
-        piece.reach = std::max(piece.reach, cpuSpriteGpuSizeReach(*draw.program, particles, count, draw.sizeScale, draw.lengthScale));
-    return Result::Ok;
-}
-
-// CustomValues: the size of the buffer on the worker's stack.
-template <std::uint32_t CustomValues> void run(Piece& piece) noexcept
-{
-    RenderParticle particles[kReadParticles];
-    double custom[CustomValues];
     const auto& draw = *piece.draw;
-    const auto most = draw.customSlots ? std::min(kReadParticles, CustomValues / draw.customSlots) : kReadParticles;
-    for (auto offset = piece.first; offset < piece.end && piece.result == Result::Ok; offset += most)
-        piece.result = step(draw, offset, std::min(most, piece.end - offset), particles, custom, piece);
+    const auto offset = std::size_t{piece.first};
+    const auto count = std::size_t{piece.end - piece.first};
+    auto written = std::size_t{};
+    const auto complete = [&](Result result) {
+        piece.result = result == Result::Ok && written != count ? Result::NotReady : result;
+        return piece.result == Result::Ok;
+    };
+    auto upload = CpuSpriteUpload{};
+    upload.program = draw.program;
+    upload.customSlots = draw.customSlots;
+    upload.particles = draw.particles + offset * gpu::gpuUploadWords(draw.program->particleLayout);
+    if (const auto stride = std::size_t{draw.program->customStride}) upload.custom = draw.custom + offset * stride;
+    upload.materialRandoms = draw.materials || draw.materialRandoms;
+    if (draw.bounds) {
+        upload.rows = draw.rows;
+        upload.box = &piece.positions;
+    }
+    if (draw.reaches) upload.diagonal = &piece.diagonal;
+    if (!complete(draw.host->cpuParticleReadSprites(draw.scope, draw.systemId, offset, count, upload, written)) || !draw.materials) return;
+    auto* values = draw.materials + offset;
+    if (!complete(draw.host->cpuParticleReadMaterial(draw.scope, draw.systemId, offset, values, count, written, draw.materialSlots))) return;
+    if (const auto extras = extraSlots(draw))
+        if (!complete(draw.host->cpuParticleReadMaterialCustom(draw.scope, draw.systemId, offset, draw.materialSlots + 16, extras,
+                draw.extras + offset * extras, count, written))) return;
+    for (auto index = std::size_t{}; index < count; ++index) {
+        values[index].color[0] = draw.localTime;
+        values[index].color[1] = values[index].color[2] = values[index].color[3] = 1;
+    }
 }
 
 } // namespace cpu_sprite_prepare_detail
@@ -153,15 +135,16 @@ void CpuSpritePreparer::prepare(const Threads& threads, CpuSpritePrepareDraw* dr
         auto& impl = *static_cast<Impl*>(context);
         using namespace cpu_sprite_prepare_detail;
         for (auto index = impl.starts[job]; index < impl.starts[job + 1]; ++index) {
-            auto& piece = impl.pieces[index];
-            piece.draw->customSlots <= kReadCustom ? run<kReadCustom>(piece) : run<kMostCustom>(piece);
+            run(impl.pieces[index]);
         }
     }, impl_.get());
     for (const auto& piece : impl_->pieces) {
         auto& draw = *piece.draw;
         if (draw.result == Result::Ok) draw.result = piece.result;
         cpu_sprite_prepare_detail::extend(draw.positions, piece.positions);
-        draw.reach = std::max(draw.reach, piece.reach);
+        // A piece at a time: the reach grows with the diagonal.
+        if (draw.reaches)
+            draw.reach = std::max(draw.reach, cpuSpriteGpuDiagonalReach(*draw.program, piece.diagonal, draw.sizeScale, draw.lengthScale));
     }
     impl_->pieces.clear(); // they point into the engine's data
 }

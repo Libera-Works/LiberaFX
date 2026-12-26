@@ -28,6 +28,7 @@ class FLiberaGpuModelInstancesCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuModelOrder)
         SHADER_PARAMETER(uint32, LiberaGpuModelCapacity)
         SHADER_PARAMETER(uint32, LiberaGpuModelParticleBase) // #278: the system's first particle in its pool
+        SHADER_PARAMETER(uint32, LiberaGpuModelParticleLayout) // #394: 0 or the layout word of uploaded CPU particles
         SHADER_PARAMETER(uint32, LiberaGpuModelOutputStride)
         SHADER_PARAMETER(FUintVector4, LiberaGpuModelSlots)
         SHADER_PARAMETER(FUintVector4, LiberaGpuModelMoreSlots)
@@ -55,6 +56,7 @@ class FLiberaGpuSpriteInstancesCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuSpriteDrawnSlots)
         SHADER_PARAMETER(uint32, LiberaGpuSpriteCapacity)
         SHADER_PARAMETER(uint32, LiberaGpuSpriteParticleBase) // #278: the system's first particle in its pool
+        SHADER_PARAMETER(uint32, LiberaGpuSpriteParticleLayout) // #394: 0 or the layout word of uploaded CPU particles
         SHADER_PARAMETER(uint32, LiberaGpuSpriteOutputStride)
         SHADER_PARAMETER(FUintVector4, LiberaGpuSpriteSlots)
         SHADER_PARAMETER(FUintVector4, LiberaGpuSpriteMoreSlots)
@@ -150,6 +152,7 @@ FRDGBufferRef AddLiberaGpuSpriteInstancesBuild(FRDGBuilder& graph, FRDGBufferRef
     if (drawnSlots) *drawnSlots = slots;
     build->LiberaGpuSpriteCapacity = uint32(count);
     build->LiberaGpuSpriteParticleBase = particleBase; // #278
+    build->LiberaGpuSpriteParticleLayout = step.ParticleLayout;
     build->LiberaGpuSpriteOutputStride = uint32(step.RenderStride);
     build->LiberaGpuSpriteSlots = FUintVector4(step.RenderPositionSlot, step.RenderRightSlot, step.RenderUpSlot, 0);
     build->LiberaGpuSpriteMoreSlots = FUintVector4(step.RenderSizeSlot, step.RenderColorSlot, cpuSprite ? 1u : 0u, 0);
@@ -173,6 +176,7 @@ void AddLiberaGpuModelInstancesBuild(FRDGBuilder& graph, const FLiberaGpuFlowSte
     build->LiberaGpuModelOrder = order;
     build->LiberaGpuModelCapacity = uint32(count);
     build->LiberaGpuModelParticleBase = particleBase; // #278
+    build->LiberaGpuModelParticleLayout = step.ParticleLayout;
     build->LiberaGpuModelOutputStride = uint32(step.RenderStride);
     build->LiberaGpuModelSlots = FUintVector4(step.RenderPositionSlot, step.RenderRightSlot, step.RenderUpSlot, step.RenderZAxisSlot);
     build->LiberaGpuModelMoreSlots = FUintVector4(step.RenderScaleSlot, step.RenderColorSlot, sorted ? 1u : 0u, 0);

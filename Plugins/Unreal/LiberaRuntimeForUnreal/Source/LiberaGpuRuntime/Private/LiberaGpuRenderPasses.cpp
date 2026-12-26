@@ -176,6 +176,7 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     evaluate->LiberaGpuRenderOutputs = graph.CreateUAV(outputs);
     evaluate->LiberaGpuRenderCapacity = uint32(count);
     evaluate->LiberaGpuRenderParticleBase = particleBase; // #278
+    evaluate->LiberaGpuRenderParticleLayout = step->ParticleLayout;
     evaluate->LiberaGpuRenderOutputStride = uint32(step->RenderStride);
     evaluate->LiberaGpuRenderTime = render.Time;
     evaluate->LiberaGpuRenderSizeScale = render.SizeScale;
@@ -219,6 +220,7 @@ FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRV
     evaluate->LiberaGpuRenderBatchTime = render.Time;
     evaluate->LiberaGpuRenderBatchViewProjection = render.Projection;
     evaluate->LiberaGpuRenderBatchPositionSlot = uint32(step->RenderPositionSlot);
+    evaluate->LiberaGpuRenderBatchParticleLayout = step->ParticleLayout;
     TShaderMapRef<FLiberaGpuRenderGraphBatchCS> evaluator(GetGlobalShaderMap(featureLevel));
     FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.RenderGraphBatch", profileName), evaluator, evaluate,
         FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1));

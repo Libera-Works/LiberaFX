@@ -84,13 +84,25 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // Spray from the water of a Fluid 3D (#399, docs/design/fluid-spray.md, section 4). One thread looks at a block of 4 x 4 x 4
 // cells and writes at most one point, so the points spread over the surface and their order never depends on the threads.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer PublishedBlock { vec4 _Published[]; };
 layout(set=0,binding=1,std430) writeonly buffer RecordsBlock { uvec4 _Records[]; };
-void LiberaStore__Records(uint index, LiberaParticle value) { LiberaParticle_STORE(_Records, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     mat4 DomainToEffect;
@@ -99,6 +111,7 @@ layout(push_constant,std430) uniform Parameters
     vec4 Color;
     vec4 Rule;
 } pc;
+void LiberaStore__Records(uint index, LiberaParticle value) { LiberaParticle_STORE(_Records, index, value); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -202,7 +215,8 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
-// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+)LFX"
+R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
@@ -232,8 +246,7 @@ vec3 LiberaFluid3DSurfaceEventsAxis(vec3 axis)
     return (pc.DomainToEffect*vec4(axis, 0.0)).xyz;
 }
 
-)LFX"
-R"LFX(vec3 LiberaFluid3DSurfaceEventsUnit(vec3 v)
+vec3 LiberaFluid3DSurfaceEventsUnit(vec3 v)
 {
     float size = sqrt(dot(v, v));
     return size > 0.0 ? v / size : vec3(0.0, 0.0, 0.0);
@@ -252,8 +265,7 @@ vec3 LiberaFluid3DSurfaceEventsNormal(vec3 n)
 
 // How much faster or slower (m/s) the water of a cell is than the water beside it, within `reach` cells along one axis of the
 // grid. Water that falls or flows as one gives almost nothing, at any speed.
-)LFX"
-R"LFX(float LiberaFluid3DSurfaceEventsApart(ivec3 cell, vec3 velocity, ivec3 along, int reach)
+float LiberaFluid3DSurfaceEventsApart(ivec3 cell, vec3 velocity, ivec3 along, int reach)
 {
     float most = 0.0;
     for (int distance = 1; distance <= 8; ++distance)

@@ -114,6 +114,10 @@ struct FLiberaGpuFlowStep
     UPROPERTY()
     int32 RenderStride = 0;
 
+    // #394: which rows the particles have: 0 the full record, else the layout word of uploaded CPU particles
+    // (liberafx::gpu::gpuUploadLayout). Set at run time, never saved.
+    uint32 ParticleLayout = 0;
+
     UPROPERTY()
     int32 RenderPositionSlot = 0;
 

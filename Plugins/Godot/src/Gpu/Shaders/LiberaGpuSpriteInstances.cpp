@@ -84,6 +84,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // GPU sprites as quad model instances (docs/design/sprite-materials.md). The sprite Render Graph
 // gives, in effect world space, a position, right and up axes, a size and a color; the engine draws
@@ -105,17 +118,18 @@ layout(set=0,binding=3,std430) writeonly buffer InstancesBlock { vec4 _Instances
 layout(set=0,binding=4,std430) writeonly buffer CustomBlock { vec4 _Custom[]; };
 layout(set=0,binding=5,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
 layout(set=0,binding=6,std430) writeonly buffer DrawnSlotsBlock { uint _DrawnSlots[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(set=0,binding=7,std140) uniform Parameters
 {
     uint Capacity;
     uint OutputStride;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Slots;
     uvec4 MoreSlots;
     uvec4 SpriteInfo;
     vec4 Rows[6];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -193,7 +207,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
-// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
+)LFX"
+R"LFX(// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
@@ -204,8 +219,7 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-)LFX"
-R"LFX(bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
@@ -494,7 +508,8 @@ float LiberaMathAtan2With(float y, float x, bool fast)
         float t = ay > ax ? ax / ay : ay / ax;
         float a = fast ? LiberaMathFAtanUnit(t) : LiberaMathAtanUnit(t);
         angle = ay > ax ? 1.57079633 - a : a;
-        if (xNegative) angle = 3.14159265 - angle;
+)LFX"
+R"LFX(        if (xNegative) angle = 3.14159265 - angle;
     }
     return yNegative ? -angle : angle;
 }
@@ -511,8 +526,7 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
 // text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
-)LFX"
-R"LFX(// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -538,6 +552,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -749,7 +766,8 @@ void InstancesMain(uvec3 id)
     vec3 sx = right * size.x;
     vec3 sy = up * size.y;
     // Turn the unit axes, then size them: a rigid rectangle (scaling first would shear a non-square sprite).
-    vec3 c0 = (right * cs + up * sn) * (size.x * partScale.x);
+)LFX"
+R"LFX(    vec3 c0 = (right * cs + up * sn) * (size.x * partScale.x);
     vec3 c1 = (up * cs - right * sn) * (size.y * partScale.y);
     vec3 c2 = normalize(cross(right, up));
     vec3 center = position + sx * offset.x + sy * offset.y;
@@ -758,8 +776,8 @@ void InstancesMain(uvec3 id)
     vec4 r2 = LiberaInstanceRow(2u, center, c0, c1, c2);
     vec4 times = vec4(blend, framePosition, frameCount, phase);
     // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle); a CPU
-    // sprite's own instance random with the CPU flag.
-    vec4 ages = vec4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, cpuSprite ? LiberaParticleGetCustom1(p) : LiberaParticleRandom(LiberaParticleGetSeed(p)));
+    // sprite's own instance random with the CPU flag: an uploaded particle has its bits in the place of the seed.
+    vec4 ages = vec4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, cpuSprite ? asfloat(LiberaParticleGetSeed(p)) : LiberaParticleRandom(LiberaParticleGetSeed(p)));
     bool valid = LiberaInstanceFinite(r0) && LiberaInstanceFinite(r1) && LiberaInstanceFinite(r2) &&
         LiberaInstanceFinite(color) && LiberaInstanceFinite(current) && LiberaInstanceFinite(next) &&
         LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);

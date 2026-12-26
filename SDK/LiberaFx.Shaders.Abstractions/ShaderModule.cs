@@ -23,6 +23,11 @@ public sealed record ShaderResource(string Name, ShaderResourceKind Kind, string
     /// &lt;Type&gt;_LOAD(rows, index) and &lt;Type&gt;_STORE(rows, index, value) before LIBERA_DECLARATIONS; LIBERA_LOAD and LIBERA_STORE keep taking the struct.
     /// </summary>
     public bool Rows { get; init; }
+    /// <summary>
+    /// The uint constant that says which rows each element of a <see cref="Rows"/> buffer has: LIBERA_LOAD then reads through
+    /// the source's macro &lt;Type&gt;_RETURN_LAYOUT(rows, index, layout), the body of a function that returns the element.
+    /// </summary>
+    public string? Layout { get; init; }
     /// <summary>The type of the elements in the engine's buffer.</summary>
     public string? ElementType => Rows ? "uint4" : Type;
     public bool IsWritable => Kind is ShaderResourceKind.RwBuffer or ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D;
@@ -280,6 +285,9 @@ public sealed record ShaderModule
                 throw new InvalidDataException($"{path}: buffer '{resource.Name}' needs a type.");
             if (resource.Rows && resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
                 throw new InvalidDataException($"{path}: '{resource.Name}' has rows but is not a buffer.");
+            if (resource.Layout is { } layout && (!resource.Rows || resource.IsWritable ||
+                Constants.SingleOrDefault(item => item.Name == layout) is not { Type: "uint", ArrayLength: 0 }))
+                throw new InvalidDataException($"{path}: '{resource.Name}' has the layout '{layout}': only a buffer of rows that is read can have one, and it is a uint constant.");
             if (resource.IsImage && string.IsNullOrEmpty(resource.Format))
                 throw new InvalidDataException($"{path}: '{resource.Name}' needs a format (rgba16f, rgba32f).");
             if (resource.Sampler is { } sampler && Resources.SingleOrDefault(item => item.Name == sampler)?.Kind != ShaderResourceKind.Sampler)

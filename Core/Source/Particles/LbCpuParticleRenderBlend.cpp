@@ -37,6 +37,25 @@ void blendTiming(const RenderPrevious& previous, std::uint32_t slot, double blen
     out.age = mix(previous.age[slot], out.age, blend);
 }
 
+void readRender(const System& system, std::uint32_t slot, RenderParticle& out) noexcept
+{
+    const auto& data = system.particleData;
+    for (auto lane = 0u; lane < 3; ++lane) {
+        out.position[lane] = data.position[lane][slot];
+        out.velocity[lane] = data.velocity[lane][slot];
+    }
+    for (auto lane = 0u; lane < 4; ++lane) out.color[lane] = data.color[lane][slot];
+    for (auto lane = 0u; lane < 2; ++lane) out.size[lane] = data.size[lane][slot];
+    out.age = data.age[slot];
+    out.life = data.life[slot];
+    out.id = data.id[slot];
+    // #127: Rotation and Orientation live in custom channels only when a stage uses them.
+    out.rotation = system.rotationChannel != System::kNoRenderChannel ? data.custom[system.rotationChannel][slot] : 0.0;
+    for (auto lane = 0u; lane < 4; ++lane)
+        out.orientation[lane] = system.orientationChannel != System::kNoRenderChannel ?
+            data.custom[system.orientationChannel + lane][slot] : lane == 3 ? 1.0 : 0.0;
+}
+
 void blendRender(const System& system, const RenderPrevious& previous, std::uint32_t slot, double blend,
     RenderParticle& out) noexcept
 {

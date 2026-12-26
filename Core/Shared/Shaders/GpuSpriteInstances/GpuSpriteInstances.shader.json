@@ -14,7 +14,7 @@
   "source": "GpuSpriteInstances.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/InstanceRows.lsl", "../ParticleSprite/ParticleSprite.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // OutputStride floats per particle, written by the sprite Render Graph kernel.
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     // The prepared sprite timeline records (liberafx/engine/Renderer/LbParticleSprite.h); one dummy record without one.
@@ -32,10 +32,13 @@
     // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Slots
     // (DrawnSlots, Order, Outputs rows) stay the system's own. Fills the padding before Slots.
     { "name": "ParticleBase", "type": "uint" },
+    // #394: which rows the particles have: 0 the full record, else the layout word of uploaded CPU particles
+    // (particle-layout.md, "Uploaded CPU particles"). In the padding too.
+    { "name": "ParticleLayout", "type": "uint" },
     // Output offsets: x position, y right, z up.
     { "name": "Slots", "type": "uint4" },
     // Output offsets: x size (2 floats), y color; z non-zero: a CPU sprite (#151 fix 2b: part-major instances, the
-    // CPU instance random from Custom1).
+    // CPU instance random in the place of the seed).
     { "name": "MoreSlots", "type": "uint4" },
     // x parts per particle (instances = Capacity * parts), y frame blending, z has a timeline, w sorted (Order).
     { "name": "SpriteInfo", "type": "uint4" },

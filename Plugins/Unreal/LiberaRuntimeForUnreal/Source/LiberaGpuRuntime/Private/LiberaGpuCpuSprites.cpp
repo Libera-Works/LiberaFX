@@ -45,6 +45,7 @@ bool FLiberaGpuCpuSprites::Configure(const liberafx::draw::Draw& draw)
     }
     step->RenderPacket = TArray<uint8>(graph.packet.data(), static_cast<int32>(graph.packet.size()));
     step->RenderStride = static_cast<int32>(graph.stride);
+    step->ParticleLayout = draw.gpuRenderGraph->particleLayout;
     step->RenderPositionSlot = graph.slots[0];
     step->RenderRightSlot = graph.slots[1];
     step->RenderUpSlot = graph.slots[2];
@@ -80,12 +81,12 @@ int32 FLiberaGpuCpuSprites::Parts() const
 
 bool FLiberaGpuCpuSpriteFrame::HasParticles() const
 {
-    const auto words = int32(liberafx::kLbCpuSpriteGpuParticleWords);
+    const auto words = int32(liberafx::gpu::gpuUploadWords(ParticleLayout));
     if (Parts.IsEmpty()) return Particles.Num() == Count * words;
     auto count = 0;
     for (const auto& part : Parts)
     {
-        if (!part || part->Particles.Num() != part->Count * words) return false;
+        if (!part || part->ParticleLayout != ParticleLayout || part->Particles.Num() != part->Count * words) return false;
         count += part->Count;
     }
     return count == Count;
@@ -107,12 +108,14 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
     AddClearUAVFloatPass(graph, graph.CreateUAV(instances), 0.0f);
     const auto count = frame.Count;
     if (count <= 0) return false;
-    const auto words = int32(liberafx::kLbCpuSpriteGpuParticleWords);
+    // #394: the rows the packet reads, as the shaders get them from the step (FLiberaGpuFlowStep::ParticleLayout).
+    const auto words = int32(liberafx::gpu::gpuUploadWords(frame.ParticleLayout));
+    const auto rows16 = uint32(count) * uint32(words) * uint32(sizeof(uint32)) / liberafx::gpu::kLbGpuParticleRowBytes;
     FRDGBufferRef particleBuffer = nullptr, customBuffer = nullptr, segmentOfBuffer = nullptr;
     if (frame.Parts.IsEmpty())
     {
         particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteParticles"), liberafx::gpu::kLbGpuParticleRowBytes,
-            count * liberafx::gpu::kLbGpuParticleRows, frame.Particles.GetData(), SIZE_T(count) * words * sizeof(uint32));
+            rows16, frame.Particles.GetData(), SIZE_T(count) * words * sizeof(uint32));
         if (!frame.Custom.IsEmpty())
             customBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteCustom"), sizeof(float), frame.Custom.Num(),
                 frame.Custom.GetData(), frame.Custom.Num() * sizeof(float));
@@ -129,7 +132,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
         const auto members = MakeShared<FParts, ESPMode::ThreadSafe>(frame.Parts);
         const auto& head = *frame.Parts[0];
         const auto customStride = head.Count > 0 ? head.Custom.Num() / head.Count : 0;
-        particleBuffer = graph.CreateBuffer(LiberaGpuParticlesDesc(count),
+        particleBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(liberafx::gpu::kLbGpuParticleRowBytes, rows16),
             TEXT("LiberaGpu.CpuSpriteParticles"));
         graph.QueueBufferUpload(particleBuffer, [members](void* data, uint32)
         {
@@ -233,7 +236,7 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
 {
     check(IsInGameThread());
     if (!Step || !scene || !primitive || !primitive->GetSceneProxy() || capacity < InstanceCount(frame->Count) ||
-        !frame->HasParticles())
+        frame->ParticleLayout != Step->ParticleLayout || !frame->HasParticles())
         return false;
     auto step = Step.ToSharedRef();
     auto resources = Resources.ToSharedRef();
@@ -270,7 +273,7 @@ FLiberaRenderTargetGpuSource FLiberaGpuCpuSprites::RenderTargetSource(
     TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame) const
 {
     check(IsInGameThread());
-    if (!Step || !frame->HasParticles()) return {};
+    if (!Step || frame->ParticleLayout != Step->ParticleLayout || !frame->HasParticles()) return {};
     auto step = Step.ToSharedRef();
     auto resources = Resources.ToSharedRef();
     const auto parts = Parts();
@@ -306,7 +309,7 @@ bool FLiberaGpuCpuSprites::ReadInstances(const FLiberaGpuCpuSpriteFrame& frame, 
     channels.Reset();
     slots.Reset();
     const auto count = InstanceCount(frame.Count);
-    if (!Step || count <= 0 || !frame.HasParticles()) return false;
+    if (!Step || count <= 0 || frame.ParticleLayout != Step->ParticleLayout || !frame.HasParticles()) return false;
     auto ok = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuCpuSpritesRead)([&](FRHICommandListImmediate& commandList)
     {

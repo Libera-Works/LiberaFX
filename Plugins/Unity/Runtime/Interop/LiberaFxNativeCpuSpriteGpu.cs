@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
     {
         public uint structSize, hasProgram, stride, instructions, registers;
         public fixed int slots[6];
-        public uint customStride, inputCount, positionSource, sizeSource;
+        public uint customStride, inputCount, positionSource, sizeSource, particleLayout;
         public fixed double sizeConstant[2];
     }
 
@@ -35,7 +35,6 @@ namespace LiberaFx.Unity
 #else
         private const string Library = "liberafx_native";
 #endif
-        internal const int ParticleWords = 20;
         internal const uint PositionNone = 0, PositionParticle = 1, PositionDrawnParticle = 2;
         internal const uint SizeNone = 0, SizeParticle = 1, SizeConstant = 2;
         internal const uint DrawStringGpuRenderFallback = 4, DrawStringBoundsFallback = 5;
@@ -46,7 +45,7 @@ namespace LiberaFx.Unity
             ref NativeDrawCpuSpriteGpu info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_cpu_sprite_gpu_pack(NativeCpuSpriteGpuInput* inputs, uint inputCount, uint customStride,
-            NativeRenderParticle* particles, ulong count, double* custom, uint customSlots, uint* particleWords, float* customWords,
+            uint particleLayout, NativeRenderParticle* particles, ulong count, double* custom, uint customSlots, uint* particleWords, float* customWords,
             float* randoms);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_cpu_sprite_gpu_position_box(NativeRenderParticle* particles, ulong count, double* rows,

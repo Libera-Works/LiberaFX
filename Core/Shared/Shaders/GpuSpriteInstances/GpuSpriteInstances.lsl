@@ -92,8 +92,8 @@ void InstancesMain(uint3 id)
     float4 r2 = LiberaInstanceRow(2u, center, c0, c1, c2);
     float4 times = float4(blend, framePosition, frameCount, phase);
     // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle); a CPU
-    // sprite's own instance random with the CPU flag.
-    float4 ages = float4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, cpuSprite ? LiberaParticleGetCustom1(p) : LiberaParticleRandom(LiberaParticleGetSeed(p)));
+    // sprite's own instance random with the CPU flag: an uploaded particle has its bits in the place of the seed.
+    float4 ages = float4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, cpuSprite ? asfloat(LiberaParticleGetSeed(p)) : LiberaParticleRandom(LiberaParticleGetSeed(p)));
     bool valid = LiberaInstanceFinite(r0) && LiberaInstanceFinite(r1) && LiberaInstanceFinite(r2) &&
         LiberaInstanceFinite(color) && LiberaInstanceFinite(current) && LiberaInstanceFinite(next) &&
         LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);

@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
     // LiberaGpuParticleSort.cpp and Godot's LiberaFxGodotGpuSort.cpp.
     public sealed partial class LiberaGpuParticleRuntime
     {
-        static readonly int SortKeysId = Shader.PropertyToID("_Keys"), SortInfoId = Shader.PropertyToID("_Info"),
+        static readonly int SortParticleLayoutId = Shader.PropertyToID("_ParticleLayout"), SortKeysId = Shader.PropertyToID("_Keys"), SortInfoId = Shader.PropertyToID("_Info"),
             SortPassId = Shader.PropertyToID("_Pass"), SortCameraId = Shader.PropertyToID("_Camera"),
             OrderId = Shader.PropertyToID("_Order"), DrawnSlotsId = Shader.PropertyToID("_DrawnSlots"),
             MaterialSlotsId = Shader.PropertyToID("_LiberaSpriteSlots"), MaterialSortedId = Shader.PropertyToID("_LiberaSpriteSorted"),
@@ -100,8 +100,10 @@ namespace LiberaFx.Unity
 
         internal static void RecordSort(ComputeShader kernel, ComputeBuffer particles, ComputeBuffer outputs, ComputeBuffer order,
             int capacity, int stride, int positionOffset, uint mode, int size, Vector4[] camera, int digits = 0,
-            ComputeBuffer plan = null, ComputeBuffer digitBuffer = null, ComputeBuffer counts = null, int particleBase = 0)
+            ComputeBuffer plan = null, ComputeBuffer digitBuffer = null, ComputeBuffer counts = null, int particleBase = 0,
+            uint particleLayout = 0)
         {
+            kernel.SetInt(SortParticleLayoutId, (int)particleLayout); // #394: which rows the particles have
             kernel.SetInt(ParticleBaseId, particleBase); // #278: a pool slot's first particle
             if (digits > 0)
             {

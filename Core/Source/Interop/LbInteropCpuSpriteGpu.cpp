@@ -19,7 +19,7 @@ using Source = draw::CpuSpriteGpuInput::Source;
 static_assert(sizeof(LiberaRenderParticle) == sizeof(RenderParticle) &&
     offsetof(LiberaRenderParticle, id) == offsetof(RenderParticle, id) &&
     offsetof(LiberaRenderParticle, tangent) == offsetof(RenderParticle, tangent), "LiberaRenderParticle is RenderParticle");
-static_assert(LIBERA_CPU_SPRITE_GPU_PARTICLE_WORDS == kLbCpuSpriteGpuParticleWords, "particle words match Core");
+static_assert(LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS == gpu::kLbGpuUploadRowsMask, "particle rows match Core");
 // The managed adapters mirror these layouts (Unity: LiberaFxNativeCpuSpriteGpu.cs, checked by ValidateLayout).
 static_assert(sizeof(LiberaDrawCpuSpriteGpu) == 80 && sizeof(LiberaCpuSpriteGpuInput) == 16 && sizeof(LiberaCpuSpriteGpuBox) == 56,
     "C ABI layouts of liberafx/Renderer.h");
@@ -65,6 +65,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_cpu_sprite_gpu(L
         full.inputCount = static_cast<std::uint32_t>(gpu.inputs.size());
         full.positionSource = static_cast<std::uint32_t>(gpu.positionSource);
         full.sizeSource = static_cast<std::uint32_t>(gpu.sizeSource);
+        full.particleLayout = gpu.particleLayout;
         full.sizeConstant[0] = gpu.sizeConstant[0];
         full.sizeConstant[1] = gpu.sizeConstant[1];
     }
@@ -75,12 +76,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_cpu_sprite_gpu(L
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_pack(const LiberaCpuSpriteGpuInput* inputs, uint32_t inputCount,
-    uint32_t customStride, const LiberaRenderParticle* values, uint64_t count, const double* custom, uint32_t customSlots,
+    uint32_t customStride, uint32_t particleLayout, const LiberaRenderParticle* values, uint64_t count, const double* custom, uint32_t customSlots,
     uint32_t* particleWords, float* customWords, const float* randoms)
 {
     if ((inputCount && !inputs) || customStride > 64 || count > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
     auto program = CpuSpriteProgram{};
     program.customStride = customStride;
+    program.particleLayout = particleLayout;
     program.inputs.reserve(inputCount);
     for (auto index = 0u; index < inputCount; ++index) {
         const auto& input = inputs[index];

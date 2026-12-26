@@ -12,7 +12,7 @@
   "source": "GpuModelInstances.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/InstanceRows.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // OutputStride floats per particle, written by the Render Graph kernel.
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     { "name": "Instances", "kind": "rwBuffer", "type": "float4" },
@@ -25,6 +25,9 @@
     // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Slots
     // (DrawnSlots, Order, Outputs rows) stay the system's own. Fills the padding before Slots.
     { "name": "ParticleBase", "type": "uint" },
+    // #394: which rows the particles have: 0 the full record, else the layout word of uploaded CPU particles
+    // (particle-layout.md, "Uploaded CPU particles"). In the padding too.
+    { "name": "ParticleLayout", "type": "uint" },
     // Output offsets: x position, y xAxis, z yAxis, w zAxis.
     { "name": "Slots", "type": "uint4" },
     // Output offsets: x scale, y color; z sorted (instance i draws slot Order[i].y, else slot i).

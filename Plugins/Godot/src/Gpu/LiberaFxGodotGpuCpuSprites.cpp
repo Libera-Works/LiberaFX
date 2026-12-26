@@ -260,6 +260,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     auto* server = RenderingServer::get_singleton();
     if (!device || !server || capacity < frame.count || frame.count == 0) return;
     const auto& program = *config.program->program;
+    const auto layout = config.program->particleLayout; // #394: which rows the uploaded particles have
     const auto count = frame.count;
     const auto instances = count * parts();
     const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
@@ -275,13 +276,14 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         auto* of = reinterpret_cast<std::uint32_t*>(segmentOfBytes.ptrw());
         auto first = 0u;
         const auto customBytes = config.program->customStride * 4u;
+        const auto particleBytes = gpu::gpuUploadWords(layout) * 4u;
         particleUploads.begin(*device, particles);
         customUploads.begin(*device, custom);
         for (auto index = 0u; index < members; ++index)
         {
             const auto& member = *frame.members[index];
             if (first + member.count > count) break;
-            particleUploads.add(first * kLbParticleBytes, member.count * kLbParticleBytes, member.particles);
+            particleUploads.add(first * particleBytes, member.count * particleBytes, member.particles);
             if (customBytes != 0) customUploads.add(first * customBytes, member.count * customBytes, member.custom);
             std::fill(of + first, of + first + member.count, index);
             first += member.count;
@@ -295,7 +297,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         segmentBytes.resize(static_cast<std::int64_t>(frame.segments.size() * 4));
         std::memcpy(segmentBytes.ptrw(), frame.segments.data(), frame.segments.size() * 4);
         device->buffer_update(segments, 0, static_cast<std::uint32_t>(segmentBytes.size()), segmentBytes);
-        // Push constants (std430): Capacity, OutputStride, Time, pad, ViewProjection, PositionSlot, padded to 48 bytes.
+        // Push constants (std430): Capacity, OutputStride, Time, pad, ViewProjection, PositionSlot, ParticleLayout, padded to 48 bytes.
         auto push = PackedByteArray{};
         push.resize(48);
         push.fill(0);
@@ -304,11 +306,12 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         putWord(bytes + 4, program.stride);
         for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 16 + lane * 4, frame.projection[lane]);
         putWord(bytes + 32, static_cast<std::uint32_t>(std::max(program.slots[0], 0)));
+        putWord(bytes + 36, layout);
         auto list = device->compute_list_begin();
         if (list < 0) return;
         device->compute_list_bind_compute_pipeline(list, pipelines->batchPipeline);
         device->compute_list_bind_uniform_set(list, batchUniforms, 0);
-        device->compute_list_set_push_constant(list, push, 36); // the declared block's size (std430, no tail padding)
+        device->compute_list_set_push_constant(list, push, 40); // the declared block's size (std430, no tail padding)
         device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
         device->compute_list_end();
     }
@@ -331,6 +334,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         putWord(data + 144, frame.qualityTier);
         for (auto lane = 0u; lane < 2u; ++lane) putFloat(data + 152 + lane * 4, frame.finish[lane]);
         for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, frame.projection[lane]);
+        putWord(data + 176, layout);
         device->buffer_update(renderParameters, 0, kLbRenderParameterBytes, parameters);
         auto list = device->compute_list_begin();
         if (list < 0) return;
@@ -372,7 +376,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
             }
         }
         sortedFrame = recordSortPasses(*device, pipelines->sort, sort.uniforms, count, program.stride,
-            static_cast<std::uint32_t>(std::max(program.slots[0], 0)), config.sortMode, sortTableSize(count), camera, digits);
+            static_cast<std::uint32_t>(std::max(program.slots[0], 0)), config.sortMode, sortTableSize(count), camera, digits, 0, layout);
     }
     if (config.model)
     {
@@ -388,6 +392,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     auto* data = sprite.ptrw();
     putWord(data, count);
     putWord(data + 4, program.stride);
+    putWord(data + 12, layout);
     for (auto slot = 0u; slot < 3; ++slot) putWord(data + 16 + slot * 4, static_cast<std::uint32_t>(std::max(program.slots[slot], 0)));
     putWord(data + 32, static_cast<std::uint32_t>(std::max(program.slots[3], 0)));
     putWord(data + 36, static_cast<std::uint32_t>(std::max(program.slots[4], 0)));
@@ -487,6 +492,7 @@ void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, cons
     const std::shared_ptr<State>& self)
 {
     const auto& program = *config.program->program;
+    const auto layout = config.program->particleLayout; // #394: which rows the uploaded particles have
     const auto count = frame.count;
     auto parameters = PackedByteArray{};
     parameters.resize(kLbModelParameterBytes);
@@ -495,6 +501,7 @@ void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, cons
     const auto slot = [&](std::size_t index) { return static_cast<std::uint32_t>(std::max(program.slots[index], 0)); };
     putWord(data, count);
     putWord(data + 4, program.stride);
+    putWord(data + 12, layout);
     for (auto index = 0u; index < 4; ++index) putWord(data + 16 + index * 4, slot(index)); // position, X, Y, Z axes
     putWord(data + 32, slot(4)); // scale
     putWord(data + 36, slot(5)); // colour

@@ -10,7 +10,7 @@
   "source": "GpuParticleSort.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // OutputStride floats per particle, written by the renderer's Render Graph kernel.
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     // Size entries of (key bits, slot).
@@ -26,6 +26,9 @@
     // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Slots stay
     // the system's own (0..Capacity); only the particle reads add it. Fills the padding before Info.
     { "name": "ParticleBase", "type": "uint" },
+    // #394: which rows the particles have: 0 the full record, else the layout word of uploaded CPU particles
+    // (particle-layout.md, "Uploaded CPU particles"). In the padding too.
+    { "name": "ParticleLayout", "type": "uint" },
     // x OutputStride, y the position output offset, z the mode (1 view depth, 2 distance, 3 oldest, 4 youngest
     // first), w the table size (a power of two >= Capacity).
     { "name": "Info", "type": "uint4" },

@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <memory>
 
-// #394 (docs/design/thread-provider.md): reads and packs the live CPU particles of many draws (of any effects and
+// #394 (docs/design/thread-provider.md): packs the live CPU particles of many draws (of any effects and
 // instances) on the game's threads, after the effects advanced and before the engine draws them. The engine says which
 // draws and where the data go; everything that needs an engine object stays with it.
 namespace liberafx {
@@ -19,7 +19,7 @@ struct CpuSpritePrepareDraw final {
     std::uint8_t systemId[16]{};
     const draw::CpuSpriteGpuProgram* program = nullptr;
     std::uint32_t count = 0;       // live particles (SpawnableHost::cpuParticleCount)
-    std::uint32_t customSlots = 0; // the Render Graph's custom slots, at most 4096
+    std::uint32_t customSlots = 0; // the Render Graph's custom slots
 
     // The position box, through rows (cpuSpriteGpuPositionBox), and the reach (cpuSpriteGpuSizeReach).
     bool bounds = false;
@@ -28,7 +28,7 @@ struct CpuSpritePrepareDraw final {
     double sizeScale = 1;
     double lengthScale = 1;
 
-    // Where the data go: count x kLbCpuSpriteGpuParticleWords words, count x program->customStride floats.
+    // Where the data go: count x gpu::gpuUploadWords(program->particleLayout) words, count x program->customStride floats.
     std::uint32_t* particles = nullptr;
     float* custom = nullptr; // null when the stride is 0
     // A Procedural Material's values (null: none), count of them. Their colour holds localTime, 1, 1, 1 (#300): the Render

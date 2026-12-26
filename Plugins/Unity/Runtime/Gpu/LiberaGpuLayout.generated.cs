@@ -14,6 +14,8 @@ namespace LiberaFx.Unity
         internal const int RowStride = 16, ParticleRows = 5;
         internal static ComputeBuffer NewParticles(int count) => new ComputeBuffer(checked(count * ParticleRows), RowStride);
         internal static int ParticleCount(ComputeBuffer buffer) => buffer.count / ParticleRows;
+        /// <summary>The rows of one uploaded CPU particle; its layout word says which.</summary>
+        internal static int UploadRows(uint layout) => (int)(layout & 15u);
         internal const int PositionOffset = 0;
         internal const int VelocityOffset = 16;
         internal const int ColorOffset = 32;

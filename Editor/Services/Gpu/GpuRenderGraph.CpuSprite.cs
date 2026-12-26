@@ -159,6 +159,16 @@ public static partial class GpuRenderGraph
         return (lowered, builder, builder.Build(lowered));
     }
 
+    /// <summary>
+    /// #394: a CPU particle is uploaded without its Seed, Alive and Custom0 to 2 (Layout.json, upload). A node that would read
+    /// one keeps the draw on the CPU path, with its name in the reason; the runtime refuses a packet that reads one.
+    /// </summary>
+    internal static void RequireUploaded(string attribute, string node)
+    {
+        if (ParticleAbi.IsBuiltinAttribute(attribute) && GpuParticleLayout.Uploaded.All(slot => slot.ToString() != attribute))
+            throw new CpuSpriteFallbackException($"'{node}' reads the GPU particle's {attribute}, which a CPU particle does not have.");
+    }
+
     /// <summary>Tests: the CPU sprite's render kernel before register compilation (its nodes and output writes).</summary>
     internal static KernelGraph CpuSpriteKernel(GraphNodeSnapshot renderer) => LowerCpuRenderer(renderer).Kernel;
 }

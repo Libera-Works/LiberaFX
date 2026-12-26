@@ -20,6 +20,7 @@ class FLiberaGpuParticleSortKeysCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuParticleSortCounts)
         SHADER_PARAMETER(uint32, LiberaGpuParticleSortCapacity)
         SHADER_PARAMETER(uint32, LiberaGpuParticleSortParticleBase) // #278: the system's first particle in its pool
+        SHADER_PARAMETER(uint32, LiberaGpuParticleSortParticleLayout) // #394: 0 or the layout word of uploaded CPU particles
         SHADER_PARAMETER(FUintVector4, LiberaGpuParticleSortInfo)
         SHADER_PARAMETER(FUintVector4, LiberaGpuParticleSortPass)
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuParticleSortCamera, [2])
@@ -98,6 +99,7 @@ FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef p
         parameters->LiberaGpuParticleSortKeys = keysView;
         parameters->LiberaGpuParticleSortCapacity = uint32(count);
         parameters->LiberaGpuParticleSortParticleBase = particleBase; // #278
+        parameters->LiberaGpuParticleSortParticleLayout = step.ParticleLayout;
         parameters->LiberaGpuParticleSortInfo = info;
         parameters->LiberaGpuParticleSortPass = FUintVector4(j, k, 0, 0);
         parameters->LiberaGpuParticleSortCamera[0] = camera;

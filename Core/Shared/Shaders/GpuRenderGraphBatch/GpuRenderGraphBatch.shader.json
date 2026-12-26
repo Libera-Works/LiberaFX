@@ -12,7 +12,7 @@
   "source": "GpuRenderGraphBatch.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuRenderGraph/GpuRenderGraphEval.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
@@ -30,7 +30,9 @@
     { "name": "Time", "type": "float" }, // not read: each member's time is in its segment
     { "name": "ViewProjection", "type": "float4" },
     // The position output's offset in a row (moved by the member's origin offset).
-    { "name": "PositionSlot", "type": "uint" }
+    { "name": "PositionSlot", "type": "uint" },
+    // #394: the layout word of the uploaded CPU particles (particle-layout.md).
+    { "name": "ParticleLayout", "type": "uint" }
   ],
   "kernels": [
     { "name": "Render", "threads": [64, 1, 1] }

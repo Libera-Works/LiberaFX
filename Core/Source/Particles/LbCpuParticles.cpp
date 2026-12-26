@@ -878,43 +878,12 @@ auto CpuParticleWorld::readRender(const std::uint8_t systemId[16], std::size_t f
         for (auto index = std::size_t{}; index < count; ++index) {
             const auto slot = system->activeIndices[first + index];
             auto& particle = particles[index];
-            for (auto lane = 0u; lane < 3; ++lane) {
-                particle.position[lane] = data.position[lane][slot];
-                particle.velocity[lane] = data.velocity[lane][slot];
-            }
-            for (auto lane = 0u; lane < 4; ++lane) particle.color[lane] = data.color[lane][slot];
-            for (auto lane = 0u; lane < 2; ++lane) particle.size[lane] = data.size[lane][slot];
-            particle.age = data.age[slot];
-            particle.life = data.life[slot];
-            particle.id = data.id[slot];
-            // #127: Rotation and Orientation live in custom channels only when a stage uses them.
-            particle.rotation = system->rotationChannel != System::kNoRenderChannel ?
-                data.custom[system->rotationChannel][slot] : 0.0;
-            for (auto lane = 0u; lane < 4; ++lane)
-                particle.orientation[lane] = system->orientationChannel != System::kNoRenderChannel ?
-                    data.custom[system->orientationChannel + lane][slot] : lane == 3 ? 1.0 : 0.0;
+            cpu_particle_detail::readRender(*system, slot, particle);
             for (auto lane = std::size_t{}; lane < customStride; ++lane)
                 custom[index * customStride + lane] = lane < data.custom.size() ? data.custom[lane][slot] : 0.0;
             if (const auto* previous = cpu_particle_detail::renderPreviousFor(*system, slot, blend))
                 cpu_particle_detail::blendRender(*system, *previous, slot, blend, particle);
         }
-        written = count;
-        return Result::Ok;
-    }
-    return Result::InvalidHandle;
-}
-
-auto CpuParticleWorld::readMaterialRandom(const std::uint8_t systemId[16], std::size_t first, float* randoms, std::size_t capacity,
-    std::size_t& written) const noexcept -> Result
-{
-    written = 0;
-    if (!systemId || !randoms || capacity == 0) return Result::InvalidArgument;
-    for (const auto& system : impl_->systems) {
-        if (std::memcmp(systemId, system->id.data(), 16) != 0) continue;
-        if (first > system->live) return Result::InvalidArgument;
-        const auto count = std::min(capacity, system->live - first);
-        for (auto index = std::size_t{}; index < count; ++index)
-            randoms[index] = gpu_point_set::particleRandom(particleSeed(system->seed, system->particleData.id[system->activeIndices[first + index]]));
         written = count;
         return Result::Ok;
     }

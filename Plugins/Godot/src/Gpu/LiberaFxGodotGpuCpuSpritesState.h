@@ -38,7 +38,7 @@ auto createSortUniforms(RenderingDevice& device, const GpuParticleSortPipelines&
 auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& pipelines,
     const std::array<RID, GpuParticleSortPipelines::Count>& uniforms, std::uint32_t capacity, std::uint32_t stride,
     std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6], std::uint32_t digits,
-    std::uint32_t particleBase = 0) -> bool;
+    std::uint32_t particleBase = 0, std::uint32_t particleLayout = 0) -> bool;
 } // namespace gpu_runtime_detail
 
 namespace gpu_detail {
@@ -47,7 +47,6 @@ using namespace gpu_runtime_detail;
 
 namespace cpu_sprite_gpu_detail {
 
-constexpr auto kLbParticleBytes = static_cast<std::uint32_t>(kLbCpuSpriteGpuParticleWords * 4);
 constexpr auto kLbInstanceBytes = 64u;
 
 // #285 stage 2: after the model-instances kernel, a member whose placement is mirrored (negative determinant) moves to
@@ -363,7 +362,7 @@ struct CpuSpriteGpu::State final {
         const auto rows = sprites::channelRows(instances);
         if (rows > std::uint64_t(device->limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
             return fail(error, "CPU sprite instances exceed this device's texture limits", Result::InsufficientWork);
-        particles = storage(*device, std::uint64_t{size} * kLbParticleBytes);
+        particles = storage(*device, std::uint64_t{size} * gpu::gpuUploadWords(config.program->particleLayout) * 4);
         segmentOf = storage(*device, std::uint64_t{size} * 4);
         custom = storage(*device, std::uint64_t{size} * config.program->customStride * 4);
         registers = storage(*device, std::uint64_t{size} * std::max(1u, program.registers) * 4); // #225: register words

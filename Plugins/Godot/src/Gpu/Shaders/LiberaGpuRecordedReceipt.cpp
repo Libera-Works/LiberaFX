@@ -84,6 +84,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
 // FrameSelector is not a global active selector and does not publish on the CPU.
@@ -97,8 +110,6 @@ layout(set=0,binding=5,std430) buffer CandidateIdsBlock { uvec2 _CandidateIds[];
 layout(set=0,binding=6,std430) buffer ExpectedBirthsBlock { uint _ExpectedBirths[]; };
 layout(set=0,binding=7,std430) buffer ReceiptBlock { uint _Receipt[]; };
 layout(set=0,binding=8,std430) buffer FrameSelectorBlock { uint _FrameSelector[]; };
-LiberaParticle LiberaLoad__SourceParticles(uint index) { return LiberaParticle_LOAD(_SourceParticles, index); }
-LiberaParticle LiberaLoad__CandidateParticles(uint index) { return LiberaParticle_LOAD(_CandidateParticles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -112,6 +123,8 @@ layout(push_constant,std430) uniform Parameters
     uvec2 Nonce;
     uvec2 SourceNonce;
 } pc;
+LiberaParticle LiberaLoad__SourceParticles(uint index) { return LiberaParticle_LOAD(_SourceParticles, index); }
+LiberaParticle LiberaLoad__CandidateParticles(uint index) { return LiberaParticle_LOAD(_CandidateParticles, index); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -209,7 +222,8 @@ bool LiberaReceiptShapes()
     uint capacity = pc.Capacity;
     return uint(_SourceParticles.length()) / LiberaParticle_ROWS >= capacity && uint(_CandidateParticles.length()) / LiberaParticle_ROWS >= capacity &&
         uint(_CandidateIds.length()) >= capacity && uint(_ExpectedBirths.length()) >= capacity &&
-        uint(_ExecutionTrace.length()) >= (capacity + 1u) * 2u && uint(_SourceReceipt.length()) >= 9u &&
+)LFX"
+R"LFX(        uint(_ExecutionTrace.length()) >= (capacity + 1u) * 2u && uint(_SourceReceipt.length()) >= 9u &&
         uint(_SourceIds.length()) >= (pc.Bootstrap != 0u ? 1u : capacity);
 }
 
@@ -241,8 +255,7 @@ void SealMain(uvec3 id)
     uint phase = pc.Phase;
     uvec2 scope = pc.Scope;
     uvec2 nonce = pc.Nonce;
-)LFX"
-R"LFX(    if (id.x != 0u || id.y != 0u || id.z != 0u) { if (phase != 2u) LiberaReceiptFail(); return; }
+    if (id.x != 0u || id.y != 0u || id.z != 0u) { if (phase != 2u) LiberaReceiptFail(); return; }
     if (capacity == 0u || capacity > 1000000u || start >= capacity || count > capacity ||
         pc.ExpectedPasses == 0u || (scope.x | scope.y) == 0u || (nonce.x | nonce.y) == 0u ||
         (selector >> 1u) == 0u || (selector >> 1u) == 0x7fffffffu ||

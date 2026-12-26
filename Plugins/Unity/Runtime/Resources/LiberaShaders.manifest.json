@@ -1328,6 +1328,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Slots",
           "engineName": "_Slots",
           "slot": -1
@@ -1429,6 +1434,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Info",
           "engineName": "_Info",
           "slot": -1
@@ -1450,7 +1460,7 @@
       "moduleVersion": 9,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "3622f574ea019c21db75ed426f6a504f2fe70f76dfa73833b6863e21355a3007",
+      "textHash": "38f29cd2d8d20db10da00fdc009cd9a9f78c8e1ce7dbef8c2c0dab457aceb6b1",
       "bindings": [
         {
           "name": "Particles",
@@ -1856,6 +1866,11 @@
           "name": "PositionSlot",
           "engineName": "_PositionSlot",
           "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
         }
       ]
     },
@@ -1939,6 +1954,11 @@
           "name": "ViewProjection",
           "engineName": "_ViewProjection",
           "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
         }
       ]
     },
@@ -1996,6 +2016,11 @@
         {
           "name": "ParticleBase",
           "engineName": "_ParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
           "slot": -1
         },
         {

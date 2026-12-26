@@ -81,6 +81,7 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
 {
     frame.Count = count;
     frame.Particles = MoveTemp(packed.Particles);
+    frame.ParticleLayout = system.GpuProgram->particleLayout;
     frame.Custom = MoveTemp(packed.Custom);
     // The CPU evaluator's view and draw context, and effect space to host (the basis) and the instance origin.
     double lanes[16];

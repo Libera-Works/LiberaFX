@@ -11,6 +11,7 @@ ALLOWED below lists the places that may have such a number, each with the reason
 import json
 import pathlib
 import re
+import struct
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -29,6 +30,7 @@ BANNER = "Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.
 
 ROW_LANES = 4
 LANE_BYTES = 4
+UPLOAD_ROWS_MASK = 15
 # Authoring type: lanes, and its number in a packet (Converter/Gpu GpuType, kLbGpuAttributeTypes).
 TYPES = {"Float": (1, 0), "UInt": (1, 2), "Bool": (1, 3), "Float2": (2, 4), "Float3": (3, 5), "Float4": (4, 6)}
 
@@ -101,6 +103,43 @@ def load():
     return rows, attributes
 
 
+def load_upload():
+    """The rows of an uploaded CPU particle [{name, attributes}], checked against the attributes. A name: the row can be absent."""
+    rows = json.loads(SOURCE.read_text(encoding="utf-8"))["upload"]
+    attributes = {item["id"]: item for item in load()[1]}
+    seen: set[str] = set()
+    optional = False
+    for row in rows:
+        lanes: set[int] = set()
+        optional = optional or "name" in row
+        if optional and "name" not in row:
+            raise SystemExit("Layout.json: upload: the rows that are always there come first")
+        for item in row["attributes"]:
+            if item["id"] not in attributes or item["id"] in seen:
+                raise SystemExit(f"Layout.json: upload: {item['id']} is unknown or listed twice")
+            seen.add(item["id"])
+            item["type"] = attributes[item["id"]]["type"]
+            item["slot"] = attributes[item["id"]]["slot"]
+            taken = set(range(item["lane"], item["lane"] + TYPES[item["type"]][0]))
+            if max(taken) >= ROW_LANES or taken & lanes:
+                raise SystemExit(f"Layout.json: upload: {item['id']} does not fit its row")
+            if optional and ("default" not in item or "use" in item):
+                raise SystemExit(f"Layout.json: upload: {item['id']} can be absent, so it needs a default and no other use")
+            lanes |= taken
+    if len(rows) > UPLOAD_ROWS_MASK:
+        raise SystemExit("Layout.json: upload: too many rows")
+    return rows
+
+
+def upload_bit(rows, row) -> int:
+    """The bit of an optional row in the layout word; the lowest bits hold the number of rows."""
+    return (UPLOAD_ROWS_MASK + 1) << [item for item in rows if "name" in item].index(row)
+
+
+def upload_readable(rows) -> list:
+    return [item for row in rows for item in row["attributes"] if "use" not in item]
+
+
 def stride(rows) -> int:
     return len(rows) * ROW_LANES * LANE_BYTES
 
@@ -160,9 +199,70 @@ def render_cpp(rows, attributes) -> str:
                       f"    std::memcpy(at + kLbGpuParticle{item['id']}Offset, &word, sizeof(word));"]
         else:
             lines.append(f"    std::memcpy(at + kLbGpuParticle{item['id']}Offset, &p.{name}, sizeof(p.{name}));")
-    lines += ["}"]
+    lines += ["}", *upload_cpp()]
     lines += ["", "} // namespace liberafx::gpu", ""]
     return "\n".join(lines)
+
+
+def upload_cpp() -> list[str]:
+    rows = load_upload()
+    optional = [row for row in rows if "name" in row]
+    fixed = len(rows) - len(optional)
+    mask = " | ".join(f"1u << kLbGpuParticle{item['id']}Slot" for item in upload_readable(rows))
+    lines = ["", "// #394: a CPU particle on its way to the GPU has only the rows its draw reads. The layout word says which: the number of",
+             "// rows in the lowest bits, then one bit for each row that can be absent. 0 is the full record above.",
+             f"inline constexpr std::uint32_t kLbGpuUploadRowsMask = {UPLOAD_ROWS_MASK}u;"]
+    lines += [f"inline constexpr std::uint32_t kLbGpuUpload{row['name']}Bit = {upload_bit(rows, row)}u;" for row in optional]
+    lines += ["// The fixed attributes such a particle has, one bit for each packet slot.",
+              f"inline constexpr std::uint32_t kLbGpuUploadReads = {mask};",
+              "// The layout for a packet that reads these attributes.",
+              "constexpr std::uint32_t gpuUploadLayout(std::uint32_t reads) {", f"    std::uint32_t layout = {fixed}u;"]
+    for row in optional:
+        test = " | ".join(f"1u << kLbGpuParticle{item['id']}Slot" for item in row["attributes"])
+        lines.append(f"    if ((reads & ({test})) != 0u) layout += kLbGpuUpload{row['name']}Bit + 1u;")
+    lines += ["    return layout;", "}",
+              "// Whether a layout word from outside is one of these.",
+              "constexpr bool gpuUploadKnown(std::uint32_t layout) {",
+              f"    return layout == {fixed}u" + "".join(f" + ((layout & kLbGpuUpload{row['name']}Bit) != 0u ? kLbGpuUpload{row['name']}Bit + 1u : 0u)"
+                                                       for row in optional) + ";", "}",
+              "constexpr std::uint32_t gpuUploadWords(std::uint32_t layout) { return (layout & kLbGpuUploadRowsMask) * 4u; }",
+              "// Writes one particle and returns where the next one starts. source has a function for each attribute, by lane; only those",
+              "// of the rows that are there are called.",
+              "template <class Source> std::uint32_t* writeGpuUpload(std::uint32_t* out, std::uint32_t layout, const Source& source) {"]
+    for row in rows:
+        indent = "    "
+        if "name" in row:
+            lines.append(f"    if ((layout & kLbGpuUpload{row['name']}Bit) != 0u) {{")
+            indent = "        "
+        calls = {}
+        for item in row["attributes"]:
+            for lane in range(TYPES[item["type"]][0]):
+                calls[item["lane"] + lane] = f"source.{lower(item['id'])}({lane if TYPES[item['type']][0] > 1 else ''})"
+                if "use" in item and lane == 0:
+                    lines.append(f"{indent}// {item['id']}: {item['use']}.")
+        value = ", ".join(calls.get(lane, "0.0f") for lane in range(ROW_LANES))
+        if "name" not in row:
+            lines.append("    {")
+            indent = "        "
+        lines += [f"{indent}const float row[4] = {{{value}}};", f"{indent}std::memcpy(out, row, sizeof(row));", f"{indent}out += 4;", "    }"]
+    lines += ["    return out;", "}", "// What a shader reads from such a buffer. For tests.",
+              "inline LbGpuParticleValues readGpuUpload(const std::uint32_t* buffer, std::size_t index, std::uint32_t layout) {",
+              "    const auto* at = buffer + index * gpuUploadWords(layout);", "    LbGpuParticleValues p;", "    p.alive = true;"]
+    for row in rows:
+        indent = "    "
+        if "name" in row:
+            for item in row["attributes"]:
+                lanes = TYPES[item["type"]][0]
+                if item["default"]:
+                    lines += [f"    for (auto& lane : p.{lower(item['id'])}) lane = {float(item['default'])}f;" if lanes > 1 else
+                              f"    p.{lower(item['id'])} = {float(item['default'])}f;"]
+            lines.append(f"    if ((layout & kLbGpuUpload{row['name']}Bit) != 0u) {{")
+            indent = "        "
+        lines += [f"{indent}std::memcpy(&p.{lower(item['id'])}, at + {item['lane']}, sizeof(p.{lower(item['id'])}));" for item in row["attributes"]]
+        lines.append(f"{indent}at += 4;")
+        if "name" in row:
+            lines.append("    }")
+    return lines + ["    return p;", "}"]
 
 
 def row_lines(rows, words: dict[str, str]) -> list[str]:
@@ -178,7 +278,49 @@ def row_lines(rows, words: dict[str, str]) -> list[str]:
               "#define LiberaParticle_STORE(rows, index, value) " +
               "; ".join(f"rows[(index) * LiberaParticle_ROWS + {i}u] = " +
                         (f"{words['asuint']}((value).{name})" if kind == "float4" else f"(value).{name}") for i, (name, kind) in enumerate(rows))]
-    return lines
+    return lines + upload_lines(rows, words)
+
+
+def upload_lines(record, words: dict[str, str]) -> list[str]:
+    """The struct from the rows of an uploaded CPU particle, by the layout word (0: the full record)."""
+    rows, uint4 = load_upload(), words["uint4"]
+    attributes = load()[1]
+    places = {item["id"]: (number, item["lane"]) for number, row in enumerate(rows) for item in row["attributes"]}
+    lines = ["// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full",
+             "// record. A row that is absent reads its default.",
+             "LiberaParticle LiberaParticleFromUpload(" + ", ".join(f"{uint4} row{i}" for i in range(len(rows))) + ")", "{", "    LiberaParticle p;"]
+    for name, kind in record:
+        lanes = ["0u"] * ROW_LANES
+        for item in attributes:
+            if item["row"] != name:
+                continue
+            for lane in range(TYPES[item["type"]][0]):
+                if item["id"] == "Alive":
+                    lanes[item["lane"]] = "1u"
+                elif item["id"] in places:
+                    row, first = places[item["id"]]
+                    lanes[item["lane"] + lane] = f"row{row}.{'xyzw'[first + lane]}"
+        value = f"{uint4}({', '.join(lanes)})"
+        lines.append(f"    p.{name} = " + (f"{words['asfloat']}({value});" if kind == "float4" else f"{value};"))
+    lines += ["    return p;", "}"]
+    body = ["if ((shape) == 0u) return LiberaParticle_LOAD(rows, index)", f"uint at = (index) * ((shape) & {UPLOAD_ROWS_MASK}u)"]
+    arguments, before = [], []
+    for number, row in enumerate(rows):
+        if "name" not in row:
+            arguments.append(f"rows[at + {number}u]")
+            fixed = number + 1
+            continue
+        defaults = ["0u"] * ROW_LANES
+        for item in row["attributes"]:
+            for lane in range(TYPES[item["type"]][0]):
+                defaults[item["lane"] + lane] = "0x%Xu" % struct.unpack("<I", struct.pack("<f", item["default"]))[0] if item["default"] else "0u"
+        bit = upload_bit(rows, row)
+        place = " + ".join([f"at + {fixed}u", *(f"(((shape) & {other}u) != 0u ? 1u : 0u)" for other in before)])
+        body += [f"{uint4} row{number} = {uint4}({', '.join(defaults)})", f"if (((shape) & {bit}u) != 0u) row{number} = rows[{place}]"]
+        arguments.append(f"row{number}")
+        before.append(bit)
+    body.append(f"return LiberaParticleFromUpload({', '.join(arguments)})")
+    return [*lines, "#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) " + "; ".join(body)]
 
 
 def struct_lines(rows, attributes, float4: str, uint4: str) -> list[str]:
@@ -294,7 +436,9 @@ def render_csharp(rows, attributes) -> str:
     lines += ["", "    /// <summary>The fixed attributes in slot order.</summary>",
               "    public static IReadOnlyList<AttributeDeclaration> Attributes { get; } = Array.AsReadOnly(new AttributeDeclaration[]", "    {"]
     lines += [f'        new("{item["id"]}", GpuType.{item["type"]}),' for item in attributes]
-    lines += ["    });", "}", ""]
+    readable = ", ".join(f"GpuAttributeSlot.{item['id']}" for item in upload_readable(load_upload()))
+    lines += ["    });", "", "    /// <summary>The fixed attributes a CPU particle has when it is drawn on the GPU (#394). A packet for it reads no other.</summary>",
+              f"    public static IReadOnlyList<GpuAttributeSlot> Uploaded {{ get; }} = Array.AsReadOnly(new[] {{ {readable} }});", "}", ""]
     return "\n".join(lines)
 
 
@@ -306,7 +450,9 @@ def render_unity(rows, attributes) -> str:
              "        /// <summary>A particle buffer has rows of 16 bytes as its elements, so many for each particle.</summary>",
              f"        internal const int RowStride = {ROW_LANES * LANE_BYTES}, ParticleRows = {len(rows)};",
              "        internal static ComputeBuffer NewParticles(int count) => new ComputeBuffer(checked(count * ParticleRows), RowStride);",
-             "        internal static int ParticleCount(ComputeBuffer buffer) => buffer.count / ParticleRows;"]
+             "        internal static int ParticleCount(ComputeBuffer buffer) => buffer.count / ParticleRows;",
+             "        /// <summary>The rows of one uploaded CPU particle; its layout word says which.</summary>",
+             f"        internal static int UploadRows(uint layout) => (int)(layout & {UPLOAD_ROWS_MASK}u);"]
     lines += [f"        internal const int {item['id']}Offset = {item['offset']};" for item in attributes]
     lines += ["    }", "", "    /// <summary>One GPU particle, as ComputeBuffer.GetData and SetData copy it. Read and write the values; the rows can",
               "    /// change.</summary>", "    [StructLayout(LayoutKind.Sequential)]", "    public struct LiberaGpuParticle", "    {"]

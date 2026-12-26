@@ -1,25 +1,9 @@
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "LbCpuSpriteUpload.h"
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 namespace liberafx {
-namespace cpu_sprite_gpu_detail {
-
-auto floatBits(float value) noexcept -> std::uint32_t
-{
-    auto bits = std::uint32_t{};
-    std::memcpy(&bits, &value, sizeof(bits));
-    return bits;
-}
-
-auto put(std::uint32_t* words, double value) noexcept -> void
-{
-    *words = floatBits(static_cast<float>(value));
-}
-
-} // namespace cpu_sprite_gpu_detail
-
 auto renderParticleSeed(std::uint64_t id) noexcept -> double
 {
     auto value = id + 0x9e3779b97f4a7c15ull;
@@ -40,58 +24,15 @@ auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuProgram& program, const R
     std::size_t count, const double* custom, std::size_t customSlots, std::uint32_t* particleWords,
     float* customWords, const float* randoms) noexcept -> Result
 {
-    using cpu_sprite_gpu_detail::put;
-    using Source = draw::CpuSpriteGpuInput::Source;
+    using namespace cpu_sprite_upload_detail;
     if (count == 0) return Result::Ok;
-    const auto stride = static_cast<std::size_t>(program.customStride);
-    if (!particles || !particleWords || (stride && !customWords)) return Result::InvalidArgument;
-    for (const auto& input : program.inputs) {
-        if (input.offset + input.width > stride) return Result::InvalidArgument;
-        if (input.source == Source::Custom && (input.index >= customSlots || !custom)) return Result::InvalidArgument;
-    }
-    for (std::size_t index = 0; index < count; ++index) {
-        const auto& particle = particles[index];
-        auto* words = particleWords + index * kLbCpuSpriteGpuParticleWords;
-        std::fill_n(words, kLbCpuSpriteGpuParticleWords, 0u);
-        for (auto lane = 0u; lane < 3; ++lane) {
-            put(words + gpu::kLbGpuParticlePositionOffset / 4 + lane, particle.position[lane]);
-            put(words + gpu::kLbGpuParticleVelocityOffset / 4 + lane, particle.velocity[lane]);
-        }
-        put(words + gpu::kLbGpuParticleAgeOffset / 4, particle.age);
-        put(words + gpu::kLbGpuParticleLifetimeOffset / 4, particle.life);
-        for (auto lane = 0u; lane < 4; ++lane) put(words + gpu::kLbGpuParticleColorOffset / 4 + lane, particle.color[lane]);
-        for (auto lane = 0u; lane < 2; ++lane) put(words + gpu::kLbGpuParticleSizeOffset / 4 + lane, particle.size[lane]);
-        put(words + gpu::kLbGpuParticleRotationOffset / 4, particle.rotation);
-        // The GPU seed stays 0: it is never read (CPU-mode programs read Seed from CustomData). Custom1 carries the CPU
-        // instance random for the sprite-instances kernel's CPU flag.
-        words[gpu::kLbGpuParticleAliveOffset / 4] = 1;
-        words[gpu::kLbGpuParticleCustom1Offset / 4] = cpu_sprite_gpu_detail::floatBits(randoms ? randoms[index] : cpuSpriteRandom01(particle.id));
-        if (!stride) continue;
-        auto* out = customWords + index * stride;
-        std::fill_n(out, stride, 0.0f);
-        for (const auto& input : program.inputs) {
-            auto* lanes = out + input.offset;
-            switch (input.source) {
-            case Source::Seed: lanes[0] = static_cast<float>(renderParticleSeed(particle.id)); break;
-            case Source::Id: lanes[0] = static_cast<float>(static_cast<double>(particle.id)); break;
-            case Source::NormalizedAge:
-                lanes[0] = static_cast<float>(particle.life > 0 ? std::clamp(particle.age / particle.life, 0.0, 1.0) : 0.0);
-                break;
-            case Source::Orientation: {
-                // #127: unit quaternion; a zero (or non-finite length) one reads identity, as in the CPU evaluator.
-                const auto* q = particle.orientation;
-                const auto length = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-                if (std::isfinite(length) && length > 1e-12) {
-                    for (auto lane = 0u; lane < 4; ++lane) lanes[lane] = static_cast<float>(q[lane] / length);
-                } else {
-                    lanes[0] = lanes[1] = lanes[2] = 0;
-                    lanes[3] = 1;
-                }
-                break;
-            }
-            case Source::Custom: lanes[0] = static_cast<float>(custom[index * customSlots + input.index]); break;
-            }
-        }
+    const auto stride = std::size_t{program.customStride};
+    if (!particles || !particleWords || (stride && !customWords) || !usable(program, custom ? customSlots : 0)) return Result::InvalidArgument;
+    for (auto index = std::size_t{}; index < count; ++index) {
+        const auto source = RenderSource{particles[index], custom + (custom ? index * customSlots : 0),
+            randoms ? randoms[index] : cpuSpriteRandom01(particles[index].id)};
+        particleWords = gpu::writeGpuUpload(particleWords, program.particleLayout, source);
+        if (stride) writeInputs(program, customWords + index * stride, source);
     }
     return Result::Ok;
 }
@@ -103,15 +44,7 @@ auto cpuSpriteGpuPositionBox(const RenderParticle* particles, std::size_t count,
     if (!particles || !rows) return box;
     for (auto index = std::size_t{}; index < count; ++index) {
         const auto* p = particles[index].position;
-        double point[3];
-        for (auto row = 0; row < 3; ++row)
-            point[row] = rows[row * 4] * p[0] + rows[row * 4 + 1] * p[1] + rows[row * 4 + 2] * p[2] + rows[row * 4 + 3];
-        if (!std::isfinite(point[0]) || !std::isfinite(point[1]) || !std::isfinite(point[2])) continue;
-        for (auto axis = 0; axis < 3; ++axis) {
-            box.min[axis] = box.valid ? std::min(box.min[axis], point[axis]) : point[axis];
-            box.max[axis] = box.valid ? std::max(box.max[axis], point[axis]) : point[axis];
-        }
-        box.valid = true;
+        cpu_sprite_upload_detail::extend(box, rows, p[0], p[1], p[2]);
     }
     return box;
 }
@@ -139,22 +72,27 @@ auto cpuSpriteGpuReach(const float* instances, std::size_t count, const double m
     return reach;
 }
 
-auto cpuSpriteGpuSizeReach(const draw::CpuSpriteGpuProgram& program, const RenderParticle* particles, std::size_t count,
-    double sizeScale, double lengthScale) noexcept -> double
+auto cpuSpriteGpuDiagonalReach(const draw::CpuSpriteGpuProgram& program, double diagonal, double sizeScale, double lengthScale) noexcept
+    -> double
 {
     using SizeSource = draw::CpuSpriteGpuProgram::SizeSource;
     if (!std::isfinite(lengthScale)) return -1;
     if (program.sizeSource == SizeSource::Constant) {
-        const auto diagonal = std::sqrt(program.sizeConstant[0] * program.sizeConstant[0] + program.sizeConstant[1] * program.sizeConstant[1]);
-        return std::isfinite(diagonal) ? 0.5 * diagonal * std::abs(lengthScale) : -1;
+        const auto constant = std::sqrt(program.sizeConstant[0] * program.sizeConstant[0] + program.sizeConstant[1] * program.sizeConstant[1]);
+        return std::isfinite(constant) ? 0.5 * constant * std::abs(lengthScale) : -1;
     }
-    if (program.sizeSource != SizeSource::Particle || !particles || !std::isfinite(sizeScale)) return -1;
+    if (program.sizeSource != SizeSource::Particle || !std::isfinite(sizeScale)) return -1;
+    return diagonal < 0 ? -1 : 0.5 * diagonal * std::abs(sizeScale) * std::abs(lengthScale);
+}
+
+auto cpuSpriteGpuSizeReach(const draw::CpuSpriteGpuProgram& program, const RenderParticle* particles, std::size_t count,
+    double sizeScale, double lengthScale) noexcept -> double
+{
     auto largest = -1.0;
-    for (auto index = std::size_t{}; index < count; ++index) {
-        const auto diagonal = std::sqrt(particles[index].size[0] * particles[index].size[0] + particles[index].size[1] * particles[index].size[1]);
-        if (std::isfinite(diagonal)) largest = std::max(largest, diagonal);
-    }
-    return largest < 0 ? -1 : 0.5 * largest * std::abs(sizeScale) * std::abs(lengthScale);
+    if (program.sizeSource == draw::CpuSpriteGpuProgram::SizeSource::Particle && particles)
+        for (auto index = std::size_t{}; index < count; ++index)
+            cpu_sprite_upload_detail::extendDiagonal(largest, particles[index].size[0], particles[index].size[1]);
+    return cpuSpriteGpuDiagonalReach(program, largest, sizeScale, lengthScale);
 }
 
 } // namespace liberafx

@@ -43,8 +43,8 @@ enum {
     LIBERA_DRAW_LIGHT = 8 /* #150 particles that light the scene (liberafx/renderer/Light.h) */
 };
 
-/* Words of one packed GPU particle (Core asserts that it is the record of gpu/LbGpuLayout.generated.h). */
-#define LIBERA_CPU_SPRITE_GPU_PARTICLE_WORDS 20u
+/* particleLayout & this: how many rows of 16 bytes a packed particle has (gpu/LbGpuLayout.generated.h). */
+#define LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS 15u
 
 enum { LIBERA_CPU_SPRITE_GPU_INPUT_SEED = 0, LIBERA_CPU_SPRITE_GPU_INPUT_ID = 1, LIBERA_CPU_SPRITE_GPU_INPUT_NORMALIZED_AGE = 2,
     LIBERA_CPU_SPRITE_GPU_INPUT_ORIENTATION = 3, LIBERA_CPU_SPRITE_GPU_INPUT_CUSTOM = 4 };
@@ -70,6 +70,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawCpuSpriteGpu {
     int32_t slots[6];                         /* sprite output offsets: position, right, up, size, color */
     uint32_t customStride, inputCount;
     uint32_t positionSource, sizeSource;      /* LIBERA_CPU_SPRITE_GPU_POSITION_*, LIBERA_CPU_SPRITE_GPU_SIZE_* */
+    uint32_t particleLayout;                  /* the rows of an uploaded particle, for the pack call and the shaders' ParticleLayout */
     double sizeConstant[2];
 } LiberaDrawCpuSpriteGpu;
 
@@ -83,12 +84,12 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuSpriteGpuBox {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_cpu_sprite_gpu(
     LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawCpuSpriteGpu* info);
 
-/* Packs count particles: particleWords gets LIBERA_CPU_SPRITE_GPU_PARTICLE_WORDS words each, customWords customStride
+/* Packs count particles: particleWords gets the rows of particleLayout (the draw's), customWords customStride
    floats each (may be null when customStride is 0), filled from inputs. custom holds the Particle Custom values,
    customSlots doubles each. randoms (may be null) replaces each particle's instance random (a Procedural Material
    sprite's material value standard[3]). LIBERA_INVALID_ARGUMENT when an input reads a slot past customSlots. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_pack(const LiberaCpuSpriteGpuInput* inputs,
-    uint32_t inputCount, uint32_t customStride, const LiberaRenderParticle* particles, uint64_t count, const double* custom,
+    uint32_t inputCount, uint32_t customStride, uint32_t particleLayout, const LiberaRenderParticle* particles, uint64_t count, const double* custom,
     uint32_t customSlots, uint32_t* particleWords, float* customWords, const float* randoms);
 
 /* The box of the particles' positions through rows (3 x 4, row-major, column vectors). */

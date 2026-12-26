@@ -84,6 +84,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
@@ -96,15 +109,16 @@ layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
 layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
 layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Info;
     uvec4 Pass;
     vec4 Camera[2];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -198,7 +212,8 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
-    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+)LFX"
+R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
     if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
@@ -228,8 +243,7 @@ void KeysMain(uvec3 id)
     uint i = id.x;
     uvec4 info = pc.Info;
     if (i >= info.w) return;
-)LFX"
-R"LFX(    uint last = 0xffffffffu;
+    uint last = 0xffffffffu;
     if (i >= pc.Capacity)
     {
         _Keys[i]=uvec2(last, i);
@@ -428,6 +442,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
@@ -440,15 +467,16 @@ layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
 layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
 layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Info;
     uvec4 Pass;
     vec4 Camera[2];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -542,7 +570,8 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
-    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+)LFX"
+R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
     if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
@@ -572,8 +601,7 @@ void KeysMain(uvec3 id)
     uint i = id.x;
     uvec4 info = pc.Info;
     if (i >= info.w) return;
-)LFX"
-R"LFX(    uint last = 0xffffffffu;
+    uint last = 0xffffffffu;
     if (i >= pc.Capacity)
     {
         _Keys[i]=uvec2(last, i);
@@ -772,6 +800,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
@@ -784,15 +825,16 @@ layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
 layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
 layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Info;
     uvec4 Pass;
     vec4 Camera[2];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -886,7 +928,8 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
-    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+)LFX"
+R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
     if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
@@ -916,8 +959,7 @@ void KeysMain(uvec3 id)
     uint i = id.x;
     uvec4 info = pc.Info;
     if (i >= info.w) return;
-)LFX"
-R"LFX(    uint last = 0xffffffffu;
+    uint last = 0xffffffffu;
     if (i >= pc.Capacity)
     {
         _Keys[i]=uvec2(last, i);
@@ -1116,6 +1158,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
@@ -1128,15 +1183,16 @@ layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
 layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
 layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Info;
     uvec4 Pass;
     vec4 Camera[2];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -1230,7 +1286,8 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
-    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+)LFX"
+R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
     if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
@@ -1260,8 +1317,7 @@ void KeysMain(uvec3 id)
     uint i = id.x;
     uvec4 info = pc.Info;
     if (i >= info.w) return;
-)LFX"
-R"LFX(    uint last = 0xffffffffu;
+    uint last = 0xffffffffu;
     if (i >= pc.Capacity)
     {
         _Keys[i]=uvec2(last, i);
@@ -1460,6 +1516,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
@@ -1472,15 +1541,16 @@ layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
 layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
 layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Info;
     uvec4 Pass;
     vec4 Camera[2];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -1574,7 +1644,8 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
-    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+)LFX"
+R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
     if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
@@ -1604,8 +1675,7 @@ void KeysMain(uvec3 id)
     uint i = id.x;
     uvec4 info = pc.Info;
     if (i >= info.w) return;
-)LFX"
-R"LFX(    uint last = 0xffffffffu;
+    uint last = 0xffffffffu;
     if (i >= pc.Capacity)
     {
         _Keys[i]=uvec2(last, i);
@@ -1804,6 +1874,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
@@ -1816,15 +1899,16 @@ layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
 layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
 layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Info;
     uvec4 Pass;
     vec4 Camera[2];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -1918,7 +2002,8 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
-    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+)LFX"
+R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
     if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
@@ -1949,8 +2034,7 @@ void KeysMain(uvec3 id)
     uvec4 info = pc.Info;
     if (i >= info.w) return;
     uint last = 0xffffffffu;
-)LFX"
-R"LFX(    if (i >= pc.Capacity)
+    if (i >= pc.Capacity)
     {
         _Keys[i]=uvec2(last, i);
         return;
@@ -2148,6 +2232,19 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 }
 #define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
 #define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
+// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
+// record. A row that is absent reads its default.
+LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
+    p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
+    p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
+    p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
+    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    return p;
+}
+#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
 #endif
 // #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
 // View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
@@ -2160,15 +2257,16 @@ layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
 layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
 layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
 layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint ParticleBase;
+    uint ParticleLayout;
     uvec4 Info;
     uvec4 Pass;
     vec4 Camera[2];
 } pc;
+LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -2262,7 +2360,8 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
-    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
+)LFX"
+R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
     if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
@@ -2292,8 +2391,7 @@ void KeysMain(uvec3 id)
     uint i = id.x;
     uvec4 info = pc.Info;
     if (i >= info.w) return;
-)LFX"
-R"LFX(    uint last = 0xffffffffu;
+    uint last = 0xffffffffu;
     if (i >= pc.Capacity)
     {
         _Keys[i]=uvec2(last, i);

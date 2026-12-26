@@ -21,6 +21,7 @@ namespace liberafx {
 
 class CpuParticleWorld;
 namespace world_field { class Frame; struct EffectId; }
+struct CpuSpriteUpload;
 
 // #144 stage 4: particle values are float (binary32), as the simulation stores them.
 struct CpuParticleSnapshot final {
@@ -248,15 +249,16 @@ public:
     Result readMaterial(const std::uint8_t systemId[16], std::size_t first,
         LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
         const std::uint32_t* customSlots = nullptr, double blend = 1) const noexcept;
-    // #394: only what readMaterial writes to standard[3], for a material that reads no other value from the CPU.
-    Result readMaterialRandom(const std::uint8_t systemId[16], std::size_t first, float* randoms, std::size_t capacity,
-        std::size_t& written) const noexcept;
     // Render Graph input boundary: copies a bounded range (same order as read())
     // in simulation space. When customStride > 0, custom receives slots
     // 0..customStride-1 per particle (missing slots read 0).
     Result readRender(const std::uint8_t systemId[16], std::size_t first,
         RenderParticle* particles, std::size_t capacity, std::size_t& written,
         double* custom = nullptr, std::size_t customStride = 0, double blend = 1) const noexcept;
+    // #394: count particles from first on (same order) into the arrays of a draw on the GPU, in one pass
+    // (liberafx/engine/Renderer/LbCpuSpriteGpu.h).
+    Result readSprites(const std::uint8_t systemId[16], std::size_t first, std::size_t count, const CpuSpriteUpload& upload,
+        std::size_t& written, double blend = 1) const noexcept;
     // Caller owns capacity * slotCount floats, in active-particle-major order.
     Result readMaterialCustom(const std::uint8_t systemId[16], std::size_t first,
         const std::uint32_t* slots, std::size_t slotCount, float* values,

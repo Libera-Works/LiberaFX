@@ -255,6 +255,8 @@ struct CpuSpriteGpuProgram final {
     std::shared_ptr<const gpu_payload::RenderProgram> program; // the packet, output stride and sprite slots
     std::uint32_t customStride = 0;                            // CustomData words per particle
     std::vector<CpuSpriteGpuInput> inputs;
+    // #394: the rows an uploaded particle has, those the packet reads (gpu::gpuUploadLayout). The shaders get it as ParticleLayout.
+    std::uint32_t particleLayout = 0;
     PositionSource positionSource = PositionSource::None;
     std::string boundsFallback;
     // The Size output (the compiler's sizeSource): the particle size times the Draw scale (Particle) or sizeConstant

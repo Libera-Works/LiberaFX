@@ -870,6 +870,7 @@ void blendSnapshot(const RenderPrevious& previous, std::uint32_t slot, double bl
 void blendTiming(const RenderPrevious& previous, std::uint32_t slot, double blend, CpuParticleTiming& out) noexcept;
 void blendRender(const System& system, const RenderPrevious& previous, std::uint32_t slot, double blend,
     RenderParticle& out) noexcept;
+void readRender(const System& system, std::uint32_t slot, RenderParticle& out) noexcept; // the last step's values
 void blendMaterial(const System& system, const RenderPrevious& previous, std::uint32_t slot, double blend,
     LiberaParticleMaterialValues& out) noexcept;
 Result parse(const std::uint8_t* bytes, std::size_t count,

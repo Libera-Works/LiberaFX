@@ -110,4 +110,74 @@ inline void writeGpuParticle(void* buffer, std::size_t index, const LbGpuParticl
     std::memcpy(at + kLbGpuParticleCustom2Offset, &p.custom2, sizeof(p.custom2));
 }
 
+// #394: a CPU particle on its way to the GPU has only the rows its draw reads. The layout word says which: the number of
+// rows in the lowest bits, then one bit for each row that can be absent. 0 is the full record above.
+inline constexpr std::uint32_t kLbGpuUploadRowsMask = 15u;
+inline constexpr std::uint32_t kLbGpuUploadVelocityBit = 16u;
+inline constexpr std::uint32_t kLbGpuUploadColorBit = 32u;
+// The fixed attributes such a particle has, one bit for each packet slot.
+inline constexpr std::uint32_t kLbGpuUploadReads = 1u << kLbGpuParticlePositionSlot | 1u << kLbGpuParticleAgeSlot | 1u << kLbGpuParticleLifetimeSlot | 1u << kLbGpuParticleSizeSlot | 1u << kLbGpuParticleVelocitySlot | 1u << kLbGpuParticleRotationSlot | 1u << kLbGpuParticleColorSlot;
+// The layout for a packet that reads these attributes.
+constexpr std::uint32_t gpuUploadLayout(std::uint32_t reads) {
+    std::uint32_t layout = 2u;
+    if ((reads & (1u << kLbGpuParticleVelocitySlot | 1u << kLbGpuParticleRotationSlot)) != 0u) layout += kLbGpuUploadVelocityBit + 1u;
+    if ((reads & (1u << kLbGpuParticleColorSlot)) != 0u) layout += kLbGpuUploadColorBit + 1u;
+    return layout;
+}
+// Whether a layout word from outside is one of these.
+constexpr bool gpuUploadKnown(std::uint32_t layout) {
+    return layout == 2u + ((layout & kLbGpuUploadVelocityBit) != 0u ? kLbGpuUploadVelocityBit + 1u : 0u) + ((layout & kLbGpuUploadColorBit) != 0u ? kLbGpuUploadColorBit + 1u : 0u);
+}
+constexpr std::uint32_t gpuUploadWords(std::uint32_t layout) { return (layout & kLbGpuUploadRowsMask) * 4u; }
+// Writes one particle and returns where the next one starts. source has a function for each attribute, by lane; only those
+// of the rows that are there are called.
+template <class Source> std::uint32_t* writeGpuUpload(std::uint32_t* out, std::uint32_t layout, const Source& source) {
+    {
+        const float row[4] = {source.position(0), source.position(1), source.position(2), source.age()};
+        std::memcpy(out, row, sizeof(row));
+        out += 4;
+    }
+    // Seed: the bits of the sprite's random value, 0 to 1.
+    {
+        const float row[4] = {source.lifetime(), source.seed(), source.size(0), source.size(1)};
+        std::memcpy(out, row, sizeof(row));
+        out += 4;
+    }
+    if ((layout & kLbGpuUploadVelocityBit) != 0u) {
+        const float row[4] = {source.velocity(0), source.velocity(1), source.velocity(2), source.rotation()};
+        std::memcpy(out, row, sizeof(row));
+        out += 4;
+    }
+    if ((layout & kLbGpuUploadColorBit) != 0u) {
+        const float row[4] = {source.color(0), source.color(1), source.color(2), source.color(3)};
+        std::memcpy(out, row, sizeof(row));
+        out += 4;
+    }
+    return out;
+}
+// What a shader reads from such a buffer. For tests.
+inline LbGpuParticleValues readGpuUpload(const std::uint32_t* buffer, std::size_t index, std::uint32_t layout) {
+    const auto* at = buffer + index * gpuUploadWords(layout);
+    LbGpuParticleValues p;
+    p.alive = true;
+    std::memcpy(&p.position, at + 0, sizeof(p.position));
+    std::memcpy(&p.age, at + 3, sizeof(p.age));
+    at += 4;
+    std::memcpy(&p.lifetime, at + 0, sizeof(p.lifetime));
+    std::memcpy(&p.seed, at + 1, sizeof(p.seed));
+    std::memcpy(&p.size, at + 2, sizeof(p.size));
+    at += 4;
+    if ((layout & kLbGpuUploadVelocityBit) != 0u) {
+        std::memcpy(&p.velocity, at + 0, sizeof(p.velocity));
+        std::memcpy(&p.rotation, at + 3, sizeof(p.rotation));
+        at += 4;
+    }
+    for (auto& lane : p.color) lane = 1.0f;
+    if ((layout & kLbGpuUploadColorBit) != 0u) {
+        std::memcpy(&p.color, at + 0, sizeof(p.color));
+        at += 4;
+    }
+    return p;
+}
+
 } // namespace liberafx::gpu
