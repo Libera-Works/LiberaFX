@@ -105,7 +105,7 @@ Unreal and Godot each have an outer object with an incomplete copy of the inner 
 
 | | Inputs are copied | All effects advance | Results reach the game |
 | --- | --- | --- | --- |
-| Unreal | component tick: `TG_PrePhysics`, or `TG_PostUpdateWork` with CPU programs or skeletal sources (`SpawnableComponent.cpp:351`) | on a task from `TG_StartPhysics`, or after the actors' tick; joined before the end-of-frame updates, or earlier when the game touches an effect (`LiberaSharedEffectWorld.cpp`) | game thread, when the frame completes |
+| Unreal | component tick: `TG_DuringPhysics` (the engine's group for components), or later when it waits for a mesh that ticks later | on a task from the start of `TG_PostUpdateWork`, or after the actors' tick when an effect ticks later than that; joined before the end-of-frame updates, or earlier when the game touches an effect (`LiberaSharedEffectWorld.cpp`) | game thread, when the frame completes |
 | Unity | the component's `LateUpdate` (`Component.cs:370`) | the shared object's `LateUpdate`, order 32000 (`LiberaFxSharedSimulation.cs:11`) | right after, same `LateUpdate` |
 | Godot | the player's `_process` (`Player.cpp:666`) | the shared node's `_process`, last priority (`Player.h:149`) | right after, same `_process` |
 | C ABI | `libera_frame_inputs_publish` | `libera_effect_world_advance` or `libera_spawnable_host_advance` | the caller drains events |
@@ -416,7 +416,7 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
   with a message naming the call: no assertion, no exception. Jobs hand their values to the main thread.
 - **Where in the frame.** "Now" calls wait for an advance in flight (Unreal) and then run. A property set before the
   effects advance (1.2) is seen this frame, after it next frame. The safe place is the ordinary update: an actor tick
-  in `TG_PrePhysics`, `Update`, `_process`.
+  in `TG_PrePhysics`, `Update`, `_process`. In Unreal a call from `TG_PostUpdateWork` or later waits for the advance (#394).
 - **Events** come on the main thread. Output Signals and changed Output Properties arrive **with the next completed
   advance** in all engines, whatever caused them: `SendSignal`, `Finish`, an End request, `DispatchSignal`, and the start step of `Play` and `Restart`. No exception. An effect that is over before that, by such a call, is Ending until that advance has delivered its last Signals, and then Finished. One with nothing to do lasts one step (`root-as-spawnable.md`): it is Playing after `Play`, and that advance ends it. A handler is then never called from inside the game's own call, which removes
   a class of re-entrancy. Cost: an answer is up to a frame later.

@@ -26,6 +26,8 @@
 //     [-LiberaScalingSampleStartCmd=stat+dumpave+-start+-ms=0.05 -LiberaScalingSampleEndCmd=stat+dumpave+-stop]
 //     [-corelimit=7]  (the engine's own switch: 6 worker threads, about as on a console; the table says how many there were)
 //     [-LiberaScalingAfterOnly]  (no "before" half)
+//     [-LiberaScalingUpdateWork=5]  (#394: a game that works this many ms in TG_PostUpdateWork, in every column: what another
+//      thread calculates meanwhile costs the game thread nothing)
 //     [-LiberaScalingTrace=120]  (#394, where the time goes: after each sample window, which stays as it is, this many more
 //      frames of the same scene go to <output>/trace/<column>-<N>x<live>-<before|after>.utrace with the channels cpu, gpu and frame;
 //      Tools/Benchmarks/summarize-unreal-scaling.py turns them into tables)
@@ -36,6 +38,8 @@
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/EngineBaseTypes.h"
+#include "Engine/Level.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -126,6 +130,18 @@ int32 NiagaraParticles(UNiagaraComponent& component)
     return count;
 }
 
+// -LiberaScalingUpdateWork: keeps the game thread busy late in the actors' tick, as a game's cameras and widgets do.
+struct FUpdateWork : FTickFunction
+{
+    double Seconds = 0;
+    virtual void ExecuteTick(float, ELevelTick, ENamedThreads::Type, const FGraphEventRef&) override
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(LiberaScaling_UpdateWork);
+        for (const auto end = FPlatformTime::Seconds() + Seconds; FPlatformTime::Seconds() < end;) {}
+    }
+    virtual FString DiagnosticMessage() override { return TEXT("LiberaScalingComparison::FUpdateWork"); }
+};
+
 class FRunner
 {
   public:
@@ -135,6 +151,7 @@ class FRunner
     double WarmSeconds = 4;
     int32 SampleFrames = 300;
     int32 TraceFrames = 0;
+    FUpdateWork UpdateWork;
 
     void Start()
     {
@@ -413,6 +430,12 @@ class FRunner
     {
         auto* world = World();
         if (!world || !world->HasBegunPlay()) return true;
+        if (UpdateWork.Seconds > 0 && !UpdateWork.IsTickFunctionRegistered() && world->PersistentLevel)
+        {
+            UpdateWork.TickGroup = UpdateWork.EndTickGroup = TG_PostUpdateWork;
+            UpdateWork.bCanEverTick = UpdateWork.bStartWithTickEnabled = true;
+            UpdateWork.RegisterTickFunction(world->PersistentLevel);
+        }
         const auto now = world->GetTimeSeconds();
         switch (Phase)
         {
@@ -531,6 +554,8 @@ void StartScaling(const TArray<FString>&)
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingWarmSeconds="), GRunner->WarmSeconds);
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingFrames="), GRunner->SampleFrames);
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingTrace="), GRunner->TraceFrames);
+    auto work = 0.0f;
+    if (FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingUpdateWork="), work)) GRunner->UpdateWork.Seconds = work * 0.001;
     auto counts = FString(TEXT("10,100,500"));
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingCounts="), counts, false);
     TArray<FString> parts;

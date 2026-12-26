@@ -262,9 +262,11 @@ Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady s
   of the pointers after the call, and allocates only while its tables grow. With the engine stay: which draws are prepared,
   the destination buffers, upload, materials, batching and submission. Unreal is the first user; Godot and Unity still
   prepare each draw on the main thread.
-- **Async advance (Unreal).** `libera.Threads.AsyncAdvance` (default 1) in a game world's tick: a tick function in
-  `TG_StartPhysics` starts the advance on a task when every effect that queued lately ticks in `TG_PrePhysics`. Otherwise,
-  for effects with CPU programs or skeletal sources (`TG_PostUpdateWork`), it starts at the post-actor-tick broadcast. The
+- **Async advance (Unreal).** `libera.Threads.AsyncAdvance` (default 1) in a game world's tick: a tick function
+  starts the advance on a task at the start of `TG_PostUpdateWork`. Effects tick in `TG_DuringPhysics`, and Point Sources and
+  Field Sources in `TG_PostPhysics`, so everything that the advance reads is there. When an effect queued later than that in the
+  last frames, it starts at the post-actor-tick broadcast. (Until #394 the function ran in `TG_StartPhysics`, before the
+  effects had queued.) The
   game thread waits at `OnWorldPreSendAllEndOfFrameUpdates` (or the next tick start) and completes the components there:
   the same frame. `JoinAdvance` at the top of every component and world glue entry point waits first. Effects that queue
   after an early start complete the started frame, then advance in a second shared advance (one frame; the next frames

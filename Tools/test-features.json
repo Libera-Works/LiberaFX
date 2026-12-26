@@ -1927,6 +1927,7 @@
         "Core/tests/cmake/thread-provider.cmake",
         "Core/tests/Host/NoCoreThreads.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaThreadProviderTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEarlyAdvanceTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaBigEffectTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaHandoffTimings.h",
         "Plugins/Godot/src/Host/LiberaFxGodotThreads.*",
@@ -1954,6 +1955,7 @@
         ],
         "unreal": [
           "Libera.Runtime.ThreadProvider",
+          "Libera.Runtime.EarlyAdvance",
           "Libera.Runtime.SharedSimulation",
           "Libera.Runtime.BigEffect"
         ],
@@ -2151,6 +2153,7 @@
         "Core/Source/Host/LbSpawnableHostFixedStep.cpp",
         "Converter/Cpu/OwnerDrawRows.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaOwnerFollowTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaOwnerFrameTests.cpp",
         "Plugins/Godot/Tests/owner_follow_smoke.gd",
         "Plugins/Unity/Editor/Tests/Host/LiberaOwnerFollowVerification.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostFixedStep.cpp",
@@ -2181,7 +2184,7 @@
       "tests": {
         "dotnet": ["--fixed-step", "--fixed-step-gpu", "--signal-timeline"],
         "ctest": ["liberafx_fixed_step_tests"],
-        "unreal": ["Libera.Runtime.FixedStep", "Libera.Runtime.FixedStepRibbon", "Libera.Runtime.OwnerFollow"],
+        "unreal": ["Libera.Runtime.FixedStep", "Libera.Runtime.FixedStepRibbon", "Libera.Runtime.OwnerFollow", "Libera.Runtime.OwnerFrames"],
         "godot": ["fixed_step_smoke", "fixed_step_ribbon_smoke", "owner_follow_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run", "LiberaFx.Unity.Editor.LiberaFixedStepRibbonVerification.Run", "LiberaFx.Unity.Editor.LiberaOwnerFollowVerification.Run"]
       },

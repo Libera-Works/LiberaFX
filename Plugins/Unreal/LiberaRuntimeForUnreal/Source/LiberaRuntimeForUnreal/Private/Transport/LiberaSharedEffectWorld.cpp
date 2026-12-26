@@ -37,13 +37,15 @@ static TAutoConsoleVariable<int32> CVarLiberaPrepareRender(TEXT("libera.Threads.
 // thread waits for it only where the frame is handed to the renderer (or where the game touches an effect).
 static TAutoConsoleVariable<int32> CVarLiberaAsyncAdvance(TEXT("libera.Threads.AsyncAdvance"), 1,
     TEXT("#256: 1 (default) advances a game world's shared effects on a task: started once every effect has queued its ")
-    TEXT("frame (after TG_PrePhysics when they all tick there, else after the actors' tick) and waited for before the ")
+    TEXT("frame (at the start of TG_PostUpdateWork, or after the actors' tick when one queues later) and waited for before the ")
     TEXT("frame goes to the renderer, in the same frame. 0 advances on the game thread after the actors' tick."));
 // Advances in flight (all worlds): JoinAdvance costs one atomic load while none is.
 static std::atomic<int32> GInFlight{0};
 static FAdvanceCounts GAdvanceCounts; // game thread
 struct FState;
-// A tick function per game world in TG_StartPhysics: every effect that ticks in TG_PrePhysics has queued by then.
+// A tick function per game world at the start of TG_PostUpdateWork. An effect ticks in TG_DuringPhysics, the engine's group for
+// components; Libera Point Sources and Field Sources tick in TG_PostPhysics, and the advance reads what they publish.
+constexpr ETickingGroup kLbKickGroup = TG_PostUpdateWork;
 struct FKickTick : FTickFunction
 {
     TWeakObjectPtr<UWorld> World;
@@ -89,7 +91,8 @@ struct FState
     std::size_t InFlightCount = 0;
     double GatherStart = 0, AdvanceStart = 0, WaitSeconds = 0;
     std::atomic<double> AdvanceEnd{0};
-    uint64 KickFrame = MAX_uint64, LateFrame = 0; // GFrameCounter of the last early kick / of the last late queue
+    uint64 LateFrame = 0; // GFrameCounter of the last frame in which an effect queued too late for the early start
+    bool bQueuedLate = false; // since the last Tick
     TUniquePtr<FKickTick> Kick;
     TWeakObjectPtr<ULiberaGlobals> Globals; // #290: what the effects sent goes to it after each advance
     std::shared_ptr<liberafx::GlobalGameIo> GlobalStore;
@@ -182,13 +185,12 @@ class FWorlds
     {
         return world && world->bInTick && world->IsGameWorld() && CVarLiberaAsyncAdvance.GetValueOnGameThread() != 0;
     }
-    // #256: TG_StartPhysics: starts the advance early unless an effect of this world queued after it lately.
+    // #256: the start of TG_PostUpdateWork: starts the advance early unless an effect of this world queued later than that lately.
     void KickEarly(UWorld *world)
     {
         auto lifetime = States.FindRef(world);
         if (!lifetime || !AsyncWorld(world) || GFrameCounter - lifetime->LateFrame <= 2) return;
         Start(world, lifetime);
-        if (lifetime->bInFlight) lifetime->KickFrame = GFrameCounter;
     }
     TSharedPtr<FState> Share(UWorld *world)
     {
@@ -246,16 +248,10 @@ class FWorlds
             Advance(world, *state);
             return;
         }
-        // #256: effects that queued after the early start (they tick after TG_PrePhysics): the early advance completes,
-        // these advance now, and the next frames start once every effect has queued.
-        if (!state->Pending.IsEmpty() && state->KickFrame == GFrameCounter) state->LateFrame = GFrameCounter;
-        for (const auto &next : state->Pending) // effects that tick after TG_PrePhysics (CPU programs, skeletal sources)
-            if (const auto *component = next.Component.Get();
-                component && component->PrimaryComponentTick.TickGroup > TG_PrePhysics)
-            {
-                state->LateFrame = GFrameCounter;
-                break;
-            }
+        // #256: effects that queued after the early start: the early advance completes, these advance now, and the next
+        // frames start once every effect has queued.
+        if (state->bQueuedLate) state->LateFrame = GFrameCounter;
+        state->bQueuedLate = false;
         if (state->bInFlight && !state->Pending.IsEmpty())
         {
             Finish(world, *state);
@@ -270,7 +266,9 @@ class FWorlds
         if (state.Kick || !world->PersistentLevel) return;
         state.Kick = MakeUnique<FKickTick>();
         state.Kick->World = world;
-        state.Kick->TickGroup = TG_StartPhysics;
+        state.Kick->TickGroup = kLbKickGroup;
+        state.Kick->EndTickGroup = kLbKickGroup;
+        state.Kick->SetPriorityIncludingPrerequisites(true); // first in its group
         state.Kick->bCanEverTick = true;
         state.Kick->bStartWithTickEnabled = true;
         state.Kick->bTickEvenWhenPaused = true; // #289: effects that tick while paused still advance together
@@ -827,6 +825,8 @@ bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, 
         if (state.GlobalStore) (void)state.Executor->setGlobalGameIo(state.GlobalStore);
     }
     state.Pending.Add({&component, &host, generation, time, delta});
+    // The group that runs now, not the one of a component: the playback inside a Libera Effect component does not tick itself.
+    state.bQueuedLate |= world->bInTick && world->TickGroup >= kLbKickGroup;
     return true;
 }
 } // namespace LiberaSharedEffects

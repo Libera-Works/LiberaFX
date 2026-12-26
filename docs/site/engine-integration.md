@@ -466,10 +466,11 @@ on those threads as well, a run of whole instances per task (#264); each keeps i
 different time scales are not split apart.
 The result is the same bits for any thread count. `libera.Threads.PrepareRender 0` reads it on the game thread, one
 effect after another. In a game world the advance
-itself runs on a task (`libera.Threads.AsyncAdvance`, default 1). It starts after `TG_PrePhysics` when every effect ticks
-there, and otherwise after the actors' tick. The game thread waits for it just before the frame goes to the renderer,
+itself runs on a task (`libera.Threads.AsyncAdvance`, default 1). It starts at the beginning of `TG_PostUpdateWork`, or
+after the actors' tick when an effect ticks later than that. The game thread waits for it just before the frame goes to the renderer,
 so the results arrive in the same frame. Any call on a Libera component, Point Source or Field component during that
-time waits for the advance first. Values the game sets after the advance started count from the next frame. An
+time waits for the advance first, so do not touch playing effects in `TG_PostUpdateWork` or later: do it in an earlier
+tick group. Values the game sets after the advance started count from the next frame. An
 effect whose callbacks must run on the game thread keeps that frame on the game thread.
 
 **Unreal: draw batching (#265).** CPU sprites drawn through the GPU sprite chain by different effects of one world
