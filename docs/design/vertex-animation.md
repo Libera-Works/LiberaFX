@@ -239,7 +239,17 @@ Procedural Material with a World Position Offset (`LiberaVertexAnimationMaterial
 **GPU particles (stage 5).** The place is one number of the renderer's output row, as for CPU particles (`animationOffset` of its binding). The pass
 that writes the material parameters of the instances (`gpu-instance-parameters`) puts it into lane 2 of the block at channel 20: `0x80000000` in the
 block's offset says so. The rest is what the CPU particles have: the masters in Unreal, the shader in Godot. In Unity the vertex shader of
-the GPU models reads the frames itself (`LiberaModelMovement.hlsl`, the keyword `LIBERA_MOVING` of the vertex stage: the pixel program is compiled once), because these copies are never written out.
+the GPU models reads the frames itself (`LiberaModelMovement.hlsl`, the keyword `LIBERA_MOVING`), because these copies are never written out.
+
+`LIBERA_MOVING` is a keyword of the vertex stage. Variants of `LiberaProceduralGpuModel.shader` in a built Windows player (Unity 6000.3, URP, all four
+passes, after stripping; every player has them, also without a Vertex Animation):
+
+| | Without the keyword | In both stages | In the vertex stage (built) |
+|---|---|---|---|
+| D3D, vertex programs | 8 | 16 | 16 |
+| D3D, pixel programs | 8 | 16 | 8 |
+| Vulkan, both stages in one | 8 | 16 | 16 |
+| GL, both stages in one | 8 | 16 | 16 |
 
 An engine behind the C interface gets the frames from the host by their key (`libera_spawnable_host_vertex_animation`) and the texels in its own axes
 (`libera_vertex_animation_texture`).

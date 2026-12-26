@@ -1,7 +1,8 @@
 // #181: a GPU Model Renderer drawing a Procedural Model: the model's mesh by procedural instancing
 // (LiberaGpuModel.hlsl), coloured by its Procedural Material's pixel program (or its texture, or white) times the
 // mesh's vertex color and the particle's Render Graph color. The mesh has the model's pivot at its origin.
-// LIBERA_MOVING (a Vertex Animation, #351) is a keyword of the vertex stage alone: the pixel program, which takes long to compile, never reads it.
+// LIBERA_MOVING (a Vertex Animation, #351) is a keyword of the vertex stage alone, so D3D compiles
+// the pixel program, which takes long, only once. Vulkan and GL keep both stages in one program: there every variant doubles.
 Shader "Libera/Procedural GPU Model"
 {
     Properties
