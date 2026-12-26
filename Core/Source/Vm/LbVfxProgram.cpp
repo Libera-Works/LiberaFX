@@ -505,7 +505,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         {
             if (header.op == 0 || header.op >= vm::kLbVmOpCount) return Result::InvalidBinary;
             const auto& info = vm::kLbVmOperations[header.op];
-            if (header.operandCount != 1 + info.inputCount || node.valueCount > info.outputCount ||
+            if (header.operandCount != 1 + info.inputCount ||
                 (node.kind == NodeKind::EnumValue && header.op != opId(vm::LbVmOp::MoveI32)))
                 return Result::InvalidBinary;
             auto dst = operand(0);
@@ -519,7 +519,11 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             for (auto port = 0u; port < node.valueCount; ++port)
             {
                 auto value = valueAt(port);
-                if (value.type != static_cast<std::uint8_t>(info.outputs[port]) ||
+                // An output that the operation does not have is a constant: Valid of a To Matrix 3x4 that cannot fail.
+                if (port >= info.outputCount && (value.offset & kLbConstantBit) != 0 && vmTypeWords(value.type) != 0 &&
+                    validSource(areas, value.offset, vmTypeWords(value.type)))
+                    continue;
+                if (port >= info.outputCount || value.type != static_cast<std::uint8_t>(info.outputs[port]) ||
                     value.offset != dst + info.outputOffsets[port])
                     return Result::InvalidBinary;
             }

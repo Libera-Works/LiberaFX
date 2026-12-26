@@ -33,6 +33,7 @@ internal static partial class HostReadOutputTests
         using var host = new Host();
         VerifyValueOutputs(host);
         VerifyMatrixOutputs(host);
+        VerifyToMatrix3x4(host);
         VerifyRibbonAndDebugValues(host);
         VerifyUnchangedGraphs();
     }
@@ -71,16 +72,7 @@ internal static partial class HostReadOutputTests
         var node = scope.Add(definition.TypeName, values.ToArray());
         foreach (var port in definition.InputPorts ?? [])
             if (port.PortType?.StartsWith("Matrix", StringComparison.Ordinal) == true)
-            {
-                var matrix = Placement(scope);
-                if (definition.TypeName == "ToMatrix3x4")
-                {
-                    var wide = scope.Add("ToMatrix4x4");
-                    scope.Wire(matrix, wide, "matrix");
-                    matrix = wide;
-                }
-                scope.Wire(matrix, node, port.Id);
-            }
+                scope.Wire(Placement(scope), node, port.Id); // To Matrix 3x4 too: its Valid is then a constant
             else if (definition.Parameters.All(item => item.Id != port.Id) && Literal(port.PortType) is { } literal)
                 scope.Wire(scope.Add(literal), node, port.Id);
         return node;
@@ -379,6 +371,35 @@ internal static partial class HostReadOutputTests
         }
         Require(cases >= 8, $"The matrix sweep covers the node set ({cases}).");
         Console.WriteLine($"  {cases} matrix outputs reach the particles' Emitter and Draw Matrices");
+    }
+
+    // Whatever matrix is wired to it. From a 3x4 or a 3x3 it cannot fail, so its Valid is a constant and no output of the operation:
+    // Core refused such a package.
+    private static void VerifyToMatrix3x4(Host host)
+    {
+        foreach (var from in new[] { "MatrixCompose", "Transform", "ToMatrix3x3", "ToMatrix4x4" })
+        {
+            var scope = new Scope();
+            var placed = scope.Add("MatrixCompose");
+            var matrix = from == "Transform" ? Placement(scope) : placed;
+            if (from.StartsWith("To", StringComparison.Ordinal))
+            {
+                matrix = scope.Add(from);
+                scope.Wire(Placement(scope), matrix, "matrix");
+            }
+            var converted = scope.Add("ToMatrix3x4");
+            scope.Wire(matrix, converted, "matrix");
+            var valid = Through(scope, converted, "valid", "Float").Node.Id;
+            var split = scope.Add("MatrixBreak");
+            scope.Wire(converted, split, "matrix");
+            var row = Through(scope, split, "row0", "FloatX4").Node.Id;
+            host.Play(SpawnableGroupPackage.Compile(scope.Graph), $"To Matrix 3x4 from {from}", play =>
+            {
+                Same([1], play.Root(valid), from, "Valid of To Matrix 3x4");
+                var x = play.Root(row)[3]; // the position, which a 3x3 has not
+                Require(from switch { "MatrixCompose" => true, "ToMatrix3x3" => x == 0, _ => x == 1 }, $"To Matrix 3x4 from {from}: the position is {x}.");
+            }, valid);
+        }
     }
 
     // The other render bindings: a Ribbon renderer's Width and a Debug Text's Visible.
