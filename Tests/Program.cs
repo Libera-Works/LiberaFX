@@ -782,6 +782,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.ConversionChainTests.Run();
+            LiberaFx.Tests.ConversionHistoryTests.Run(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"));
             return;
         }
         if (args is ["--math-precision"])

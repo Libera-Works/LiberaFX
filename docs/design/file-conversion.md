@@ -1,6 +1,6 @@
 # Opening files of earlier versions: the chain of steps (#564)
 
-Status: decided 2026-12-26. Built: the frame (item 1 of the order of work); no step and no caller yet. The interface is agreed with the author of the first step (#562).
+Status: decided 2026-12-26. Built: the frame (item 1 of the order of work) and the Undo history; no step and no caller yet. The interface is agreed with the author of the first step (#562).
 What a file holds and which numbers it has: [format-versions.md](format-versions.md).
 
 ## In one paragraph
@@ -49,8 +49,8 @@ For a GPU particle the step reaches the node, the program in its `gpuState` and 
 
 ## What the frame promises
 
-1. **Every graph is visited once, inner levels first:** the project, nested graphs, each state of the Undo history (unpacked and
-   packed again), the graph of a `.lfxgroup`, the graph text of a Point Set library, and the clipboard.
+1. **Every graph is visited once, inner levels first:** the project, nested graphs, the states of the Undo history that
+   somebody goes back to (see below), the graph of a `.lfxgroup`, the graph text of a Point Set library, and the clipboard.
 2. **Graphs that a step creates are not visited again** in the same step. The next step sees them.
 3. **"Could not convert" seals the whole node** as it was before the step, with its inner graphs. The rest of the file goes on.
 4. **Order is kept** (nodes, connections, kernels), and fields that nobody knows are kept.
@@ -100,7 +100,7 @@ tool's own is refused with "made with a newer version of LIBERA FX", and nothing
   The price is a second parse of each file. Measured on the largest sample (ElementHits, 1.0 MB, 1612 nodes), parsing and looking at
   every node take 32 ms the first time and about 12 ms after that; a GPU sample of 26 KB takes 0.3 ms. When nothing is old, the reader
   gets the bytes of the file, and nothing is written again.
-- On the day of the RC our own files are converted for the last time, the past assets are converted once and frozen again as version 1,
+- On the day of the RC our own files are converted for the last time with `upgrade`, their Undo histories too, the past assets are converted once and frozen again as version 1,
   and the practice steps are deleted. A test then makes sure that no file of ours has a sealed card. From then on only the number decides.
 
 ## Opening and saving
@@ -119,6 +119,29 @@ tool's own is refused with "made with a newer version of LIBERA FX", and nothing
   converts the folder, because a teammate with an older tool can no longer read it afterwards.
 - A game never sees any of this: packages are exported again, as today.
 
+## The Undo history
+
+The current state is the project's own graph and is converted with it. The other states wait: **a state is converted when the author goes
+back to it.**
+
+- **Each packed block says the version of its graphs** (nothing for version 1). A block from an earlier version stays packed, and saving
+  writes it as it is, with its version. So one file may hold blocks of several versions; new states always have today's.
+- Undo unpacks the raw JSON up to the wanted state, converts it, and gives it to the reader. A state that fails holds a sealed card,
+  and a damaged one is left out, as for a file.
+- The list of the History panel needs no graph: names, times and branches stand beside the blocks.
+- *Save as* into another folder changes the paths of Effect nodes in all states. Only when there are such paths, old blocks are
+  converted at that moment, with a progress display when it takes long.
+- **Price:** opening and saving cost nothing for any length. Going back costs one graph: about 20 ms for the largest sample (1612 nodes).
+- *Not chosen: converting everything at opening.* 1000 states of that sample, each with an old node, took 30 to 50 s on a busy machine;
+  nearly all of it is for states that nobody looks at. *Not chosen: converting equal nodes once.* A step may read and change the nodes
+  around the one that it converts, so equal nodes with equal wires are not enough, and comparing the states costs as much as converting.
+- **The price of waiting:** the steps have to read old states for as long as such files exist, which is so for the files anyway.
+- **At the RC the practice steps go, and no history is dropped in silence.** Before that, everybody with projects of a preview version
+  runs `upgrade` once. It converts all old blocks for good and reports how many. This belongs on the list for the RC.
+- **A file that comes later with such a block** opens and keeps its current state. One line says that its Undo history is from a preview
+  version and cannot be used. The block stays in the original, `<name>.v<N>.lfxproj~`.
+- Tests for item 2: a jump over many entries, a branch and a pinned entry in the History panel, each into an old block.
+
 ## Command line and MCP
 
 ```
@@ -126,6 +149,7 @@ LiberaFxConverter upgrade <file or folder> [--check] [--report <file.json>]
 ```
 
 Projects and groups below the folder are converted and saved in place, each through a temporary file and with the kept original.
+All old blocks of the Undo history are converted too, and the report says how many.
 `--check` writes nothing and ends with 1 when something is old. A file with sealed cards is written as well, because nothing is lost;
 the report names each card, and the program ends with 1. MCP gets the same call.
 `convert` and `batch` run the chain in memory and never change their input.
@@ -154,7 +178,5 @@ Custom nodes of a project (extensions) get steps in the same form after the RC, 
 
 ## Known risks
 
-- **Long Undo histories.** Each state holds the whole graph, and the frame converts them one by one. This has to be measured with a
-  large project before item 2 is finished. If it is too slow, nodes that are equal in two states are converted once.
 - **Local steps only.** A step sees one level. A change that needs several levels at once, such as a new pin on a group and on all
   of its uses, does not fit. #562 does not need that; the first step that does would get a second method for the whole file.

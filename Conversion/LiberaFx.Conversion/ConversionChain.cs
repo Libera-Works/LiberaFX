@@ -10,8 +10,8 @@ namespace LiberaFx.Conversion;
 /// </summary>
 public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IReadOnlyList<IConversionStep> practice)
 {
-    private static readonly JsonDocumentOptions Reading = new() { MaxDepth = 256 };
-    private static readonly JsonSerializerOptions Writing = new() { MaxDepth = 256, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonDocumentOptions Reading = new() { MaxDepth = 256 };
+    internal static readonly JsonSerializerOptions Writing = new() { MaxDepth = 256, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>The chain of this version of LIBERA FX.</summary>
     public static ConversionChain Default { get; } = new(ConversionSteps.Numbered, ConversionSteps.Practice);
@@ -43,8 +43,7 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
     /// <summary>One graph with everything inside, in place: also a state of an Undo history, or a graph from the clipboard.</summary>
     public ConversionResult ConvertGraph(JsonObject graph, int version)
     {
-        if (version > CurrentVersion) throw new InvalidDataException($"The file was made with a newer version of LIBERA FX (format {version}; this one reads up to {CurrentVersion}).");
-        if (version < 1) throw new InvalidDataException($"There is no format version {version}.");
+        CheckVersion(version);
         var run = new Run(this);
         run.Remember(RawGraph.Nodes(graph));
         var changed = false;
@@ -52,6 +51,12 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
         // After the steps: the nodes around a sealed card are in today's form then.
         changed |= run.TryAgain(graph, null, "");
         return new(changed, run.Notes);
+    }
+
+    private void CheckVersion(int version)
+    {
+        if (version > CurrentVersion) throw new InvalidDataException($"The file was made with a newer version of LIBERA FX (format {version}; this one reads up to {CurrentVersion}).");
+        if (version < 1) throw new InvalidDataException($"There is no format version {version}.");
     }
 
     private IEnumerable<(IConversionStep Step, int From)> StepsFrom(int version) =>

@@ -6721,6 +6721,7 @@
       "paths": [
         "Conversion/**",
         "Tests/ConversionChainTests.cs",
+        "Tests/ConversionHistoryTests.cs",
         "Tests/Fixtures/ConversionPairs/**",
         "docs/design/file-conversion.md"
       ],

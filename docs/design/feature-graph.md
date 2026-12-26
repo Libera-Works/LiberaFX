@@ -834,7 +834,7 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 
 - Depends on: `format-versions`, `project-files`
 - Used by: nothing
-- Files: `Conversion/**`, `Tests/ConversionChainTests.cs`, `Tests/Fixtures/ConversionPairs/**`, `docs/design/file-conversion.md`
+- Files: `Conversion/**`, `Tests/ConversionChainTests.cs`, `Tests/ConversionHistoryTests.cs`, `Tests/Fixtures/ConversionPairs/**`, `docs/design/file-conversion.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
