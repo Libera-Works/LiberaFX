@@ -62,7 +62,8 @@ internal static class RootDelayTests
             if (IdleEndHints.GoesOn(graph).Count != 0 || IdleEndHints.Of(graph).Any()) wrong.Add($"{name}: the editor says that it goes on");
             if (EffectLengthMeasurement.Measure(graph, library) is var length && (length.Kind != EffectLengthKind.Ends && wait is not null ||
                 length.Kind == EffectLengthKind.Ends && Math.Abs(length.Seconds * 60 - steps) > 3.5)) wrong.Add($"{name}: the preview measures {length}");
-            if (wait is { } && graph.Nodes.Any(node => CpuParticleSchema.IsContainer(node.Kind)) && Born(graph) == 0) wrong.Add($"{name}: no particle was born");
+            if (wait is { } && graph.Nodes.Any(node => CpuParticleSchema.IsContainer(node.Kind)) && Born(graph) is var born && born != Math.Max(1, (int)Math.Ceiling(wait.Value * 60 - 1e-6)))
+                wrong.Add($"{name}: born in step {born}, the burst comes at {wait * 60:0.#}"); // #562: in the step that ends with the Delay; the first has no time
         }
 
         void Stays(string name, GraphSnapshot graph, Guid node, IdleEndHints.Cause cause, string? problem)
@@ -89,16 +90,16 @@ internal static class RootDelayTests
             finally { Directory.Delete(folder, true); }
         }
 
-        uint Born(GraphSnapshot graph)
+        // The step in which the first particle is there, or -1.
+        int Born(GraphSnapshot graph)
         {
             using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
-            var most = 0u;
             for (var step = 0; step < Longest && session.RootVisible; ++step)
             {
                 session.Advance(step / 60.0, step == 0 ? 0 : 1 / 60.0);
-                if (session.RootVisible) most = Math.Max(most, (uint)session.ReadStatistics().CpuParticles);
+                if (session.RootVisible && session.ReadStatistics().CpuParticles > 0) return step;
             }
-            return most;
+            return -1;
         }
     }
 

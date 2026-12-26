@@ -1216,6 +1216,8 @@ struct SpawnableHost::Impl final {
   auto runInstanceSignal(TemplateState &state, InstanceInfo &instance, const std::uint8_t nodeId[16], double at) -> Result;
   auto spawnRoute(const CapturedRoute &captured, double at) -> Result;
   auto dispatchScheduled(double at) -> Result;
+  auto dispatchDelaysAtFrameEnd(const ScopeRef &scope, double at) -> Result;
+  double frameEnd = -1; // of the frame that advanceFrames runs
   auto postponeLateWork(double at) -> Result;
   auto nextDeferredTime(double &out) -> Result;
   auto nextChildDeferredTime(double &out) -> Result;

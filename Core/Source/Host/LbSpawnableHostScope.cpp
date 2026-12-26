@@ -169,6 +169,36 @@ auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at, CpuSte
   return scope.state->pool->prepareInstance(scope.instance->id, frame);
 }
 
+// #562: a Delay that ends with the frame gives its Signal before the particles of its scope advance, so they are born in this
+// frame. After them, as every Signal that comes later, they would be born one frame late, and only on the CPU: the count of
+// GPU particles is read when the frame is over. A Delay that ends within a frame cuts it, and the rest of the frame is theirs.
+// Not where the Signal could start a group: that begins after everything has advanced, in the order of all waiting Signals.
+auto SpawnableHost::Impl::dispatchDelaysAtFrameEnd(const ScopeRef &scope, double at) -> Result {
+  if (at != frameEnd || !scope.world || (scope.state ? scope.state->ownsTemplates : !templates.empty())) {
+    return Result::Ok;
+  }
+  for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
+    auto due = double{};
+    auto pending = false;
+    auto result = scope.state ? scope.state->pool->nextDeferredSignal(scope.instance->id, due, pending)
+                              : lifecycle->nextDeferredSignal(due, pending);
+    if (result != Result::Ok || !pending || due != at) {
+      return result;
+    }
+    if (scope.state) {
+      auto ownerContext = OwnerTagOperation(currentOwnerTag, scope.instance->scopeTag);
+      auto cpuContext = CpuWorldOperation(activeCpuParticles, scope.world);
+      result = scope.state->pool->dispatchDeferredSignal(scope.instance->id, at, options.instructionBudget);
+    } else {
+      result = lifecycle->dispatchDeferredSignal(at, options.instructionBudget);
+    }
+    if (result != Result::Ok || scope.record.forced) {
+      return result;
+    }
+  }
+  return Result::Ok; // dispatchScheduled finds an endless chain
+}
+
 // One frame of a scope: its particles take what arrived since the last one, its graph is evaluated, its particles get
 // the Signals and advance. The graph of an instance that is over is not evaluated again (its values stay for the
 // Destroy route) unless a late Signal needs it; the root's is, until the effect ends.
@@ -194,6 +224,9 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
     if (result == Result::Ok) {
       result = applyAuthoredForce(); // an instance's request is applied by the pump after it
     }
+    if (result == Result::Ok && !scope.record.forced) {
+      result = dispatchDelaysAtFrameEnd(scope, at);
+    }
     if (result != Result::Ok || scope.record.forced) {
       return result;
     }
@@ -203,6 +236,9 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
     if (result == Result::Ok) {
       phase_timers::Scope evaluatePhase{phase_timers::Phase::InstanceEvaluate};
       result = scope.state->pool->evaluate(scope.instance->id, at);
+    }
+    if (result == Result::Ok) {
+      result = dispatchDelaysAtFrameEnd(scope, at);
     }
     if (result != Result::Ok) {
       return result;

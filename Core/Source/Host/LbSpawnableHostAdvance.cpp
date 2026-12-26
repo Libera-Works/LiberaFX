@@ -74,6 +74,7 @@ auto SpawnableHost::Impl::endBoundary(double at) -> Result {
 auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
   auto &host = *this;
   auto result = Result::Ok;
+  frameEnd = at;
   // #376: a frame is cut at most so many times; what is due after that happens at the end of the frame, a little late.
   // Every cut evaluates every instance, so with many of them the cuts are fewer, but never less than 128.
   constexpr auto kLbFrameCutsAlways = std::size_t{128}, kLbMaxFrameCuts = std::size_t{1024}, kLbFrameCutWork = std::size_t{65536};
