@@ -212,6 +212,37 @@ when one appears. The only exception is the execution debugger's pipe thread (ed
   `liberafx_prepared_execution_tests` (parallel preparation on the game's workers) and
   `liberafx_interop_playback_tests` (`libera_prepared_cache_set_threads`, `libera_spawnable_host_pool_create_ex`).
 
+### 8a. What is read once for an effect (#394, 2026-12-27)
+
+A start read the whole package again: the render configurations and the GPU programs are texts, and some of them were read up to
+four times in one start. For the largest sample that was 5 of the 5.4 ms that Core needed. Now an `EffectPlan`
+(`liberafx/engine/Host/LbEffectPlan.h`) is a loaded package with what was read from it. Nothing in it changes, and every host and
+engine component of the effect shares it.
+
+- **Found by the bytes of the package.** `EffectPlans::get` compares all of them, so a package that was changed or loaded again with
+  other bytes never gets the old plan.
+- **Any thread.** Packages load side by side. When two threads load the same one, both get the plan of the first. A text is read by
+  the first that asks for it, under the plan's lock.
+- **It goes with its last user.** The list of plans owns none of them. In Unreal the asset holds the plan that it was played with
+  until its bytes change; a player in Godot and a host of the C interface (Unity) hold it while they live.
+- A text that cannot be read is not kept: the next start says the same error again. When the project's own GPU operators change, the
+  programs are read again.
+
+Measured in the editor program of Unreal, on a PC that was not quiet, call of the start in ms (median):
+
+| | Before | With the plan |
+| --- | --- | --- |
+| 1 start, component kept | 1.2 | 0.8 |
+| 20 starts, component kept | 9.1 | 3.1 |
+| 20 starts, prepared hosts | 9.0 | 4.0 |
+| 20 starts, new components | 11.5 | 7.9 |
+
+**Still open:** the first start of an effect reads everything. In Godot and Unity an effect that plays alone now and then is read each
+time, because no asset holds the plan. Their draws still read the render configuration at each start.
+
+Tests: `liberafx_effect_plan_tests`, and `plans()` in `liberafx_spawnable_package_tests` (same bytes, changed bytes, eight threads at
+once, the end of the last user), which needs compiled packages.
+
 ## 9. Progress (2026-12-16, branch feat/251-threads)
 
 - Done: Core (`LbThreads`, `WorkerThreads`, C ABI, EffectWorld phases). An effect is big when its work is ≥

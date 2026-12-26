@@ -4,6 +4,7 @@
 // LiberaFxGodotPlayerGameIo.cpp, LiberaFxGodotPlayerBindings.cpp, LiberaFxGodotPlayerTestHooks.cpp.
 #pragma once
 #include <chrono>
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Host/LbProjectNodes.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
@@ -195,6 +196,7 @@ class LiberaFxEffect final : public godot::Node3D {
         double elapsed = 0;
         godot::PackedByteArray package; // shared with the caller, not a copy: which effect it is, for messages (#192)
         std::shared_ptr<const host::AssetOverride> assetOverride; // #141: the transferred package it plays
+        std::shared_ptr<const host::EffectPlan> plan; // #394: held, so that other plays of the effect find it
     };
 
 public:

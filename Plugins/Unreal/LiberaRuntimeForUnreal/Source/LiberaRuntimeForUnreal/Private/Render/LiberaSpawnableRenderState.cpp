@@ -77,8 +77,9 @@ bool FLiberaSpawnableRenderState::FImpl::SharedSpriteCameraCurrent() const
 FLiberaSpawnableRenderState::FLiberaSpawnableRenderState(ULiberaSpawnableComponent& owner) : Impl(MakeUnique<FImpl>(owner)) {}
 FLiberaSpawnableRenderState::~FLiberaSpawnableRenderState() = default;
 
-bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& package)
+bool FLiberaSpawnableRenderState::Prepare(const liberafx::host::EffectPlan& plan)
 {
+    const auto& package = plan.package();
     const auto draws = !LiberaWithoutGraphics(); // #390: else the scopes come and go with the events, each without a draw
     if (!FMath::IsFinite(Impl->Owner.GpuSpawnPerSecond) || Impl->Owner.GpuSpawnPerSecond < 0)
         return Impl->Fail(TEXT("GPU spawn rate must be finite and nonnegative."));
@@ -92,24 +93,24 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
     }
     if (draws) // #391
     {
-        Impl->FeatureLevel = liberafx::featureLevelOf(package, LiberaRendererId(Impl->Owner.GetWorld()));
-        Impl->Off = liberafx::systemsOffAt(package, "gpu", Impl->FeatureLevel);
+        Impl->FeatureLevel = plan.featureLevel(LiberaRendererId(Impl->Owner.GetWorld()));
+        Impl->Off = plan.systemsOff("gpu", Impl->FeatureLevel);
     }
     if (package.templates.size() > 128) return Impl->Fail(TEXT("The engine adapter supports at most 128 templates."));
     auto root = MakeUnique<FDefinition>();
-    if ((draws && !Impl->ReadDraws(package.rootRenderConfiguration, package, *root)) ||
-        !Impl->ReadGpu(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, *root, FGuid{}))
+    if ((draws && !Impl->ReadDraws(plan, 0, *root)) ||
+        !Impl->ReadGpu(plan, 0, *root, FGuid{}))
         return false;
     if (root->bGpuParts && package.autoDestroyWhenIdle &&
         !package.dynamicEmissionKeepAlive && !package.rootGpuLifetimeKnown) // #290
         return Impl->Fail(TEXT("GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end automatically when idle. Give them one, or turn that setting off and call Finish or Stop."));
     Impl->Definitions.Add(FGuid{}, MoveTemp(root));
-    for (const auto& entry : package.templates)
+    for (auto scope = std::size_t{1}; scope < plan.scopes(); ++scope)
     {
+        const auto& entry = package.templates[scope - 1];
         auto definition = MakeUnique<FDefinition>();
-        if ((draws && !Impl->ReadDraws(entry.renderConfiguration, package, *definition)) ||
-            !Impl->ReadGpu(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, *definition,
-                Guid(entry.containerId))) return false;
+        if ((draws && !Impl->ReadDraws(plan, scope, *definition)) ||
+            !Impl->ReadGpu(plan, scope, *definition, Guid(entry.containerId))) return false;
         auto id = Guid(entry.containerId);
         if (!id.IsValid() || Impl->Definitions.Contains(id)) return Impl->Fail(TEXT("Invalid rendering template identity."));
         if (entry.parentContainerId) definition->ParentContainer = Guid(*entry.parentContainerId);
@@ -142,8 +143,9 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::SpawnablePackage& pack
     return true;
 }
 
-bool FLiberaSpawnableRenderState::PrepareMixedGpu(const liberafx::SpawnablePackage& package)
+bool FLiberaSpawnableRenderState::PrepareMixedGpu(const liberafx::host::EffectPlan& plan)
 {
+    const auto& package = plan.package();
     check(IsInGameThread());
     const auto world = Impl->Owner.GetWorld();
     if (GIsEditor || !FPlatformProperties::RequiresCookedData() ||
@@ -177,7 +179,7 @@ bool FLiberaSpawnableRenderState::PrepareMixedGpu(const liberafx::SpawnablePacka
             return false;
         }
     }
-    if (!Prepare(package))
+    if (!Prepare(plan))
     {
         return false;
     }

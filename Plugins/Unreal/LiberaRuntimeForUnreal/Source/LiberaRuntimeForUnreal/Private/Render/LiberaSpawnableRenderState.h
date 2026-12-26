@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/LiberaSpawnableComponent.h"
 #include "PrimitiveComponentId.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Renderer/LbCpuSpritePrepare.h"
 
 class ULiberaSpawnableComponent;
@@ -28,11 +29,11 @@ class FLiberaSpawnableRenderState final
 public:
     explicit FLiberaSpawnableRenderState(ULiberaSpawnableComponent& owner);
     ~FLiberaSpawnableRenderState();
-    bool Prepare(const liberafx::SpawnablePackage& package);
+    bool Prepare(const liberafx::host::EffectPlan& plan);
     // Only after the schema19 CPU entries and full-package authority have
     // been validated. Scenes contain GPU bindings only; CPU draws belong to
     // the CPU particle renderer, never a second generic renderer.
-    bool PrepareMixedGpu(const liberafx::SpawnablePackage& package);
+    bool PrepareMixedGpu(const liberafx::host::EffectPlan& plan);
     // One serialized mixed-effect boundary, after its ONLY Host advance
     // (or a reserved, time-nonadvancing scoped Force):
     // apply all lifecycle events, Stage all GPU inputs, publish the prepared

@@ -28,6 +28,7 @@ namespace liberafx {
 namespace point_set { struct SurfaceEdges; }
 class EffectWorld;
 class GlobalGameIo;
+namespace host { class EffectPlan; }
 namespace cost_timing { struct Totals; }
 
 // #271: where this host's CPU time went since setCostTiming(true), cumulative over advances (nanoseconds).
@@ -162,6 +163,10 @@ public:
                          std::unique_ptr<SpawnableHost>& out);
     // #153: hosts made from one shared package keep a reference instead of a copy (prepared pools use this).
     static Result create(std::shared_ptr<const SpawnablePackage> package, const SpawnableHostOptions& options,
+                         const CustomNodeDescriptor* registry, std::size_t registryCount,
+                         std::unique_ptr<SpawnableHost>& out);
+    // #394: the same, and what was read from the package is not read again (LbEffectPlan.h).
+    static Result create(std::shared_ptr<const host::EffectPlan> plan, const SpawnableHostOptions& options,
                          const CustomNodeDescriptor* registry, std::size_t registryCount,
                          std::unique_ptr<SpawnableHost>& out);
     ~SpawnableHost();
@@ -699,6 +704,7 @@ public:
 
 private:
     friend class SpawnableHostPool;
+    friend class host::EffectPlan;
     friend class EffectWorld;
     friend struct GlobalGameIoReader;
     friend class StateSignals;

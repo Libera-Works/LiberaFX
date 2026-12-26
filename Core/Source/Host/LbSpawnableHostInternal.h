@@ -8,6 +8,7 @@
 #include "../Particles/LbBirthSpread.h"
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "LbRunningList.h"
@@ -436,14 +437,13 @@ struct SpawnableHost::Impl final {
   std::vector<RendererLevel> rendererLevels;
   std::string renderer;
   std::uint8_t featureLevel = 0;
-  auto loadRendererLevels(const json::Value &root) -> Result;
+  static auto readRendererLevels(const json::Value &root, std::vector<RendererLevel> &out) -> Result;
   // The tiers a row is stopped at with the renderer in use: all of them when it is off at the Feature Level.
   auto stoppedTiersOf(const QualityStop &stop) const noexcept -> std::uint8_t;
   // Gives the stops to the templates and to every CPU world there is.
   auto configureStops() noexcept -> Result;
-  // Reads "simulationStops" (InvalidBinary when malformed or naming an unknown group) and configures the templates
-  // and the CPU worlds that exist (LbSpawnableHostQualityStops.cpp).
-  auto loadQualityStops(const json::Value &root) -> Result;
+  // Reads "simulationStops" (InvalidBinary when malformed or naming a group that the package has not).
+  static auto readQualityStops(const json::Value &root, const SpawnablePackage &package, std::vector<QualityStop> &out) -> Result;
   // The CPU Particle Stops of one scope's world (container null: the root's).
   auto configureCpuStops(CpuParticleWorld &world, const std::uint8_t *container) noexcept -> Result;
   // The tier Stop rows follow: the host's (the game's, else the package default), else High.
@@ -460,7 +460,7 @@ struct SpawnableHost::Impl final {
   std::uint64_t budgetEpochSeen = 0; // its value then
   // The report in force: Run (reason None) once the world removed its budget since it was applied.
   auto currentBudget() const noexcept -> BudgetReport;
-  auto loadBudget(const json::Value &root) -> Result;
+  static auto readBudget(const json::Value &root, BudgetSettings &out) -> Result;
   // #289 (instance-tags-and-time.md): the package's game tags, the instance's set (package first, then the creation
   // tags), hidden / frozen by the game, the Stop Signal already sent, and the effect world that advanced the host.
   std::vector<std::string> packageGameTags, gameTags;
@@ -482,7 +482,24 @@ struct SpawnableHost::Impl final {
   void tellGone(const InstanceInfo &instance, GoneReason reason) noexcept;
   std::string stopSignalSent;
   EffectWorld *effectWorld = nullptr;
-  auto loadGameTags(const json::Value &root) -> Result;
+  static auto readGameTags(const json::Value &root, std::vector<std::string> &out) -> Result;
+  // #394: what the host reads from the package's render configurations, once for each EffectPlan (LbEffectPlan.cpp).
+  struct ScopeFacts final {
+    bool draws = false; // the scope has a renderer
+    std::vector<GpuBirthSystem> births;
+  };
+  struct RenderFacts final {
+    Result result = Result::Ok; // why no host can be made of the package
+    std::vector<ScopeFacts> scopes; // as EffectPlan's: the effect, then its templates
+    std::vector<std::array<std::array<std::uint8_t, 16>, 4>> ownerDrawRows;
+    std::optional<HostQualityTier> defaultTier;
+    std::vector<RendererLevel> rendererLevels;
+    std::vector<QualityStop> qualityStops;
+    BudgetSettings budget;
+    std::vector<std::string> gameTags;
+  };
+  static auto readFacts(const SpawnablePackage &package) -> std::shared_ptr<const RenderFacts>;
+  auto useFacts(const RenderFacts &facts) -> Result;
   void resetGameState() noexcept;
   struct SignalInputContext final {
     std::array<std::uint8_t, 16> typeId{};
@@ -510,7 +527,7 @@ struct SpawnableHost::Impl final {
 
   spawnable_host_detail::CurveStore rootCurveOverrides;
   // #153: one immutable package shared by every host of a prepared pool (a copy per host cost its full size).
-  std::shared_ptr<const SpawnablePackage> sharedPackage;
+  std::shared_ptr<const host::EffectPlan> plan;
   const SpawnablePackage &packageData;
   host::FrameInputPorts frameInputPorts; // #394
   std::vector<PointSetCurveSlot> pointSetCurveSlots; // #394: of every scope of the package
@@ -623,7 +640,7 @@ struct SpawnableHost::Impl final {
   std::vector<std::array<std::array<std::uint8_t, 16>, 4>> ownerDrawRows;
   std::array<double, 16> stepOwnerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   std::array<double, 16> ownerCorrection{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-  auto loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration, bool &draws, std::vector<GpuBirthSystem> &births) -> Result;
+  static auto readScopeFacts(const json::Value &root, RenderFacts &facts, ScopeFacts &scope) -> Result;
   void updateOwnerCorrection() noexcept;
   // Applies the correction to a value read of nodeId (width 4) when it is an owner-following Draw Matrix row; read
   // gives the uncorrected rows of the same scope.
@@ -854,9 +871,9 @@ struct SpawnableHost::Impl final {
   // many unread events on an advance asks the game to read.
   static constexpr std::size_t kLbQueueStart = 8;
   static constexpr std::size_t kLbMaxScheduledRounds = 65536; // #376, #290: far above what follows from each other at one time; an endless chain stops there
-  Impl(std::shared_ptr<const SpawnablePackage> value, const SpawnableHostOptions &configuration)
-      : sharedPackage(std::move(value)), packageData(*sharedPackage), options(configuration),
-        events(sharedPackage->templates.empty()
+  Impl(std::shared_ptr<const host::EffectPlan> value, const SpawnableHostOptions &configuration)
+      : plan(std::move(value)), packageData(plan->package()), options(configuration),
+        events(packageData.templates.empty()
                    ? std::min(configuration.eventCapacity, kLbRootOnlyEventCapacity)
                    : std::min(configuration.eventCapacity, kLbQueueStart)) {}
 

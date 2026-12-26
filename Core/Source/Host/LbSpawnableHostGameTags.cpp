@@ -33,9 +33,8 @@ inline bool anyMatches(const std::vector<std::string> &have, const char *queryTa
 } // namespace spawnable_host_game_tags
 
 // "gameTags": ["Battle.Enemy", ...] in the root render configuration, next to "budget".
-auto SpawnableHost::Impl::loadGameTags(const json::Value &root) -> Result
+auto SpawnableHost::Impl::readGameTags(const json::Value &root, std::vector<std::string> &out) -> Result
 {
-    packageGameTags.clear();
     if (root.isObject() && root.has("gameTags"))
     {
         const auto &tags = root["gameTags"];
@@ -44,11 +43,10 @@ auto SpawnableHost::Impl::loadGameTags(const json::Value &root) -> Result
         {
             if (!tag.isString() || !spawnable_host_game_tags::validTag(tag.string())) return Result::InvalidBinary;
             const auto text = std::string(tag.string());
-            if (std::find(packageGameTags.begin(), packageGameTags.end(), text) == packageGameTags.end())
-                packageGameTags.push_back(text);
+            if (std::find(out.begin(), out.end(), text) == out.end())
+                out.push_back(text);
         }
     }
-    gameTags = packageGameTags;
     return Result::Ok;
 }
 

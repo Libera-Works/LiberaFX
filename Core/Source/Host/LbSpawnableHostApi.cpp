@@ -705,11 +705,26 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
                            std::size_t registryCount,
                            std::unique_ptr<SpawnableHost> &out) -> Result {
   out.reset();
-  if ((registryCount != 0 && registry == nullptr) || !package) {
+  if (!package) return Result::InvalidArgument;
+  try {
+    return create(std::make_shared<const host::EffectPlan>(std::move(package)), options, registry, registryCount, out);
+  } catch (const std::bad_alloc &) {
+    return Result::InsufficientWork;
+  }
+}
+
+auto SpawnableHost::create(std::shared_ptr<const host::EffectPlan> plan,
+                           const SpawnableHostOptions &options,
+                           const CustomNodeDescriptor *registry,
+                           std::size_t registryCount,
+                           std::unique_ptr<SpawnableHost> &out) -> Result {
+  out.reset();
+  if ((registryCount != 0 && registry == nullptr) || !plan) {
     return Result::InvalidArgument;
   }
   try {
-    auto impl = std::make_unique<Impl>(std::move(package), options);
+    const auto facts = std::static_pointer_cast<const Impl::RenderFacts>(plan->hostFacts());
+    auto impl = std::make_unique<Impl>(std::move(plan), options);
     if (registryCount != 0) {
       if (registryCount > impl->projectDescriptors.max_size()) {
         return Result::InvalidArgument;
@@ -725,42 +740,8 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
     impl->configureExecutionSafety();
     impl->frameInputPorts = host::FrameInputPorts::of(impl->packageData);
     impl->findPointSetCurveSlots();
-    // #283: the Draw Matrix rows that follow the owner, from every scope's render configuration; and whether it draws.
-    result = impl->loadOwnerDrawRows(impl->packageData.rootRenderConfiguration, impl->rootDraws, impl->rootGpuBirths);
-    for (const auto &state : impl->templates)
-      if (result == Result::Ok) result = impl->loadOwnerDrawRows(state->data->renderConfiguration, state->draws, state->gpuBirths);
-    // #437: a frame of the effect itself allocates nothing.
-    impl->rootGpuBirthTracks.reserve(impl->rootGpuBirths.size());
-    impl->gpuBirthRows.reserve(impl->rootGpuBirths.size() *
-        (impl->packageData.fixedStepRate ? std::max(1u, static_cast<unsigned>(impl->packageData.fixedStepMaxSteps)) : 1u));
-    for (const auto &port : impl->packageData.gameIoPorts)
-      impl->rootDraws = impl->rootDraws || post_process::propertyIndex(port.name.c_str()) >= 0;
+    result = impl->useFacts(*facts);
     if (result != Result::Ok) return result;
-    // #146: the project's default tier, applied until the game provides one.
-    if (const auto& render = impl->packageData.rootRenderConfiguration; !render.empty())
-    {
-      auto root = json::Value{};
-      if (json::parse(std::string_view(reinterpret_cast<const char*>(render.data()), render.size()), root) &&
-          root.isObject() && root.has("defaultQualityTier"))
-      {
-        const auto tier = root["defaultQualityTier"].integer(-1);
-        if (tier < 0 || tier > static_cast<std::int64_t>(HostQualityTier::Cinematic)) return Result::InvalidBinary;
-        impl->packageDefaultTier = static_cast<HostQualityTier>(tier);
-        // Instances created before the game sets a tier start at it (they take impl->quality).
-        impl->quality = HostQualitySnapshot{HostQualityAvailability::Known, *impl->packageDefaultTier,
-            HostQualitySource::PlatformPolicy, 0};
-      }
-      // #391: the Feature Level of each renderer of the package's engine.
-      if (const auto levels = impl->loadRendererLevels(root); levels != Result::Ok) return levels;
-      // #231: the rows set to Stop.
-      if (root.isObject())
-        if (const auto stops = impl->loadQualityStops(root); stops != Result::Ok) return stops;
-      // #233: the effect's budget group, priority and When over budget.
-      if (root.isObject())
-        if (const auto budget = impl->loadBudget(root); budget != Result::Ok) return budget;
-      // #289: the effect's game tags (the team's rules; never the effect tags of World Fields).
-      if (const auto tags = impl->loadGameTags(root); tags != Result::Ok) return tags;
-    }
     out.reset(new SpawnableHost(std::move(impl)));
     return Result::Ok;
   } catch (const std::bad_alloc &) {

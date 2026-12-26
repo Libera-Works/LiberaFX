@@ -277,33 +277,41 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     if (!liberafx::validCoordinateBasis(coordinates)) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (!Package) return Report(ELiberaRuntimeResult::InvalidArgument);
 
-    auto package = liberafx::SpawnablePackage{};
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: what other plays of the effect have read already
     // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
     const auto played = LiberaPlayedPackage(*Package);
     auto packageBytes = played.Bytes;
-    auto result = liberafx::loadSpawnablePackage(packageBytes.GetData(), packageBytes.Num(), package);
+    auto result = liberafx::Result::Ok;
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_Load);
+        result = liberafx::host::processEffectPlans().get(packageBytes.GetData(), packageBytes.Num(), plan);
+    }
     if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
+    const auto ownPlan = plan;
     // #215/#244: an effect with soft Point Set libraries plays the package with each slot bound to the asset's library,
     // once they are loaded (no half-drawn frames).
     auto boundBytes = TArray<uint8>{};
-    if (!package.softLibraries.empty())
+    if (!plan->package().softLibraries.empty())
     {
-        const auto bound = BindSoftLibraries(packageBytes, package, boundBytes);
+        const auto bound = BindSoftLibraries(packageBytes, plan->package(), boundBytes);
         if (bLoading) return LastResult = ELiberaRuntimeResult::Ok; // it starts by itself (FinishLoading)
         if (bound != ELiberaRuntimeResult::Ok) return Report(bound);
         packageBytes = boundBytes;
-        package = liberafx::SpawnablePackage{};
-        result = liberafx::loadSpawnablePackage(packageBytes.GetData(), packageBytes.Num(), package);
+        result = liberafx::host::processEffectPlans().get(packageBytes.GetData(), packageBytes.Num(), plan);
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
-        if (liberafx::missingLibraries(package) != 0)
+        if (liberafx::missingLibraries(plan->package()) != 0)
         {
             LastError = FString::Printf(TEXT("%s: a bound soft Point Set library did not register."), *Package->GetName());
             return Report(ELiberaRuntimeResult::NotReady);
         }
     }
+    Package->HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
     LastError.Reset();
     auto rendering = FLiberaSpawnableRenderStatePtr(new FLiberaSpawnableRenderState(*this));
-    if (!rendering->Prepare(package)) return Report(ELiberaRuntimeResult::UnsupportedBinary);
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_PrepareDraws);
+        if (!rendering->Prepare(*plan)) return Report(ELiberaRuntimeResult::UnsupportedBinary);
+    }
     auto options = liberafx::SpawnableHostOptions{};
     ApplyGroupLimits(options);
     options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, EventCapacity));
@@ -325,13 +333,16 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     preparedOptions.host=options;
     preparedOptions.registry = projectNodes.GetData();
     preparedOptions.registryCount = projectNodes.Num();
+    {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_Host);
     result = bUsePreparedHosts ? LiberaSharedEffects::Acquire(GetWorld(), packageBytes.GetData(), packageBytes.Num(),
                                                              preparedOptions, host)
                                : liberafx::Result::NotReady;
     if (result==liberafx::Result::NotReady) {
         auto ordinary=std::unique_ptr<liberafx::SpawnableHost>{};
-        result=liberafx::SpawnableHost::create(MoveTemp(package),options,projectNodes.GetData(),projectNodes.Num(),ordinary);
+        result=liberafx::SpawnableHost::create(plan,options,projectNodes.GetData(),projectNodes.Num(),ordinary);
         if (result==liberafx::Result::Ok) { host.reset(ordinary.release()); }
+    }
     }
     if (result == liberafx::Result::UnsupportedBinary)
         LastError = Package->GetName() + TEXT(": the effect was exported by another version of LIBERA FX. Export it again.");
@@ -373,7 +384,12 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     {
         PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
     }
-    if (!RenderState->Spawn(FGuid{}, 0, 0, NativeHost->instanceSeed())) // #213: the root's GPU programs get its seed
+    auto spawned = false;
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_SpawnDraws);
+        spawned = RenderState->Spawn(FGuid{}, 0, 0, NativeHost->instanceSeed()); // #213: the root's GPU programs get its seed
+    }
+    if (!spawned)
     {
         ReleaseHost();
         return Report(ELiberaRuntimeResult::UnsupportedBinary);
@@ -390,6 +406,7 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     JoinStates();
     OnHostStarted.Broadcast();
 
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Start_FirstStep);
     auto* current = NativeHost.Get();
     auto generation = HostGeneration;
     result = PublishLiberaFrameInputs(*current, *this);

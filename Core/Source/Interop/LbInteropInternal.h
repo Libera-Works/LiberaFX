@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Live/LbSpawnableDebugJob.h"
 #if defined(_WIN32)
@@ -143,6 +144,7 @@ struct NativeSpawnableHostPool;
 struct NativeSpawnableHost final {
   std::thread::id ownerThread;
   std::unique_ptr<liberafx::SpawnableHost> host;
+  std::shared_ptr<const liberafx::host::EffectPlan> plan; // #394: held, so that other plays of the effect find it
   // From libera_prepared_cache_*: releasing it returns the host to its prepared pool.
   liberafx::host::PlaybackHost prepared;
   std::uint64_t packageIdentity = 0;

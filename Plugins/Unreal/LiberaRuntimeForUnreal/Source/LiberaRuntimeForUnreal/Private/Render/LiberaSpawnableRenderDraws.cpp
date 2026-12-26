@@ -62,15 +62,16 @@ FMaterialParameterInfo DescribedTextureParameter(const liberafx::draw::Texture& 
 }
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_t>& bytes,
-    const liberafx::SpawnablePackage& package, FDefinition& definition)
+bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectPlan& plan, std::size_t scope, FDefinition& definition)
 {
     namespace draw = liberafx::draw;
-    if (bytes.empty()) return true;
-    auto description = draw::RenderDescription{};
+    const auto& package = plan.package();
+    if ((scope ? package.templates[scope - 1].renderConfiguration : package.rootRenderConfiguration).empty()) return true;
+    auto shared = std::shared_ptr<const draw::RenderDescription>{}; // #394: read once for all plays of the effect
     auto describeError = draw::DescribeError{};
-    if (draw::describeRender(bytes.data(), bytes.size(), description, true, &describeError, FeatureLevel) != liberafx::Result::Ok)
+    if (plan.render(scope, FeatureLevel, shared, &describeError) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid render configuration: ") + Text(describeError.message));
+    const auto& description = *shared;
     // The GPU bindings of the render configuration (Draw / Emitter Matrix rows, spawn rates, bursts) arrive with the
     // GPU payload (ReadGpu).
     auto missing = FString{};
@@ -82,12 +83,12 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     definition.RenderViewToken = LiberaRenderViews::Token(definition.RenderView);
     definition.Lod = LiberaLodViews::Register(&Owner, Owner.EffectCoordinateBasis().unitsPerMetre, description.levels);
     using EKind = ELiberaPackageResourceKind;
-    for (auto& item : description.draws)
+    for (const auto& item : description.draws)
     {
         if (!item.unmerged.empty()) Unmerged.AddUnique(Text(item.unmerged)); // #300
         if (item.kind == draw::Kind::DebugText || item.kind == draw::Kind::DebugModel)
         {
-            definition.DebugDraws.push_back(std::move(item));
+            definition.DebugDraws.push_back(item);
             continue;
         }
         // #302 a project's own renderer: nothing registers one in Unreal yet, so its draw is left out, counted and named.

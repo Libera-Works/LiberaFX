@@ -304,7 +304,7 @@ struct SpawnableHostPool::Impl final {
     std::uint64_t bytesPerHost=0, reservedBytes=0;
     bool parallelPreparation=true, growthFailed=false;
     std::thread::id owner=std::this_thread::get_id();
-    std::shared_ptr<const SpawnablePackage> package;
+    std::shared_ptr<const host::EffectPlan> plan;
     SpawnableHostPoolOptions options;
     std::vector<CustomNodeDescriptor> registry;
     // Background growth: a job prepares `staging` hosts into `staged`; the owner adopts them once it is done.
@@ -346,7 +346,7 @@ struct SpawnableHostPool::Impl final {
     }
     Result prepareOne(std::unique_ptr<SpawnableHost>& out) const noexcept {
         try {
-            auto result=SpawnableHost::create(package,options.host,registry.data(),registry.size(),out);
+            auto result=SpawnableHost::create(plan,options.host,registry.data(),registry.size(),out);
             if (result==Result::Ok) result=out->prepareForPoolReuse();
             if (result!=Result::Ok) out.reset();
             return result;
@@ -483,14 +483,14 @@ Result SpawnableHostPool::create(const SpawnablePackage& package, const Spawnabl
     }
     try {
         auto impl=std::make_unique<Impl>();
-        impl->package=std::make_shared<const SpawnablePackage>(package);
+        impl->plan=std::make_shared<const host::EffectPlan>(package);
         impl->options=options;
         if (options.registryCount) impl->registry.assign(options.registry,options.registry+options.registryCount);
         impl->options.registry=nullptr; impl->options.registryCount=0;
         impl->maximum=std::max(options.capacity,options.maximumCapacity);
         impl->chunk=options.growthChunk ? options.growthChunk : options.capacity;
         auto first=std::unique_ptr<SpawnableHost>{};
-        auto status=SpawnableHost::create(impl->package,options.host,impl->registry.data(),impl->registry.size(),first);
+        auto status=SpawnableHost::create(impl->plan,options.host,impl->registry.data(),impl->registry.size(),first);
         if (status!=Result::Ok) return status;
         if (!first->supportsPoolReuse()) return Result::UnsupportedBinary;
         status=first->prepareForPoolReuse();

@@ -4,6 +4,7 @@
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbProjectNodes.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 
@@ -16,9 +17,8 @@ static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
     return LIBERA_INVALID_ARGUMENT;
   *outHost = 0;
   return guarded([&]() -> LiberaResult {
-    auto package = liberafx::SpawnablePackage{};
-    auto result = liberafx::loadSpawnablePackage(
-        bytes, static_cast<std::size_t>(byteCount), package);
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394
+    auto result = liberafx::host::processEffectPlans().get(bytes, static_cast<std::size_t>(byteCount), plan);
     if (result != liberafx::Result::Ok)
       return toLiberaResult(result);
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
@@ -27,7 +27,7 @@ static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
         return LIBERA_INVALID_ARGUMENT;
     if (projectNodes.policyCount)
         options.customNodePolicies.assign(projectNodes.policies, projectNodes.policies + projectNodes.policyCount);
-    result = liberafx::SpawnableHost::create(std::move(package), options,
+    result = liberafx::SpawnableHost::create(plan, options,
         projectNodes.descriptors, projectNodes.count, host);
     if (result != liberafx::Result::Ok)
       return toLiberaResult(result);
@@ -36,6 +36,7 @@ static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
     const auto handle = nextHandle++;
     auto owner =
         NativeSpawnableHost{std::this_thread::get_id(), std::move(host)};
+    owner.plan = std::move(plan);
     owner.host->setGlobalSender(handle); // #290
 #if defined(_WIN32)
     owner.packageIdentity =

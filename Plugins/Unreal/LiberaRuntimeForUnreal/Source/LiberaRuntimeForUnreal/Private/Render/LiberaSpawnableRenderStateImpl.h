@@ -725,7 +725,7 @@ struct FLiberaSpawnableRenderState::FImpl
 
     // #139: a scope's render configuration arrives as Core's draw descriptions (liberafx::draw::describeRender); the
     // readers below only resolve engine assets, check material parameters and pick engine materials.
-    bool ReadDraws(const std::vector<std::uint8_t>& bytes, const liberafx::SpawnablePackage& package, FDefinition& definition);
+    bool ReadDraws(const liberafx::host::EffectPlan& plan, std::size_t scope, FDefinition& definition); // scope: as EffectPlan
     // A model a renderer draws: its StaticMesh, slot materials, parameter inputs and textures.
     bool ReadModel(const liberafx::draw::Model& model, const FGuid& id, FDraw& draw);
     // Its materials, inputs and textures without the mesh asset (#380): draw.Materials has one entry for each slot, with the
@@ -741,8 +741,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // GPU containers, program manifest and render configuration); this only creates the engine assets and draws.
     // What this renderer cannot run, for one warning.
     bool bGpuParticlesLeftOut = false, bFluidsLeftOut = false;
-    bool ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& programs,
-        const std::vector<std::uint8_t>& renderConfiguration, FDefinition& definition, FGuid container);
+    bool ReadGpu(const liberafx::host::EffectPlan& plan, std::size_t scope, FDefinition& definition, FGuid container);
     // A GPU renderer binding as its engine draw (sprite quad, model or metaball surface) of program gpuIndex.
     bool ReadGpuRenderer(const liberafx::gpu_payload::Renderer& renderer, int32 gpuIndex, FDefinition& definition);
 

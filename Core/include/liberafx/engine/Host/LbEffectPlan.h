@@ -1,0 +1,72 @@
+#pragma once
+
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string_view>
+#include <vector>
+
+// #394 (docs/design/thread-provider.md): what is read once for an effect, however often it starts.
+//
+// A start reads the package, its render configurations and its GPU programs. For a large effect those texts are most of the
+// time of a start, and each start read the same ones again, some of them four times. An EffectPlan is a loaded package with
+// what was read from it; nothing of it changes, and every host and every engine component of the effect shares it.
+namespace liberafx { class SpawnableHost; }
+
+namespace liberafx::host
+{
+class LIBERA_RUNTIME_CORE_API EffectPlan final
+{
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+    friend class ::liberafx::SpawnableHost;
+    std::shared_ptr<const void> hostFacts() const; // SpawnableHost's own part
+
+public:
+    explicit EffectPlan(SpawnablePackage package);
+    explicit EffectPlan(std::shared_ptr<const SpawnablePackage> package);
+    ~EffectPlan();
+    EffectPlan(const EffectPlan &) = delete;
+    EffectPlan &operator=(const EffectPlan &) = delete;
+
+    const SpawnablePackage &package() const noexcept;
+    const std::shared_ptr<const SpawnablePackage> &sharedPackage() const noexcept;
+    // The scopes of the package: 0 is the effect itself, 1 + i is templates[i].
+    std::size_t scopes() const noexcept;
+    // featureLevelOf and systemsOffAt of the package.
+    std::uint8_t featureLevel(std::string_view renderer) const;
+    std::vector<std::array<std::uint8_t, 16>> systemsOff(std::string_view kind, std::uint8_t featureLevel) const;
+    // describeRender of a scope's render configuration (preview draws included) and readGpuPayload of a scope at a Feature
+    // Level. Read at the first call, the same object after it; any thread. A scope without the text gives an empty
+    // description. A failure is not kept: out is null and error (when given) says why.
+    Result render(std::size_t scope, std::uint32_t featureLevel, std::shared_ptr<const draw::RenderDescription> &out,
+                  draw::DescribeError *error = nullptr) const noexcept;
+    Result gpu(std::size_t scope, std::uint32_t featureLevel, std::shared_ptr<const gpu_payload::ScopePayload> &out,
+               draw::DescribeError *error = nullptr) const noexcept;
+};
+
+// Finds the plan of an effect that somebody uses, by the bytes of its package: a package that changed has other bytes and so
+// another plan. It owns none of them: a plan goes at once with its last user. The engine's asset of an effect should hold the
+// plan it was played with, so that an effect that plays now and then is read once. Any thread.
+class LIBERA_RUNTIME_CORE_API EffectPlans final
+{
+    struct Impl;
+    std::shared_ptr<Impl> impl_; // the plans know it weakly, to leave it when they go
+
+public:
+    EffectPlans();
+    ~EffectPlans();
+    EffectPlans(const EffectPlans &) = delete;
+    EffectPlans &operator=(const EffectPlans &) = delete;
+    // The plan of these bytes; loads the package when nobody uses one. The result of loadSpawnablePackage. Packages load side by
+    // side; when two threads load the same one, both get the plan of the first.
+    Result get(const std::uint8_t *bytes, std::size_t count, std::shared_ptr<const EffectPlan> &out) noexcept;
+    std::size_t size() const noexcept; // plans in use
+};
+// The one that the engines ask at each start.
+LIBERA_RUNTIME_CORE_API EffectPlans &processEffectPlans();
+} // namespace liberafx::host

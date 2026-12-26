@@ -90,7 +90,7 @@ bool FLiberaMixedGpuSceneTest::RunTest(const FString&)
     const auto component = NewObject<ULiberaSpawnableComponent>();
     auto render = FLiberaSpawnableRenderState(*component);
     TestFalse(TEXT("Mixed preparation never succeeds without its cooked Game/package authority"),
-        render.PrepareMixedGpu(liberafx::SpawnablePackage{}));
+        render.PrepareMixedGpu(liberafx::host::EffectPlan(liberafx::SpawnablePackage{})));
     TestFalse(TEXT("GPU issue without a prepared/staged mixed frame never succeeds"), render.IssueGpuFrame());
     TestFalse(TEXT("GPU staging without the mixed prepared path never succeeds"), render.StageGpuFrame(0, false));
     return !HasAnyErrors();

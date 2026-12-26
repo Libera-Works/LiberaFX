@@ -1,5 +1,6 @@
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include <algorithm>
 #include <fstream>
@@ -8,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -24,6 +26,53 @@ auto read(const std::string& path) -> std::vector<std::uint8_t>
 }
 }
 
+// #394: the plan of an effect in use, found by the bytes of its package.
+void plans(const std::vector<std::uint8_t>& a, const std::vector<std::uint8_t>& b)
+{
+    using liberafx::Result;
+    using Plan = std::shared_ptr<const liberafx::host::EffectPlan>;
+    auto known = liberafx::host::EffectPlans{};
+    auto first = Plan{}, again = Plan{}, other = Plan{};
+    auto edited = a; // the buffer of an asset that is loaded again in place
+    require(known.get(a.data(), a.size(), first) == Result::Ok && known.get(edited.data(), edited.size(), again) == Result::Ok &&
+        first && again == first && known.size() == 1, "The same bytes must give the same plan.");
+    edited = b;
+    require(known.get(edited.data(), edited.size(), other) == Result::Ok && other != first && known.size() == 2 &&
+        other->package().parentBytecode != first->package().parentBytecode, "A changed package must not keep the old plan.");
+    require(known.get(a.data(), a.size() / 2, again) == Result::InvalidBinary && !again && known.size() == 2, "Cut bytes must be refused.");
+    const auto gone = std::weak_ptr<const liberafx::host::EffectPlan>(first);
+    first.reset();
+    require(gone.expired() && known.size() == 1, "A plan must go with its last user.");
+    other.reset();
+    require(known.size() == 0, "Nothing may stay without a user.");
+
+    // Many threads start the same two effects at the same time, again and again.
+    for (auto round = 0; round < 20; ++round)
+    {
+        auto got = std::vector<Plan>(8);
+        auto threads = std::vector<std::thread>{};
+        for (auto i = std::size_t{}; i < got.size(); ++i)
+            threads.emplace_back([&, i] {
+                const auto& bytes = i % 2 ? b : a;
+                if (known.get(bytes.data(), bytes.size(), got[i]) != Result::Ok) got[i].reset();
+            });
+        for (auto& thread : threads) thread.join();
+        for (auto i = std::size_t{}; i < got.size(); ++i)
+            require(got[i] && got[i] == got[i % 2], "Threads that ask at the same time must get one plan.");
+        require(known.size() == 2, "One plan for each effect.");
+        threads.clear();
+        for (auto& plan : got) threads.emplace_back([&plan] { plan.reset(); });
+        for (auto& thread : threads) thread.join();
+        require(known.size() == 0, "Nothing may stay after the last thread.");
+    }
+    // A plan may outlive the place that found it.
+    {
+        auto place = liberafx::host::EffectPlans{};
+        require(place.get(a.data(), a.size(), first) == Result::Ok, "Load the plan.");
+    }
+    require(first && !first->package().parentBytecode.empty(), "The plan must stay with its user.");
+}
+
 auto main(int argc, char** argv) -> int
 {
     try {
@@ -32,6 +81,7 @@ auto main(int argc, char** argv) -> int
         auto package = liberafx::SpawnablePackage{};
         require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok,
             "Could not decode compiler-produced LFXP.");
+        plans(bytes, read(argv[2]));
         require(package.packageVersion == liberafx::formatVersions::kLbSpawnablePackage && package.parentBytecode.size() > 0 &&
             package.templates.size() == 2 && package.destroyRoutes.size() == 1 &&
             package.onStartNodeId.has_value() && package.autoDestroyWhenIdle &&

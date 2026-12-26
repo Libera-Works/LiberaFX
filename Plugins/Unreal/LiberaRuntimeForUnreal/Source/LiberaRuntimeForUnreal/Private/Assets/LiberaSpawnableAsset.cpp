@@ -60,6 +60,14 @@ bool ULiberaSpawnableAsset::TellOnce(const FString& text)
     return !known;
 }
 
+void ULiberaSpawnableAsset::HoldPlans(std::shared_ptr<const liberafx::host::EffectPlan> own,
+    std::shared_ptr<const liberafx::host::EffectPlan> bound)
+{
+    check(IsInGameThread());
+    OwnPlan = std::move(own);
+    BoundPlan = std::move(bound);
+}
+
 auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
@@ -68,6 +76,7 @@ auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELi
     auto result = ValidatePackageBuffer(bytes);
     if (result != ELiberaRuntimeResult::Ok) return result;
     ++PackageRevision;
+    HoldPlans(nullptr, nullptr);
     PackageBytes.Reset(bytes.Num());
     PackageBytes.Append(bytes.GetData(), bytes.Num());
     Told.Reset();

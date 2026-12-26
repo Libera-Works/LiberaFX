@@ -56,7 +56,7 @@ auto parseUuid(std::string_view text, std::array<std::uint8_t, 16> &out) noexcep
 }
 
 // The package's list of the engine's renderers.
-auto readRendererLevels(const json::Value &root, std::vector<RendererLevel> &out) -> Result
+auto rendererLevelList(const json::Value &root, std::vector<RendererLevel> &out) -> Result
 {
   out.clear();
   if (!root.isObject() || !root.has("featureLevels")) return Result::Ok;
@@ -80,9 +80,9 @@ auto levelIn(const std::vector<RendererLevel> &levels, std::string_view renderer
 } // namespace spawnable_host_quality_stops_detail
 using namespace spawnable_host_quality_stops_detail;
 
-auto SpawnableHost::Impl::loadQualityStops(const json::Value &root) -> Result
+auto SpawnableHost::Impl::readQualityStops(const json::Value &root, const SpawnablePackage &package, std::vector<QualityStop> &out)
+    -> Result
 {
-  qualityStops.clear();
   if (!root.isObject() || !root.has("simulationStops")) return Result::Ok;
   const auto &list = root["simulationStops"];
   if (!list.isArray() || list.size() > kLbMaxQualityStops) return Result::InvalidBinary;
@@ -100,18 +100,19 @@ auto SpawnableHost::Impl::loadQualityStops(const json::Value &root) -> Result
     stop.root = !item.has("container");
     if (!stop.root && !parseUuid(item["container"].string(), stop.container)) return Result::InvalidBinary;
     if (stop.kind == 0) {
-      if (stop.root || !findTemplate(stop.container.data())) return Result::InvalidBinary;
+      if (stop.root || std::none_of(package.templates.begin(), package.templates.end(), [&](const auto &item) {
+            return item.containerId == stop.container; })) return Result::InvalidBinary;
     } else if (!parseUuid(item["system"].string(), stop.system)) {
       return Result::InvalidBinary;
     }
-    qualityStops.push_back(stop);
+    out.push_back(stop);
   }
-  return configureStops();
+  return Result::Ok;
 }
 
-auto SpawnableHost::Impl::loadRendererLevels(const json::Value &root) -> Result
+auto SpawnableHost::Impl::readRendererLevels(const json::Value &root, std::vector<RendererLevel> &out) -> Result
 {
-  return readRendererLevels(root, rendererLevels);
+  return rendererLevelList(root, out);
 }
 
 auto featureLevelOf(const SpawnablePackage &package, std::string_view renderer) -> std::uint8_t
@@ -121,7 +122,7 @@ auto featureLevelOf(const SpawnablePackage &package, std::string_view renderer) 
   auto levels = std::vector<RendererLevel>{};
   auto root = json::Value{};
   if (renderer.empty() || text.find("\"featureLevels\"") == std::string_view::npos || !json::parse(text, root) ||
-      readRendererLevels(root, levels) != Result::Ok)
+      rendererLevelList(root, levels) != Result::Ok)
     return 0;
   return levelIn(levels, renderer);
 }
@@ -266,27 +267,27 @@ auto SpawnableHost::gpuSystemStopped(const std::uint8_t *containerId, const std:
 }
 
 // #233 (quality-lod.md §8.3): "budget": { "group": "Ambient", "priority": 0, "whenOver": "hide" | "stop" | "never" }.
-auto SpawnableHost::Impl::loadBudget(const json::Value &root) -> Result
+auto SpawnableHost::Impl::readBudget(const json::Value &root, BudgetSettings &out) -> Result
 {
-  budgetSettings = {};
+  out = {};
   if (!root.isObject() || !root.has("budget")) return Result::Ok;
   const auto &budget = root["budget"];
   if (!budget.isObject()) return Result::InvalidBinary;
   if (budget.has("group")) {
     const auto &group = budget["group"];
     if (!group.isString() || group.string().size() > kLbMaxBudgetGroupName) return Result::InvalidBinary;
-    budgetSettings.group = std::string(group.string());
+    out.group = std::string(group.string());
   }
   if (budget.has("priority")) {
     const auto priority = budget["priority"].integer(INT64_MIN);
     if (priority < -1000000 || priority > 1000000) return Result::InvalidBinary;
-    budgetSettings.priority = static_cast<std::int32_t>(priority);
+    out.priority = static_cast<std::int32_t>(priority);
   }
   if (budget.has("whenOver")) {
     const auto when = budget["whenOver"].string();
-    if (when == "hide") budgetSettings.whenOver = BudgetWhenOver::Hide;
-    else if (when == "stop") budgetSettings.whenOver = BudgetWhenOver::Stop;
-    else if (when == "never") budgetSettings.whenOver = BudgetWhenOver::Never;
+    if (when == "hide") out.whenOver = BudgetWhenOver::Hide;
+    else if (when == "stop") out.whenOver = BudgetWhenOver::Stop;
+    else if (when == "never") out.whenOver = BudgetWhenOver::Never;
     else return Result::InvalidBinary;
   }
   return Result::Ok;

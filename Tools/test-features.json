@@ -1017,6 +1017,10 @@
         "Core/tests/Interop/InteropScopedTerminationTests.cpp",
         "Core/tests/Interop/InteropHostPoolTests.cpp",
         "Core/tests/Interop/InteropPackageTests.cpp",
+        "Core/tests/Host/EffectPlanTests.cpp",
+        "Core/Source/Host/LbEffectPlan.cpp",
+        "Core/include/liberafx/engine/Host/LbEffectPlan.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealEffectPlan.cpp",
         "Core/tests/Host/EffectWorldTests.cpp",
         "Core/benchmarks/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEngineAdapterTests.cpp",
@@ -1033,6 +1037,7 @@
         "ctest": [
           "liberafx_public_entries_c",
           "liberafx_spawnable_host_pool_tests",
+          "liberafx_effect_plan_tests",
           "liberafx_spawnable_host_pool_fixture_tests",
           "liberafx_prepared_pool_memory_tests",
           "liberafx_generator_pool_tests",

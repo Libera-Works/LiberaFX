@@ -4,8 +4,11 @@
 #include "Engine/DataAsset.h"
 #include "LiberaRuntimeTypes.h"
 #include "UObject/SoftObjectPath.h"
+#include <memory>
 #include <vector>
 #include "LiberaSpawnableAsset.generated.h"
+
+namespace liberafx::host { class EffectPlan; }
 
 class UAssetImportData;
 class UMaterialInterface;
@@ -153,7 +156,12 @@ public:
     FFilePath SourceProjectPath;
 #endif
 
+    // #394: the asset holds what its last play read from the package, so that the next one does not read it again; bound: the package
+    // with its soft Point Set libraries, null without them. Game thread.
+    void HoldPlans(std::shared_ptr<const liberafx::host::EffectPlan> own, std::shared_ptr<const liberafx::host::EffectPlan> bound);
+
 private:
+    std::shared_ptr<const liberafx::host::EffectPlan> OwnPlan, BoundPlan;
     // Transient invalidation token for an already-playing LFSA16 owner.
     uint64 PackageRevision = 1;
     TSet<FString> Told;

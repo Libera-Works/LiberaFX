@@ -16,6 +16,7 @@
 #include "../Renderer/LiberaFxGodotSharedMaterials.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Live/LbLiveGame.h"
 #include "liberafx/engine/Math/LbMathDeterminism.h"
 #include "liberafx/engine/Package/LbLibraries.h"
@@ -172,9 +173,10 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     // #141: a new host plays the asset's transferred package if the editor sent one (debug builds). Running
     // playbacks keep theirs; this one holds the override while it plays.
     const auto played = playedPackage(packageBytes);
-    auto package = SpawnablePackage{};
-    auto result = liberafx::loadSpawnablePackage(played.bytes, played.count, package);
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394
+    auto result = liberafx::host::processEffectPlans().get(played.bytes, played.count, plan);
     if (result != Result::Ok) return refused(result, "The package cannot be read");
+    const auto& package = plan->package();
     // #215/#244: an effect with soft Point Set libraries starts once the libraries its slots name are loaded
     // (play() binds the package's soft_libraries; _play_package bytes are played as given).
     if (liberafx::missingLibraries(package) != 0) {
@@ -229,6 +231,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         options.customNodePolicies.assign(projectNodes.policies, projectNodes.policies + projectNodes.policyCount);
     }
     candidate->package = packageBytes;
+    candidate->plan = plan;
     // Starting another valid package discards the previous terminal queue.
     // Return its lease before acquiring, including when every pool slot was
     // retained by completed event-producing playbacks.
@@ -238,7 +241,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         projectNodes.descriptors, projectNodes.count);
     if (result == Result::NotReady) {
         auto ordinary = std::unique_ptr<SpawnableHost>{};
-        result = SpawnableHost::create(std::move(package), options, projectNodes.descriptors, projectNodes.count, ordinary);
+        result = SpawnableHost::create(plan, options, projectNodes.descriptors, projectNodes.count, ordinary);
         if (result == Result::Ok) { candidate->packageHost.reset(ordinary.release()); }
     }
     if (result != Result::Ok) return refused(result, result == Result::UnsupportedBinary

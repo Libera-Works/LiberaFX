@@ -319,17 +319,15 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuTopologyMaterial(const liberafx:
     return true;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& programs,
-    const std::vector<std::uint8_t>& renderConfiguration, FDefinition& definition, FGuid container)
+bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPlan& plan, std::size_t scope, FDefinition& definition, FGuid container)
 {
-    auto payload = lbgpu::ScopePayload{};
+    auto shared = std::shared_ptr<const lbgpu::ScopePayload>{}; // #394: read once for all plays of the effect
     auto describeError = liberafx::draw::DescribeError{};
-    const auto scope = lbgpu::ScopeJson{snapshots.data(), snapshots.size(), programs.data(), programs.size(),
-        renderConfiguration.data(), renderConfiguration.size(), FeatureLevel};
-    const auto result = lbgpu::readGpuPayload(scope, payload, &describeError);
+    const auto result = plan.gpu(scope, FeatureLevel, shared, &describeError);
     if (result != liberafx::Result::Ok)
         return Fail(TEXT("Invalid GPU payload: ") + Text(describeError.message),
             result == liberafx::Result::UnsupportedBinary ? ELiberaRuntimeResult::UnsupportedBinary : ELiberaRuntimeResult::InvalidValueType);
+    const auto& payload = *shared;
     definition.bGpuParts = !payload.empty();
     if (LiberaWithoutGraphics()) return true; // #390: only this part of the effect does not run
     if (!LiberaRunsGpuPrograms(Owner.GetWorld()))
@@ -347,7 +345,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         }
         return true;
     }
-    for (auto& program : payload.programs)
+    for (auto program : payload.programs) // a copy: the materials of its ribbons are chosen here
     {
         const auto id = Guid(program.nodeId);
         const auto gpuIndex = definition.Gpu.Num();

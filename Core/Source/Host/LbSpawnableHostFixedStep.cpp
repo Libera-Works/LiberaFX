@@ -112,16 +112,10 @@ auto SpawnableHost::renderInterpolation() const noexcept -> bool { return impl_-
 auto SpawnableHost::renderBlend() const noexcept -> double { return impl_->renderBlend(); }
 
 // #283: every scope's "ownerDrawRows" (render configuration): groups of four Draw Matrix row node ids.
-auto SpawnableHost::Impl::loadOwnerDrawRows(const std::vector<std::uint8_t> &renderConfiguration, bool &draws,
-    std::vector<GpuBirthSystem> &births) -> Result {
-  if (renderConfiguration.empty()) return Result::Ok;
-  auto root = json::Value{};
-  if (!json::parse(std::string_view(reinterpret_cast<const char *>(renderConfiguration.data()), renderConfiguration.size()), root) ||
-      !root.isObject())
-    return Result::Ok; // the render configuration's own readers report a bad document
-  draws = root.has("cpuParticles") && root["cpuParticles"].isArray() && root["cpuParticles"].size() != 0;
-  if (const auto loaded = loadGpuBirths(root, births); loaded != Result::Ok) return loaded;
-  spreadsGpuBirths = spreadsGpuBirths || !births.empty();
+auto SpawnableHost::Impl::readScopeFacts(const json::Value &root, RenderFacts &facts, ScopeFacts &scope) -> Result {
+  if (!root.isObject()) return Result::Ok; // the render configuration's own readers report a bad document
+  scope.draws = root.has("cpuParticles") && root["cpuParticles"].isArray() && root["cpuParticles"].size() != 0;
+  if (const auto loaded = loadGpuBirths(root, scope.births); loaded != Result::Ok) return loaded;
   if (!root.has("ownerDrawRows")) return Result::Ok;
   const auto &groups = root["ownerDrawRows"];
   if (!groups.isArray()) return Result::InvalidBinary;
@@ -132,7 +126,7 @@ auto SpawnableHost::Impl::loadOwnerDrawRows(const std::vector<std::uint8_t> &ren
     for (auto row = 0u; row < 4; ++row) {
       if (!spawnable_host_detail::readNodeId(rows.at(row), group[row])) return Result::InvalidBinary;
     }
-    ownerDrawRows.push_back(group);
+    facts.ownerDrawRows.push_back(group);
   }
   return Result::Ok;
 }
