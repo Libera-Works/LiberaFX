@@ -749,6 +749,17 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
+        // #562: what does not run in a Particle card on the GPU. What the effect plays without is a warning: the node is grey, without a red frame.
+        FindNotOnGpu();
+        var warnings = new HashSet<GraphProblemViewModel>();
+        foreach (var node in Nodes)
+            if (NotOnGpuAt(node.Id) is { } state)
+                foreach (var item in state.Own.Concat(state.Inside))
+                {
+                    var problem = new GraphProblemViewModel(node, item.Message, () => NavigateToNode(item.Path.Take(item.Path.Count - 1).ToArray(), item.Path[^1]));
+                    problems.Add(problem);
+                    if (!item.Fails) warnings.Add(problem);
+                }
         // #285: CPU renderers that read the camera but cannot be evaluated per camera on the GPU (a compile error too).
         foreach (var (nodeId, message) in CameraProblems(snapshot))
         {
@@ -830,7 +841,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             node.CardNote = notes.GetValueOrDefault(node.Id, string.Empty);
             node.RunsGameCode = runsGameCode.Contains(node.Id);
             node.SetDiagnostics(string.Join(Environment.NewLine,
-                byTarget[node].Select(problem => problem.Message)));
+                byTarget[node].Where(problem => !warnings.Contains(problem)).Select(problem => problem.Message)));
         }
 
         TypeProblems.Clear();

@@ -19,6 +19,9 @@ public sealed record GpuProgram
     public int Version { get; init; } = 1;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TransformEmitterShape { get; init; }
+    /// <summary>#562: the kernels write places of the effect already, as the graphs of a CPU particle do: an Emitter Matrix moves nothing more.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PlacesOfEffect { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? SpawnRate { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

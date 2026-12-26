@@ -15,18 +15,40 @@ public static class RunsOnLowering
 {
     public static GraphSnapshot Lower(GraphSnapshot graph)
     {
-        if (!Uses(graph)) return graph;
+        if (!RunsOnSetting.Uses(graph)) return graph;
         // The shapes are looked up by name in the effect that a card is in.
         return EffectNodeSchema.EachEffect(graph, (own, _) => Visit(EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu), []));
     }
 
-    private static bool Uses(GraphSnapshot graph) => graph.Nodes.Any(node => RunsOnSetting.OnGpu(node) || node.ChildGraph is { } child && Uses(child));
-
-    private static GraphSnapshot Visit(GraphSnapshot graph, IReadOnlyList<Guid> path) => graph with
+    /// <summary>
+    /// What the kernels say of the cards on the GPU, without compiling the effect (docs/design/cpu-gpu-parity.md §4): the first node of each
+    /// card that they cannot compute, with the place of the card. Nothing when the document itself cannot be read; the compiler says why.
+    /// </summary>
+    public static IReadOnlyList<(GraphNodeSnapshot Card, IReadOnlyList<Guid> Path, InvalidDataException Error)> Refused(GraphSnapshot document)
     {
-        Nodes = graph.Nodes.Select(node => RunsOnSetting.OnGpu(node) ? Particle(node, path)
-            : node.ChildGraph is { } child ? node with { ChildGraph = Visit(child, [.. path, node.Id]) } : node).ToArray()
+        if (!RunsOnSetting.Uses(document)) return [];
+        var refused = new List<(GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException)>();
+        try
+        {
+            var graph = VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(ConstraintMatrixLowering.Lower(document)))));
+            Visit(EffectNodeSchema.EachEffect(graph, (own, _) => EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu)), [], (card, path, error) => refused.Add((card, path, error)));
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { }
+        return refused;
+    }
+
+    private static GraphSnapshot Visit(GraphSnapshot graph, IReadOnlyList<Guid> path, Action<GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException>? refused = null) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => RunsOnSetting.OnGpu(node) ? Made(node, path, refused)
+            : node.ChildGraph is { } child ? node with { ChildGraph = Visit(child, [.. path, node.Id], refused) } : node).ToArray()
     };
+
+    private static GraphNodeSnapshot Made(GraphNodeSnapshot card, IReadOnlyList<Guid> path, Action<GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException>? refused)
+    {
+        if (refused is null) return Particle(card, path);
+        try { return Particle(card, path); }
+        catch (InvalidDataException error) { refused(card, path, error); return card; }
+    }
 
     private static GraphNodeSnapshot Particle(GraphNodeSnapshot card, IReadOnlyList<Guid> path)
     {
@@ -68,9 +90,9 @@ public static class RunsOnLowering
         try
         {
             var program = GpuKernelGroups.LowerStages(card, (uint)CpuParticleCompilation.Parameter(card, "seed").GetDouble(), CpuParticleCompilation.Parameter(card, "capacity").GetUInt32());
-            var missing = ParticleAttributeSchema.Read(card.Parameters).Select(item => new AttributeDeclaration(GpuKernelGroups.AttributeId(item.Name), GpuKernelGroups.AttributeType(item.Type)))
+            var missing = ParticleAttributeSchema.Read(card.Parameters).Select(item => new AttributeDeclaration(GpuKernelGroups.AttributeId(item.Name, GpuKernelGroups.AttributeType(item.Type)), GpuKernelGroups.AttributeType(item.Type)))
                 .Where(item => program.Attributes.All(known => known.Id != item.Id));
-            return program with { Id = "gpu_" + card.Id.ToString("N"), Attributes = [.. program.Attributes, .. missing] };
+            return program with { Id = "gpu_" + card.Id.ToString("N"), PlacesOfEffect = true, Attributes = [.. program.Attributes, .. missing] };
         }
         catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _))
         {
@@ -82,7 +104,7 @@ public static class RunsOnLowering
     private static IEnumerable<GraphNodeSnapshot> Inputs(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
         CpuParticleSchema.IsBoundary(node.Kind) && !CpuParticleSchema.IsRendererInput(node.Kind) ? [node] : node.ChildGraph is { } child ? Inputs(child) : []);
 
-    private static GraphNodeKind? RendererKind(string name) => name switch
+    internal static GraphNodeKind? RendererKind(string name) => name switch
     {
         "CpuParticleSpriteDraw" => GpuRenderGraph.SpriteRendererKind,
         "CpuParticleModelDraw" => GpuRenderGraph.ModelRendererKind,
@@ -111,7 +133,7 @@ public static class RunsOnLowering
         if (links.All(link => ParticleAttributeSchema.NameIn(link.Attribute) is null)) return parameters;
         links = [.. links.Select(link => ParticleAttributeSchema.NameIn(link.Attribute) is not { } name ? link : link with
         {
-            Attribute = ParticleMaterialBindings.GpuAttribute(program.Attributes.FirstOrDefault(item => item.Id == GpuKernelGroups.AttributeId(name))
+            Attribute = ParticleMaterialBindings.GpuAttribute(GpuKernelGroups.FindAttribute(program, name)
                 ?? throw refuse(node, $"has a material link to '{name}', which the particle does not have."))
         })];
         return [.. parameters.Where(parameter => parameter.Id != ParticleMaterialBindings.ParameterId),
@@ -122,7 +144,7 @@ public static class RunsOnLowering
     private static GraphNodeSnapshot Shared(GraphNodeSnapshot node, GpuProgram program)
     {
         if (RenderParticleCustomSchema.Is(node.Kind) && RenderParticleCustomSchema.Name(node.Parameters) is { Length: > 0 } name &&
-            program.Attributes.FirstOrDefault(item => item.Id == GpuKernelGroups.AttributeId(name)) is { } attribute)
+            GpuKernelGroups.FindAttribute(program, name) is { } attribute)
             return node with { Parameters = RenderParticleCustomSchema.Choose(node.Parameters, attribute.Id, attribute.Type) };
         return node.ChildGraph is { } child ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(item => Shared(item, program)).ToArray() } } : node;
     }

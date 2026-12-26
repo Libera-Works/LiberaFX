@@ -201,6 +201,14 @@ public sealed class NodeCatalogViewModel : Tool
             .ToArray();
     }
 
+    /// <summary>#562: nodes with exactly this name that cannot be added here, grey and with the reason, so that nobody thinks they do not exist.</summary>
+    internal static IReadOnlyList<NodeCatalogEntryViewModel> NamedButNotHere(GraphWorkspaceViewModel graph, string search, IEnumerable<GraphNodeDefinition> definitions, string? projectName) =>
+        search.Length == 0 ? [] : [.. definitions.Select(definition => (Definition: definition, Can: graph.CanCreateNode(definition.Kind, out var reason), Reason: reason))
+            .Where(item => !item.Can && !string.IsNullOrEmpty(item.Reason))
+            .Select(item => new NodeCatalogEntryViewModel(item.Definition, projectName, false, item.Reason))
+            .Where(entry => string.Equals(entry.Name, search, StringComparison.OrdinalIgnoreCase) || string.Equals(entry.OriginalName, search, StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(entry => entry.Name)];
+
     private void RefreshGroups()
     {
         Groups = GroupEntries(_entries, SearchText);
@@ -253,6 +261,7 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
     public Guid? GroupAssetId { get; }
     public bool IsPolymorphic { get; }
     public bool CanCreate { get; }
+    public string? UnavailableText => CanCreate ? null : ToolTipText;
     public double DisplayOpacity => CanCreate ? 1.0 : 0.4;
     public string ToolTipText { get; }
     /// <summary>The name first: a long one is cut in the list.</summary>

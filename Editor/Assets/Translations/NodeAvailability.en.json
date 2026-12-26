@@ -10,6 +10,7 @@
   "NodeAvailability.Place.Particle": "a particle's or Direct Draw's own level",
   "NodeAvailability.Place.CpuSpawn": "the Spawn stage of a CPU particle",
   "NodeAvailability.Place.CpuUpdate": "the Update stage of a CPU particle",
+  "NodeAvailability.Place.GpuCard": "a particle that runs on the GPU",
   "NodeAvailability.Place.GpuSpawn": "the Spawn kernel of a GPU particle",
   "NodeAvailability.Place.GpuUpdate": "the Update kernel of a GPU particle",
   "NodeAvailability.Place.CpuRender": "a CPU Render Graph",

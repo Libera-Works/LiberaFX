@@ -22,7 +22,7 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {
-    "cpuUpdate": "usable",
+    "cpuUpdate": "usable", "gpuUpdate": "usable",
     "effect": "usable",
     "spawnable": "usable",
     "emission": "usable"

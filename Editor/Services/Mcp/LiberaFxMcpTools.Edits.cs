@@ -134,7 +134,7 @@ public sealed partial class LiberaFxMcpTools
                     {
                         asset.Id, asset.Name, displayName = entry.Name, entry.Group, asset.Revision,
                         usableHere = GroupPlaces.IsUsable(asset.Graph, activeGraph.Graph.CurrentPlace),
-                        places = Enum.GetValues<NodePlace>().Where(place => GroupPlaces.IsUsable(asset.Graph, place)).Select(NodePlaces.Id)
+                        places = NodePlaces.Named.Where(place => GroupPlaces.IsUsable(asset.Graph, place)).Select(NodePlaces.Id)
                     };
                 });
             return JsonSerializer.Serialize(modules, JsonOptions);
@@ -168,7 +168,7 @@ public sealed partial class LiberaFxMcpTools
             if (places is not null)
             {
                 if (places.FirstOrDefault(id => !NodePlaces.TryParsePlace(id, out _)) is { } unknown) throw new ArgumentException($"Unknown place '{unknown}'.");
-                graph.SetGroupPlaces(node, places.Length == 0 ? Enum.GetValues<NodePlace>() : Enum.GetValues<NodePlace>().Where(place => places.Contains(NodePlaces.Id(place))));
+                graph.SetGroupPlaces(node, places.Length == 0 ? NodePlaces.Named : NodePlaces.Named.Where(place => places.Contains(NodePlaces.Id(place))));
                 node = graph.GetNode(node.Id);
             }
             if (!node.IsGraphGroup || node.ChildGraph is not { } content) throw new InvalidOperationException("Select a Graph Group.");

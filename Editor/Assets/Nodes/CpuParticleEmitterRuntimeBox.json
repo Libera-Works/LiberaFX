@@ -8,7 +8,7 @@
   "portType": "FloatX3",
   "portCategory": "Parameter",
   "places": {
-    "cpuStage": "usable"
+    "cpuStage": "usable", "gpuStage": "usable"
   },
   "inputPorts": [
     {

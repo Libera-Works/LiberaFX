@@ -21,9 +21,9 @@ public enum NodePlace
     CpuSpawn,
     /// <summary>A CPU Particle's Update stage.</summary>
     CpuUpdate,
-    /// <summary>A Graph Group in a GPU Particle's Spawn kernel (the kernel itself has the GPU operation palette).</summary>
+    /// <summary>The Spawn stage of a Particle card that runs on the GPU (#562), and a Graph Group in a GPU Particle's Spawn kernel.</summary>
     GpuSpawn,
-    /// <summary>A Graph Group in a GPU Particle's Update kernel.</summary>
+    /// <summary>The Update stage of a Particle card that runs on the GPU, and a Graph Group in a GPU Particle's Update kernel.</summary>
     GpuUpdate,
     /// <summary>The Render Graph of a CPU renderer (CPU Particle, Direct Draw; also the Ribbon renderers).</summary>
     CpuRender,
@@ -50,7 +50,9 @@ public enum NodePlace
     /// <summary>A Procedural Model's graph of geometry nodes (#192).</summary>
     ProceduralModel,
     /// <summary>The preview's Motion graph (#187): where each copy of the effect stands in the preview. Never exported.</summary>
-    PreviewMotion
+    PreviewMotion,
+    /// <summary>The own level of a Particle card that runs on the GPU (#562): a Particle's, without the renderers that cannot draw it. No name in a node's JSON.</summary>
+    GpuCard
 }
 
 /// <summary>How a node can be used in one place.</summary>
@@ -72,7 +74,9 @@ public sealed class NodePlaces
 {
     public const string DefaultGroup = "default";
     public const string AllGroup = "all";
-    private static readonly NodePlace[] Every = Enum.GetValues<NodePlace>();
+    /// <summary>The places that a node's JSON, an author and the documentation name.</summary>
+    public static IReadOnlyList<NodePlace> Named { get; } = Enum.GetValues<NodePlace>().Where(place => place != NodePlace.GpuCard).ToArray();
+    private static IReadOnlyList<NodePlace> Every => Named;
     /// <summary>Two places under one name in the JSON, for the nodes that do not mind which of them it is (#360).</summary>
     private static readonly (string Key, NodePlace Spawn, NodePlace Update)[] Stages =
         [("cpuStage", NodePlace.CpuSpawn, NodePlace.CpuUpdate), ("gpuStage", NodePlace.GpuSpawn, NodePlace.GpuUpdate)];
@@ -107,11 +111,12 @@ public sealed class NodePlaces
     public static NodePlaces EffectLayer { get; } = new(Every.ToDictionary(place => place,
         place => IsEffectLayer(place) ? PlaceUse.Usable : PlaceUse.Unusable));
 
-    private readonly PlaceUse[] _uses = new PlaceUse[Every.Length];
+    private readonly PlaceUse[] _uses = new PlaceUse[Enum.GetValues<NodePlace>().Length];
 
     private NodePlaces(IReadOnlyDictionary<NodePlace, PlaceUse> uses)
     {
         foreach (var (place, use) in uses) _uses[(int)place] = use;
+        _uses[(int)NodePlace.GpuCard] = _uses[(int)NodePlace.Particle];
         Layers = Array.AsReadOnly(new[]
         {
             Every.Any(place => IsEffectLayer(place) && IsUsable(place)) ? "effect" : null,

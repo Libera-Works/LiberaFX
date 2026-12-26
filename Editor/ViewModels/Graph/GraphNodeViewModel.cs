@@ -107,7 +107,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool IsVariable => VariableSchema.IsDeclaration(Definition.Kind);
     /// <summary>#359: the memory of a Variable card, or that it needs none.</summary>
     public string VariableSummary => !IsVariable ? string.Empty : _workspace.VariableNeedsMemory(this)
-        ? NodePlaces.IsCpuStage(_workspace.CurrentPlace)
+        ? _workspace.CurrentPlace is var place && (NodePlaces.IsCpuStage(place) || NodePlaces.IsGpuStage(place))
             ? LocalizationService.Shared.Get("Variable.Card.Memory", VariableSchema.Bytes(VariableSchema.TypeOf(Parameters)))
             : LocalizationService.Shared.Get("Variable.Card.Once")
         : LocalizationService.Shared.Get("Variable.Card.Unused");
@@ -485,16 +485,20 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OutputPorts.Any(port => port.Advanced);
 
     /// <summary>Its inputs follow its wires: a wire can show the next one.</summary>
-    internal bool HasGrowingInputs => BaseDefinition.Kind == GraphNodeKind.GraphGroup || BaseDefinition.InputPorts?.Any(port => port.After is not null || port.EnabledWhen is not null) == true;
+    internal bool HasGrowingInputs => BaseDefinition.Kind == GraphNodeKind.GraphGroup || CpuParticleSchema.IsContainer(BaseDefinition.Kind) || NodePlaces.IsGpuStage(_workspace.CurrentPlace) || BaseDefinition.InputPorts?.Any(port => port.After is not null || port.EnabledWhen is not null) == true;
 
     // A texture has no surface, so its Result shows no Normal (#490).
     private bool IsTextureResult => ProceduralPixelGraph.IsResult(BaseDefinition.Kind) &&
         _workspace.CanvasCardOwner is { } owner && ProceduralResourceSchema.Name(owner.Kind) == "ProceduralTexture";
 
+    // #562: a Signal that no wire uses is not shown where the card runs on the GPU; one with a wire stays as it is.
+    private bool IsOffOnGpu(GraphPortCategory category) => category == GraphPortCategory.Signal && (RunsOnSetting.OnGpu(Parameters, Name) && CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
+        BaseDefinition.PortCategory != GraphPortCategory.Signal && NodePlaces.IsGpuStage(_workspace.CurrentPlace));
+
     private bool IsWired(string port) => _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port);
 
     public IReadOnlyList<GraphInputPortDefinition> VisibleInputPorts => InputPorts.Where(port =>
-        !(port.Hidden && !IsWired(port.Id)) && !(IsTextureResult && port.Id == ProceduralPixelGraph.NormalPort && !IsWired(port.Id)) && (port.After is not { } before || IsWired(port.Id) || IsWired(before)) &&
+        !(port.Hidden && !IsWired(port.Id)) && !(IsOffOnGpu(port.Category) && !IsWired(port.Id)) && !(IsTextureResult && port.Id == ProceduralPixelGraph.NormalPort && !IsWired(port.Id)) && (port.After is not { } before || IsWired(port.Id) || IsWired(before)) &&
         (port.EnabledWhen is not { } condition || IsWired(port.Id) || condition.IsMet(GetParameterValue(Definition.Parameters.First(item => item.Id == condition.Parameter)))) &&
         !(IsGpuParticle && port.Id == "emitterPosition" &&
           !_workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id)) &&
@@ -574,7 +578,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     }
 
     public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => OutputPorts.Where(port =>
-        IsAdvancedExpanded || !Definition.IsAdvancedOutput(port.Id) ||
+        (IsAdvancedExpanded || !Definition.IsAdvancedOutput(port.Id)) && !IsOffOnGpu(port.Category) ||
         _workspace.Connections.Any(connection => connection.Source == this && connection.SourcePortId == port.Id)).ToArray();
 
     public string AdvancedSummary
@@ -692,9 +696,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
 
     public bool HasDiagnostics => _diagnosticText.Length != 0;
     public string DiagnosticText => _diagnosticText;
-    public string? DiagnosticToolTip => string.Join(Environment.NewLine, new[] { _diagnosticText, NotDrawnText, NeverDrawnText }.Where(text => text.Length != 0)) is { Length: > 0 } tip ? tip : null;
+    public string? DiagnosticToolTip => string.Join(Environment.NewLine, new[] { _diagnosticText, NotDrawnText == _diagnosticText ? "" : NotDrawnText, NeverDrawnText }.Where(text => text.Length != 0)) is { Length: > 0 } tip ? tip : null;
     public string Description => LocalizationService.Shared.GetOrDefault(Definition.DescriptionKey, string.Empty);
-    public string HeaderHelp => string.Join(Environment.NewLine, new[] { Description, DiagnosticText, NotDrawnText, NeverDrawnText }
+    public string HeaderHelp => string.Join(Environment.NewLine, new[] { Description, DiagnosticText, NotDrawnText == DiagnosticText ? "" : NotDrawnText, NeverDrawnText }
         .Where(text => !string.IsNullOrEmpty(text)));
     public string? HeaderHelpToolTip => string.IsNullOrEmpty(HeaderHelp) ? null : HeaderHelp;
     internal void RefreshLocalizedText()
@@ -1049,7 +1053,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
 
     private IReadOnlyList<NodeParameterDefinition> VisibleParameters(GraphNodeDefinition definition) =>
         definition.Parameters.Where(parameter =>
-            !parameter.Hidden && !SharedPointCard.HasNoField(definition.Kind, parameter.Id) &&
+            !parameter.Hidden && !(parameter.EnabledWhen is { Parameter: RunsOnSetting.ParameterId } side && !side.IsMet(GetParameterValue(definition.Parameters.First(item => item.Id == RunsOnSetting.ParameterId)))) &&
+            !SharedPointCard.HasNoField(definition.Kind, parameter.Id) &&
             (!IsGpuParticle || parameter.Type != "gpuState") &&
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
             (parameter.Id != ProceduralPixelGraph.NormalIsParameter || !IsTextureResult) &&

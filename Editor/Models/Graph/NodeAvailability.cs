@@ -5,7 +5,15 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>A node that is not usable in the place it sits in (#121). <paramref name="Why"/>: what a node pack says of it (#328).</summary>
 public sealed record NodeAvailabilityProblem(GraphNodeSnapshot Node, IReadOnlyList<Guid> Path, NodePlace Place,
-    string? PortType, string? Why = null);
+    string? PortType, string? Why = null)
+{
+    /// <summary>#562: only a Signal, in a Particle card that runs on the GPU. What it starts does not run there; everything else plays.</summary>
+    public bool SignalOnly => NodePlaces.IsGpuStage(Place) && NodeAvailability.IsSignalOnly(Node);
+    /// <summary>#562: why it does not run on the GPU, when the place alone does not say it (<see cref="RunsOnProblems"/>).</summary>
+    public RunsOnReason? Reason { get; init; }
+    /// <summary>#562: a warning. The effect plays, but not everything of it as the author may expect.</summary>
+    public bool Plays { get => field || SignalOnly; init; }
+}
 
 /// <summary>
 /// Which nodes are usable where (#121, docs/design/node-availability.md). The menus, the placement check,
@@ -46,6 +54,13 @@ public static class NodeAvailability
     private static readonly HashSet<string> GpuRenderTypes = new(StringComparer.Ordinal)
         { "Float", "Int32", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix", "Matrix3x3", "Matrix3x4", "Matrix4x4" };
 
+    /// <summary>A node with Signals and no value: no pin of it can make another node wait for a value that is not there.</summary>
+    internal static bool IsSignalOnly(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind) is { } definition &&
+        definition.PortCategory == GraphPortCategory.Signal && (definition.OutputPorts ?? []).All(port => port.Category == GraphPortCategory.Signal);
+
+    /// <summary>The place of the child graph of <paramref name="owner"/>: a Particle card says itself where it runs (#562).</summary>
+    public static NodePlace ChildPlace(GraphNodeSnapshot owner, NodePlace parent) => RunsOnSetting.OnGpu(owner) ? NodePlace.GpuCard : ChildPlace(owner.Kind, parent);
+
     /// <summary>The place of the child graph of <paramref name="owner"/>, whose own graph is in <paramref name="parent"/>.</summary>
     public static NodePlace ChildPlace(GraphNodeKind owner, NodePlace parent)
     {
@@ -57,7 +72,9 @@ public static class NodeAvailability
         if (owner == GraphNodeKind.GraphGroup || owner == GraphLayers.ParticleConnectKind) return parent;
         if (owner == GraphNodeKind.SpawnableGroup) return NodePlace.Spawnable;
         if (ParticleEmission.IsStage(owner)) return NodePlace.Emission;
-        if (CpuParticleSchema.IsStage(owner)) return CpuParticleSchema.Name(owner) == "CpuParticleSpawn" ? NodePlace.CpuSpawn : NodePlace.CpuUpdate;
+        if (CpuParticleSchema.IsStage(owner))
+            return CpuParticleSchema.Name(owner) == "CpuParticleSpawn" ? parent == NodePlace.GpuCard ? NodePlace.GpuSpawn : NodePlace.CpuSpawn
+                : parent == NodePlace.GpuCard ? NodePlace.GpuUpdate : NodePlace.CpuUpdate;
         if (CustomTopologyCompilation.IsCustom(owner)) return NodePlace.CustomTopology;
         if (PointAttributeCompilation.IsOwner(owner)) return NodePlace.PointAttributes;
         if (PreviewMotionGraph.Is(owner)) return NodePlace.PreviewMotion;
@@ -69,7 +86,7 @@ public static class NodeAvailability
                 _ => NodePlace.ProceduralTexture
             };
         if (GraphNodeDefinition.Find(owner) is { RenderGraph: not null } renderer)
-            return renderer.RendererTarget == "Gpu" ? NodePlace.GpuRender : NodePlace.CpuRender;
+            return renderer.RendererTarget == "Gpu" || parent == NodePlace.GpuCard ? NodePlace.GpuRender : NodePlace.CpuRender;
         if (CpuParticleSchema.IsContainer(owner) || GpuParticleEditorService.IsGpu(owner) || DirectDrawSchema.IsNode(owner))
             return NodePlace.Particle;
         return parent;
@@ -84,7 +101,7 @@ public static class NodeAvailability
         foreach (var id in path)
         {
             if (graph?.Nodes.FirstOrDefault(node => node.Id == id) is not { } owner) break;
-            place = kernels?.GetValueOrDefault(owner.Id, NodePlace.Particle) is { } kernel && NodePlaces.IsGpuStage(kernel) ? kernel : ChildPlace(owner.Kind, place);
+            place = kernels?.GetValueOrDefault(owner.Id, NodePlace.Particle) is { } kernel && NodePlaces.IsGpuStage(kernel) ? kernel : ChildPlace(owner, place);
             kernels = GpuKernelGroups.Stages(owner);
             graph = owner.ChildGraph;
         }
@@ -96,7 +113,7 @@ public static class NodeAvailability
         !(NodePlaces.IsPure(place) && portType == "Signal") &&
         (place != NodePlace.GpuRender && !NodePlaces.IsGpuStage(place) || GpuRenderTypes.Contains(portType) || GraphEnumBranchSchema.IsEnumPort(portType) ||
             portType == "Comment" || // a block carries nothing
-            portType == "Location" && NodePlaces.IsGpuStage(place)); // #562: four numbers, between the Point Set nodes of a kernel
+            portType is "Location" or "Signal" && NodePlaces.IsGpuStage(place)); // #562: a place on a shape is four numbers; a stage starts with a Signal
 
     /// <summary>The first port type of <paramref name="definition"/> that <paramref name="place"/> cannot carry, or null.</summary>
     public static string? UncarriedType(GraphNodeDefinition definition, NodePlace place)
@@ -120,17 +137,21 @@ public static class NodeAvailability
 
     /// <summary>How <paramref name="definition"/> can be used in <paramref name="place"/>: its places, then the value types.</summary>
     public static PlaceUse Use(GraphNodeDefinition definition, NodePlace place) =>
-        definition.Places.Use(place) is var use && use != PlaceUse.Unusable && UncarriedType(definition, place) is null && PackProblem(definition, place) is null
-            ? use : PlaceUse.Unusable;
+        definition.Places.Use(place) is var use && use != PlaceUse.Unusable && UncarriedType(definition, place) is null && PackProblem(definition, place) is null &&
+            CardProblem(definition, place) is null ? use : PlaceUse.Unusable;
 
     public static bool IsUsable(GraphNodeDefinition definition, NodePlace place) => Use(definition, place) != PlaceUse.Unusable;
 
     /// <summary>#328: why an operator of a node pack cannot be computed in <paramref name="place"/>; null for every other node.</summary>
     private static string? PackProblem(GraphNodeDefinition definition, NodePlace place) => PackNodes.IsGpu(place) ? PackNodes.Unlinked(definition) : PackNodes.CpuProblem(definition);
 
+    /// <summary>#562: why a renderer does not draw the particles of a card that runs on the GPU; null for every other node.</summary>
+    private static string? CardProblem(GraphNodeDefinition definition, NodePlace place) =>
+        place == NodePlace.GpuCard && definition.RendererTarget == "Cpu" && RunsOnLowering.RendererKind(definition.TypeName) is null ? "it does not draw GPU particles." : null;
+
     /// <summary>The places <paramref name="definition"/> is usable in (data and value types), in declaration order.</summary>
     public static IEnumerable<NodePlace> UsablePlaces(GraphNodeDefinition definition) =>
-        Enum.GetValues<NodePlace>().Where(place => IsUsable(definition, place));
+        NodePlaces.Named.Where(place => IsUsable(definition, place));
 
     /// <summary>English name of a place for messages and generated documentation, with an article.</summary>
     public static string PlaceName(NodePlace place) => place switch
@@ -141,8 +162,9 @@ public static class NodeAvailability
         NodePlace.Particle => "a particle's or Direct Draw's own level",
         NodePlace.CpuSpawn => "the Spawn stage of a CPU particle",
         NodePlace.CpuUpdate => "the Update stage of a CPU particle",
-        NodePlace.GpuSpawn => "a Graph Group in the Spawn kernel of a GPU particle",
-        NodePlace.GpuUpdate => "a Graph Group in the Update kernel of a GPU particle",
+        NodePlace.GpuSpawn => "the Spawn stage of a particle that runs on the GPU",
+        NodePlace.GpuUpdate => "the Update stage of a particle that runs on the GPU",
+        NodePlace.GpuCard => "a particle that runs on the GPU",
         NodePlace.CpuRender => "a CPU Render Graph",
         NodePlace.GpuRender => "a GPU Render Graph",
         NodePlace.CustomTopology => "a Custom Topology",
@@ -162,11 +184,14 @@ public static class NodeAvailability
     /// <summary>Why <paramref name="definition"/> is not usable in <paramref name="place"/>, or null when it is.</summary>
     public static string? Reason(GraphNodeDefinition definition, NodePlace place)
     {
+        if (!IsUsable(definition, place) && PackProblem(definition, place) is null && RunsOnProblems.Reason(new(new GraphNodeSnapshot(Guid.Empty, definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory),
+                [], place, definition.Places.IsUsable(place) ? UncarriedType(definition, place) : null)) is { } reason)
+            return $"'{definition.Name}' does not run on the GPU: {reason.English}";
         if (definition.Places.Use(place) == PlaceUse.Unusable)
             return $"'{definition.Name}' is not usable in {PlaceName(place)}.{(PackProblem(definition, place) is { } gpu ? " " + Sentence(gpu) : "")}";
         return UncarriedType(definition, place) is { } type
             ? $"'{definition.Name}' uses {GraphNodeDefinition.DisplayPortType(type)} values, which {PlaceName(place)} cannot carry."
-            : PackProblem(definition, place) is { } why ? $"'{definition.Name}' is not usable in {PlaceName(place)}. {Sentence(why)}" : null;
+            : (PackProblem(definition, place) ?? CardProblem(definition, place)) is { } why ? $"'{definition.Name}' is not usable in {PlaceName(place)}. {Sentence(why)}" : null;
     }
 
     private static string Sentence(string text) => char.ToUpperInvariant(text[0]) + text[1..];
@@ -180,11 +205,12 @@ public static class NodeAvailability
         IReadOnlyList<Guid> path, bool recursive = true)
     {
         IReadOnlyDictionary<Guid, GraphNodeDefinition>? effective = null;
+        if (place == NodePlace.GpuCard) foreach (var problem in RunsOnProblems.Renderers(scope, path)) yield return problem;
         foreach (var node in scope.Nodes)
         {
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !UnknownNodes.IsUnknown(definition))
             {
-                var why = PackProblem(definition, place);
+                var why = PackProblem(definition, place) ?? CardProblem(definition, place);
                 if (why is not null || definition.Places.Use(place) == PlaceUse.Unusable)
                 {
                     // #377: a placed effect keeps its own Attribute and Topology graphs and its Owner Discontinuity.
@@ -216,7 +242,7 @@ public static class NodeAvailability
                     foreach (var card in child.Nodes.Where(card => kernels.ContainsKey(card.Id)))
                         foreach (var problem in Problems(new([card], []), kernels[card.Id], [.. path, node.Id]))
                             yield return problem;
-                foreach (var problem in Problems(GpuKernelGroups.WithoutGroups(node), ChildPlace(node.Kind, place), [.. path, node.Id]))
+                foreach (var problem in Problems(GpuKernelGroups.WithoutGroups(node), ChildPlace(node, place), [.. path, node.Id]))
                     yield return problem;
             }
         }
@@ -227,6 +253,7 @@ public static class NodeAvailability
     {
         var definition = GraphNodeDefinition.Find(problem.Node.Kind);
         var name = definition?.Name ?? problem.Node.Kind.Value;
+        if (RunsOnProblems.Reason(problem) is { } reason) return $"'{problem.Node.Name}' does not run on the GPU: {reason.English}";
         return problem.PortType is { } type
             ? $"'{problem.Node.Name}' ({name}) carries {GraphNodeDefinition.DisplayPortType(type)} values, which {PlaceName(problem.Place)} cannot carry."
             : $"'{problem.Node.Name}' ({name}) is not usable in {PlaceName(problem.Place)}." + (problem.Why is { } why ? " " + Sentence(why) : Hint(problem));
@@ -251,10 +278,10 @@ public static class NodeAvailability
     /// <summary>Compile check: every node of the document is usable where it is. Throws for the first that is not.</summary>
     public static void RequireUsable(GraphSnapshot root)
     {
-        if (Problems(root, NodePlace.Effect, []).FirstOrDefault() is not { } problem) return;
+        if (Problems(root, NodePlace.Effect, []).Concat(RunsOnProblems.Across(root)).FirstOrDefault(problem => !problem.Plays) is not { } problem) return;
         var where = OwnerNames(root, problem.Path);
         throw NodeAvailability.NodeError(
-            $"{Describe(problem)} Node {problem.Node.Id:D}{(where.Length == 0 ? "" : $" in '{where}'")}. " +
+            RunsOnProblems.Reason(problem) is not null ? $"{Describe(problem)} Node {problem.Node.Id:D}{(where.Length == 0 ? "" : $" in '{where}'")}." : $"{Describe(problem)} Node {problem.Node.Id:D}{(where.Length == 0 ? "" : $" in '{where}'")}. " +
             "Remove it or move it to a graph where it is usable.", problem.Node.Id, problem.Path);
     }
 

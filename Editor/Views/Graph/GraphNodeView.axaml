@@ -69,7 +69,7 @@
                         PointerCaptureLost="OnHeaderPointerCaptureLost">
                     <StackPanel Spacing="3">
                         <DockPanel>
-                            <viewsControls:LazyPart DockPanel.Dock="Left" When="{Binding IsNotDrawn}">
+                            <viewsControls:LazyPart DockPanel.Dock="Left" When="{Binding HasNotDrawnMark}">
                                 <viewsControls:NotDrawnMark State="{Binding NotDrawn}" Open="OnNotDrawnOpen" />
                             </viewsControls:LazyPart>
                             <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding HasInlineWorkspace}">
@@ -180,6 +180,12 @@
                         <TextBlock Text="{Binding UnknownNodeText}" TextWrapping="Wrap" Foreground="{Binding UnknownNodeBrush}"
                                    FontSize="{DynamicResource EditorSmallFontSize}" />
                     </Border>
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="1" When="{Binding HasOnGpuText}">
+                    <Button x:Name="NotOnGpuText" Margin="8,4" Padding="4,2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnNotDrawnOpen"
+                            AutomationProperties.Name="{Binding OnGpuText}">
+                        <TextBlock Text="{Binding OnGpuText}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}" />
+                    </Button>
                 </viewsControls:LazyPart>
                 <viewsControls:LazyPart Grid.Row="1" When="{Binding RunsGameCode}">
                     <TextBlock x:Name="GameCodeMark" Margin="8,4" TextWrapping="Wrap" Text="{DynamicResource Text.Editor.GameCode.Mark}"

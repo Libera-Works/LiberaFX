@@ -61,7 +61,7 @@ public static class ParticleMaterialBindings
     /// <summary>The attribute a material parameter without a link reads on a GPU renderer: the one with the parameter's name
     /// and number of values (#225). Null when there is none.</summary>
     public static ParticleMaterialCustomSource? GpuAttribute(string name, int width, IReadOnlyList<ParticleMaterialCustomSource> sources) =>
-        sources.FirstOrDefault(source => (source.Label == name || source.Label == LiberaFx.Services.Gpu.GpuKernelGroups.AttributeId(name)) && source.Width == width);
+        sources.FirstOrDefault(source => (source.Label == name || source.Label == name + " (custom)") && source.Width == width);
 
     /// <summary>The links a GPU renderer compiles with: the saved ones, and one by name for each parameter the material reads
     /// without a link. A parameter that finds no attribute is refused; it never reads a value by its number.</summary>

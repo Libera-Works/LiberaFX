@@ -15,6 +15,9 @@ internal static class RunsOnTests
         Run(only, directory);
     }
 
+    /// <summary>The effect leaves wind in the World, which the next one would feel.</summary>
+    private static bool Wind(string file) => File.ReadAllText(file).Contains("\"WorldFieldPublish", StringComparison.Ordinal);
+
     public static void Run(string? only, string? directory = null)
     {
         var written = 0;
@@ -36,6 +39,8 @@ internal static class RunsOnTests
             {
                 var (card, verdict) = (Switch(graph, id, out var switched), broken is null ? "RUNS" : "BROKEN BEFORE");
                 var text = "";
+                // What the editor says about the switched card, without compiling it.
+                var found = RunsOnProblems.All(switched).Where(item => !item.Problem.Plays).Select(item => NodeAvailability.Describe(item.Problem)).ToArray();
                 if (broken is null)
                     try
                     {
@@ -45,10 +50,13 @@ internal static class RunsOnTests
                             var pair = Path.Combine(directory, $"{written++:D3}");
                             File.WriteAllBytes(pair + "-cpu.lfxp", bytes);
                             File.WriteAllBytes(pair + "-gpu.lfxp", other);
-                            File.WriteAllText(pair + ".txt", $"{Path.GetFileNameWithoutExtension(file)}/{card}");
+                            // The switched card, then every CPU particle of the root: only the root's can be counted.
+                            var here = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).Select(node => node.Id).ToArray();
+                            File.WriteAllLines(pair + ".txt", [$"{Path.GetFileNameWithoutExtension(file)}/{card}", here.Contains(id) ? id.ToString("D") : "", Wind(file) ? "wind" : "", .. here.Select(one => one.ToString("D"))]);
                         }
                     }
                     catch (Exception error) when (error is not OutOfMemoryException) { (verdict, text) = ("REFUSED", $"{error.GetType().Name}: {error.Message}".ReplaceLineEndings(" ")); }
+                if (broken is null && verdict == "REFUSED" != found.Length > 0) Console.WriteLine($"UNEQUAL\t{name}\t{card}\t{verdict}\t{string.Join(" | ", found.Take(3))}");
                 counts[verdict] = counts.GetValueOrDefault(verdict) + 1;
                 Console.WriteLine($"{verdict}\t{name}\t{card}\t{text}");
             }

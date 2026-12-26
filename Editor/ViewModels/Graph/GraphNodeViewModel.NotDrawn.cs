@@ -10,16 +10,26 @@ public sealed partial class GraphNodeViewModel
         get => _notDrawn;
         internal set
         {
-            var grey = IsNotDrawn;
+            var (grey, marked, sentence) = (IsNotDrawn, HasNotDrawnMark, OnGpuText);
             if (!SetProperty(ref _notDrawn, value)) return;
             if (grey != IsNotDrawn) OnPropertyChanged(nameof(IsNotDrawn));
+            if (marked != HasNotDrawnMark) OnPropertyChanged(nameof(HasNotDrawnMark));
+            if (sentence != OnGpuText)
+            {
+                OnPropertyChanged(nameof(OnGpuText));
+                OnPropertyChanged(nameof(HasOnGpuText));
+            }
             RaiseNotDrawnText();
         }
     }
     private NotDrawnState? _notDrawn;
 
     /// <summary>The card is grey: a checked renderer does not draw this node, or a node inside it.</summary>
-    public bool IsNotDrawn => _notDrawn is { IsNotDrawn: true };
+    public bool IsNotDrawn => _notDrawn is { IsGrey: true };
+    public bool HasNotDrawnMark => _notDrawn is { IsNotDrawn: true };
+    /// <summary>#562: the sentence on a card with nodes inside that do not run on the GPU.</summary>
+    public string OnGpuText => _notDrawn?.OnGpu is { Inside.Count: > 0 } state ? state.Sentence : string.Empty;
+    public bool HasOnGpuText => OnGpuText.Length > 0;
     public string NotDrawnText => _notDrawn?.Text ?? string.Empty;
     public string RendererNotes => _notDrawn?.Notes ?? string.Empty;
     public bool HasRendererNotes => _notDrawn?.Own is { Notes.Count: > 0 };

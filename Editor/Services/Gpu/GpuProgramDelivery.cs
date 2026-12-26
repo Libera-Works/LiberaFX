@@ -333,7 +333,7 @@ public static class GpuProgramDeliveryService
             scope.Nodes.Any(n => n.Kind != GraphNodeKind.SpawnableGroup && n.ChildGraph is { } child && Connected(child));
         if (!Connected(graph)) return state;
         if (state.IsFluid) throw new InvalidDataException("Emitter Matrix applies to particle emitter shapes. Use Draw Matrix to place a fluid domain.");
-        return state with { Program = state.Program with { TransformEmitterShape = true } };
+        return state.Program.PlacesOfEffect ? state : state with { Program = state.Program with { TransformEmitterShape = true } };
     }
     private static string FlowMapTexture(GraphNodeSnapshot node, GpuEditorState state) =>
         state.ResourceAssetPaths.GetValueOrDefault(FlowMapFluid.Texture) is { } path && !string.IsNullOrWhiteSpace(path) ? path

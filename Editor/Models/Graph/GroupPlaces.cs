@@ -13,7 +13,7 @@ public static class GroupPlaces
     private static readonly NodeAvailabilityProblem Works = new(null!, [], default, null);
 
     /// <summary>The places the settings of a group name: an ordinary node's, the kernels and the GPU Render Graph, and any other it works in.</summary>
-    public static IReadOnlyList<NodePlace> Shown(GraphSnapshot group) => Enum.GetValues<NodePlace>()
+    public static IReadOnlyList<NodePlace> Shown(GraphSnapshot group) => NodePlaces.Named
         .Where(place => NodePlaces.DefaultPlaces.Contains(place) || place == NodePlace.GpuRender || !IsOnlyFrame(group) && Problem(group, place) is null).ToArray();
 
     /// <summary>The first node inside that is not usable in <paramref name="place"/>, or null when the group works there.</summary>

@@ -311,6 +311,8 @@ public partial class GraphEditorView : UserControl
         entries = entries.OrderByDescending(entry => entry.IsFavorite)
             .ThenByDescending(entry => string.Equals(entry.Name, search, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(entry => entry.Name.StartsWith(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (_pendingSearchConnection is null && DataContext is GraphWorkspaceViewModel graph && !entries.Any(entry => string.Equals(entry.Name, search, StringComparison.OrdinalIgnoreCase)))
+            entries = [.. NodeCatalogViewModel.NamedButNotHere(graph, search, GraphConversionRegistry.Offered(graph.AvailableNodeDefinitions), graph.NodeDefinitions?.ProjectName), .. entries];
         NodeSearchResults.ItemsSource = entries;
         NodeSearchResults.SelectedIndex = entries.Length > 0 ? 0 : -1;
     }
@@ -339,6 +341,7 @@ public partial class GraphEditorView : UserControl
     {
         if (DataContext is not GraphWorkspaceViewModel graph ||
             NodeSearchResults.SelectedItem is not NodeCatalogEntryViewModel entry) return;
+        if (!entry.CanCreate) { graph.ReportStatus(entry.ToolTipText); return; }
         var pending = _pendingSearchConnection;
         _pendingSearchConnection = null;
         var created = AddCatalogEntryAt(graph, entry, _nodeSearchPosition);

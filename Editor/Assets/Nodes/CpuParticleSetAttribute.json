@@ -18,7 +18,7 @@
   "portType": "Signal",
   "portCategory": "Signal",
   "places": {
-    "cpuStage": "usable"
+    "cpuStage": "usable", "gpuStage": "usable"
   },
   "inputPorts": [
     {

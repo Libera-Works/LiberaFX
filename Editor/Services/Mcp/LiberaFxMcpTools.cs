@@ -598,8 +598,21 @@ public sealed partial class LiberaFxMcpTools
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException)
             { throw new McpException(ex.Message); }
-            return WithLostWires(graph, SerializeNode(graph, node.Id));
+            return WithLostWires(graph, parameterId == RunsOnSetting.ParameterId ? WithNotRunning(graph, node.Id, SerializeNode(graph, node.Id)) : SerializeNode(graph, node.Id));
         });
+
+    // #562: a card that is switched to the GPU says what does not run there. The nodes and wires stay.
+    private static string WithNotRunning(GraphWorkspaceViewModel graph, Guid card, string answer)
+    {
+        var root = graph.DocumentSnapshot();
+        var result = JsonNode.Parse(answer)!.AsObject();
+        result["notRunning"] = new JsonArray([.. RunsOnProblems.All(root).Where(item => item.Problem.Node.Id == card || item.Problem.Path.Contains(card)).Select(item => (JsonNode)new JsonObject
+        {
+            ["nodeId"] = item.Problem.Node.Id.ToString("D"), ["name"] = item.Problem.Node.Name, ["place"] = NodeAvailability.OwnerNames(root, item.Problem.Path),
+            ["reason"] = NodeAvailability.Describe(item.Problem), ["effectStillPlays"] = item.Problem.Plays
+        })]);
+        return result.ToJsonString(JsonOptions);
+    }
 
     // An edit inside a material, texture or model can take a pin away from the owner; the wire to it goes too, in a graph that the caller does not see.
     private static string WithLostWires(GraphWorkspaceViewModel graph, string answer)

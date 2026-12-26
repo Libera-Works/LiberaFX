@@ -71,12 +71,12 @@ public sealed class NotDrawnMark : ContentControl
         IsVisible = State is { IsNotDrawn: true };
         if (!IsVisible) { Content = null; return; }
         var icon = new EditorIconView { Icon = EditorIcon.NotDrawn, Width = 16, Height = 16, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
-        if (State!.Inside.Count == 0 || !Jumps) Content = new Border { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 6, 0), Child = icon };
+        if (State!.Count == 0 || !Jumps) Content = new Border { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 6, 0), Child = icon };
         else
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             row.Children.Add(icon);
-            row.Children.Add(new TextBlock { Text = State.Inside.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 12,
+            row.Children.Add(new TextBlock { Text = State.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 12,
                 FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             var button = new Button { Content = row, Padding = new Thickness(4, 0), Margin = new Thickness(0, 0, 6, 0), MinHeight = 20, Height = 20, MinWidth = 0 };
             button.Click += (_, e) => { Open?.Invoke(this, e); e.Handled = true; };

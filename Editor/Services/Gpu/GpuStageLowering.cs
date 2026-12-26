@@ -11,9 +11,15 @@ public static partial class GpuKernelGroups
     internal static GraphSnapshot PrepareStages(GraphSnapshot document) =>
         EmitShapeLowering.Lower((ParticleAttributeLowering.Lower(VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(document))))));
 
+    private const string Own = " (custom)";
+
     /// <summary>The attribute of a GPU particle that keeps the custom attribute <paramref name="name"/> of a Particle card: the same name, if it is free there.</summary>
-    internal static string AttributeId(string name) => ParticleAbi.IsBuiltinAttribute(name) || name is "Orientation" or "Location" or "Target" or "TargetColor" or "Home" or "SourceColor" or "InvMass" or "RestScale" or "Tension" ||
-        name.StartsWith("Custom_", StringComparison.Ordinal) || name.StartsWith("Material_", StringComparison.Ordinal) || name.StartsWith("Edge_", StringComparison.Ordinal) ? name + " (custom)" : name;
+    internal static string AttributeId(string name, GpuType type) => name is "Custom0" or "Custom1" or "Custom2" ? type == GpuType.Float ? name : name + Own : ParticleAbi.IsBuiltinAttribute(name) || name is "Orientation" or "Location" or "Target" or "TargetColor" or "Home" or "SourceColor" or "InvMass" or "RestScale" or "Tension" ||
+        name.StartsWith("Custom_", StringComparison.Ordinal) || name.StartsWith("Material_", StringComparison.Ordinal) || name.StartsWith("Edge_", StringComparison.Ordinal) ? name + Own : name;
+
+    /// <summary>The attribute that <see cref="AttributeId"/> named, or null.</summary>
+    internal static AttributeDeclaration? FindAttribute(GpuProgram program, string name) =>
+        program.Attributes.FirstOrDefault(item => item.Id == name + Own) ?? program.Attributes.FirstOrDefault(item => item.Id == name);
 
     /// <summary>A Bool is the number 0 or 1, as on the CPU.</summary>
     internal static GpuType AttributeType(string type) => type == "Bool" ? GpuType.Float : Type(type) ?? throw new InvalidDataException($"A custom attribute of the type {type} does not exist on the GPU.");

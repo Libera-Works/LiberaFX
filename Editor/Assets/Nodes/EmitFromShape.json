@@ -10,7 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Emitters",
   "portType": "FloatX3",
   "portCategory": "Parameter",
-  "places": { "cpuStage": "usable" },
+  "places": { "cpuStage": "usable", "gpuStage": "usable" },
   "inputPorts": [
     { "id": "offset", "name": "Offset", "portType": "FloatX3", "category": "Parameter", "displayNameKey": "PointSet.EmitOffset" }
   ],

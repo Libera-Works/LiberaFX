@@ -28,7 +28,11 @@ public sealed partial class GraphWorkspaceViewModel
         var name = string.IsNullOrEmpty(definition.DisplayNameKey)
             ? definition.Name
             : LocalizationService.Shared.GetOrDefault(definition.DisplayNameKey, definition.Name);
-        return NodeAvailability.UncarriedType(definition, place) is { } type && definition.Places.IsUsable(place)
+        var missing = NodeAvailability.UncarriedType(definition, place);
+        // #562: in a card that runs on the GPU the sentence says that, and why.
+        if (RunsOnProblems.Reason(new(new GraphNodeSnapshot(Guid.Empty, kind, name, 0, 0, definition.PortType, definition.PortCategory), [], place, definition.Places.IsUsable(place) ? missing : null)) is { } reason)
+            return LocalizationService.Shared.Get("RunsOn.DoesNotRun", name, LocalizationService.Shared.Get(reason.TextKey, [.. reason.Names]));
+        return missing is { } type && definition.Places.IsUsable(place)
             ? LocalizationService.Shared.Get("NodeAvailability.UnusableType", name, GraphNodeDefinition.DisplayPortType(type), PlaceLabel(place))
             : LocalizationService.Shared.Get("NodeAvailability.NotHere", name, PlaceLabel(place));
     }
@@ -40,14 +44,14 @@ public sealed partial class GraphWorkspaceViewModel
     internal IEnumerable<(Guid NodeId, string Message)> AvailabilityProblems(GraphSnapshot level)
     {
         var place = CurrentPlace;
-        foreach (var problem in NodeAvailability.Problems(level, place, _graphPath, recursive: false))
+        foreach (var problem in NodeAvailability.Problems(level, place, _graphPath, recursive: false).Where(problem => RunsOnProblems.Reason(problem) is null))
         {
             yield return (problem.Node.Id, AvailabilityMessage(problem));
         }
         foreach (var owner in level.Nodes.Where(node => node.ChildGraph is not null && !GraphLayers.IsHidden(node.Kind)))
         {
-            var nested = NodeAvailability.Problems(owner.ChildGraph!, NodeAvailability.ChildPlace(owner.Kind, place),
-                [.. _graphPath, owner.Id]).ToArray();
+            var nested = NodeAvailability.Problems(owner.ChildGraph!, NodeAvailability.ChildPlace(owner, place),
+                [.. _graphPath, owner.Id]).Where(problem => RunsOnProblems.Reason(problem) is null).ToArray();
             if (nested.Length > 0)
             {
                 yield return (owner.Id, LocalizationService.Shared.Get("NodeAvailability.Contains", nested.Length,
@@ -129,7 +133,7 @@ public sealed partial class GraphWorkspaceViewModel
         GraphNodeSnapshot? First(GraphNodeSnapshot owner, NodePlace at)
         {
             if (owner.ChildGraph is not { } graph) return null;
-            var inside = NodeAvailability.ChildPlace(owner.Kind, at);
+            var inside = NodeAvailability.ChildPlace(owner, at);
             return graph.Nodes.Select(node => Runs(node, inside) ? node : First(node, inside)).FirstOrDefault(node => node is not null);
         }
     }

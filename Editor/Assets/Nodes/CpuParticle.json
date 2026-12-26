@@ -28,6 +28,7 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "runsOn", "name": "Runs on", "displayNameKey": "RunsOn.Setting", "descriptionKey": "RunsOn.Description", "type": "enum:5620416a-c9f0-4b3f-9a52-000000000562", "defaultValue": 0 },
     { "id": "attributes", "name": "Custom attributes", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "sourceName", "name": "Source name", "displayNameKey": "Ribbon.SourceName", "type": "string", "defaultValue": "" },
     { "id": "fieldWrite", "name": "Write to World Field", "displayNameKey": "Field.WriteToWorldField", "type": "bool", "defaultValue": false },
@@ -52,7 +53,6 @@
       "defaultValue": null,
       "hidden": true
     },
-    { "id": "runsOn", "name": "Runs on", "displayNameKey": "RunsOn.Setting", "descriptionKey": "RunsOn.Description", "type": "enum:5620416a-c9f0-4b3f-9a52-000000000562", "defaultValue": 0 },
     {
       "id": "capacity",
       "name": "Capacity",
@@ -103,7 +103,8 @@
       "name": "Queue capacity",
       "displayNameKey": "Cpu.Parameter.Queue",
       "type": "int",
-      "defaultValue": 4096
+      "defaultValue": 4096,
+      "enabledWhen": { "parameter": "runsOn", "equals": 0 }
     }
   ]
 }

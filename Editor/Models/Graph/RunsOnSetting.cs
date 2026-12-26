@@ -9,6 +9,9 @@ public static class RunsOnSetting
     public const string ParameterType = "enum:5620416a-c9f0-4b3f-9a52-000000000562";
     public const int Cpu = 0, Gpu = 1;
 
+    /// <summary>Whether a card of the graph runs on the GPU, at any depth.</summary>
+    public static bool Uses(GraphSnapshot graph) => graph.Nodes.Any(node => OnGpu(node) || node.ChildGraph is { } child && Uses(child));
+
     public static bool OnGpu(GraphNodeSnapshot particle) => CpuParticleSchema.IsContainer(particle.Kind) && OnGpu(particle.Parameters, particle.Name);
 
     public static bool OnGpu(IReadOnlyList<NodeParameterSnapshot>? parameters, string name)

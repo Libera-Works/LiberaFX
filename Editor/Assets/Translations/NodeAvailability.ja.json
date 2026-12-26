@@ -10,6 +10,7 @@
   "NodeAvailability.Place.Particle": "パーティクルや Direct Draw の直下",
   "NodeAvailability.Place.CpuSpawn": "CPU パーティクルの Spawn ステージ",
   "NodeAvailability.Place.CpuUpdate": "CPU パーティクルの Update ステージ",
+  "NodeAvailability.Place.GpuCard": "GPU で動くパーティクル",
   "NodeAvailability.Place.GpuSpawn": "GPU パーティクルの Spawn カーネル",
   "NodeAvailability.Place.GpuUpdate": "GPU パーティクルの Update カーネル",
   "NodeAvailability.Place.CpuRender": "CPU の Render Graph",

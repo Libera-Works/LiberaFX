@@ -239,7 +239,21 @@
                              TextChanged="OnNodeSearchTextChanged" KeyDown="OnNodeSearchKeyDown" />
                     <ListBox x:Name="NodeSearchResults" Grid.Row="1" Margin="0,6,0,0"
                              MaxHeight="320" DoubleTapped="OnNodeSearchDoubleTapped"
-                             KeyDown="OnNodeSearchKeyDown" />
+                             KeyDown="OnNodeSearchKeyDown">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="vmGraph:NodeCatalogEntryViewModel">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <viewsControls:NotDrawnMark Jumps="False" State="{Binding NotDrawn}" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}" Opacity="{Binding DisplayOpacity}" />
+                                        <TextBlock Text="{Binding Group}" IsVisible="{Binding CanCreate}"
+                                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                        <TextBlock Text="{Binding UnavailableText}" IsVisible="{Binding !CanCreate}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
             </Border>
         </Popup>

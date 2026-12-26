@@ -17,10 +17,14 @@ public sealed partial class GraphWorkspaceViewModel
     private void RefreshNotDrawn(GraphSnapshot level)
     {
         var judge = RendererJudge.For(EngineTargets.Effective(_document._rootSnapshot));
-        if (judge is null && RendererJudge is null) return;
+        if (judge is null && RendererJudge is null)
+        {
+            foreach (var node in Nodes) node.NotDrawn = NotDrawnState.Of(null, NotOnGpuAt(node.Id));
+            return;
+        }
         var nodes = judge is null ? null : level.Nodes.ToDictionary(node => node.Id);
         var scope = judge is null ? RendererNeedsScope.Empty : NeedsScope(_document._rootSnapshot);
-        foreach (var node in Nodes) node.NotDrawn = judge is null ? null : NotDrawnState.Of(judge, nodes![node.Id], level, scope, node.IsEffectNode);
+        foreach (var node in Nodes) node.NotDrawn = NotDrawnState.Of(judge is null ? null : NotDrawnState.Of(judge, nodes![node.Id], level, scope, node.IsEffectNode), NotOnGpuAt(node.Id));
         if (!ReferenceEquals(judge, RendererJudge))
         {
             RendererJudge = judge;
@@ -124,6 +128,11 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>Shows the next node inside <paramref name="owner"/> that is not drawn; an Effect node opens its file.</summary>
     internal void OpenNextNotDrawn(GraphNodeViewModel owner)
     {
+        if (Nodes.Contains(owner) && NotOnGpuAt(owner.Id) is { Inside.Count: > 0 } gpu)
+        {
+            OpenNextNotDrawn(owner.Id, gpu.Inside.Select(item => item.Path));
+            return;
+        }
         if (RendererJudge is not { } judge || !Nodes.Contains(owner)) return;
         if (owner.IsEffectNode) { OpenEffectFile(owner); return; }
         var level = CreateCurrentSnapshot();

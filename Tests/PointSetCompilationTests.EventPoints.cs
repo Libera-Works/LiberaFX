@@ -132,17 +132,11 @@ internal static partial class PointSetCompilationTests
         Require(first >= 2 && rockets[first - 2] == 5000 && rockets[first - 1] == 0 && cappedSparks[first] == 4096 && cappedSparks[^1] == 4096,
             $"At most 4096 events a system a frame, read one frame late: rockets {string.Join(",", rockets)}, sparks {string.Join(",", cappedSparks)}.");
 
-        // #562: births are counted from the events of the frame before, so the block GPU particles read holds those too: nothing in the
-        // frame the rockets die, all of them in the next one.
+        // #562: the same sparks on the GPU. Their births are counted from the events of the frame before, so the block they read
+        // holds those too: nothing in the frame the rockets die, all of them in the next one.
         var read = new List<uint>();
-        var reader = ParticleSamples.Create(ParticleSamples.PointSetBandName).Nodes.Single(node => node.Name == "Dots");
-        var state = GpuParticleEditorService.ReadState(reader);
-        reader = GpuParticleEditorService.WithState(reader, state with { Program = state.Program with { Kernels = [.. state.Program.Kernels.Select(kernel => kernel with
-        {
-            Nodes = [.. kernel.Nodes.Select(node => node.Resource == "Band" ? node with { Resource = ParticleSamples.FireworksEventSet } : node)]
-        })] } });
         rockets.Clear();
-        Run(capped with { Nodes = [.. capped.Nodes, reader] }, "Rockets", .3, rockets, "Rockets", host =>
+        Run(Map(capped, node => node.Name == "Sparks" ? With(node, RunsOnSetting.ParameterId, 1) : node), "Rockets", .3, rockets, "Rockets", host =>
         {
             Check(gpuData(host, new byte[16], 0, null, 0, out var size));
             var words = new uint[size];
