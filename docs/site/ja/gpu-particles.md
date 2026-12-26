@@ -254,7 +254,7 @@ CPU パーティクルの[標準モジュール](cpu-particles.md#standard-modul
 | カーネル | モジュール |
 | --- | --- |
 | Spawn | **パーティクルの初期化**（Initialize Particle）、**Sphere Location**（Inner Radius Ratio が 0 なら内側、1 なら表面）、**Box Location**、**Torus Location**（Minor Radius を 0 にすると円）、**速度を足す**（Add Velocity）、**点から速度を足す**（Add Velocity from Point）、**速度の継承**（Inherit Velocity） |
-| Update | **Size / Color / Alpha / Velocity / Rotation over Life**、**回転の速さ**（Rotation Rate）、**速さでサイズ**（Size by Speed）、**速さで色**（Color by Speed）、**速度の制限**（Limit Velocity）、**点への引力**（Point Attraction Force）、**球の中で消す**（Kill in Sphere）、**箱の中で消す**（Kill in Box） |
+| Update | **Size / Color / Alpha / Velocity / Rotation over Life**、**回転の速さ**（Rotation Rate）、**速さでサイズ**（Size by Speed）、**速さで色**（Color by Speed）、**速度の制限**（Limit Velocity）、**点への引力**（Point Attraction Force）、**Noise Force**、**球の中で消す**（Kill in Sphere）、**箱の中で消す**（Kill in Box） |
 
 * 結果は、乱数を使うものも含めて、CPU パーティクルと同じです。同じ Seed で同じ順番に生まれた CPU のパーティクルと、同じ乱数を引くからです（[乱数](#random)を参照）。
 * **Delta** にはカーネルの delta time を、**Life** の出力は **Lifetime** につなぎます。
@@ -282,6 +282,8 @@ CPU パーティクルの[標準モジュール](cpu-particles.md#standard-modul
 Graph Group を置いたカーネルのテキストには、実行されるノードが表示されます。テキストとしては編集できません。
 
 カーネルの中の Group では、Signal と変数は使えません。**パーティクルステージ入力** から読めるのは、位置、速度、色、サイズ、回転、寿命、経過時間、ステップの時間、ID です。ほかの属性は、Group のピンにつないで渡します。
+
+整数（**Int** のノード）が正確なのは 16,777,216 までで、それより大きい数は丸められます。CPU パーティクルでは 2,147,483,647 まで使え、あふれるとエラーになります。ノイズの **Seed** と **Octaves** には数を入れます。カーネルで計算した値は使えません。
 
 ### 自分の GPU ノード {#own-gpu-nodes}
 

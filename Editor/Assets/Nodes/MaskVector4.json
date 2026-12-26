@@ -9,6 +9,7 @@
   "group": "Vectors",
   "portType": "FloatX4",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [{ "id": "a", "name": "Value", "portType": "FloatX4" }],
   "parameters": [{ "id": "channels", "name": "Channels (x, y, z, w)", "displayNameKey": "Vectors.Parameter.Channels", "type": "string", "defaultValue": "xyzw" }]
 }

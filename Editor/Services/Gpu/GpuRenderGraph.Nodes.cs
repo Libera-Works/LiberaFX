@@ -121,6 +121,18 @@ public static partial class GpuRenderGraph
                 : t.Emit(GpuType.Float, GpuOp.Ease, t.Input("t", GpuType.Float), t.Scalar(t.Default("type", 1)[0]))), "Ease");
 
             Add(Curve, "FloatFCurve");
+            // #562: the nodes below are made of operators, as Formulas.lsl writes them.
+            Add(t => t.Output(t.Emit(GpuOp.FAtan2, t.Input("a"), t.Scalar(1))), "ATan");
+            Add(t => t.Output(HalfTurn(t, 360)), "NormalizeDeg");
+            Add(t => t.Output(HalfTurn(t, 6.28318548)), "NormalizeRad");
+            Add(Mask, "MaskVector2", "MaskVector3", "MaskVector4");
+            Add(Whole(Constants), "Int32");
+            Add(Whole(t => t.Output(t.Emit(GpuOp.Add, t.Input("a"), t.Input("b")))), "Int32Add");
+            Add(Whole(t => t.Output(t.Emit(GpuOp.Sub, t.Input("a"), t.Input("b")))), "Int32Subtract");
+            Add(Whole(t => t.Output(t.Emit(GpuOp.Mul, t.Input("a"), t.Input("b")))), "Int32Multiply");
+            Add(Whole(WholeDivide), "Int32Divide");
+            Add(Whole(t => t.Output(t.Builder.Truncate(t.Input("a")))), "FloatToInt32");
+            Add(Whole(t => t.Output(t.Input("a"))), "Int32ToFloat");
             AddKernelNodes(Add);
             Add(Uniform("time", GpuType.Float), "Time"); // #368: of the effect, for CPU particles too
             // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).
@@ -160,6 +172,45 @@ public static partial class GpuRenderGraph
             return table;
         }
 
+        /// <summary>An angle from minus half a turn (included) to half a turn.</summary>
+        private static string HalfTurn(Translation t, double turn)
+        {
+            var rest = t.Emit(GpuOp.Mod, t.Input("a"), t.Scalar(turn));
+            var below = t.Emit(GpuType.Bool, GpuOp.LessThan, rest, t.Scalar(-turn / 2));
+            var inside = t.Emit(GpuType.Bool, GpuOp.LessThan, rest, t.Scalar(turn / 2));
+            return t.Emit(GpuOp.Select, inside, t.Emit(GpuOp.Select, below, t.Emit(GpuOp.Add, rest, t.Scalar(turn)), rest), t.Emit(GpuOp.Sub, rest, t.Scalar(turn)));
+        }
+
+        private static void Mask(Translation t)
+        {
+            var parameter = t.Node.Parameters?.FirstOrDefault(item => item.Id == "channels")?.Value ?? GraphNodeDefinition.Find(t.Node.Kind)!.Parameters.Single(item => item.Id == "channels").DefaultValue;
+            var width = Width(t.Type);
+            if (parameter.ValueKind != System.Text.Json.JsonValueKind.String || parameter.GetString() is not { } channels || channels.Length != width || channels.Any(channel => !"xyzw".Contains(channel)))
+                throw new InvalidDataException($"Node '{t.Node.Name}' needs {width} channels from x, y, z and w.");
+            var value = t.Input("a", GpuType.Float4);
+            t.Output(t.Emit(GpuOp.Compose, [.. channels.Select(channel => t.Builder.Component(value, "xyzw".IndexOf(channel)))]));
+        }
+
+        /// <summary>
+        /// Whole numbers are Floats here, as the numbers of an Enum are: exact up to 16,777,216. A CPU renderer whose Render Graph has them
+        /// stays on the CPU, which has all 32 bits and stops at an overflow.
+        /// </summary>
+        private static Action<Translation> Whole(Action<Translation> translate) => t =>
+        {
+            if (t.Builder.IsCpuParticles) throw new InvalidDataException($"'{t.Node.Name}' has whole numbers of 32 bits on the CPU only.");
+            translate(t);
+        };
+
+        // Toward 0. The nearest whole number can be one too far; then the rest has the other sign. A plain division can be a hair below 2 for 6 / 3.
+        private static void WholeDivide(Translation t)
+        {
+            var (a, b) = (t.Input("a"), t.Input("b"));
+            var near = t.Emit(GpuOp.Round, t.Emit(GpuOp.Div, a, b));
+            var rest = t.Emit(GpuOp.Mul, t.Emit(GpuOp.Sub, a, t.Emit(GpuOp.Mul, near, b)), t.Emit(GpuOp.Sign, a));
+            var one = t.Emit(GpuOp.Mul, t.Emit(GpuOp.Sign, a), t.Emit(GpuOp.Sign, b));
+            t.Output(t.Emit(GpuOp.Select, t.Emit(GpuType.Bool, GpuOp.LessThan, rest, t.Scalar(0)), t.Emit(GpuOp.Sub, near, one), near));
+        }
+
         private static void Constants(Translation t) => t.Output(t.Source(null) is { } connected ? t.Builder.Coerce(connected, t.Type)
             : t.Builder.Constant(t.Type, t.Default("value", Width(t.Type))));
 
@@ -167,7 +218,6 @@ public static partial class GpuRenderGraph
         // same lookup), or with the table off its keys (LbVfxRuntimeValueInternal.h evaluateCurve), in float.
         private static void Curve(Translation t)
         {
-            if (!t.Builder.IsCpuParticles && !t.Builder.IsKernel) throw t.Missing();
             if (t.Node.Curve is null) throw new InvalidDataException($"Node '{t.Node.Name}' has no F-Curve data.");
             // A curve that stays level is a number: the standard modules have one until an author draws another.
             if (t.Builder.IsKernel && t.Node.Curve.Keys is { Count: > 0 } keys && keys.All(key => key.Value == keys[0].Value && key is { InSlope: 0, OutSlope: 0 })) { t.Output(t.Scalar(keys[0].Value)); return; }

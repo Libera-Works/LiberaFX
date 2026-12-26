@@ -27,13 +27,17 @@ public static partial class GpuRenderGraph
                 var definition = GraphNodeDefinition.ByKind[node.Kind];
                 var translation = new Translation(this, definition, node, PortType(node.PortType, node.Name), incoming[node.Id], values);
                 if (sources.TryGetValue(node.Id, out var source))
-                    translation.Output(source.Type == GpuType.Bool ? Emit(GpuOp.Select, GpuType.Float, [source.Node, Scalar(1), Scalar(0)]) : Coerce(source.Node, translation.Type));
+                    translation.Output(source.Type == GpuType.Bool ? Emit(GpuOp.Select, GpuType.Float, [source.Node, Scalar(1), Scalar(0)])
+                        : node.PortType == "Int32" ? Truncate(Coerce(source.Node, GpuType.Float)) : Coerce(source.Node, translation.Type));
                 else Translate(translation, definition);
                 if (sinks.TryGetValue(node.Id, out var wanted))
                     results[node.Id] = wanted == GpuType.Bool ? Emit(GpuOp.GreaterThan, GpuType.Bool, [values[(node.Id, "")], Scalar(0.5)]) : Coerce(values[(node.Id, "")], wanted);
             }
             return (_nodes, results);
         }
+
+        private string Truncate(string value) => VmFormulas.Make("Truncate", [value], (op, number, inputs) => op == GpuOp.Constant ? Scalar(number)
+            : Emit(op, op is GpuOp.LessThan or GpuOp.GreaterThan ? GpuType.Bool : GpuType.Float, inputs));
 
         /// <summary>In a kernel, a lane of a vector that was just made of numbers is that number.</summary>
         private string? Lane(string vector, int index) => IsKernel && _nodes.FirstOrDefault(item => item.Id == vector) is { Op: GpuOp.Compose, Inputs: var lanes } &&
@@ -46,6 +50,8 @@ public static partial class GpuRenderGraph
             Add("CpuParticleAge", t => t.Output(t.Builder.Attribute("Age", GpuType.Float)));
             Add("DeltaTime", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "deltaTime"), "value"));
             Add("CpuParticleAttributesInput", StageInput);
+            foreach (var (name, op, type) in new[] { ("GradientNoise", GpuOp.GradientNoise3D, GpuType.Float), ("Fbm", GpuOp.Fbm, GpuType.Float), ("Turbulence", GpuOp.Turbulence, GpuType.Float), ("CurlNoise", GpuOp.CurlNoise, GpuType.Float3) })
+                Add(name, t => t.Output(t.Emit(type, op, t.Noise(op != GpuOp.GradientNoise3D))));
             Add("RandomFloat", t => t.Output(t.Range("min", "max", GpuType.Float, t.Random(0)), "value"));
             Add("RandomVector3", t => t.Output(t.Range("min", "max", GpuType.Float3, t.Emit(GpuType.Float3, GpuOp.Compose, t.Random(0), t.Random(1), t.Random(2))), "value"));
             Add("RandomUnitSphere", t => t.Output(Direction(t), "value"));
@@ -113,6 +119,13 @@ public static partial class GpuRenderGraph
                 var stream = GpuRandom.NodeSeedStream((uint)Number("nodeSeed", GpuRandom.NodeSeedMax)) + lane;
                 string[] inputs = [Whole("seed"), Whole("sampleIndex")];
                 return Emit(GpuType.Float, GpuOp.Random, stream == 0 ? inputs : [.. inputs, builder.Constant(GpuType.UInt, stream)]); // without a stream it is 0
+            }
+
+            /// <summary>The inputs of a noise. Seed and Octaves are whole numbers, so they cannot be computed in the kernel.</summary>
+            public string[] Noise(bool octaves)
+            {
+                string[] place = [Input("position", GpuType.Float3), Whole("seed")];
+                return octaves ? [.. place, builder.Constant(GpuType.Int, Number("octaves", 8)), Input("gain", GpuType.Float)] : place;
             }
 
             private string Whole(string port) => Source(port) is not { } source ? builder.Constant(GpuType.UInt, Number(port, uint.MaxValue))

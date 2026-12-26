@@ -267,7 +267,7 @@ all three engines. The CPU mesher stays only for no-compute platforms.
    What still keeps a CPU sprite on the CPU path where compute exists (survey, 2026-12-17), each to close before the
    CPU instance build can go:
    - **Compiler** (`GpuRenderGraph.CompileCpuRenderer`, reason in `gpuRenderFallback`):
-     - a node not available in GPU Render Graphs (`NodeAvailability`, F-Curves excepted): needs that node's GPU form
+     - a node not available in GPU Render Graphs (`NodeAvailability`), or a node with whole numbers, which have 32 bits on the CPU only (#562): needs that node's GPU form
        from the shared definition (#291); stays on the CPU path until then.
      - Render Particle Tangent (computed with the Draw Matrix on the CPU only): stays on the CPU path (#291).
      - `Random` and an F-Curve without the CPU VM table no longer occur for CPU sprites: Render Particle Seed is a CPU

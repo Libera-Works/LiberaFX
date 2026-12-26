@@ -42,7 +42,8 @@ public static partial class GpuKernelGroups
 
     public static GpuType? Type(string? portType) => portType switch
     {
-        "Float" => GpuType.Float, "FloatX2" => GpuType.Float2, "FloatX3" => GpuType.Float3, "FloatX4" or "Color" => GpuType.Float4, "Bool" => GpuType.Bool, _ => null
+        "Float" => GpuType.Float, "FloatX2" => GpuType.Float2, "FloatX3" => GpuType.Float3, "FloatX4" or "Color" => GpuType.Float4, "Bool" => GpuType.Bool,
+        "Int32" => GpuType.Float, _ => null // #562: a whole number is a Float in a kernel
     };
 
     private static bool Fits(GpuType source, GpuType pin) => source == pin || source == GpuType.Float && pin is GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
@@ -87,7 +88,7 @@ public static partial class GpuKernelGroups
         foreach (var kernel in state.Program.Kernels)
             foreach (var (card, id) in GpuGroupCards.Cards(kernel))
             {
-                try { _ = Nodes(child, kernel, card, id, Types(kernel), new Dictionary<string, string>(StringComparer.Ordinal)); }
+                try { _ = Nodes(child, state.Program, kernel, card, id, Types(kernel), new Dictionary<string, string>(StringComparer.Ordinal)); }
                 catch (Exception error) when (error is InvalidDataException or GpuValidationException) { problems.Add(new("Group", error.Message, kernel.Id, card.Id)); }
             }
         return problems;
@@ -97,17 +98,17 @@ public static partial class GpuKernelGroups
     {
         var problems = GpuCompiler.Validate(program).Where(problem => problem.Code == "Group").ToArray();
         if (problems.Length > 0) throw new GpuValidationException(problems);
-        return program with { Kernels = program.Kernels.Select(kernel => GpuGroupCards.HasAny(kernel) ? Expand(child, kernel) : kernel).ToList() };
+        return program with { Kernels = program.Kernels.Select(kernel => GpuGroupCards.HasAny(kernel) ? Expand(child, program, kernel) : kernel).ToList() };
     }
 
     private static Dictionary<string, GpuType> Types(KernelGraph kernel) => kernel.Nodes.ToDictionary(node => node.Id, node => node.Type, StringComparer.Ordinal);
 
-    private static KernelGraph Expand(GraphSnapshot? child, KernelGraph kernel)
+    private static KernelGraph Expand(GraphSnapshot? child, GpuProgram program, KernelGraph kernel)
     {
         var types = Types(kernel);
         var nodes = kernel.Nodes.Where(node => !GpuGroupCards.Is(node.Op)).ToList();
         var results = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (card, id) in GpuGroupCards.Cards(kernel)) nodes.AddRange(Nodes(child, kernel, card, id, types, results));
+        foreach (var (card, id) in GpuGroupCards.Cards(kernel)) nodes.AddRange(Nodes(child, program, kernel, card, id, types, results));
         // An output pin of one group can feed another group.
         string Follow(string id) { while (results.TryGetValue(id, out var next)) id = next; return id; }
         return kernel with
@@ -118,13 +119,13 @@ public static partial class GpuKernelGroups
     }
 
     /// <summary>The operators for one card; <paramref name="results"/> gets the one that has the value of each output pin.</summary>
-    private static IReadOnlyList<GpuNode> Nodes(GraphSnapshot? child, KernelGraph kernel, GpuNode card, Guid id, IReadOnlyDictionary<string, GpuType> types, Dictionary<string, string> results)
+    private static IReadOnlyList<GpuNode> Nodes(GraphSnapshot? child, GpuProgram program, KernelGraph kernel, GpuNode card, Guid id, IReadOnlyDictionary<string, GpuType> types, Dictionary<string, string> results)
     {
         var used = kernel.Nodes.Where(node => node.Op == GpuOp.GroupOutput && node.Inputs[0] == card.Id && IsRead(kernel, node.Id)).ToArray();
         var group = child?.Nodes.FirstOrDefault(node => node.Id == id && IsGroup(node)) ??
             throw new InvalidDataException($"A card in the kernel '{kernel.Id}' shows a Graph Group that is gone. Delete the card.");
         if (used.Length == 0) return [];
-        try { return Expand(group, card, used, types, Place(kernel), results); }
+        try { return Expand(group, program, card, used, types, Place(kernel), results); }
         catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _))
         {
             throw new InvalidDataException($"Graph Group '{group.Name}' in the kernel '{kernel.Id}': {error.Message}", error);
@@ -142,7 +143,7 @@ public static partial class GpuKernelGroups
             : (node.GroupPins ?? []).Zip(node.Inputs).Any(pair => pair.Second.Length > 0 && pair.First.EndsWith(pin, StringComparison.Ordinal))));
     }
 
-    private static IReadOnlyList<GpuNode> Expand(GraphNodeSnapshot group, GpuNode card, GpuNode[] used,
+    private static IReadOnlyList<GpuNode> Expand(GraphNodeSnapshot group, GpuProgram program, GpuNode card, GpuNode[] used,
         IReadOnlyDictionary<string, GpuType> types, NodePlace place, Dictionary<string, string> results)
     {
         // The group with a card for every wire around it: the values that come in, and those that are read.
@@ -181,7 +182,7 @@ public static partial class GpuKernelGroups
         // Once more without the borders of groups, which hide that a branch only gives a value. Then only what is read.
         graph = Read(FixedChoiceLowering.Again(graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() }, running), sinks.Keys);
         var emitter = new List<GpuNode>();
-        graph = EmitterInputs(graph, $"__group_{card.Id}_", sources, emitter);
+        graph = EmitterInputs(graph, program, $"__group_{card.Id}_", sources, emitter);
         graph = Read(GraphPolymorphism.Lower(ParticleRandomLowering.Lower(graph, place)), sinks.Keys);
         var (made, values) = GpuRenderGraph.TranslateKernelNodes(group, graph, $"__group_{card.Id}_", sources, sinks);
         foreach (var (output, stand) in ends) results[output] = values[stand];
@@ -212,8 +213,8 @@ public static partial class GpuKernelGroups
         return nodes.Where(node => read.Contains(node.Id)).ToArray();
     }
 
-    /// <summary>Emitter Input: its matrices as rows, which the kernel has as uniforms, and the time.</summary>
-    private static GraphSnapshot EmitterInputs(GraphSnapshot graph, string prefix, Dictionary<Guid, (string, GpuType)> sources, List<GpuNode> reads)
+    /// <summary>Emitter Input: its matrices as rows, which the kernel has as uniforms, the time, and the numbers of the card.</summary>
+    private static GraphSnapshot EmitterInputs(GraphSnapshot graph, GpuProgram program, string prefix, Dictionary<Guid, (string, GpuType)> sources, List<GpuNode> reads)
     {
         var inputs = graph.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleEmitterInput").Select(node => node.Id).ToHashSet();
         if (inputs.Count == 0) return graph;
@@ -226,6 +227,13 @@ public static partial class GpuKernelGroups
             nodes.Add(stand);
             reads.Add(new() { Id = prefix + uniform, Op = GpuOp.ReadUniform, Type = type, Uniform = uniform });
             sources.Add(stand.Id, (prefix + uniform, type));
+            return stand.Id;
+        }
+        Guid Number(uint value)
+        {
+            var stand = Value("Float", Guid.Empty, $"emitter:{value}");
+            stand = stand with { Parameters = [new("value", "float", System.Text.Json.JsonSerializer.SerializeToElement((double)value))] };
+            if (nodes.All(node => node.Id != stand.Id)) nodes.Add(stand);
             return stand.Id;
         }
         Guid Matrix(string uniform)
@@ -247,9 +255,11 @@ public static partial class GpuKernelGroups
                     "matrix" => Matrix("emitterMatrix"),
                     "deltaMatrix" => Matrix("emitterDeltaMatrix"),
                     "time" => Read("time", "Float", GpuType.Float),
+                    "seed" => Number(program.Seed ?? 1),
+                    "capacity" => Number(program.Capacity),
                     _ => throw new InvalidDataException($"Emitter Input has no '{port}' in a GPU kernel.")
                 };
-            edges.Add(edge with { SourceNodeId = source, SourcePortId = port == "time" ? null : "value" });
+            edges.Add(edge with { SourceNodeId = source, SourcePortId = port is "matrix" or "deltaMatrix" ? "value" : null });
         }
         return graph with { Nodes = nodes, Connections = edges };
     }

@@ -789,7 +789,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Value `value` (`int`): `0`
 
@@ -1151,7 +1151,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1198,7 +1198,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1209,7 +1209,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`float`): `0.0`
 
@@ -1276,7 +1276,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Float`
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 
 <span id="node-int32add"></span>
 ##### Int32 Add
@@ -1285,7 +1285,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Int32`, B `b`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1297,7 +1297,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Int32`, B `b`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `1`
@@ -1309,7 +1309,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Int32`, B `b`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1321,7 +1321,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Int32`, B `b`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A `a` (`int`): `0`
   - B `b` (`int`): `0`
@@ -1333,7 +1333,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `Int32`
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 
 <span id="family-9-time"></span>
 #### Time
@@ -1725,7 +1725,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX2`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Channels (x, y, z, w) `channels` (`string`): `"xy"`
 
@@ -1736,7 +1736,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Channels (x, y, z, w) `channels` (`string`): `"xyz"`
 
@@ -1747,7 +1747,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Channels (x, y, z, w) `channels` (`string`): `"xyzw"`
 
@@ -2376,7 +2376,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Time `time`: `Float`
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Table `lut` (`string`): `""`
   - Table samples (0 = effect setting) `lutSamples` (`int`): `0`
@@ -4301,7 +4301,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4315,7 +4315,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4329,7 +4329,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4341,7 +4341,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`

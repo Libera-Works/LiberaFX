@@ -48,10 +48,8 @@ public static partial class GpuRenderGraph
     /// </summary>
     public static (CpuSpriteGpuProgram? Program, string? Fallback) CompileCpuRenderer(GraphNodeSnapshot renderer)
     {
-        // F-Curves are CPU-only in GPU particle Render Graphs; here they read the CPU VM's table (#270) or keys.
         if (renderer.ChildGraph is { } child &&
-            NodeAvailability.Problems(child, NodePlace.GpuRender, [renderer.Id])
-                .FirstOrDefault(item => GraphNodeDefinition.Find(item.Node.Kind)?.TypeName != "FloatFCurve") is { } problem)
+            NodeAvailability.Problems(child, NodePlace.GpuRender, [renderer.Id]).FirstOrDefault() is { } problem)
             return (null, NodeAvailability.Describe(problem));
         try
         {

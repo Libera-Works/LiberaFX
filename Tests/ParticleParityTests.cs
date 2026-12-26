@@ -224,7 +224,7 @@ internal static class ParticleParityTests
     private static Area Emitter()
     {
         static string Own(string name) => name switch { "emitterMatrix" => "matrix", "emitterDeltaMatrix" => "deltaMatrix", _ => name };
-        return Compare("emitter", "Values of the emitter and the step", GraphNodeDefinition.Find(new("CpuParticleEmitterInput"))!.OutputPorts!.Select(port => port.Id), ParticleAbi.Uniforms.Keys.Select(Own));
+        return Compare("emitter", "Values of the emitter and the step", GraphNodeDefinition.Find(new("CpuParticleEmitterInput"))!.OutputPorts!.Select(port => port.Id), ParticleAbi.Uniforms.Keys.Select(Own).Concat(["capacity", "seed"])); // the converter knows these two
     }
 
     private static Area Types() => Compare("type", "Types of a custom attribute", VariableSchema.Types.Select(type => type == "Color" ? "FloatX4" : type),

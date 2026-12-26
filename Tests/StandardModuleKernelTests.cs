@@ -27,7 +27,7 @@ internal static class StandardModuleKernelTests
     {
         using var native = new GroupInputDefaultTests.NativeLibraryScope();
         var modules = CpuParticleModuleLibrary.CommonModuleIds.Except([CpuParticleModuleLibrary.SpawnPerUnitDistanceId, CpuParticleModuleLibrary.CameraOffsetId])
-            .Concat([CpuParticleModuleLibrary.SphereLocationId, CpuParticleModuleLibrary.BoxLocationId, CpuParticleModuleLibrary.TorusLocationId, CpuParticleModuleLibrary.ConeLocationId]).ToArray();
+            .Concat([CpuParticleModuleLibrary.SphereLocationId, CpuParticleModuleLibrary.BoxLocationId, CpuParticleModuleLibrary.TorusLocationId, CpuParticleModuleLibrary.ConeLocationId, CpuParticleModuleLibrary.NoiseForceId]).ToArray();
         foreach (var id in modules)
         {
             CpuParticleModuleLibrary.TryCreate(id, out var asset);
@@ -44,7 +44,7 @@ internal static class StandardModuleKernelTests
         foreach (var item in changed ? asset.Graph.ExposedItems!.Where(item => item.Targets[0].ParameterId is not null) : [])
         {
             var value = asset.Graph.Nodes.Single(node => node.Id == item.Targets[0].NodeId).Parameters!.Single(parameter => parameter.Id == "value").Value;
-            settings.Add((item.Name, value.ValueKind == System.Text.Json.JsonValueKind.Array ? value.EnumerateArray().Select(number => number.GetDouble() + (item.Name.Contains("Color", StringComparison.Ordinal) && number.GetDouble() > 0.5 ? -0.3 : 0.3)).ToArray() : value.GetDouble() + 0.3));
+            settings.Add((item.Name, value.ValueKind == System.Text.Json.JsonValueKind.Array ? value.EnumerateArray().Select(number => number.GetDouble() + (item.Name.Contains("Color", StringComparison.Ordinal) && number.GetDouble() > 0.5 ? -0.3 : 0.3)).ToArray() : value.GetDouble() + (item.Name is "Octaves" or "Seed" ? 1 : 0.3)));
         }
         return StandardModuleInstance.Create(asset.Id, Guid.NewGuid(), null, 0, 0, [.. settings]);
     }

@@ -9,7 +9,7 @@
   "groupNameKey": "Editor.NodeGroup.Curves",
   "group": "Curve nodes",
   "portType": "Float",
-  "portCategory": "Parameter", "places": { "default": "usable", "gpuStage": "usable" },
+  "portCategory": "Parameter", "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [
     {
       "id": "time",

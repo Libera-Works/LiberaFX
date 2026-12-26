@@ -261,7 +261,7 @@ internal static class NodeAvailabilityTests
     private static void VerifyWireTypes(World world)
     {
         Require(!NodeAvailability.Carries(NodePlace.CpuRender, "Signal") && NodeAvailability.Carries(NodePlace.Effect, "Signal") &&
-                !NodeAvailability.Carries(NodePlace.GpuRender, "Int32") && NodeAvailability.Carries(NodePlace.GpuRender, "FloatX3") &&
+                !NodeAvailability.Carries(NodePlace.GpuRender, "Location") && NodeAvailability.Carries(NodePlace.GpuRender, "FloatX3") &&
                 NodeAvailability.Carries(NodePlace.CpuRender, "Int32"),
             "Carries disagrees with the type rule.");
         var graph = world.Workspace;
@@ -329,6 +329,7 @@ internal static class NodeAvailabilityTests
                 definition.Kind.Value == RenderGraphSchema.OutputKind || CpuParticleSchema.HasChild(definition.Kind) ||
                 GpuRenderGraph.IsRenderer(definition.Kind) || RenderGraphSchema.IsRenderer(definition.Kind)) continue;
             var node = Snapshot(definition);
+            if (definition.Kind.Value == "FloatFCurve") node = node with { Curve = new([new(Guid.NewGuid(), 0, 0, 1, 1, CurveInterpolation.Linear), new(Guid.NewGuid(), 1, 1, 1, 1, CurveInterpolation.Linear)]) };
             var test = renderer with { ChildGraph = renderer.ChildGraph! with { Nodes = [.. renderer.ChildGraph.Nodes, node] } };
             if (GraphEnumBranchSchema.TryGetSelector(definition.Kind, out var enumeration, out _, out _)) // #360: it needs its Enum, as on the CPU
             {

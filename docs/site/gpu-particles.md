@@ -277,7 +277,7 @@ The [standard modules](cpu-particles.md#standard-modules) of CPU particles also 
 | Kernel | Modules |
 | --- | --- |
 | Spawn | **Initialize Particle**, **Sphere Location** (Inner Radius Ratio 0 = inside, 1 = surface), **Box Location**, **Torus Location** (Minor Radius 0 = a circle), **Add Velocity**, **Add Velocity from Point**, **Inherit Velocity** |
-| Update | **Size / Color / Alpha / Velocity / Rotation over Life**, **Rotation Rate**, **Size by Speed**, **Color by Speed**, **Limit Velocity**, **Point Attraction Force**, **Kill in Sphere**, **Kill in Box** |
+| Update | **Size / Color / Alpha / Velocity / Rotation over Life**, **Rotation Rate**, **Size by Speed**, **Color by Speed**, **Limit Velocity**, **Point Attraction Force**, **Noise Force**, **Kill in Sphere**, **Kill in Box** |
 
 * The results are the same as on a CPU particle, random ones included: a GPU particle draws the same random numbers as the CPU particle born in the same order with the same Seed (see [Random numbers](#random)).
 * **Delta** takes the kernel's delta time, and the pin **Life** goes to **Lifetime**.
@@ -305,6 +305,8 @@ Select the card and choose **Settings of this use** to set the values that this 
 The text of a kernel with a Graph Group shows the nodes that run. You cannot edit it as text.
 
 A group in a kernel cannot have Signals or variables. **Particle Stage Input** gives position, velocity, color, size, rotation, life, age, step delta and ID. Wire any other attribute into a pin of the group.
+
+Whole numbers (the **Int** nodes) are exact up to 16,777,216 there, and a larger one is rounded. On a CPU particle they go up to 2,147,483,647, and an overflow is an error. The **Seed** and **Octaves** of a noise must be numbers, not values that the kernel computes.
 
 ### Your own GPU nodes {#own-gpu-nodes}
 

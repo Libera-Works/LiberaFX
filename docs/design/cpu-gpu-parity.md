@@ -1,6 +1,6 @@
 # CPU and GPU particles are the same (#562)
 
-Status: the lists and their test are built (2026-12-26). Sections 3 and 4 are a design; nothing of them is built. Numbers of lines in them are estimates.
+Status: the lists and their test are built (2026-12-26). Sections 3 and 4 are a design (accepted, see "Choices"); nothing of them is built. Numbers of lines in them are estimates.
 
 **The principle (user, 2026-12-26):** the only difference between CPU and GPU particles is that Signals are free on the CPU. Every basic
 feature works on both; that is why the code is generated from shared files. Changing a particle card from one to the other should be easy.
@@ -51,7 +51,7 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 
 | Item | What | Size | Shader | Package |
 | --- | --- | --- | --- | --- |
-| 1 | Nodes that only miss a row in the translation; noise in modules; F-Curve in the Render Graph | S | no | no |
+| 1 | Nodes that only miss a row in the translation; noise in modules; F-Curve in the Render Graph | **done** 2026-12-26 | no | no |
 | 2 | Quaternion and matrix nodes, made of the operators that are there | M | no | no |
 | 3 | Inputs from the Effect Graph; Rate, ages and phase on the same way (#561, section 3) | L | yes | yes |
 | 4 | Collision, Compare, variables, Point Sets, World Field and named attributes in modules | M | no | no |
@@ -61,8 +61,10 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | 8 | Light Renderer for GPU particles | L | yes | yes |
 | 9 | Random Int; Emit from Shape with Normal and Location | M | yes | no |
 
-Emit from Shape is in 141 of the 354 CPU particles, so it should come before items 6 to 8. Integrate Motion is in 258; it is one
+Emit from Shape is in 141 of the 354 CPU particles, so its part of item 9 comes before items 6 to 8. Integrate Motion is in 258; it is one
 row and goes with item 4. #361 as it is planned takes no line of the group "another name" away; section 4 does.
+
+Whole numbers are Floats on the GPU (item 1): there is no operator that makes an Int of a Float, and a new one would be a shader change. They are exact up to 16,777,216.
 
 ## 3. Inputs of a GPU particle (#561)
 
@@ -159,6 +161,8 @@ GPU form is an error at that node, as today, because any number put in its place
 
 ### Choices
 
+The coordinator took all 16 as recommended on 2026-12-26; whether steps d to f come depends on the trial of d.
+
 | | Choice | Recommendation |
 | --- | --- | --- |
 | 7 | A or B | **A**, in the steps below. |
@@ -194,31 +198,18 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 105 | 27 | 49 | 16 | 12 |
+| Nodes in Spawn and Update | 122 | 27 | 29 | 11 | 12 |
 | Operators of a kernel | 55 | 25 | 1 | 0 | 0 |
-| Nodes in a Render Graph | 107 | 0 | 41 | 0 | 4 |
+| Nodes in a Render Graph | 121 | 0 | 27 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
 | Attributes of a particle | 8 | 14 | 1 | 0 | 0 |
-| Values of the emitter and the step | 3 | 14 | 3 | 0 | 0 |
+| Values of the emitter and the step | 5 | 14 | 1 | 0 | 0 |
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 5 | 0 | 1 | 0 | 0 |
 | Settings, pins and Render Outputs of the cards that both have | 121 | 5 | 1 | 0 | 5 |
 | Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
-| Standard modules | 54 | 0 | 11 | 0 | 5 |
-| **Together** | 485 | 95 | 112 | 17 | 31 |
-
-### Item 1: Nodes that only miss a row in the translation
-
-| Where | What | Only on | Why |
-| --- | --- | --- | --- |
-| stage | `ATan`, `MaskVector2`, `MaskVector3`, `MaskVector4`, `NormalizeDeg`, `NormalizeRad` | CPU | Only the row in the translation is missing: the operators are there. |
-| stage | `CurlNoise`, `Fbm`, `GradientNoise`, `Turbulence` | CPU | The kernel has the operators, but a module cannot use them. |
-| stage | `FloatToInt32`, `Int32`, `Int32Add`, `Int32Divide`, `Int32Multiply`, `Int32Subtract`, `Int32ToFloat` | CPU | The kernels have Int, the translation has no rule for it. An overflow stops the CPU and wraps on the GPU. |
-| render | `ATan`, `FloatToInt32`, `Int32`, `Int32Add`, `Int32Divide`, `Int32Multiply`, `Int32Subtract`, `Int32ToFloat`, `MaskVector2`, `MaskVector3`, `MaskVector4`, `NormalizeDeg`, `NormalizeRad` | CPU | The same row of the translation as in the stages. |
-| render | `FloatFCurve` | CPU | The operator and the packet are there: a CPU sprite drawn on the GPU uses them. |
-| emitter | `capacity`, `seed` | CPU | The converter knows both. |
-| module | `Noise Force` | CPU | Uses Curl Noise, which a module cannot use on the GPU. |
-| module | `Effect-Time F-Curve (Render Graph)`, `F-Curve Color (Render Graph)`, `F-Curve Vec2 (Render Graph)`, `F-Curve Vec3 (Render Graph)`, `F-Curve Vec4 (Render Graph)` | CPU | Uses an F-Curve in a Render Graph. |
+| Standard modules | 60 | 0 | 5 | 0 | 5 |
+| **Together** | 524 | 95 | 70 | 12 | 31 |
 
 ### Item 2: Quaternion and matrix nodes
 
@@ -234,7 +225,7 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| stage | `CpuParticleInputBool`, `CpuParticleInputFloat`, `CpuParticleInputVector3`, `CpuParticleInputVector4` | CPU | A GPU particle has no inputs from the Effect Graph. |
+| stage | `CpuParticleInputFloat` | CPU | Particle Input of every type: a GPU particle has no inputs from the Effect Graph. A Signal stays on the CPU. |
 | stage | `CurrentPhase`, `EnumBranchTime`, `PhaseTime` | CPU | The kernels do not know the phase. |
 | stage | `EffectAge`, `InstanceAge`, `InstanceNormalizedAge` | CPU | The kernels get the time of the emitter only. |
 | emitter | `rate` | CPU | Rate changes while the effect plays. |
@@ -347,9 +338,10 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| stage | `CpuParticleInputSignal`, `CpuParticleOutputBool`, `CpuParticleOutputFloat`, `CpuParticleOutputSignal`, `CpuParticleOutputVector3`, `CpuParticleOutputVector4`, `CpuParticleStageEvent` | CPU | Signals go into and out of CPU particles only, and an output value goes with its Signal. |
+| stage | `Branch` | CPU | Sends a Signal to True or False. Select with a Bool works on both. |
+| stage | `CpuParticleOutputFloat` | CPU | Particle Output of every type: Signals go out of CPU particles only, and an output value goes with its Signal. |
+| stage | `CpuParticleStageEvent` | CPU | Signals go into and out of CPU particles only, and an output value goes with its Signal. |
 | stage | `ForceCurrent`, `ForceEffect` | CPU | A Signal that ends the effect. |
-| stage | `QualityBranch` | CPU | Sends a Signal. Quality Tier with Select works on both. |
 | stage | `Sequence`, `Signal`, `SignalAnd`, `SignalCaptureVector4`, `SignalOr`, `SignalToNumber` | CPU | A Signal inside a stage. In a kernel a condition does this. |
 | particle | `particle.queueCapacity` | CPU | The queue of the Signals. |
 

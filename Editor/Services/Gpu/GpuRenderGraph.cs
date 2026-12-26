@@ -644,7 +644,7 @@ public static partial class GpuRenderGraph
 
         private static GpuType PortType(string portType, string node) => portType switch
         {
-            "Float" or "Bool" => GpuType.Float,
+            "Float" or "Bool" or "Int32" => GpuType.Float,
             "FloatX2" => GpuType.Float2,
             "FloatX3" => GpuType.Float3,
             "FloatX4" or "Color" => GpuType.Float4,

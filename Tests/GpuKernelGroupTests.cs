@@ -72,6 +72,34 @@ internal static class GpuKernelGroupTests
             var (node, split) = (Node(kind, parameters), Node("BreakVector3"));
             return ([node, split], [new(node.Id, split.Id, "a", "value")], split, lane);
         });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Line(double scale, double offset, Func<(GraphNodeSnapshot Node, string Port), (GraphNodeSnapshot[], GraphConnectionSnapshot[], GraphNodeSnapshot, string?)> rest) => Group(input =>
+        {
+            var (scaled, moved) = (Node("Multiply", ("b", "float", scale)), Node("Add", ("b", "float", offset)));
+            var (more, wires, end, port) = rest((moved, Port(moved)!));
+            return ([scaled, moved, .. more], [new(input.Id, scaled.Id, "a"), new(scaled.Id, moved.Id, "a", Port(scaled)), .. wires], end, port);
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Scaled(string kind, double scale, double offset) => Line(scale, offset, from =>
+        {
+            var node = Node(kind);
+            return ([node], [new(from.Node.Id, node.Id, "a", from.Port)], node, Port(node));
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Masked(string channels, string kind, string split, string lane) => Line(3, -1, from =>
+        {
+            var (vector, mask, parts) = (Node("ComposeVector4", ("r", "float", 2d), ("g", "float", 3d), ("b", "float", 5d)), Node(kind, ("channels", "string", channels)), Node(split));
+            return ([vector, mask, parts], [new(from.Node.Id, vector.Id, "a", from.Port), new(vector.Id, mask.Id, "a", Port(vector)), new(mask.Id, parts.Id, "a", Port(mask))], parts, lane);
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Whole(string kind, int b) => Line(60, -17.5, from =>
+        {
+            var (whole, node, number) = (Node("FloatToInt32"), Node(kind, ("b", "int", b)), Node("Int32ToFloat"));
+            return ([whole, node, number], [new(from.Node.Id, whole.Id, "a", from.Port), new(whole.Id, node.Id, "a", Port(whole)), new(node.Id, number.Id, "a", Port(node))], number, Port(number));
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Noise(string kind, params (string, string, object)[] parameters) => Line(4, -1, from =>
+        {
+            var (place, node, split) = (Node("ComposeVector3", ("y", "float", 0.4), ("z", "float", -1.3)), Node(kind, [("seed", "float", 17d), .. parameters]), Node("BreakVector3"));
+            GraphNodeSnapshot[] nodes = kind == "CurlNoise" ? [place, node, split] : [place, node];
+            GraphConnectionSnapshot[] wires = [new(from.Node.Id, place.Id, "x", from.Port), new(place.Id, node.Id, "position", Port(place))];
+            return kind == "CurlNoise" ? (nodes, [.. wires, new(node.Id, split.Id, "a", Port(node))], split, "y") : (nodes, wires, node, Port(node));
+        });
         var cases = new List<(string Label, (GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) Case, bool Wired)>
         {
             ("Add", One("Add", "a", ("b", "float", 2d)), true), ("Multiply without a wire", One("Multiply", "a", ("b", "float", 3d)), false),
@@ -81,6 +109,13 @@ internal static class GpuKernelGroupTests
             ("Random Vector", Lane("RandomVector3", "y"), false), ("Random Unit Sphere x", Lane("RandomUnitSphere", "x"), false),
             ("Random Unit Sphere y", Lane("RandomUnitSphere", "y"), false), ("Random In Sphere z", Lane("RandomInSphere", "z"), false),
             ("F-Curve over a wire", One("FloatFCurve", "time", ("lut", "string", "off")), true), ("F-Curve over the time", One("FloatFCurve", null, ("lut", "string", "off")), false),
+            // #562: Particle Age runs from 0 to 0.65 here; the first Multiply gives numbers on both sides of 0 and of a half turn.
+            ("ATan", Scaled("ATan", 9, -3), true), ("NormalizeDeg", Scaled("NormalizeDeg", 2400, -700), true), ("NormalizeRad", Scaled("NormalizeRad", 40, -13), true),
+            ("Mask", Masked("wx", "MaskVector2", "BreakVector2", "y"), true), ("Mask of four", Masked("wzyx", "MaskVector4", "BreakVector4", "z"), true),
+            ("Whole numbers", Whole("Int32Add", 7), true), ("Whole numbers, difference", Whole("Int32Subtract", -5), true), ("Whole numbers, product", Whole("Int32Multiply", -3), true),
+            ("Whole numbers, quotient", Whole("Int32Divide", 3), true), ("Whole numbers, quotient below 0", Whole("Int32Divide", -4), true),
+            ("Gradient Noise", Noise("GradientNoise"), true), ("Fbm", Noise("Fbm", ("octaves", "float", 5d), ("gain", "float", 0.6)), true),
+            ("Turbulence", Noise("Turbulence", ("octaves", "float", 2d), ("gain", "float", 0.4)), true), ("Curl Noise", Noise("CurlNoise"), true),
             // A group in a group, and a default that is a card (part C).
             ("Nested", Group(input =>
             {
@@ -245,7 +280,7 @@ internal static class GpuKernelGroupTests
                     : new([node, output], [new(node.Id, output.Id, null, port.Id)]) };
                 count++;
                 var refused = definition.TypeName == "CpuParticleAttributesInput" && port.Id is "seed" or "location" or "target" or "targetColor" or "home" or "sourceColor" or "invMass" or "restScale" or "tension" or "orientation" ||
-                    definition.TypeName == "CpuParticleEmitterInput" && port.Id is "seed" or "rate" or "capacity";
+                    definition.TypeName == "CpuParticleEmitterInput" && port.Id == "rate";
                 try { _ = GpuCompiler.Compile(Expanded(Particle((group, output, output), false, type: type)).Program); if (refused) failed.Add(name + " is accepted."); }
                 catch (InvalidDataException error) when (refused && error.Message.Contains(port.Id == "seed" && definition.TypeName == "CpuParticleAttributesInput" ? "Seed" : port.Id, StringComparison.Ordinal)) { }
                 catch (Exception error) when (error is InvalidDataException or GpuValidationException) { failed.Add($"{name}: {error.Message}"); }
