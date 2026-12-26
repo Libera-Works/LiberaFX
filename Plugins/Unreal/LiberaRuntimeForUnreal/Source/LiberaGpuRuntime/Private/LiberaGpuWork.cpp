@@ -11,6 +11,8 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     switch (liberafx::gpu_work::Module(index))
     {
     case liberafx::gpu_work::Module::InstanceParameters: return LiberaGpuParametersModule();
+    case liberafx::gpu_work::Module::SpriteInstances: return LiberaGpuSpriteModule();
+    case liberafx::gpu_work::Module::ModelInstances: return LiberaGpuModelModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }

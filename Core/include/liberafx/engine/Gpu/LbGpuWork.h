@@ -20,7 +20,7 @@ namespace liberafx::draw { struct MaterialParameterPass; } // Renderer/LbDrawDes
 namespace liberafx::gpu_work {
 
 // The shader modules (Core/Shared/Shaders) whose kernels a list may name.
-enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1 };
+enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4 };
@@ -97,5 +97,32 @@ LIBERA_RUNTIME_CORE_API auto addParticleSort(Builder& builder, const SortInput& 
 // when the draw passes no parameters (draw::materialParameterConstants).
 LIBERA_RUNTIME_CORE_API auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order)
     -> std::uint32_t;
+
+// ---- The instances of a sprite or model renderer (GpuSpriteInstances.lsl, GpuModelInstances.lsl) ----
+
+struct InstancesInput {
+    std::uint32_t structSize = sizeof(InstancesInput);
+    std::uint32_t count = 0;                  // particles
+    std::uint32_t particleBase = 0, particleLayout = 0; // as in SortInput
+    std::uint32_t outputStride = 0;
+    std::uint32_t sorted = 0;                 // 1: the order buffer names the slots
+    // Places in the output row; negative: the renderer does not have it.
+    std::int32_t position = -1, right = -1, up = -1, color = -1;
+    std::int32_t size = -1;                   // sprites
+    std::int32_t zAxis = -1, scale = -1;      // models
+    std::uint32_t parts = 1, cpuSprite = 0, frameBlend = 0, animation = 0; // sprites
+    float rows[6][4] = {};                    // effect to host, and for models its inverse
+};
+
+// The external buffers, by index.
+struct InstanceBuffers {
+    std::uint32_t particles = 0, outputs = 0, order = 0, instances = 0;
+    std::uint32_t timeline = kLbUnbound;      // sprites; none: one row of zeros
+};
+
+struct SpriteResources { std::uint32_t channels = kLbUnbound, drawnSlots = kLbUnbound; }; // four float4 and one uint for each instance
+
+LIBERA_RUNTIME_CORE_API auto addSpriteInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers) -> SpriteResources;
+LIBERA_RUNTIME_CORE_API void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers);
 
 } // namespace liberafx::gpu_work

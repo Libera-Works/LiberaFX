@@ -40,6 +40,8 @@ struct FLiberaGpuModule
 // Modules/*.generated.cpp
 const FLiberaGpuModule& LiberaGpuParticleSortModule();
 const FLiberaGpuModule& LiberaGpuParametersModule();
+const FLiberaGpuModule& LiberaGpuSpriteModule();
+const FLiberaGpuModule& LiberaGpuModelModule();
 
 // A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null.
 struct FLiberaGpuWorkInput

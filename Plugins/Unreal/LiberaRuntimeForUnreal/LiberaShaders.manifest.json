@@ -1286,6 +1286,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuModelInstances.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuModelInstancesModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1965,6 +1968,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuSpriteInstances.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuSpriteInstancesModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",

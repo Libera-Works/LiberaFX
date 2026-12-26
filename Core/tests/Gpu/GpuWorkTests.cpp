@@ -156,6 +156,46 @@ int main()
     pass.blockCount = 0;
     builder.reset();
     LIBERAFX_CHECK(work::addInstanceParameters(builder, pass, 0, 1) == work::kLbUnbound && builder.view().dispatchCount == 0);
+
+    // Instances of a sprite with two parts, without a timeline, and of a model.
+    auto drawn = work::InstancesInput{};
+    drawn.count = 65;
+    drawn.particleBase = 512;
+    drawn.outputStride = 14;
+    drawn.sorted = 1;
+    drawn.position = 0;
+    drawn.right = 3;
+    drawn.up = 6;
+    drawn.color = 9;
+    drawn.size = 12;
+    drawn.scale = 13;
+    drawn.parts = 2;
+    drawn.frameBlend = 1;
+    drawn.rows[5][3] = 7;
+    const auto whole = [&](std::vector<std::int32_t> expectedWords, std::size_t bytes) {
+        const auto& item = list.dispatches[0];
+        auto lastRow = 0.0f;
+        std::memcpy(&lastRow, list.data + item.constants + bytes - 4, 4);
+        return item.constantsSize == bytes && lastRow == 7
+            && std::memcmp(list.data + item.constants, expectedWords.data(), expectedWords.size() * 4) == 0;
+    };
+    builder.reset();
+    const auto sprite = work::addSpriteInstances(builder, drawn, {0, 1, 2, 3});
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 7 && list.dispatches[0].groups[0] == 3);
+    LIBERAFX_CHECK(whole({65, 14, 512, 0, 0, 3, 6, 0, 12, 9, 0, 0, 2, 1, 0, 1}, 160));
+    LIBERAFX_CHECK(list.bindings[4] == sprite.channels && list.bindings[6] == sprite.drawnSlots);
+    LIBERAFX_CHECK(list.resources[sprite.channels].count == 520 && list.resources[sprite.drawnSlots].count == 130);
+    LIBERAFX_CHECK(list.resources[list.bindings[2]].dataSize == 16 && list.resources[list.bindings[3]].external == 3
+        && list.resources[list.bindings[5]].external == 2);
+    builder.reset();
+    work::addSpriteInstances(builder, drawn, {0, 1, 2, 3, 4});
+    LIBERAFX_CHECK(builder.view().resources[builder.view().bindings[2]].external == 4);
+    builder.reset();
+    work::addModelInstances(builder, drawn, {0, 1, 2, 3});
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 4 && list.dispatches[0].groups[0] == 2);
+    LIBERAFX_CHECK(whole({65, 14, 512, 0, 0, 3, 6, -1, 13, 9, 1, 0}, 144));
     std::puts("GPU work lists: ok");
     return 0;
 }

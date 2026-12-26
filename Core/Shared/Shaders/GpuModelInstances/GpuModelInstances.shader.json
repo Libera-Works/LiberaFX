@@ -42,7 +42,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuModelInstances.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuModelInstances.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuModelInstancesModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuModelInstances.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuModelInstances.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuModelInstances" }
       }

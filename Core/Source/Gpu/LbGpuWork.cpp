@@ -22,6 +22,23 @@ struct SortConstants {
 };
 static_assert(sizeof(SortConstants) == 5 * 16 && offsetof(SortConstants, info) == 16); // five vectors of the shader
 
+// GpuSpriteInstances.shader.json and GpuModelInstances.shader.json: these, then the rows.
+struct InstancesHead {
+    std::uint32_t capacity, outputStride, particleBase, particleLayout;
+    std::int32_t slots[4];
+    std::int32_t moreSlots[4];
+};
+struct SpriteInstancesConstants {
+    InstancesHead head;
+    std::uint32_t spriteInfo[4];
+    float rows[6][4];
+};
+struct ModelInstancesConstants {
+    InstancesHead head;
+    float rows[6][4];
+};
+static_assert(sizeof(SpriteInstancesConstants) == 160 && sizeof(ModelInstancesConstants) == 144);
+
 template <typename T>
 auto append(std::vector<std::uint8_t>& data, const T* values, std::size_t bytes) -> std::uint32_t
 {
@@ -58,6 +75,16 @@ auto made(Builder& builder, std::uint32_t stride, std::uint32_t count, Module mo
     return resource(builder, value);
 }
 
+// A buffer of one element, all zero, for a binding the caller has nothing for.
+auto zeros(Builder& builder, std::uint32_t stride, Module module, std::uint32_t slot) -> std::uint32_t
+{
+    const float zero[4] = {};
+    const auto index = made(builder, stride, 1, module, slot);
+    builder.resources[index].dataOffset = append(builder.data, zero, stride);
+    builder.resources[index].dataSize = stride;
+    return index;
+}
+
 // The one dispatch of a step whose kernels run 64 threads a group, one thread an instance.
 template <typename Constants>
 void addStep(Builder& builder, Module module, std::uint32_t kernel, Stage stage, std::initializer_list<std::uint32_t> bindings,
@@ -73,6 +100,11 @@ void addStep(Builder& builder, Module module, std::uint32_t kernel, Stage stage,
     item.constantsSize = sizeof constants;
     item.groups[0] = groupsFor(instances);
     builder.dispatches.push_back(item);
+}
+
+auto instancesHead(const InstancesInput& input) noexcept -> InstancesHead
+{
+    return {input.count, input.outputStride, input.particleBase, input.particleLayout, {input.position, input.right, input.up, 0}, {0, input.color, 0, 0}};
 }
 
 } // namespace gpu_work_detail
@@ -238,6 +270,37 @@ auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& 
     const auto channels = made(builder, 16, instances * constants.blocks, Module::InstanceParameters, 2);
     addStep(builder, Module::InstanceParameters, world ? 1 : 0, Stage::InstanceParameters, {outputResource, orderResource, channels}, constants, instances);
     return channels;
+}
+
+auto addSpriteInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers) -> SpriteResources
+{
+    constexpr auto module = Module::SpriteInstances;
+    auto constants = SpriteInstancesConstants{instancesHead(input), {input.parts, input.frameBlend, input.animation, input.sorted}, {}};
+    constants.head.moreSlots[0] = input.size;
+    constants.head.moreSlots[2] = static_cast<std::int32_t>(input.cpuSprite);
+    std::memcpy(constants.rows, input.rows, sizeof constants.rows);
+    const auto instances = input.count * input.parts;
+    const auto particles = given(builder, buffers.particles, module, 0), outputs = given(builder, buffers.outputs, module, 1);
+    const auto timeline = buffers.timeline != kLbUnbound ? given(builder, buffers.timeline, module, 2) : zeros(builder, 16, module, 2);
+    const auto rows = given(builder, buffers.instances, module, 3);
+    const auto channels = made(builder, 16, instances * 4, module, 4);
+    const auto order = given(builder, buffers.order, module, 5);
+    const auto drawnSlots = made(builder, 4, instances, module, 6);
+    addStep(builder, module, 0, Stage::SpriteInstances, {particles, outputs, timeline, rows, channels, order, drawnSlots}, constants, instances);
+    return {channels, drawnSlots};
+}
+
+void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers)
+{
+    constexpr auto module = Module::ModelInstances;
+    auto constants = ModelInstancesConstants{instancesHead(input), {}};
+    constants.head.slots[3] = input.zAxis;
+    constants.head.moreSlots[0] = input.scale;
+    constants.head.moreSlots[2] = static_cast<std::int32_t>(input.sorted);
+    std::memcpy(constants.rows, input.rows, sizeof constants.rows);
+    const auto particles = given(builder, buffers.particles, module, 0), outputs = given(builder, buffers.outputs, module, 1);
+    const auto rows = given(builder, buffers.instances, module, 2), order = given(builder, buffers.order, module, 3);
+    addStep(builder, module, 0, Stage::ModelInstances, {particles, outputs, rows, order}, constants, input.count);
 }
 
 } // namespace liberafx::gpu_work

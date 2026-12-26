@@ -51,7 +51,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuSpriteInstances.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuSpriteInstances.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuSpriteInstancesModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuSpriteInstances.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuSpriteInstances.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuSpriteInstances" }
       }
