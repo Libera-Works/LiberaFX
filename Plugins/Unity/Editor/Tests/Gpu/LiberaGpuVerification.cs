@@ -84,6 +84,9 @@ namespace LiberaFx.Unity.Editor
                 var data = new LiberaGpuParticle[128];
                 runtime.Step(.1f, 0, 64, Vector3.zero);
                 runtime.ReadbackForDiagnostics(data);
+                Require(data[0].Alive && data[0].Age == 0, "The first Update of a new particle has a step of 0 (#562)");
+                runtime.Step(.1f, 0, 0, Vector3.zero);
+                runtime.ReadbackForDiagnostics(data);
                 for (int i = 0; i < 128; i++)
                 {
                     if (i < 64)

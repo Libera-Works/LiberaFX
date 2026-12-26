@@ -81,8 +81,11 @@ namespace LiberaFx.Unity.Editor
                 second.ReadbackForDiagnostics(secondParticles);
                 Require(CountAlive(secondParticles) == 2,
                     "The second scope did not spawn independently.");
+                // A particle does not age in the step of its birth (#562), so each scope takes one more.
                 first.StepSpawnable(.1f, Vector3.zero);
                 first.ReadbackForDiagnostics(firstParticles);
+                second.StepSpawnable(.2f, Vector3.zero);
+                second.ReadbackForDiagnostics(secondParticles);
                 Require(secondParticles[0].Age > firstParticles[0].Age,
                     "GPU age was not isolated to each owning scope's local time.");
                 // #213 (docs/design/shared-random.md): the instance seed (EmitterSeed) mixes with the program Seed (1 here)
