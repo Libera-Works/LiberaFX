@@ -396,6 +396,11 @@ table, look there.
   For an equal look, set **Expand Gamut** and **Blue Correction** (Color
   Grading ▸ Misc) to 0 in the Post Process Volume: the core is then within
   about 1 % of the other engines. This was measured without a tone curve.
+  Unreal's tone curve itself also changes bright colours: the white cross of the
+  template **Critical hit** looks cream and its yellow ring orange. With **Tone
+  Curve Amount** (Film) at 0 and a fixed exposure, both have the look of Unity
+  and Godot. Most games keep the tone curve; judge the colours with your own
+  post process settings.
 
 ## Soft particles {#soft-particles}
 
