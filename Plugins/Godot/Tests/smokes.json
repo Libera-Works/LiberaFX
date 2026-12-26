@@ -4089,6 +4089,22 @@
           "to": "bumpmirror-cpu-chain.lfxp"
         },
         {
+          "from": "material-parameters/bumpowner-cpu-chain.lfxp",
+          "to": "bumpowner-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpfacing-cpu-chain.lfxp",
+          "to": "bumpfacing-cpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-cpu-trail.lfxp",
+          "to": "bump-cpu-trail.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-cpu-path.lfxp",
+          "to": "bump-cpu-path.lfxp"
+        },
+        {
           "from": "material-parameters/normalgiven-cpu-chain.lfxp",
           "to": "normalgiven-cpu-chain.lfxp"
         },
@@ -4131,6 +4147,22 @@
         {
           "from": "material-parameters/bumpmirror-gpu-chain.lfxp",
           "to": "bumpmirror-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpowner-gpu-chain.lfxp",
+          "to": "bumpowner-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bumpfacing-gpu-chain.lfxp",
+          "to": "bumpfacing-gpu-chain.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-gpu-trail.lfxp",
+          "to": "bump-gpu-trail.lfxp"
+        },
+        {
+          "from": "material-parameters/bump-gpu-path.lfxp",
+          "to": "bump-gpu-path.lfxp"
         },
         {
           "from": "material-parameters/normalgiven-gpu-chain.lfxp",

@@ -334,6 +334,7 @@ ENDCG } } }
                 owner.transform.rotation = step >= 0 && cases[step].world == World.Pair ? pairTurn : Quaternion.Euler(20, 35, 15);
                 owner.transform.localScale = Vector3.one * .5f;
             }
+            if (package.StartsWith("bumpowner", StringComparison.Ordinal)) owner.transform.localScale = new Vector3(-1, 1, 1); // #511
             if (step >= 0 && cases[step].strip)
             {
                 owner.transform.rotation = spaceTurn;

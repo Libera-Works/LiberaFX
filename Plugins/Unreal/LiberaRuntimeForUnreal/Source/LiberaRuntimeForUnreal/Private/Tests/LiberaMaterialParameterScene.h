@@ -54,6 +54,7 @@ struct FPose
 {
     FRotator Turn = FRotator::ZeroRotator;
     double Scale = 1;
+    bool bMirrored = false; // the owner, from left to right (#511)
     bool bMarkerOnly = false; // the camera has the second effect's marker and none of the particles
     bool bPair = false; // the picture of all three engines: 8 m around (0, 3 m), the effects two metres apart
     UTexture2D* Texture = nullptr; // #380 the material's own texture; with it the effects of the picture stand upright

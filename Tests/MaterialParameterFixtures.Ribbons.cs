@@ -18,6 +18,8 @@ namespace LiberaFx.Tests;
 //   bump-{cpu,gpu}-{chain,sprite,model}.lfxp   the same with a picture in the material's Normal slot that leans by (0.28, -0.6) along U and V (#490). Sprites and
 //                                 the flat model show it in the axes of the camera
 //   bumpmirror-{cpu,gpu}-chain.lfxp   the strip of bump-* under a Draw Matrix that mirrors X (#511)
+//   bumpowner-{cpu,gpu}-chain.lfxp    the strip of bump-*: the engine tests mirror the effect's owner (#511). bump-{cpu,gpu}-{trail,path}: the same strip by another rule. A trail runs up
+//   bumpfacing-{cpu,gpu}-chain.lfxp   the same on a strip that turns to the camera
 //   normalgiven-*, bumpgiven-{cpu,gpu}-chain.lfxp   normal-* and bump-* whose Render Graph gives the Width Direction the strip has anyway, (0.8, 0, 0.6): the same picture
 //   bumpgivenmirror-{cpu,gpu}-chain.lfxp    bumpgiven-* under the mirror of bumpmirror-*: the same picture again
 //   normalflip-*, bumpflip-{cpu,gpu}-chain.lfxp    the same with the opposite direction: the strip faces the same way, and its picture is the other way round
@@ -40,6 +42,10 @@ internal static partial class MaterialParameterFixtures
             Save($"normal-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(false), Turned));
             Save($"bump-{engine}-chain", RibbonGraph(engine, "TopologyChain", Bumped(false), Turned));
             Save($"bumpmirror-{engine}-chain", Mirrored(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned)));
+            Save($"bumpowner-{engine}-chain", RibbonGraph(engine, "TopologyChain", Bumped(false), Turned));
+            Save($"bumpfacing-{engine}-chain", RibbonGraph(engine, "TopologyChain", Bumped(false)));
+            Save($"bump-{engine}-trail", Even(RibbonGraph(engine, "TopologyTrail", Bumped(false), Turned)));
+            Save($"bump-{engine}-path", RibbonGraph(engine, "TopologyShortestPath", Bumped(false), Turned));
             Save($"normalgiven-{engine}-chain", Given(RibbonGraph(engine, "TopologyChain", Normal(false), Turned)));
             Save($"bumpgiven-{engine}-chain", Given(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned)));
             Save($"bumpgivenmirror-{engine}-chain", Mirrored(Given(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned))));
@@ -105,6 +111,14 @@ internal static partial class MaterialParameterFixtures
         };
     }
 
+    // A trail as wide and as bright at its end as at its head.
+    private static GraphSnapshot Even(GraphSnapshot graph) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => node.ChildGraph?.Nodes.Any(item => item.Kind == TopologyLayer.TrailKind) == true
+            ? Changed(node, kind => kind == TopologyLayer.TrailKind, trail => trail with { Parameters = [.. trail.Parameters!, Parameter("tailWidth", "float", 1.0), Parameter("tailAlpha", "float", 1.0)] })
+            : node)]
+    };
+
     // The owner's matrix with X the other way round.
     private static GraphSnapshot Mirrored(GraphSnapshot graph)
     {
@@ -159,7 +173,8 @@ internal static partial class MaterialParameterFixtures
         else
         {
             (system, pin, var layer) = ParticleRibbon(engine == "gpu", Node(rule, rule == "TopologyTrail"
-                ? [Parameter("points", "int", 16), Parameter("maxAge", "float", 0.5)] : []), 1, settings);
+                ? [Parameter("points", "int", 16), Parameter("maxAge", "float", 0.5)]
+                : rule == "TopologyShortestPath" ? [Parameter("radius", "float", 1.5), Parameter("maxDistance", "float", 100)] : []), 1, settings);
             nodes.Add(layer);
         }
         nodes.Add(system);

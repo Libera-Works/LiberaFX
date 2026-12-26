@@ -202,6 +202,10 @@ func cases() -> void: # engine_model_smoke.gd has its own
 		await ribbon_normal("normal-" + engine + "-chain", Vector3(0.6, 0, -0.8))
 		await ribbon_normal("bump-" + engine + "-chain", BUMP_CHAIN)
 		await ribbon_normal("bumpmirror-" + engine + "-chain", BUMP_CHAIN)
+		await ribbon_normal("bumpowner-" + engine + "-chain", BUMP_CHAIN)
+		await ribbon_normal("bumpfacing-" + engine + "-chain", BUMP_FACING)
+		await ribbon_normal("bump-" + engine + "-trail", BUMP_TRAIL)
+		await ribbon_normal("bump-" + engine + "-path", BUMP_CHAIN)
 		await ribbon_normal("normalgiven-" + engine + "-chain", Vector3(0.6, 0, -0.8))
 		await ribbon_normal("bumpgiven-" + engine + "-chain", BUMP_CHAIN)
 		await ribbon_normal("bumpgivenmirror-" + engine + "-chain", BUMP_CHAIN)
@@ -238,6 +242,8 @@ func start(package: String, material: Material, count := 4, cube_size := 0.4, te
 	for index in count:
 		var holder := Node3D.new()
 		holder.position = Vector3(PLACES[index], 0, 0)
+		if package.begins_with("bumpowner"):
+			holder.scale = Vector3(-1, 1, 1)
 		root.add_child(holder)
 		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 		holder.add_child(player)
@@ -696,8 +702,11 @@ func ribbon_edges() -> void:
 # The normals of the bump-* effects: a picture in the Normal slot that leans by (0.28, -0.6) along U and V. On the strip U runs down, from
 # the oldest particle, and V along (0.8, 0, 0.6). Sprites and the flat model show it in the axes of the camera: U to the right, V down on a sprite and up on a Plane.
 # bumpgiven-*, normalgiven-*: the same with the strip's own side as its Width Direction (#494). bumpflip-*, normalflip-*: with the opposite one, so V runs the other way.
-# bumpmirror-*: the same under a mirrored Draw Matrix (#511). The strip has the same places and the same UV.
+# bumpmirror-*: the same under a mirrored Draw Matrix (#511). The strip has the same places and the same UV. bumpowner-*: its node is mirrored.
+# bumpfacing-*: the strip turns to the camera.
 const BUMP_CHAIN := Vector3(-0.03, -0.28, -0.9595)
+const BUMP_FACING := Vector3(-0.6, -0.28, -0.7494)
+const BUMP_TRAIL := Vector3(0.9296, 0.28, -0.2395) # runs up, so its picture is turned by half a turn
 const BUMP_FLIPPED := Vector3(0.9296, -0.28, -0.2395)
 const BUMP_FLAT := {"sprite": Vector3(0.28, 0.6, 0.7494), "model": Vector3(0.28, -0.6, 0.7494)}
 

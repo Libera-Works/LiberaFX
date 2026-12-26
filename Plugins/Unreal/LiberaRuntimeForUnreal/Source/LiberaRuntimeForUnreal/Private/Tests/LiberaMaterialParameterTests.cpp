@@ -293,7 +293,8 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        actor->SetActorTransform(FTransform(pose.bPair && !pose.Texture && !pose.bUpright ? FQuat(0.1, 0.2, 0.3, 0.92736185).GetNormalized() : pose.Turn.Quaternion(), place, FVector(pose.Scale)));
+        actor->SetActorTransform(FTransform(pose.bPair && !pose.Texture && !pose.bUpright ? FQuat(0.1, 0.2, 0.3, 0.92736185).GetNormalized() : pose.Turn.Quaternion(), place,
+            FVector(1, pose.bMirrored ? -1 : 1, 1) * pose.Scale));
         auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = package.Get();
@@ -379,7 +380,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
         auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
         effect->GetNativePrimitiveSortInfo(primitives);
         // A particle ribbon's effect has a Sprite card of size zero too.
-        const auto ribbon = FString(name).StartsWith(TEXT("ribbon")) && (FString(name).Contains(TEXT("chain")) || FString(name).Contains(TEXT("trail")) || FString(name).Contains(TEXT("pu-net")));
+        const auto ribbon = FString(name).StartsWith(TEXT("ribbon")) && (FString(name).Contains(TEXT("chain")) || FString(name).Contains(TEXT("trail")) || FString(name).Contains(TEXT("pu-path")) || FString(name).Contains(TEXT("pu-net")));
         if (!stage) test.TestEqual(*FString::Printf(TEXT("%s: primitives that draw an effect"), name), primitives.Num(), ribbon ? 2 : 1);
         for (const auto& primitive : primitives) shown.CustomDataFloats = FMath::Max(shown.CustomDataFloats, primitive.CustomDataFloats);
     }
@@ -899,12 +900,13 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
     const auto extent = kLbDistance * FMath::Tan(FMath::DegreesToRadians(15.0));
     // Normal / 2 + 0.5: on the strip U runs down, from the oldest particle, and V along (0.8, 0, 0.6). U is to the right on the others, V down on a
     // sprite and up on a Plane.
-    const auto kLbBumpOnChain = FVector(.485, .36, .0203), kLbBumpFlipped = FVector(.9648, .36, .3803), kLbBumpOnSprite = FVector(.64, .8, .8747), kLbBumpOnModel = FVector(.64, .2, .8747);
+    const auto kLbBumpOnChain = FVector(.485, .36, .0203), kLbBumpFlipped = FVector(.9648, .36, .3803), kLbBumpFacing = FVector(.2, .36, .1253), kLbBumpOnTrail = FVector(.9648, .64, .3803), kLbBumpOnSprite = FVector(.64, .8, .8747), kLbBumpOnModel = FVector(.64, .2, .8747);
     for (const auto* package : {TEXT("values-cpu-chain"), TEXT("values-gpu-chain"), TEXT("values-cpu-net"), TEXT("values-gpu-net"), TEXT("links-direct-net"),
              TEXT("values-cpu-trail"), TEXT("values-gpu-trail"), TEXT("color-cpu-trail"), TEXT("color-gpu-trail"), TEXT("tile-cpu-chain"), TEXT("tile-gpu-chain"), TEXT("tile-direct-ribbon"),
              TEXT("normal-cpu-chain"), TEXT("normal-gpu-chain"), TEXT("normalcamera-cpu-chain"), TEXT("normalcamera-gpu-chain"),
              TEXT("bump-cpu-chain"), TEXT("bump-gpu-chain"), TEXT("bump-cpu-sprite"), TEXT("bump-gpu-sprite"), TEXT("bump-cpu-model"), TEXT("bump-gpu-model"),
-             TEXT("bumpmirror-cpu-chain"), TEXT("bumpmirror-gpu-chain"),
+             TEXT("bumpmirror-cpu-chain"), TEXT("bumpmirror-gpu-chain"), TEXT("bumpowner-cpu-chain"), TEXT("bumpowner-gpu-chain"),
+             TEXT("bumpfacing-cpu-chain"), TEXT("bumpfacing-gpu-chain"), TEXT("bump-cpu-trail"), TEXT("bump-gpu-trail"), TEXT("bump-cpu-path"), TEXT("bump-gpu-path"),
              TEXT("normalgiven-cpu-chain"), TEXT("normalgiven-gpu-chain"), TEXT("bumpgiven-cpu-chain"), TEXT("bumpgiven-gpu-chain"),
              TEXT("bumpgivenmirror-cpu-chain"), TEXT("bumpgivenmirror-gpu-chain"),
              TEXT("normalflip-cpu-chain"), TEXT("normalflip-gpu-chain"), TEXT("bumpflip-cpu-chain"), TEXT("bumpflip-gpu-chain"),
@@ -912,7 +914,9 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
     {
         auto shown = FShown{};
         const auto name = FString(TEXT("ribbon ")) + package;
-        if (!Show(*this, FPaths::Combine(directory, FString(package) + TEXT(".lfxp")), unused.Get(), *name, shown, {}, 225)) continue; // three particles live
+        auto pose = FPose{};
+        pose.bMirrored = name.Contains(TEXT("bumpowner")); // #511
+        if (!Show(*this, FPaths::Combine(directory, FString(package) + TEXT(".lfxp")), unused.Get(), *name, shown, {}, 225, false, pose)) continue; // three particles live
         TestEqual(*(name + TEXT(": no texture is made for the material")), shown.Textures, 0);
         const auto color = name.Contains(TEXT("color")), tile = name.Contains(TEXT("tile")), normal = name.Contains(TEXT("normal")), bump = name.Contains(TEXT("bump")), twist = name.Contains(TEXT("twist"));
         const auto links = name.Contains(TEXT("links")); // #479: Particle Seed on a net over a Point Set, one grey for each link
@@ -944,7 +948,8 @@ bool FLiberaRibbonMaterialPixelTest::RunTest(const FString&)
             // #490: Surface Normal / 2 + 0.5 on a strip that faces (0.6, 0, -0.8) in LIBERA's axes; the camera's Z looks at the viewer.
             else if (normal) good = value.Equals(FVector(0.8, 0.5, name.Contains(TEXT("normalcamera")) ? 0.9 : 0.1), 0.004);
             // The same with a picture in the Normal slot that leans by (0.28, -0.6) along U and V. Sprites and models show it in the axes of the camera.
-            else if (bump) good = value.Equals(name.Contains(TEXT("bumpflip")) ? kLbBumpFlipped : name.Contains(TEXT("chain")) ? kLbBumpOnChain : name.Contains(TEXT("sprite")) ? kLbBumpOnSprite : kLbBumpOnModel, 0.004);
+            else if (bump) good = value.Equals(name.Contains(TEXT("bumpflip")) ? kLbBumpFlipped : name.Contains(TEXT("bumpfacing")) ? kLbBumpFacing : name.Contains(TEXT("sprite")) ? kLbBumpOnSprite
+                : name.Contains(TEXT("model")) ? kLbBumpOnModel : name.Contains(TEXT("trail")) ? kLbBumpOnTrail : kLbBumpOnChain, name.Contains(TEXT("bumpfacing")) ? 0.15 : 0.004); // the camera sees each strip from another side
             // #501: the strip twists from particle to particle, and between two of them the normal turns evenly. Only near its middle, where the strip
             // is at the depth of the particles.
             else if (twist)
