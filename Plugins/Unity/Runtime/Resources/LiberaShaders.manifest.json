@@ -1461,6 +1461,9 @@
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
       "textHash": "2962cfb01e2f379fb4534a18368f9e77067e3d1024beb5fad8ba99f9ed40967b",
+      "sources": [
+        "Runtime/Resources/LiberaGpuParticleD3D12.compute"
+      ],
       "bindings": [
         {
           "name": "Particles",

@@ -1578,6 +1578,7 @@
         "Plugins/Unity/Runtime/Gpu/LiberaGpuRetirement.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs",
         "Plugins/Unity/Runtime/Resources/LiberaGpuParticle.compute",
+        "Plugins/Unity/Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Plugins/Unity/Runtime/Resources/LiberaGpuParticleCustom.hlsl",
         "Plugins/Unity/Runtime/Resources/LiberaGpuSelectedFrame.hlsl",
         "Plugins/Unity/Runtime/Resources/LiberaParticleCustom.hlsl",

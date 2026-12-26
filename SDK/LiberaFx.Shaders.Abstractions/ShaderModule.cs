@@ -94,7 +94,11 @@ public sealed record ShaderProfileBackend
 
 /// <summary>Where a backend writes a profile, relative to its plugin root.</summary>
 public sealed record ShaderProfileOutput(string Path, string? Guard = null, string? CppNamespace = null, string? CppSymbol = null,
-    string? ShaderName = null);
+    string? ShaderName = null)
+{
+    /// <summary>Unity, compute only: a second file with the same text for the DXC compiler, which the plugin loads on Direct3D 12 (#577).</summary>
+    public string? Direct3D12Path { get; init; }
+}
 
 public sealed record ShaderProfile
 {

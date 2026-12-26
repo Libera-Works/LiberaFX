@@ -34,17 +34,18 @@ internal static partial class ShaderSdkTests
             reduce.Contains("LiberaAtomicCompareExchange_LiberaGpuFieldReduceCells(base,0u,key + 1u)", StringComparison.Ordinal),
             "LIBERA_ATOMIC_COMPARE_EXCHANGE becomes an HLSL helper call.");
         Require(PortableSource.Check("uint point = 0u;").Count != 0, "HLSL reserved words are rejected as names.");
-        // Imports: the GPU particle interpreters share GpuSupport/GpuInterpreterCore (and World Field) on every engine,
-        // once a shader: Godot writes one GLSL text a kernel (gpu-particle: Simulate and ClearEvents, #175).
         // FXC compiles a function again for each place that calls it: the large column read has one (#577).
         Require(shaders.Where(item => item.Module.Id == "gpu-particle" && item.Backend.Id != "godot").All(item =>
-                Regex.Matches(item.AllText(), @"= LiberaPointSetReadColumn\(").Count == 1 && Regex.Matches(item.AllText(), @"\bLiberaPointSetReadColumn\(").Count == 2),
+                Regex.Matches(item.Output.Content, @"= LiberaPointSetReadColumn\(").Count == 1 && Regex.Matches(item.Output.Content, @"\bLiberaPointSetReadColumn\(").Count == 2),
             "The GPU particle shader reads the columns of a Point Set from one place.");
+        // Imports: the GPU particle interpreters share GpuSupport/GpuInterpreterCore (and World Field) on every engine,
+        // once a shader: Godot writes one GLSL text a kernel (gpu-particle: Simulate and ClearEvents, #175),
+        // Unity the GPU particles a second time, for Direct3D 12 (#577).
         foreach (var id in new[] { "gpu-particle", "gpu-render-graph" })
         {
             var outputs = shaders.Where(item => item.Module.Id == id).ToArray();
             Require(outputs.Length == 3 && outputs.All(item =>
-                    Regex.Matches(item.AllText(), @"\bLiberaGpuPureOperation\(uint op").Count == (item.Backend.Id == "godot" ? item.Module.Kernels.Count : 1) &&
+                    Regex.Matches(item.AllText(), @"\bLiberaGpuPureOperation\(uint op").Count == (item.Backend.Id switch { "godot" => item.Module.Kernels.Count, "unity" when id == "gpu-particle" => 2, _ => 1 }) &&
                     item.AllText().Contains("LiberaGpuCurlNoise", StringComparison.Ordinal) &&
                     item.AllText().IndexOf("struct LiberaParticle", StringComparison.Ordinal) <
                     item.AllText().IndexOf(item.Backend.Id == "unreal" ? (id == "gpu-particle" ? "LiberaGpuParticles;" : "LiberaGpuRenderParticles;") : "LiberaGpuPureOperation(", StringComparison.Ordinal)),
@@ -128,9 +129,12 @@ internal static partial class ShaderSdkTests
                     Regex.Matches(item.Output.Sources[0].Content, @"^const char\* const kLb\w+ =$", RegexOptions.Multiline).Count &&
                 manifests[Path.Combine("Plugins/Godot", ShaderSdk.ManifestFileName)].Contains(
                     $"\"sources\": [\n        \"{item.Output.Sources[0].Path}\"", StringComparison.Ordinal)) &&
-            shaders.Where(item => item.Backend.Id != "godot").All(item => item.Output.Sources.Count == 0) &&
-            !manifests.Where(item => !item.Key.Contains("Godot", StringComparison.Ordinal)).Any(item => item.Value.Contains("\"sources\"", StringComparison.Ordinal)),
-            "Godot headers declare the constants extern and the manifest lists the .cpp that defines them; other backends have no sources.");
+            !manifests.Where(item => item.Key.Contains("Unreal", StringComparison.Ordinal)).Any(item => item.Value.Contains("\"sources\"", StringComparison.Ordinal)),
+            "Godot headers declare the constants extern and the manifest lists the .cpp that defines them; Unreal has no sources.");
+        var second = shaders.Where(item => item.Backend.Id != "godot" && item.Output.Sources.Count != 0).ToArray();
+        Require(second.Length == 1 && second[0].Module.Id == "gpu-particle" && second[0].Backend.Id == "unity" &&
+            second[0].Output.Sources.Single() is { Path: "Runtime/Resources/LiberaGpuParticleD3D12.compute" } dxc && dxc.Content == "#pragma use_dxc\n" + second[0].Output.Content,
+            "Only Unity's GPU particle shader is written a second time, with the same text for the DXC compiler (#577).");
         Require(Compatibility(root) == ShaderSdk.ShaderAbi, "SDK/compatibility.json records the same shader ABI.");
 
         var stale = ShaderGenerator.Write(root, shaders, verify: true);
@@ -602,8 +606,8 @@ ParticleMaterialValues MakeParticle()
             var compiles = new List<(string Backend, string Variant, string Source, string Entry, string Profile, string Version)>();
             foreach (var shader in shaders.Where(item => item.Backend.Id is "unreal" or "unity"))
             {
-                // Unreal's Platform.ush only exists inside the engine.
-                var text = shader.AllText().Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal);
+                // Unreal's Platform.ush only exists inside the engine. The content alone: Unity's second file of the GPU particles has the same text (#577).
+                var text = shader.Output.Content.Replace("#include \"/Engine/Public/Platform.ush\"\n", "", StringComparison.Ordinal);
                 // Generated Unreal libraries included by other modules (World Field in Fluid 3D, the
                 // Fluid 2D shading in its surface pass): inline them.
                 if (shader.Backend.Id == "unreal")

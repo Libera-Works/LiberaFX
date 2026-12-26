@@ -747,7 +747,14 @@ The first time a project writes its shaders, the editor must be restarted; later
      a build for both keeps both. Measured with a tiny player: Direct3D 12 alone 11 s, both 355 s, an export without the second file 278 s.
    - An export without the second file still works: Direct3D 12 loads the first one, slowly, and one warning asks to write the shaders again.
    - Vulkan stays on FXC, because Unity calls DXC there not ready for production.
-   - Only the project's interpreter has it. The shipped shaders keep FXC (`shader-sdk.md` §6.1 has the reasons).
+   - Since #577 the shipped interpreter has the same second file (`LiberaGpuParticleD3D12.compute`, from `"direct3D12Path"` in `GpuParticle.shader.json`), and the build leaves out
+     the one that the player does not load. All other shipped shaders keep FXC (`shader-sdk.md` §6.1 has the reasons).
+   - FXC against DXC for the shipped one (#577; Unity 6.3, Direct3D 12, Radeon RX 6700 XT, sixteen samples, five of them with fluids, 180 frames each): ready in 2.6 to 6 s instead of 161 to 308 s.
+     The same particles are born, alive and dead in each frame, with the same slots and seeds. After one step the largest difference is 6.3e-6 (tolerance 1e-5). Over 180 frames
+     single particles near many points drift apart: at most 0.48 in a velocity (`GpuRibbonDust`, 394 of 1,120,000 numbers over 1e-5). The pictures are the same to the eye:
+     at most 17 pixels of a picture differ visibly in value.
+   - Direct3D 11 stays on FXC. `LiberaPointSetRead` reads its columns from one call in a `LIBERA_LOOP`: 10,634 to 9,289 instructions, 308 to 161 s in Unity, results bit-identical.
+     The largest part left is `LiberaWorldFieldRead` (without it 98 s). Before a long compile the editor says once what it waits for and about how long (`LiberaComputeClone`).
 3. **Check before the import.** The converter compiles the text with dxc and reports a mistake with file and line in seconds, before any
    engine sees it. A mistake then never costs an fxc run.
    Found with #327: a mistake costs little in Unity either way. fxc stops at it after 0.1 s, with the pack's file and line. Only a function that compiles

@@ -49,7 +49,7 @@ namespace LiberaFx.Unity
             var list = new List();
             try { JsonUtility.FromJsonOverwrite(asset.text, list); }
             catch (ArgumentException) { } // reported below as made for another version
-            if (string.IsNullOrEmpty(list.table) || list.shipped != Shipped())
+            if (string.IsNullOrEmpty(list.table) || list.shipped != ShippedHash())
             {
                 Report(ListName + " was made for another version of this package." + Again);
                 return null;
@@ -61,7 +61,7 @@ namespace LiberaFx.Unity
         }
 
         // The text of this package's shader (ProjectShaderCommand.cs): other bindings or packet fields would draw nonsense without an error.
-        static string Shipped()
+        static string ShippedHash()
         {
             var manifest = new Manifest();
             var asset = Resources.Load<TextAsset>("LiberaShaders.manifest");
@@ -69,13 +69,18 @@ namespace LiberaFx.Unity
             return Array.Find(manifest.shaders, entry => entry.module == "gpu-particle")?.textHash;
         }
 
-        internal const string ShaderName = "LiberaProjectGpuParticle", Direct3D12Name = ShaderName + "D3D12";
+        internal const string ShaderName = "LiberaProjectGpuParticle", Direct3D12Name = ShaderName + Direct3D12;
+        internal const string ShippedName = "LiberaGpuParticle";
+        const string Direct3D12 = "D3D12";
 
         /// <summary>
-        /// The file for a graphics API. The one for Direct3D 12 is compiled with DXC, in seconds instead of minutes. Decided by the API: on Direct3D 11 that
-        /// shader says that it is supported, and does nothing.
+        /// The file for a graphics API, of the project's shader or the shipped one. The one for Direct3D 12 is compiled with DXC, in seconds instead of
+        /// minutes (#327, #577). Decided by the API: on Direct3D 11 that shader says that it is supported, and does nothing.
         /// </summary>
-        internal static string NameFor(GraphicsDeviceType api) => api == GraphicsDeviceType.Direct3D12 ? Direct3D12Name : ShaderName;
+        internal static string NameFor(GraphicsDeviceType api, string name = ShaderName) => api == GraphicsDeviceType.Direct3D12 ? name + Direct3D12 : name;
+
+        /// <summary>The shipped particle simulation for this graphics API.</summary>
+        internal static ComputeShader Shipped() => Resources.Load<ComputeShader>(NameFor(SystemInfo.graphicsDeviceType, ShippedName));
 
         /// <summary>The particle simulation: the project's, or the shipped one. Null: missing from Resources.</summary>
         internal static ComputeShader Simulation()
@@ -91,6 +96,7 @@ namespace LiberaFx.Unity
                     Debug.LogWarning("LIBERA FX: " + name + " is missing, so Direct3D 12 uses " + ShaderName + ", which Unity compiles for minutes." + Again);
                     name = ShaderName;
                 }
+                if (own) LiberaComputeClone.Compile(own);
                 // A kernel that does not compile is missing, or not supported once it was asked for.
                 var found = !own ? name + " is missing." + Again
                     : !own.HasKernel("Simulate") || !own.IsSupported(own.FindKernel("Simulate")) ? CompilerMessage(own) ?? name + " does not compile, or not for this GPU."
@@ -100,7 +106,7 @@ namespace LiberaFx.Unity
                 NativeGpuPayload.SetProjectOperators(null);
                 Report(found);
             }
-            var shipped = Resources.Load<ComputeShader>("LiberaGpuParticle");
+            var shipped = Shipped();
             return simulation = shipped && shipped.HasKernel("Simulate") ? shipped : null;
         }
 

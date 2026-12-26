@@ -65,8 +65,15 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
             foreach (var kernel in module.Kernels) text.Append("#pragma kernel ").Append(kernel.Name).Append('\n');
         text.Append(context.Banner(module)).Append('\n');
         text.Append(ModuleAssembler.GuardStart(output.Guard)).Append(assembled.Body).Append(ModuleAssembler.GuardEnd(output.Guard));
-        return new(output.Path, text.ToString(), assembled.Bindings);
+        return new(output.Path, text.ToString(), assembled.Bindings)
+        {
+            // A file of its own: Unity cannot limit the pragma to Direct3D 12, and on Direct3D 11 such a shader does nothing without an error.
+            Sources = output.Direct3D12Path is { } path ? [new(path, UseDxc + text)] : []
+        };
     }
+
+    /// <summary>The first line of a compute shader that Unity compiles with DXC: seconds instead of minutes for a large kernel.</summary>
+    public const string UseDxc = "#pragma use_dxc\n";
 
     private static HlslDialect Dialect => new((_, name) => "_" + name, rowVectors: false, inlineSamplers: true);
 

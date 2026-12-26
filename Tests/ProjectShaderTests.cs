@@ -178,7 +178,9 @@ internal static class ProjectShaderTests
         // Without what was added it is the shipped shader.
         var rest = Regex.Replace(text, @"^#pragma kernel LiberaTable_\w+\n|\n\[numthreads\(1, 1, 1\)\] void LiberaTable_\w+\(\) \{\}\n$|\n// The project's node packs.*?return 0\.0;\n\}\n\n|    else if \(op >= 1024u\)\n    \{.*?\n    \}\n", "", RegexOptions.Singleline);
         Require(rest == File.ReadAllText(Path.Combine(package, "LiberaGpuParticle.compute")).Replace("\r\n", "\n"), "It is the shipped shader and the project's functions");
-        // Direct3D 12 gets the same text for the other compiler.
+        // Direct3D 12 gets the same text for the other compiler, in the package (#577) and in the project's files.
+        string Shipped(string name) => File.ReadAllText(Path.Combine(package, name)).Replace("\r\n", "\n");
+        Require(Shipped("LiberaGpuParticleD3D12.compute") == "#pragma use_dxc\n" + Shipped("LiberaGpuParticle.compute"), "The package has the shader for DXC too");
         var other = File.ReadAllText(Path.Combine(output, "LiberaProjectGpuParticleD3D12.compute"));
         Require(!text.Contains("use_dxc", StringComparison.Ordinal) && other.StartsWith("#pragma use_dxc\n", StringComparison.Ordinal)
             && Regex.Replace(other["#pragma use_dxc\n".Length..], "#line [0-9]+ \"LiberaProject.*", "") == Regex.Replace(text, "#line [0-9]+ \"LiberaProject.*", ""), "Direct3D 12 has the same shader for DXC");

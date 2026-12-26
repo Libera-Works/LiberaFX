@@ -142,7 +142,7 @@ internal static partial class ProjectShaderCommand
             $"\n[numthreads(1, 1, 1)] void LiberaTable_{table}() {{}}\n";
         // The second file is the same text for the DXC compiler: seconds instead of minutes (user, 2026-12-23). It is a file of its own because Unity
         // cannot limit the pragma to Direct3D 12, and on Direct3D 11 such a shader does nothing without an error.
-        foreach (var (file, compiler) in new[] { (UnityName(output), ""), (UnityDirect3D12Name(output), "#pragma use_dxc\n") })
+        foreach (var (file, compiler) in new[] { (UnityName(output), ""), (UnityDirect3D12Name(output), UnityShaderBackend.UseDxc) })
             Write(outdir, file, Lines(compiler + text, index => $"\"{files[index - 1]}\"", $"\"{file}\""));
         Write(outdir, UnityList, JsonSerializer.Serialize(new { schemaVersion = 1, shipped = fingerprint, table, packs = list }, Indented) + "\n");
     }

@@ -17,7 +17,7 @@ namespace LiberaFx.Unity
             if (packet == null || packet.Length < LiberaGpuProgram.BlockBytes || packet.Length % 16 != 0 ||
                 particles == null || particles.Length == 0)
                 throw new ArgumentException("A packet and particles are required.");
-            var source = Resources.Load<ComputeShader>("LiberaGpuParticle");
+            var source = LiberaFxProjectShaders.Shipped();
             if (source == null || !source.HasKernel("Simulate")) throw new InvalidOperationException("The shared interpreter is missing.");
             var registerCount = BitConverter.ToUInt32(packet, 16);
             var customStride = BitConverter.ToUInt32(packet, 52);

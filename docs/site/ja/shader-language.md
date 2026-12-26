@@ -122,6 +122,7 @@ title: Libera 中間シェーダー言語（.lsl）
   - `imports`：特定バックエンドの出力にだけ差し込む `.lsl` ファイル。
 - `outputs.<id>`：
   - `path`：バックエンドの `PluginRoot` からの相対出力パス。Godot 出力は `.h` で終わる必要があります。`material` だけは `.gdshaderinc` でも構いません。そのときは、プロジェクトのシェーダーから使うインクルードファイルそのものになります。GLSL にない HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`）の代わりは入りません。
+  - `direct3D12Path`：任意。Unity の compute 出力用です。同じシェーダーに `#pragma use_dxc` を付けた 2 つ目のファイルを、Direct3D 12 用に書き出します。どちらを使うかは、シェーダーを読み込むコードがグラフィックス API で選びます。
   - `guard`：任意の `#ifndef <guard> / #define <guard> ... #endif` インクルードガード。
   - `cppNamespace` / `cppSymbol`：Godot で必須（`cppSymbol` の既定値は `"source"`、定数名は `kLb<PascalCaseSymbol>`）。
   - `shaderName`：Unity `raster` 出力で必須（`Shader "<shaderName>"`）。
