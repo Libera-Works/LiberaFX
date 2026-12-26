@@ -41,6 +41,9 @@ public sealed partial class ChatWindow
         SetStatus("SelectionAttached");
     }
 
+    private static void NameReference(Button button) =>
+        Avalonia.Automation.AutomationProperties.SetName(button, Text("JumpToNode") + ": " + button.Content);
+
     private void ShowNodeReferences(string text)
     {
         _nodeReferences.Children.Clear();
@@ -53,7 +56,7 @@ public sealed partial class ChatWindow
                 Margin = new Thickness(0, 0, 6, 6)
             };
             ToolTip.SetTip(button, reference.Label);
-            Avalonia.Automation.AutomationProperties.SetName(button, Text("JumpToNode") + ": " + reference.Label);
+            NameReference(button);
             button.Click += (_, _) =>
             {
                 if (_busy) return;

@@ -5,8 +5,10 @@ using System.Text.Json;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using LiberaFx.Extensions.Abstractions;
 using LiberaFx.Services.Mcp;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using LiberaFx.Views.Windows;
@@ -55,6 +57,7 @@ internal static class ChatUi47Tests
             {
                 throw new Exception("The selected adapter must show its destination and privacy notice.");
             }
+            KeptViewsFollowTheLanguage(main, window);
             adapter.Mode = "continue";
             Invoke(connect);
             await WaitAsync(() => input.IsEnabled, "MCP connection without sharing consent");
@@ -71,6 +74,7 @@ internal static class ChatUi47Tests
             {
                 throw new Exception("The provider received project context without consent.");
             }
+            await LanguageKeepsTheConversationAsync(window, adapter, input, send);
             Invoke(disconnect);
             adapter.Continuation = null;
             adapter.Mode = "edit";
@@ -168,6 +172,81 @@ internal static class ChatUi47Tests
         }
     }
 
+    // #550: the dock keeps these two views, so they have to say after a change what a new view says.
+    private static void KeptViewsFollowTheLanguage(MainViewModel main, ChatWindow chat)
+    {
+        using var game = main.CreateLiveGameView();
+        InLanguages(language =>
+        {
+            using var newChat = new ChatWindow(main);
+            Field<ComboBox>(newChat, "_adapters").SelectedIndex = Field<ComboBox>(chat, "_adapters").SelectedIndex;
+            using var newGame = main.CreateLiveGameView();
+            foreach (var (kept, made) in new (Control, Control)[] { (chat, newChat), (game, newGame) })
+            {
+                var (says, should) = (Words(kept), Words(made));
+                if (should.Length < 10) throw new Exception($"{kept.GetType().Name}: only {should.Length} texts were found.");
+                var old = says.Except(should).ToArray();
+                if (old.Length != 0 || says.Length != should.Length)
+                    throw new Exception($"{kept.GetType().Name} does not follow the language {language}: {string.Join(" | ", old)}");
+            }
+        });
+    }
+
+    // The conversation, a message that is half written and a request that is under way stay as they are.
+    private static async Task LanguageKeepsTheConversationAsync(ChatWindow window, SyntheticAdapter adapter, TextBox input, Button send)
+    {
+        var transcript = Field<TextBox>(window, "_transcript");
+        var status = Field<TextBlock>(window, "_status");
+        var said = transcript.Text;
+        if (string.IsNullOrEmpty(said)) throw new Exception("There is no conversation to keep.");
+        input.Text = "Half written";
+        InLanguages(language =>
+        {
+            if (transcript.Text != said || input.Text != "Half written" || !input.IsEnabled ||
+                status.Text != LocalizationService.Shared.Get("Chat.Connected"))
+                throw new Exception($"The language {language} changed the conversation: {status.Text}");
+        });
+        adapter.Mode = "hold";
+        adapter.Held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = adapter.Calls;
+        Invoke(send);
+        try { await WaitAsync(() => adapter.Calls == calls + 1, "Request under way"); }
+        catch (TimeoutException) { throw new TimeoutException("Request under way: " + status.Text); }
+        InLanguages(language =>
+        {
+            if (input.IsEnabled || !Field<Button>(window, "_cancel").IsEnabled || status.Text != LocalizationService.Shared.Get("Chat.Waiting"))
+                throw new Exception($"The language {language} ended the request: {status.Text}");
+        });
+        adapter.Held.SetResult();
+        await WaitAsync(() => input.IsEnabled, "Answer after the language changed");
+        if (adapter.Calls != calls + 1 || transcript.Text?.StartsWith(said, StringComparison.Ordinal) != true ||
+            !transcript.Text.Contains("Half written") || !transcript.Text.Contains("The held answer") || adapter.Continuation?.Messages.Count != 3)
+            throw new Exception("The request or the conversation was lost with the language: " + transcript.Text);
+    }
+
+    // Each language once, and the first one again at the end.
+    private static void InLanguages(Action<string> check)
+    {
+        var text = LocalizationService.Shared;
+        var first = text.SelectedLanguage;
+        try
+        {
+            foreach (var language in text.Languages.Where(item => item != first).Append(first).ToArray())
+            {
+                text.SelectedLanguage = language;
+                check(language.Id);
+            }
+        }
+        finally { text.SelectedLanguage = first; }
+    }
+
+    private static string[] Words(Control view) => [.. view.GetSelfAndLogicalDescendants().OfType<Control>().SelectMany(control => new[]
+    {
+        (control as TextBlock)?.Text, (control as TextBox)?.PlaceholderText, (control as ContentControl)?.Content as string,
+        ToolTip.GetTip(control) as string, Avalonia.Automation.AutomationProperties.GetName(control),
+        control is ComboBox box ? string.Join(", ", box.Items) + " > " + box.SelectedItem : null
+    }).OfType<string>().Where(word => word.Length > 0).Order(StringComparer.Ordinal)];
+
     private static T Field<T>(object instance, string name) =>
         (T)instance.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(instance)!;
     private static void Invoke(Button button) =>
@@ -191,6 +270,7 @@ internal static class ChatUi47Tests
         public string Mode = "edit";
         public int Calls;
         public ChatRequest? Continuation;
+        public TaskCompletionSource Held = new();
         public async Task<ChatReply> SendAsync(ChatRequest request, CancellationToken cancellation)
         {
             Calls++;
@@ -198,6 +278,12 @@ internal static class ChatUi47Tests
             {
                 Continuation = request;
                 return new ChatReply("Synthetic explanation continued with the current graph.", []);
+            }
+            if (Mode == "hold")
+            {
+                await Held.Task.WaitAsync(cancellation);
+                Continuation = request;
+                return new ChatReply("The held answer.", []);
             }
             if (Mode == "wait") await Task.Delay(Timeout.Infinite, cancellation);
             if (request.Messages.Any(m => m.Role == "tool"))

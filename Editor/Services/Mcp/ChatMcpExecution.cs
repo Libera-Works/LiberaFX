@@ -61,6 +61,7 @@ public static class ChatMcpExecution
         private readonly CancellationTokenSource _changed = new();
         private GraphSnapshot _document;
         private GraphSnapshot _level;
+        private IReadOnlyList<Guid> _path;
         private bool _executing;
         private volatile bool _invalid;
         private bool _disposed;
@@ -73,6 +74,7 @@ public static class ChatMcpExecution
             _graph = graphs.Graph;
             _document = _graph.CreateSnapshot();
             _level = _graph.CreateCurrentSnapshot();
+            _path = _graph.CurrentGraphPath;
             graphs.PropertyChanged += OnDocumentChanged;
             _graph.PropertyChanged += OnGraphChanged;
             _graph.History.StateChanged += OnHistoryChanged;
@@ -104,6 +106,7 @@ public static class ChatMcpExecution
                 // Accept only changes made synchronously by this one guarded tool.
                 _document = _graph.CreateSnapshot();
                 _level = _graph.CreateCurrentSnapshot();
+                _path = _graph.CurrentGraphPath;
             }
         }
 
@@ -113,11 +116,16 @@ public static class ChatMcpExecution
             _invalid = true;
             _changed.Cancel();
         }
-        private void OnDocumentChanged(object? sender, PropertyChangedEventArgs e) => Invalidate();
+        private void OnDocumentChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            // Not the inspector that is shown beside the graph, nor its title, which is new in a new language.
+            if (e.PropertyName == nameof(ActiveGraphProvider.Graph)) Invalidate();
+        }
         private void OnHistoryChanged(object? sender, EventArgs e) => Invalidate();
         private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsRootGraph)) Invalidate();
+            // It also comes when only the names of the path are written again, as with a new language (#550).
+            if (e.PropertyName == nameof(GraphWorkspaceViewModel.IsRootGraph) && !_graph.CurrentGraphPath.SequenceEqual(_path)) Invalidate();
         }
 
         public void Dispose()

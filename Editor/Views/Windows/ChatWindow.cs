@@ -25,6 +25,11 @@ public sealed partial class ChatWindow : UserControl, IDisposable
     private readonly TextBox _endpoint = new() { Classes = { "editor-field" }, Text = "http://127.0.0.1:1234/v1/chat/completions" };
     private readonly TextBox _model = new() { Classes = { "editor-field" } };
     private readonly TextBox _key = new() { Classes = { "editor-field" }, PasswordChar = '●' };
+    private readonly TextBlock _endpointLabel = RowLabel(), _modelLabel = RowLabel(), _keyLabel = RowLabel();
+    private readonly TextBlock _shareLabel = new()
+    {
+        TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+    };
     private readonly Control _endpointRow;
     private readonly Control _modelRow;
     private readonly Control _keyRow;
@@ -64,6 +69,7 @@ public sealed partial class ChatWindow : UserControl, IDisposable
     private bool _closed;
     private bool _reloading;
     private Window? _confirmation;
+    private string _statusKey = "Offline";
     private static string Text(string key) => LocalizationService.Shared.Get("Chat." + key);
     private sealed record Choice(string Name, IChatAdapter? Adapter)
     {
@@ -73,28 +79,8 @@ public sealed partial class ChatWindow : UserControl, IDisposable
     public ChatWindow(MainViewModel main)
     {
         _main = main;
-        ConfigureIconTool(_connect, "Connect");
-        ConfigureIconTool(_disconnect, "Disconnect");
-        ConfigureIconTool(_cancel, "Cancel");
-        ConfigureIconTool(_clear, "Clear");
-        ConfigureIconTool(_configToggle, "Endpoint");
-        ConfigureIconTool(_send, "Send");
-        ConfigureIconTool(_explainSelection, "ExplainSelection");
-        _share.Content = new TextBlock
-        {
-            Text = Text("Share"),
-            TextWrapping = TextWrapping.NoWrap,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        ToolTip.SetTip(_share, Text("Share"));
-        Avalonia.Automation.AutomationProperties.SetName(_share, Text("Share"));
+        _share.Content = _shareLabel;
         _share.IsChecked = false;
-        _input.PlaceholderText = Text("Input");
-        _key.PlaceholderText = Text("Key");
-        _model.PlaceholderText = Text("Model");
-        ToolTip.SetTip(_adapters, Text("Adapter"));
-        Avalonia.Automation.AutomationProperties.SetName(_adapters, Text("Adapter"));
 
         var headerBar = new Grid
         {
@@ -127,9 +113,9 @@ public sealed partial class ChatWindow : UserControl, IDisposable
                 Spacing = 4,
                 Children =
                 {
-                    (_endpointRow = Label("Endpoint", _endpoint, "URL")),
-                    (_modelRow = Label("Model", _model, Text("Model"))),
-                    (_keyRow = Label("Key", _key, Text("Key")))
+                    (_endpointRow = Row(_endpointLabel, _endpoint)),
+                    (_modelRow = Row(_modelLabel, _model)),
+                    (_keyRow = Row(_keyLabel, _key))
                 }
             }
         };
@@ -217,11 +203,52 @@ public sealed partial class ChatWindow : UserControl, IDisposable
         _main.Extensions.ChatAdapters.CollectionChanged += OnAdaptersChanged;
         _heartbeat.Tick += async (_, _) => await HeartbeatAsync();
         ReloadAdapters();
-        SetStatus("Offline");
+        ApplyTexts();
         Refresh();
+        // #550: the dock keeps this view, so it follows the language itself.
+        LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
     }
 
-    private static void ConfigureIconTool(Control control, string key)
+    private void OnLanguageChanged(object? sender, EventArgs e) => ApplyTexts();
+
+    /// <summary>Every text of the panel in the editor's language. It changes labels only: the conversation, the message that is being written, the
+    /// connection, the consent and a request that is under way stay as they are.</summary>
+    private void ApplyTexts()
+    {
+        SetName(_connect, "Connect");
+        SetName(_disconnect, "Disconnect");
+        SetName(_cancel, "Cancel");
+        SetName(_clear, "Clear");
+        SetName(_configToggle, "Endpoint");
+        SetName(_send, "Send");
+        SetName(_explainSelection, "ExplainSelection");
+        SetName(_share, "Share");
+        SetName(_adapters, "Adapter");
+        _shareLabel.Text = Text("Share");
+        _input.PlaceholderText = Text("Input");
+        _key.PlaceholderText = Text("Key");
+        _model.PlaceholderText = Text("Model");
+        foreach (var (label, field, key) in new[] { (_endpointLabel, _endpoint, "Endpoint"), (_modelLabel, _model, "Model"), (_keyLabel, _key, "Key") })
+        {
+            SetName(field, key);
+            ToolTip.SetTip(label, Text(key));
+            label.Text = ReferenceEquals(label, _endpointLabel) ? "URL" : Text(key);
+        }
+        foreach (var button in _nodeReferences.Children.OfType<Button>()) NameReference(button);
+        if (_adapters.ItemsSource is Choice[] choices)
+        {
+            // The first choice alone has a name of ours. A new list with the same place selected is no change of the settings.
+            var selected = _adapters.SelectedIndex;
+            _reloading = true;
+            _adapters.ItemsSource = choices.Select(choice => choice.Adapter is null ? new Choice(Text("Compatible"), null) : choice).ToArray();
+            _adapters.SelectedIndex = selected;
+            _reloading = false;
+        }
+        ShowDestination();
+        SetStatus(_statusKey);
+    }
+
+    private static void SetName(Control control, string key)
     {
         var label = Text(key);
         ToolTip.SetTip(control, label);
@@ -242,22 +269,14 @@ public sealed partial class ChatWindow : UserControl, IDisposable
         }
         _closed = true;
         _main.Extensions.ChatAdapters.CollectionChanged -= OnAdaptersChanged;
+        LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
         EndSession();
     }
 
-    private static Control Label(string key, Control control, string shortLabel)
+    private static TextBlock RowLabel() => new() { Classes = { "editor-label" }, Width = 68, TextTrimming = TextTrimming.CharacterEllipsis };
+
+    private static Control Row(TextBlock label, Control control)
     {
-        var fullText = Text(key);
-        Avalonia.Automation.AutomationProperties.SetName(control, fullText);
-        ToolTip.SetTip(control, fullText);
-        var label = new TextBlock
-        {
-            Classes = { "editor-label" },
-            Text = shortLabel,
-            Width = 68,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        ToolTip.SetTip(label, fullText);
         var row = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
@@ -305,16 +324,24 @@ public sealed partial class ChatWindow : UserControl, IDisposable
         _endpointRow.IsVisible = _modelRow.IsVisible = _keyRow.IsVisible = configurable;
         _selectedDestination = adapter?.Destination;
         _selectedPrivacy = adapter?.PrivacyNotice;
+        ShowDestination();
+        UpdateConfigVisibility();
+    }
+
+    // What the user selected and gave consent to: the words of an adapter are not read again here.
+    private void ShowDestination()
+    {
+        var adapter = (_adapters.SelectedItem as Choice)?.Adapter;
         var target = adapter is null ? $"{_endpoint.Text} • {_model.Text}" : _selectedDestination;
         var privacy = adapter is null ? Text("CompatiblePrivacy") : _selectedPrivacy;
         _destination.Text = $"{Text("Destination")}: {target}";
         ToolTip.SetTip(_destination, _destination.Text);
         _privacyDetails.Text = $"{target}\n\n{privacy}\n\n{Text("Explanation")}";
-        UpdateConfigVisibility();
     }
 
     private void SetStatus(string key)
     {
+        _statusKey = key;
         var text = Text(key);
         _status.Text = text;
         ToolTip.SetTip(_status, text);
