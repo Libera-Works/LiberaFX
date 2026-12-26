@@ -31,7 +31,7 @@ public static partial class ParticleSamples
     {
         var root = new Builder();
         var heads = GlowHeadsCpu(root);
-        root.System(false, 0, 120, .6, [2.5, 1.6, .6, 1], pointSet: CurvePointSet, pointSetDomain: "uniform",
+        root.System(false, 0, 120, .6, [2.5, 1.6, .6, 1], pointSet: CurvePointSet,
             name: "Sparks", size: .03);
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", CurveAttributes());
         root.Comment("CpuGlowTrails · Topology Trail (Max Length) → CPU Ribbon Renderer (Tile (World))\n" +

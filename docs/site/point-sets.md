@@ -372,7 +372,7 @@ CPU and GPU particles read a curve the same way. On other Point Sets, **Binormal
 | --- | --- |
 | **Curve (at u)** | at the global u given by **Index**: 0 is the start, 1 the end, by length (closed curves wrap) |
 | **Curve sweep (over time)** | at u = effect time ÷ **Sweep seconds**, so the emitter runs along the curve like a fuse |
-| **Curve uniform (per spawn)** | the particles spawned in one step spread evenly along the curve: a burst of 64 on a closed curve lands at u = 0, 1/64, 2/64 … |
+| **Curve uniform (per spawn)** | the particles spawned in one step spread evenly along the curve: a burst of 64 on a closed curve lands at u = 0, 1/64, 2/64 … It is for bursts. With a rate only a few are born in each step, always at the same places: 120 a second at 60 frames a second come from two points of the curve. Take **Surface** (anywhere on the curve) or **Curve sweep** for a rate |
 
 **Surface (by area)** still picks a random place, by length. Store the Location with **Particle Stage Output ▸ Location** to keep the particle's u for later stages.
 
