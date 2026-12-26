@@ -61,7 +61,8 @@ def links(root: Path) -> None:
         'README.md': '[a](docs/a.md) ![i](docs/i%20mage.png "title") [gone](docs/gone.md#part)\n```\n[code](nowhere.md)\n```\n<a class="x" HREF="docs/a.md?x=1">\n',
         'docs/a.md': '[web](https://example.com/x) [m](mailto:a@b) [self](#part) [up](../README.md) [l]({{site.x}}/y) [empty]()\n<IMG SRC="none.png">\n',
         'docs/site/deep/ü.md': '[out](../../../../out.md) [abs](/etc/x) [drive](C:/x.md) [scheme](ftp://x/y) [folder](../deep)\n',
-        'docs/hidden/x.md': '[gone](gone.md)', 'docs/i mage.png': '', 'other/y.md': '[gone](gone.md)', '.gitignore': 'docs/hidden/'})
+        'docs/hidden/x.md': '[gone](gone.md)', 'docs/i mage.png': '', 'other/y.md': '[gone](gone.md)', '.gitignore': 'docs/hidden/',
+        'Editor/Views/Windows/MainWindow.axaml': '<Menu/>'})
     write(root.parent, {'out.md': ''})
     subprocess.run(['git', 'init', '-q', str(root)], check=True)
     check(doc_links.broken(root) == ['README.md: missing: docs/gone.md', 'docs/a.md: missing: none.png', 'docs/site/deep/ü.md: not in the repository: ../../../../out.md',
@@ -72,6 +73,18 @@ def links(root: Path) -> None:
     check(code == 1 and 'docs/a.md: missing: none.png' in text, f'Links: the command says {code} {text}')
     write(root, {'README.md': '', 'docs/a.md': '', 'docs/site/deep/ü.md': ''})
     check(run('Test-DocumentationLinks.py', root, root)[0] == 0, 'Links: good documents pass')
+
+
+def menus(root: Path) -> None:
+    """A menu path of the manual that the editor does not have is found, in both languages."""
+    write(root, {
+        'Editor/Views/Windows/MainWindow.axaml': '<Menu><MenuItem Header="{DynamicResource Text.Menu.Window}"><MenuItem Header="{DynamicResource Text.Menu.Content}"/></MenuItem></Menu>',
+        'Editor/Assets/Translations/Menu.en.json': json.dumps({'Menu.Window': '_Window', 'Menu.Content': 'Content...'}),
+        'Editor/Assets/Translations/Menu.ja.json': json.dumps({'Menu.Window': 'ウィンドウ(_W)', 'Menu.Content': 'コンテンツ…'}),
+        'docs/site/a.md': '**Window → Content** **Window → LIBERA FX** **Window → Nowhere**\n', 'docs/site/ja/a.md': '**ウィンドウ → コンテンツ** **ウィンドウ → どこにもない**\n'})
+    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    found = sorted(doc_links.unknown_menus(root))
+    check(len(found) == 2 and 'Window → Nowhere' in found[0] and 'ウィンドウ → どこにもない' in found[1], f'Menus: {found}')
 
 
 def guides(root: Path) -> None:
@@ -306,7 +319,7 @@ def site(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-documentation-', dir=paths.scratch_root()))
     try:
-        for case in (links, guides, anchors, gallery, engine_marks, screenshots, private_capture, site):
+        for case in (links, menus, guides, anchors, gallery, engine_marks, screenshots, private_capture, site):
             (root / case.__name__ / 'x').mkdir(parents=True)
             case(root / case.__name__ / 'x')
     finally:
