@@ -63,30 +63,60 @@ public sealed record EffectFailurePlace(IReadOnlyList<Guid> Path, Guid NodeId, s
 /// <summary>#352: an Output Signal of a playing effect, and how often it was sent since the effect started.</summary>
 public sealed record SentSignal(Guid Node, ulong Count);
 
+/// <summary>#581: a value that a node does not take (a count below 0). The effect plays on with 0 or the nearest value. Note is
+/// the key of Core's text (LbValueNoteTexts.h, PlayNote.&lt;key&gt;); the nodes are as in <see cref="EffectFailure"/>.</summary>
+public sealed record EffectValueNote(string Note, IReadOnlyList<Guid> Nodes)
+{
+    public EffectFailurePlace? Locate(GraphSnapshot graph) => new EffectFailure(0, Nodes).Locate(graph);
+
+    public string Describe(EffectFailurePlace? place)
+    {
+        var what = LocalizationService.Shared.Get("PlayNote." + (Known.Contains(Note) ? Note : "Other"));
+        return place is null ? what : LocalizationService.Shared.Get(place.Exact ? "PlayNote.At" : "PlayNote.Near", place.Name, what);
+    }
+
+    /// <summary>For the MCP answers.</summary>
+    internal object Describe(GraphSnapshot graph) => Locate(graph) is { } place
+        ? new { note = Note, nodeId = (Guid?)place.NodeId, path = place.Path, name = place.Name, exact = place.Exact }
+        : new { note = Note, nodeId = (Guid?)null, path = (IReadOnlyList<Guid>)[], name = "", exact = false };
+
+    /// <summary>The keys of LbValueNoteTexts.h.</summary>
+    internal static readonly IReadOnlySet<string> Known = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Rate", "Burst", "Total", "Size", "Lifetime", "Age", "Shape", "Neighbours", "CrowdedField", "Stream", "Sweep", "Location", "Loop",
+        "GroupLife", "Delay", "Endless"
+    };
+}
+
 /// <summary>What libera_spawnable_host_copy_preview_report tells of one playing effect (docs/design/preview-report.md); an engine
 /// sends one for each effect it plays in the "effects" of its statistics.</summary>
-public sealed record PreviewReport(EffectFailure? Failure, IReadOnlyList<SentSignal> Signals)
+public sealed record PreviewReport(EffectFailure? Failure, IReadOnlyList<SentSignal> Signals, IReadOnlyList<EffectValueNote> Values)
 {
-    private const int MaximumNodes = 66, MaximumSignals = 1024;
+    private const int MaximumNodes = 66, MaximumSignals = 1024, MaximumValues = 64;
 
     /// <summary>Null when the text is not such a report.</summary>
     public static PreviewReport? Read(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Object || value.EnumerateObject().Any(item => item.Name is not ("failure" or "signals")) ||
+        if (value.ValueKind != JsonValueKind.Object || value.EnumerateObject().Any(item => item.Name is not ("failure" or "signals" or "values")) ||
             !value.TryGetProperty("signals", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() > MaximumSignals) return null;
         EffectFailure? failure = null;
         if (value.TryGetProperty("failure", out var error))
         {
             if (error.ValueKind != JsonValueKind.Object || error.EnumerateObject().Count() != 2 ||
                 !error.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Number || !result.TryGetInt32(out var code) || code is < 1 or > 255 ||
-                !error.TryGetProperty("nodes", out var ids) || ids.ValueKind != JsonValueKind.Array || ids.GetArrayLength() > MaximumNodes) return null;
-            var nodes = new List<Guid>();
-            foreach (var item in ids.EnumerateArray())
+                Nodes(error) is not { } nodes) return null;
+            failure = new(code, nodes);
+        }
+        var values = new List<EffectValueNote>();
+        if (value.TryGetProperty("values", out var notes))
+        {
+            if (notes.ValueKind != JsonValueKind.Array || notes.GetArrayLength() > MaximumValues) return null;
+            foreach (var item in notes.EnumerateArray())
             {
-                if (item.ValueKind != JsonValueKind.String || !item.TryGetGuid(out var id)) return null;
-                nodes.Add(id);
+                if (item.ValueKind != JsonValueKind.Object || item.EnumerateObject().Count() != 2 || !item.TryGetProperty("note", out var key) ||
+                    key.ValueKind != JsonValueKind.String || key.GetString() is not { Length: > 0 and <= 64 } note || Nodes(item) is not { } nodes) return null;
+                values.Add(new(note, nodes));
             }
-            failure = new(code, nodes.AsReadOnly());
         }
         var signals = new List<SentSignal>();
         foreach (var item in list.EnumerateArray())
@@ -96,6 +126,18 @@ public sealed record PreviewReport(EffectFailure? Failure, IReadOnlyList<SentSig
                 !item.TryGetProperty("count", out var number) || number.ValueKind != JsonValueKind.Number || !number.TryGetUInt64(out var count)) return null;
             signals.Add(new(id, count));
         }
-        return new(failure, signals.AsReadOnly());
+        return new(failure, signals.AsReadOnly(), values.AsReadOnly());
+    }
+
+    private static IReadOnlyList<Guid>? Nodes(JsonElement owner)
+    {
+        if (!owner.TryGetProperty("nodes", out var ids) || ids.ValueKind != JsonValueKind.Array || ids.GetArrayLength() > MaximumNodes) return null;
+        var nodes = new List<Guid>();
+        foreach (var item in ids.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String || !item.TryGetGuid(out var id)) return null;
+            nodes.Add(id);
+        }
+        return nodes.AsReadOnly();
     }
 }

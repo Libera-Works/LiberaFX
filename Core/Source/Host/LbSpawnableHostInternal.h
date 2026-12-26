@@ -79,7 +79,7 @@ struct OwnerOperation final {
 template <typename Host> struct GraphOperation final {
   Host &host;
   OwnerOperation operation;
-  explicit GraphOperation(Host &value) noexcept : host(value), operation(value.operationActive) {}
+  explicit GraphOperation(Host &value) noexcept : host(value), operation(value.operationActive) { value.dropping = false; }
   GraphOperation(const GraphOperation &) = delete;
   GraphOperation &operator=(const GraphOperation &) = delete;
   ~GraphOperation() {
@@ -345,7 +345,8 @@ struct SpawnableHost::Impl final {
   };
   OwnerWay *ownerWay = nullptr; // of the running advance
   std::array<double, 16> passedOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // the owner at the last boundary
-  void attachWorld(CpuParticleWorld &world) noexcept {
+  void attachWorld(CpuParticleWorld &world, const std::uint8_t *group = nullptr) noexcept {
+    world.tellsValuesTo(packageData, &pointSetMessages, group);
     world.usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
     world.useEmitterJump(&ownerJumped);
   }
@@ -382,6 +383,7 @@ struct SpawnableHost::Impl final {
     std::uint8_t depth = 1;
     Program program;
     std::vector<NameId> portNames; // #593: of the program's Game I/O ports
+    ValueNotePlace notePlace; // #581
     std::vector<CustomNodeBinding> bindings;
     spawnable_host_detail::SpawnCallbackContext spawnContext;
     std::vector<std::array<std::uint8_t, 16>> outputIds;
@@ -594,6 +596,7 @@ struct SpawnableHost::Impl final {
   bool ownerJumped = false; // #437: until a step has run; read by every CPU world (useEmitterJump)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   PointSetMessages pointSetMessages; // #192
+  ValueNotePlace rootNotePlace{&packageData, &pointSetMessages, nullptr, nullptr}; // #581
   std::unique_ptr<NamedIo> gameIo;
   EffectLifecycleStorage lifecycleStorage; // stays with a pooled host, so that playing again allocates nothing
   std::optional<EffectLifecycle> lifecycle;
@@ -903,6 +906,18 @@ struct SpawnableHost::Impl final {
   // #376: the queues and the lists of instances start with this many places and double. eventCapacity only says from how
   // many unread events on an advance asks the game to read.
   static constexpr std::size_t kLbQueueStart = 8;
+  // #581: an endless chain was found in the running call, so nothing more starts in it: no group, no Signal, no Delay that is
+  // due now. What already plays goes on.
+  bool dropping = false;
+  // False once `round` reached the most for a second time in a call, which only an error in Core can do.
+  template <typename Round> auto goesOn(Round &round) noexcept -> bool {
+    if (round < kLbMaxScheduledRounds) return true;
+    if (dropping) return false;
+    dropping = true;
+    round = 0;
+    return true;
+  }
+  void tellDropped(const TemplateState *state, const std::uint8_t node[16]) const noexcept;
   static constexpr std::size_t kLbMaxScheduledRounds = 65536; // #376, #290: far above what follows from each other at one time; an endless chain stops there
   Impl(std::shared_ptr<const host::EffectPlan> value, const SpawnableHostOptions &configuration)
       : plan(std::move(value)), packageData(plan->package()), options(configuration),
@@ -1216,7 +1231,11 @@ struct SpawnableHost::Impl final {
   // The one automatic end: a scope with End when idle begins to end once nothing in it can still emit or signal.
   auto endScopeIfDone(const ScopeRef &scope, double at, bool &began) -> Result;
   auto endScope(const ScopeRef &scope, double at, bool &began) -> Result;
-  static auto readLife(double seconds, std::uint8_t width, double start, double &life) -> Result;
+  static auto readLife(double seconds, std::uint8_t width, double start, const ValueNotePlace &place, const std::uint8_t *node,
+                       double &life) -> Result;
+  // #581: seconds that are below 0 or no number become 0, and `note` tells it about the node.
+  static auto notBelowZero(double seconds, const ValueNotePlace &place, const std::uint8_t *node, const ValueNoteText &note) noexcept
+      -> double;
   auto endIdleInstances(double at, bool &began) -> Result;
   auto pump(double at) -> Result;
   // #369: the package's value routes (LbSpawnableHostValueRoutes.cpp); null without any.

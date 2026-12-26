@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/engine/Math/LbSeeds.h"
+#include "liberafx/engine/Vm/LbValueNotes.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <array>
 #include <cstddef>
@@ -401,6 +402,7 @@ struct SpawnablePackage final {
         std::shared_ptr<const vertex_animation::Animation> animation;
     };
     std::vector<VertexAnimation> vertexAnimations;
+    std::shared_ptr<ValueNotes> valueNotes = std::make_shared<ValueNotes>(); // #581: told while it plays
 };
 
 // Loads an LFXP package without engine or JSON dependencies, and checks the blocks of its scopes (LbPackageBlock.h). The output

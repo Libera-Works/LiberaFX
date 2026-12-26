@@ -2,6 +2,7 @@
 #include "LbPointSetNodes.h"
 #include "../Math/LbDeterministicMath.h"
 #include "../Math/LbRandomMath.h"
+#include "../Vm/LbValueNoteTexts.h"
 #include <algorithm>
 #include <cmath>
 
@@ -529,7 +530,8 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
     const auto sample = worldView
         ? wf::sample(*worldView, index, position, kNeeds[static_cast<int>(selector)])
         : liberafx::world_field::Sample{};
-    if (sample.overBudget) return Result::InstructionBudgetExceeded;
+    const auto done = sample.overBudget ? Result::ValueReplaced : Result::Ok; // #581
+    if (sample.overBudget) call.note = &value_notes::kLbCrowdedField;
     const double values[33] = {sample.influence, sample.inside,
         worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
         sample.direction[0], sample.direction[1], sample.direction[2],
@@ -541,7 +543,7 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
         sample.color[0], sample.color[1], sample.color[2], sample.color[3],
         sample.channels[0], sample.channels[1], sample.channels[2], sample.channels[3], sample.density, sample.temperature};
     for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
-    return Result::Ok;
+    return done;
 }
 
 auto System::ParticleOps::neighbors(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
@@ -568,21 +570,32 @@ auto System::ParticleOps::neighbors(System& system, const Callback& context, std
     const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
         particleData.position[2][particle]};
     auto neighbors = NeighborResult{};
-    const auto status = system.neighborIndex->query(position, call.inputs[0], call.inputs[4],
-        particleData.id[particle], neighbors);
-    if (status != Result::Ok)
+    // #581: a search that finds nobody, or as far and as many as a search can.
+    auto radius = static_cast<double>(call.inputs[0]), limit = static_cast<double>(call.inputs[4]);
+    const auto wrong = !(radius > 0 && radius <= NeighborIndex::maximumRadius) ||
+        !(limit >= 1 && limit <= NeighborIndex::maximumSearchLimit) || std::floor(limit) != limit;
+    if (wrong)
     {
-        return status;
+        call.note = &value_notes::kLbNeighbours;
+        radius = radius > 0 ? std::min(radius, NeighborIndex::maximumRadius) : 0;
+        limit = limit > 0 ? std::floor(std::min(limit, NeighborIndex::maximumSearchLimit)) : 0;
     }
+    if (radius > 0 && limit >= 1)
+    {
+        const auto status = system.neighborIndex->query(position, radius, limit, particleData.id[particle], neighbors);
+        if (status != Result::Ok) return status;
+    }
+    else neighbors.center = {position[0], position[1], position[2]};
+    const auto done = wrong ? Result::ValueReplaced : Result::Ok;
     if (selector == 5)
     {
         std::transform(neighbors.center.begin(), neighbors.center.end(), call.outputs, [](double v) { return static_cast<float>(v); });
-        return Result::Ok;
+        return done;
     }
     const double scalars[5] = {neighbors.count, neighbors.found ? 1.0 : 0.0, neighbors.nearestId,
         neighbors.nearestDistance, neighbors.complete ? 1.0 : 0.0};
     call.outputs[0] = scalars[selector];
-    return Result::Ok;
+    return done;
 }
 
 auto System::ParticleOps::deltaEmitterMatrixRow(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
@@ -799,8 +812,7 @@ auto System::ParticleOps::writeLocation(System& system, const Callback& context,
     if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
     const auto first = static_cast<long long>(std::llround(call.inputs[0]));
     if (first < 0 || static_cast<std::size_t>(first) + 4 > particleData.custom.size()) return Result::InvalidArgument;
-    auto location = point_set::Location{};
-    if (const auto status = point_set::decode(call.inputs + 4, location); status != Result::Ok) return status;
+    // A Location that is no place is told where a node reads it (pointSetRead).
     for (auto lane = 0u; lane < 4; ++lane) particleData.custom[static_cast<std::size_t>(first) + lane][particle] = call.inputs[4 + lane];
     call.selectedBranch = 0;
     return Result::Ok;
@@ -835,6 +847,7 @@ auto System::ParticleOps::setAttribute(System& system, const Callback& context, 
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
+    auto wrong = false;
     if (operation == 0x20)
     {
         for (auto lane=0u; lane<3; ++lane) { particleData.position[lane][particle]=call.inputs[lane]; };
@@ -849,27 +862,16 @@ auto System::ParticleOps::setAttribute(System& system, const Callback& context, 
     }
     else if (operation == 0x23)
     {
-        if (call.inputs[0] < 0 || call.inputs[1] < 0)
-        {
-            return Result::InvalidArgument;
-        }
-        for (auto lane=0u; lane<2; ++lane) { particleData.size[lane][particle]=call.inputs[lane]; };
+        for (auto lane=0u; lane<2; ++lane) { particleData.size[lane][particle]=notBelowZero(call.inputs[lane], wrong); };
     }
     else if (operation == 0x24)
     {
-        if (call.inputs[0] < 0)
-        {
-            return Result::InvalidArgument;
-        }
-        particleData.life[particle] = call.inputs[0];
+        particleData.life[particle] = notBelowZero(call.inputs[0], wrong);
     }
     else if (operation == 0x26)
     {
-        if (!std::isfinite(call.inputs[0]) || call.inputs[0] < 0)
-        {
-            return Result::InvalidArgument;
-        }
-        particleData.age[particle] = call.inputs[0];
+        wrong = !std::isfinite(call.inputs[0]);
+        particleData.age[particle] = wrong ? 0.0f : notBelowZero(call.inputs[0], wrong);
     }
     else
     {
@@ -877,7 +879,9 @@ auto System::ParticleOps::setAttribute(System& system, const Callback& context, 
         if (moved != Result::Ok) return moved;
     }
     call.selectedBranch = 0;
-    return Result::Ok;
+    if (!wrong) return Result::Ok;
+    call.note = attributeNote(operation);
+    return Result::ValueReplaced;
 }
 
 auto System::ParticleOps::emitterShape(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
@@ -888,25 +892,18 @@ auto System::ParticleOps::emitterShape(System& system, const Callback& context, 
     // #213: the particle's Seed with the reserved shape sample, as the GPU's emitter shape lowering.
     const auto seed = particleSeed(system.seed, particleData.id[particle]);
     const auto index = math::kLbRandomShapeSample;
+    auto wrong = false;
     if (operation == 0x42)
     {
         for (auto lane = 0u; lane < 3; ++lane)
         {
-            if (call.inputs[4 + lane] < 0)
-            {
-                return Result::InvalidArgument;
-            }
             call.outputs[lane] = call.inputs[lane] +
-                (math::randomUnit(seed, index, lane) * 2 - 1) * call.inputs[4 + lane];
+                (math::randomUnit(seed, index, lane) * 2 - 1) * notBelowZero(call.inputs[4 + lane], wrong);
         }
     }
     else
     {
-        auto radius = call.inputs[4];
-        if (radius < 0)
-        {
-            return Result::InvalidArgument;
-        }
+        const auto radius = notBelowZero(call.inputs[4], wrong);
         if (operation == 0x43)
         {
             auto point = math::randomSpherePoint(seed, index);
@@ -923,7 +920,9 @@ auto System::ParticleOps::emitterShape(System& system, const Callback& context, 
             call.outputs[2] = call.inputs[2];
         }
     }
-    return Result::Ok;
+    if (!wrong) return Result::Ok;
+    call.note = &value_notes::kLbShape;
+    return Result::ValueReplaced;
 }
 
 auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOperation
@@ -997,41 +996,37 @@ auto rate(CustomNodeInvocation& call) noexcept -> Result
 {
     auto& state = *static_cast<EmitterState*>(call.state);
     const auto now = call.evaluationTime; // in a stage the particle's age: it starts at 0 and never goes back
-    if (call.inputs[0] < 0 || now < state.previousTime)
+    if (now < state.previousTime)
     {
         return Result::InvalidArgument;
     }
+    const auto perSecond = static_cast<double>(call.inputs[0]);
+    const auto wrong = !std::isfinite(perSecond) || perSecond < 0;
     auto delta = state.previousTime < 0 ? 0 : now - state.previousTime;
-    auto total = state.total + call.inputs[0] * delta;
-    if (!std::isfinite(total) || total > 4294967295.0)
-    {
-        return Result::InsufficientWork;
-    }
-    state.total = total;
+    // The system drops and counts what does not fit (#109); this only keeps the total a number.
+    state.total += wrong ? 0.0 : std::min(perSecond * delta, value_notes::kLbMostBirths);
     state.previousTime = now;
-    call.outputs[0] = std::floor(total);
-    return Result::Ok;
+    call.outputs[0] = std::floor(state.total);
+    if (!wrong) return Result::Ok;
+    call.note = &value_notes::kLbRate;
+    return Result::ValueReplaced;
 }
 auto burst(CustomNodeInvocation& call) noexcept -> Result
 {
     auto& state = *static_cast<EmitterState*>(call.state);
-    auto count = call.inputs[0];
+    auto count = static_cast<double>(call.inputs[0]);
+    const auto wrong = value_notes::wholeCount(count);
     auto trigger = call.inputs[4];
-    if (count < 0 || std::floor(count) != count || trigger < 0)
-    {
-        return Result::InvalidArgument;
-    }
+    if (trigger < 0) return Result::InvalidArgument; // Core counts the Signals itself
     if (trigger > state.previousTrigger)
     {
         state.total += count;
     }
-    if (!std::isfinite(state.total) || state.total > 4294967295.0)
-    {
-        return Result::InsufficientWork;
-    }
     state.previousTrigger = trigger;
     call.outputs[0] = state.total;
-    return Result::Ok;
+    if (!wrong) return Result::Ok;
+    call.note = &value_notes::kLbBurst;
+    return Result::ValueReplaced;
 }
 auto initializeEmitter(void* memory, std::size_t, void*) noexcept -> Result
 {

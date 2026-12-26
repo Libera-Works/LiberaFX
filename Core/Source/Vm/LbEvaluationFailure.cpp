@@ -85,7 +85,8 @@ auto Program::nodesAround(std::uint32_t nodeIndex, std::uint8_t (*out)[16], std:
         if (!calls && !computes && record.kind != NodeKind::Curve) return;
         const auto* instruction = bytes_ + codeOffset_ + record.code;
         const auto operands = record.kind == NodeKind::Curve ? 2u : std::uint32_t{readInstruction(instruction).operandCount};
-        for (auto at = calls ? 3u : 1u; at < operands; ++at)
+        // A Signal node has no output word before its inputs (Instance::callCustom).
+        for (auto at = record.kind == NodeKind::CustomSignal ? 2u : calls ? 3u : 1u; at < operands; ++at)
             visit(producer(read32(instruction + 4 + std::size_t{at} * 4), node));
     };
 

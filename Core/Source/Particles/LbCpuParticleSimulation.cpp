@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "../Vm/LbValueNoteTexts.h"
 #include "LbCpuParticleParallel.h"
 #include "../Host/LbPhaseTimers.h"
 #include "../Vm/LbLogicalNodes.h"
@@ -151,6 +152,13 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     }
     return result;
 }
+void System::tellBirths(const Id& source, const ValueNoteText* note) const noexcept
+{
+    std::uint8_t node[1][16];
+    std::copy(source.begin(), source.end(), node[0]);
+    tellValue(tables->notePlace, node, 1, *note);
+}
+
 auto System::tick(Instance& root, double time, bool emitting, bool jumped, const HostQualitySnapshot& quality) noexcept -> Result
 {
     phase_timers::Scope tickPhase{phase_timers::Phase::SystemTick};
@@ -173,11 +181,13 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
         if (result != Result::Ok) return result;
         failedStage = kLbFailedRate; // until the rate is good (#445)
         if (rateComponent >= width) return Result::InvalidValueType;
-        const auto sampledRate = values[rateComponent];
-        if (!std::isfinite(sampledRate)) return Result::NonFinite;
-        if (sampledRate < 0) return Result::InvalidArgument;
         failedStage = 0;
-        rate = sampledRate;
+        rate = values[rateComponent];
+        if (!std::isfinite(rate) || rate < 0) // #581
+        {
+            rate = 0;
+            tellBirths(rateSource, &value_notes::kLbRate);
+        }
     }
     if (time == lastTime)
     {
@@ -389,12 +399,12 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
             {
                 return result == Result::Ok ? Result::InvalidBinary : result;
             }
-            auto total = values[emissionComponent];
-            if (total < lastTotal || total > 4294967295.0 || std::floor(total) != total)
-            {
-                return Result::InvalidArgument;
-            }
-            requested = total - lastTotal;
+            // #581: a total that went back gives no birth, and births count on from there; half a birth waits for the rest.
+            const auto given = values[emissionComponent];
+            const auto total = std::isfinite(given) ? std::floor(given) : lastTotal;
+            if (total < lastTotal || total != given)
+                tellBirths(emissionSource, &value_notes::kLbTotal);
+            requested = std::max(total - lastTotal, 0.0);
             lastTotal = total;
         }
         else
@@ -407,15 +417,12 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
         burst = 0;
     }
     if (birthSpread) spreadStep(root, emitting, jumped, plain);
-    if (!std::isfinite(requested) || requested < 0 || requested > 4294967295.0 - static_cast<double>(nextId) + 1)
+    if (const auto room = std::min(static_cast<double>(capacity - live), value_notes::kLbMostBirths - static_cast<double>(nextId) + 1);
+        requested > room)
     {
-        return Result::InsufficientWork;
-    }
-    if (requested > static_cast<double>(capacity - live))
-    {
-        // #109: spawns beyond the capacity are dropped and counted; the effect keeps running.
-        droppedSpawns += static_cast<std::uint64_t>(requested - static_cast<double>(capacity - live));
-        requested = static_cast<double>(capacity - live);
+        // #109: spawns beyond the capacity (or the last id) are dropped and counted; the effect keeps running.
+        droppedSpawns += static_cast<std::uint64_t>(std::min(requested - room, value_notes::kLbMostBirths));
+        requested = room;
     }
     auto remaining = static_cast<std::uint32_t>(requested);
     spawnFirstId = nextId;

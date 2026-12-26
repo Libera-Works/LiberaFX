@@ -1,0 +1,21 @@
+{
+  "PlayNote.At": "At \"{0}\": {1}",
+  "PlayNote.Near": "In or beside \"{0}\": {1}",
+  "PlayNote.Other": "A value is not one that the node takes. The effect plays on with 0 or the nearest value.",
+  "PlayNote.Rate": "The number of particles per second is below 0 or not a number. The effect plays on with 0.",
+  "PlayNote.Burst": "The number of particles of a burst is no whole number from 0 on, or too large. The effect plays on: the number is rounded down, below 0 it is 0, and never more are born than there is room for.",
+  "PlayNote.Total": "The number of all births so far, wired into Emission, went back or is no whole number. The effect plays on: the number is rounded down, and births count on from it.",
+  "PlayNote.Size": "The size of a particle is below 0. The effect plays on with 0.",
+  "PlayNote.Lifetime": "The lifetime of a particle is below 0. The effect plays on with 0, so the particle ends at once.",
+  "PlayNote.Age": "The age of a particle is below 0. The effect plays on with 0.",
+  "PlayNote.Shape": "The size of the shape that particles start in is below 0. The effect plays on with 0.",
+  "PlayNote.Neighbours": "A search for neighbours has a radius of 0 or less, or a limit that is no whole number from 1 on. The effect plays on: the limit is rounded down, and without a radius or a limit nobody is found.",
+  "PlayNote.CrowdedField": "A World Field has too many ribbon segments close to a particle. The effect plays on: that Field does nothing there.",
+  "PlayNote.Stream": "The Stream is not from 0 to 1000. The effect plays on with the nearest one.",
+  "PlayNote.Sweep": "The time of the sweep along the curve is 0 or less. The effect plays on at the start of the curve.",
+  "PlayNote.Location": "The Location is no place in a Point Set. The effect plays on with 0.",
+  "PlayNote.Loop": "The time, length or number of a loop is below 0, or the number is no whole number. The effect plays on: the number is rounded down, and what is below 0 is 0.",
+  "PlayNote.GroupLife": "The Life Time of the group is below 0 or not a number. The effect plays on with 0, so the group ends at once.",
+  "PlayNote.Delay": "The time of the Delay is below 0 or not a number. The effect plays on with 0.",
+  "PlayNote.Endless": "Signals start each other without end here, or too many nodes in one step. The effect plays on, but what was left of them in that step is lost."
+}

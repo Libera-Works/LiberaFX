@@ -58,7 +58,7 @@ public:
     Result nextDeferredSignal(double& time, bool& hasSignal) const noexcept;
     // #376: a host that does not stop at every due time moves what is due before `elapsed` there first.
     Result postponePending(double elapsed) noexcept;
-    Result dispatchDeferredSignal(double time, std::size_t instructionBudget) noexcept;
+    Result dispatchDeferredSignal(double time, std::size_t instructionBudget, bool drop = false) noexcept;
     // The host may end an infinite owner explicitly after it has decided that
     // no new input will be accepted. Pending work still drains before Destroy.
     Result requestNaturalEnd() noexcept;

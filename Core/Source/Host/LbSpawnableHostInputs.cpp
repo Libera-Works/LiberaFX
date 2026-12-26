@@ -389,6 +389,7 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
       impl_->gameIo->editProperty(update.nodeId.data(), static_cast<std::uint8_t>(update.component),
           made.isInt32 ? static_cast<double>(made.intValue) : made.floatValue, impl_->parentProgram);
     }
+    impl_->packageData.valueNotes->forget(); // #581
     return Result::Ok;
   }
   catch (const std::bad_alloc &)

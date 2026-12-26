@@ -1,5 +1,6 @@
 #include "LbPointSetNodes.h"
 #include "LbCpuParticlesInternal.h"
+#include "../Vm/LbValueNoteTexts.h"
 #include "../Math/LbRandomMath.h"
 #include <algorithm>
 #include <cmath>
@@ -17,9 +18,10 @@ auto pointSetSample(const PointSetLibrary* library, std::uint32_t seed, double s
     const auto& source = *library->sources[static_cast<std::size_t>(setIndex)];
     if (!source.set) return Result::NotReady;
     const auto domain = static_cast<point_set::Domain>(static_cast<std::uint32_t>(domainIndex));
-    if (!std::isfinite(stream) || stream < 0 || stream > 1000) return Result::InvalidArgument;
+    // #581: a stream that there is not is the nearest one.
+    const auto wrong = !(stream >= 0 && stream <= 1000);
     // #213: the seed with the reserved Point Set sample, as the GPU's LiberaPointSetSample.
-    const auto channel = static_cast<std::uint32_t>(stream) * 3u;
+    const auto channel = static_cast<std::uint32_t>(wrong ? (stream > 1000 ? 1000.0 : 0.0) : stream) * 3u;
     auto location = point_set::Location{};
     const auto status = source.set->sample(static_cast<std::uint32_t>(setIndex), domain, call.inputs[8],
         math::randomUnit(seed, math::kLbRandomPointSetSample, channel),
@@ -27,7 +29,9 @@ auto pointSetSample(const PointSetLibrary* library, std::uint32_t seed, double s
         math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 2), location);
     if (status != Result::Ok) return status;
     point_set::encode(location, call.outputs);
-    return Result::Ok;
+    if (!wrong) return Result::Ok;
+    call.note = &value_notes::kLbStream;
+    return Result::ValueReplaced;
 }
 
 auto pointSetCount(const PointSetLibrary* library, CustomNodeInvocation& call) noexcept -> Result
@@ -71,10 +75,11 @@ auto curveLocation(const PointSetLibrary* library, bool numbered, const SpawnedP
         strip = static_cast<std::uint32_t>(std::clamp(number - std::floor(number / strips) * strips, 0.0, strips - 1));
     }
     auto u = call.inputs[4];
+    auto wrong = false;
     if (mode == 1) {
         const auto duration = call.inputs[12];
-        if (!std::isfinite(duration) || duration <= 0) return Result::InvalidArgument;
-        u = (call.hasTimeContext ? call.effectTime : call.time) / duration;
+        wrong = !std::isfinite(duration) || duration <= 0; // #581: it stays at the start of the curve
+        u = wrong ? 0.0f : (call.hasTimeContext ? call.effectTime : call.time) / duration;
     } else if (mode == 2) {
         const auto index = spawned->index, count = spawned->count;
         const auto spans = source.set->curveClosed(strip) ? count : count - 1;
@@ -84,16 +89,22 @@ auto curveLocation(const PointSetLibrary* library, bool numbered, const SpawnedP
     const auto status = source.set->curveLocation(static_cast<std::uint32_t>(setIndex), u, location, strip);
     if (status != Result::Ok) return status;
     point_set::encode(location, call.outputs);
-    return Result::Ok;
+    if (!wrong) return Result::Ok;
+    call.note = &value_notes::kLbSweep;
+    return Result::ValueReplaced;
 }
 
 auto pointSetRead(const PointSetLibrary* library, std::uint32_t width, CustomNodeInvocation& call) noexcept -> Result
 {
     auto location = point_set::Location{};
-    auto status = point_set::decode(call.inputs, location);
-    if (status != Result::Ok) return status;
     const auto attribute = call.inputs[4];
-    if (!library || location.set >= library->sources.size() || !std::isfinite(attribute) || attribute < 0) return Result::InvalidArgument;
+    // #581: a Location that no node made (a number wired into it) is a place in no set, which reads 0 as one past its end.
+    if (library && (point_set::decode(call.inputs, location) != Result::Ok || location.set >= library->sources.size())) {
+        for (auto lane = 0u; lane < width; ++lane) call.outputs[lane] = 0;
+        call.note = &value_notes::kLbLocation;
+        return Result::ValueReplaced;
+    }
+    if (!library || !std::isfinite(attribute) || attribute < 0) return Result::InvalidArgument;
     const auto& source = *library->sources[location.set];
     if (!source.set) return Result::NotReady;
     const auto column = static_cast<std::uint32_t>(attribute);

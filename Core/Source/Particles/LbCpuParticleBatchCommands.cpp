@@ -3,6 +3,7 @@
 #include "../Math/LbFloatPolicy.h"
 #include "../Host/LbPhaseTimers.h"
 #include "LbCpuParticlesInternal.h"
+#include "../Vm/LbValueNoteTexts.h"
 #include "../Vm/LbVfxRuntimeValueInternal.h"
 #include "LbCpuParticleBatchKernels.h"
 
@@ -11,6 +12,17 @@
 namespace liberafx::cpu_particle_detail {
 using namespace vfx_runtime_detail;
 using namespace cpu_particle_batch_kernels_detail;
+
+auto System::attributeNote(std::uint32_t operation) noexcept -> const ValueNoteText*
+{
+    switch (operation)
+    {
+    case 0x23: return &value_notes::kLbSize;
+    case 0x24: return &value_notes::kLbLifetime;
+    case 0x26: return &value_notes::kLbAge;
+    default: return nullptr;
+    }
+}
 
 auto System::runBatchCommand(const BatchWork& work, const BatchCommand& command, std::uint32_t slot,
     std::size_t lane, BatchEvents* blockEvents) noexcept -> Result
@@ -26,22 +38,28 @@ auto System::runBatchCommand(const BatchWork& work, const BatchCommand& command,
     case 0x21: for (auto word = 0u; word < 3; ++word) data.velocity[word][slot] = in(0, word); return Result::Ok;
     case 0x22: for (auto word = 0u; word < 4; ++word) data.color[word][slot] = in(0, word); return Result::Ok;
     case 0x23:
-        if (in(0, 0) < 0 || in(0, 1) < 0) return Result::InvalidArgument;
-        for (auto word = 0u; word < 2; ++word) data.size[word][slot] = in(0, word);
-        return Result::Ok;
+    {
+        auto wrong = false;
+        for (auto word = 0u; word < 2; ++word) data.size[word][slot] = notBelowZero(in(0, word), wrong);
+        return wrong ? Result::ValueReplaced : Result::Ok;
+    }
     case 0x24:
-        if (in(0, 0) < 0) return Result::InvalidArgument;
-        data.life[slot] = in(0, 0);
-        return Result::Ok;
+    {
+        auto wrong = false;
+        data.life[slot] = notBelowZero(in(0, 0), wrong);
+        return wrong ? Result::ValueReplaced : Result::Ok;
+    }
     case 0x25:
     {
         const float acceleration[3] = {in(0, 0), in(0, 1), in(0, 2)};
         return moveParticle(data, slot, acceleration, static_cast<float>(deltaOf(slot)));
     }
     case 0x26:
-        if (!std::isfinite(in(0, 0)) || in(0, 0) < 0) return Result::InvalidArgument;
-        data.age[slot] = in(0, 0);
-        return Result::Ok;
+    {
+        auto wrong = !std::isfinite(in(0, 0));
+        data.age[slot] = wrong ? 0.0f : notBelowZero(in(0, 0), wrong);
+        return wrong ? Result::ValueReplaced : Result::Ok;
+    }
     case 0x28:
         if (blockEvents) deferEmittedEvent(*blockEvents, slot, in(0, 0));
         return Result::Ok;
@@ -340,7 +358,7 @@ auto System::runBatchCommands(BatchWork& work, const std::uint32_t* particles, s
             const auto& command = plan.commands[index];
             if (masked(work, command, p)) continue;
             const auto result = runBatchCommand(work, command, slot, p, blockEvents);
-            if (result != Result::Ok)
+            if (result != Result::Ok && !told(plan, command.node, result, attributeNote(command.operation)))
             {
                 work.failedNode = command.node;
                 return result;

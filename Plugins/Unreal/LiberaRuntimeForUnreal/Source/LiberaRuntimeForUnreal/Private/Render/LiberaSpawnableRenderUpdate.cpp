@@ -81,12 +81,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     : Owner.ReadRootValue(rate->Key, value, width);
                 if (result != ELiberaRuntimeResult::Ok || width < 1 || width > 4 || rate->Value >= width)
                     return Fail(TEXT("GPU spawn rate source is invalid or could not be read."));
-                const auto sampledRate = value[rate->Value];
-                if (!FMath::IsFinite(sampledRate))
-                    return Fail(TEXT("GPU spawn rate is not finite."), ELiberaRuntimeResult::NonFinite);
-                if (sampledRate < 0 || sampledRate > 1000000)
-                    return Fail(TEXT("GPU spawn rate is outside 0..1000000."), ELiberaRuntimeResult::InvalidArgument);
-                if (!gpu->SetDynamicSpawnRate(sampledRate))
+                if (!gpu->SetDynamicSpawnRate(Owner.TakenGpuBirths(false, instance->Container, rate->Key, value[rate->Value])))
                     return Fail(gpu->LastError, ELiberaRuntimeResult::InvalidArgument);
             }
         }
@@ -566,7 +561,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 // advance. An unseen/changed counter must neither spawn at
                 // delta zero nor be consumed before the next normal frame.
                 auto burstPlan = LiberaGpuFrameBoundary::FBurstPlan{};
-                if (!LiberaGpuFrameBoundary::BuildBurst(countVec.X, valVec.X,
+                if (!LiberaGpuFrameBoundary::BuildBurst(countVec.X,
+                    Owner.TakenGpuBirths(true, instance->Container, burstPair->Value, valVec.X),
                     instance->GpuBurstCounters.FindRef(instance->GpuRuntimeNodeIds[gpuIndex]),
                     boundaryOnly, burstPlan))
                 {

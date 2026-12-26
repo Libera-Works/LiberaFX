@@ -19,6 +19,7 @@ public sealed record SentSignalRow(EffectFailurePlace Place, string Count, IRela
 public partial class MainViewModel
 {
     private EffectFailure? _ownFailure;
+    private IReadOnlyList<EffectValueNote> _ownValues = [];
     private EffectFailurePlace? _failurePlace;
     private string _playFailure = "";
     private IRelayCommand? _showPlayFailureCommand;
@@ -30,7 +31,7 @@ public partial class MainViewModel
     private GraphWorkspaceViewModel? _marked;
     private bool _reportWired;
 
-    /// <summary>Why the effect stopped, one line for the editor and each engine; empty while it plays.</summary>
+    /// <summary>Why the effect stopped, and the values it plays on without (#581), one line for the editor and each engine; else empty.</summary>
     public string PlayFailure { get => _playFailure; private set => SetProperty(ref _playFailure, value); }
 
     public bool CanShowPlayFailure => _failurePlace is not null;
@@ -47,8 +48,9 @@ public partial class MainViewModel
     public IReadOnlyList<SentSignalRow> SentSignals { get => _sentSignals; private set => SetProperty(ref _sentSignals, value); }
     public string SentSignalsStatus { get => _sentSignalsStatus; private set => SetProperty(ref _sentSignalsStatus, value); }
 
-    private void SetOwnFailure(EffectFailure? failure)
+    private void SetOwnFailure(EffectFailure? failure, IReadOnlyList<EffectValueNote> values)
     {
+        _ownValues = values;
         _ownFailure = failure is { Result: 12 } ? null : failure; // #328: it plays in the game that has the node
         RefreshPreviewReport();
     }
@@ -64,9 +66,11 @@ public partial class MainViewModel
         var peers = PreviewTelemetry.Clients();
         var failures = peers.SelectMany(peer => peer.Failures.Select(failure => (Engine: (string?)(peer.ViewerName ?? peer.Engine), Failure: failure))).ToList();
         if (_ownFailure is { } own) failures.Insert(0, (null, own));
+        var values = _ownValues.Select(note => (Engine: (string?)null, Note: note)).Concat(
+            peers.SelectMany(peer => peer.ValueNotes.Select(note => (Engine: (string?)(peer.ViewerName ?? peer.Engine), Note: note)))).ToList();
         var sent = ShowSentSignals ? peers.SelectMany(peer => peer.SentSignals).GroupBy(signal => signal.Node)
             .ToDictionary(group => group.Key, group => group.Max(signal => signal.Count)) : [];
-        var graph = (failures.Count > 0 || sent.Count > 0) && ActiveDocument is { } document ? document.Workspace.CreateSnapshot() : null;
+        var graph = (failures.Count > 0 || values.Count > 0 || sent.Count > 0) && ActiveDocument is { } document ? document.Workspace.CreateSnapshot() : null;
 
         _failurePlace = null;
         var lines = new List<string>();
@@ -77,6 +81,16 @@ public partial class MainViewModel
             _failurePlace ??= place;
             if (place is not null) marks.UnionWith([.. place.Path, place.NodeId]);
             var text = failure.Describe(place);
+            lines.Add(engine is null ? text : engine + ": " + text);
+        }
+        // The editor's own run and an engine tell of the same node: once is enough.
+        foreach (var same in values.GroupBy(item => (item.Note.Note, item.Note.Nodes.FirstOrDefault())))
+        {
+            var (engine, note) = same.First();
+            var place = graph is null ? null : note.Locate(graph);
+            _failurePlace ??= place;
+            if (place is not null) marks.UnionWith([.. place.Path, place.NodeId]);
+            var text = note.Describe(place);
             lines.Add(engine is null ? text : engine + ": " + text);
         }
         PlayFailure = string.Join(Environment.NewLine, lines);

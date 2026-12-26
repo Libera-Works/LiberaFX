@@ -58,7 +58,8 @@ void readBurstInputs(Emitter& emitter, SpawnableHost& host)
             const auto total = std::floor(countVals[0]);
             const auto triggers = std::max(0.0, total - emitter.lastBurstCounter);
             emitter.lastBurstCounter = total;
-            const auto perTrigger = std::isfinite(valVals[0]) && valVals[0] > 0.0 ? std::floor(valVals[0]) : 0.0;
+            const auto perTrigger = host.gpuBirths(true, emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+                emitter.burstValueNode.data(), valVals[0]);
             const auto add = static_cast<std::uint32_t>(std::min(double(emitter.capacity), triggers * perTrigger));
             emitter.births.addBurst(add, emitter.capacity);
         }

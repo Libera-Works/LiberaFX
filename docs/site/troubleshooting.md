@@ -219,10 +219,26 @@ card and the reason, for example a division by 0. Press **Show the node**: the g
 - *At "Divide"* is the card itself. *In or beside "Divide"* means a step that LIBERA FX added there: look at the values that go into the card.
 - **A division by 0**, **not a finite number**: look at the value of the wire at the moment of the error, often the first
   frame, where a time or a speed is still 0. A **Max** with a small number before the pin helps.
-- **More nodes than allowed**: one Signal starts several nodes, and each of them several more. Start fewer in the same moment, or put a **Delay** between them.
 - When the text names no card, the error is not in the graph; look at the engine's log.
 
 "The project contains invalid node parameters" comes before the effect plays. It names the card, the parameter and the value it does not take.
+
+## "The effect plays on with 0" {#value-replaced}
+
+A wire brought a value that the card does not take, for example a burst of 5.5 particles or a Lifetime below 0. An effect
+never ends for that, in the editor or in the game. It goes on with the nearest value that makes sense, and the CPU and the GPU take the same one:
+
+| Value | The effect takes |
+|---|---|
+| A number of births or loops that is not whole | The number rounded down: 5.5 is 5 |
+| A rate, burst, Lifetime, Age, Size, Delay, Life Time or the size of a start shape below 0 | 0 |
+| A number of all births so far that goes back | No births in that frame; it counts on from the new number |
+| More births than there is room for | As many as fit. The rest counts as dropped |
+| A **Stream** outside of 0 to 1000 | The nearest one |
+| Signals that start each other without end, or too many nodes in one step | What was left of them in that step is lost. Start fewer in the same moment, or put a **Delay** between them |
+
+The status bar names the card and the reason. Press **Show the node** to go to it. The log of the game has the same text once for each
+card, with the name of the Spawnable Group. If the result is what you want, put a **Floor** or a **Max** with 0 before the pin, and the text is gone.
 
 ## An asset shows "Missing asset"
 

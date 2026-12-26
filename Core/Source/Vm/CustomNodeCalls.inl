@@ -110,7 +110,11 @@ auto Instance::callCustom(std::uint32_t index, const std::uint32_t* operands, co
         if (status != Result::Ok) return status;
     }
     status = descriptor->function(invocation);
-    if (status != Result::Ok) return status;
+    if (status != Result::Ok)
+    {
+        if (status != Result::ValueReplaced) return status;
+        program_->tellValue(index, invocation.note); // #581
+    }
     for (auto output = 0u; output < descriptor->outputCount; ++output)
     {
         if (outputSlots[output].type == kLbTypeInt32) continue;
@@ -193,7 +197,11 @@ auto Instance::callLogical(std::uint32_t index, const std::uint32_t* operands, s
             if (status != Result::Ok) return status;
         }
         status = mode == 0 ? descriptor->update(invocation) : descriptor->onSignal(invocation);
-        if (status != Result::Ok) return status;
+        if (status != Result::Ok)
+        {
+            if (status != Result::ValueReplaced) return status;
+            program_->tellValue(index, invocation.note); // #581
+        }
         auto validBranches = descriptor->signalBranchCount == 0
                                  ? std::uint64_t{0}
                                  : (std::uint64_t{1} << descriptor->signalBranchCount) - 1;

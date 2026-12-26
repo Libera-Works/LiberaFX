@@ -98,7 +98,7 @@ Result SpawnableHost::Impl::prepareIdleCpuWorlds(TemplateState &state, std::size
             {
                 return result;
             }
-            attachWorld(*world);
+            attachWorld(*world, state.data->containerId.data());
             if (result = configureCpuStops(*world, state.data->containerId.data()); result != Result::Ok) return result; // #231
             state.idleCpuWorlds.push_back(std::move(world));
             ++state.preparedCpuWorlds;

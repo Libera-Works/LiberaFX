@@ -47,6 +47,9 @@ public sealed record PreviewPeer(Guid ClientId, int Protocol, string? Engine, st
     /// <summary>#445: the errors that stopped the effects of the program the engine has now, each once.</summary>
     public IReadOnlyList<EffectFailure> Failures => IsCurrent ? Statistics!.Effects.Select(effect => effect.Failure).OfType<EffectFailure>()
         .DistinctBy(failure => (failure.Result, failure.Nodes.FirstOrDefault())).ToArray() : [];
+    /// <summary>#581: the values that its effects play on without, each node once.</summary>
+    public IReadOnlyList<EffectValueNote> ValueNotes => IsCurrent ? Statistics!.Effects.SelectMany(effect => effect.Values)
+        .DistinctBy(note => (note.Note, note.Nodes.FirstOrDefault())).ToArray() : [];
     /// <summary>#352: the Output Signals sent by all its effects of that program, one entry for each card.</summary>
     public IReadOnlyList<SentSignal> SentSignals => IsCurrent ? Statistics!.Effects.SelectMany(effect => effect.Signals)
         .GroupBy(signal => signal.Node).Select(group => new SentSignal(group.Key, group.Aggregate(0ul, (sum, signal) => unchecked(sum + signal.Count)))).ToArray() : [];

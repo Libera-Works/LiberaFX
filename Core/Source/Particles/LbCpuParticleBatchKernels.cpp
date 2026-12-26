@@ -477,7 +477,7 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
                 outputColumns[outputCount++] = work.column(step.output + outputSlots[output].offset + word);
         setCurrent(particles[0]);
         const auto status = descriptor->functionBatch(invocation, size, inputColumns, outputColumns);
-        if (status != Result::Ok) return status;
+        if (status != Result::Ok && !told(plan, step.node, status, invocation.note)) return status;
         // The columns were just collected: check them directly.
         auto finite = true;
         for (auto output = 0u, column = 0u; output < descriptor->outputCount; ++output)
@@ -531,7 +531,7 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
 #if defined(LIBERAFX_PHASE_TIMERS)
             const auto t2 = phase_timers::cycleCounter();
 #endif
-            if (status != Result::Ok) return status;
+            if (status != Result::Ok && !told(plan, step.node, status, invocation.note)) return status;
             // Bit tests rather than std::isfinite: some MSVC toolsets call out per element (#151).
             auto bad = 0u;
             for (auto word = 0u; word < checks; ++word)

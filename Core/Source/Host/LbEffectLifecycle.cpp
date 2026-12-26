@@ -359,7 +359,7 @@ auto EffectLifecycle::postponePending(double elapsed) noexcept -> Result
     return instance_->postponeDeferredSignals(elapsed);
 }
 
-auto EffectLifecycle::dispatchDeferredSignal(double time, std::size_t instructionBudget) noexcept -> Result
+auto EffectLifecycle::dispatchDeferredSignal(double time, std::size_t instructionBudget, bool drop) noexcept -> Result
 {
     if (phase_ == Phase::Busy)
     {
@@ -375,8 +375,8 @@ auto EffectLifecycle::dispatchDeferredSignal(double time, std::size_t instructio
     }
     auto previous = phase_;
     phase_ = Phase::Busy;
-    auto result = io_ ? io_->fireDeferredSignal(time, instructionBudget)
-                      : instance_->dispatchDeferredSignal(time, instructionBudget);
+    auto result = io_ ? io_->fireDeferredSignal(time, instructionBudget, drop)
+                      : instance_->dispatchDeferredSignal(time, instructionBudget, drop);
     if (result == Result::NotReady)
     {
         phase_ = previous;

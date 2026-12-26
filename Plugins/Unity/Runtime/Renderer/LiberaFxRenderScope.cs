@@ -481,7 +481,7 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException("GPU spawn rate source could not be read.");
                     var rate = prep.spawnRateComponent == 0 ? value.X : prep.spawnRateComponent == 1 ? value.Y :
                         prep.spawnRateComponent == 2 ? value.Z : value.W;
-                    gpu.SetDynamicSpawnRate(rate);
+                    gpu.SetDynamicSpawnRate(host.GpuBirths(false, rootScope ? null : containerId, prep.spawnRateNodeBytes, rate));
                 }
                 if (prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null && gpuEmissionOpen)
                     ReadBurst(host, gpu, prep, -1);
@@ -589,8 +589,9 @@ namespace LiberaFx.Unity
                         if (ReadValue(host, prep.spawnRateNodeBytes, step, out var value) != NativeResult.Ok || value.ComponentCount > 4 ||
                             prep.spawnRateComponent >= value.ComponentCount)
                             throw new InvalidOperationException("GPU spawn rate source could not be read.");
-                        gpu.SetDynamicSpawnRate(prep.spawnRateComponent == 0 ? value.X : prep.spawnRateComponent == 1 ? value.Y :
-                            prep.spawnRateComponent == 2 ? value.Z : value.W);
+                        gpu.SetDynamicSpawnRate(host.GpuBirths(false, rootScope ? null : containerId, prep.spawnRateNodeBytes,
+                            prep.spawnRateComponent == 0 ? value.X : prep.spawnRateComponent == 1 ? value.Y :
+                            prep.spawnRateComponent == 2 ? value.Z : value.W));
                     }
                     if (gpuEmissionOpen && prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null)
                         ReadBurst(host, gpu, prep, step);
@@ -621,7 +622,7 @@ namespace LiberaFx.Unity
             var prev = gpuBurstCounters.TryGetValue(gpu, out var saved) ? saved : 0d;
             var deltaTriggers = Math.Max(0d, total - prev);
             gpuBurstCounters[gpu] = total;
-            var perTrigger = double.IsFinite(burstVal.X) && burstVal.X > 0 ? Math.Floor(burstVal.X) : 0d;
+            var perTrigger = host.GpuBirths(true, rootScope ? null : containerId, prep.burstValueNodeBytes, burstVal.X);
             var add = (uint)Math.Min((double)gpu.Capacity, deltaTriggers * perTrigger);
             if (add > 0) gpu.AddBurst(add);
         }

@@ -38,6 +38,7 @@ public sealed class NativeSpawnableSession : IDisposable
         _time = time;
     }
 
+    public PreviewReport Report() => _host.Report();
     public void DispatchSignal(Guid nodeId) => _host.SendSignal(nodeId);
     public int TryDispatchSignal(Guid nodeId) => _host.TrySendSignal(nodeId);
     public SpawnableSessionValue Read(Guid container, ulong instance, Guid node) => _host.Read(container, instance, node);

@@ -228,7 +228,7 @@ void rootLifeTime() {
     LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && host->finish() == Result::Ok && host->rootFinished());
   }
   auto bad = start(lives(-1, true));
-  LIBERAFX_CHECK(bad->advance(0, 0) == Result::InvalidArgument);
+  LIBERAFX_CHECK(bad->advance(0, 0) == Result::Ok && bad->rootFinished()); // #581: a Life Time below 0 is 0
 
   // What lives is waited for: GPU particles of at most 3 s, and a group of 2 s that starts at 0.
   auto data = lives(1, false);

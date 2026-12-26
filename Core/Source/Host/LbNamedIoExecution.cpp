@@ -220,7 +220,7 @@ auto NamedIo::fireLifecycleSignal(const SignalHandle& signal, double time,
 }
 
 auto NamedIo::fireDeferredSignal(double time,
-                                std::size_t instructionBudget) noexcept -> Result
+                                std::size_t instructionBudget, bool drop) noexcept -> Result
 {
     if (impl_->executing)
     {
@@ -232,7 +232,7 @@ auto NamedIo::fireDeferredSignal(double time,
     }
     auto scope = named_io_detail::ExecutionScope{impl_->executing};
     auto dispatch = named_io_detail::ExecutionScope{impl_->dispatching};
-    auto status = impl_->instance.dispatchDeferredSignal(time, instructionBudget);
+    auto status = impl_->instance.dispatchDeferredSignal(time, instructionBudget, drop);
     return status == Result::Ok ? impl_->publishProperties() : status;
 }
 

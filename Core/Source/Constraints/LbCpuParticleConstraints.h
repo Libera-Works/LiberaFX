@@ -191,6 +191,7 @@ struct ConstrainedPoints final {
     std::vector<std::pair<std::uint64_t, std::uint64_t>> places; // of readBrokenLinks
     double lastTime = 0;
     bool started = false;
+    bool toldCrowded = false; // #581
     // The table bytes after the sort: the settings, and with `fields` the Field and its strength. False when they are invalid.
     auto read(const std::uint8_t*& cursor, std::size_t& left, bool fields) -> bool;
     // The broken links as the ids the source's topologies read (CpuParticleWorld::readField).

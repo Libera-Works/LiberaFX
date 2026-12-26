@@ -124,6 +124,7 @@
   "translations": {
     "Conversion": "file-conversion",
     "PlayError": "preview-report",
+    "PlayNote": "preview-report",
     "SentSignals": "preview-report",
     "Asset": "engine-resources",
     "ProjectRenderer": "project-renderers",
@@ -6242,6 +6243,9 @@
       "paths": [
         "docs/design/preview-report.md",
         "Core/Source/Vm/LbEvaluationFailure.cpp",
+        "Core/Source/Vm/LbValueNote*",
+        "Core/include/liberafx/engine/Vm/LbValueNotes.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealValueNotes.cpp",
         "Core/Source/Host/LbSpawnableHostReport.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealEvaluationFailure.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostReport.cpp",

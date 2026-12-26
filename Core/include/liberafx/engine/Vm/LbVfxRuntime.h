@@ -60,6 +60,8 @@ enum class CustomExecution : std::uint8_t { Parameter = 1, Signal = 2 };
 struct CustomNodeInvocation;
 struct LogicalNodeInvocation;
 struct LogicalNodeDescriptor;
+struct ValueNotePlace; // LbValueNotes.h
+struct ValueNoteText;
 // Parameter callbacks run on scheduler workers; signal callbacks run only from explicit
 // owner-thread dispatch. Callbacks may not traverse the graph or allocate during execution.
 using CustomNodeFunction = Result (*)(CustomNodeInvocation&) noexcept;
@@ -154,6 +156,8 @@ struct CustomNodeInvocation final {
     std::uint32_t trulyRandomSeed = 0;
     // #534: the scope's Point Sets for the Point Set nodes of a program that the host evaluates; null elsewhere.
     const cpu_particle_detail::PointSetLibrary* pointSets = nullptr;
+    // #581: with Result::ValueReplaced, what the author reads.
+    const ValueNoteText* note = nullptr;
 };
 
 struct CustomNodeBinding final {
@@ -202,6 +206,7 @@ struct LogicalNodeInvocation final {
     // #359 Set Variable: the state of the node that its configuration names.
     void* targetState = nullptr;
     std::size_t targetStateBytes = 0;
+    const ValueNoteText* note = nullptr; // #581, as CustomNodeInvocation::note
 };
 
 struct LogicalQueuedSignal final {
@@ -352,6 +357,10 @@ public:
     // it, then what it reads. The converter makes nodes that the author never placed; the first id the author knows is the
     // place to look at. For an error, not for a frame. Returns how many were written.
     std::size_t nodesAround(std::uint32_t nodeIndex, std::uint8_t (*out)[16], std::size_t capacity) const noexcept;
+    // #581: where the notes of its nodes go; the place outlives the Program. Without one nobody is told.
+    void tellsValuesTo(const ValueNotePlace* place) noexcept { valueNotes_ = place; }
+    // A node had a value that it does not take. Any thread; cheap when it was told before.
+    void tellValue(std::uint32_t nodeIndex, const ValueNoteText* note) const noexcept;
 
 private:
     // keepOthers: leaves out what only has a new value at the next evaluation, and what follows from that.
@@ -410,6 +419,7 @@ private:
     auto sharedConstants() const noexcept -> const float*;
     std::shared_ptr<const vfx_runtime_detail::OwnInputs> ownInputs_;
     std::shared_ptr<float[]> groupConstants_;
+    const ValueNotePlace* valueNotes_ = nullptr; // #581
 };
 
 class LIBERA_RUNTIME_CORE_API Instance final {
@@ -562,7 +572,8 @@ public:
     // #376: the Signals that are due before `time` are due at `time`, in the order they had.
     Result postponeDeferredSignals(double time) noexcept;
     // Evaluate at the due time first. Consumes the continuation before dispatch.
-    Result dispatchDeferredSignal(double time, std::size_t maxInstructions) noexcept;
+    // drop: takes it out and starts nothing (#581, when Signals start each other without end).
+    Result dispatchDeferredSignal(double time, std::size_t maxInstructions, bool drop = false) noexcept;
     Result clearDeferredSignals() noexcept;
     std::size_t capacityGrowthCount() const noexcept { return 0; }
 
@@ -607,6 +618,8 @@ private:
     Result dispatchSignalInternal(const SignalHandle& entry, double time,
                                   std::size_t maxInstructions, int resumeBranch) noexcept;
     Result drainLogicalSignals(std::size_t maxInstructions, bool seedGenerated) noexcept;
+    Result runLogicalSignals(std::size_t maxInstructions, bool seedGenerated) noexcept;
+    std::uint32_t firstLogicalNode() const noexcept;
     Result refreshDirtyPure() noexcept;
     auto failed(std::uint32_t nodeIndex, Result error) noexcept -> Result;
     void cleanupStates() noexcept;

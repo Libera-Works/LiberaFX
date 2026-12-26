@@ -438,11 +438,11 @@ int runAll(int argc, char** argv)
             } else if (mode == "--birth-divide" || mode == "--birth-mixed") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the birth failure fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,
-                    mode=="--birth-mixed" ? liberafx::Result::InvalidArgument : liberafx::Result::DivideByZero,0);
+                    liberafx::Result::DivideByZero,0); // mixed: also a Lifetime below 0, which is 0 (#581)
             } else if (mode == "--divide-zero" || mode == "--mixed-error") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the division-by-zero fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,
-                    mode=="--mixed-error" ? liberafx::Result::InvalidArgument : liberafx::Result::DivideByZero);
+                    liberafx::Result::DivideByZero); // mixed: also a Lifetime below 0, which is 0 (#581)
             } else if (mode == "--late-error") {
                 // #270 D: the first error is on particle 40 (age 2, frame 8), past the first 32-particle block of a
                 // wider chunk: the blocks before it commit, and the error and state match the interpreter.

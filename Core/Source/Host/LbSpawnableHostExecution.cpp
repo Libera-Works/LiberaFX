@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "../Vm/LbValueNoteTexts.h"
 #include "LbSpawnableHostCpuStep.h"
 #include "LbPhaseTimers.h"
 #include "LbNamedIoInternal.h"
@@ -106,7 +107,7 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
     auto width = std::uint8_t{};
     result = readRoot(packageData.rootLifeNodeId->data(), values, width);
     if (result == Result::Ok) {
-      result = readLife(values[0], width, 0, rootScope.life);
+      result = readLife(values[0], width, 0, rootNotePlace, packageData.rootLifeNodeId->data(), rootScope.life);
     }
     if (result != Result::Ok) {
       return result;
@@ -125,12 +126,26 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   return result == Result::Ok ? endBoundary(0) : result;
 }
 
+// #581
+auto SpawnableHost::Impl::notBelowZero(double seconds, const ValueNotePlace &place, const std::uint8_t *node,
+                                      const ValueNoteText &note) noexcept -> double {
+  if (std::isfinite(seconds) && seconds >= 0) {
+    return seconds;
+  }
+  std::uint8_t nodes[1][16];
+  std::copy_n(node, 16, nodes[0]);
+  tellValue(place, nodes, 1, note);
+  return 0;
+}
+
 // #144 stage 5: an authored Life Time becomes a tick duration, so its expiry lands on the tick grid.
-auto SpawnableHost::Impl::readLife(double seconds, std::uint8_t width, double start, double &life) -> Result {
-  if (width != 1 || !std::isfinite(seconds) || seconds < 0 || !std::isfinite(start + seconds)) {
+auto SpawnableHost::Impl::readLife(double seconds, std::uint8_t width, double start, const ValueNotePlace &place,
+                                  const std::uint8_t *node, double &life) -> Result {
+  if (width != 1 || !std::isfinite(start)) {
     return Result::InvalidArgument;
   }
-  life = ticks::snapDuration(seconds);
+  life = ticks::snapDuration(notBelowZero(seconds, place, node,
+      value_notes::kLbLifeTime));
   return Result::Ok;
 }
 
@@ -181,6 +196,10 @@ auto SpawnableHost::Impl::spawnRoute(const CapturedRoute &captured, double at)
   auto target = findTemplate(captured.route->targetContainerId.data());
   if (!target) {
     return Result::InvalidBinary;
+  }
+  if (dropping) { // #581
+    tellDropped(target, captured.route->targetContainerId.data());
+    return Result::Ok;
   }
   if (target->qualityStopped) { // #231: stopped at this tier, the spawn is dropped
     ++target->qualitySkippedSpawns;
@@ -318,7 +337,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
                                               projectDescriptors.data(), projectDescriptors.size(),
                                               made, options.cpuParticleBatching, state.cpuDescriptorWorld.get());
             instance->cpuParticles = std::move(made);
-            if (result == Result::Ok) attachWorld(*instance->cpuParticles);
+            if (result == Result::Ok) attachWorld(*instance->cpuParticles, state.data->containerId.data());
             if (result == Result::Ok && options.recycleInstanceWorlds && ++state.madeCpuWorlds > state.idleCpuWorlds.capacity())
             {
                 // #257: room in the bank for every world made, now (this spawn allocates anyway), so returning one
@@ -448,7 +467,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
       if (result != Result::Ok) {
         return result;
       }
-      result = readLife(values[0], width, event.startTime, life);
+      result = readLife(values[0], width, event.startTime, state.notePlace, state.data->lifecycle->lifeNodeId->data(), life);
       if (result != Result::Ok) {
         return result;
       }
@@ -582,10 +601,11 @@ auto SpawnableHost::Impl::publishNaturalDestroy(TemplateState &state,
         if (result != Result::Ok) {
           return result;
         }
-        if (width != 1 || !std::isfinite(values[0]) || values[0] < 0 ||
-            !std::isfinite(at + values[0])) {
+        if (width != 1) {
           return Result::InvalidArgument;
         }
+        values[0] = notBelowZero(values[0], rootNotePlace, route.delayNodeId->data(),
+            value_notes::kLbDelay);
         if (!nextToken) {
           return Result::InsufficientWork;
         }
@@ -607,6 +627,12 @@ auto SpawnableHost::Impl::publishNaturalDestroy(TemplateState &state,
     return Result::Ok;
 }
 
+void SpawnableHost::Impl::tellDropped(const TemplateState *state, const std::uint8_t node[16]) const noexcept {
+  std::uint8_t nodes[1][16];
+  std::copy_n(node, 16, nodes[0]);
+  tellValue(state ? state->notePlace : rootNotePlace, nodes, 1, value_notes::kLbEndless);
+}
+
 auto SpawnableHost::Impl::pump(double at) -> Result {
   const auto fail = [&](Result result) {
     if (result == Result::QueueRejected) {
@@ -614,7 +640,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
     }
     return result;
   };
-  for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
+  for (auto round = std::size_t{}; goesOn(round); ++round) {
     auto controlResult = applyAuthoredForce();
     if (controlResult != Result::Ok || rootScope.forced) {
       return fail(controlResult);
@@ -623,7 +649,13 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
     for (auto &statePointer : templates) {
       auto &state = *statePointer;
       auto processed = std::size_t{};
-      auto result = state.pool->processSpawns(128, processed);
+      auto result = Result::Ok;
+      if (dropping) { // #581
+        processed = state.pool->dropSpawns();
+        if (processed != 0) tellDropped(&state, state.data->containerId.data());
+      } else {
+        result = state.pool->processSpawns(128, processed);
+      }
       if (result != Result::Ok) {
         return fail(result);
       }
@@ -647,6 +679,11 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
         auto signal = GeneratorSignalEvent{};
         if (!state.pool->popSignalEvent(signal, valueRoutes ? signalValueLanes() : nullptr)) {
           break;
+        }
+        if (dropping) { // #581
+          tellDropped(&state, signal.nodeId);
+          progress = true;
+          continue;
         }
         auto ownerTag = std::uint64_t{};
         result = state.pool->ownerTag(signal.instanceId, ownerTag);

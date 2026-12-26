@@ -207,6 +207,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instan
    terminator; destination null asks for the size only. Owner thread, between advances, before the host is released. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_preview_report(
     LiberaSpawnableHostHandle host, LiberaResult error, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
+/* #581: a rate (burst 0) or the number of a burst (burst 1) that a graph wires into GPU particles, as every engine takes it: a rate
+   from 0 to 1000000, a burst rounded down; below 0 and not a number are 0. A wrong value is told once, like those of CPU
+   particles. containerId: null at the root. nodeId: where the value was read. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_births(
+    LiberaSpawnableHostHandle host, uint32_t burst, const uint8_t* containerId, const uint8_t nodeId[16], double value, double* out);
 /* #376: the name of a Spawnable Group or Effect node for a message, UTF-8 without a closing 0, its owners before it
    ("Rocket / Burst"); its id as text when the package has no name for it. destination 0: only the size.
    LIBERA_INSUFFICIENT_WORK: capacity is too small. LIBERA_NODE_NOT_FOUND: no such group. */

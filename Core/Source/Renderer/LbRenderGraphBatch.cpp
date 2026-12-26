@@ -301,7 +301,7 @@ auto call(BatchWork& work, const BatchStep& step, const Instance& instance, std:
                 std::memcpy(inputs + inputSlots[input].offset + word, column + std::size_t{word} * kLbLanes + p, sizeof(float));
         }
         const auto status = descriptor->function(invocation);
-        if (status != Result::Ok) return status;
+        if (status != Result::Ok && status != Result::ValueReplaced) return status;
         for (auto output = 0u; output < descriptor->outputCount; ++output)
         {
             if (outputSlots[output].type == kLbTypeInt32) continue;

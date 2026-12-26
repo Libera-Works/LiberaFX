@@ -69,7 +69,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, in
                 countWidth < 1 || valueWidth < 1 || !FMath::IsFinite(count.X) || !FMath::IsFinite(value.X))
                 return Fail(TEXT("GPU burst source is unreadable or non-finite in its own system scope."));
             auto plan = LiberaGpuFrameBoundary::FBurstPlan{};
-            if (!LiberaGpuFrameBoundary::BuildBurst(count.X, value.X, counter, false, plan))
+            if (!LiberaGpuFrameBoundary::BuildBurst(count.X, Owner.TakenGpuBirths(true, instance.Container, burstPair->Value, value.X), counter, false, plan))
                 return Fail(TEXT("GPU burst source exceeds finite scheduling range."));
             counter = plan.Counter;
             next.Burst = plan.Burst;
@@ -80,9 +80,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, in
             auto width = int32{};
             if (read(rate->Key, index, value, width) != ELiberaRuntimeResult::Ok || rate->Value >= width)
                 return Fail(TEXT("GPU spawn rate source is invalid or could not be read."));
-            next.SpawnRate = value[rate->Value];
-            if (!FMath::IsFinite(next.SpawnRate) || next.SpawnRate < 0 || next.SpawnRate > 1000000)
-                return Fail(TEXT("GPU spawn rate is not finite or outside 0..1000000."), ELiberaRuntimeResult::InvalidArgument);
+            next.SpawnRate = Owner.TakenGpuBirths(false, instance.Container, rate->Key, value[rate->Value]);
         }
         dispatch.Steps.Add(next);
     }

@@ -32,12 +32,12 @@ public sealed partial class LiberaFxMcpTools
     private static readonly JsonSerializerOptions GraphOptions = new(JsonOptions) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     [McpServerTool(Name = "libera_preview_clients", ReadOnly = true, OpenWorld = false)]
-    [Description("List the connected preview peers: engine, role, capabilities (a role does not imply one), latest telemetry metadata, statistics with the warnings that the editor shows for them, failures (an error that stopped the effect there, and its node) and sentSignals. Full samples: libera_preview_telemetry. In the help: the counters and the fields of a failure.")]
+    [Description("List the connected preview peers: engine, role, capabilities (a role does not imply one), latest telemetry metadata, statistics with the warnings that the editor shows for them, failures (an error that stopped the effect there, and its node), replacedValues (values that a node does not take, so the effect plays on with 0 or the nearest one) and sentSignals. Full samples: libera_preview_telemetry. In the help: the counters and the fields of a failure.")]
     [McpToolHelp("List connected preview peers, protocol, explicit engine/role/capabilities and latest telemetry metadata. A role does not imply capabilities. Read full samples with libera_preview_telemetry. statistics: the previewed effect's counters a peer with the statistics capability sent (signalValueRejects = valued signal firings dropped over the per-frame limit) and its limits (signalValuesPerFrame), and groups: each Spawnable Group that left new instances out, with rejected and the limit it reached (live instances, or bytes when memory is true); statisticsWarning is the warnings the editor shows for them, one line each. failures: an error that stopped the previewed effect there: result, error (divideByZero, nonFinite, overflow, invalidArgument, tooManySteps, ...), and the node of the active graph it came from: nodeId, path (the ids of the groups around it), name, exact (false: in that node or beside it). sentSignals: the effect's Output Signals sent since it started there, with nodeId and count.")]
     public static async Task<string> PreviewClients(PreviewTelemetryStore telemetry, ActiveGraphProvider graphs)
     {
         var peers = telemetry.Clients();
-        var graph = peers.Any(peer => peer.Failures.Count > 0) ? await ChatMcpExecution.InvokeAsync(() => graphs.Graph.Document.CreateSnapshot()) : null;
+        var graph = peers.Any(peer => peer.Failures.Count > 0 || peer.ValueNotes.Count > 0) ? await ChatMcpExecution.InvokeAsync(() => graphs.Graph.Document.CreateSnapshot()) : null;
         return JsonSerializer.Serialize(peers.Select(peer => new
         {
             peer.ClientId, peer.Protocol, peer.Engine, peer.Role, helloVersion = peer.Engine is null ? (int?)null : 1,
@@ -51,6 +51,7 @@ public sealed partial class LiberaFxMcpTools
             { statistics.ProgramSequence, statistics.Counters, statistics.Limits, statistics.Groups, statistics.Boxes } : null,
             peer.StatisticsWarning,
             failures = peer.Failures.Select(failure => failure.Describe(graph!)),
+            replacedValues = peer.ValueNotes.Select(note => note.Describe(graph!)),
             sentSignals = peer.SentSignals.Select(signal => new { nodeId = signal.Node, signal.Count })
         }), JsonOptions);
     }

@@ -439,7 +439,6 @@ void verifyCompiledFixture(const std::filesystem::path& directory)
         value(notEqualValue)[0] == 1 && value(greaterEqualValue)[0] == 1 &&
         value(greaterValue)[0] == 1);
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(0) == Result::InvalidArgument);
-    LIBERAFX_CHECK(instance.dispatchGeneratedSignals(1) == Result::InstructionBudgetExceeded);
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(128) == Result::Ok);
     LIBERAFX_CHECK(value(compareCount)[0] == 1); // Initial true emitted in Edge mode, without a frame delay.
     LIBERAFX_CHECK(value(eachCount)[0] == 1);
@@ -933,11 +932,11 @@ void verifyEmissionBurst()
     inputs[0] = 8;
     LIBERAFX_CHECK(descriptor.onSignal(call) == Result::Ok && outputs[0] == 11);
     LIBERAFX_CHECK(descriptor.update(call) == Result::Ok && outputs[0] == 11);
-    inputs[0] = -1;
-    LIBERAFX_CHECK(descriptor.onSignal(call) == Result::InvalidArgument);
+    inputs[0] = -1; // #581: 0, rounded down, and a note
+    LIBERAFX_CHECK(descriptor.onSignal(call) == Result::ValueReplaced && outputs[0] == 11);
     inputs[0] = 1.5;
-    LIBERAFX_CHECK(descriptor.onSignal(call) == Result::InvalidArgument);
-    LIBERAFX_CHECK(descriptor.update(call) == Result::Ok && outputs[0] == 11);
+    LIBERAFX_CHECK(descriptor.onSignal(call) == Result::ValueReplaced && outputs[0] == 12);
+    LIBERAFX_CHECK(descriptor.update(call) == Result::Ok && outputs[0] == 12);
     state = {};
     LIBERAFX_CHECK(descriptor.update(call) == Result::Ok && outputs[0] == 0);
 }

@@ -1,4 +1,5 @@
 #include "LbVfxRuntimeValueInternal.h"
+#include "LbValueNoteTexts.h"
 #include "../Host/LbTicks.h"
 #include "../Host/LbPhaseTimers.h"
 
@@ -163,7 +164,7 @@ auto Instance::clearDeferredSignals() noexcept -> Result {
 }
 
 auto Instance::dispatchDeferredSignal(double time,
-                                      std::size_t maxInstructions) noexcept
+                                      std::size_t maxInstructions, bool drop) noexcept
     -> Result {
   if (dispatching_ ||
       phase_.load(std::memory_order_acquire) == Phase::Running) {
@@ -205,6 +206,10 @@ auto Instance::dispatchDeferredSignal(double time,
     deferredSignals_[index - 1] = deferredSignals_[index];
   }
   setDeferredCount(deferredCount_ - 1);
+  if (drop) {
+    program_->tellValue(item.nodeIndex, &value_notes::kLbEndless);
+    return Result::Ok;
+  }
   auto entry = SignalHandle{program_, generation_, program_->generation_,
                             item.nodeIndex};
   return dispatchSignalInternal(entry, time, maxInstructions, item.branch);
@@ -231,6 +236,30 @@ auto Instance::dispatchGeneratedSignals(std::size_t maxInstructions) noexcept
 
 auto Instance::drainLogicalSignals(std::size_t maxInstructions,
                                    bool seedGenerated) noexcept -> Result {
+  const auto status = runLogicalSignals(maxInstructions, seedGenerated);
+  if (status != Result::InstructionBudgetExceeded) {
+    return status;
+  }
+  // #581: Signals that start each other without end. What is left of them in this step is dropped, and the effect goes on.
+  const auto node = failedNode(status);
+  program_->tellValue(node == kLbNoFailedNode ? firstLogicalNode() : node, &value_notes::kLbEndless);
+  failedNode_ = kLbNoFailedNode;
+  failedResult_ = Result::Ok;
+  logicalQueueCount_ = 0;
+  generatedQueueSeeded_ = generatedSignalsPending_ = false;
+  std::memset(reinterpret_cast<std::uint8_t *>(work_) + program_->logicalEventMaskOffset_, 0,
+              std::size_t{program_->nodeCount_} * sizeof(std::uint64_t));
+  return refreshDirtyPure();
+}
+
+auto Instance::firstLogicalNode() const noexcept -> std::uint32_t {
+  return program_->logicalInstructionCount_ == 0
+             ? 0
+             : read32(program_->bytes_ + program_->logicalInstructionRecordsOffset_);
+}
+
+auto Instance::runLogicalSignals(std::size_t maxInstructions,
+                                 bool seedGenerated) noexcept -> Result {
   if (dispatching_) {
     return Result::Busy;
   }
@@ -573,9 +602,12 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         }
         // #144 stage 5: the Delay becomes a tick duration and is added in ticks, so a key on a frame boundary is
         // due on that boundary after any length of play.
+        if (!std::isfinite(invocation.delaySeconds) || invocation.delaySeconds < 0) { // #581
+          invocation.delaySeconds = 0;
+          program_->tellValue(event.nodeIndex, &value_notes::kLbDelay);
+        }
         auto due = ticks::add(baseTime, ticks::snapDuration(invocation.delaySeconds));
-        if (!std::isfinite(invocation.delaySeconds) ||
-            invocation.delaySeconds < 0 || !std::isfinite(due)) {
+        if (!std::isfinite(due)) {
           return failed(event.nodeIndex, Result::InvalidArgument);
         }
         if (deferredCount_ == deferredCapacity_) { // also when it has no storage

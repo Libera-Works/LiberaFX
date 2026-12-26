@@ -470,6 +470,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
+    // #581: as on the CPU, a size below 0 is 0.
+    LiberaParticleSetSize(p, max(LiberaParticleGetSize(p), float2(0.0, 0.0)));
     LIBERA_STORE(Particles, at, p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);

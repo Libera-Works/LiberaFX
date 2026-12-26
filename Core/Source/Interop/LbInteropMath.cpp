@@ -292,7 +292,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_builtin_node_evaluate
     auto cursor = 0u;
     for (auto index = 0u; index < descriptor->outputCount; ++index)
         for (auto word = 0u; word < outputSlots[index].words; ++word) outputs[cursor++] = out[outputSlots[index].offset + word];
-    return liberafx::interop_detail::toLiberaResult(result);
+    // #581: the outputs hold the value that took the place of a wrong one.
+    return liberafx::interop_detail::toLiberaResult(result == liberafx::Result::ValueReplaced ? liberafx::Result::Ok : result);
 }
 
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_word(uint32_t seed, uint32_t sampleIndex, uint32_t stream)

@@ -80,7 +80,7 @@ public partial class MainViewModel
         if (reset)
         {
             Playback.SetAutoLength(EffectLength.Unknown);
-            SetOwnFailure(null);
+            SetOwnFailure(null, []);
         }
         _ = MeasureEffectLengthAsync(content, fps, cancellation.Token);
     }
@@ -116,7 +116,7 @@ public partial class MainViewModel
         {
             if (cancellation.IsCancellationRequested) return;
             Playback.SetAutoLength(length);
-            SetOwnFailure(length.Failure);
+            SetOwnFailure(length.Failure, length.Values ?? []);
         });
     }
 }

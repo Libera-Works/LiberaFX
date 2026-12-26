@@ -186,7 +186,8 @@ void longChain(bool reversed)
     LIBERAFX_CHECK(play.host->rootFinished());
 }
 
-// Two groups that start each other without end, which no graph can say: the step stops with an error, and in short time.
+// Two groups that start each other without end, which no graph can say: each step drops the rest of the chain and the effect
+// goes on (#581), in short time.
 void endlessChain()
 {
     auto data = launch();
@@ -204,14 +205,13 @@ void endlessChain()
     }
     const auto start = std::chrono::steady_clock::now();
     auto result = Result::Ok;
-    for (auto step = 0; step < 100 && result != Result::InstructionBudgetExceeded; ++step) {
+    for (auto step = 0; step < 100 && result == Result::Ok; ++step) {
         for (auto event = SpawnableHostEvent{}; host->popEvent(event);) {}
         result = host->advance(step / 60.0, step ? 1 / 60.0 : 0);
-        LIBERAFX_CHECK(result == Result::Ok || result == Result::QueueRejected || result == Result::InstructionBudgetExceeded);
     }
     const auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    std::cout << "an endless chain ends with " << static_cast<int>(result) << " after " << seconds << " s\n";
-    LIBERAFX_CHECK(result == Result::InstructionBudgetExceeded && seconds < 10);
+    std::cout << "a hundred steps of an endless chain: " << static_cast<int>(result) << " after " << seconds << " s\n";
+    LIBERAFX_CHECK(result == Result::Ok && seconds < 10);
 }
 } // namespace
 

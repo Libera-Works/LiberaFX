@@ -2479,8 +2479,8 @@ A playing effect tells the editor which node gave an error, and how often each O
 
 - Depends on: `game-io`, `live-preview`
 - Used by: nothing
-- Files: `docs/design/preview-report.md`, `Core/Source/Vm/LbEvaluationFailure.cpp`, `Core/Source/Host/LbSpawnableHostReport.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealEvaluationFailure.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostReport.cpp`, `Editor/Services/Preview/PreviewReport.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PreviewReport.cs`, `Editor/ViewModels/Main/MainViewModel.PreviewReport.cs`, `Tests/PreviewReport*Tests.cs`, `Editor/Services/Samples/ParticleSamples.Signals.cs`, `Editor/Assets/Samples/SoundSignals.lfxproj`
-- Translations: `PlayError.*`, `SentSignals.*`
+- Files: `docs/design/preview-report.md`, `Core/Source/Vm/LbEvaluationFailure.cpp`, `Core/Source/Vm/LbValueNote*`, `Core/include/liberafx/engine/Vm/LbValueNotes.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealValueNotes.cpp`, `Core/Source/Host/LbSpawnableHostReport.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealEvaluationFailure.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostReport.cpp`, `Editor/Services/Preview/PreviewReport.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PreviewReport.cs`, `Editor/ViewModels/Main/MainViewModel.PreviewReport.cs`, `Tests/PreviewReport*Tests.cs`, `Editor/Services/Samples/ParticleSamples.Signals.cs`, `Editor/Assets/Samples/SoundSignals.lfxproj`
+- Translations: `PlayError.*`, `PlayNote.*`, `SentSignals.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -2909,6 +2909,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `ParticleSort` | `particle-sort` |
 | `PictureNodes` | `procedural-resources` |
 | `PlayError` | `preview-report` |
+| `PlayNote` | `preview-report` |
 | `PointSets` | `point-sets` |
 | `PostProcess` | `post-process` |
 | `PreviewAcknowledgement` | `live-preview` |

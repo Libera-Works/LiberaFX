@@ -87,7 +87,7 @@ auto SpawnableHost::Impl::postponeLateWork(double at) -> Result {
 
 auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
   // A round runs one piece of waiting work.
-  for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
+  for (auto round = std::size_t{}; goesOn(round); ++round) {
     if (rootScope.forced) {
       return Result::Ok;
     }
@@ -122,7 +122,7 @@ auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
       }
       if (hasSignal && due == at) {
         result =
-            lifecycle->dispatchDeferredSignal(at, options.instructionBudget);
+            lifecycle->dispatchDeferredSignal(at, options.instructionBudget, dropping);
         if (result != Result::Ok) {
           return result;
         }
@@ -181,7 +181,7 @@ auto SpawnableHost::Impl::dispatchScheduled(double at) -> Result {
               }
             }
             if (result == Result::Ok) {
-              result = state.pool->dispatchDeferredSignal(id, at, options.instructionBudget);
+              result = state.pool->dispatchDeferredSignal(id, at, options.instructionBudget, dropping);
             }
             if (result != Result::Ok) {
               return result;
@@ -245,7 +245,7 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
   }
   auto pendingLease = ScratchLease<OwnerNotice>(scratchPending);
   auto tagsLease = ScratchLease<std::uint64_t>(scratchOwnerTags);
-  for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
+  for (auto round = std::size_t{}; goesOn(round); ++round) {
     auto &pending = pendingLease.value;
     auto &ownerTags = tagsLease.value;
     pending.clear();
@@ -370,7 +370,7 @@ auto SpawnableHost::Impl::finishIfQuiescent(FinishCursor &cursor, bool &nestedFi
       if (result != Result::Ok) {
         return result;
       }
-      if (began && ++cursor.rounds == kLbMaxScheduledRounds) {
+      if (began && !goesOn(++cursor.rounds)) {
         return Result::InstructionBudgetExceeded;
       }
       cursor.retirement = {}; // what ended may be over already, and its Destroy may have ended another
@@ -651,10 +651,9 @@ auto SpawnableHost::Impl::finishRetiredInstances(RetirementCursor &cursor) -> Re
           return result;
         }
       }
-      if (cursor.round + 1 == kLbMaxScheduledRounds) {
+      if (!goesOn(++cursor.round)) {
         return Result::InstructionBudgetExceeded;
       }
-      ++cursor.round;
       cursor.templateIndex = 0;
       cursor.instanceIndex = 0;
       cursor.instanceCount = 0;

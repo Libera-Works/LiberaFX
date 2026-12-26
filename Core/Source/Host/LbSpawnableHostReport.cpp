@@ -2,8 +2,12 @@
 // were sent (docs/design/preview-report.md). Nothing here runs unless somebody asks.
 #include "LbNamedIoInternal.h"
 #include "LbSpawnableHostInternal.h"
+#include "../Vm/LbValueNoteTexts.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <new>
 #include <string>
 
@@ -55,6 +59,18 @@ auto SpawnableHost::failedNodes(Result error, std::uint8_t (*out)[16], std::size
         : host.rootInstance->program()->nodesAround(node, out, capacity);
 }
 
+double SpawnableHost::gpuBirths(bool burst, const std::uint8_t* containerId, const std::uint8_t nodeId[16], double value) const noexcept
+{
+    const auto rounded = burst ? std::floor(value) : value;
+    const auto good = !std::isfinite(value) || value < 0 ? 0.0 : burst ? rounded : std::min(value, gpu::kLbGpuMaxSpawnRate);
+    if (good == value || !nodeId) return good;
+    const auto* state = containerId ? impl_->findTemplate(containerId) : nullptr;
+    std::uint8_t nodes[1][16];
+    std::copy_n(nodeId, 16, nodes[0]);
+    tellValue(state ? state->notePlace : impl_->rootNotePlace, nodes, 1, burst ? value_notes::kLbBurst : value_notes::kLbRate);
+    return good;
+}
+
 auto SpawnableHost::previewReport(Result error, std::string& out) const -> Result
 {
     using namespace spawnable_host_report_detail;
@@ -75,6 +91,23 @@ auto SpawnableHost::previewReport(Result error, std::string& out) const -> Resul
                 appendId(out, nodes[index]);
             }
             out += "]},";
+        }
+        // #581: values that the effect plays on without, with the nodes that had them.
+        if (const auto notes = impl_->packageData.valueNotes->all(); !notes.empty())
+        {
+            out += "\"values\":[";
+            for (const auto& note : notes)
+            {
+                if (&note != &notes.front()) out += ',';
+                out += std::string("{\"note\":\"") + note.text->key + "\",\"nodes\":[";
+                for (const auto& node : note.nodes)
+                {
+                    if (&node != &note.nodes.front()) out += ',';
+                    appendId(out, node.data());
+                }
+                out += "]}";
+            }
+            out += "],";
         }
         out += "\"signals\":[";
         auto first = true;

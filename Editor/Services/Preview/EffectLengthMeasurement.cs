@@ -41,7 +41,13 @@ public static class EffectLengthMeasurement
         cancellation.ThrowIfCancellationRequested();
         if (package.RootGpuLifetime is { Known: false })
             return new(EffectLengthKind.NeverEnds, Reason: $"GPU particles {string.Join(", ", (GpuRootLifetime.Of(root)?.Unbounded ?? []).Select(item => item.Name))}: no longest lifetime is known");
-        var cpu = CpuEnd(package, nativeLibrary, framesPerSecond, maximumSeconds, gpu.Lifetime is not null, cancellation);
+        IReadOnlyList<EffectValueNote> values = [];
+        var cpu = CpuEnd(package, nativeLibrary, framesPerSecond, maximumSeconds, gpu.Lifetime is not null, ref values, cancellation);
+        return Length(package, gpu, cpu, framesPerSecond, maximumSeconds) with { Values = values };
+    }
+
+    private static EffectLength Length(SpawnableGroupPackage package, GpuLength gpu, double? cpu, double framesPerSecond, double maximumSeconds)
+    {
         if (cpu is null)
             return new(EffectLengthKind.NeverEnds,
                 Reason: $"no end within {maximumSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)} s");
@@ -62,7 +68,7 @@ public static class EffectLengthMeasurement
     }
 
     private static double? CpuEnd(SpawnableGroupPackage package, string nativeLibrary, double framesPerSecond, double maximumSeconds,
-        bool hasGpuParticles, CancellationToken cancellation)
+        bool hasGpuParticles, ref IReadOnlyList<EffectValueNote> values, CancellationToken cancellation)
     {
         // Without RootGpuLifetime: the CPU's own end. The GPU part is added by Measure.
         // #393: with GPU particles only, a Delay of the root still says when the last of them is born.
@@ -81,8 +87,11 @@ public static class EffectLengthMeasurement
             if ((frame & 31) == 0) cancellation.ThrowIfCancellationRequested();
             var time = frame * delta;
             host.Advance(time, delta);
-            if (!host.RootVisible) return time;
+            if (host.RootVisible) continue;
+            values = host.Report().Values;
+            return time;
         }
+        values = host.Report().Values;
         return null;
     }
 

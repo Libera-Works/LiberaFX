@@ -1,7 +1,7 @@
-# What a playing effect reports to the editor: the failed node, and the sent Signals (#445, #352)
+# What a playing effect reports to the editor: the failed node, replaced values and the sent Signals (#445, #581, #352)
 
-An engine that shows the preview sends its statistics back (`preview-pane`, protocol 3, message `statistics`). Two more
-things come the same way, for the person who builds the effect. Both are tools of the preview: a game gets neither, and no
+An engine that shows the preview sends its statistics back (`preview-pane`, protocol 3, message `statistics`). Three more
+things come the same way, for the person who builds the effect. They are tools of the preview: a game does not get them, and no
 package holds anything for them (format versions stay 1).
 
 ## 1. The node of an error
@@ -26,6 +26,26 @@ that holds the card, selects it and marks it.
 **Before the effect plays**, *The project contains invalid node parameters* names the card, the parameter and the value
 (`GraphValidator.ParameterProblem`).
 
+### A value that the effect plays on without (#581)
+
+A value that a node does not take never ends an effect (user, 2026-12-26): an effect must not vanish in a game. The node takes 0 or
+the nearest value that makes sense, and tells it.
+
+- A node's function writes its outputs with the good value and returns `Result::ValueReplaced` with a text (`call.note`). The callers
+  look at it only where they already look at an error. **A good value costs nothing.**
+- `ValueNotes` (`LbValueNotes.h`) keeps what was told: one note for each node and *package*, not for each playing effect, at most 64. A
+  hundred plays tell a wrong node once. An edit in the preview empties it, so what is still wrong is told again.
+- The text also goes where the messages of Point Sets go, so every engine writes it to its log, with the name of the Spawnable
+  Group. A package holds no names of single nodes; the editor finds the card from the ids.
+- The texts have a key (`LbValueNoteTexts.h`). The editor shows `PlayNote.<key>` in its own language. A new text needs a key there, in
+  `EffectValueNote.Known` and in both `PlayNote` files; the test compares them.
+- GPU particles: the values that a graph wires into them go through `SpawnableHost::gpuBirths` in every engine. A value inside of a GPU
+  program is made good in the same way, but it cannot be told: a shader has nobody to tell it to.
+- MCP: `libera_preview_clients` has `replacedValues` for each engine.
+
+What still ends an effect: a package that is broken, too new or has a value of the wrong type; no memory; a node of the project
+that this program does not have; a wrong call by the engine.
+
 ## 2. Sent Signals
 
 *Window → Debug → Show sent Signals*: beside each Output Signal card the number it sent, a bar above the card when it sent
@@ -41,15 +61,16 @@ in the last second, and a list in the panel. Off at every start, not saved, noth
 
 ## 3. The way back
 
-`libera_spawnable_host_copy_preview_report` writes one JSON text for both:
+`libera_spawnable_host_copy_preview_report` writes one JSON text for all of them:
 
 ```json
-{"failure":{"result":9,"nodes":["…uuid…"]},"signals":[{"node":"…uuid…","count":3}]}
+{"failure":{"result":9,"nodes":["…uuid…"]},"values":[{"note":"Burst","nodes":["…uuid…"]}],"signals":[{"node":"…uuid…","count":3}]}
 ```
 
 - An engine keeps it only for effects of the preview (Unreal `bKeepsPreviewReport`, Unity `KeepsPreviewReport`, Godot
   `_get_preview_report`) and sends it with the statistics as `effects`. An effect that failed is asked once, before it is destroyed.
+- `failure` and `values` are left out when there is nothing to tell.
 - The editor reads it in `PreviewReport` with fixed limits, as everything that comes from outside.
 
-Tests: `Tests/PreviewReportTests.cs` (`--preview-report`: the node of an error and the counts through Core, and what the editor shows), and in the
+Tests: `Tests/PreviewReportTests.cs` (`--preview-report`: the node of an error, the replaced values and the counts through Core, and what the editor shows), and in the
 engines the test of the Signal values, which plays an effect with counted Signals and one that fails after half a second.

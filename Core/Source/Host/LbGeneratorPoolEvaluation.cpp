@@ -96,11 +96,7 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     if (status == Result::Ok && impl_->lifecycle.hasLife)
     {
         status = slot->instance->value(life, duration.data());
-        if (status == Result::Ok &&
-            (!std::isfinite(duration[0]) || duration[0] < 0))
-        {
-            status = Result::InvalidValueType;
-        }
+        if (!std::isfinite(duration[0]) || duration[0] < 0) duration[0] = 0; // #581: the host tells it (readLife)
     }
     if (status == Result::Ok)
     {
@@ -791,7 +787,7 @@ auto GeneratorPool::nextDeferredSignal(GeneratorInstanceId id, double &time,
 }
 
 auto GeneratorPool::dispatchDeferredSignal(
-    GeneratorInstanceId id, double time, std::size_t instructionBudget) noexcept
+    GeneratorInstanceId id, double time, std::size_t instructionBudget, bool drop) noexcept
     -> Result
 {
     if (!std::isfinite(time) || !instructionBudget || instructionBudget > 10000)
@@ -831,7 +827,7 @@ auto GeneratorPool::dispatchDeferredSignal(
     slot->signalTime = due;
     slot->signalEffectTime = time;
     lock.unlock();
-    result = slot->instance->dispatchDeferredSignal(due, instructionBudget);
+    result = slot->instance->dispatchDeferredSignal(due, instructionBudget, drop);
     lock.lock();
     impl_->executing = false;
     if (result != Result::Ok)

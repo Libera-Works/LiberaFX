@@ -8,6 +8,7 @@
 #include "liberafx/engine/Host/LbStatistics.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
+#include "liberafx/engine/Vm/LbValueNotes.h"
 #include "liberafx/LiberaFX.h"
 #include <algorithm>
 #include <array>
@@ -285,6 +286,9 @@ struct SystemTables final {
     std::vector<CustomNodeDescriptor> descriptors;
     std::vector<Callback> callbacks;
     std::array<StageTables, 2> stages; // 0 Spawn, 1 Update
+    // #581: where the notes of its nodes go. The host sets it before it plays (CpuParticleWorld::tellsValuesTo).
+    ValueNotePlace notePlace;
+    Id noteSystem{}, noteGroup{};
     BatchWorks works; // last: its VMs borrow the programs and descriptors
     // The VM of a stage with a plan for a thread. May throw std::bad_alloc; null when it cannot start.
     auto makeVm(std::uint32_t stage, std::unique_ptr<StageVm>& place) const -> StageVm*;

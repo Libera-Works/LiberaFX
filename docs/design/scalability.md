@@ -78,7 +78,7 @@ A Render Graph is evaluated per renderer × view × particle, on two paths; both
 
 ## Over the limit
 
-CPU and GPU behave the same: spawns beyond a capacity or a profile limit are **dropped**, the effect keeps running, and the drop is **counted** and reported once (per effect and kind) as a warning. Today CPU stops with an error (`InsufficientWork` / `QueueRejected`); that becomes the counted drop.
+CPU and GPU behave the same: spawns beyond a capacity or a profile limit are **dropped**, the effect keeps running, and the drop is **counted** and reported once (per effect and kind) as a warning. A number of births that makes no sense (not whole, below 0, not finite) does not stop the effect either (#581, `preview-report.md`).
 
 The counters, the limit registry they cite and the per-effect statistics (CPU time, particles, bytes, engine reports) are in `limits-and-costs.md` (#128, #94 §6, done 2026-12-11).
 

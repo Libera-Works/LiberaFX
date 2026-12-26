@@ -375,6 +375,19 @@ const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcep
 
 void CpuParticleWorld::useEmitterJump(const bool* jumped) noexcept { impl_->emitterJumped = jumped; }
 
+void CpuParticleWorld::tellsValuesTo(const SpawnablePackage& package, PointSetMessages* messages, const std::uint8_t* group) noexcept
+{
+    for (const auto& system : impl_->systems)
+    {
+        auto& tables = *system->tables;
+        if (tables.notePlace.package == &package) continue; // the worlds of a group share them
+        tables.noteSystem = system->id;
+        if (group) std::copy_n(group, 16, tables.noteGroup.data());
+        tables.notePlace = {&package, messages, tables.noteSystem.data(), group ? tables.noteGroup.data() : nullptr};
+        for (auto& stage : tables.stages) stage.program.tellsValuesTo(&tables.notePlace);
+    }
+}
+
 void CpuParticleWorld::usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages) noexcept
 {
     impl_->messages = messages;

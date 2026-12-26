@@ -830,6 +830,23 @@ struct System final : ProgramTraits {
     // Runs plan.values[first, last) over the block.
     Result runBatchSteps(BatchWork& work, std::size_t first, std::size_t last, const std::uint32_t* particles,
         std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
+    // #581: whether the node went on with another value. Its author is told; every other result is an error.
+    auto told(const ParticleBatchPlan& plan, std::uint32_t node, Result result, const ValueNoteText* note) const noexcept -> bool
+    {
+        if (result != Result::ValueReplaced) return false;
+        tables->stages[plan.spawnStage ? 0 : 1].program.tellValue(node, note);
+        return true;
+    }
+    // The same for the births, whose number the graph around the system gives (`source`, a node of it).
+    void tellBirths(const Id& source, const ValueNoteText* note) const noexcept;
+    static auto attributeNote(std::uint32_t operation) noexcept -> const ValueNoteText*;
+    // A size, lifetime or age: below 0 or no number becomes 0.
+    static auto notBelowZero(float value, bool& wrong) noexcept -> float
+    {
+        if (value >= 0) return value;
+        wrong = true;
+        return 0;
+    }
     Result runBatchCommand(const BatchWork& work, const BatchCommand& command, std::uint32_t slot,
         std::size_t lane, BatchEvents* blockEvents) noexcept;
     void writeOwnAttributes(const BatchWork& work, const std::uint32_t* particles, std::size_t size, std::size_t first) noexcept;

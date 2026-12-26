@@ -75,9 +75,13 @@ auto SpawnableHost::instanceLimitReport(bool memory, InstanceLimitReport& out) c
 
 auto SpawnableHost::groupName(const std::uint8_t containerId[16], std::string& out) const -> Result
 {
+    return spawnableGroupName(impl_->packageData, containerId, out);
+}
+
+auto spawnableGroupName(const SpawnablePackage& package, const std::uint8_t containerId[16], std::string& out) -> Result
+{
     out.clear();
     if (!containerId) return Result::InvalidArgument;
-    const auto& package = impl_->packageData;
     const auto find = [&](const std::uint8_t* id) {
         return std::find_if(package.templates.begin(), package.templates.end(),
             [&](const auto& item) { return std::equal(item.containerId.begin(), item.containerId.end(), id); });

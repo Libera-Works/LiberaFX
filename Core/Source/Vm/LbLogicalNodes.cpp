@@ -1,5 +1,6 @@
 #include "LbLogicalNodes.h"
 #include "LbPhasePrimitives.h"
+#include "LbValueNoteTexts.h"
 
 #include <algorithm>
 #include <array>
@@ -154,14 +155,14 @@ auto onEmissionBurst(LogicalNodeInvocation& invocation) noexcept -> Result
     if (invocation.inputs == nullptr || invocation.inputCount != 1 || invocation.inputWidths == nullptr || invocation.inputWidths[0] != 1 || invocation.signalInputSlot != 0 || invocation.outputWidth != 1 || invocation.configuration != 0) return Result::InvalidArgument;
     const auto result = updateSignalValue(invocation);
     if (result != Result::Ok) return result;
-    const auto count = invocation.inputs[0];
-    if (!std::isfinite(count) || count < 0 || count > 4294967295.0 || std::floor(count) != count) return Result::InvalidArgument;
+    auto count = invocation.inputs[0];
+    const auto wrong = value_notes::wholeCount(count);
     auto state = static_cast<SignalValueState*>(invocation.state);
-    const auto total = state->value[0] + count;
-    if (total > 4294967295.0) return Result::InsufficientWork;
-    state->value[0] = invocation.outputs[0] = total;
+    state->value[0] = invocation.outputs[0] = state->value[0] + count;
     invocation.emittedBranches = 1;
-    return Result::Ok;
+    if (!wrong) return Result::Ok;
+    invocation.note = &value_notes::kLbBurst;
+    return Result::ValueReplaced;
 }
 
 #include "LbTemporalNodes.h"
@@ -195,10 +196,17 @@ auto sampleLoop(LogicalNodeInvocation& invocation, bool reset) noexcept -> Resul
     auto length = invocation.inputs[4];
     auto count = invocation.inputs[8];
     auto bounded = invocation.inputs[12];
-    if (!std::isfinite(time) || time < 0 || length < 0 || count < 0 ||
-        count > static_cast<double>(maximumExactCounter) || std::trunc(count) != count ||
-        (bounded != 0 && bounded != 1))
-        return Result::InvalidArgument;
+    if (bounded != 0 && bounded != 1) return Result::InvalidArgument;
+    // #581: a time or a length below 0 is 0, a number of loops is rounded down.
+    const auto most = static_cast<double>(maximumExactCounter);
+    const auto wrong = time < 0 || length < 0 || !(count >= 0 && count <= most) || std::trunc(count) != count;
+    if (wrong)
+    {
+        time = std::max(time, 0.0);
+        length = std::max(length, 0.0);
+        count = std::floor(std::clamp(count, 0.0, most));
+        invocation.note = &value_notes::kLbLoop;
+    }
     auto state = static_cast<LoopState*>(invocation.state);
     auto next = state->value;
     if (reset || !next.initialized || time < next.time)
@@ -226,7 +234,7 @@ auto sampleLoop(LogicalNodeInvocation& invocation, bool reset) noexcept -> Resul
     invocation.outputs[3] = sample.complete ? 1 : 0;
     state->pending = next;
     state->pendingCommit = true;
-    return Result::Ok;
+    return wrong ? Result::ValueReplaced : Result::Ok;
 }
 
 auto updateLoop(LogicalNodeInvocation& invocation) noexcept -> Result
@@ -247,12 +255,12 @@ auto onLoopSignal(LogicalNodeInvocation& invocation) noexcept -> Result
 {
     if (invocation.signalInputSlot > 1) return Result::InvalidArgument;
     auto result = sampleLoop(invocation, invocation.signalInputSlot == 1);
-    if (result != Result::Ok) return result;
+    if (result != Result::Ok && result != Result::ValueReplaced) return result;
     auto state = static_cast<LoopState*>(invocation.state);
     if (invocation.signalInputSlot == 0 && !state->pending.sample.complete)
         state->pending.arm.arm(state->pending.sample);
     commitLoop(invocation);
-    return Result::Ok;
+    return result;
 }
 
 auto isValidInvocation(const LogicalNodeInvocation& invocation, std::size_t stateBytes) noexcept -> bool

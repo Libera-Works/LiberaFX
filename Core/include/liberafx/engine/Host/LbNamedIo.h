@@ -141,7 +141,7 @@ public:
     // reject a bad call without treating it as a failure of the effect.
     Result checkSignal(NameId name, const double* values, std::size_t width) const noexcept;
     Result fireLifecycleSignal(const SignalHandle& signal, double time, std::size_t instructionBudget) noexcept;
-    Result fireDeferredSignal(double time, std::size_t instructionBudget) noexcept;
+    Result fireDeferredSignal(double time, std::size_t instructionBudget, bool drop = false) noexcept;
     // Intended for a compiled output-signal callback. Only queues a record.
     Result emitSignal(NameId name) noexcept;
     // #369: until called again, an Output Signal whose value node is one of these carries that value instead of its own.

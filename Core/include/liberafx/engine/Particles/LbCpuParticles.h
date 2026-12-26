@@ -20,6 +20,7 @@
 #include <vector>
 
 namespace liberafx {
+struct SpawnablePackage;
 
 class CpuParticleWorld;
 namespace world_field { class Frame; struct EffectId; }
@@ -124,6 +125,8 @@ public:
     Result sampleWorldField(world_field::Frame& frame, world_field::EffectId instance, double time, std::size_t field,
         const double* positions, std::size_t count, double* out);
     // #103: the host's Engine Mesh slot, read at each step, and where its Point Sets tell why one is empty (both must outlive this world).
+    // #581: the package whose notes the nodes of the systems add to, and the Spawnable Group they run in (null at the root).
+    void tellsValuesTo(const SpawnablePackage& package, PointSetMessages* messages, const std::uint8_t* group) noexcept;
     void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot, PointSetMessages* messages = nullptr) noexcept;
     // #437: where the host says that the owner jumped, so this step's births are not spread along its way (must outlive this world).
     void useEmitterJump(const bool* jumped) noexcept;

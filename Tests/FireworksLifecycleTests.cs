@@ -608,10 +608,9 @@ internal static class FireworksLifecycleTests
             };
             using (var negativeGeneral = new NativeSpawnableSession(SpawnableGroupPackage.Compile(negativeGeneralGraph), library))
             {
-                var rejected = false;
-                try { negativeGeneral.Advance(1); }
-                catch (InvalidOperationException) { rejected = true; }
-                Require(rejected, "Negative general Delay must be rejected by the runtime.");
+                negativeGeneral.Advance(1);
+                var launched = negativeGeneral.ActiveInstances.Single(key => key.Container == launch.Id);
+                Require(negativeGeneral.InstanceStartTime(launch.Id, launched.Instance) == 0, "A negative Delay is no Delay (#581).");
             }
             var delayWorkspace = new GraphWorkspaceViewModel(new UndoRedoManager());
             delayWorkspace.InitializeFromSnapshot(WithAutoDestroy(true));
@@ -794,18 +793,11 @@ internal static class FireworksLifecycleTests
                     Parameters = [new("seconds", "float", JsonSerializer.SerializeToElement(-1d))]
                 } : node).ToArray()
             };
-            using (var invalidDelay = new NativeSpawnableSession(SpawnableGroupPackage.Compile(negativeDelayGraph), library))
+            using (var wrongDelay = new NativeSpawnableSession(SpawnableGroupPackage.Compile(negativeDelayGraph), library))
             {
-                var rejected = false;
-                try
-                {
-                    invalidDelay.Advance(2);
-                }
-                catch (NativeHostException error) when (error.Result == 1)
-                {
-                    rejected = true;
-                }
-                Require(rejected, "The native package host must reject a negative Delay as invalid argument.");
+                wrongDelay.Advance(2);
+                Require(wrongDelay.InstanceStartTime(burst.Id, wrongDelay.ActiveInstances.Single().Instance) == 2,
+                    "A negative Delay is no Delay (#581).");
             }
             using (var childExpiresFirst = new NativeSpawnableSession(SpawnableGroupPackage.Compile(WithAutoDestroy(true)), library))
             {

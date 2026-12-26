@@ -155,7 +155,7 @@ internal static class GroupBoundaryTests
         using (var limited = new NativeSpawnableSession(package, path, 2))
         {
             limited.Advance(0);
-            if (limited.TryDispatchSignal(source) != 14)
+            if (limited.TryDispatchSignal(source) != 0 || limited.Report().Values is not [{ Note: "Endless" }]) // #581: the rest is dropped
             {
                 throw new InvalidOperationException("Builtin Signal fan-out must use a shared budget.");
             }
@@ -172,7 +172,7 @@ internal static class GroupBoundaryTests
         using (var limited = new NativeSpawnableSession(package, path, 4))
         {
             limited.Advance(0);
-            if (limited.TryDispatchSignal(source) != 14)
+            if (limited.TryDispatchSignal(source) != 0 || limited.Report().Values is not [{ Note: "Endless" }]) // #581: the rest is dropped
             {
                 throw new InvalidOperationException("Fan-out must share its instruction budget across branches.");
             }

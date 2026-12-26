@@ -387,6 +387,12 @@ auto GeneratorPool::enqueueSpawnTagged(double time, const GeneratorCapture *capt
     return Result::Ok;
 }
 
+auto GeneratorPool::dropSpawns() noexcept -> std::size_t
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    return impl_->executing ? 0 : std::exchange(impl_->commandCount, 0);
+}
+
 auto GeneratorPool::leaveOutPastLimits() noexcept -> Result
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);

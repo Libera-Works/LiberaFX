@@ -48,7 +48,7 @@ auto SpawnableHost::Impl::advanceInstanceLoop(double at) -> Result {
   auto result = Result::Ok;
   auto idsLease = ScratchLease<GeneratorInstanceId>(scratchInstanceIds);
   const auto pass = ++evaluationPass;
-  for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
+  for (auto round = std::size_t{}; goesOn(round); ++round) {
     auto foundPending = false;
     for (auto depth = std::uint8_t{1}; depth <= 12; ++depth) {
       for (auto &statePointer : templates) {

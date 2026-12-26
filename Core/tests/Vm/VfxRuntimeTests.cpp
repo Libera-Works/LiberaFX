@@ -577,10 +577,10 @@ void verifySignalFanout()
     LIBERAFX_CHECK(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 6) == liberafx::Result::Ok);
     LIBERAFX_CHECK(log.count == 6 && (log.nodes == std::array<unsigned, 16>{0, 1, 3, 4, 2, 4}));
     log.count = 0;
-    LIBERAFX_CHECK(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 3) == liberafx::Result::InstructionBudgetExceeded);
+    LIBERAFX_CHECK(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 3) == liberafx::Result::Ok); // #581: the rest is dropped
     LIBERAFX_CHECK(log.count == 3 && log.nodes[0] == 0 && log.nodes[1] == 1 && log.nodes[2] == 3);
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(log.count == 6);
+    LIBERAFX_CHECK(log.count == 3);
     log.count = 0;
     log.failNode = 2;
     LIBERAFX_CHECK(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::InvalidArgument);
@@ -628,12 +628,13 @@ void verifySignalFanout()
     log = {};
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
     log = {};
-    delayed.delay = -1;
-    LIBERAFX_CHECK(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 1, 10) == liberafx::Result::InvalidArgument);
-    delayed.delay = std::numeric_limits<double>::infinity();
-    LIBERAFX_CHECK(instance.dispatchGeneratedSignals(10) == liberafx::Result::InvalidArgument);
-    delayed.delay = std::numeric_limits<double>::quiet_NaN();
-    LIBERAFX_CHECK(instance.dispatchGeneratedSignals(10) == liberafx::Result::InvalidArgument);
+    // #581: a Delay below 0 or not finite is no Delay.
+    for (const auto wrong : {-1.0, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
+        delayed.delay = wrong;
+        LIBERAFX_CHECK(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 1, 10) == liberafx::Result::Ok);
+        LIBERAFX_CHECK(instance.nextDeferredSignal(due, has) == liberafx::Result::Ok && has && due == 1);
+        LIBERAFX_CHECK(instance.clearDeferredSignals() == liberafx::Result::Ok);
+    }
     delayed.delay = 0;
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
     LIBERAFX_CHECK(instance.clearDeferredSignals() == liberafx::Result::Ok);
@@ -931,12 +932,13 @@ void verifyCustomSignal()
     auto entryId = runtime_test_fixture::nodeIdAt(bytes, 1);
     auto entryHandle = liberafx::SignalHandle{};
     LIBERAFX_CHECK(instance.bindSignal(entryId, entryHandle) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(instance.dispatchSignal(entryHandle, 0, 1) == liberafx::Result::InstructionBudgetExceeded);
+    // #581: more nodes than a step may run: what is left of the Signal is dropped, and the effect goes on.
+    LIBERAFX_CHECK(instance.dispatchSignal(entryHandle, 0, 1) == liberafx::Result::Ok);
     LIBERAFX_CHECK(branchCounters.calls == 1 && endCounters.calls == 0);
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(2) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(branchCounters.calls == 1 && endCounters.calls == 1);
+    LIBERAFX_CHECK(branchCounters.calls == 1 && endCounters.calls == 0);
     LIBERAFX_CHECK(instance.dispatchSignal(entryHandle, 0, 2) == liberafx::Result::Ok);
-    LIBERAFX_CHECK(branchCounters.calls == 2 && endCounters.calls == 2 && endCounters.observed == 1);
+    LIBERAFX_CHECK(branchCounters.calls == 2 && endCounters.calls == 1 && endCounters.observed == 1);
     auto context = ReentrantSignalContext{};
     auto reentrantDescriptors = descriptors;
     reentrantDescriptors[1].function = reentrantSignal;

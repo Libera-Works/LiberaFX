@@ -541,6 +541,10 @@ public:
     // {"failure":{"result":9,"nodes":[uuid]},"signals":[{"node":uuid,"count":3}]}. failure: only with an `error`. signals: the
     // Output Signals that were sent, and how often since the effect started. Between advances.
     auto previewReport(Result error, std::string& out) const -> Result;
+    // #581: a rate (births per second) or the number of a burst that a graph wires into GPU particles, as every engine takes it: a
+    // rate from 0 to kLbGpuMaxSpawnRate, a burst rounded down; below 0 and not a number are 0. A wrong value is told once, like
+    // those of CPU particles. containerId: null at the root. nodeId: where the value was read. Any thread.
+    double gpuBirths(bool burst, const std::uint8_t* containerId, const std::uint8_t nodeId[16], double value) const noexcept;
     // #376: which Spawnable Group a GroupInstanceRejects (or, with `memory`, a GroupMemoryRejects) is about: the one that
     // left out the most. NotReady: none did. It searches, so call it when the counter leaves zero, not every frame.
     Result instanceLimitReport(bool memory, InstanceLimitReport& out) const;

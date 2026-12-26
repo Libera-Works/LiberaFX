@@ -225,6 +225,17 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_preview_report(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_births(
+    LiberaSpawnableHostHandle host, uint32_t burst, const uint8_t* containerId, const uint8_t nodeId[16], double value, double* out) {
+  if (!nodeId || !out || burst > 1) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    *out = native->gpuBirths(burst != 0, containerId, nodeId, value);
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_group_name(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint8_t* destination, uint64_t capacity,
     uint64_t* outByteCount) {

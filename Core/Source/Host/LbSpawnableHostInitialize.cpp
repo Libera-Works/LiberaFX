@@ -83,7 +83,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
       if (result != Result::Ok) {
         return result;
       }
-      attachWorld(*state.cpuDescriptorWorld);
+      attachWorld(*state.cpuDescriptorWorld, state.data->containerId.data());
     }
     auto childCount = std::size_t{};
     auto signalCount = std::size_t{};
@@ -219,6 +219,8 @@ auto SpawnableHost::Impl::initialize() -> Result {
     for (auto port = ProgramGameIoPort{}; state.program.gameIoPort(state.portNames.size(), port);) {
       state.portNames.push_back(NameId(port.name));
     }
+    state.notePlace = {&packageData, &pointSetMessages, nullptr, state.data->containerId.data()};
+    state.program.tellsValuesTo(&state.notePlace);
     prepareLiveInputs(state);
     result = giveInputs(state);
     if (result != Result::Ok) {
@@ -469,6 +471,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   if (result != Result::Ok) {
     return result;
   }
+  parentProgram.tellsValuesTo(&rootNotePlace);
   if (parentProgram.gameIoPortCount() != packageData.gameIoPorts.size()) {
     return Result::InvalidBinary;
   }

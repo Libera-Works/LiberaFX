@@ -604,10 +604,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             const auto result = readEmitterValue(emitter, host, emitter.spawnRateNode, values, width);
             if (result != Result::Ok || emitter.spawnRateComponent >= width)
                 return fail(error, "Could not read GPU spawn rate", Result::InvalidValueType);
-            const auto rate = values[emitter.spawnRateComponent];
-            if (!std::isfinite(rate)) return fail(error, "GPU spawn rate is not finite", Result::NonFinite);
-            if (rate < 0 || rate > 1000000) return fail(error, "GPU spawn rate is outside 0..1000000", Result::InvalidArgument);
-            emitter.sampledSpawnRate = rate;
+            emitter.sampledSpawnRate = host.gpuBirths(false, emitter.instanceId == 0 ? nullptr : emitter.containerId.data(), emitter.spawnRateNode.data(),
+                values[emitter.spawnRateComponent]);
         }
     }
     // Each fluid after those that push it, whether they are flat or not.

@@ -5,6 +5,7 @@
 // source's place: Topology, Draw and the other readers see the constrained points.
 #include "../Particles/LbCpuParticlesInternal.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
+#include "../Vm/LbValueNoteTexts.h"
 
 namespace liberafx::cpu_particle_detail {
 namespace constrained_points_detail {
@@ -187,7 +188,12 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
         if (!still && view.bindings)
         {
             const auto sample = world_field::sample(view, static_cast<std::size_t>(field), x, world_field::NeedForce);
-            if (sample.overBudget) return Result::InstructionBudgetExceeded;
+            if (sample.overBudget && !toldCrowded && library.messages) // #581
+            {
+                toldCrowded = true;
+                try { library.messages->add(value_notes::kLbCrowdedField.text); }
+                catch (const std::bad_alloc&) {}
+            }
             for (auto axis = 0u; axis < 3; ++axis) force[axis] = std::isfinite(sample.force[axis]) ? sample.force[axis] * fieldStrength : 0;
         }
         for (auto axis = 0u; axis < 3; ++axis)

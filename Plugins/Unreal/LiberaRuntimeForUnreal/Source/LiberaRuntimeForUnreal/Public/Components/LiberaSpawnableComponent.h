@@ -673,6 +673,9 @@ public:
     ELiberaRuntimeResult ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
         FVector4& value, int32& componentCount) const;
 
+    // #581: a wired rate, or the number of a burst, of GPU particles, as Core takes it. An invalid containerId is the root.
+    double TakenGpuBirths(bool burst, FGuid containerId, FGuid nodeId, double value) const;
+
     // Effect time after which the scope creates no new particles (+inf while open).
     // An invalid container reads the root scope.
     ELiberaRuntimeResult ReadScopeEmissionEnd(FGuid containerId, int64 instanceId, double& endTime) const;

@@ -101,6 +101,8 @@ public:
     // #376: a host's pool, configured while empty. A spawn past maxActive or the memory budget is left out and counted
     // (Ok, no instance), and the queues grow instead of refusing, so no number of instances makes the host fail.
     Result leaveOutPastLimits() noexcept;
+    // #581: the spawns that wait are lost. How many there were.
+    std::size_t dropSpawns() noexcept;
     // How many spawns were left out since the pool was made or reused: past maxActive, or past the memory budget.
     std::uint64_t leftOut(bool memory) const noexcept;
     // #445: the node of an instance that gave `error` and the nodes around it (Program::nodesAround); 0: none did.
@@ -199,7 +201,8 @@ public:
     Result evaluate(GeneratorInstanceId id, double time) noexcept;
     // Due time is in the effect clock (instance start + local deadline).
     Result nextDeferredSignal(GeneratorInstanceId id, double& time, bool& hasSignal) noexcept;
-    Result dispatchDeferredSignal(GeneratorInstanceId id, double time, std::size_t instructionBudget) noexcept;
+    Result dispatchDeferredSignal(GeneratorInstanceId id, double time, std::size_t instructionBudget,
+                                  bool drop = false) noexcept; // drop: as Instance::dispatchDeferredSignal
     // #376: in every instance, the Signals that are due before `time` (effect clock) are due then.
     Result postponeDeferredSignals(double time) noexcept;
     // Actual evaluated local age, including work draining past Life Time.

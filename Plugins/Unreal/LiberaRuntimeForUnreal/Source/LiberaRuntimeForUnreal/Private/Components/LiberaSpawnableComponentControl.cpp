@@ -399,6 +399,15 @@ auto ULiberaSpawnableComponent::ReadRootValue(FGuid nodeId, FVector4& value,
     return ELiberaRuntimeResult::Ok;
 }
 
+double ULiberaSpawnableComponent::TakenGpuBirths(bool burst, FGuid containerId, FGuid nodeId, double value) const
+{
+    uint8 containerBytes[16]{};
+    uint8 nodeBytes[16]{};
+    LiberaNodeIdBytes(containerId, containerBytes);
+    LiberaNodeIdBytes(nodeId, nodeBytes);
+    return NativeHost ? NativeHost->gpuBirths(burst, containerId.IsValid() ? containerBytes : nullptr, nodeBytes, value) : 0.0;
+}
+
 auto ULiberaSpawnableComponent::ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
     FVector4& value, int32& componentCount) const -> ELiberaRuntimeResult
 {

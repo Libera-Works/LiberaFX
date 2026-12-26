@@ -16,6 +16,7 @@ internal static class PreviewReportTests
         Messages();
         Failures(library);
         Signals(library);
+        PreviewReportValueTests.Run(library);
         Console.WriteLine("Preview report passed.");
     }
 
@@ -54,22 +55,13 @@ internal static class PreviewReportTests
         var start = Node("OnStart");
         Stops("a group in a group", new([start, outer], [new(start.Id, outer.Id, "spawn", "then")]), library, 0.5, 9, wrong.Id, [outer.Id, inner.Id]);
 
-        // A Signal: a Delay with a negative time.
-        var delay = Node("Delay", FinishFixtures.Parameter("seconds", "float", -1d));
+        // A Signal: the time of a Delay divides by 0.
+        (nodes, edges, wrong) = Dividing(0);
+        var delay = Node("Delay");
         start = Node("OnStart");
         var hit = Node("SpawnableGroup") with { ChildGraph = new([Node("LifeTime")], []) };
-        Stops("a Signal", new([start, delay, hit], [new(start.Id, delay.Id, "signal", "then"), new(delay.Id, hit.Id, "spawn", "then")]), library, 0, 1, delay.Id, []);
-
-        // One Signal that starts more nodes than a step may run: seven Sequences of 8 one after the other.
-        start = Node("OnStart");
-        var chain = Enumerable.Range(0, 7).Select(_ => Node("Sequence", FinishFixtures.Parameter("outputs", "int", 8))).ToArray();
-        var wires = new List<GraphConnectionSnapshot> { new(start.Id, chain[0].Id, "signal", "then") };
-        for (var at = 1; at < chain.Length; at++)
-            for (var pin = 0; pin < 8; pin++) wires.Add(new(chain[at - 1].Id, chain[at].Id, "signal", "then_" + pin));
-        wires.Add(new(chain[^1].Id, hit.Id, "spawn", "then_0"));
-        var storm = new GraphSnapshot([start, .. chain, hit], [.. wires]) { AutoDestroyWhenIdle = false };
-        var many = Play(storm, library, 0) ?? throw new InvalidOperationException("Two million Signals in one step must stop.");
-        Require(many.Result == 14 && many.Locate(storm) is { } where && chain.Any(node => node.Id == where.NodeId), many.Describe(many.Locate(storm)));
+        Stops("a Signal", new([start, delay, hit, .. nodes], [.. edges, new(wrong.Id, delay.Id, "seconds"), new(start.Id, delay.Id, "signal", "then"),
+            new(delay.Id, hit.Id, "spawn", "then")]), library, 0, 9, wrong.Id, []);
 
         // A value of CPU particles, in Update.
         var (graph, node, system, update) = Particles();
@@ -163,13 +155,13 @@ internal static class PreviewReportTests
         telemetry.Connect(peer, 3, _ => Task.CompletedTask);
         Require(telemetry.Receive(peer, Encoding.UTF8.GetBytes("""{"type":"hello","version":1,"engine":"Godot","role":"editor","capabilities":["statistics"]}""")), "hello");
         const string node = "6f0c7d1e-58a2-4d0b-9f3e-2b1a4c5d6e7f";
-        var report = $$"""{"failure":{"result":9,"nodes":["{{node}}"]},"signals":[{"node":"{{node}}","count":3}]}""";
-        Require(Send(4, report + "," + report) && telemetry.Clients(peer).Single() is { Failures: [{ Result: 9 }], SentSignals: [{ Count: 6 }] } client && client.SentSignals[0].Node == Guid.Parse(node),
+        var report = $$"""{"failure":{"result":9,"nodes":["{{node}}"]},"values":[{"note":"Burst","nodes":["{{node}}"]}],"signals":[{"node":"{{node}}","count":3}]}""";
+        Require(Send(4, report + "," + report) && telemetry.Clients(peer).Single() is { Failures: [{ Result: 9 }], ValueNotes: [{ Note: "Burst" }], SentSignals: [{ Count: 6 }] } client && client.SentSignals[0].Node == Guid.Parse(node),
             "Two copies of an effect: one error, and their Signals together.");
         telemetry.ExpectProgramAcknowledgement(peer, 5);
-        Require(telemetry.Clients(peer).Single() is { Failures.Count: 0, SentSignals.Count: 0 }, "What an older program did is not shown for the next.");
+        Require(telemetry.Clients(peer).Single() is { Failures.Count: 0, ValueNotes.Count: 0, SentSignals.Count: 0 }, "What an older program did is not shown for the next.");
         foreach (var wrong in new[] { "1", "{}", """{"signals":1}""", """{"signals":[{"node":"no","count":1}]}""", $$"""{"signals":[{"node":"{{node}}","count":-1}]}""",
-            """{"signals":[],"failure":{"result":0,"nodes":[]}}""", """{"signals":[],"failure":{"result":9}}""", """{"signals":[],"extra":1}""", string.Join(",", Enumerable.Repeat("""{"signals":[]}""", 65)) })
+            """{"signals":[],"failure":{"result":0,"nodes":[]}}""", """{"signals":[],"failure":{"result":9}}""", """{"signals":[],"values":[{"note":"Rate"}]}""", """{"signals":[],"values":[{"note":"","nodes":[]}]}""", """{"signals":[],"extra":1}""", string.Join(",", Enumerable.Repeat("""{"signals":[]}""", 65)) })
             Require(!Send(6, wrong), "This must be refused: " + wrong);
         Require(Send(6, """{"signals":[]}"""), "An effect that sent nothing.");
 
