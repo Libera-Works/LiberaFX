@@ -1713,6 +1713,7 @@
         "Core/Shared/Shaders/GpuLiveInstances/**",
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuLiveInstances.*",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuLive.*",
+        "Plugins/Godot/Tests/gpu_birth_slots_smoke.gd",
         "Plugins/Godot/Tests/gpu_live_instances_smoke.gd",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuPool.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPool.*",
@@ -1742,7 +1743,7 @@
         "ctest": ["liberafx_interop_gpu_payload_tests", "liberafx_gpu_batch_tests", "liberafx_gpu_work_tests", "liberafx_interop_gpu_work_tests"],
         "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap",
           "Libera.Runtime.GpuPoolScope.Equal", "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy", "Libera.Runtime.GpuPoolScope.HoldEmptyPool", "Libera.Runtime.GpuOnlyInstances", "Libera.Runtime.GpuStages.Scene", "Libera.Runtime.GpuStages.Slot"],
-        "godot": ["gpu_children_smoke", "gpu_pool_scope_smoke", "gpu_live_instances_smoke"],
+        "godot": ["gpu_children_smoke", "gpu_birth_slots_smoke", "gpu_pool_scope_smoke", "gpu_live_instances_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuEndOfGameVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run"]
       },
       "smoke": {

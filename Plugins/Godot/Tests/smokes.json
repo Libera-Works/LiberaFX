@@ -1901,6 +1901,29 @@
       "testHooks": true,
       "$comment": "#295 GPU sprites and models draw only their live instances (an indirect MultiMesh draw counted on the GPU): the same pixels as one instance per slot, the count equal to the live particles of the same frame, two cameras each with its own sorted copy (#285), a mesh changed in place and a mesh with LODs."
     },
+    "gpu_birth_slots_smoke": {
+      "files": [
+        {
+          "from": "draw-order/gpu-children-small.lfxp",
+          "to": "gpu-children-small.lfxp"
+        },
+        {
+          "from": "draw-order/gpu-children-sorted.lfxp",
+          "to": "gpu-children-sorted.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "testHooks": true,
+      "$comment": "#574 births take the slots in order, also over the end of the buffer in one step, and Pause keeps every byte of the particles; read back from ordinary playback."
+    },
     "gpu_children_smoke": {
       "files": [
         {
