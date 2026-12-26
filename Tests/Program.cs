@@ -1267,6 +1267,9 @@ internal static class Program
             LiberaFx.Tests.ViewSmokeTests.VerifyHistoryView();
             return;
         }
+        if (args is ["--recovery"]) { InitializeIsolatedUi(); RecoveryTests.Run(); return; }
+        if (args is ["--recovery-child", var recoveryRoot, var recoveryMode, var recoveryProject])
+        { InitializeIsolatedUi(); RecoveryTests.RunChild(recoveryRoot, recoveryMode, recoveryProject); return; }
         if (args is ["--first-steps"]) { InitializeIsolatedUi(); FirstStepsTests.Run(); return; }
         if (args is ["--language-switch"])
         {

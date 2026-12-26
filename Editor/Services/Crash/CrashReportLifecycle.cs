@@ -25,6 +25,9 @@ public sealed class CrashReportLifecycle : IDisposable
         Drafts.CaptureManagedException(exception);
     }
 
+    /// <summary>An error ended the editor: what is not saved is not given up.</summary>
+    public bool IsFatal => _fatal;
+
     public void CompleteCleanExit()
     {
         if (!_fatal) Drafts.CompleteCleanExit();

@@ -170,6 +170,7 @@ flowchart LR
     extensions["Extensions and Inspector Plugins"]
     chat["Chat Adapters"]
     crash_reporting["Crash Reporting"]
+    recovery["Recovery of Unsaved Work"]
     docs_capture["Documentation Capture"]
   end
   vfx_program --> graph_model
@@ -497,6 +498,7 @@ flowchart LR
   chat --> mcp
   chat --> extensions
   crash_reporting --> extensions
+  recovery --> project_files
   docs_capture --> graph_editor
   docs_capture --> editor_shell
 ```
@@ -1040,7 +1042,7 @@ Application shell: main window, docking and layout presets, settings, themes, fo
 Project documents, archives and dependencies, graph revision diff and file comparison against version control.
 
 - Depends on: `graph-model`
-- Used by: `file-conversion`, `mcp`, `past-assets`
+- Used by: `file-conversion`, `mcp`, `past-assets`, `recovery`
 - Files: `Editor/Models/Project/**`, `Editor/Services/Project/GraphComparisonFile.cs`, `Editor/Services/Project/GraphConversionPresentation.cs`, `Editor/Services/Project/GraphRevisionDiff.cs`, `Editor/Services/Project/ProjectArchive.cs`, `Editor/Views/Windows/ExportArchiveWindow*`, `Editor/Services/Project/ProjectAssetRoot.cs`, `Editor/Services/Project/ProjectDependencyCollector.cs`, `Editor/Services/Project/ProjectDocumentReader.cs`, `Editor/Services/Project/ProjectFileService.cs`, `Editor/Views/Windows/GraphFileComparisonWindow.cs`, `Editor/Views/Graph/GraphComparisonView.cs`, `Editor/Views/Panels/RevisionHistoryWindow.cs`, `Tests/GraphRevisionDiffTests.cs`, `Tests/ProjectArchiveTests.cs`
 - Translations: `RevisionScopes.*`, `Vcs.*`
 
@@ -2731,6 +2733,19 @@ Crash capture, drafts and the crash report provider (GitHub) with its editor win
 | --- | --- | --- |
 | UI | .NET | `--crash-reports` (smoke) |
 
+#### Recovery of Unsaved Work (`recovery`)
+
+Copies of unsaved projects in the app data folder, and the window that offers them after an editor that ended unexpectedly.
+
+- Depends on: `project-files`
+- Used by: nothing
+- Files: `Editor/Services/Recovery/**`, `Editor/Services/Settings/RecoverySettingsService.cs`, `Editor/ViewModels/Main/MainViewModel.Recovery.cs`, `Editor/ViewModels/Main/RecoveryCopies.cs`, `Editor/Views/Windows/RecoveryWindow*`, `Tests/RecoveryTests.cs`
+- Translations: `Recovery.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| UI | .NET | `--recovery` (smoke) |
+
 #### Documentation Capture (`docs-capture`)
 
 Headless editor captures that render the screenshots used by the documentation, and the docs tooling.
@@ -2801,6 +2816,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Editor/Views/Windows/ChatWindow*` | `--chat-adapters` |  |
 | `Editor/Views/Windows/GraphFileComparisonWindow.cs` | `--graph-file-comparison` |  |
 | `Editor/Views/Windows/GroupExposedEditorWindow*`, `Editor/Views/Windows/GroupUpdatesWindow*` | `--group-exposed-schema`, `--inline-groups-ui` |  |
+| `Editor/Views/Windows/RecoveryWindow*`, `Editor/Assets/Translations/Recovery.*.json` | `--recovery` |  |
 | `Editor/Views/Windows/WritePicturesWindow.cs`, `Editor/Assets/Translations/WritePictures.*.json` | `--write-pictures` |  |
 | `Editor/Views/Windows/LogWindow*`, `Editor/Assets/Translations/Logs.*.json` | `--runtime-integration` |  |
 | `Editor/Views/Windows/LicensesWindow*` | `--third-party-notices` |  |
@@ -2878,6 +2894,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `ProjectRenderer` | `project-renderers` |
 | `QualityLod` | `scalability` |
 | `QuaternionRandom` | `builtin-nodes` |
+| `Recovery` | `recovery` |
 | `References` | `engine-resources` |
 | `RenderGraph` | `render-graph` |
 | `RenderNodes` | `render-graph` |

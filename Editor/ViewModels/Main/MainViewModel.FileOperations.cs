@@ -352,6 +352,7 @@ public sealed partial class MainViewModel
 
             // #141: Save As writes a new asset with its own identity.
             if (saveAs && document.FileKey is not null) document.RenewAssetId();
+            document.RenewAssetIdBeside(file.TryGetLocalPath());
             await using var buffer = new MemoryStream();
             var previousPath = document.Workspace.ProjectFilePath;
             await ConvertHistoryForMoveAsync(document, file.TryGetLocalPath());

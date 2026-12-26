@@ -304,6 +304,26 @@
             </StackPanel>
             </ScrollViewer>
         </TabItem>
+        <TabItem x:Name="RecoveryTab" Header="{DynamicResource Text.Recovery.Settings}">
+            <ScrollViewer>
+            <StackPanel Margin="10" Spacing="12">
+                <TextBlock Classes="editor-title" Text="{DynamicResource Text.Recovery.Settings}" />
+                <CheckBox x:Name="RecoveryOnBox" Content="{DynamicResource Text.Recovery.On}" IsChecked="{Binding RecoverySettings.IsOn, Mode=TwoWay}" />
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.Recovery.Interval}" />
+                <ComboBox x:Name="RecoveryIntervalBox" MinWidth="140" IsEnabled="{Binding RecoverySettings.IsOn}"
+                          SelectedIndex="{Binding RecoverySettings.IntervalChoice, Mode=TwoWay}"
+                          AutomationProperties.Name="{DynamicResource Text.Recovery.Interval}">
+                    <ComboBoxItem Content="{DynamicResource Text.Recovery.Every30Seconds}" />
+                    <ComboBoxItem Content="{DynamicResource Text.Recovery.Every1Minute}" />
+                    <ComboBoxItem Content="{DynamicResource Text.Recovery.Every2Minutes}" />
+                    <ComboBoxItem Content="{DynamicResource Text.Recovery.Every5Minutes}" />
+                    <ComboBoxItem Content="{DynamicResource Text.Recovery.Every10Minutes}" />
+                </ComboBox>
+                <TextBlock Text="{DynamicResource Text.Recovery.SettingsHelp}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding RecoverySettings.Status}" TextWrapping="Wrap" />
+            </StackPanel>
+            </ScrollViewer>
+        </TabItem>
             <TabItem x:Name="ServersTab" Header="{DynamicResource Text.Editor.Servers}">
                 <ScrollViewer>
                 <StackPanel Margin="10" Spacing="10">

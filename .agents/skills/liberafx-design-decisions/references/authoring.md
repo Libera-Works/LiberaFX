@@ -167,3 +167,15 @@
 - **Values are shown by the digits that count, at any size (user, 2026-12-30):** 5273, 5.88, 0.00038, never 0.00 for a small one. Each axis has a scale of its own with its range as numbers, and a colour may go above 1.
 - **`=` typed first in the field of one component makes a Carina formula of that one alone (user, 2026-12-30).** The others stay numbers, and no button is added. *Why:* often only one axis is to move.
 - Proposed with it, not decided: while a formula is wrong, the last good one plays on.
+
+## Copies of unsaved work (#575, 2026-12-26)
+
+- **The editor keeps a copy of every open project with unsaved changes** (user, 2026-12-26: wanted; the details by recommendation): in the app data folder, never beside or in the author's `.lfxproj`. On by default, every minute; 30 s to 10 min in the settings. *Why not save the project itself:* an author tries things out, and version control sees every change of the file.
+- **The UI thread only takes hold of the snapshots** (graph and undo history, which do not change any more); one queue in the background makes the file and writes it, in order. Nothing slow may move into `ProjectContent.Of`.
+- **A copy is an ordinary project file** with whole paths in its Effect nodes, read by the ordinary reader, so a copy of an older version goes through the same conversion as every project (#564). It is written to a temporary file and swapped.
+- **Each running editor has its own folder and holds a file in it open.** A folder that nobody holds is left over. So two editors do not mix, and only one of them asks. No process ids: they are used again.
+- **A copy goes when the project is saved or closed, or when the editor counts it as saved again.** An edit and its undo leave the project unsaved, because undo steps are saved with it. After a restore the old copy stays until the new editor has written its own. After a fatal error nothing is removed.
+- **A restored project counts as changed until it is saved.** It belongs to its file only if that has the time it had when the copy was written and no other tab or editor has it open; otherwise the first save asks for a name. Beside its original it gets a new asset identity (#141).
+- Delete asks once more; a copy that cannot be read stays in the list until the author deletes it. A failure of writing is said once and never stops the editing.
+- **The normal save was already safe**: it writes a temporary file, flushes and swaps. `--recovery` stops an editor by its process id during both kinds of writing.
+- Open: copies that a preview version left behind, when the RC comes.

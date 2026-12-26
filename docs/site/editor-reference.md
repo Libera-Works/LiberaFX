@@ -112,6 +112,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | Settings → Appearance | **Edit → Settings** | Set the editor language and node-name language independently, then choose the theme and accent. These settings do not rename nodes saved in a project. Below them, choose the editor font and size, and the default font and size of comment nodes (empty uses the editor font). A comment node can also set its own **Font** and **Font size** in its Inspector. **Reset fonts** returns to the defaults. |
 | Settings → Undo history | **Edit → Settings** | Set the in-memory undo budget (default 256 MB, or unlimited) for open documents, and choose whether a saved project keeps all undo history, the last entries or none, for you or for everyone in the project. When an open document exceeds the memory budget, older unpinned branches and oldest unpinned states are trimmed automatically while pinned states and the current state are kept. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
+| Settings → Recovery | **Edit → Settings** | Switch the [copies of unsaved work](#recovery) on or off, and choose how often they are written. |
 | Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports, and allow preview from other computers (off by default). Update the corresponding client connection when needed. |
 | Settings → Project → Projects and Folders | **Edit → Settings** | Choose a profile and supply its node directory, group asset directory and Project settings file (the full path of the file with the render target slots and shared names; empty: a local file nobody else sees). Below them: the [precision of Sin, Pow and the like](scalar-math-nodes.md#precision) for the whole project, saved at once. Switching profiles changes future discovery, not the contents of open graphs. |
 | Settings → Project → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. The slots are saved in the project's Project settings file (Settings → Project → Projects and Folders), so everyone who points at the same file shares them. |
@@ -670,6 +671,29 @@ message says so. When you save, [the original stays beside the new file](authori
 
 Two people who both saved the same effect get a merge conflict in its undo history. **Do not save the history** avoids that
 ([the project file and version control](authoring.md#the-project-file)).
+
+### Recovery of unsaved work {#recovery}
+
+While you edit, the editor keeps a copy of every open effect with unsaved changes, also of one that was never
+saved. If the editor or the PC stops unexpectedly, the next start shows **Recover unsaved work** with the name, the
+file and the time of each copy.
+
+| Choice | What happens |
+|---|---|
+| **Restore** | Opens the marked effects as unsaved, with their undo steps. Look at them, then save them |
+| **Delete…** | Deletes the marked copies, after asking once more. They cannot be brought back |
+| **Later** | Keeps everything and asks again at the next start |
+
+Your project files change only when you save. A restored effect belongs to its file again if nothing happened to the
+file. When it was saved after the copy, is gone, or is open in another tab or editor, a note says so and the first
+save asks for a name, so newer work is not replaced.
+
+In **Edit → Settings → Recovery** you can switch the copies off and choose how often changed effects are copied: every
+30 seconds to 10 minutes, 1 minute at first. What you changed since the last copy is lost. A copy goes when you save the effect
+or close it. The copies are in the app data folder of this PC (on Windows
+`%LOCALAPPDATA%\LiberaFx\Recovery`). They keep undo steps as your setting for the saved project says.
+
+If a copy cannot be written, for example because the disk is full, the status line says so and the editor tries again.
 
 ### Servers and projects
 
