@@ -468,11 +468,7 @@ public sealed class ParameterEditorHost : ContentControl
         var combo = new ComboBox
         {
             ItemsSource = names, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, MaxDropDownHeight = 360,
-            ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((name, _) => new TextBlock
-            {
-                Text = string.IsNullOrEmpty(name) ? LocalizationService.Shared.Get("Editor.FontDefault") : name,
-                FontFamily = string.IsNullOrEmpty(name) ? FontFamily.Default : new FontFamily(name)
-            })
+            ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((name, _) => new FontNameText { FontName = name })
         };
         var syncing = false;
         void Refresh()

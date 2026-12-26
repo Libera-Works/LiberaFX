@@ -1696,6 +1696,12 @@ internal static class Program
             LiberaFx.Tests.ScopeFixtureTests.Run(LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath());
             return;
         }
+        if (args is ["--language-windows"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.LanguageWindowsTests.Run();
+            return;
+        }
         if (args is ["--curve-uniform-hints"])
         {
             InitializeIsolatedUi();

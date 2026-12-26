@@ -154,6 +154,7 @@ internal static class ExtensionHostTests
                 {
                     throw new InvalidOperationException("The read-only provider exposed an edit action.");
                 }
+                LanguageKeepsTheComparison(view);
                 var editProvider = new EditFixture();
                 main.Extensions.RegisterBuiltIn(editProvider);
                 view.GetVisualDescendants().OfType<ComboBox>().Single(combo =>
@@ -189,6 +190,32 @@ internal static class ExtensionHostTests
         }
         finally { main.DisposeStorageFiles(); }
         Console.WriteLine("Bundled plugin trust, Git status, Resource Viewer history and graphical comparison passed.");
+
+        // #550: a new language writes the texts again; the revisions, the choices and the comparison stay.
+        static void LanguageKeepsTheComparison(RevisionHistoryWindow view)
+        {
+            var text = LocalizationService.Shared;
+            var first = text.SelectedLanguage;
+            var chosen = Chosen();
+            if (!Says("Vcs.Legend") || !Says("Vcs.RootGraph")) throw new InvalidOperationException("There is no comparison to keep.");
+            try
+            {
+                foreach (var language in text.Languages.Where(item => item != first).Append(first).ToArray())
+                {
+                    text.SelectedLanguage = language;
+                    Dispatcher.UIThread.RunJobs();
+                    var working = view.GetVisualDescendants().OfType<ComboBox>().Any(combo => combo.SelectedItem?.ToString() is { } item &&
+                        (item == text.Get("Vcs.Working") || item == text.Get("Vcs.WorkingFile")));
+                    if (!Says("Vcs.Legend") || !Says("Vcs.RootGraph") || !working || !Chosen().SequenceEqual(chosen))
+                        throw new InvalidOperationException($"The language {language.Id} changed the comparison or left an old text.");
+                }
+            }
+            finally { text.SelectedLanguage = first; }
+
+            bool Says(string key) => view.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == text.Get(key));
+            int[] Chosen() => [.. view.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.SelectingItemsControl>()
+                .Where(control => control is ComboBox or ListBox).SelectMany(control => new[] { control.ItemCount, control.SelectedIndex })];
+        }
 
         async Task SaveAsync()
         {

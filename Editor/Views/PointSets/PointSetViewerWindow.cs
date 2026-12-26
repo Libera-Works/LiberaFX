@@ -31,33 +31,46 @@ public sealed class PointSetViewerWindow : Window
     private readonly string _name;
     private readonly Services.Preview.PreviewAssetStore? _assets;
     private CancellationTokenSource? _loading;
+    private Func<string> _summaryText = static () => "";
+    private bool _writingTexts;
 
     public PointSetViewerWindow(string name, GraphNodeSnapshot model, Services.Preview.PreviewAssetStore? assets = null,
         PointSetWeighting? weighting = null, Action<string>? setKnots = null, byte[]? attributeRule = null)
     {
         IsCurve = ShowsCurve(model);
         _name = name; _model = model; _assets = assets; _weighting = weighting; _setKnots = setKnots; _attributeRule = attributeRule;
-        var text = LocalizationService.Shared;
-        Title = text.Get("PointSet.Viewer.Title") + " — " + name;
         Width = 1280; Height = 760; MinWidth = 720; MinHeight = 400;
-        _domain.ItemsSource = IsCurve
-            ? new[] { text.Get("PointSet.Viewer.Knots"), text.Get("PointSet.Viewer.Segments") }
-            : new[] { text.Get("PointSet.Viewer.Points"), text.Get("PointSet.Viewer.Triangles") };
-        _domain.SelectedIndex = 0;
-        _domain.SelectionChanged += (_, _) => ShowDomain();
+        var domainTitle = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        var timeTitle = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        LanguageTexts.Follow(this, () =>
+        {
+            var text = LocalizationService.Shared;
+            Title = text.Get("PointSet.Viewer.Title") + " — " + name;
+            var domain = Math.Max(0, _domain.SelectedIndex);
+            _writingTexts = true;
+            _domain.ItemsSource = IsCurve
+                ? new[] { text.Get("PointSet.Viewer.Knots"), text.Get("PointSet.Viewer.Segments") }
+                : new[] { text.Get("PointSet.Viewer.Points"), text.Get("PointSet.Viewer.Triangles") };
+            _domain.SelectedIndex = domain;
+            _writingTexts = false;
+            domainTitle.Text = text.Get("PointSet.Viewer.Domain");
+            timeTitle.Text = text.Get("PointSet.Viewer.Time");
+            _addKnot.Content = text.Get("PointSet.Viewer.AddKnot");
+            _deleteKnots.Content = text.Get("PointSet.Viewer.DeleteKnots");
+            ToolTip.SetTip(_addKnot, text.Get("PointSet.Viewer.AddKnotHelp"));
+            ToolTip.SetTip(_deleteKnots, text.Get("PointSet.Viewer.DeleteKnotsHelp"));
+            _summary.Text = _summaryText();
+        });
+        _domain.SelectionChanged += (_, _) => { if (!_writingTexts) ShowDomain(); };
         _time.Value = 0;
         _time.ValueChanged += (_, _) => _ = LoadAsync();
         _sheet.SelectionChanged += Highlight;
         _viewport.Picked += OnPicked;
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(10, 8) };
-        bar.Children.Add(new TextBlock { Text = text.Get("PointSet.Viewer.Domain"), VerticalAlignment = VerticalAlignment.Center });
+        bar.Children.Add(domainTitle);
         bar.Children.Add(_domain);
         if (IsCurve)
         {
-            _addKnot.Content = text.Get("PointSet.Viewer.AddKnot");
-            _deleteKnots.Content = text.Get("PointSet.Viewer.DeleteKnots");
-            ToolTip.SetTip(_addKnot, text.Get("PointSet.Viewer.AddKnotHelp"));
-            ToolTip.SetTip(_deleteKnots, text.Get("PointSet.Viewer.DeleteKnotsHelp"));
             _addKnot.Click += (_, _) => AddKnot();
             _deleteKnots.Click += (_, _) => DeleteKnots();
             _addKnot.IsEnabled = _deleteKnots.IsEnabled = setKnots is not null;
@@ -69,7 +82,7 @@ public sealed class PointSetViewerWindow : Window
         }
         else
         {
-            bar.Children.Add(new TextBlock { Text = text.Get("PointSet.Viewer.Time"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
+            bar.Children.Add(timeTitle);
             bar.Children.Add(_time);
         }
         bar.Children.Add(_summary);
@@ -155,7 +168,7 @@ public sealed class PointSetViewerWindow : Window
             {
                 CurveTable = null;
                 _curveView.Show(null);
-                _summary.Text = exception.Message;
+                Say(() => exception.Message);
                 _sheet.Show(null, Domain);
             }
             return;
@@ -183,14 +196,13 @@ public sealed class PointSetViewerWindow : Window
         catch (Exception exception) when (exception is InvalidDataException or DllNotFoundException or EntryPointNotFoundException or ArgumentException)
         {
             Table = null;
-            _summary.Text = exception.Message;
+            Say(() => exception.Message);
             _sheet.Show(null, Domain);
         }
     }
 
     private void ShowDomain()
     {
-        var text = LocalizationService.Shared;
         if (IsCurve)
         {
             _sheet.Show(CurveTable, Domain);
@@ -201,9 +213,16 @@ public sealed class PointSetViewerWindow : Window
         _viewport.ShowPoints = Domain == PointSetDomain.Point;
         Highlight();
         if (Table is { } table)
-            _summary.Text = table.LineCount > 0 ? text.Get("Layers.Card.PointsAndLines", table.PointCount, table.LineCount)
-                : string.Format(System.Globalization.CultureInfo.CurrentCulture, text.Get("PointSet.Viewer.Summary"),
-                    table.PointCount, table.PrimitiveCount, table.TotalArea);
+            Say(() => table.LineCount > 0 ? LocalizationService.Shared.Get("Layers.Card.PointsAndLines", table.PointCount, table.LineCount)
+                : string.Format(System.Globalization.CultureInfo.CurrentCulture, LocalizationService.Shared.Get("PointSet.Viewer.Summary"),
+                    table.PointCount, table.PrimitiveCount, table.TotalArea));
+    }
+
+    // Written again in a new language.
+    private void Say(Func<string> summary)
+    {
+        _summaryText = summary;
+        _summary.Text = summary();
     }
 
     private void Highlight()
@@ -234,8 +253,8 @@ public sealed class PointSetViewerWindow : Window
         _curveView.Show(curve);
         _sheet.Show(curve, Domain, keepView);
         Highlight();
-        _summary.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, LocalizationService.Shared.Get("PointSet.Viewer.CurveSummary"),
-            curve.KnotCount, curve.SegmentCount, curve.TotalLength);
+        Say(() => string.Format(System.Globalization.CultureInfo.CurrentCulture, LocalizationService.Shared.Get("PointSet.Viewer.CurveSummary"),
+            curve.KnotCount, curve.SegmentCount, curve.TotalLength));
     }
 
     // An edit: shown at once, written to the node (one undo step) when the window can write.
@@ -256,7 +275,7 @@ public sealed class PointSetViewerWindow : Window
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException)
         {
-            _summary.Text = exception.Message;
+            Say(() => exception.Message);
         }
     }
 
@@ -297,7 +316,7 @@ public sealed class PointSetViewerWindow : Window
         if (CurveTable is not { } curve || _setKnots is null || Domain != PointSetDomain.Point) return;
         if (curve.Removed(_sheet.Selection) is not { } knots)
         {
-            _summary.Text = LocalizationService.Shared.Get("PointSet.Viewer.KeepTwoKnots");
+            Say(static () => LocalizationService.Shared.Get("PointSet.Viewer.KeepTwoKnots"));
             return;
         }
         Apply(knots);

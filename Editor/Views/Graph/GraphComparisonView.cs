@@ -16,6 +16,7 @@ internal sealed class GraphComparisonView : UserControl
     private readonly TextBlock _scope = new();
     private GraphSnapshot? _before;
     private GraphSnapshot? _after;
+    private Guid[] _shown = [];
     private IReadOnlyList<GraphNodeDifference> _differences = [];
 
     private sealed record ChangeChoice(Guid[] Scope, string Label)
@@ -51,16 +52,31 @@ internal sealed class GraphComparisonView : UserControl
         _before = before;
         _after = after;
         _differences = GraphRevisionDiff.Compare(before, after);
+        var changes = Changes();
+        _changes.ItemsSource = changes;
+        ShowScope([]);
+        return changes.Length != 0;
+    }
+
+    /// <summary>The list and the place again in the present language; the choice and the graphs stay.</summary>
+    public void RefreshTexts()
+    {
+        if (_before is null || _after is null) return;
+        var (selected, shown) = (_changes.SelectedIndex, _shown);
+        _changes.ItemsSource = Changes();
+        _changes.SelectedIndex = selected;
+        ShowScope(shown);
+    }
+
+    private ChangeChoice[] Changes()
+    {
         var text = LocalizationService.Shared;
-        var changes = _differences.Where(item => item.Kind != GraphDiffKind.Unchanged).Select(item =>
+        return _differences.Where(item => item.Kind != GraphDiffKind.Unchanged).Select(item =>
         {
             var scope = item.Path.Split('/').SkipLast(1).Select(Guid.Parse).ToArray();
             var name = item.After?.Name ?? item.Before?.Name ?? text.Get("Vcs.GraphSettings");
             return new ChangeChoice(scope, $"{text.Get("Vcs." + item.Kind)}  {name}  [{ScopeLabel(scope)}]");
         }).ToArray();
-        _changes.ItemsSource = changes;
-        ShowScope([]);
-        return changes.Length != 0;
     }
 
     public void Clear()
@@ -88,7 +104,7 @@ internal sealed class GraphComparisonView : UserControl
         return string.Join(" / ", labels);
     }
 
-    private void ShowScope(IReadOnlyList<Guid> path)
+    private void ShowScope(Guid[] path)
     {
         if (_before is null || _after is null)
         {
@@ -101,6 +117,7 @@ internal sealed class GraphComparisonView : UserControl
             !item.Path[prefix.Length..].Contains('/')).ToArray();
         _left.Show(before, diff, true, after);
         _right.Show(after, diff, false, before);
+        _shown = path;
         _scope.Text = ScopeLabel(path);
     }
 

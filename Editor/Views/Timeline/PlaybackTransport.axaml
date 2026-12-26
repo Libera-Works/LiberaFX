@@ -57,7 +57,7 @@
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionPathSpeed}" />
                     <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="1000" Text="{Binding PathSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                     <TextBlock Text="{DynamicResource Text.Timeline.MotionPathEnd}" />
-                    <ComboBox ItemsSource="{Binding PathEndOptions}" SelectedIndex="{Binding PathEnd}" MinWidth="100" />
+                    <ComboBox x:Name="MotionPathEnd" ItemsSource="{Binding PathEndOptions}" SelectedIndex="{Binding PathEnd}" MinWidth="100" />
                     <CheckBox Content="{DynamicResource Text.Timeline.MotionPathOrient}" IsChecked="{Binding PathOrient}" />
                 </StackPanel>
                 <StackPanel Spacing="4" IsVisible="{Binding IsScatterMotion}">
@@ -149,7 +149,7 @@
                          AutomationProperties.Name="{DynamicResource Text.Timeline.PreviewFrameRate}" />
                 <Border Classes="editor-toolbar-divider" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.Quality}" />
-                <ComboBox Classes="editor-field" MinWidth="96" ItemsSource="{Binding QualityOptions}"
+                <ComboBox x:Name="QualityBox" Classes="editor-field" MinWidth="96" ItemsSource="{Binding QualityOptions}"
                           SelectedIndex="{Binding Quality, Mode=TwoWay}"
                           ToolTip.Tip="{DynamicResource Text.Timeline.QualityHelp}"
                           AutomationProperties.Name="{DynamicResource Text.Timeline.Quality}" />

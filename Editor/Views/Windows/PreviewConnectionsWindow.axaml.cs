@@ -18,9 +18,22 @@ public partial class PreviewConnectionsWindow : UserControl
     private CancellationTokenSource? _stop;
     private readonly ViewerDiscovery _discovery = new();
     private bool _discovering;
+    // What each status line says, written again in a new language.
+    private readonly Dictionary<TextBlock, Func<string>> _said = [];
+    private void Say(TextBlock line, Func<string> text)
+    {
+        _said[line] = text;
+        line.Text = text();
+    }
+
     public PreviewConnectionsWindow()
     {
         InitializeComponent();
+        LanguageTexts.Follow(this, () =>
+        {
+            foreach (var (line, text) in _said) line.Text = text();
+            if (_stop is not null) Refresh();
+        });
         _refresh.Tick += (_, _) => Refresh();
         AttachedToVisualTree += (_, _) =>
         {
@@ -46,23 +59,23 @@ public partial class PreviewConnectionsWindow : UserControl
         _discovering = true;
         FindViewersButton.IsEnabled = ConnectViewerButton.IsEnabled = false;
         AvailableViewers.ItemsSource = null;
-        DiscoveryStatus.Text = LocalizationService.Shared.Get("Connections.FindingViewers");
+        Say(DiscoveryStatus, () => LocalizationService.Shared.Get("Connections.FindingViewers"));
         try
         {
             var viewers = await _discovery.DiscoverAsync(cancellation);
             if (cancellation.IsCancellationRequested) return;
             AvailableViewers.ItemsSource = viewers;
             AvailableViewers.SelectedIndex = viewers.Count == 1 ? 0 : -1;
-            DiscoveryStatus.Text = LocalizationService.Shared.Get(viewers.Count == 0
-                ? "Connections.NoViewers" : "Connections.ViewersFound", viewers.Count);
+            Say(DiscoveryStatus, () => LocalizationService.Shared.Get(viewers.Count == 0
+                ? "Connections.NoViewers" : "Connections.ViewersFound", viewers.Count));
         }
         catch (OperationCanceledException)
         {
             if (!cancellation.IsCancellationRequested)
-                DiscoveryStatus.Text = LocalizationService.Shared.Get("Connections.ViewerTimeout");
+                Say(DiscoveryStatus, () => LocalizationService.Shared.Get("Connections.ViewerTimeout"));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-        { DiscoveryStatus.Text = LocalizationService.Shared.Get("Connections.ViewerFailed", exception.Message); }
+        { Say(DiscoveryStatus, () => LocalizationService.Shared.Get("Connections.ViewerFailed", exception.Message)); }
         finally
         {
             _discovering = false;
@@ -82,13 +95,13 @@ public partial class PreviewConnectionsWindow : UserControl
             var invitation = PreviewConnectionInvitation.Create(model.PreviewEndpoint,
                 model.PreviewAccessToken, model.PreviewFingerprint);
             await _discovery.ConnectAsync(viewer, invitation, cancellation);
-            DiscoveryStatus.Text = LocalizationService.Shared.Get("Connections.ViewerQueued");
+            Say(DiscoveryStatus, () => LocalizationService.Shared.Get("Connections.ViewerQueued"));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
             InvalidDataException or OperationCanceledException or System.ComponentModel.Win32Exception)
         {
             if (!cancellation.IsCancellationRequested)
-                DiscoveryStatus.Text = LocalizationService.Shared.Get("Connections.ViewerFailed", exception.Message);
+                Say(DiscoveryStatus, () => LocalizationService.Shared.Get("Connections.ViewerFailed", exception.Message));
         }
         finally
         {
@@ -115,7 +128,7 @@ public partial class PreviewConnectionsWindow : UserControl
             _refreshing = false;
         }
         ReconnectButton.IsEnabled = !_busy && _selectedId is { } id && model.PreviewAssets.Supports(id);
-        if (peers.Count == 0) Status.Text = LocalizationService.Shared.Get("Connections.Disconnected");
+        if (peers.Count == 0) Say(Status, () => LocalizationService.Shared.Get("Connections.Disconnected"));
         var feedback = new List<string>();
         foreach (var peer in peers.Where(peer => peer.SentProgramSequence.HasValue))
             feedback.Add(LocalizationService.Shared.Get(peer.AwaitingProgramAcknowledgement
@@ -165,9 +178,9 @@ public partial class PreviewConnectionsWindow : UserControl
     {
         if (_refreshing) return;
         _selectedId = (Peers.SelectedItem as PreviewPeer)?.ClientId;
-        if (!_busy) Status.Text = _selectedId.HasValue ?
-            LocalizationService.Shared.Get("Connections.Selected", _selectedId.Value) :
-            LocalizationService.Shared.Get("Connections.Select");
+        var selected = _selectedId;
+        if (!_busy) Say(Status, () => selected is { } id ? LocalizationService.Shared.Get("Connections.Selected", id) :
+            LocalizationService.Shared.Get("Connections.Select"));
         Refresh();
     }
 
@@ -175,16 +188,16 @@ public partial class PreviewConnectionsWindow : UserControl
     {
         if (_busy || DataContext is not MainViewModel model || _selectedId is not { } id) return;
         _busy = true;
-        Status.Text = LocalizationService.Shared.Get("Connections.Reconnecting");
+        Say(Status, () => LocalizationService.Shared.Get("Connections.Reconnecting"));
         Refresh();
         try
         {
             await model.PreviewAssets.ReconnectAsync(id);
-            Status.Text = LocalizationService.Shared.Get("Connections.ReconnectSent");
+            Say(Status, () => LocalizationService.Shared.Get("Connections.ReconnectSent"));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or TimeoutException or
             OperationCanceledException or System.Net.WebSockets.WebSocketException)
-        { Status.Text = LocalizationService.Shared.Get("Connections.Failed", ex.Message); }
+        { Say(Status, () => LocalizationService.Shared.Get("Connections.Failed", ex.Message)); }
         finally { _busy = false; Refresh(); }
     }
 
@@ -196,12 +209,12 @@ public partial class PreviewConnectionsWindow : UserControl
             var invitation = PreviewConnectionInvitation.Create(model.PreviewEndpoint,
                 model.PreviewAccessToken, model.PreviewFingerprint);
             await clipboard.SetTextAsync(invitation);
-            InvitationStatus.Text = LocalizationService.Shared.Get("Connections.ConnectionCopied");
+            Say(InvitationStatus, () => LocalizationService.Shared.Get("Connections.ConnectionCopied"));
         }
 
         catch (Exception)
         {
-            InvitationStatus.Text = LocalizationService.Shared.Get("Connections.CopyFailed");
+            Say(InvitationStatus, () => LocalizationService.Shared.Get("Connections.CopyFailed"));
         }
     }
 
@@ -215,15 +228,15 @@ public partial class PreviewConnectionsWindow : UserControl
         {
             if (string.IsNullOrEmpty(model.PreviewPublicCertificatePem))
             {
-                InvitationStatus.Text = LocalizationService.Shared.Get("Connections.CopyFailed");
+                Say(InvitationStatus, () => LocalizationService.Shared.Get("Connections.CopyFailed"));
                 return;
             }
             await clipboard.SetTextAsync(model.PreviewPublicCertificatePem);
-            InvitationStatus.Text = LocalizationService.Shared.Get("Connections.GodotCertificateCopied");
+            Say(InvitationStatus, () => LocalizationService.Shared.Get("Connections.GodotCertificateCopied"));
         }
         catch (Exception)
         {
-            InvitationStatus.Text = LocalizationService.Shared.Get("Connections.CopyFailed");
+            Say(InvitationStatus, () => LocalizationService.Shared.Get("Connections.CopyFailed"));
         }
     }
 }

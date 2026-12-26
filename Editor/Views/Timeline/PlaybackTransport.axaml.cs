@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using LiberaFx.Services.Preview;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Timeline;
 
@@ -14,5 +16,13 @@ public partial class PlaybackTransport : UserControl
         set => SetValue(ShowFrameToolsProperty, value);
     }
 
-    public PlaybackTransport() => InitializeComponent();
+    public PlaybackTransport()
+    {
+        InitializeComponent();
+        var playback = () => DataContext as EditorPlayback;
+        ComboBoxTexts.KeepChoice(MotionKind, () => playback()?.Motion);
+        ComboBoxTexts.KeepChoice(MotionRelease, () => playback()?.DragRelease);
+        ComboBoxTexts.KeepChoice(MotionPathEnd, () => playback()?.PathEnd);
+        ComboBoxTexts.KeepChoice(QualityBox, () => playback()?.Quality);
+    }
 }

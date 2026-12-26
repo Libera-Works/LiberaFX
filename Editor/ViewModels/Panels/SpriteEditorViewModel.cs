@@ -279,6 +279,11 @@ public sealed partial class SpriteEditorViewModel : ObservableObject, IDisposabl
         _main.PropertyChanged += MainChanged;
         CaptureContext();
         if (loadSelected) LoadSelected();
+        MessageLocalization.Observe(this, static editor =>
+        {
+            foreach (var text in new[] { nameof(TextureDimensions), nameof(SelectedCellInfo), nameof(SelectedFrameInfo), nameof(PreviewSource) })
+                editor.OnPropertyChanged(text);
+        });
     }
 
     private bool _catalogInitialized;

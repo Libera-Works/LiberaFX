@@ -23,6 +23,7 @@ public partial class NodePropertiesView : UserControl
     public NodePropertiesView()
     {
         InitializeComponent();
+        LiberaFx.Views.Controls.ComboBoxTexts.KeepChoice(RootFixedStepRateBox, () => (DataContext as NodePropertiesPaneViewModel)?.RootFixedStepRateIndex);
         AttachedToVisualTree += (_, _) =>
         {
             _inspectorAttached = true;

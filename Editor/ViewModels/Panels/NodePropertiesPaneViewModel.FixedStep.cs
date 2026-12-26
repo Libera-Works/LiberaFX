@@ -43,6 +43,13 @@ public sealed partial class NodePropertiesPaneViewModel
         }
     }
 
+    // The texts of the effect's own settings in a new language.
+    private void RefreshRootTexts()
+    {
+        OnPropertyChanged(nameof(FixedStepRateOptions));
+        RaiseRootLifecycleChanged();
+    }
+
     private void RaiseFixedStepChanged()
     {
         OnPropertyChanged(nameof(RootFixedStepRateIndex));

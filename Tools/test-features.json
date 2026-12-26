@@ -6479,14 +6479,17 @@
         "Editor/Services/Extensions/EditorLog.cs",
         "Editor/Services/Extensions/LogTextExporter.cs",
         "Tests/DockLayoutTests.cs",
+        "Tests/LanguageWindowsTests.cs",
+        "Editor/Views/LanguageTexts.cs",
+        "Editor/Views/Controls/ComboBoxTexts.cs",
         "Tests/SettingsFontsTests.cs",
         "Tests/AppUpdateServiceTests.cs",
         "Tests/EditorAppearanceAudit.cs"
       ],
       "dependsOn": ["graph-editor"],
-      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch"],
+      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows"],
       "tests": {
-        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--authoring-batch"]
+        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--authoring-batch"]
       },
       "smoke": {
         "dotnet": ["--window-layout"]

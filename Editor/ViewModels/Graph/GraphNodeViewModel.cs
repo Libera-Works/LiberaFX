@@ -716,6 +716,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(HeaderHelp));
         OnPropertyChanged(nameof(HeaderHelpToolTip));
+        OnPropertyChanged(nameof(PictureExample));
+        OnPropertyChanged(nameof(PictureTip));
         OnPropertyChanged(nameof(LifecycleRoleLabel));
         OnPropertyChanged(nameof(LifecycleSummary));
         OnPropertyChanged(nameof(LifecycleSummaryHelp));

@@ -26,7 +26,11 @@ public sealed class SpriteTimeline : Control
         Height = 136;
         Focusable = true;
         ClipToBounds = true;
-        Avalonia.Automation.AutomationProperties.SetName(this, LocalizationService.Shared.Get("Sprite.Timeline"));
+        LanguageTexts.Follow(this, () =>
+        {
+            Avalonia.Automation.AutomationProperties.SetName(this, LocalizationService.Shared.Get("Sprite.Timeline"));
+            InvalidateVisual(); // it draws texts too
+        });
         DataContextChanged += (_, _) => Refresh();
         PointerPressed += Pressed;
         PointerMoved += Moved;

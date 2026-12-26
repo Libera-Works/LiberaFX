@@ -32,6 +32,9 @@ public sealed class RevisionHistoryWindow : UserControl
     private readonly bool _canCompare;
     private CancellationTokenSource? _lifetime;
     private bool _busy;
+    // The status and the state of the workspace are written again in a new language.
+    private Func<string> _statusText = static () => "";
+    private VcsWorkspaceStatus? _workspaceStatus;
     private sealed record Choice(string? Revision, string Label)
     { public override string ToString() => Label; }
 
@@ -44,32 +47,20 @@ public sealed class RevisionHistoryWindow : UserControl
         _document = resourceFile is null || string.Equals(resourceFile, activeFile,
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? active : null;
         _canCompare = compareGraphs;
-        var text = LocalizationService.Shared;
         _provider.ItemsSource = main.Extensions.VersionControlProviders;
         _provider.DisplayMemberBinding = new Avalonia.Data.Binding("Name");
         _provider.SelectedIndex = _provider.ItemCount > 0 ? 0 : -1;
-        Avalonia.Automation.AutomationProperties.SetName(_provider, text.Get("Vcs.Provider"));
-        Avalonia.Automation.AutomationProperties.SetName(_before, text.Get("Vcs.Before"));
-        Avalonia.Automation.AutomationProperties.SetName(_after, text.Get("Vcs.After"));
-        ToolTip.SetTip(_before, text.Get("Vcs.Before"));
-        ToolTip.SetTip(_after, text.Get("Vcs.After"));
         var refresh = new IconButton
         {
             Classes = { "editor-tool" }, Icon = LiberaFx.Models.Appearance.EditorIcon.Refresh
         };
-        ToolTip.SetTip(refresh, text.Get("Vcs.History"));
-        Avalonia.Automation.AutomationProperties.SetName(refresh, text.Get("Vcs.History"));
         var compare = new IconButton
         {
             Classes = { "editor-tool", "transport-primary" }, Icon = LiberaFx.Models.Appearance.EditorIcon.Check
         };
-        ToolTip.SetTip(compare, text.Get("Vcs.Compare"));
-        Avalonia.Automation.AutomationProperties.SetName(compare, text.Get("Vcs.Compare"));
         refresh.Click += async (_, _) => await LoadHistoryAsync();
         compare.Click += async (_, _) => await CompareAsync();
-        _workspaceRefresh.Content = text.Get("Vcs.WorkspaceRefresh");
         _workspaceRefresh.Click += async (_, _) => await RunWorkspaceOperationAsync(openForEdit: false);
-        _openForEdit.Content = text.Get("Vcs.OpenForEdit");
         _openForEdit.Click += async (_, _) => await RunWorkspaceOperationAsync(openForEdit: true);
         var controls = new Border
         {
@@ -103,7 +94,6 @@ public sealed class RevisionHistoryWindow : UserControl
         _before.IsVisible = _after.IsVisible = compare.IsVisible = _canCompare;
         var workspace = new Expander
         {
-            Header = text.Get("Vcs.Workspace"),
             IsExpanded = resourceFile is not null,
             Margin = new Thickness(10, 0),
             Content = new StackPanel
@@ -134,11 +124,9 @@ public sealed class RevisionHistoryWindow : UserControl
             _before.ItemsSource = null;
             _after.ItemsSource = null;
             _history.ItemsSource = null;
-            _workspaceChanges.ItemsSource = null;
-            _branch.Text = "";
+            ShowWorkspace(null);
             _comparison.Clear();
-            _status.Text = _file is null ? text.Get("Vcs.SaveFirst") :
-                _provider.SelectedItem is null ? text.Get("Vcs.NoProvider") : _file;
+            Say(FileText);
             UpdateWorkspaceActions();
         };
         AttachedToVisualTree += (_, _) => _lifetime = new CancellationTokenSource();
@@ -148,9 +136,36 @@ public sealed class RevisionHistoryWindow : UserControl
             _lifetime?.Dispose();
             _lifetime = null;
         };
-        _status.Text = _file is null ? text.Get("Vcs.SaveFirst") :
-            _provider.ItemCount == 0 ? text.Get("Vcs.NoProvider") : _file;
+        _statusText = FileText;
         UpdateWorkspaceActions();
+        LanguageTexts.Follow(this, () =>
+        {
+            var text = LocalizationService.Shared;
+            Avalonia.Automation.AutomationProperties.SetName(_provider, text.Get("Vcs.Provider"));
+            Name(_before, "Vcs.Before");
+            Name(_after, "Vcs.After");
+            Name(refresh, "Vcs.History");
+            Name(compare, "Vcs.Compare");
+            _workspaceRefresh.Content = text.Get("Vcs.WorkspaceRefresh");
+            _openForEdit.Content = text.Get("Vcs.OpenForEdit");
+            workspace.Header = text.Get("Vcs.Workspace");
+            ShowWorkspace(_workspaceStatus);
+            if (_after.ItemsSource is Choice[] { Length: > 0 } choices)
+            {
+                var selected = _after.SelectedIndex;
+                _after.ItemsSource = WithWorking(choices.Skip(1));
+                _after.SelectedIndex = selected;
+            }
+            _comparison.RefreshTexts();
+            _status.Text = _statusText();
+        });
+
+        static void Name(Control control, string key)
+        {
+            var name = LocalizationService.Shared.Get(key);
+            ToolTip.SetTip(control, name);
+            Avalonia.Automation.AutomationProperties.SetName(control, name);
+        }
 
         void UpdateWorkspaceActions()
         {
@@ -158,6 +173,31 @@ public sealed class RevisionHistoryWindow : UserControl
             _openForEdit.IsVisible = _file is not null && _provider.SelectedItem is IVersionControlEditProvider;
             workspace.IsVisible = _workspaceRefresh.IsVisible || _openForEdit.IsVisible;
         }
+    }
+
+    private string FileText() => _file is null ? LocalizationService.Shared.Get("Vcs.SaveFirst") :
+        _provider.SelectedItem is null ? LocalizationService.Shared.Get("Vcs.NoProvider") : _file;
+
+    private void Say(Func<string> status)
+    {
+        _statusText = status;
+        _status.Text = status();
+    }
+
+    private void Say(string key) => Say(() => LocalizationService.Shared.Get(key));
+
+    private Choice[] WithWorking(IEnumerable<Choice> revisions) =>
+        [new(null, LocalizationService.Shared.Get(_document is null ? "Vcs.WorkingFile" : "Vcs.Working")), .. revisions];
+
+    private void ShowWorkspace(VcsWorkspaceStatus? status)
+    {
+        _workspaceStatus = status;
+        var text = LocalizationService.Shared;
+        _branch.Text = status is null ? "" : text.Get("Vcs.WorkspaceSummary", status.Branch ?? "—", status.Changes.Count);
+        _workspaceChanges.ItemsSource = status?.Changes.Select(change =>
+            $"{(change.PreviousRelativePath is null ? "" : change.PreviousRelativePath + " → ")}{change.RelativePath} · " +
+            text.Get("Vcs.ChangeColumns", text.Get("Vcs.Change." + change.Staged), text.Get("Vcs.Change." + change.Working)))
+            .ToArray();
     }
 
     private async Task LoadHistoryAsync()
@@ -179,20 +219,17 @@ public sealed class RevisionHistoryWindow : UserControl
             var choices = revisions.Take(100).Select(revision =>
                 new Choice(revision.Id, revision.Id[..Math.Min(8, revision.Id.Length)] + " " + revision.Summary)).ToArray();
             _before.ItemsSource = choices;
-            var text = LocalizationService.Shared;
-            _after.ItemsSource = _canCompare
-                ? new[] { new Choice(null, text.Get(_document is null ? "Vcs.WorkingFile" : "Vcs.Working")) }.Concat(choices).ToArray()
-                : null;
+            _after.ItemsSource = _canCompare ? WithWorking(choices) : null;
             if (!_canCompare)
             {
                 _history.ItemsSource = choices;
             }
             _before.SelectedIndex = choices.Length > 0 ? 0 : -1;
             _after.SelectedIndex = _canCompare ? 0 : -1;
-            _status.Text = text.Get(_canCompare ? "Vcs.ReadOnly" : "Vcs.HistoryOnly");
+            Say(_canCompare ? "Vcs.ReadOnly" : "Vcs.HistoryOnly");
         }
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
-        catch (Exception ex) { _status.Text = ex.GetBaseException().Message; }
+        catch (Exception ex) { Say(() => ex.GetBaseException().Message); }
         finally { _busy = false; _provider.IsEnabled = true; }
     }
 
@@ -245,7 +282,7 @@ public sealed class RevisionHistoryWindow : UserControl
                 }
                 await edit.OpenForEditAsync(_file, token);
                 token.ThrowIfCancellationRequested();
-                _status.Text = text.Get("Vcs.EditOpened");
+                Say("Vcs.EditOpened");
             }
             if (provider is IVersionControlWorkspaceProvider workspace)
             {
@@ -255,19 +292,15 @@ public sealed class RevisionHistoryWindow : UserControl
                 {
                     return;
                 }
-                _branch.Text = text.Get("Vcs.WorkspaceSummary", status.Branch ?? "—", status.Changes.Count);
-                _workspaceChanges.ItemsSource = status.Changes.Select(change =>
-                    $"{(change.PreviousRelativePath is null ? "" : change.PreviousRelativePath + " → ")}{change.RelativePath} · " +
-                    text.Get("Vcs.ChangeColumns", text.Get("Vcs.Change." + change.Staged), text.Get("Vcs.Change." + change.Working)))
-                    .ToArray();
+                ShowWorkspace(status);
                 if (!openForEdit)
                 {
-                    _status.Text = _file;
+                    Say(FileText);
                 }
             }
         }
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
-        catch (Exception ex) { _status.Text = ex.GetBaseException().Message; }
+        catch (Exception ex) { Say(() => ex.GetBaseException().Message); }
         finally
         {
             _busy = false;
@@ -294,10 +327,10 @@ public sealed class RevisionHistoryWindow : UserControl
             if (!_main.Extensions.VersionControlProviders.Contains(provider))
                 throw new InvalidOperationException("The selected provider was disabled.");
             _comparison.ShowComparison(before, after);
-            _status.Text = LocalizationService.Shared.Get("Vcs.Legend");
+            Say("Vcs.Legend");
         }
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
-        catch (Exception ex) { _status.Text = ex.GetBaseException().Message; }
+        catch (Exception ex) { Say(() => ex.GetBaseException().Message); }
         finally { _busy = false; _provider.IsEnabled = true; }
     }
 

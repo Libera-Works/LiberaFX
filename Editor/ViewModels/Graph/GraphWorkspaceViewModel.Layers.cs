@@ -58,6 +58,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsLocalFieldOverview));
         OnPropertyChanged(nameof(IsDrawOrderOverview));
         RaiseQualityLodPage();
+        RefreshBreadcrumbs(); // the path names the graph now, not the overview
     }
 
     // The Local Field screen: the scopes (root + Spawnable Groups) and their fields. Like the

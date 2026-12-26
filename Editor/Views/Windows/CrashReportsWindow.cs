@@ -36,6 +36,10 @@ public sealed class CrashReportsWindow : Window
     private bool _busy;
     private bool _loading;
     private CrashDraft? _selected;
+    // What a new language writes again: the labels, and what was said last.
+    private readonly List<Action> _labels = [];
+    private Func<string> _statusText = static () => "";
+    private Func<string> _destinationText = static () => "";
     private static string T(string key) => LocalizationService.Shared.Get("Crash." + key);
     private sealed record ProviderChoice(ICrashReportProvider? Provider, string Label)
     { public override string ToString() => Label; }
@@ -52,44 +56,48 @@ public sealed class CrashReportsWindow : Window
         _providers = providers;
         _createGitHub = createGitHub;
         _session = new CrashReportSession(store, provider => ReferenceEquals(provider, _github) || _providers().Contains(provider));
-        Title = T("Title");
+        Label(() => Title = T("Title"));
         Width = 780;
         Height = 820;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _attach.Content = T("Attach");
-        _consent.Content = T("Consent");
-        _duplicate.Content = T("DuplicateConsent");
-        _form.Children.Add(new TextBlock { Text = T("Privacy"), TextWrapping = TextWrapping.Wrap });
+        Label(() =>
+        {
+            _attach.Content = T("Attach");
+            _consent.Content = T("Consent");
+            _duplicate.Content = T("DuplicateConsent");
+        });
+        AddText(_form, "Privacy");
         AddField("Draft", _drafts);
         AddField("Provider", _provider);
         _form.Children.Add(_attachmentSupport);
         AddField("Repository", _repository);
         AddField("Credential", _credential);
-        _form.Children.Add(new TextBlock { Text = T("CredentialHelp"), TextWrapping = TextWrapping.Wrap });
+        AddText(_form, "CredentialHelp");
         AddField("ReportTitle", _title);
         AddField("Body", _body);
         AddField("Diagnostics", _diagnostics);
         var attachmentActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        AddButton(attachmentActions, "ChooseText", async () => await ChooseTextAsync());
-        AddButton(attachmentActions, "Redact", () =>
+        AddLabelled(attachmentActions, "ChooseText", async () => await ChooseTextAsync());
+        AddLabelled(attachmentActions, "Redact", () =>
         {
             _diagnostics.Text = CrashReportSafety.RedactLines(_diagnostics.Text ?? "");
             _attach.IsChecked = false;
-            _status.Text = T("Redacted");
+            Say("Redacted");
         });
         _form.Children.Add(attachmentActions);
         _form.Children.Add(_attach);
-        _form.Children.Add(new TextBlock { Text = T("AttachmentLimits"), TextWrapping = TextWrapping.Wrap });
+        AddText(_form, "AttachmentLimits");
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        AddButton(actions, "Save", Save);
-        AddButton(actions, "Check", async () => await CheckAsync());
-        AddButton(actions, "Delete", async () => await DeleteAsync());
+        AddLabelled(actions, "Save", Save);
+        AddLabelled(actions, "Check", async () => await CheckAsync());
+        AddLabelled(actions, "Delete", async () => await DeleteAsync());
         _form.Children.Add(actions);
         _form.Children.Add(_destination);
         _form.Children.Add(_consent);
         _form.Children.Add(_duplicate);
-        AddButton(_form, "Send", async () => await SendAsync());
-        var cancel = new Button { Content = T("Cancel") };
+        AddLabelled(_form, "Send", async () => await SendAsync());
+        var cancel = new Button();
+        Label(() => cancel.Content = T("Cancel"));
         cancel.Click += (_, _) =>
         {
             if (_busy) _operation?.Cancel();
@@ -104,36 +112,87 @@ public sealed class CrashReportsWindow : Window
         _provider.ItemsSource = new[] { new ProviderChoice(null, "GitHub") }
             .Concat(_providers().Where(p => p.Id != "liberafx.github.crash-reports").Select(p => new ProviderChoice(p, p.Name))).ToArray();
         _provider.SelectedIndex = 0;
-        _drafts.SelectionChanged += (_, _) => LoadSelected();
+        _drafts.SelectionChanged += (_, _) => { if (!_loading) LoadSelected(); };
         _provider.SelectionChanged += (_, _) =>
         {
             var builtIn = (_provider.SelectedItem as ProviderChoice)?.Provider is null;
             _repository.IsEnabled = builtIn;
             _credential.IsEnabled = builtIn;
-            _attachmentSupport.Text = builtIn ||
-                (_provider.SelectedItem as ProviderChoice)?.Provider?.AttachmentSupport == CrashAttachmentSupport.InlineText
-                ? T("SupportsText") : T("NoTextSupport");
+            ShowAttachmentSupport();
             Invalidate();
         };
-        _attachmentSupport.Text = T("SupportsText");
+        Label(ShowAttachmentSupport);
         foreach (var box in new[] { _repository, _credential, _title, _body, _diagnostics })
             box.TextChanged += (_, _) => { if (!_loading) Invalidate(); };
         _attach.IsCheckedChanged += (_, _) => { if (!_loading) Invalidate(); };
         Closed += (_, _) => { _operation?.Cancel(); _session.Invalidate(); };
         Reload();
+        LanguageTexts.Follow(this, () =>
+        {
+            foreach (var write in _labels) write();
+            // The same drafts with their state in the new language; what was typed stays.
+            var index = _drafts.SelectedIndex;
+            _loading = true;
+            _drafts.ItemsSource = (_drafts.ItemsSource as DraftChoice[])?.Select(choice => choice with { }).ToArray();
+            _drafts.SelectedIndex = index;
+            _loading = false;
+            _status.Text = _statusText();
+            _destination.Text = _destinationText();
+        });
+    }
+
+    private void ShowAttachmentSupport() =>
+        _attachmentSupport.Text = T((_provider.SelectedItem as ProviderChoice)?.Provider is not { } provider ||
+            provider.AttachmentSupport == CrashAttachmentSupport.InlineText ? "SupportsText" : "NoTextSupport");
+
+    private void Label(Action write)
+    {
+        _labels.Add(write);
+        write();
+    }
+
+    private void Say(Func<string> status)
+    {
+        _statusText = status;
+        _status.Text = status();
+    }
+
+    private void Say(string key) => Say(() => T(key));
+    private static Func<string> ToText(string key) => () => LocalizationService.Shared.Get(key);
+
+    private void ShowDestination(Func<string> destination)
+    {
+        _destinationText = destination;
+        _destination.Text = destination();
+    }
+
+    private void AddText(Panel panel, string key)
+    {
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        Label(() => text.Text = T(key));
+        panel.Children.Add(text);
     }
 
     private void AddField(string key, Control control)
     {
-        _form.Children.Add(new TextBlock { Text = T(key) });
+        var label = new TextBlock();
+        Label(() => label.Text = T(key));
+        _form.Children.Add(label);
         _form.Children.Add(control);
     }
 
-    private static void AddButton(Panel panel, string key, Action action)
+    private static Button AddButton(Panel panel, string key, Action action)
     {
         var button = new Button { Content = T(key) };
         button.Click += (_, _) => action();
         panel.Children.Add(button);
+        return button;
+    }
+
+    private void AddLabelled(Panel panel, string key, Action action)
+    {
+        var button = AddButton(panel, key, action);
+        Label(() => button.Content = T(key));
     }
 
     private void Reload(Guid? selectedId = null)
@@ -143,8 +202,8 @@ public sealed class CrashReportsWindow : Window
         var index = Array.FindIndex(choices, c => c.Draft.Id == selectedId);
         _drafts.SelectedIndex = index >= 0 ? index : _drafts.ItemCount > 0 ? 0 : -1;
         if (_drafts.ItemCount == 0) { _selected = null; _title.Text = _body.Text = _diagnostics.Text = ""; }
-        if (!string.IsNullOrEmpty(_store.Status)) _status.Text = LocalizationService.Shared.Get(_store.Status);
-        else if (_drafts.ItemCount == 0) _status.Text = T("NoDrafts");
+        if (!string.IsNullOrEmpty(_store.Status)) Say(ToText(_store.Status));
+        else if (_drafts.ItemCount == 0) Say("NoDrafts");
     }
 
     private void LoadSelected()
@@ -158,15 +217,15 @@ public sealed class CrashReportsWindow : Window
         _duplicate.IsChecked = false;
         _loading = false;
         Invalidate();
-        _status.Text = _selected?.Delivery == "Sending" ? T("DuplicateWarning") :
-            _selected?.Delivery == "Sent" ? T("AlreadySent") : "";
+        var delivery = _selected?.Delivery;
+        Say(() => delivery == "Sending" ? T("DuplicateWarning") : delivery == "Sent" ? T("AlreadySent") : "");
     }
 
     private void Invalidate()
     {
         _session.Invalidate();
         _consent.IsChecked = false;
-        _destination.Text = "";
+        ShowDestination(static () => "");
     }
 
     private CrashDraft Edited() => (_selected ?? throw new InvalidOperationException("Crash.InvalidReport")) with
@@ -181,9 +240,9 @@ public sealed class CrashReportsWindow : Window
             _store.Save(_selected);
             Reload(_selected.Id);
             Invalidate();
-            _status.Text = T("Saved");
+            Say("Saved");
         }
-            catch { _status.Text = T("StorageFailed"); }
+            catch { Say("StorageFailed"); }
         }
 
         private async Task ChooseTextAsync()
@@ -211,9 +270,9 @@ public sealed class CrashReportsWindow : Window
                 if (text.Contains('\0')) throw new InvalidDataException();
                 _diagnostics.Text = text;
                 _attach.IsChecked = false;
-                _status.Text = T("TextLoaded");
+                Say("TextLoaded");
             }
-            catch { _status.Text = T("TextLoadFailed"); }
+            catch { Say("TextLoadFailed"); }
         }
 
     private async Task CheckAsync()
@@ -231,8 +290,8 @@ public sealed class CrashReportsWindow : Window
                 : [];
             var report = new CrashReport(draft.Title, draft.Body, attachments);
             var destination = await _session.CheckAsync(provider, draft, report, token);
-            _destination.Text = $"{destination.Label}\n{destination.Address.AbsoluteUri}\n{T("Visibility")}: {destination.Visibility}\n{T("PermissionNotice")}";
-            _status.Text = T("Checked");
+            ShowDestination(() => $"{destination.Label}\n{destination.Address.AbsoluteUri}\n{T("Visibility")}: {destination.Visibility}\n{T("PermissionNotice")}");
+            Say("Checked");
         });
     }
 
@@ -243,7 +302,7 @@ public sealed class CrashReportsWindow : Window
         {
             var result = await _session.SendAsync(_consent.IsChecked == true, _duplicate.IsChecked == true, token);
             Reload(_selected?.Id);
-            _status.Text = T("Sent") + "\n" + result.AbsoluteUri;
+            Say(() => T("Sent") + "\n" + result.AbsoluteUri);
         }, refreshAfterFailure: true);
     }
 
@@ -264,7 +323,7 @@ public sealed class CrashReportsWindow : Window
         if (await dialog.ShowDialog<bool>(this))
         {
             try { _store.Delete(draft); Invalidate(); Reload(); }
-            catch { _status.Text = T("StorageFailed"); }
+            catch { Say("StorageFailed"); }
         }
     }
 
@@ -293,8 +352,8 @@ public sealed class CrashReportsWindow : Window
             }
             Invalidate();
             var error = CrashReportSession.SafeError(ex);
-            _status.Text = LocalizationService.Shared.Get(error) +
-                (uncertain && error != "Crash.DuplicateWarning" ? "\n" + T("DuplicateWarning") : "");
+            Say(() => LocalizationService.Shared.Get(error) +
+                (uncertain && error != "Crash.DuplicateWarning" ? "\n" + T("DuplicateWarning") : ""));
         }
         finally { _busy = false; _form.IsEnabled = true; _operation = null; }
     }

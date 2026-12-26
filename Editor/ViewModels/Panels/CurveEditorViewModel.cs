@@ -248,7 +248,11 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
         DeleteKeyCommand = new RelayCommand(DeleteSelectedKeys, () => HasSelectedKeys);
         SynchronizeChannels();
         RefreshNode();
-        MessageLocalization.Observe(this, static editor => editor.OnPropertyChanged(nameof(Status)));
+        MessageLocalization.Observe(this, static editor =>
+        {
+            editor.OnPropertyChanged(nameof(Status));
+            editor.OnPropertyChanged(nameof(TimeUnitLabel));
+        });
     }
 
     public void SelectChannel(CurveChannelViewModel channel)

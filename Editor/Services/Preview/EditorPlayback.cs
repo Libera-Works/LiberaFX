@@ -312,6 +312,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         {
             playback.OnPropertyChanged(nameof(Status));
             playback.OnPropertyChanged(nameof(TimeUnitLabel));
+            playback.OnPropertyChanged(nameof(QualityOptions));
             playback.NotifyMotionLocalization();
             playback.OnPropertyChanged(nameof(AutoRangeText));
             playback.OnPropertyChanged(nameof(AutoRangeTip));

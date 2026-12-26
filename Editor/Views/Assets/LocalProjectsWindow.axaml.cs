@@ -21,6 +21,7 @@ public partial class LocalProjectsWindow : UserControl
     public LocalProjectsWindow()
     {
         InitializeComponent();
+        LanguageTexts.Follow(this, () => Status.Text = _statusText());
         AttachedToVisualTree += async (_, _) =>
         {
             _closed = false;
@@ -32,7 +33,7 @@ public partial class LocalProjectsWindow : UserControl
                 await RefreshAsync();
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
-            { Status.Text = e.Message; }
+            { Say(() => e.Message); }
         };
         DetachedFromVisualTree += (_, _) =>
         {
@@ -42,6 +43,14 @@ public partial class LocalProjectsWindow : UserControl
     }
 
     public LocalProjectsWindow(MainViewModel main) : this() => _main = main;
+
+    // Written again in a new language.
+    private Func<string> _statusText = static () => "";
+    private void Say(Func<string> status)
+    {
+        _statusText = status;
+        Status.Text = status();
+    }
 
     private async void OnChooseFolder(object? sender, RoutedEventArgs e)
     {
@@ -60,9 +69,9 @@ public partial class LocalProjectsWindow : UserControl
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        { Status.Text = exception.Message; }
+        { Say(() => exception.Message); }
         catch (Exception exception)
-        { Status.Text = HandlerFailure.Report(this, exception, "Library"); }
+        { var failure = HandlerFailure.Report(this, exception, "Library"); Say(() => failure); }
     }
 
     private async Task RefreshAsync()
@@ -76,20 +85,21 @@ public partial class LocalProjectsWindow : UserControl
         var recursive = Recursive.IsChecked == true;
         _assets = [];
         Filter();
-        Status.Text = LocalizationService.Shared.Get("Library.Loading");
+        Say(static () => LocalizationService.Shared.Get("Library.Loading"));
         try
         {
             var page = await Task.Run(() => LocalProjectCatalog.Read(path, recursive, cancellation), cancellation);
             if (_closed || cancellation.IsCancellationRequested) return;
             _assets = page.Assets;
             Filter();
-            Status.Text = LocalizationService.Shared.Get(page.Truncated ? "Library.Truncated" : "Library.Count", _assets.Count);
+            var count = _assets.Count;
+            Say(() => LocalizationService.Shared.Get(page.Truncated ? "Library.Truncated" : "Library.Count", count));
         }
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-        { if (!_closed) Status.Text = exception.Message; }
+        { if (!_closed) Say(() => exception.Message); }
         catch (Exception exception)
-        { if (!_closed) Status.Text = HandlerFailure.Report(this, exception, "Library"); }
+        { if (!_closed) { var failure = HandlerFailure.Report(this, exception, "Library"); Say(() => failure); } }
         finally
         {
             if (ReferenceEquals(_load, source)) _load = null;
@@ -112,7 +122,7 @@ public partial class LocalProjectsWindow : UserControl
         {
             try { await _main.OpenProjectPathAsync(asset.Path); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
-            { Status.Text = exception.Message; }
+            { Say(() => exception.Message); }
         }
     }
 }

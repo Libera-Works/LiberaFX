@@ -249,6 +249,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _debugger = debugger;
         _graph = activeGraph.Graph;
         Parameters.CollectionChanged += (_, _) => OnPropertyChanged(nameof(VisibleParameters));
+        MessageLocalization.Observe(this, static pane => pane.RefreshRootTexts());
         SaveGroupCommand = new RelayCommand(() => RunGroupAction(_graph.SaveSelectedGroupAsset),
             () => CanManageGroup && _graph.GroupAssets?.HasLibraryDirectory == true &&
                   (!IsLinkedGroup || CurrentAsset is { Locked: false, Origin: GroupAssetOrigin.Project }));
