@@ -15,7 +15,7 @@ namespace LiberaFx.Unity.Editor
     /// each must show it (red for the Engine Material). Same contract as Unreal's Libera.Editor.GpuRibbonMaterial and
     /// Godot's gpu_ribbon_material_smoke.gd.
     /// #378: then ribbon-width-*.lfxp, a white ribbon of Size 0.4 along +Y each, are measured in a flat picture: the GPU strip and
-    /// its surfaces are 0.4 m wide, as the CPU ribbon is.
+    /// its surfaces are 0.4 m wide, as the CPU ribbon is. #517: attributes-cpu takes its width and its white from custom attributes of red, wider particles.
     /// Fixtures: dotnet run --project Tests -- --topology-fixtures DIR (gpu-ribbon-engine / gpu-ribbon-procedural and
     /// gpu-ribbon-material.txt); set LIBERAFX_UNITY_TOPOLOGY_FIXTURES=DIR.
     /// </summary>
@@ -59,7 +59,7 @@ namespace LiberaFx.Unity.Editor
                 lines = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-material.txt")).Select(line => line.Split(' ')).ToArray();
                 Require(lines.Length == 2, "Two GPU ribbon material fixtures (engine, procedural).");
                 var widths = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-width.txt")).Select(line => line.Split(' ')).ToArray();
-                Require(widths.Length == 7 && widths[0][0] == "ribbon-width-cpu" && widths[4][0] == "ribbon-width-slant-cpu", "Seven ribbon width fixtures, the CPU ribbons first.");
+                Require(widths.Length == 8 && widths[0][0] == "ribbon-width-cpu" && widths[4][0] == "ribbon-width-slant-cpu", "Eight ribbon width fixtures, the CPU ribbons first.");
                 lines = lines.Concat(widths).ToArray();
                 (project, quality) = (GraphicsSettings.defaultRenderPipeline, QualitySettings.renderPipeline);
                 if (SessionState.GetBool(UrpKey, false))
@@ -179,7 +179,8 @@ namespace LiberaFx.Unity.Editor
                 pixels.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
                 pixels.Apply();
                 LiberaTestCapture.Save(pixels, lines[current][0]);
-                return pixels.GetPixels32().Skip(256 * 512).Take(512).Count(pixel => pixel.r > 60) * metres / 512;
+                var engine = lines[current][0].EndsWith("engine", StringComparison.Ordinal); // only the Engine Material is red
+                return pixels.GetPixels32().Skip(256 * 512).Take(512).Count(pixel => (engine ? pixel.r : pixel.g) > 60) * metres / 512;
             }
             finally
             {

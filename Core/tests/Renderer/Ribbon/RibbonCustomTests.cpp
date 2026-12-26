@@ -52,14 +52,21 @@ void verifyRibbonCustom(const std::filesystem::path& folder)
     definition.options = {0, 0, 0, 0, 1, 0, 0, 0, 1};
     definition.inputs = {{"width", {}, {1, 0, 0, 0}, 1, 0, false}, {"tint", {}, {1, 1, 1, 1}, 4, 0, false}};
     const auto graph = base64(folder / "RibbonCustom.lfrg");
+    // #517: a refusal gives its own reason, not the one of another.
+    const auto refused = [&definition](const std::string& text, const char* part) {
+        const char* reason = "";
+        return !loadRenderGraph(text, definition, &reason) && std::string(reason).find(part) != std::string::npos;
+    };
     for (const auto field : {0, -1}) {
         definition.field = field;
         definition.pointSet = field < 0;
-        require(!loadRenderGraph(graph, definition), "A Field and a Point Set have no custom attributes.");
+        require(refused(graph, "reads custom attributes"), "A Field and a Point Set have no custom attributes.");
     }
     definition.pointSet = definition.particles = false;
-    require(!loadRenderGraph(graph, definition), "A list of points has no custom attributes.");
+    require(refused(graph, "reads custom attributes"), "A list of points has no custom attributes.");
     definition.particles = true;
+    require(refused(base64(folder / "ModelOrientation.lfrg"), "needs position, size and color"), "A model's graph has other outputs.");
+    require(refused("AAA", "base64") && refused("AAAA", "damaged"), "Neither text nor bytes of a Render Graph.");
     require(loadRenderGraph(graph, definition) && definition.graphSlots == std::vector<std::uint32_t>{2, 5},
         "The graph of a particle's ribbon names the slots it reads.");
     auto count = 3u;

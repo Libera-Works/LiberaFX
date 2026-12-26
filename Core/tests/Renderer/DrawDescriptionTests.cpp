@@ -128,6 +128,11 @@ void rules()
     rejects("{\"type\":\"render_config\",\"cpuParticles\":[{\"kind\":\"hologram\",\"nodeId\":\"" + std::string(id1) + "\"}]}");
     rejects("not json");
     auto error = DescribeError{};
+    // #517: what is wrong with a ribbon's Render Graph is what the message says.
+    auto broken = config("");
+    broken.insert(broken.find("\"assetPath\""), "\"renderGraph\":\"AAAA\",");
+    require(describe(broken, description, &error) != Result::Ok && error.message.find("cpuParticles[0].renderGraph: this Render Graph is damaged") != std::string::npos);
+    error = {};
     require(describe("{\"type\":\"render_config\",\"cpuParticleVersion\":3}", description, &error) ==
         Result::UnsupportedBinary);
     // #155: a ribbon in nodes[] is rejected (prerelease: no reader for the old place).

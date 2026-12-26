@@ -38,7 +38,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuProceduralModelTest, "Libera.Editor.G
 // topology fixtures): an Engine Material (an unlit red one, bound to /Game/LiberaTests/M_RibbonSurface) draws the
 // strips as a surface the GPU expands, and a Procedural Material's texture shows on the strips. #378: then ribbon-width-*,
 // a white ribbon of Size 0.4 along effect +Y each, are measured in a flat picture: the GPU strip and its surfaces are 0.4 m wide,
-// as the CPU ribbon is.
+// as the CPU ribbon is. #517: attributes-cpu takes its width and its white from custom attributes of red, wider particles.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuRibbonMaterialTest, "Libera.Editor.GpuRibbonMaterial",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -118,7 +118,7 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
             count += use.bRed ? pixel.R.GetFloat() > 0.5f && pixel.G.GetFloat() < 0.2f && pixel.B.GetFloat() < 0.2f
                 : pixel.R.GetFloat() + pixel.G.GetFloat() + pixel.B.GetFloat() > 0.05f;
         line = 0;
-        for (auto x = 0; x < 256; ++x) line += pixels[128 * 256 + x].R.GetFloat() > 0.05f;
+        for (auto x = 0; x < 256; ++x) line += (use.bRed ? pixels[128 * 256 + x].R : pixels[128 * 256 + x].G).GetFloat() > 0.05f; // only the Engine Material is red
         return true;
     };
     auto actor = world->SpawnActor<ALiberaEffectActor>();
@@ -196,7 +196,7 @@ bool FLiberaGpuRibbonMaterialTest::RunTest(const FString& parameters)
     auto same = true;
     auto cpu = 0.0;
     for (const auto* name : {TEXT("cpu"), TEXT("gpu-strip"), TEXT("gpu-engine"), TEXT("gpu-procedural"),
-             TEXT("slant-cpu"), TEXT("slant-gpu-strip"), TEXT("slant-gpu-procedural")})
+             TEXT("slant-cpu"), TEXT("slant-gpu-strip"), TEXT("slant-gpu-procedural"), TEXT("attributes-cpu")})
     {
         auto width = 0.0;
         // #494: the slanted ones have a Width Direction that shows 0.6 of the width.

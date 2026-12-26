@@ -1,5 +1,7 @@
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
 
@@ -15,6 +17,8 @@ namespace LiberaFx.Tests;
 //   gpu-procedural  a Procedural Material (particle colour)
 //   slant-*         #494: the same with a Width Direction (3, 0, 4) in the ribbon's Render Graph, so 0.6 of the width is across
 //                   the picture: 0.24 m (cpu, gpu-strip, and gpu-procedural for the surface)
+//   attributes-cpu  #517: the Render Graph takes the width 0.4 and the colour white from two custom attributes of the particles, which
+//                   are red and 1.5 wide themselves. The checks count green, so a red ribbon has no width
 internal static partial class MaterialParameterFixtures
 {
     internal static IEnumerable<(string Name, GraphSnapshot Graph)> RibbonWidths()
@@ -24,7 +28,7 @@ internal static partial class MaterialParameterFixtures
                      ("cpu", null), ("gpu-strip", null), ("gpu-engine", TopologyLayerTests.RibbonEngineMaterial()),
                      ("gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37))),
                      ("slant-cpu", null), ("slant-gpu-strip", null),
-                     ("slant-gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37)))
+                     ("slant-gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37))), ("attributes-cpu", null)
                  })
         {
             var owner = Node("OwnerMatrix");
@@ -32,10 +36,71 @@ internal static partial class MaterialParameterFixtures
             if (name.StartsWith("slant", StringComparison.Ordinal))
                 system = Changed(system, RibbonRendererSchema.Is, card => Constant(card, "widthDirection",
                     Node("FloatX3", Parameter("value", "vector3", new double[] { 3, 0, 4 }))));
+            if (name == "attributes-cpu") system = AttributeRibbon(system);
             var edges = new List<GraphConnectionSnapshot> { new(owner.Id, system.Id, "drawMatrix", "value") };
             if (material is not null) edges.Add(new(material.Id, system.Id, pin, "value"));
             yield return ("ribbon-width-" + name, new GraphSnapshot(material is null ? [owner, layer, system] : [owner, layer, system, material], edges)
                 { AutoDestroyWhenIdle = false });
+        }
+    }
+
+    private static GraphNodeSnapshot AttributeRibbon(GraphNodeSnapshot system)
+    {
+        const string width = "Thread width", color = "Thread color";
+        (string Pin, GraphNodeSnapshot Node)[] born =
+        [
+            ("size", Node("FloatX2", Parameter("value", "vector2", new[] { 1.5, 1.5 }))),
+            (ParticleAttributeFixtures.Pin(width), Node("Float", Parameter("value", "float", 0.4))),
+            (ParticleAttributeFixtures.Pin(color), Node("Color", Parameter("value", "color", new double[] { 1, 1, 1, 1 })))
+        ];
+        system = Changed(system, kind => CpuParticleSchema.Name(kind) == "CpuParticleSpawn", stage =>
+        {
+            var inside = stage.ChildGraph!;
+            var output = inside.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            return stage with { ChildGraph = inside with
+            {
+                Nodes = [.. inside.Nodes, .. born.Select(item => item.Node)],
+                Connections = [.. inside.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                    .. born.Select(item => new GraphConnectionSnapshot(item.Node.Id, output.Id, item.Pin, null))]
+            } };
+        });
+        GraphNodeSnapshot Read(string name, string type) =>
+            Node(RenderGraphSchema.ParticleCustomKind, Parameter("attribute", "string", name), Parameter("type", "string", type));
+        system = Changed(system, RibbonRendererSchema.Is, card => FromAttribute(FromAttribute(card, "size", Read(width, "Float"), Node("ScalarToVector2")),
+            "color", Read(color, "Color")));
+        return ParticleAttributeFixtures.With(system, (Custom, "Float"), (width, "Float"), (color, "Color"));
+    }
+
+    // One output of the card's Render Graph from a custom attribute, through the node `into` when the types differ.
+    private static GraphNodeSnapshot FromAttribute(GraphNodeSnapshot card, string port, GraphNodeSnapshot read, GraphNodeSnapshot? into = null)
+    {
+        card = Constant(card, port, into ?? read);
+        var graph = card.ChildGraph!;
+        return card with { ChildGraph = into is null
+            ? graph with { Connections = [.. graph.Connections.Select(wire => wire.SourceNodeId == read.Id ? wire with { SourcePortId = "value" } : wire)] }
+            : graph with { Nodes = [.. graph.Nodes, read], Connections = [.. graph.Connections, new(read.Id, into.Id, "a", "value")] } };
+    }
+
+    /// <summary>#517: the points of a GPU ribbon have no custom attributes. A card that reads one, for its width or its colour, is refused by its name,
+    /// and the same card without the attribute is exported.</summary>
+    internal static void VerifyGpuRibbonAttributes()
+    {
+        foreach (var port in new[] { "", "size", "color" })
+        {
+            var (system, _, layer) = ParticleRibbon(true, Node("TopologyChain"), 1);
+            GraphNodeSnapshot Read(AttributeDeclaration attribute) =>
+                Node(RenderGraphSchema.ParticleCustomKind) with { Parameters = RenderParticleCustomSchema.Choose(null, attribute.Id, attribute.Type) };
+            system = Changed(system, RibbonRendererSchema.Is, card => port switch
+            {
+                "size" => FromAttribute(card, port, Read(new(Custom, GpuType.Float)), Node("ScalarToVector2")),
+                "color" => FromAttribute(card, port, Read(Tint), Node("Vector4ToColor")),
+                _ => card
+            } with { Name = "Silk thread" });
+            var message = "";
+            try { SpawnableGroupPackage.Compile(new GraphSnapshot([layer, system], [])); }
+            catch (InvalidDataException error) { message = error.Message; }
+            if (port.Length == 0 ? message.Length > 0 : !message.Contains("custom attributes", StringComparison.Ordinal) || !message.Contains("'Silk thread'", StringComparison.Ordinal))
+                throw new InvalidOperationException($"A GPU ribbon whose {(port.Length == 0 ? "graph reads no attribute" : port + " is an attribute")}: '{message}'");
         }
     }
 

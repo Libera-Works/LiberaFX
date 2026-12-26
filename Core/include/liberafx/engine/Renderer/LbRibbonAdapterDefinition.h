@@ -146,26 +146,31 @@ inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out
 
 // Loads the payload's base64 "renderGraph" (empty text: none). A ribbon Render Graph declares
 // position (3), size (2) and color (4), optionally normal (3, #127) and widthDirection (3, #494). Custom attributes (#494) are read only where the points are
-// a CPU particle system's: a list, a Field and a Point Set have none.
-inline auto loadRenderGraph(const std::string& base64, Definition& definition) -> bool
+// a CPU particle system's: a list, a Field and a Point Set have none. False: `reason` says why (#517).
+inline auto loadRenderGraph(const std::string& base64, Definition& definition, const char** reason = nullptr) -> bool
 {
+    const auto fail = [reason](const char* text) {
+        if (reason) *reason = text;
+        return false;
+    };
     definition.renderGraph.reset();
     definition.graphSlots.clear();
     if (base64.empty()) return true;
     auto bytes = std::vector<std::uint8_t>{};
     auto program = std::shared_ptr<const RenderGraphProgram>{};
-    if (!decodeBase64(base64, bytes) ||
-        RenderGraphProgram::load(bytes.data(), bytes.size(), program) != Result::Ok)
-        return false;
+    if (!decodeBase64(base64, bytes)) return fail("bad base64");
+    if (RenderGraphProgram::load(bytes.data(), bytes.size(), program) != Result::Ok)
+        return fail("this Render Graph is damaged, or another version of the converter wrote it");
     const auto ofParticles = definition.particles && !definition.pointSet && definition.field < 0;
-    if (!program->customSlots().empty() && !ofParticles) return false;
+    if (!program->customSlots().empty() && !ofParticles)
+        return fail("this ribbon's Render Graph reads custom attributes, but the ribbon does not join the particles of a CPU Particle");
     const auto has = [&program](const char* id, std::uint8_t width) {
         const auto index = program->find(id);
         return index >= 0 && program->output(static_cast<std::size_t>(index))->width == width;
     };
-    if (!has("position", 3) || !has("size", 2) || !has("color", 4) || program->find("normal") >= 0 && !has("normal", 3) ||
-        program->find("widthDirection") >= 0 && !has("widthDirection", 3))
-        return false;
+    if (!has("position", 3) || !has("size", 2) || !has("color", 4)) return fail("a ribbon Render Graph needs position, size and color");
+    for (const auto* id : {"normal", "widthDirection"})
+        if (program->find(id) >= 0 && !has(id, 3)) return fail("the normal and the widthDirection of a ribbon Render Graph have three values");
     definition.graphSlots = program->customSlots();
     definition.renderGraph = std::move(program);
     return true;

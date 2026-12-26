@@ -5,6 +5,7 @@ extends SceneTree
 # surface drawn with it; a Procedural Material runs in the strip's pixels (#341). Both must show on screen.
 # #378: then ribbon-width-*.lfxp, a white ribbon of Size 0.4 along +Y each, are measured in a flat picture: the GPU strip and
 # its surfaces are 0.4 m wide, as the CPU ribbon is. #494: slant-* have a Width Direction that shows 0.6 of the width.
+# #517: attributes-cpu takes its width and its white from custom attributes of red, wider particles.
 # Fixtures: CommentImageSmokeTests --topology-fixtures <dir> (gpu-ribbon-engine.lfxp, gpu-ribbon-procedural.lfxp, ribbon-width-*.lfxp).
 # Needs a RenderingDevice: run windowed (not --headless).
 
@@ -35,7 +36,7 @@ func run() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = METRES
 	var cpu := 0.0
-	for kind in ["cpu", "gpu-strip", "gpu-engine", "gpu-procedural", "slant-cpu", "slant-gpu-strip", "slant-gpu-procedural"]:
+	for kind in ["cpu", "gpu-strip", "gpu-engine", "gpu-procedural", "slant-cpu", "slant-gpu-strip", "slant-gpu-procedural", "attributes-cpu"]:
 		var wanted := 0.24 if kind.begins_with("slant") else 0.4
 		var width := await measure("res://ribbon-width-" + kind + ".lfxp", kind == "gpu-engine", METRES)
 		if width < 0.0:
@@ -118,7 +119,8 @@ func measure(path: String, engine: bool, metres: float) -> float:
 	load("res://liberafx_test_capture.gd").save(picture, label)
 	var lit := 0
 	for x in picture.get_width():
-		if picture.get_pixel(x, picture.get_height() / 2).r > 0.25:
+		var color := picture.get_pixel(x, picture.get_height() / 2)
+		if (color.r if engine else color.g) > 0.25: # only the Engine Material is red
 			lit += 1
 	var width := lit * metres / picture.get_height()
 	print("OBS: ", label, " width=%.3f m" % width)

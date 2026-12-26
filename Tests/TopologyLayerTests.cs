@@ -21,6 +21,7 @@ public static partial class TopologyLayerTests
         VerifyGpuParticles();
         VerifyGpuRibbonMaterials();
         MaterialParameterFixtures.VerifyGpuRibbonSamples();
+        MaterialParameterFixtures.VerifyGpuRibbonAttributes();
         VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
         VerifyInterpolate();

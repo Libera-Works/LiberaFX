@@ -231,8 +231,9 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
     }
     const auto& graph = item["renderGraph"];
     if (!graph.isNull() && !graph.isString()) return reader.fail(path + ".renderGraph", "expected base64 text");
-    if (!ribbon_adapter::loadRenderGraph(std::string(graph.string()), definition))
-        return reader.fail(path + ".renderGraph", "a ribbon Render Graph needs position, size and color");
+    const char* reason = "";
+    if (!ribbon_adapter::loadRenderGraph(std::string(graph.string()), definition, &reason))
+        return reader.fail(path + ".renderGraph", reason);
     if (!rowArray(reader, item["drawMatrixRowNodeIds"], path + ".drawMatrixRowNodeIds", definition.drawRows,
             definition.hasDrawRows) ||
         !rowArray(reader, item["sourceDrawMatrixRowNodeIds"], path + ".sourceDrawMatrixRowNodeIds",
