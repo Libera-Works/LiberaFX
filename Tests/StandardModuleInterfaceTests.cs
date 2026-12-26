@@ -55,6 +55,14 @@ internal static class StandardModuleInterfaceTests
             text.SelectedLanguage = text.Languages.Single(item => item.Id == "en");
             text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == "en");
             Pump(window);
+            // The list is made anew whenever another graph allows other nodes: making every row took a second each time.
+            var nodes = (NodeCatalogViewModel)list.DataContext!;
+            var last = nodes.Groups[^1].Nodes[^1];
+            int Made() => list.GetVisualDescendants().OfType<Border>().Count(control => control.DataContext is NodeCatalogEntryViewModel && control.Tag is string);
+            Require(nodes.Rows.Count > 200 && Made() is > 5 and < 80, $"The node list must make only the rows in sight, not {Made()} of {nodes.Rows.Count}.");
+            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First(viewer => viewer.GetVisualDescendants().OfType<VirtualizingStackPanel>().Any());
+            scroll.ScrollToEnd(); Pump(window); scroll.ScrollToEnd(); Pump(window);
+            Require(list.GetVisualDescendants().OfType<Border>().Any(control => control.DataContext == last), "The end of the node list must be reached by scrolling.");
             // The unified Billboard: the Spherical and Tree Billboard modules are legacy and no longer creatable.
             list.GetVisualDescendants().OfType<TextBox>().Single().Text = "Billboard";
             Pump(window);

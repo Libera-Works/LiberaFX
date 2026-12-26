@@ -23,7 +23,9 @@ public sealed class NodeCatalogViewModel : Tool
     private string _searchText = string.Empty;
 
     private IReadOnlyList<NodeCatalogGroupViewModel> _groupsList = [];
-    public IReadOnlyList<NodeCatalogGroupViewModel> Groups { get => _groupsList; private set => SetProperty(ref _groupsList, value); }
+    public IReadOnlyList<NodeCatalogGroupViewModel> Groups { get => _groupsList; private set { if (SetProperty(ref _groupsList, value)) OnPropertyChanged(nameof(Rows)); } }
+    /// <summary>The list as it is shown: each group, followed by its nodes.</summary>
+    public IReadOnlyList<object> Rows => [.. Groups.SelectMany(group => group.Nodes.Prepend<object>(group))];
     public IRelayCommand RefreshCommand { get; }
     public string ProjectName => _definitions?.ProjectName ?? string.Empty;
     public string LoadWarnings => string.Join(Environment.NewLine,
