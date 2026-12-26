@@ -194,6 +194,24 @@ internal static partial class PointFileTests
             finally { host.Close(); }
         }
 
+        // A round shape fills the view: it is measured by its vertices, not by the corners of its box.
+        var diamond = new float[4 * 18];
+        foreach (var (point, x, y) in new[] { (0, 1f, 0f), (1, 0f, 1f), (2, -1f, 0f), (3, 0f, -1f) }) (diamond[point * 18], diamond[point * 18 + 1]) = (x, y);
+        var round = new ProceduralMeshPreviewView { FromFront = true, Width = 300, Height = 300 };
+        var frame = new Window { Width = 300, Height = 300, Content = round };
+        frame.Show();
+        try
+        {
+            round.Show(ProceduralMeshPreview.FromVertices(diamond, [0, 1, 2, 0, 2, 3]));
+            Dispatcher.UIThread.RunJobs();
+            using var bitmap = new RenderTargetBitmap(new PixelSize(300, 300));
+            bitmap.Render(frame);
+            var wide = Enumerable.Range(0, 300).Count(x => round.Pick(new(x, 150)).Triangle >= 0);
+            // The view starts at an angle, so the 276 pixels it may use are 180 here; by its box it would have 116.
+            Require(wide is > 160 and < 200, $"A round shape fills {wide} of 300 pixels.");
+        }
+        finally { frame.Close(); }
+
         // From every side: in a left-handed space, up x towards the viewer is the right of the screen; and what is near follows a drag.
         var orbit = new EffectOrbit();
         foreach (var drag in new Vector[] { new(0, 0), new(70, 0), new(0, -60), new(-190, 25) })

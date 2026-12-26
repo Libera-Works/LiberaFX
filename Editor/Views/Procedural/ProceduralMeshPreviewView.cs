@@ -111,8 +111,15 @@ public sealed class ProceduralMeshPreviewView : Control
         var centerX = (min[0] + max[0]) / 2;
         var centerY = (min[1] + max[1]) / 2;
         var centerZ = (min[2] + max[2]) / 2;
-        var radius = Math.Max(.001, Math.Sqrt(min.Zip(max, (a, b) => (b - a) * (b - a)).Sum()) / 2);
-        var scale = Math.Min(width, height) * .42 / radius * _orbit.Zoom;
+        // The sphere around the vertices, not around the box: a ring or a ball does not reach the corners of its box. It
+        // does not change while the model turns.
+        double Reach(double x, double y, double z) => (x - centerX) * (x - centerX) + (y - centerY) * (y - centerY) + (z - centerZ) * (z - centerZ);
+        var reach = 0d;
+        for (var i = 0; i + 2 < mesh.Positions.Length; i += 3) reach = Math.Max(reach, Reach(mesh.Positions[i], mesh.Positions[i + 1], mesh.Positions[i + 2]));
+        if (Reference is not null)
+            for (var corner = 0; corner < 8; corner++) reach = Math.Max(reach, Reach(foot[0] - .5 + (corner & 1), foot[1] + (corner >> 1 & 1), foot[2] - .5 + (corner >> 2)));
+        var radius = Math.Max(.001, Math.Sqrt(reach));
+        var scale = Math.Min(width, height) * .46 / radius * _orbit.Zoom;
 
         var sx = new float[vertexCount];
         var sy = new float[vertexCount];
