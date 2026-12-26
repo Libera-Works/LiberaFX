@@ -134,6 +134,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -233,15 +236,15 @@ void BlocksMain(uvec3 id)
     _Live[words + id.x]=LiberaGpuLiveSum(first, min(first + 128u, words));
 }
 
-// The counts. The instance kernels cover the rows of the last build too, so rows past the live ones are always zero.
+)LFX"
+R"LFX(// The counts. The instance kernels cover the rows of the last build too, so rows past the live ones are always zero.
 void FinishMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint words = LiberaGpuLiveWords();
     uint blocks = (words + 127u) / 128u;
     uint live = 0u;
-)LFX"
-R"LFX(    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
+    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
     else
     {
         for (uint block = 0u; block < blocks; ++block) live += _Live[words + block];
@@ -425,6 +428,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -524,15 +530,15 @@ void BlocksMain(uvec3 id)
     _Live[words + id.x]=LiberaGpuLiveSum(first, min(first + 128u, words));
 }
 
-// The counts. The instance kernels cover the rows of the last build too, so rows past the live ones are always zero.
+)LFX"
+R"LFX(// The counts. The instance kernels cover the rows of the last build too, so rows past the live ones are always zero.
 void FinishMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint words = LiberaGpuLiveWords();
     uint blocks = (words + 127u) / 128u;
     uint live = 0u;
-)LFX"
-R"LFX(    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
+    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
     else
     {
         for (uint block = 0u; block < blocks; ++block) live += _Live[words + block];
@@ -716,6 +722,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -815,15 +824,15 @@ void BlocksMain(uvec3 id)
     _Live[words + id.x]=LiberaGpuLiveSum(first, min(first + 128u, words));
 }
 
-// The counts. The instance kernels cover the rows of the last build too, so rows past the live ones are always zero.
+)LFX"
+R"LFX(// The counts. The instance kernels cover the rows of the last build too, so rows past the live ones are always zero.
 void FinishMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint words = LiberaGpuLiveWords();
     uint blocks = (words + 127u) / 128u;
     uint live = 0u;
-)LFX"
-R"LFX(    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
+    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
     else
     {
         for (uint block = 0u; block < blocks; ++block) live += _Live[words + block];
@@ -1007,6 +1016,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -1106,15 +1118,15 @@ void BlocksMain(uvec3 id)
     _Live[words + id.x]=LiberaGpuLiveSum(first, min(first + 128u, words));
 }
 
-// The counts. The instance kernels cover the rows of the last build too, so rows past the live ones are always zero.
+)LFX"
+R"LFX(// The counts. The instance kernels cover the rows of the last build too, so rows past the live ones are always zero.
 void FinishMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint words = LiberaGpuLiveWords();
     uint blocks = (words + 127u) / 128u;
     uint live = 0u;
-)LFX"
-R"LFX(    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
+    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
     else
     {
         for (uint block = 0u; block < blocks; ++block) live += _Live[words + block];

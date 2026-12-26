@@ -247,6 +247,8 @@ Point Order then draws one line per strip. Sort Points is CPU work done once whe
 
 * **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both. **Broken links** holds the links a Constraint broke instead ([below](#broken-links)), and **Spray of water** the drops that the water of a Fluid 3D throws ([below](#spray-of-water)).
 * Each event is one point with the same attributes as Particle Points (Position, Normal = direction of travel, Color, UV0, UV1), taken at the moment of the event.
+* To take over the speed, not only the direction, read **Velocity** with **Read Point Attribute** (Attribute `Velocity`, Type **Float3**), for example `Velocity × 0.5 + a random direction`. Particle Points and Event Points of particles have it, on the CPU and the GPU. It costs nothing when nothing reads it.
+* **Event name** tells the events of one system apart. Write a name (for example `Glitter`) into **Event name** of an **Emit Event**, and pick it in **Event name** of the Event Points. **(any)** holds the events of all names. A system has at most 8 names (`event-names` in [Limits and costs](limits-and-costs.md)), an Emit Event without a name counts as one. When a particle fires several Emit Events in one step it makes one point, which is in the set of each of its names and once in a set of any name.
 * Readers see the events of the **previous frame**, in the order they happened (deterministic). At most 4096 events per system or constrained Point Set per frame (`event-points-per-frame` in [Limits and costs](limits-and-costs.md)); later ones are dropped and counted.
 * The source must be a particle system of the same scope, CPU or GPU (see [GPU particles as the source](#gpu-event-points)).
 
@@ -305,7 +307,7 @@ This is **experimental, a first stage**.
 
 Name a GPU particle system in **System** and its events are recorded on the GPU:
 
-* **Deaths** are recorded by themselves. For **Emit Event**, add the **Emit Event** node to the GPU program's Spawn or Update graph (DSL `emitEvent(condition)`): when its input is above 0.5, the particle becomes an event as it is at the start of the step (after aging), as on the CPU.
+* **Deaths** are recorded by themselves. For **Emit Event**, add the **Emit Event** node to the GPU program's Spawn or Update graph (DSL `emitEvent(condition)`, with a name `emitEvent("Glitter", condition)`): when its input is above 0.5, the particle becomes an event as it is at the start of the step (after aging), as on the CPU.
 * Each particle slot keeps at most one Emit Event and one death a frame. A set holds at most the system's capacity (up to 65536) points; Emit Events come before deaths, each in slot order.
 * **GPU readers** (GPU Point Set Sample / Read Point Attributes / Point Set Info) see the previous frame's events, as with CPU sources.
 * **CPU readers** get the events through the GPU readback, 2–3 frames late. A frame whose readback is still busy is skipped, so a CPU reader can miss the events of some frames; use CPU particles as the source when every event must reach the CPU.

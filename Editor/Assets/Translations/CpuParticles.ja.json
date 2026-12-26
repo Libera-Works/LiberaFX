@@ -262,7 +262,7 @@
   "Editor.Node.EngineTexture": "エンジンテクスチャ",
   "EngineTexture.Description": "エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。Engine Material や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。",
   "Editor.Node.CpuParticleEmitEvent": "イベントを発行",
-  "Cpu.Help.EmitEvent": "Signal 到着時に、現在のパーティクルをその時点の状態でイベント点にし、Then へ進みます。Emit Event を読む Event Points が次のフレームでこの点を読みます。例: Update で Compare Position.y < 0 → イベントを発行 → Life を 0 に設定すると、雨粒が地面に当たった場所で跳ねを出せます。CPU Spawn・Update 専用です。",
+  "Cpu.Help.EmitEvent": "Signal 到着時に、現在のパーティクルをその時点の状態でイベント点にし、Then へ進みます。Emit Event を読む Event Points が次のフレームでこの点を読みます。「イベント名」で、1 つのシステムのイベントを区別します。Event Points は、1 つの名前のイベントか、すべてのイベントを読みます。1 つのパーティクルが 1 ステップで複数回発行しても点は 1 つで、その点が発行したすべての名前を持ちます。例: Update で Compare Position.y < 0 → イベントを発行 → Life を 0 に設定すると、雨粒が地面に当たった場所で跳ねを出せます。CPU Spawn・Update 専用です。",
   "Editor.Node.CpuParticleSpawnIndex": "生成インデックス",
   "Cpu.Help.SpawnIndex": "Spawn で、このステップで生成されたパーティクルの中での順番（0, 1, 2 …）。それより前に生成されたパーティクルでは -1。例: Floor(生成インデックス ÷ 40) が、40 個ずつの火花が始まる Event Points の頂点です。"
 }

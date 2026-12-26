@@ -53,6 +53,15 @@ internal static class PacketPassTests
         var program = Update([Attribute("age", "Age", GpuType.Float), Node("event", GpuOp.EmitEvent, GpuType.Float, "age"),
             Attribute("life", "Lifetime", GpuType.Float), Attribute("velocity", "Velocity", GpuType.Float3)], new AttributeWrite("write", "Velocity", "velocity"));
         Check(Has(Kernel(program), GpuInstructionOpcode.EmitEvent) && Kernel(program).Encoded.Instructions.Count == 4, "An event stays with what it reads; the unread Lifetime goes");
+        // #347: an event's name is its place in the sorted names of the program.
+        var named = Kernel(Update([Attribute("age", "Age", GpuType.Float), Node("none", GpuOp.EmitEvent, GpuType.Float, "age"),
+            Node("tail", GpuOp.EmitEvent, GpuType.Float, "age") with { Resource = "Tail" }, Node("glitter", GpuOp.EmitEvent, GpuType.Float, "age") with { Resource = "Glitter" },
+            Attribute("velocity", "Velocity", GpuType.Float3)], new AttributeWrite("write", "Velocity", "velocity")));
+        Check(named.Instructions.Where(instruction => instruction.Opcode == GpuInstructionOpcode.EmitEvent).Select(instruction => instruction.Integer0).Order().SequenceEqual([0u, 1u, 2u]),
+            "No name, Glitter and Tail are events 0, 1 and 2");
+        var text = GpuDsl.Emit(GpuDsl.Compile("let fired = emitEvent(\"Glitter\", 1.0);", "update", KernelStage.Update)).Text;
+        Check(text.Contains("emitEvent(\"Glitter\", ", StringComparison.Ordinal) && GpuDsl.Compile(text, "update", KernelStage.Update).Nodes.Single(node => node.Op == GpuOp.EmitEvent).Resource == "Glitter",
+            "The text of an Emit Event holds its name");
     }
 
     // Many vectors of which one lane is read at the end: whole vectors do not fit, copied lanes do.

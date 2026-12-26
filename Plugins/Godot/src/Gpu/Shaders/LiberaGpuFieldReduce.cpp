@@ -135,6 +135,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -217,13 +220,13 @@ void ReduceMain(uvec3 id)
     {
         uint index = (home + probe) % slots;
         uint base = 4u + index * 5u;
-        uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
+)LFX"
+R"LFX(        uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-)LFX"
-R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;

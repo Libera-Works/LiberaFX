@@ -500,6 +500,7 @@ public partial class GpuWorkspaceView : UserControl
             GpuOp.CollideShape when GpuCollideLowering.Valid(node) =>
                 OperationDisplayName(node.Op) + " · " + GpuCollideLowering.Format((int)node.Value[0], node.Value[1] == 1, node.ComponentIndex!.Value) + GpuCollideRadius.Suffix(node.RadiusFromSize),
             GpuOp.PointSetSample => "▲ " + node.Resource + " · " + GpuPointSets.Domains[Math.Clamp(node.ComponentIndex ?? 1, 0, GpuPointSets.Domains.Count - 1)],
+            GpuOp.EmitEvent when node.Resource is not null => OperationDisplayName(node.Op) + " · " + node.Resource,
             GpuOp.PointSetCount => "▲ " + node.Resource + " · " + (node.ComponentIndex == 0 ? "points" : "triangles"),
             GpuOp.PointSetRead when node.Resource is not null => OperationDisplayName(node.Op) + " · " + node.Resource,
             GpuOp.PointSetRead => OperationDisplayName(node.Op) + " · " + GpuPointSets.Attributes[Math.Clamp(node.ComponentIndex ?? 0, 0, GpuPointSets.Attributes.Count - 1)],

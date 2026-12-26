@@ -36,6 +36,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
 | `gpu-point-set-points` | real constraint | 65536 points and 65536 segments per GPU Particle Points / Topology Points |
 | `event-points-per-frame` | real constraint | 4096 events per CPU particle system or constrained Point Set each frame (Event Points); later ones are dropped and counted |
+| `event-names` | real constraint | 8 event names per CPU or GPU particle system; Emit Events without a name count as one (Event Points) |
 | `game-signal-values-per-frame` | real constraint | 256 firings of [signals with a value](game-io.md#signal-values) per effect each frame unless the platform profile's `signalValuesPerFrame` sets another number (1 to 65536); the next returns *QueueRejected*, runs nothing and is counted (`signalValueRejects`) |
 | `signal-properties-per-effect` | real constraint | 65,536 numbers (512 KiB) per effect and 1,048,576 (8 MiB) per Global Game I/O store of [Output Properties whose Signals](game-io.md#signal-properties) the game has not taken; a Signal beyond it arrives without them and is counted (`signalPropertyDrops`, for the store `droppedProperties`) |
 | `global-signals-waiting` | real constraint | 1,024 Global Game I/O Signals from the game wait for a world that does not advance, or for an effect that cannot hear them all in one frame. The newest stay; older ones are dropped and counted (`droppedSignals` in the statistics of the store) |

@@ -240,7 +240,7 @@ public static class GpuDsl
                         // spring and arrive take five arguments; matrix (#182) takes its 16 numbers, a function that grows (#359) its most.
                         var most = name == "matrix" ? 16 : GpuOperationRegistry.TryGetDslOperation(name, out var called) &&
                             GpuOperationRegistry.Operations[called] is { Grows: true } growing ? growing.MaxInputs : 5;
-                        if (name == "choose" && Current.String) { parameter = Current.Text; index++; Require(","); }
+                        if (name is "choose" or "emitEvent" && Current.String) { parameter = Current.Text; index++; Require(","); }
                         do { args.Add(Expression()); if (args.Count > most) throw Error("Function arity limit exceeded.", Current.Span); } while (Take(","));
                         Require(")");
                     }
@@ -595,7 +595,8 @@ public static class GpuDsl
                 return New(new() { Op = GpuOp.Scalability, Type = GpuType.Float, Value = tierValues }, c.Span);
             }
             var wraps = c is { Name: "choose", Parameter: "wrap" }; // #359: choose("wrap", index, a, b, ...)
-            if (c.Parameter is not null && !wraps) throw Error("Unexpected function parameter payload.", c.Span, id);
+            var names = c is { Name: "emitEvent", Parameter: not null }; // #347: emitEvent("Glitter", condition)
+            if (c.Parameter is not null && !wraps && !names) throw Error("Unexpected function parameter payload.", c.Span, id);
             GpuOp op;
             if (c.Name is "float2" or "float3" or "float4") op = GpuOp.Compose;
             else if (!GpuOperationRegistry.TryGetDslOperation(c.Name, out op))
@@ -623,7 +624,7 @@ public static class GpuDsl
                 throw Error($"'{c.Name}' does not take ({string.Join(", ", args.Select(a => a.Type))}). {InputsOf(descriptor)}", c.Span, id);
             if (op == GpuOp.Compose && c.Name != "compose" && type != constructorType)
                 throw Error("Vector constructor component count mismatch.", c.Span, id);
-            return New(new() { Op = op, Type = type, Inputs = args.Select(a => a.Id).ToList(), ComponentIndex = wraps ? 1 : null }, c.Span);
+            return New(new() { Op = op, Type = type, Inputs = args.Select(a => a.Id).ToList(), ComponentIndex = wraps ? 1 : null, Resource = names ? c.Parameter!.Trim() : null }, c.Span);
         }
         // The inputs of a function, with their types where only those fit; the others take several types (Float, Float3...).
         private static string InputsOf(GpuOperationDescriptor descriptor)
@@ -742,6 +743,7 @@ public static class GpuDsl
                 GpuOp.CollideShape => $"collideShape(\"{GpuCollideLowering.Format((int)n.Value[0], n.Value[1] == 1, n.ComponentIndex!.Value)}{GpuCollideRadius.Suffix(n.RadiusFromSize)}\", {string.Join(", ", args)})",
                 GpuOp.DecomposeTransform => $"decompose(\"{GpuOperationRegistry.DecomposeOutputs[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.Scalability => $"scalability({string.Join(", ", n.Value.Select(v => ((float)v).ToString("R", CultureInfo.InvariantCulture)))})",
+                GpuOp.EmitEvent when n.Resource is not null => $"emitEvent(\"{EscapeString(n.Resource)}\", {string.Join(", ", args)})",
                 GpuOp.Choose when n.ComponentIndex == 1 => $"choose(\"wrap\", {string.Join(", ", args)})",
                 GpuOp.Add => $"{args[0]} + {args[1]}",
                 GpuOp.Sub => $"{args[0]} - {args[1]}",

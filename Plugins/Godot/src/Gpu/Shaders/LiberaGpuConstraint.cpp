@@ -172,6 +172,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -213,13 +216,13 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+)LFX"
+R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-)LFX"
-R"LFX(    else if (slot == 9u) p.sizeRotation.w = v.x;
+    else if (slot == 9u) p.sizeRotation.w = v.x;
     else if (slot == 10u) p.seedAlive.z = bits.x;
     else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
@@ -483,13 +486,13 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-    uint iterations = max(pc.Iterations, 1u);
+)LFX"
+R"LFX(    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-)LFX"
-R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
@@ -737,15 +740,15 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+)LFX"
+R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
             }
             if (rest > -1.5) degree += 1u;
             previous = best;
-)LFX"
-R"LFX(        }
+        }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
         LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
@@ -928,6 +931,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -969,13 +975,13 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+)LFX"
+R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-)LFX"
-R"LFX(    else if (slot == 9u) p.sizeRotation.w = v.x;
+    else if (slot == 9u) p.sizeRotation.w = v.x;
     else if (slot == 10u) p.seedAlive.z = bits.x;
     else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
@@ -1239,13 +1245,13 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-    uint iterations = max(pc.Iterations, 1u);
+)LFX"
+R"LFX(    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-)LFX"
-R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
@@ -1493,15 +1499,15 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+)LFX"
+R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
             }
             if (rest > -1.5) degree += 1u;
             previous = best;
-)LFX"
-R"LFX(        }
+        }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
         LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
@@ -1684,6 +1690,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -1725,13 +1734,13 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+)LFX"
+R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-)LFX"
-R"LFX(    else if (slot == 9u) p.sizeRotation.w = v.x;
+    else if (slot == 9u) p.sizeRotation.w = v.x;
     else if (slot == 10u) p.seedAlive.z = bits.x;
     else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
@@ -1995,13 +2004,13 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-    uint iterations = max(pc.Iterations, 1u);
+)LFX"
+R"LFX(    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-)LFX"
-R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
@@ -2249,15 +2258,15 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+)LFX"
+R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
             }
             if (rest > -1.5) degree += 1u;
             previous = best;
-)LFX"
-R"LFX(        }
+        }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
         LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
@@ -2440,6 +2449,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -2481,13 +2493,13 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+)LFX"
+R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-)LFX"
-R"LFX(    else if (slot == 9u) p.sizeRotation.w = v.x;
+    else if (slot == 9u) p.sizeRotation.w = v.x;
     else if (slot == 10u) p.seedAlive.z = bits.x;
     else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
@@ -2751,13 +2763,13 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-    uint iterations = max(pc.Iterations, 1u);
+)LFX"
+R"LFX(    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-)LFX"
-R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
@@ -3005,15 +3017,15 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+)LFX"
+R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
             }
             if (rest > -1.5) degree += 1u;
             previous = best;
-)LFX"
-R"LFX(        }
+        }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
         LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
@@ -3196,6 +3208,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -3237,13 +3252,13 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+)LFX"
+R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-)LFX"
-R"LFX(    else if (slot == 9u) p.sizeRotation.w = v.x;
+    else if (slot == 9u) p.sizeRotation.w = v.x;
     else if (slot == 10u) p.seedAlive.z = bits.x;
     else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
@@ -3507,13 +3522,13 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-    uint iterations = max(pc.Iterations, 1u);
+)LFX"
+R"LFX(    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-)LFX"
-R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
@@ -3761,15 +3776,15 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+)LFX"
+R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
             }
             if (rest > -1.5) degree += 1u;
             previous = best;
-)LFX"
-R"LFX(        }
+        }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
         LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
@@ -3952,6 +3967,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -3993,13 +4011,13 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+)LFX"
+R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-)LFX"
-R"LFX(    else if (slot == 9u) p.sizeRotation.w = v.x;
+    else if (slot == 9u) p.sizeRotation.w = v.x;
     else if (slot == 10u) p.seedAlive.z = bits.x;
     else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
@@ -4263,13 +4281,13 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-    uint iterations = max(pc.Iterations, 1u);
+)LFX"
+R"LFX(    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
-)LFX"
-R"LFX(    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
     vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
@@ -4517,15 +4535,15 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+)LFX"
+R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
             }
             if (rest > -1.5) degree += 1u;
             previous = best;
-)LFX"
-R"LFX(        }
+        }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
         LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }

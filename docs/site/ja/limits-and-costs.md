@@ -36,6 +36,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `particle-field-points` | 本当の制約 | Particle Field 1 つにつき 65536 パーティクル |
 | `gpu-point-set-points` | 本当の制約 | GPU のパーティクルの点 / Topology Points 1 つにつき 65536 点・65536 線分 |
 | `event-points-per-frame` | 本当の制約 | イベントの点で、CPU パーティクルシステム 1 つ、または Constrain Points のある Point Set 1 つにつき 1 フレーム 4096 件。それを超えた分は捨てて数える |
+| `event-names` | 本当の制約 | イベント名は、CPU または GPU のパーティクルシステム 1 つにつき 8 個。名前のない「イベントを発行」も 1 個と数えます（イベントの点） |
 | `game-signal-values-per-frame` | 本当の制約 | [値を持つシグナル](game-io.md#signal-values)の発火は、エフェクト 1 つにつき 1 フレーム 256 回まで（プラットフォームプロファイルの `signalValuesPerFrame` で 1〜65536 に変更可）。超えた呼び出しは *QueueRejected* を返し、何も実行せず、数えられる（`signalValueRejects`） |
 | `signal-properties-per-effect` | 本当の制約 | ゲームがまだ受け取っていない [Signal の出力プロパティ](game-io.md#signal-properties)は、エフェクト 1 つにつき数値 65,536 個（512 KiB）、グローバルゲーム I/O のストア 1 つにつき 1,048,576 個（8 MiB）まで。超えた Signal は出力プロパティなしで届き、数えられる（`signalPropertyDrops`、ストアでは `droppedProperties`） |
 | `global-signals-waiting` | 本当の制約 | ゲームが送ったグローバルゲーム I/O の Signal は、進めないワールドや、1 フレームで受け取りきれないエフェクトに 1,024 個まで待たせておける。残るのは新しいもので、古いものは捨てて数える（ストアの統計の `droppedSignals`） |

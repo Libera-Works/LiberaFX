@@ -63,6 +63,8 @@ public sealed class CompiledGpuProgram
     public IReadOnlyList<string> WorldFields { get; }
     /// <summary>The Point Set table Point Set reads index.</summary>
     public IReadOnlyList<string> PointSets { get; }
+    /// <summary>#347: the names that its Emit Events number.</summary>
+    public IReadOnlyList<string> EventNames { get; }
     /// <summary>The constraint solver contract (#108), one entry a Constraint, or null.</summary>
     public IReadOnlyList<GpuConstraintMetadata>? Constraints => GpuConstraints.Metadata(snapshot);
     public IReadOnlyList<GpuDiagnostic> Diagnostics { get; } = Array.AsReadOnly(Array.Empty<GpuDiagnostic>());
@@ -83,7 +85,8 @@ public sealed class CompiledGpuProgram
         WorldFields = Array.AsReadOnly(worldFields.ToArray());
         var pointSets = p.PointSets ?? GpuPointSets.Used(p);
         PointSets = Array.AsReadOnly(pointSets.ToArray());
-        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields, pointSets, p.Seed ?? 1)).ToArray());
+        EventNames = GpuEventNames.Checked(GpuEventNames.Of(p), "this particle system");
+        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields, pointSets, p.Seed ?? 1, EventNames)).ToArray());
     }
     /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
     /// emitter settings. The shaders are the shared interpreter (shader SDK module GpuParticle).</summary>

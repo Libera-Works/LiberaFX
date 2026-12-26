@@ -150,6 +150,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -231,7 +234,8 @@ void LiberaMetaballAtomicMax(uint index, float value)
 
 vec3 LiberaMetaballOutput3(uint row, uint slot)
 {
-    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
+)LFX"
+R"LFX(    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
 vec4 LiberaMetaballOutput4(uint row, uint slot)
@@ -242,8 +246,7 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
 
 bool LiberaMetaballFinite3(vec3 v)
 {
-)LFX"
-R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -569,14 +572,14 @@ void MarchMain(uvec3 id)
     }
 }
 
-// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+)LFX"
+R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-)LFX"
-R"LFX(    uint reserved = _DrawArgs[0u];
+    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -734,6 +737,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -815,7 +821,8 @@ void LiberaMetaballAtomicMax(uint index, float value)
 
 vec3 LiberaMetaballOutput3(uint row, uint slot)
 {
-    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
+)LFX"
+R"LFX(    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
 vec4 LiberaMetaballOutput4(uint row, uint slot)
@@ -826,8 +833,7 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
 
 bool LiberaMetaballFinite3(vec3 v)
 {
-)LFX"
-R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -1153,14 +1159,14 @@ void MarchMain(uvec3 id)
     }
 }
 
-// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+)LFX"
+R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-)LFX"
-R"LFX(    uint reserved = _DrawArgs[0u];
+    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -1318,6 +1324,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -1399,7 +1408,8 @@ void LiberaMetaballAtomicMax(uint index, float value)
 
 vec3 LiberaMetaballOutput3(uint row, uint slot)
 {
-    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
+)LFX"
+R"LFX(    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
 vec4 LiberaMetaballOutput4(uint row, uint slot)
@@ -1410,8 +1420,7 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
 
 bool LiberaMetaballFinite3(vec3 v)
 {
-)LFX"
-R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -1737,14 +1746,14 @@ void MarchMain(uvec3 id)
     }
 }
 
-// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+)LFX"
+R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-)LFX"
-R"LFX(    uint reserved = _DrawArgs[0u];
+    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -1902,6 +1911,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -1983,7 +1995,8 @@ void LiberaMetaballAtomicMax(uint index, float value)
 
 vec3 LiberaMetaballOutput3(uint row, uint slot)
 {
-    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
+)LFX"
+R"LFX(    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
 vec4 LiberaMetaballOutput4(uint row, uint slot)
@@ -1994,8 +2007,7 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
 
 bool LiberaMetaballFinite3(vec3 v)
 {
-)LFX"
-R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -2321,14 +2333,14 @@ void MarchMain(uvec3 id)
     }
 }
 
-// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+)LFX"
+R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-)LFX"
-R"LFX(    uint reserved = _DrawArgs[0u];
+    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -2486,6 +2498,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -2567,7 +2582,8 @@ void LiberaMetaballAtomicMax(uint index, float value)
 
 vec3 LiberaMetaballOutput3(uint row, uint slot)
 {
-    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
+)LFX"
+R"LFX(    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
 vec4 LiberaMetaballOutput4(uint row, uint slot)
@@ -2578,8 +2594,7 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
 
 bool LiberaMetaballFinite3(vec3 v)
 {
-)LFX"
-R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -2905,14 +2920,14 @@ void MarchMain(uvec3 id)
     }
 }
 
-// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+)LFX"
+R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-)LFX"
-R"LFX(    uint reserved = _DrawArgs[0u];
+    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -3070,6 +3085,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -3151,7 +3169,8 @@ void LiberaMetaballAtomicMax(uint index, float value)
 
 vec3 LiberaMetaballOutput3(uint row, uint slot)
 {
-    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
+)LFX"
+R"LFX(    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
 vec4 LiberaMetaballOutput4(uint row, uint slot)
@@ -3162,8 +3181,7 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
 
 bool LiberaMetaballFinite3(vec3 v)
 {
-)LFX"
-R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -3489,14 +3507,14 @@ void MarchMain(uvec3 id)
     }
 }
 
-// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+)LFX"
+R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-)LFX"
-R"LFX(    uint reserved = _DrawArgs[0u];
+    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -3654,6 +3672,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -3735,7 +3756,8 @@ void LiberaMetaballAtomicMax(uint index, float value)
 
 vec3 LiberaMetaballOutput3(uint row, uint slot)
 {
-    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
+)LFX"
+R"LFX(    return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
 vec4 LiberaMetaballOutput4(uint row, uint slot)
@@ -3746,8 +3768,7 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
 
 bool LiberaMetaballFinite3(vec3 v)
 {
-)LFX"
-R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -4073,14 +4094,14 @@ void MarchMain(uvec3 id)
     }
 }
 
-// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+)LFX"
+R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-)LFX"
-R"LFX(    uint reserved = _DrawArgs[0u];
+    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()

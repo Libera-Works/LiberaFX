@@ -199,7 +199,13 @@ def render_cpp(rows, attributes) -> str:
                       f"    std::memcpy(at + kLbGpuParticle{item['id']}Offset, &word, sizeof(word));"]
         else:
             lines.append(f"    std::memcpy(at + kLbGpuParticle{item['id']}Offset, &p.{name}, sizeof(p.{name}));")
-    lines += ["}", *upload_cpp()]
+    lines += ["}", "// #347: the names of an event copy (LiberaEventGetNames, LiberaEventSetNames in the shaders).",
+              "inline std::uint32_t gpuEventNames(const void* buffer, std::size_t index) {", "    std::uint32_t names = 0;",
+              "    std::memcpy(&names, static_cast<const unsigned char*>(buffer) + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset, sizeof(names));",
+              "    return names;", "}",
+              "inline void setGpuEventNames(void* buffer, std::size_t index, std::uint32_t names) {",
+              "    std::memcpy(static_cast<unsigned char*>(buffer) + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset, &names, sizeof(names));",
+              "}", *upload_cpp()]
     lines += ["", "} // namespace liberafx::gpu", ""]
     return "\n".join(lines)
 
@@ -359,6 +365,10 @@ def function_lines(rows, attributes, words: dict[str, str]) -> list[str]:
         if kind == "Bool":
             lines.append("// The stored word: anything above 1 is a damaged buffer.")
             lines.append(f"uint LiberaParticle{name}Word(LiberaParticle p) {{ return {at}; }}")
+            if name == "Alive":
+                lines += ["// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.",
+                          f"uint LiberaEventGetNames(LiberaParticle p) {{ return {at}; }}",
+                          f"void LiberaEventSetNames(inout LiberaParticle p, uint names) {{ {at} = names; }}"]
     lines += ["// All bytes zero: no particle.", "LiberaParticle LiberaParticleEmpty()", "{", "    LiberaParticle p;"]
     for name, kind in rows:
         zero = "0.0" if kind == "float4" else "0u"

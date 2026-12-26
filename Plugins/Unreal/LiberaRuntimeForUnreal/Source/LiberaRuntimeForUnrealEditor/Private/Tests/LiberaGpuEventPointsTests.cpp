@@ -148,25 +148,26 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
         {
             auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
             if (!runtime || !runtime->HasRuntimeState()) continue;
-            if (runtime->GetPointSetPublishCount() == 2) sparks = runtime;
+            if (runtime->GetPointSetPublishCount() == 3) sparks = runtime;
             else if (runtime->GetPointSetPublishCount() == 0 && runtime->GetParticleCapacity() == 16) copy = runtime;
             else if (runtime->GetPointSetPublishCount() == 1 && runtime->GetParticleCapacity() == 8) pairs = runtime;
             else if (runtime->GetPointSetPublishCount() == 0 && runtime->GetParticleCapacity() == 4) linkCopy = runtime;
         }
     }
-    if (!TestNotNull(TEXT("Sparks runtime (two publishes)"), sparks) || !TestNotNull(TEXT("Copy runtime"), copy) ||
+    if (!TestNotNull(TEXT("Sparks runtime (three publishes)"), sparks) || !TestNotNull(TEXT("Copy runtime"), copy) ||
         !TestNotNull(TEXT("Pairs runtime (one publish)"), pairs) || !TestNotNull(TEXT("Link copy runtime"), linkCopy))
     {
         return false;
     }
-    auto deathsIndex = -1, emitsIndex = -1;
-    for (auto index = 0; index < 2; ++index)
+    auto deathsIndex = -1, emitsIndex = -1, glitterIndex = -1;
+    for (auto index = 0; index < 3; ++index)
     {
         const auto events = sparks->GetPointSetPublish(index)->Events;
-        if (events == 1) deathsIndex = index;
-        else if (events == 2) emitsIndex = index;
+        if (liberafx::gpu_point_set::eventKinds(events) == 1) deathsIndex = index;
+        else if ((events >> liberafx::gpu_point_set::kLbPublishNames & 255u) != 0) glitterIndex = index;
+        else emitsIndex = index;
     }
-    if (!TestTrue(TEXT("One deaths and one Emit Event publish"), deathsIndex >= 0 && emitsIndex >= 0))
+    if (!TestTrue(TEXT("One deaths and two Emit Event publishes"), deathsIndex >= 0 && emitsIndex >= 0 && glitterIndex >= 0))
     {
         return false;
     }
@@ -175,7 +176,7 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
     {
         return false;
     }
-    TMap<int32, int32> died, snapped;
+    TMap<int32, int32> died, snapped, glittered;
     auto emitted = 0u;
     for (auto frame = 1; frame <= 90; ++frame)
     {
@@ -184,7 +185,7 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         ENQUEUE_RENDER_COMMAND(LiberaGpuEventPointsFrameEnd)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
         LiberaTestFrame::End();
-        for (const auto index : {deathsIndex, emitsIndex})
+        for (const auto index : {deathsIndex, emitsIndex, glitterIndex})
         {
             const auto &desc = *sparks->GetPointSetPublish(index);
             TArray<uint32> region, segments, counters;
@@ -208,6 +209,23 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
             if (index == emitsIndex)
             {
                 emitted += region[0];
+                continue;
+            }
+            if (index == glitterIndex) // #347: only the sparks of an even index fire Glitter; the Velocity follows the 18 words a point
+            {
+                for (auto point = 0u; point < region[0]; ++point)
+                {
+                    const auto value = [&](uint32 word) { return *reinterpret_cast<const float*>(&region[8 + word]); };
+                    const auto fired = FMath::RoundToInt((value(point * 3) + 2.0f) / 0.25f);
+                    const auto lane = 18 * desc.Points + point * 4;
+                    const auto velocity = FVector3f(value(lane), value(lane + 1), value(lane + 2));
+                    if (!TestTrue(FString::Printf(TEXT("Glitter %u of frame %d: spark %d, Velocity %g"), point, frame, fired, velocity.Z),
+                            fired % 2 == 0 && (velocity - FVector3f(0, 0, 0.00001f * (fired + 1))).Length() < 1e-7f))
+                    {
+                        return false;
+                    }
+                    glittered.FindOrAdd(fired) += 1;
+                }
                 continue;
             }
             for (auto point = 0u; point < region[0]; ++point)
@@ -266,6 +284,7 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
         died.Num(), emitted, sparks->GetPointSetHandOffs(deathsIndex), sparks->GetPointSetReadbacksQueued(emitsIndex)));
     TestTrue(TEXT("Every spark dies exactly once"), once);
     TestTrue(TEXT("Emit Event points appear"), emitted >= uint32(sparkCount));
+    TestEqual(TEXT("Sparks that fire Glitter"), glittered.Num(), sparkCount / 2);
     TArray<uint8> copyParticles;
     FString report;
     if (!TestTrue(TEXT("Copy particles"), copy->ReadParticlesForTest(16, copyParticles, report)))

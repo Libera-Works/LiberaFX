@@ -25,7 +25,7 @@
   ],
   "constants": [
     // x particle slots (the capacity; 2 x capacity for events, 10 x for broken links), y region points (min(capacity, 65536)), z chunks of
-    // 64 slots, w event kinds (0: the live particles).
+    // 64 slots, w event kinds (0: the live particles), names and stored values (gpu_point_set::eventKinds).
     { "name": "Source", "type": "uint4" }
   ],
   "kernels": [

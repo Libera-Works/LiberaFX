@@ -16,6 +16,8 @@ namespace LiberaFx.Unity.Editor
     /// (libera_gpu_point_set_reference_particles with the kinds, over the read-back Events copies) word for word; every
     /// spark dies exactly once at its own position; Emit Event copies appear; Copy ends on a death + (0, 1, 0); only Spark
     /// deaths is read back; Echo spawns.
+    /// #347: "Spark glitter" holds only the Emit Events named Glitter, which the sparks of an even i fire, each with the spark's
+    /// Velocity (0, 0, 0.00001 (i + 1)).
     /// #193 broken links: GPU "Pairs" snaps the links of its four pairs at 0.25 s. "Snapped links" holds each link once: the
     /// middle (0.25, 0, 0.5 k), stretch 4, PointA 2 k + 1, PointB 2 k + 2. GPU "Link copy" puts particle k at (PointA, PointB,
     /// stretch) of link k; CPU "Link echo" spawns on the read-back links.
@@ -32,6 +34,7 @@ namespace LiberaFx.Unity.Editor
         static int startFrame, lastFrame, emitted;
         static uint linkEchoes;
         static readonly Dictionary<int, int> Died = new(), Snapped = new();
+        static readonly HashSet<int> Glittered = new();
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-event-points-verification.txt");
 
         static LiberaGpuEventPointsVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -87,6 +90,7 @@ namespace LiberaFx.Unity.Editor
                 startFrame = lastFrame = Time.frameCount;
                 Died.Clear();
                 Snapped.Clear();
+                Glittered.Clear();
                 emitted = 0;
                 linkEchoes = 0;
                 EditorApplication.update += Check;
@@ -109,11 +113,12 @@ namespace LiberaFx.Unity.Editor
                 if (Time.frameCount == lastFrame) return; // once a frame: the copies of that frame's steps
                 lastFrame = Time.frameCount;
                 var sparks = GpuSystem(sparksId);
-                Require(sparks.PointSetPublishCount == 2, "Sparks publishes two Point Sets: " + sparks.PointSetPublishCount);
+                Require(sparks.PointSetPublishCount == 3, "Sparks publishes three Point Sets: " + sparks.PointSetPublishCount);
                 var deaths = Publish(sparks, 1);
                 var emits = Publish(sparks, 2);
+                var glitter = Publish(sparks, 2, 1);
                 var copies = new LiberaGpuParticle[sparks.Capacity * 2];
-                foreach (var publish in new[] { deaths, emits })
+                foreach (var publish in new[] { deaths, emits, glitter })
                 {
                     sparks.SnapshotEventsForTest(publish, copies);
                     var region = Read(publish);
@@ -123,6 +128,11 @@ namespace LiberaFx.Unity.Editor
                     if (publish == emits)
                     {
                         emitted += (int)region[0];
+                        continue;
+                    }
+                    if (publish == glitter)
+                    {
+                        CheckGlitter(region, publish.Payload.points);
                         continue;
                     }
                     for (var index = 0; index < region[0]; ++index)
@@ -144,6 +154,20 @@ namespace LiberaFx.Unity.Editor
             {
                 EditorApplication.update -= Check;
                 Finish(error);
+            }
+        }
+
+        // #347: only the sparks of an even index fire Glitter; the Velocity follows the 18 words a point of every region.
+        static void CheckGlitter(uint[] region, uint capacity)
+        {
+            for (var index = 0u; index < region[0]; ++index)
+            {
+                var spark = Mathf.RoundToInt((Float(region[8 + index * 3]) + 2f) / 0.25f);
+                var lane = 8 + 18 * capacity + index * 4;
+                var velocity = new Vector3(Float(region[lane]), Float(region[lane + 1]), Float(region[lane + 2]));
+                Require(spark % 2 == 0 && (velocity - new Vector3(0, 0, 0.00001f * (spark + 1))).magnitude < 1e-7f,
+                    $"Glitter {index}: spark {spark}, Velocity {velocity.z}");
+                Glittered.Add(spark);
             }
         }
 
@@ -196,6 +220,7 @@ namespace LiberaFx.Unity.Editor
                 $"Emit Event points seen {emitted}\n";
             Require(Died.Count == Sparks && Died.Values.All(count => count == 1), "Every spark dies exactly once: " + report);
             Require(emitted >= Sparks, "Emit Event points appear: " + report);
+            Require(Glittered.Count == Sparks / 2, "Each spark of an even index fires Glitter: " + string.Join(", ", Glittered));
             var copy = GpuSystem(copyId);
             var copied = new LiberaGpuParticle[copy.Capacity];
             copy.ReadbackForDiagnostics(copied);
@@ -211,11 +236,11 @@ namespace LiberaFx.Unity.Editor
             return report;
         }
 
-        static LiberaGpuPointSetPublish Publish(LiberaGpuParticleRuntime sparks, uint events)
+        static LiberaGpuPointSetPublish Publish(LiberaGpuParticleRuntime sparks, uint kinds, uint names = 0)
         {
             for (var index = 0; index < sparks.PointSetPublishCount; ++index)
-                if (sparks.PointSetPublish(index).Payload.events == events) return sparks.PointSetPublish(index);
-            throw new InvalidOperationException("Sparks publishes no Event Points of kind " + events + ".");
+                if (sparks.PointSetPublish(index).Payload.EventKinds == kinds && (sparks.PointSetPublish(index).Payload.events >> 8 & 255) == names) return sparks.PointSetPublish(index);
+            throw new InvalidOperationException("Sparks publishes no Event Points of kind " + kinds + ".");
         }
 
         static float Float(uint word) => BitConverter.Int32BitsToSingle((int)word);

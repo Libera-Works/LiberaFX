@@ -86,6 +86,32 @@ internal static partial class PointSetCompilationTests
         Require(splash[^1] > 0 && droplets.All(snapshot => Math.Abs(CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) < 1.5),
             $"Rain hits splash at the ground ({splash[^1]} droplets).");
 
+        // #347 the event keeps the particle's Velocity: the same readers, put where the velocity points instead of where the event was.
+        var (_, carried) = Run(ReadVelocity(fireworks), "Sparks", sparks.FindIndex(value => value != 0) / 30.0); // the frame they are born in
+        Require(carried.Count == ParticleSamples.FireworksSparksPerEvent, $"The Sparks of one rocket: {carried.Count}.");
+        var rise = carried.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1));
+        Require(rise is > 3.1 and < 4.1, $"A rocket launched at 9 m/s with a gravity of 6 dies at 0.9 s with 3.6 m/s: {rise}.");
+        var (_, falling) = Run(ReadVelocity(ParticleSamples.CpuEventRain()), "Splash", 2.0, source: "Rain");
+        Require(falling.Count > 0 && falling.Average(snapshot => CpuParticleSnapshotLayout.Lane(snapshot, 0, 1)) < -7, "An Emit Event keeps the velocity of the drop.");
+        Require(PointSetTable.Extract(fireworks).Sets.All(set => set.VelocityColumn is null) && PointSetTable.Extract(ReadVelocity(fireworks)).Sets.Single() is { VelocityColumn: 0 },
+            "Velocity is stored only when something reads it.");
+
+        // #347 event names: a set reads one name or any; two Emit Events of a particle in one step are one point.
+        var rain = ParticleSamples.CpuEventRain();
+        GraphSnapshot Reads(GraphSnapshot graph, string name) => Map(graph, node => node.Kind.Value == PointSetTable.EventsKind ? With(node, EventNames.Parameter, name) : node);
+        var twice = EmitTwice(rain, "Hit", "Again");
+        var (any, _) = Run(twice, "Splash", 2.0, source: "Rain");
+        Require(any.SequenceEqual(splash), $"Two Emit Events in one step are one point: {string.Join(",", any)}, one Emit Event {string.Join(",", splash)}.");
+        foreach (var name in new[] { "Hit", "Again" })
+            Require(Run(Reads(twice, name), "Splash", 2.0, source: "Rain").Counts.SequenceEqual(splash), $"The point has both names; '{name}' reads it.");
+        var half = EmitTwice(rain, "Hit", "Never", wireSecond: false);
+        Require(Run(Reads(half, "Never"), "Splash", 2.0, source: "Rain").Counts.All(value => value == 0), "A name that is not fired gives no point.");
+        Reject(Reads(twice, "Hits"), "reads the event 'Hits', which no Emit Event of 'Rain' fires. Its events are: 'Again', 'Hit'.");
+        Reject(Reads(rain, "Hit"), "Write 'Hit' into Event name");
+        var rainSystem = twice.Nodes.Single(node => node.Name == "Rain");
+        Require(EventNames.Of(rainSystem).SequenceEqual(["Again", "Hit"]) && EventNames.Of(rain.Nodes.Single(node => node.Name == "Rain")).SequenceEqual([""]),
+            "The names of a system are sorted; no name is the empty one.");
+
         // The cap and the one-frame delay: 5000 rockets die in the same frame; the next frame spawns one spark for
         // each of the first 4096 events (the rest are dropped and counted), none in the frame they die.
         var capped = Map(fireworks, node => node.Name switch
@@ -106,6 +132,29 @@ internal static partial class PointSetCompilationTests
         // Event Points name a CPU system of this effect.
         Reject(Map(fireworks, node => node.Kind.Value == PointSetTable.EventsKind ? With(node, "system", "Comets") : node),
             "not a particle system of this effect");
+    }
+
+    // Read Point Attributes becomes Read Point Attribute of Velocity, on the same wires.
+    internal static GraphSnapshot ReadVelocity(GraphSnapshot graph)
+    {
+        var reads = graph.Nodes.Where(node => node.Kind.Value == "PointSetRead").Select(node => node.Id).ToHashSet();
+        var definition = GraphNodeDefinition.Find(new("PointSetReadAttribute"))!;
+        return new(graph.Nodes.Select(node => reads.Contains(node.Id)
+                ? With(With(new GraphNodeSnapshot(node.Id, definition.Kind, node.Name, node.X, node.Y, definition.PortType, definition.PortCategory, Parameters: []),
+                    "attribute", PointSetTable.VelocityAttribute), "type", "Float3")
+                : node.ChildGraph is { } child ? node with { ChildGraph = ReadVelocity(child) } : node).ToArray(),
+            graph.Connections.Select(edge => reads.Contains(edge.SourceNodeId) && edge.SourcePortId is "Position" or "Normal" ? edge with { SourcePortId = "value" } : edge).ToArray());
+    }
+
+    // The graph's Emit Event with the name `first`, and one more of the name `second` behind it (or beside it, without a wire).
+    private static GraphSnapshot EmitTwice(GraphSnapshot graph, string first, string second, bool wireSecond = true)
+    {
+        if (graph.Nodes.FirstOrDefault(node => node.Kind.Value == EventNames.EmitKind) is not { } emit)
+            return graph with { Nodes = graph.Nodes.Select(node => node.ChildGraph is { } child ? node with { ChildGraph = EmitTwice(child, first, second, wireSecond) } : node).ToArray() };
+        var next = With(emit with { Id = Guid.NewGuid() }, EventNames.Parameter, second);
+        var edges = graph.Connections.Select(edge => wireSecond && edge.SourceNodeId == emit.Id ? edge with { SourceNodeId = next.Id } : edge);
+        if (wireSecond) edges = edges.Append(new GraphConnectionSnapshot(emit.Id, next.Id, "signal", "then"));
+        return new([.. graph.Nodes.Select(node => node.Id == emit.Id ? With(node, EventNames.Parameter, first) : node), next], edges.ToArray());
     }
 
     // Every node of the graph and its children, mapped.

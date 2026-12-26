@@ -43,6 +43,7 @@ auto System::collect(Instance& instance, std::uint32_t stageIndex, double time) 
 auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
     setCurrent(slot);
+    runEvents = eventPoints.size();
     ++stages[stageIndex].interpretedRuns;
     const auto& plan = this->plan(stageIndex);
     auto* shared = plan.enabled ? vms[stageIndex] : nullptr;

@@ -250,6 +250,9 @@ public sealed partial class VfxProgram
         // value-type record must list the same inputs as the instruction, or the native loader rejects the program.
         if ((byte)opcode == 40 && definition.Kind.Value == "Scalability")
             inputTypes = [GraphValueType.Vector4, GraphValueType.Float];
+        // #347: the number of an Emit Event's name, one constant input.
+        if (CpuParticleSchema.Name(definition.Kind) == EventNames.EmitKind) // a signal node (41)
+            inputTypes = [GraphValueType.Float];
         // Ease's easing type travels as one more constant input (VfxProgram.CustomNodeCompilation), likewise.
         // #101 Point Set Count: its set index and domain travel as one constant Vector4 input.
         if ((byte)opcode == 40 && definition.Kind.Value == "PointSetCount")

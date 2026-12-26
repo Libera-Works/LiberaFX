@@ -75,6 +75,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -183,15 +186,20 @@ void LiberaPointSetParticleStore(uint first, uint count, float4 value)
     if (count > 3u) _Region[first + 3u]=asuint(value.w);
 }
 
-// #175: an Event Points copy (Source.w != 0) counts when it is set, finite and of a wanted kind (the first half of the
+// Source.w: the event kinds in bits 0 to 7 (0: the living particles), the names of the Emit Events in bits 8 to 15 (0: all), and bit 17 when the region stores Velocity (#347,
+// liberafx::gpu_point_set::kLbPublishKinds, kLbPublishVelocity).
+// #175: an Event Points copy counts when it is set, finite and of a wanted kind (the first half of the
 // copies are Emit Events, kind 2; the second half deaths, kind 1).
 bool LiberaPointSetParticleTaken(LiberaParticle p, uint slot, uint4 source)
 {
-    if (source.w == 0u) return LiberaPointSetParticleLive(p);
+    uint wanted = source.w & 255u;
+    if (wanted == 0u) return LiberaPointSetParticleLive(p);
     // #193 broken links (kind 4): after the particle events, two tenths of the copies.
-    if (source.w == 4u) return slot >= source.x / 10u * 2u && LiberaPointSetParticleLive(p);
+    if (wanted == 4u) return slot >= source.x / 10u * 2u && LiberaPointSetParticleLive(p);
     uint kind = slot < source.x / 2u ? 2u : 1u;
-    return (source.w & kind) != 0u && LiberaPointSetParticleLive(p);
+    uint names = source.w >> 8u & 255u;
+    if (kind == 2u && names != 0u && (LiberaEventGetNames(p) & names) == 0u) return false;
+    return (wanted & kind) != 0u && LiberaPointSetParticleLive(p);
 }
 
 
@@ -222,7 +230,7 @@ void ScanMain(uint3 id)
     _Region[2u]=0u;
     _Region[3u]=source.y;
     _Region[4u]=0u;
-    _Region[5u]=source.w == 4u ? 2u : 0u;
+    _Region[5u]=source.w == 4u ? 2u : (source.w & 0x20000u) != 0u ? 3u : 0u;
     _Region[6u]=0u;
     _Region[7u]=0u;
 }
@@ -258,6 +266,7 @@ void WriteMain(uint3 id)
             LiberaPointSetParticleStore(8u + 18u * points + written * 4u, 4u, float4(life, 0.0, 0.0, 0.0));
             LiberaPointSetParticleStore(8u + 22u * points + written * 4u, 4u, float4(LiberaParticleGetRotation(p), 0.0, 0.0, 0.0));
         }
+        else if ((source.w & 0x20000u) != 0u) LiberaPointSetParticleStore(8u + 18u * points + written * 4u, 4u, float4(velocity, 0.0));
         written += 1u;
     }
 }

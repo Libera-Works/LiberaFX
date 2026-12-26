@@ -24,10 +24,11 @@ public static class GpuPointSetSources
     /// <summary>Compile-time only: the Point Sets a GPU particle node publishes, as JSON text.</summary>
     public const string ParameterId = "liberafxPointSetPublishes";
 
-    private sealed record Pending(int Set, string? Route, int Events = 0, double Amount = 0, double FromSpeed = 0);
+    private sealed record Pending(int Set, string? Route, int Events = 0, double Amount = 0, double FromSpeed = 0, bool Velocity = false, string? EventName = null, string? SetName = null);
 
     /// <summary>Region words of a source (Core gpu_point_set::regionWords).</summary>
-    public static long RegionWords(int points, int primitives, bool links = false) => 8 + (links ? 26L : 18L) * points + 4L * primitives;
+    public static long RegionWords(int points, int primitives, int userColumns = 0) => 8 + (18L + 4 * userColumns) * points + 4L * primitives;
+    private static int UserColumns(int events, bool velocity) => events == PointSetTable.BrokenEvents ? 2 : velocity ? 1 : 0;
     /// <summary>The copies a publish walks, in capacities (Core gpu_point_set::publishCopies).</summary>
     private static int Copies(int events) => events == PointSetTable.BrokenEvents ? 10 : events != 0 ? 2 : 1;
     /// <summary>The points a system's particles, events or broken links fill at most.</summary>
@@ -172,7 +173,7 @@ public static class GpuPointSetSources
             if (source is null) continue;
             RequireNoCpuRules(set);
             if (!publishes.TryGetValue(source.Id, out var list)) publishes[source.Id] = list = [];
-            list.Add(new Pending(index, route, set.Events, set.Spray?.Amount ?? 0, set.Spray?.FromSpeed ?? 0));
+            list.Add(new Pending(index, route, set.Events, set.Spray?.Amount ?? 0, set.Spray?.FromSpeed ?? 0, set.VelocityColumn is not null, set.EventName, set.EventName is null ? null : set.Name));
             if (list.Count > MaximumPublishes)
                 throw new InvalidDataException($"{(set.Spray is null ? "GPU particle" : "Fluid 3D")} '{source.Name}' publishes more than {MaximumPublishes} Point Sets.");
         }
@@ -221,7 +222,7 @@ public static class GpuPointSetSources
     /// topology; null when it publishes nothing.
     /// </summary>
     public static (IReadOnlyList<GpuTopologyDraw>? Draws, IReadOnlyList<GpuPointSetPublish> Publishes)? Deliver(GraphNodeSnapshot node,
-        IReadOnlyList<GpuTopologyDraw>? draws, uint capacity)
+        IReadOnlyList<GpuTopologyDraw>? draws, uint capacity, IReadOnlyList<string> eventNames)
     {
         if (Read(node) is not { Length: > 0 } pending) return null;
         var allDraws = (draws ?? []).ToList();
@@ -230,7 +231,11 @@ public static class GpuPointSetSources
         {
             if (item.Route is null)
             {
-                entries.Add(new GpuPointSetPublish(item.Set, -1, PointsOf(capacity, item.Events), 0) { Events = item.Events });
+                entries.Add(new GpuPointSetPublish(item.Set, -1, PointsOf(capacity, item.Events), 0)
+                {
+                    Events = item.Events, Values = item.Velocity ? [GpuPointSetPublish.VelocityValue] : null,
+                    Names = item.EventName is null ? 0 : LiberaFx.Converter.Gpu.GpuEventNames.Mask(eventNames, item.EventName, item.SetName ?? "", node.Name)
+                });
                 continue;
             }
             var route = JsonSerializer.Deserialize<TopologyLayer.ParticleRoute>(item.Route, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
@@ -275,7 +280,7 @@ public static class GpuPointSetSources
             var topology = item.Route is null ? null : JsonSerializer.Deserialize<TopologyLayer.ParticleRoute>(item.Route, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             var slots = topology is null ? checked((int)capacity * Copies(item.Events)) : TopologyPointCapacity(topology, (int)capacity);
             var points = topology is null ? PointsOf(capacity, item.Events) : Math.Min(slots, MaximumPoints);
-            var region = RegionWords(points, topology is null ? 0 : points, item.Events == PointSetTable.BrokenEvents);
+            var region = RegionWords(points, topology is null ? 0 : points, UserColumns(item.Events, item.Velocity));
             bytes += (ulong)(region + ScratchWords(slots, topology is null ? 0 : slots) + region * MaximumLatencyFrames) * 4;
         }
         // #175: the system's Events buffer (two particle records per slot, ten with broken links) when an Event Points set reads it.
@@ -318,7 +323,7 @@ public static class GpuPointSetSources
             }
             else return null;
             var readBack = set.CpuRead;
-            return (readBack, readBack ? Math.Round(RegionWords(points, primitives) * 4 / 1024.0, 1) : 0);
+            return (readBack, readBack ? Math.Round(RegionWords(points, primitives, UserColumns(set.Events, set.VelocityColumn is not null)) * 4 / 1024.0, 1) : 0);
         }
         return null;
     }

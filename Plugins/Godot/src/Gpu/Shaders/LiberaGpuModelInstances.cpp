@@ -139,6 +139,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -208,15 +211,15 @@ vec4 LiberaInstanceRow(uint r, vec3 position, vec3 c0, vec3 c1, vec3 c2)
     vec4 b0 = pc.Rows[3];
     vec4 b1 = pc.Rows[4];
     vec4 b2 = pc.Rows[5];
-    return vec4(dot(linearRow, vec3(b0.x, b1.x, b2.x)), dot(linearRow, vec3(b0.y, b1.y, b2.y)),
+)LFX"
+R"LFX(    return vec4(dot(linearRow, vec3(b0.x, b1.x, b2.x)), dot(linearRow, vec3(b0.y, b1.y, b2.y)),
         dot(linearRow, vec3(b0.z, b1.z, b2.z)), translation);
 }
 
 bool LiberaInstanceFinite(vec4 v)
 {
     return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
-)LFX"
-R"LFX(        (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
+        (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
 #endif
 

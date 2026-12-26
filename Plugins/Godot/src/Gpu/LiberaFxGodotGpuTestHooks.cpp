@@ -73,7 +73,7 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
             if (!recordPointSetSnapshot(device, impl_->pointSetPipelines, snapshot)) return Result::NotReady;
             region = device.buffer_get_data(snapshot.region, 0, config.regionWords * 4u);
             // #175: an Event Points publish reads the Events buffer (2 x capacity copies, as this frame's steps recorded them).
-            if (!topology) source = device.buffer_get_data(config.events != 0 ? emitter.events : emitter.particles);
+            if (!topology) source = device.buffer_get_data(gpu_point_set::eventKinds(config.events) != 0 ? emitter.events : emitter.particles);
             else
             {
                 source = device.buffer_get_data(topology->points, 0, topology->pointCapacity * 48u);
@@ -110,7 +110,7 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
         item["primitives"] = static_cast<std::int64_t>(config.primitives);
         item["region_words"] = static_cast<std::int64_t>(config.regionWords);
         item["events"] = static_cast<std::int64_t>(config.events);
-        item["source"] = config.events != 0 ? source : PackedByteArray{}; // #175: the Events copies the reference read
+        item["source"] = gpu_point_set::eventKinds(config.events) != 0 ? source : PackedByteArray{}; // #175: the Events copies the reference read
         item["built"] = static_cast<std::int64_t>(topologyCounts[0]); // topology: Counters[0] and [1] as read
         item["segments"] = static_cast<std::int64_t>(topologyCounts[1]);
         item["region"] = region;

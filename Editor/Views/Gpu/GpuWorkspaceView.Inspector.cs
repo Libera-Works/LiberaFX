@@ -423,6 +423,14 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(curveEditor);
         }
 
+        // #347: the name of an Emit Event.
+        var eventNameBox = new TextBox { Text = n.Resource ?? "", IsEnabled = !vm.Graph.IsReadOnly };
+        if (n.Op == GpuOp.EmitEvent)
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.EventName") });
+            NodeInspector.Children.Add(eventNameBox);
+        }
+
         void CommitInspector() => Run(() =>
         {
             var nextAttr = n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById ? attr.SelectedItem as string : n.Attribute;
@@ -467,6 +475,7 @@ public partial class GpuWorkspaceView : UserControl
                     : n.Op == GpuOp.SceneCollide ? collideFieldBox.SelectedItem as string ?? n.Resource
                     : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? pointSetBox.SelectedItem as string ?? n.Resource
                     : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute()?.Name
+                    : n.Op == GpuOp.EmitEvent ? eventNameBox.Text?.Trim() is { Length: > 0 } eventName ? eventName : null
                     : n.Resource,
                 RadiusFromSize = n.Op is GpuOp.SceneCollide or GpuOp.CollideShape && collideSizeCheck.IsChecked == true
                     ? (double)(collideFactorBox.Value ?? 1) : null,
@@ -507,6 +516,7 @@ public partial class GpuWorkspaceView : UserControl
         NumberDrag.OnChanged(collideFactorBox, CommitInspector);
         decomposeOutputBox.SelectionChanged += (_, _) => CommitInspector();
         chooseRangeBox.SelectionChanged += (_, _) => CommitInspector();
+        eventNameBox.LostFocus += (_, _) => CommitInspector();
 
         AddWireAndRemoveButtons(vm, n);
     }

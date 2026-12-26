@@ -139,6 +139,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -219,13 +222,13 @@ void LiberaGpuFieldGatherScatter(vec3 g, vec3 value, bool hasValue)
         uint hy = (corner >> 1u) & 1u;
         uint hz = (corner >> 2u) & 1u;
         int cx = bx + int(hx);
-        int cy = by + int(hy);
+)LFX"
+R"LFX(        int cy = by + int(hy);
         int cz = bz + int(hz);
         if (cx < 0 || cy < 0 || cz < 0 || cx >= int(dims.x) || cy >= int(dims.y) || cz >= int(dims.z)) continue;
         float wx = hx == 1u ? f.x : 1.0 - f.x;
         float wy = hy == 1u ? f.y : 1.0 - f.y;
-)LFX"
-R"LFX(        float wz = hz == 1u ? f.z : 1.0 - f.z;
+        float wz = hz == 1u ? f.z : 1.0 - f.z;
         float w = wx * wy * wz;
         uint weight = uint(floor(w * 32768.0 + 0.5));
         if (weight == 0u) continue;
@@ -421,6 +424,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -501,13 +507,13 @@ void LiberaGpuFieldGatherScatter(vec3 g, vec3 value, bool hasValue)
         uint hy = (corner >> 1u) & 1u;
         uint hz = (corner >> 2u) & 1u;
         int cx = bx + int(hx);
-        int cy = by + int(hy);
+)LFX"
+R"LFX(        int cy = by + int(hy);
         int cz = bz + int(hz);
         if (cx < 0 || cy < 0 || cz < 0 || cx >= int(dims.x) || cy >= int(dims.y) || cz >= int(dims.z)) continue;
         float wx = hx == 1u ? f.x : 1.0 - f.x;
         float wy = hy == 1u ? f.y : 1.0 - f.y;
-)LFX"
-R"LFX(        float wz = hz == 1u ? f.z : 1.0 - f.z;
+        float wz = hz == 1u ? f.z : 1.0 - f.z;
         float w = wx * wy * wz;
         uint weight = uint(floor(w * 32768.0 + 0.5));
         if (weight == 0u) continue;

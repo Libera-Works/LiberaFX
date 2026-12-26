@@ -117,6 +117,7 @@ public static partial class CpuParticleCompilation
             var emission = graph.Connections.SingleOrDefault(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "emitted");
             GuidId(writer, emission?.SourceNodeId ?? Guid.Empty);
             writer.Write(emission is null ? 0 : Component(graph, emission));
+            var eventNames = LiberaFx.Converter.Gpu.GpuEventNames.Checked(EventNames.Of(system), system.Name);
             var stageGraphs = new[] { "CpuParticleSpawn", "CpuParticleUpdate" }.Select(stageName =>
             {
                 var stage = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == stageName);
@@ -138,7 +139,7 @@ public static partial class CpuParticleCompilation
                     // A spawning particle is not on the start-of-step path yet.
                     throw new InvalidDataException("Particle Path Position is available only in the CPU Update stage; a particle joins the path in the step after its birth.");
                 }
-                return (Stage: stage, StageGraph: stageGraph, Entry: entry, Flattened: flattened);
+                return (Stage: stage, StageGraph: stageGraph, Entry: entry, Flattened: EventNames.Number(flattened, eventNames));
             }).ToArray();
             var constraints = PlanConstraints(system);
             if (constraints.Count == 0 && stageGraphs.Any(stage => UsesConstraintChannel(stage.Flattened)))
@@ -439,6 +440,14 @@ public static partial class CpuParticleCompilation
             throw new InvalidDataException($"CPU Particle '{id}' must be {minimum}..{maximum}.");
         }
         return value;
+    }
+    // #347 the particle values a Point Set stores: u16 count, then for each u16 user column and u16 value (the attribute's slot in Layout.json).
+    private static void StoredValues(BinaryWriter writer, PointSetDefinition set)
+    {
+        writer.Write((ushort)(set.VelocityColumn is null ? 0 : 1));
+        if (set.VelocityColumn is not { } column) return;
+        writer.Write((ushort)column);
+        writer.Write((ushort)Services.Gpu.GpuPointSetPublish.VelocityValue);
     }
     private static void GuidId(BinaryWriter writer, Guid id)
     {

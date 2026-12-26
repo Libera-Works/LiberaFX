@@ -101,7 +101,7 @@ public sealed class CompiledRegisterKernel
     /// <summary>#270: the F-Curve tables CurveLut instructions name by Aux (their words go to the constant pool).</summary>
     public IReadOnlyList<GpuCurveTable> CurveTables { get; }
     internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
-        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1)
+        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null)
     {
         SystemSeed = systemSeed;
         worldFields ??= [];
@@ -116,7 +116,7 @@ public sealed class CompiledRegisterKernel
         var ordered = GpuCompiler.Topological(lookup);
         var nextReg = (uint)ordered.Count;
         var registers = ordered.Select((n, i) => (n.Id, Register: (uint)i)).ToDictionary(x => x.Id, x => x.Register, StringComparer.Ordinal);
-        var encoding = new GpuEncoding(resources, worldFields, pointSets);
+        var encoding = new GpuEncoding(resources, worldFields, pointSets, eventNames ?? []);
         if (GpuOperatorNames.AnyFromPacks && ordered.Any(n => GpuOperatorNames.IsFromPack(n.Op)))
         {
             ProjectOperators = [.. ordered.Where(n => GpuOperatorNames.IsFromPack(n.Op)).Select(n => GpuOperatorNames.FullName(n.Op)).Distinct().Order(StringComparer.Ordinal)];

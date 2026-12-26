@@ -5,6 +5,7 @@
 // holds only what differs between instances. Nothing here but `works` changes after System::buildTables.
 #include "LbCpuParticleBatchPlan.h"
 #include "liberafx/engine/Host/LbStatistics.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/LiberaFX.h"
 #include <algorithm>
@@ -70,11 +71,16 @@ struct Io final {
 // kLbEventBroken (#193): a link of the system's Constraint Solver broke; a source holds it alone.
 inline constexpr std::uint8_t kLbEventDeath = 1, kLbEventEmitted = 2, kLbEventKinds = 3, kLbEventBroken = 4;
 inline constexpr std::uint32_t kLbMaxEventPoints = 4096;
+// #347 Named events: a system has at most kLbMaxEventNames names (the empty one is one of them); a mask of them is a byte.
+inline constexpr std::uint32_t kLbMaxEventNames = gpu_point_set::kLbMaxEventNames;
+inline constexpr std::uint8_t kLbAnyEventName = 255;
 // One recorded event: the point the particle became (gpu_point_set::particleVertex) and its kind.
 struct EventPoint final {
     LiberaProceduralModelVertex vertex;
     std::uint8_t kind = 0;
+    std::uint8_t names = 0; // kLbEventEmitted: the names that the particle fired in this step
     float ends[2] = {}; // kLbEventBroken: the two points (PointA, PointB)
+    float velocity[3] = {}; // #347 a stored value of a particle's event
 };
 // A Constraint Solver's settings (constraint-domain.md).
 struct ConstraintSettings final {
@@ -91,6 +97,7 @@ struct BatchEvents final {
     };
     std::vector<Point> points;  // at most kLbMaxEventPoints (reserved by the caller)
     std::uint64_t extra = 0;    // events past that, after every kept one: they cannot fit
+    std::size_t stageBegin = 0; // the first of `points` of the stage that runs (a block of births has the Spawn's before the Update's)
     // Game I/O outputs: an output Signal, or an output Property with its values.
     struct Published final {
         std::uint32_t slot = 0;
@@ -132,6 +139,7 @@ struct BatchEvents final {
     void clear() noexcept
     {
         points.clear();
+        stageBegin = 0;
         clearPublished();
         extra = 0;
     }

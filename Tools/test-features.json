@@ -3784,6 +3784,8 @@
         "Editor/Services/Samples/ParticleSamples.Fireworks.cs",
         "Editor/Assets/Samples/CpuCollideRain.lfxproj",
         "Tests/PointSetCompilationTests.EventPoints.cs",
+        "Converter/Cpu/EventNames.cs",
+        "Converter/Gpu/GpuEventNames.cs",
         "docs/design/event-points.md",
         "Core/Shared/Shaders/GpuParticle/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleDispatch.cpp",

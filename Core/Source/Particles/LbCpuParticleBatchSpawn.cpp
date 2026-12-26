@@ -61,7 +61,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
         fillBirths(*spawnWork, particles.data(), size);
         auto status = evaluateBatch(*spawnWork, particles.data(), size, time, quality, nullptr, nullptr, nullptr, &spawnEvents);
         spawned = 0;
-        spawnEnd = updated = spawnEvents.points.size();
+        spawnEnd = updated = spawnEvents.stageBegin = spawnEvents.points.size();
         spawnSent = 0;
         sentEnd = updateSent = spawnEvents.published.size();
         if (status == Result::Ok)

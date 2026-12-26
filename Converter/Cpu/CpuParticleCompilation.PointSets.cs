@@ -421,6 +421,7 @@ public static partial class CpuParticleCompilation
                                 source_.Write((byte)set.EndColumns.A);
                                 source_.Write((byte)set.EndColumns.B);
                             }
+                            else StoredValues(source_, set);
                         }
                         else
                         {
@@ -430,6 +431,7 @@ public static partial class CpuParticleCompilation
                             {
                                 source_.Write((byte)11);
                                 source_.Write(set.Events);
+                                source_.Write(set.Events == PointSetTable.BrokenEvents ? LiberaFx.Converter.Gpu.GpuEventNames.Any : LiberaFx.Converter.Gpu.GpuEventNames.Mask(EventNames.Of(source), set.EventName, set.Name, source.Name));
                             }
                             else source_.Write((byte)1);
                             GuidId(source_, source.Id);
@@ -438,6 +440,7 @@ public static partial class CpuParticleCompilation
                                 source_.Write((byte)set.EndColumns.A);
                                 source_.Write((byte)set.EndColumns.B);
                             }
+                            else StoredValues(source_, set);
                         }
                     }
                     else

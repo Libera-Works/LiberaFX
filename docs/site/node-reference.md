@@ -3243,11 +3243,13 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleemitevent"></span>
 #### Emit Event
 
-`CpuParticleEmitEvent` — On Signal arrival, the current particle becomes an event point (as it is now) and the Signal continues through Then. An Event Points set with Emit Event reads these points in the next frame. Example: in Update, Compare Position.y < 0 → Emit Event → Set Life 0 makes a rain drop splash where it hits the ground. Valid only in CPU Spawn/Update graphs.
+`CpuParticleEmitEvent` — On Signal arrival, the current particle becomes an event point (as it is now) and the Signal continues through Then. An Event Points set with Emit Event reads these points in the next frame. Event name tells the events of one system apart: an Event Points set reads the events of one name, or of any. A particle that fires several Emit Events in one step makes one point, which has all their names. Example: in Update, Compare Position.y < 0 → Emit Event → Set Life 0 makes a rain drop splash where it hits the ground. Valid only in CPU Spawn/Update graphs.
 
 - **Inputs:** Emit `signal`: `Signal`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** CPU stage
+- **Settings and defaults:**
+  - Event name `eventName` (`string`): `""`
 
 <span id="node-cpuparticleemitterinput"></span>
 #### Emitter Input
@@ -4469,7 +4471,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetevents"></span>
 #### Event Points
 
-`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Broken links: one point for each link that a Constraint broke (Break Stretch above 1), from a CPU or GPU particle system or from a Point Set with Constrain Points: Position = the middle of the link, Normal = its direction, UV0 = (how far it was stretched, random), UV1.x = its rest length, PointA and PointB = its two ends (spawn number of a particle, index of a point). Spray of water: the places where the surface of a Fluid 3D's water moves out of the water faster than From speed. Position = on the surface, Normal = the direction in which the water moves, UV1 = (speed in m/s, how far above From speed, 0 to 1), Color = the water's. Amount = points a second from a square metre at full strength, which is reached at twice From speed. Only GPU particles read it. Readers see the events of the previous frame. At most 4096 events a system or Point Set each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). In a GPU particle system's Emission the same wiring spawns the K particles on the GPU, without the CPU (K a whole number from 1 to 1024). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
+`PointSetEvents` — The particles of a CPU or GPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Event name: only the Emit Events of that name, or (any). Broken links: one point for each link that a Constraint broke (Break Stretch above 1), from a CPU or GPU particle system or from a Point Set with Constrain Points: Position = the middle of the link, Normal = its direction, UV0 = (how far it was stretched, random), UV1.x = its rest length, PointA and PointB = its two ends (spawn number of a particle, index of a point). Spray of water: the places where the surface of a Fluid 3D's water moves out of the water faster than From speed. Position = on the surface, Normal = the direction in which the water moves, UV1 = (speed in m/s, how far above From speed, 0 to 1), Color = the water's. Amount = points a second from a square metre at full strength, which is reached at twice From speed. Only GPU particles read it. Readers see the events of the previous frame. At most 4096 events a system or Point Set each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). In a GPU particle system's Emission the same wiring spawns the K particles on the GPU, without the CPU (K a whole number from 1 to 1024). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
@@ -4477,6 +4479,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Particle system `system` (`string`): `""`
   - Events `events` (`string`): `"death"`
+  - Event name `eventName` (`string`): `""`
   - Amount `amount` (`float`): `5000`
   - From speed (m/s) `fromSpeed` (`float`): `1.25`
 

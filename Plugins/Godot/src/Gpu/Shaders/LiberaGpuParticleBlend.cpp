@@ -136,6 +136,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -206,10 +209,10 @@ void BlendMain(uvec3 id)
         LiberaParticleGetAge(q) <= LiberaParticleGetAge(p))
     {
         float alpha = pc.Alpha;
-        LiberaParticleSetPosition(p, LiberaBlend3(LiberaParticleGetPosition(q), LiberaParticleGetPosition(p), alpha));
-        LiberaParticleSetAge(p, LiberaBlend1(LiberaParticleGetAge(q), LiberaParticleGetAge(p), alpha));
 )LFX"
-R"LFX(        LiberaParticleSetColor(p, LiberaBlend4(LiberaParticleGetColor(q), LiberaParticleGetColor(p), alpha));
+R"LFX(        LiberaParticleSetPosition(p, LiberaBlend3(LiberaParticleGetPosition(q), LiberaParticleGetPosition(p), alpha));
+        LiberaParticleSetAge(p, LiberaBlend1(LiberaParticleGetAge(q), LiberaParticleGetAge(p), alpha));
+        LiberaParticleSetColor(p, LiberaBlend4(LiberaParticleGetColor(q), LiberaParticleGetColor(p), alpha));
         LiberaParticleSetSize(p, LiberaBlend2(LiberaParticleGetSize(q), LiberaParticleGetSize(p), alpha));
         LiberaParticleSetRotation(p, LiberaBlend1(LiberaParticleGetRotation(q), LiberaParticleGetRotation(p), alpha));
     }

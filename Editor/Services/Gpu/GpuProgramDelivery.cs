@@ -191,6 +191,13 @@ public sealed record GpuPointSetPublish(int Set, int Topology, int Points, int P
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Events { get; init; }
+    /// <summary>#347: the values of the particles that the region stores, by their slot in Editor/Assets/Gpu/Layout.json; only Velocity.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? Values { get; init; }
+    public const int VelocityValue = 1;
+    /// <summary>#347: the mask of the Emit Event names that the set reads (GpuEventNames.Mask); 0: all of them.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Names { get; init; }
 }
 public sealed record GpuProgramDelivery(
     long ProgramSequence, Guid NodeId, string CanonicalJson, GpuExportMetadata Metadata,
@@ -654,7 +661,7 @@ public static class GpuProgramDeliveryService
                 delivery = delivery with { ParticleFields = particleFields };
             if (GpuConstraintLinks.Deliver(node, delivery.TopologyDraws) is { } linkDraws)
                 delivery = delivery with { TopologyDraws = linkDraws };
-            if (GpuPointSetSources.Deliver(node, delivery.TopologyDraws, compiled.Capacity) is { } published)
+            if (GpuPointSetSources.Deliver(node, delivery.TopologyDraws, compiled.Capacity, compiled.EventNames) is { } published)
             {
                 delivery = delivery with { TopologyDraws = published.Draws, PointSetPublishes = published.Publishes };
                 // #175: the packets record deaths and Emit Events only when an Event Points set reads this system.

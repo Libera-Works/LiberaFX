@@ -43,7 +43,7 @@ auto System::runBatchCommand(const BatchWork& work, const BatchCommand& command,
         data.age[slot] = in(0, 0);
         return Result::Ok;
     case 0x28:
-        if (blockEvents) deferEmittedEvent(*blockEvents, slot);
+        if (blockEvents) deferEmittedEvent(*blockEvents, slot, in(0, 0));
         return Result::Ok;
     case kLbPublishSignal:
         if (blockEvents) blockEvents->publish(slot, data.id[slot], *plan.extra().signalOutputs[command.firstInput], {});

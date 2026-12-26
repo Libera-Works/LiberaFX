@@ -1120,6 +1120,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -1240,7 +1243,8 @@ float LiberaGpuCurveLutRound(uint value)
 // flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
 // sample holds its value up to the next sample (a snapped step).
 float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
-{
+)LFX"
+R"LFX({
     uint samples = flags & 0xffffu;
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
@@ -1248,8 +1252,7 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     float last = float((samples - 1u) * 256u);
     q = q < last ? q : last;
     uint steps = uint(q);
-)LFX"
-R"LFX(    uint index = min(steps / 256u, samples - 2u);
+    uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
@@ -1494,11 +1497,11 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, out uint segment, out
     segment = quad / planes;
 }
 
-// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
+)LFX"
+R"LFX(// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
 // bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
 // colour and Normal) with U at the loop length, so its last segment closes the loop.
-)LFX"
-R"LFX(uint LiberaTopologyStripFirst(vec4 strip)
+uint LiberaTopologyStripFirst(vec4 strip)
 {
     return asuint(strip.z) & 2147483647u;
 }
@@ -1727,7 +1730,8 @@ vec3 LiberaTopologyStripUnpackDirection(uint bits)
 
 vec3 LiberaTopologyStripUnpackNormal(uint bits)
 {
-    if (!LiberaTopologyStripHasNormal(bits)) return vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (!LiberaTopologyStripHasNormal(bits)) return vec3(0.0, 0.0, 0.0);
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
@@ -1735,8 +1739,7 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
 uint LiberaTopologyStripPackWidth(vec3 direction)
 {
     uint bits = LiberaTopologyStripPackNormal(direction);
-)LFX"
-R"LFX(    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
 }
 
 vec3 LiberaTopologyStripUnpackWidth(uint bits)
@@ -1994,7 +1997,8 @@ void EvaluateMain(uvec3 id)
     float age = _Outputs[i * pc.OutputStride];
     float life = _Outputs[i * pc.OutputStride + 1u];
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
-    LiberaParticle p = LiberaParticleEmpty();
+)LFX"
+R"LFX(    LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetAlive(p, true);
     LiberaParticleSetSeed(p, self);
     LiberaParticleSetPosition(p, head.xyz);
@@ -2002,8 +2006,7 @@ void EvaluateMain(uvec3 id)
     LiberaParticleSetLifetime(p, life);
     LiberaParticleSetColor(p, _Points[self * 3u + 1u]);
     LiberaParticleSetSize(p, vec2(head.w, head.w));
-)LFX"
-R"LFX(    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first4 = _Instructions[4u + n * 2u];
         uvec4 second = _Instructions[5u + n * 2u];
@@ -3225,6 +3228,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -3345,7 +3351,8 @@ float LiberaGpuCurveLutRound(uint value)
 // flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
 // sample holds its value up to the next sample (a snapped step).
 float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
-{
+)LFX"
+R"LFX({
     uint samples = flags & 0xffffu;
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
@@ -3353,8 +3360,7 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     float last = float((samples - 1u) * 256u);
     q = q < last ? q : last;
     uint steps = uint(q);
-)LFX"
-R"LFX(    uint index = min(steps / 256u, samples - 2u);
+    uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
@@ -3599,11 +3605,11 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, out uint segment, out
     segment = quad / planes;
 }
 
-// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
+)LFX"
+R"LFX(// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
 // bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
 // colour and Normal) with U at the loop length, so its last segment closes the loop.
-)LFX"
-R"LFX(uint LiberaTopologyStripFirst(vec4 strip)
+uint LiberaTopologyStripFirst(vec4 strip)
 {
     return asuint(strip.z) & 2147483647u;
 }
@@ -3832,7 +3838,8 @@ vec3 LiberaTopologyStripUnpackDirection(uint bits)
 
 vec3 LiberaTopologyStripUnpackNormal(uint bits)
 {
-    if (!LiberaTopologyStripHasNormal(bits)) return vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (!LiberaTopologyStripHasNormal(bits)) return vec3(0.0, 0.0, 0.0);
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
@@ -3840,8 +3847,7 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
 uint LiberaTopologyStripPackWidth(vec3 direction)
 {
     uint bits = LiberaTopologyStripPackNormal(direction);
-)LFX"
-R"LFX(    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
 }
 
 vec3 LiberaTopologyStripUnpackWidth(uint bits)
@@ -4099,7 +4105,8 @@ void EvaluateMain(uvec3 id)
     float age = _Outputs[i * pc.OutputStride];
     float life = _Outputs[i * pc.OutputStride + 1u];
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
-    LiberaParticle p = LiberaParticleEmpty();
+)LFX"
+R"LFX(    LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetAlive(p, true);
     LiberaParticleSetSeed(p, self);
     LiberaParticleSetPosition(p, head.xyz);
@@ -4107,8 +4114,7 @@ void EvaluateMain(uvec3 id)
     LiberaParticleSetLifetime(p, life);
     LiberaParticleSetColor(p, _Points[self * 3u + 1u]);
     LiberaParticleSetSize(p, vec2(head.w, head.w));
-)LFX"
-R"LFX(    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first4 = _Instructions[4u + n * 2u];
         uvec4 second = _Instructions[5u + n * 2u];
@@ -5330,6 +5336,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -5450,7 +5459,8 @@ float LiberaGpuCurveLutRound(uint value)
 // flags = samples | bits << 16 | steps << 24: with steps, one marker bit per sample follows the levels and a marked
 // sample holds its value up to the next sample (a snapped step).
 float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
-{
+)LFX"
+R"LFX({
     uint samples = flags & 0xffffu;
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
@@ -5458,8 +5468,7 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     float last = float((samples - 1u) * 256u);
     q = q < last ? q : last;
     uint steps = uint(q);
-)LFX"
-R"LFX(    uint index = min(steps / 256u, samples - 2u);
+    uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
@@ -5704,11 +5713,11 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, out uint segment, out
     segment = quad / planes;
 }
 
-// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
+)LFX"
+R"LFX(// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
 // bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
 // colour and Normal) with U at the loop length, so its last segment closes the loop.
-)LFX"
-R"LFX(uint LiberaTopologyStripFirst(vec4 strip)
+uint LiberaTopologyStripFirst(vec4 strip)
 {
     return asuint(strip.z) & 2147483647u;
 }
@@ -5937,7 +5946,8 @@ vec3 LiberaTopologyStripUnpackDirection(uint bits)
 
 vec3 LiberaTopologyStripUnpackNormal(uint bits)
 {
-    if (!LiberaTopologyStripHasNormal(bits)) return vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (!LiberaTopologyStripHasNormal(bits)) return vec3(0.0, 0.0, 0.0);
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
@@ -5945,8 +5955,7 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
 uint LiberaTopologyStripPackWidth(vec3 direction)
 {
     uint bits = LiberaTopologyStripPackNormal(direction);
-)LFX"
-R"LFX(    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
 }
 
 vec3 LiberaTopologyStripUnpackWidth(uint bits)
@@ -6204,7 +6213,8 @@ void EvaluateMain(uvec3 id)
     float age = _Outputs[i * pc.OutputStride];
     float life = _Outputs[i * pc.OutputStride + 1u];
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
-    LiberaParticle p = LiberaParticleEmpty();
+)LFX"
+R"LFX(    LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetAlive(p, true);
     LiberaParticleSetSeed(p, self);
     LiberaParticleSetPosition(p, head.xyz);
@@ -6212,8 +6222,7 @@ void EvaluateMain(uvec3 id)
     LiberaParticleSetLifetime(p, life);
     LiberaParticleSetColor(p, _Points[self * 3u + 1u]);
     LiberaParticleSetSize(p, vec2(head.w, head.w));
-)LFX"
-R"LFX(    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first4 = _Instructions[4u + n * 2u];
         uvec4 second = _Instructions[5u + n * 2u];

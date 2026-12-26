@@ -3,6 +3,7 @@
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <algorithm>
 
@@ -463,7 +464,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
     for (const auto& program : scope.programs)
         if (program.eventSpawn && !sprays(program.eventSpawn->set) && std::none_of(scope.programs.begin(), scope.programs.end(), [&](const Program& source) {
                 return std::any_of(source.pointSetPublishes.begin(), source.pointSetPublishes.end(), [&](const PointSetPublish& row) {
-                    return row.set == program.eventSpawn->set && row.events != 0;
+                    return row.set == program.eventSpawn->set && gpu_point_set::eventKinds(row.events) != 0;
                 });
             }))
             return reader.fail("programs", "an event spawn reads a set that no GPU program of the scope publishes as Event Points, and no water");

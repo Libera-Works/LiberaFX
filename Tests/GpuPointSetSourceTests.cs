@@ -135,6 +135,8 @@ internal static class GpuPointSetSourceTests
         }
         finally { NativeLibrary.Free(library); }
 
+        RunVelocity(graph, points);
+
         // The Particle Points card notes the readback (CPU readers) and its bytes; Topology Points only the GPU lag.
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(graph);
@@ -149,6 +151,47 @@ internal static class GpuPointSetSourceTests
         RunEvents();
     }
 
+    // #347 Velocity: a reader of it makes the region one user column wider, and nothing else changes.
+    private static void RunVelocity(GraphSnapshot graph, int points)
+    {
+        var plain = PointSetTable.Extract(graph).Sets[points];
+        var read = PointSetCompilationTests.ReadVelocity(graph);
+        var column = PointSetTable.Extract(read).Sets[points].VelocityColumn;
+        Require(plain.VelocityColumn is null && column == 0, "Echo's Read Point Attribute of Velocity makes a column.");
+        var package = SpawnableGroupPackage.Compile(read);
+        var json = JsonDocument.Parse(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms)).RootElement;
+        var publish = FindProgram(json, "pointSetPublishes")!.Value.GetProperty("pointSetPublishes").EnumerateArray()
+            .Single(row => row.GetProperty("set").GetInt32() == points);
+        Require(publish.GetProperty("values").EnumerateArray().Select(value => value.GetInt32()).SequenceEqual([1]) && !publish.TryGetProperty("events", out _),
+            "Swarm publishes its Velocity (slot 1 of the layout): " + publish);
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        try
+        {
+            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+            try
+            {
+                Check(Export<Advance>("libera_spawnable_host_advance")(host, 0, 1.0 / 60));
+                const uint stored = 1u << 17; // Core gpu_point_set::kLbPublishVelocity
+                var reference = Export<ReferenceParticles>("libera_gpu_point_set_reference_particles");
+                var particles = SwarmParticles();
+                Check(reference(particles, 64, 64, stored, null, 0, out var count));
+                var region = new uint[count];
+                Check(reference(particles, 64, 64, stored, region, count, out _));
+                Require(count == (ulong)GpuPointSetSources.RegionWords(64, 0, 1) && region[0] == 16 && region[5] == 3, "The region has one user column more.");
+                var set = Export<SetGpu>("libera_spawnable_host_set_gpu_point_set");
+                Check(set(host, new byte[16], 0, (uint)points, region, count));
+                Check(reference(particles, 64, 64, 0, null, 0, out var plainCount));
+                var without = new uint[plainCount];
+                Check(reference(particles, 64, 64, 0, without, plainCount, out _));
+                Require(set(host, new byte[16], 0, (uint)points, without, plainCount) == 1, "A region without the Velocity is rejected.");
+            }
+            finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
+        }
+        finally { NativeLibrary.Free(library); }
+    }
+
     // #175 GPU Event Points: the program publishes them from its Events buffer and its packets record events.
     private static void RunEvents()
     {
@@ -156,15 +199,18 @@ internal static class GpuPointSetSourceTests
         var table = PointSetTable.Extract(graph);
         var deaths = table.IndexOf(ParticleSamples.GpuEventDeaths);
         var emits = table.IndexOf(ParticleSamples.GpuEventEmits);
-        Require(deaths >= 0 && emits >= 0 && table.Sets[deaths].Events == 1 && table.Sets[emits].Events == 2, "Event Points of GPU Sparks: deaths and Emit Event.");
+        var glitter = table.IndexOf(ParticleSamples.GpuEventGlitter);
+        Require(deaths >= 0 && emits >= 0 && glitter >= 0 && table.Sets[deaths].Events == 1 && table.Sets[emits].Events == 2, "Event Points of GPU Sparks: deaths and Emit Event.");
         var package = SpawnableGroupPackage.Compile(graph);
         var json = JsonDocument.Parse(System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms)).RootElement;
         var sparks = FindProgram(json, "pointSetPublishes") ?? throw new InvalidOperationException("Sparks publishes no Point Sets.");
         var publishes = sparks.GetProperty("pointSetPublishes").EnumerateArray().ToArray();
-        Require(publishes.Length == 2 && publishes.All(row => row.GetProperty("topology").GetInt32() == -1 && row.GetProperty("points").GetInt32() == 64) &&
+        Require(publishes.Length == 3 && publishes.All(row => row.GetProperty("topology").GetInt32() == -1 && row.GetProperty("points").GetInt32() == 64) &&
             publishes.Single(row => row.GetProperty("set").GetInt32() == deaths).GetProperty("events").GetInt32() == 1 &&
-            publishes.Single(row => row.GetProperty("set").GetInt32() == emits).GetProperty("events").GetInt32() == 2,
-            "Sparks publishes its deaths (events 1) and Emit Events (events 2), 64 points each: " + sparks.GetProperty("pointSetPublishes"));
+            publishes.Single(row => row.GetProperty("set").GetInt32() == emits).GetProperty("events").GetInt32() == 2 &&
+            publishes.Single(row => row.GetProperty("set").GetInt32() == glitter).GetProperty("names").GetInt32() == 1 &&
+            publishes.All(row => row.TryGetProperty("names", out _) == (row.GetProperty("set").GetInt32() == glitter)),
+            "Sparks publishes its deaths (events 1), its Emit Events (events 2) and those named Glitter (names 1), 64 points each: " + sparks.GetProperty("pointSetPublishes"));
         foreach (var kernel in sparks.GetProperty("registerKernels").EnumerateArray())
         {
             var packet = Convert.FromBase64String(kernel.GetProperty("base64").GetString()!);
@@ -184,6 +230,14 @@ internal static class GpuPointSetSourceTests
         Check(Export<Create>("libera_spawnable_host_create")(bytesOut, (ulong)bytesOut.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
         Check(Export<Release>("libera_spawnable_host_release")(host));
 
+        // The packets as the engines read them: the second Emit Event carries the number of its name (#347).
+        var containers = JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+        byte[] programs = package.RootGpuPrograms, render = package.RootRenderConfiguration, message = new byte[512];
+        Require(Export<ReadPayload>("libera_gpu_payload_read")(containers, (ulong)containers.Length, programs, (ulong)programs.Length, render, (ulong)render.Length, 0,
+            out var payload, message, (ulong)message.Length) == 0, "Core reads the programs: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
+        Export<DestroyPayload>("libera_gpu_payload_destroy")(payload);
+
         // #193: Pairs publishes the links its Constraint breaks, 8 a particle; its packets record no particle events.
         var links = table.IndexOf(ParticleSamples.GpuEventLinks);
         Require(links >= 0 && table.Sets[links].Events == PointSetTable.BrokenEvents && table.Sets[links].ParticleSystem == ParticleSamples.GpuEventPairs,
@@ -201,6 +255,22 @@ internal static class GpuPointSetSourceTests
         };
         Expect(() => PointSetTable.Extract(WithPairs(node => ParticleConnect.Constraints(node).Aggregate(node, (left, card) => ParticleConnect.Remove(left, card.Id)))), "which has no Constraint");
         Expect(() => PointSetTable.Extract(WithPairs(node => ParticleSamples.WithGpuConstraints(ParticleConnect.WithCards(node, []), GpuConstraintSamples.CreateRope(), [[(GpuConstraintSamples.Links, 0)]], 0, 2))), "never break a link");
+
+        // #347 event names: a name that nobody fires.
+        var wrong = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Kind.Value != GraphLayers.AttributeLayerKind ? node : node with
+            {
+                ChildGraph = node.ChildGraph! with
+                {
+                    Nodes = node.ChildGraph.Nodes.Select(item => item.Name != ParticleSamples.GpuEventGlitter ? item : item with
+                    {
+                        Parameters = [.. item.Parameters!.Where(value => value.Id != EventNames.Parameter), new(EventNames.Parameter, "string", JsonSerializer.SerializeToElement("Gliter"))]
+                    }).ToArray()
+                }
+            }).ToArray()
+        };
+        Expect(() => SpawnableGroupPackage.Compile(wrong), "reads the event 'Gliter', which no Emit Event of");
 
         // The running count of GPU events is not available on the CPU; this frame's points are.
         Expect(() => PointSetCountBinding.Bind(WithEventCount(graph, "events"), table), "running count (Events) is not available on the CPU");
@@ -332,6 +402,9 @@ internal static class GpuPointSetSourceTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadPayload(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
+        byte[] render, ulong renderBytes, uint featureLevel, out nint payload, byte[] message, ulong messageCapacity);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DestroyPayload(nint payload);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadBack(ulong host, byte[] container, ulong instanceId, uint set, out uint wanted);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetGpu(ulong host, byte[] container, ulong instanceId, uint set, uint[] words, ulong count);

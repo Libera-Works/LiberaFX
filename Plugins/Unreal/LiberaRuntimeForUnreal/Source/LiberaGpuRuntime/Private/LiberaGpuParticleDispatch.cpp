@@ -322,7 +322,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
         else spawnState = graph.RegisterExternalBuffer(resourceOwner->SpawnState);
         for (const auto& publish : frame.PointSets)
-            if (publish && publish->Desc.Set == EventSpawnSet && publish->Desc.Events != 0 && publish->Snapshots != EventSpawnSeen)
+            if (publish && publish->Desc.Set == EventSpawnSet && liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 && publish->Snapshots != EventSpawnSeen)
             {
                 EventSpawnSeen = publish->Snapshots;
                 takeEvents = !frame.EventSpawnEnded;

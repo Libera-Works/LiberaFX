@@ -92,7 +92,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public string BrowseResourceHint => LocalizationService.Shared.Get("Resources.BrowseParameter");
     public string RevealResourceHint => LocalizationService.Shared.Get("Resources.RevealParameter");
     public NodeParameterEditorDefinition? Editor => _definition.Editor;
-    public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsAttributeChoice ? AttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : IsSharedNameChoice ? SharedNameChoices() : (_definition.Editor?.Choices ?? [])
+    public IReadOnlyList<NodeParameterChoice> StringChoices => IsVariableChoice ? VariableChoices() : IsAttributeChoice ? AttributeChoices() : IsTopologyChoice ? TopologyChoices() : IsFieldChoice ? FieldChoices() : IsPointSetChoice ? PointSetChoices() : IsEventSourceChoice ? EventSourceChoices() : IsEventNameChoice ? EventNameChoices() : IsSharedNameChoice ? SharedNameChoices() : (_definition.Editor?.Choices ?? [])
         .Select(choice => choice with { Name = Id == MathPrecision.ParameterId && choice.Value.Length == 0 && MathPrecision.IsNode(_node.BaseDefinition.Kind)
             ? LocalizationService.Shared.Get("ScalarMath.Precision.ProjectIs", GraphNodeViewModel.MathPrecisionName(MathPrecision.Current))
             : LocalizationService.Shared.GetOrDefault(choice.DisplayNameKey, choice.Name) }).ToArray();
@@ -192,6 +192,19 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
         if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
         return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.None")), .. names.Select(name => new NodeParameterChoice(name, name))];
+    }
+
+    // #347: Event Points read the events of one name, of those that the system's Emit Events fire.
+    private bool IsEventNameChoice => _exposed is null && _node.Definition.TypeName == "PointSetEvents" && Id == LiberaFx.Converter.Cpu.EventNames.Parameter;
+
+    private IReadOnlyList<NodeParameterChoice> EventNameChoices()
+    {
+        var system = _node.Definition.Parameters.FirstOrDefault(parameter => parameter.Id == "system") is { } choice
+            ? _node.GetParameterValue(choice).GetString() ?? "" : "";
+        var names = _graph.Document.EventNames(system).ToList();
+        var current = Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : "";
+        if (current.Length > 0 && !names.Contains(current, StringComparer.Ordinal)) names.Add(current); // kept, so it can be seen and changed
+        return [new NodeParameterChoice("", LocalizationService.Shared.Get("PointSet.EventName.Any")), .. names.Select(name => new NodeParameterChoice(name, name))];
     }
 
     private IReadOnlyList<NodeParameterChoice> TopologyChoices()

@@ -799,7 +799,7 @@ auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::ui
     for (auto index = std::size_t{}; index < count; ++index) {
         std::uint32_t header[kLbGpuSetWords] = {};
         if (sets[index] && !reserved(index)) sets[index]->appendGpu(out, block, header);
-        if (reserved(index) && reservations[index].links) {
+        if (reserved(index) && reservations[index].userColumns != 0) {
             // #193: the table of user columns is uploaded; the GPU writes only the columns it points at.
             header[24] = static_cast<std::uint32_t>(out.size() - block);
             out.resize(out.size() + kLbMaxUserColumns);
@@ -817,13 +817,12 @@ auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::ui
         header[8] = start + gpu_point_set::kLbPointWords * r.points;
         header[9] = header[8] + 3 * r.primitives;
         header[11] = (r.lines ? 1u : 0u) | kLbGpuPublishedFlag;
-        if (r.links)
-            for (auto end = 0u; end < 2; ++end) out[block + header[24] + r.endColumns[end]] = header[8] + gpu_point_set::kLbEndWords / 2 * r.points * end;
-        out.resize(out.size() + gpu_point_set::regionWords(r.points, r.primitives, r.links));
+        for (auto own = 0u; own < r.userColumns; ++own) out[block + header[24] + r.columns[own]] = header[8] + gpu_point_set::kLbUserColumnWords * r.points * own;
+        out.resize(out.size() + gpu_point_set::regionWords(r.points, r.primitives, r.userColumns));
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 3] = r.points;
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 4] = r.primitives;
         out[block + start - gpu_point_set::kLbRegionHeaderWords + 5] =
-            r.lines ? gpu_point_set::kLbKindTopology : r.links ? gpu_point_set::kLbKindLinks : gpu_point_set::kLbKindParticles;
+            r.lines ? gpu_point_set::kLbKindTopology : r.userColumns == 2 ? gpu_point_set::kLbKindLinks : r.userColumns == 1 ? gpu_point_set::kLbKindValues : gpu_point_set::kLbKindParticles;
     }
     return block;
 }

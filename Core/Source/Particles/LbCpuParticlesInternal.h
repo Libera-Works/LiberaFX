@@ -337,12 +337,22 @@ struct PointSetSource final {
     // #152 Event Points (table kind 11): the event kinds (kLbEvent* mask) of `system` this set holds instead of its
     // live particles, rebuilt after every advance from the events of that advance.
     std::uint8_t events = 0;
+    // #347 the names of the Emit Events that it holds (kLbAnyEventName: all).
+    std::uint8_t eventNames = kLbAnyEventName;
+    bool holds(const EventPoint& event) const noexcept
+    {
+        return (event.kind & events) != 0 && (event.kind != kLbEventEmitted || (event.names & eventNames) != 0);
+    }
     // The events this set has held so far (Point Set Count "Events so far": K × it spawns K particles per event).
     double eventTotal = 0;
     // #193 Broken links (kLbEventBroken): the user columns of PointA and PointB, and for table kind 14 the constrained set
     // (its index) whose links are meant instead of a system's.
     std::uint32_t endColumns[2] = {};
     std::uint32_t brokenOf = UINT32_MAX;
+    // #347 Particle Points and Event Points: the user column that holds the particles' Velocity (kLbNoColumn: nothing reads it).
+    static constexpr std::uint32_t kLbNoColumn = UINT32_MAX;
+    std::uint32_t velocityColumn = kLbNoColumn;
+    bool storesVelocity() const noexcept { return velocityColumn != kLbNoColumn; }
     // #193 Topology Points of a ◆ Constraints link with: their lines end at the links these broke (readBrokenLinks' mask).
     std::uint32_t tear = 0;
     std::vector<std::uint64_t> tornPairs;
@@ -645,10 +655,13 @@ struct System final : ProgramTraits {
     std::vector<EventPoint> eventPoints;
     // Records the particle in `slot` as an event of `kind` when a source reads that kind (LbCpuParticlePointSets.cpp).
     void recordEventPoint(std::uint8_t kind, std::uint32_t slot) noexcept;
+    // An Emit Event of the running interpreter: a second one in the same run adds its name to the point of the first (#347).
+    void recordEmittedEvent(std::uint32_t slot, double name) noexcept;
+    std::size_t runEvents = 0; // eventPoints.size() when this run began
     // The point recordEventPoint makes of the particle; false when it has no finite point.
     bool makeEventPoint(std::uint8_t kind, std::uint32_t slot, EventPoint& out) const noexcept;
     // #151: an Emit Event of a batched block: keeps the point in `blockEvents`; recordBatchEvent records it later.
-    void deferEmittedEvent(BatchEvents& blockEvents, std::uint32_t slot) const noexcept;
+    void deferEmittedEvent(BatchEvents& blockEvents, std::uint32_t slot, double name) const noexcept;
     void recordBatchEvent(const EventPoint& event) noexcept;
     // The links the Constraint Solver broke in this step, by id pair (kLbEventBroken).
     void recordBrokenLinks() noexcept;

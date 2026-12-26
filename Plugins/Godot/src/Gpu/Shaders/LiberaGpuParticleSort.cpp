@@ -141,6 +141,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -208,13 +211,13 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
     vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-)LFX"
-R"LFX(    if (_Plan[0u] == 1u)
+    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -499,6 +502,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -566,13 +572,13 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
     vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-)LFX"
-R"LFX(    if (_Plan[0u] == 1u)
+    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -857,6 +863,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -924,13 +933,13 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
     vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-)LFX"
-R"LFX(    if (_Plan[0u] == 1u)
+    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -1215,6 +1224,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -1282,13 +1294,13 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
     vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-)LFX"
-R"LFX(    if (_Plan[0u] == 1u)
+    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -1573,6 +1585,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -1640,13 +1655,13 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
     vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-)LFX"
-R"LFX(    if (_Plan[0u] == 1u)
+    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -1931,6 +1946,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -1998,13 +2016,13 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
     vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-)LFX"
-R"LFX(    if (_Plan[0u] == 1u)
+    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -2289,6 +2307,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -2356,13 +2377,13 @@ uint LiberaGpuSortBits(float value)
 uint LiberaGpuSortDigit(uint slot)
 {
     uint digits = _Plan[1u];
-    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
     vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-)LFX"
-R"LFX(    if (_Plan[0u] == 1u)
+    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));

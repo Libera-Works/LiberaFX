@@ -463,7 +463,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     // #175: the Event Points copies (cleared before every frame's first step), or one zeroed copy for binding 6.
     resourceOwner.eventCopies = 0;
     for (const auto& publish : emitter.pointSetPublishes)
-        if (publish.events != 0) resourceOwner.eventCopies = std::max(resourceOwner.eventCopies, gpu_point_set::publishCopies(publish.events));
+        if (gpu_point_set::eventKinds(publish.events) != 0) resourceOwner.eventCopies = std::max(resourceOwner.eventCopies, gpu_point_set::publishCopies(publish.events));
     const auto eventBytes = std::max(emitter.capacity * resourceOwner.eventCopies, 1u) * kLbParticleStride;
     resourceOwner.events = device.storage_buffer_create(eventBytes);
     if (!resourceOwner.events.is_valid() || device.buffer_clear(resourceOwner.events, 0, eventBytes) != OK)

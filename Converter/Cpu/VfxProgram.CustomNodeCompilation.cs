@@ -601,6 +601,9 @@ public sealed partial class VfxProgram
                     customInputs = [new VfxCustomInput(-1, 0, 0, false, [Tier("low"), Tier("medium"), Tier("high"), Tier("ultra")]),
                         new VfxCustomInput(-1, 0, 0, false, [Tier("cinematic"), 0, 0, 0])];
                 }
+                if (CpuParticleSchema.Name(definition.Kind) == EventNames.EmitKind)
+                    // #347: the number of its name (EventNames.Number), a constant.
+                    customInputs = [new VfxCustomInput(-1, 0, 0, false, [node.Parameters?.FirstOrDefault(p => p.Id == EventNames.NumberParameter)?.Value.GetDouble() ?? 0, 0, 0, 0])];
                 if (definition.Kind.Value == "PointSetCount")
                 {
                     // #101: PointSetCountBinding resolved the Point Set's name to its index in the scope's table.

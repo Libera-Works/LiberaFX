@@ -55,6 +55,10 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public PointSetSpray? Spray { get; init; }
     public int BrokenOf { get; init; } = -1;
     public (int A, int B) EndColumns { get; init; } = (-1, -1);
+    /// <summary>#347 Event Points with Emit Events: the name of the events that the set reads; null: any.</summary>
+    public string? EventName { get; init; }
+    // #347 Particle Points and Event Points of particles: the user column (0-based) of the particles' Velocity, only when something reads it.
+    public int? VelocityColumn { get; init; }
     // #183 Sort Points between the source and the output: the order (and strips) a topology joins the points in.
     public PointSetSortOrder? Sort { get; init; }
     // #479 the output's Merge Distance: points this close to an earlier one count as one; 0 = every point counts.
@@ -569,7 +573,14 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     });
                     continue;
                 }
-                sets.Add(new PointSetDefinition(name, [], system) { Tags = tags, Weighting = weighting, Events = events });
+                // #347: the particles' own Velocity, when something reads it; a Point Attributes card that makes one keeps its own.
+                int? velocity = null;
+                if (reads.Value.Contains(VelocityAttribute) && !(attributes is not null && PointAttributeColumns.Of(attributes).Any(column => column.Name == VelocityAttribute)))
+                {
+                    Declare([new PointAttributeColumns.Column(VelocityAttribute, 3)]);
+                    velocity = columns.FindIndex(column => column.Name == VelocityAttribute);
+                }
+                sets.Add(new PointSetDefinition(name, [], system) { Tags = tags, Weighting = weighting, Events = events, VelocityColumn = velocity, EventName = EventName(model, events) });
                 continue;
             }
             if (ProceduralResourceSchema.Name(model.Kind) != "ProceduralModel")
@@ -881,6 +892,13 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             throw new InvalidDataException($"Point Set '{set.Name}' reads the broken links of '{source}', but its Constraints never break a link. Set Break Stretch above 1.");
         return set with { ParticleSystem = source };
     }
+
+    private static string? EventName(GraphNodeSnapshot node, byte events) => (events & 2) != 0 &&
+        EffectiveValue(node, EventNames.Parameter) is { ValueKind: System.Text.Json.JsonValueKind.String } name && name.GetString()!.Trim() is { Length: > 0 } text ? text : null;
+
+    /// <summary>#347: Particle Points, and Event Points of particles: their points have the particles' Velocity. Broken links have none, and spray has its speed in UV1.</summary>
+    public static bool HasVelocity(GraphNodeSnapshot node) => node.Kind.Value == ParticlesKind ||
+        node.Kind.Value == EventsKind && EffectiveValue(node, "events").GetString() is not (BrokenEventsValue or SprayEventsValue);
 
     // #152 Event Points: the Events choice as the runtime's kind mask (1 deaths, 2 Emit Event; 4 broken links).
     public static byte EventKinds(GraphNodeSnapshot node, string name) => (EffectiveValue(node, "events").GetString() ?? "death") switch

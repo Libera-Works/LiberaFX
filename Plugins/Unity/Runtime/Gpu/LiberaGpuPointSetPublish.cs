@@ -10,15 +10,18 @@ namespace LiberaFx.Unity
     // slots = the elements the kernels walk, regionWords / scratchWords = the snapshot's sizes. #175 events = the Event
     // Points kinds (1 deaths | 2 Emit Event): the kernels walk the system's Events buffer (slots = 2 x capacity).
     // 4 (#193, alone) = the links its Constraint broke (slots = 10 x capacity; the last eight capacities).
+    // The kinds are bits 0 to 7; the bits from 16 say what values the region stores (#347), which only Core and the kernels read.
     internal sealed class LiberaGpuPointSetPublishPayload
     {
         internal const uint NoTopology = 0xffffffffu;
         public uint set, topology, points, primitives, slots, regionWords, scratchWords, events;
 
-        // Core gpu_point_set::kLbEventLinks, kLbEventCopies, kLbLinkEventCopies, publishCopies.
+        // Core gpu_point_set::kLbPublishKinds, kLbEventLinks, kLbEventCopies, kLbLinkEventCopies, publishCopies.
+        internal uint EventKinds => events & 255;
+        internal bool StoresValues => events >> 16 != 0;
         internal const uint EventLinks = 4;
         internal const int EventCopies = 2, LinkEventCopies = 10;
-        internal int Copies => events == EventLinks ? LinkEventCopies : events != 0 ? EventCopies : 1;
+        internal int Copies => EventKinds == EventLinks ? LinkEventCopies : EventKinds != 0 ? EventCopies : 1;
 
         internal bool IsTopology => topology != NoTopology;
 
@@ -163,7 +166,7 @@ namespace LiberaFx.Unity
             newest = new uint[payload.regionWords];
             newest[3] = payload.points;
             newest[4] = payload.primitives;
-            newest[5] = payload.IsTopology ? 1u : payload.events == LiberaGpuPointSetPublishPayload.EventLinks ? 2u : 0u;
+            newest[5] = payload.IsTopology ? 1u : payload.EventKinds == LiberaGpuPointSetPublishPayload.EventLinks ? 2u : payload.StoresValues ? 3u : 0u;
             region.SetData(newest);
             fresh = true;
         }

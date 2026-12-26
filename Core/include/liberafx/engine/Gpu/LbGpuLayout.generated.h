@@ -109,6 +109,15 @@ inline void writeGpuParticle(void* buffer, std::size_t index, const LbGpuParticl
     std::memcpy(at + kLbGpuParticleCustom1Offset, &p.custom1, sizeof(p.custom1));
     std::memcpy(at + kLbGpuParticleCustom2Offset, &p.custom2, sizeof(p.custom2));
 }
+// #347: the names of an event copy (LiberaEventGetNames, LiberaEventSetNames in the shaders).
+inline std::uint32_t gpuEventNames(const void* buffer, std::size_t index) {
+    std::uint32_t names = 0;
+    std::memcpy(&names, static_cast<const unsigned char*>(buffer) + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset, sizeof(names));
+    return names;
+}
+inline void setGpuEventNames(void* buffer, std::size_t index, std::uint32_t names) {
+    std::memcpy(static_cast<unsigned char*>(buffer) + index * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset, &names, sizeof(names));
+}
 
 // #394: a CPU particle on its way to the GPU has only the rows its draw reads. The layout word says which: the number of
 // rows in the lowest bits, then one bit for each row that can be absent. 0 is the full record above.

@@ -5,6 +5,7 @@
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "../Math/LbCurveLut.h"
 
 #include <algorithm>
@@ -383,8 +384,8 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         else if (op == 77)
             valid = type == 0 && argType(0) == 0 && validCurveLut(words, aux, instruction.integer, args[3]);
         else if (op == 69)
-            // #175 Emit Event: a Float condition; the result is unused (0).
-            valid = aux == 0 && type == 0 && argType(0) == 0;
+            // #175 Emit Event: a Float condition; the result is unused (0). Integer = the number of its name (#347).
+            valid = aux == 0 && type == 0 && argType(0) == 0 && instruction.integer < gpu_point_set::kLbMaxEventNames;
         else if (op == 55 || op == 56)
         {
             // Scene Depth: aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.
@@ -415,7 +416,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         if (!valid) return invalid("invalid operand type, attribute/uniform slot, or store");
         // The integer word belongs to the ops that read it.
-        const auto usesInteger = (op >= 54 && op <= 59) || op == 77 || (op == 2 && aux == 14);
+        const auto usesInteger = (op >= 54 && op <= 59) || op == 69 || op == 77 || (op == 2 && aux == 14);
         if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
         if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
     }

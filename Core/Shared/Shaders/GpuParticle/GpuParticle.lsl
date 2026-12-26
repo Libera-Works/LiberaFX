@@ -200,9 +200,10 @@ bool LiberaGpuRecordsEvents()
 {
     return LIBERA_LOAD(Instructions, 3u).z != 0u;
 }
-void LiberaGpuRecordEvent(uint index, LiberaParticle p)
+// `names`: a bit for the name of an Emit Event, 1 for a death. A slot has one copy, which keeps the names of all its events of the frame (#347).
+void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
 {
-    LiberaParticleSetAlive(p, true);
+    LiberaEventSetNames(p, names | LiberaEventGetNames(LIBERA_LOAD(Events, index)));
     LIBERA_STORE(Events, index, p);
 }
 
@@ -403,7 +404,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             LiberaParticleSetAlive(p, false);
             LIBERA_STORE(Particles, at, p);
             // A death with its last values (the publisher skips a copy that is not finite, as the CPU does).
-            if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
+            if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
             return;
         }
         // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
@@ -489,10 +490,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
-        // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step).
+        // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
         else if (op == 69u)
         {
-            if (asfloat(a).x > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p);
+            if (asfloat(a).x > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p, 1u << (integer & 7u));
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
@@ -502,7 +503,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     LIBERA_STORE(Particles, at, p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
-    if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
+    if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
 }
 
 // #309 (docs/design/gpu-live-particles.md §6): the particle of spawn thread n when only the spawn ranges are dispatched:

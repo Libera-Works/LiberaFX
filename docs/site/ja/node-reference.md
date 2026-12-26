@@ -3243,11 +3243,13 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleemitevent"></span>
 #### イベントを発行
 
-`CpuParticleEmitEvent` — Signal 到着時に、現在のパーティクルをその時点の状態でイベント点にし、Then へ進みます。Emit Event を読む Event Points が次のフレームでこの点を読みます。例: Update で Compare Position.y < 0 → イベントを発行 → Life を 0 に設定すると、雨粒が地面に当たった場所で跳ねを出せます。CPU Spawn・Update 専用です。
+`CpuParticleEmitEvent` — Signal 到着時に、現在のパーティクルをその時点の状態でイベント点にし、Then へ進みます。Emit Event を読む Event Points が次のフレームでこの点を読みます。「イベント名」で、1 つのシステムのイベントを区別します。Event Points は、1 つの名前のイベントか、すべてのイベントを読みます。1 つのパーティクルが 1 ステップで複数回発行しても点は 1 つで、その点が発行したすべての名前を持ちます。例: Update で Compare Position.y < 0 → イベントを発行 → Life を 0 に設定すると、雨粒が地面に当たった場所で跳ねを出せます。CPU Spawn・Update 専用です。
 
 - **入力:** Emit `signal`: `Signal`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
+- **設定と既定値:**
+  - イベント名 `eventName` (`string`): `""`
 
 <span id="node-cpuparticleemitterinput"></span>
 #### Emitter 入力
@@ -4469,7 +4471,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetevents"></span>
 #### イベントの点
 
-`PointSetEvents` — CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は Particle Points と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と Emit Event（Spawn または Update のイベントを発行ノード）。切れたつながり: Constraint が切ったつながり（「切れる伸び率」が 1 より大きいとき）1 本につき 1 点です。元は CPU または GPU のパーティクルシステムか、Constrain Points のある Point Set です。Position = つながりの中央、Normal = 向き、UV0 =（伸びた割合、乱数）、UV1.x = 休止長、PointA と PointB = 両端（パーティクルは生成番号、点はその番号）。水のしぶき: Fluid 3D の水面が「速さの下限」より速く水の外へ動いている場所です。Position = 水面の上、Normal = 水が動く向き、UV1 =（速さ m/s、下限をどれだけ超えたか 0〜1）、Color = 水の色。「量」は、最大の強さ（下限の 2 倍の速さ）のとき 1 平方メートルから 1 秒に出る点の数です。読めるのは GPU パーティクルだけです。読み手には前のフレームのイベントが見えます。1 システムまたは 1 つの Point Set につき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。GPU パーティクルシステムの Emission で同じようにつなぐと、K 個を CPU を通さずに GPU で生みます（K は 1〜1024 の整数）。例: 打ち上げロケットの死亡を Event Points「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
+`PointSetEvents` — CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は Particle Points と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と Emit Event（Spawn または Update のイベントを発行ノード）。イベント名: その名前のイベントだけ、または（すべて）。切れたつながり: Constraint が切ったつながり（「切れる伸び率」が 1 より大きいとき）1 本につき 1 点です。元は CPU または GPU のパーティクルシステムか、Constrain Points のある Point Set です。Position = つながりの中央、Normal = 向き、UV0 =（伸びた割合、乱数）、UV1.x = 休止長、PointA と PointB = 両端（パーティクルは生成番号、点はその番号）。水のしぶき: Fluid 3D の水面が「速さの下限」より速く水の外へ動いている場所です。Position = 水面の上、Normal = 水が動く向き、UV1 =（速さ m/s、下限をどれだけ超えたか 0〜1）、Color = 水の色。「量」は、最大の強さ（下限の 2 倍の速さ）のとき 1 平方メートルから 1 秒に出る点の数です。読めるのは GPU パーティクルだけです。読み手には前のフレームのイベントが見えます。1 システムまたは 1 つの Point Set につき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。GPU パーティクルシステムの Emission で同じようにつなぐと、K 個を CPU を通さずに GPU で生みます（K は 1〜1024 の整数）。例: 打ち上げロケットの死亡を Event Points「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4477,6 +4479,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - パーティクルシステム `system` (`string`): `""`
   - イベント `events` (`string`): `"death"`
+  - イベント名 `eventName` (`string`): `""`
   - 量 `amount` (`float`): `5000`
   - 速さの下限（m/s） `fromSpeed` (`float`): `1.25`
 

@@ -105,9 +105,49 @@ int main() {
     publishParticles(slots.data(), 10, 16, region, 3u); // both, Emit Events first
     LIBERAFX_CHECK(region[0] == 6);
 
+    // #347 stored values: the same points, with the user column Velocity behind them.
+    LIBERAFX_CHECK(publishCopies(kLbPublishVelocity) == 1 && publishCopies(kLbPublishVelocity | 3u) == 2 && publishColumns(kLbPublishVelocity) == 1 &&
+        publishColumns(3) == 0 && publishColumns(kLbEventLinks) == 2 && eventKinds(kLbPublishVelocity | 2u) == 2);
+    for (const auto kinds : {0u, 2u}) {
+        publishParticles(slots.data(), 10, 16, region, kinds | kLbPublishVelocity);
+        LIBERAFX_CHECK(region.size() == regionWords(16, 0, 1) && region[5] == kLbKindValues);
+        const auto velocityColumn = 2u;
+        LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindValues, set, &velocityColumn) == Result::Ok);
+        same(set, std::vector<LiberaProceduralModelVertex>(expected.begin(), kinds == 0 ? expected.end() : expected.begin() + 4), {});
+        const auto& column = set.userColumns()->at(velocityColumn);
+        auto point = std::size_t{};
+        for (auto slot = std::size_t{}; slot < 10 && point < region[0]; ++slot) {
+            const auto p = liberafx::gpu::readGpuParticle(slots.data(), slot);
+            const double position[3] = {p.position[0], p.position[1], p.position[2]}, velocity[3] = {p.velocity[0], p.velocity[1], p.velocity[2]};
+            const double size[2] = {p.size[0], p.size[1]}, color[4] = {p.color[0], p.color[1], p.color[2], p.color[3]};
+            auto vertex = LiberaProceduralModelVertex{};
+            if (!p.alive || !particleVertex(position, velocity, p.age, p.lifetime, p.seed, size, color, vertex)) continue;
+            for (auto lane = std::size_t{}; lane < 3; ++lane) LIBERAFX_CHECK(column[point * 4 + lane] == p.velocity[lane]);
+            LIBERAFX_CHECK(column[point * 4 + 3] == 0);
+            ++point;
+        }
+        LIBERAFX_CHECK(point == region[0]);
+        LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindValues, set) == Result::InvalidArgument); // no column named
+        LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::InvalidArgument);
+    }
+
+    // #347 names: a copy is in each set of one of its names, and in a set of any; the deaths have none.
+    {
+        auto named = std::vector<Particle>(8); // capacity 4: Emit Events 0..3, deaths 4..7
+        const std::uint32_t masks[] = {1, 2, 3, 0, 1};
+        for (auto slot = 0u; slot < 5; ++slot) {
+            named[slot] = slots[0];
+            liberafx::gpu::setGpuEventNames(named.data(), slot, masks[slot]);
+            LIBERAFX_CHECK(liberafx::gpu::gpuEventNames(named.data(), slot) == masks[slot]);
+        }
+        const auto count = [&](std::uint32_t events) { publishParticles(named.data(), 8, 16, region, events); return region[0]; };
+        LIBERAFX_CHECK(count(2) == 3 && count(2 | 1u << kLbPublishNames) == 2 && count(2 | 2u << kLbPublishNames) == 2 &&
+            count(2 | 4u << kLbPublishNames) == 0 && count(3 | 4u << kLbPublishNames) == 1 && count(3 | 1u << kLbPublishNames) == 3);
+    }
+
     // #193 broken links: ten copies a particle, the last eight its links; 4 words a point more for PointA and for PointB.
     // The copy carries the link as GpuConstraint writes it: middle, direction, stretch (Age), rest length (Size.x), ends.
-    LIBERAFX_CHECK(publishCopies(0) == 1 && publishCopies(3) == 2 && publishCopies(4) == 10 && regionWords(10, 0, true) == 8 + 260);
+    LIBERAFX_CHECK(publishCopies(0) == 1 && publishCopies(3) == 2 && publishCopies(4) == 10 && regionWords(10, 0, 2) == 8 + 260);
     auto copies = std::vector<Particle>(20); // capacity 2: 0..3 particle events, 4..19 links
     copies[1] = copies[3] = slots[0];
     const auto link = [](float x, float stretch, float rest, float a, float b) {
@@ -124,7 +164,7 @@ int main() {
     copies[4] = link(3, 0.75f, 0.2f, 1, 2);
     copies[13] = link(4, 1.5f, 0.3f, 2, 900000);
     publishParticles(copies.data(), 20, 16, region, kLbEventLinks);
-    LIBERAFX_CHECK(region.size() == regionWords(16, 0, true) && region[0] == 2 && region[1] == 0 && region[5] == kLbKindLinks);
+    LIBERAFX_CHECK(region.size() == regionWords(16, 0, 2) && region[0] == 2 && region[1] == 0 && region[5] == kLbKindLinks);
     const std::uint32_t ends[2] = {3, 1};
     LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindLinks, set, ends) == Result::Ok);
     const float expectedLinks[2][3] = {{3, 0.75f, 0.2f}, {4, 1.5f, 0.3f}};
@@ -215,6 +255,14 @@ int main() {
     // Copying a published region over the reservation (what GpuPointSetInstall does) reads as the set.
     std::copy(region.begin(), region.end(), words.begin() + tail);
     for (auto column = 0u; column < 3; ++column) LIBERAFX_CHECK(words[block + words[header + 2] + column] == region[kLbRegionHeaderWords + column]);
+    // #347 a reserved set with stored values: its table of user columns points behind the points.
+    auto stored = point_set::GpuReservation{true, false, 3, 0};
+    stored.userColumns = 1;
+    stored.columns[0] = 5;
+    const point_set::PointSet* one[] = {nullptr};
+    words.clear();
+    LIBERAFX_CHECK(point_set::packGpu(one, 1, words, &stored, &tail) == 0 && words.size() == tail + regionWords(3, 0, 1) && words[tail + 5] == kLbKindValues);
+    LIBERAFX_CHECK(words[words[1 + 24] + 5] == tail + kLbRegionHeaderWords + kLbPointWords * 3 && words[words[1 + 24] + 4] == 0);
     std::printf("GPU point set source tests passed.\n");
     return 0;
 }

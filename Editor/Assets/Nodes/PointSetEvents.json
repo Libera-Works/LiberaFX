@@ -47,6 +47,15 @@
       }
     },
     {
+      "id": "eventName",
+      "name": "Event name",
+      "displayNameKey": "PointSet.EventName",
+      "type": "string",
+      "defaultValue": "",
+      "enabledWhen": { "parameter": "events", "equals": ["emitted", "all"] },
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(any)", "displayNameKey": "PointSet.EventName.Any" } ] }
+    },
+    {
       "id": "amount",
       "name": "Amount",
       "displayNameKey": "PointSet.SprayAmount",

@@ -203,12 +203,23 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
             return reader.fail(path(where, index), "needs a set below 64, a topology draw or -1, and 1..65536 points");
         if (!entry["events"].isNull() && (!reader.whole(entry["events"], 1, gpu_point_set::kLbEventLinks, events) || topology >= 0))
             return reader.fail(path(where, index), "events are 1 (deaths), 2 (Emit Event), 3 or 4 (broken links), of the particles");
+        // #347 values: the attribute slots of the particles that the region stores. Only Velocity is known.
+        const auto& values = entry["values"];
+        auto value = std::int64_t{};
         const auto links = events == gpu_point_set::kLbEventLinks;
+        if (!values.isNull() && (topology >= 0 || links || !values.isArray() || values.size() != 1 ||
+                !reader.whole(values.at(0), gpu_point_set::kLbValueVelocity, gpu_point_set::kLbValueVelocity, value)))
+            return reader.fail(path(where, index), "values are [1] (Velocity), of the particles or their events");
+        // #347 names: the mask of the Emit Event names that the set reads (none: all of them).
+        auto names = std::int64_t{};
+        if (!entry["names"].isNull() && ((events & 2) == 0 || !reader.whole(entry["names"], 1, 254, names)))
+            return reader.fail(path(where, index), "names are a mask of 1..254 with the events 2 or 3");
         auto row = PointSetPublish{};
         row.set = static_cast<std::uint32_t>(set);
         row.points = static_cast<std::uint32_t>(points);
         row.primitives = static_cast<std::uint32_t>(primitives);
-        row.events = static_cast<std::uint32_t>(events);
+        row.events = static_cast<std::uint32_t>(events) | static_cast<std::uint32_t>(names) << gpu_point_set::kLbPublishNames |
+            (values.isNull() ? 0u : gpu_point_set::kLbPublishVelocity);
         if (topology < 0)
         {
             // #175: Event Points walk 2 x capacity copies (Emit Event, then deaths) into the same region; #193 broken links
@@ -230,7 +241,7 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
         }
         for (const auto& other : out)
             if (other.set == row.set) return reader.fail(path(where, index), "publishes a Point Set twice");
-        row.regionWords = static_cast<std::uint32_t>(gpu_point_set::regionWords(row.points, row.primitives, links));
+        row.regionWords = static_cast<std::uint32_t>(gpu_point_set::regionWords(row.points, row.primitives, gpu_point_set::publishColumns(row.events)));
         row.scratchWords = static_cast<std::uint32_t>(gpu_point_set::scratchWords(row.slots, row.topology == kLbNoTopologyDraw ? 0u : row.slots));
         out.push_back(row);
     }

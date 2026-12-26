@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 40;
+inline constexpr std::uint32_t kLbLimitCount = 41;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -30,6 +30,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"particle-field-points", LimitClass::Constraint, "Particle Field particles", "65536 particles per Particle Field"},
     {"gpu-point-set-points", LimitClass::Constraint, "GPU Point Set source size", "65536 points and 65536 segments per GPU Particle Points or Topology Points"},
     {"event-points-per-frame", LimitClass::Constraint, "Event Points per frame", "4096 events per CPU particle system or constrained Point Set each frame"},
+    {"event-names", LimitClass::Constraint, "Event names of a particle system", "8 names per CPU or GPU particle system"},
     {"game-signal-values-per-frame", LimitClass::Constraint, "Signal firings with a value per frame", "256 firings of signals with a value per effect each frame by default (root and instance signals together); the platform profile's signalValuesPerFrame sets 1 to 65536"},
     {"signal-properties-per-effect", LimitClass::Constraint, "Output Properties with unread Output Signals", "65536 numbers (512 KiB) per effect, 1048576 (8 MiB) per Global Game I/O store"},
     {"global-signals-waiting", LimitClass::Constraint, "Global Game I/O Signals that wait for a world or an effect", "1024 for each world and each effect, the newest"},

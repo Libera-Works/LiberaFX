@@ -17,7 +17,7 @@ uint32 FLiberaGpuState::EventCopies() const
 {
     auto copies = 0u;
     for (const auto& publish : PointSetPublishes)
-        if (publish->Desc.Events != 0) copies = FMath::Max(copies, liberafx::gpu_point_set::publishCopies(publish->Desc.Events));
+        if (liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0) copies = FMath::Max(copies, liberafx::gpu_point_set::publishCopies(publish->Desc.Events));
     return copies;
 }
 
@@ -38,7 +38,7 @@ void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBac
     for (const auto& publish : PointSetPublishes)
     {
         const auto topology = publish->Desc.Topology;
-        publish->AddSnapshotPasses(graph, publish->Desc.Events != 0 ? events : particles,
+        publish->AddSnapshotPasses(graph, liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 ? events : particles,
             Topologies.IsValidIndex(topology) ? &Topologies[topology] : nullptr, *ProfileName, readBack);
     }
 }
@@ -105,7 +105,7 @@ void ULiberaGpuEffectRuntime::StopPointSet(int32 index, TArray<uint32>& words)
         // What the last step left for the next snapshot: the lines it built and the events it recorded.
         if (state->Topologies.IsValidIndex(publish->Desc.Topology)) state->Topologies[publish->Desc.Topology].bBuilt = false;
         const auto& events = state->ParticleResources->Events;
-        if (publish->Desc.Events != 0 && events) AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(events)), 0u);
+        if (liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 && events) AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(events)), 0u);
         graph.Execute();
     });
 }
@@ -151,7 +151,7 @@ bool ULiberaGpuEffectRuntime::ReadPointSetPublishForTest(int32 index, TArray<uin
         const auto* topology = state->Topologies.IsValidIndex(topologyIndex) ? &state->Topologies[topologyIndex] : nullptr;
         const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
         const auto source = !consumer ? TRefCountPtr<FRDGPooledBuffer>{}
-            : publish->Desc.Events != 0 ? consumer->Owner->Events : consumer->Owner->Particles;
+            : liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 ? consumer->Owner->Events : consumer->Owner->Particles;
         if (!source || (topologyIndex >= 0 && (!topology || !topology->bBuilt)))
         {
             report = TEXT("The source has no particles or no built topology yet.");

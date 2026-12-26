@@ -73,6 +73,15 @@
       "fix": "Let fewer particles die or emit events in one frame, or spread them over more frames."
     },
     {
+      "id": "event-names",
+      "class": "constraint",
+      "title": "Event names of a particle system",
+      "value": "8 names per CPU or GPU particle system",
+      "behavior": "reject",
+      "description": "The Emit Events of one particle system fire at most 8 names; Emit Events without a name count as one. An event keeps its names in one byte.",
+      "fix": "Use fewer names, or split the work into two particle systems."
+    },
+    {
       "id": "game-signal-values-per-frame",
       "class": "constraint",
       "title": "Signal firings with a value per frame",

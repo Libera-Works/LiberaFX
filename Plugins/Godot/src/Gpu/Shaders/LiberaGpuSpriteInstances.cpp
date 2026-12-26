@@ -152,6 +152,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -199,7 +202,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
     else if (slot == 9u) p.sizeRotation.w = v.x;
-    else if (slot == 10u) p.seedAlive.z = bits.x;
+)LFX"
+R"LFX(    else if (slot == 10u) p.seedAlive.z = bits.x;
     else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
@@ -207,8 +211,7 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
-)LFX"
-R"LFX(// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
+// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
 // LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
@@ -502,14 +505,14 @@ float LiberaMathAtan2With(float y, float x, bool fast)
     if (ay == 0.0) angle = xNegative ? 3.14159265 : 0.0;
     else if (!LiberaMathFinite(ax) && !LiberaMathFinite(ay)) angle = xNegative ? 2.35619449 : 0.785398163;
     else if (!LiberaMathFinite(ax)) angle = xNegative ? 3.14159265 : 0.0;
-    else if (!LiberaMathFinite(ay) || ax == 0.0) angle = 1.57079633;
+)LFX"
+R"LFX(    else if (!LiberaMathFinite(ay) || ax == 0.0) angle = 1.57079633;
     else
     {
         float t = ay > ax ? ax / ay : ay / ax;
         float a = fast ? LiberaMathFAtanUnit(t) : LiberaMathAtanUnit(t);
         angle = ay > ax ? 1.57079633 - a : a;
-)LFX"
-R"LFX(        if (xNegative) angle = 3.14159265 - angle;
+        if (xNegative) angle = 3.14159265 - angle;
     }
     return yNegative ? -angle : angle;
 }
@@ -761,13 +764,13 @@ void InstancesMain(uvec3 id)
         LiberaSpriteFlipbook(part, age, info.y != 0u, current, next, blend, framePosition, frameCount, phase);
     }
     // The part's 2D placement on the quad (scale, then turn, then offset in units of size).
-    float cs = LiberaMathCos(angle);
+)LFX"
+R"LFX(    float cs = LiberaMathCos(angle);
     float sn = LiberaMathSin(angle);
     vec3 sx = right * size.x;
     vec3 sy = up * size.y;
     // Turn the unit axes, then size them: a rigid rectangle (scaling first would shear a non-square sprite).
-)LFX"
-R"LFX(    vec3 c0 = (right * cs + up * sn) * (size.x * partScale.x);
+    vec3 c0 = (right * cs + up * sn) * (size.x * partScale.x);
     vec3 c1 = (up * cs - right * sn) * (size.y * partScale.y);
     vec3 c2 = normalize(cross(right, up));
     vec3 center = position + sx * offset.x + sy * offset.y;

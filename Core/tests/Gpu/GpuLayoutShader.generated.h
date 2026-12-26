@@ -28,6 +28,9 @@ inline bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0
 inline void LiberaParticleSetAlive(LiberaParticle& p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 inline uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(LiberaParticle& p, uint names) { p.seedAlive.y = names; }
 inline uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 inline void LiberaParticleSetSeed(LiberaParticle& p, uint value) { p.seedAlive.x = value; }
 inline float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }

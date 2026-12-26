@@ -7,6 +7,8 @@ extends SceneTree
 # Checks, every frame: each snapshot region equals, word for word, the Core reference (publishParticles with the kinds)
 # over the very Events copies it read; all 16 sparks die exactly once across the frames, at their own positions; Emit
 # Event copies appear; Copy ends on a death + (0, 1, 0); only Spark deaths is read back; Echo spawns.
+# #347: "Spark glitter" holds only the Emit Events named Glitter, which the sparks of an even i fire, and each point has the
+# spark's Velocity (0, 0, 0.00001 (i + 1)). GPU "Glitter copy" puts particle k at that Velocity of point k, times 100000.
 # #193 broken links: GPU "Pairs" (8 slots) snaps the links of its four pairs at 0.25 s. "Snapped links" holds each link once:
 # the middle (0.25, 0, 0.5 k), stretch 4, PointA 2 k + 1, PointB 2 k + 2. GPU "Link copy" puts particle k at
 # (PointA, PointB, stretch) of link k; CPU "Link echo" spawns on the read-back links.
@@ -58,14 +60,17 @@ func run() -> void:
 	var links_item: Dictionary = {}
 	var link_echoes := 0
 	var died: Dictionary = {} # spark index -> frames it was seen dying
+	var glitter_copy := -1
+	var glitter: Dictionary = {} # spark index -> frames with its Glitter
 	var emitted := 0
 	var deaths_item: Dictionary = {}
 	var emits_item: Dictionary = {}
+	var glitter_item: Dictionary = {}
 	var echoes := 0
 	for frame in 90:
 		await process_frame
 		if sparks < 0:
-			for index in 6:
+			for index in 7:
 				var state: Dictionary = player.call("_test_read_gpu_particles", index)
 				if state.get("result", -1) != 0:
 					break
@@ -77,22 +82,26 @@ func run() -> void:
 					pairs = index
 				elif state["capacity"] == 4:
 					link_copy = index
-			if not check(sparks >= 0 and copy >= 0 and pairs >= 0 and link_copy >= 0, "Sparks, Copy, Pairs and Link copy are GPU systems"):
+				elif state["capacity"] == 2:
+					glitter_copy = index
+			if not check(sparks >= 0 and copy >= 0 and pairs >= 0 and link_copy >= 0 and glitter_copy >= 0, "Sparks, Copy, Pairs, Link copy and Glitter copy are GPU systems"):
 				return
 		var sets: Dictionary = player.call("_test_read_gpu_point_sets", sparks)
 		if not check(sets.get("result", -1) == 0, "GPU Point Set readback: " + str(sets.get("error", ""))):
 			return
 		var publishes: Array = sets["publishes"]
-		if not check(publishes.size() == 2, "Sparks publishes Spark deaths and Spark emits"):
+		if not check(publishes.size() == 3, "Sparks publishes Spark deaths, Spark emits and Spark glitter"):
 			return
 		for item in publishes:
-			if item["events"] == 1:
+			if item["events"] & 255 == 1:
 				deaths_item = item
-			elif item["events"] == 2:
+			elif (item["events"] >> 8) & 255 != 0:
+				glitter_item = item
+			else:
 				emits_item = item
-		if not check(not deaths_item.is_empty() and not emits_item.is_empty(), "One deaths and one Emit Event publish"):
+		if not check(not deaths_item.is_empty() and not emits_item.is_empty() and not glitter_item.is_empty(), "One deaths and two Emit Event publishes"):
 			return
-		if not check(compare(deaths_item) and compare(emits_item), "Frame %d: the GPU regions equal the Core reference" % frame):
+		if not check(compare(deaths_item) and compare(emits_item) and compare(glitter_item), "Frame %d: the GPU regions equal the Core reference" % frame):
 			return
 		var region: PackedByteArray = deaths_item["region"]
 		for i in region.decode_u32(0):
@@ -102,6 +111,8 @@ func run() -> void:
 					"Death %d of frame %d is a spark: %s" % [i, frame, at]):
 				return
 			died[spark] = died.get(spark, 0) + 1
+		if not check_glitter(glitter_item, glitter, frame):
+			return
 		emitted += (emits_item["region"] as PackedByteArray).decode_u32(0)
 		echoes = (player.call("_test_read_cpu_particles", echo) as PackedFloat64Array).size() / 10
 		var link_sets: Dictionary = player.call("_test_read_gpu_point_sets", pairs)
@@ -121,6 +132,17 @@ func run() -> void:
 	if not check(died.size() == SPARKS and died.values().all(func(count): return count == 1), "Every spark dies exactly once"):
 		return
 	if not check(emitted >= SPARKS, "Emit Event points appear (each spark fires from 0.1 s until it dies)"):
+		return
+	print("OBS: Glitter of sparks ", glitter)
+	if not check(glitter.size() == SPARKS / 2 and emitted > glitter.values().reduce(func(sum, count): return sum + count, 0),
+			"Each spark of an even index fires Glitter, and Spark emits holds more than those"):
+		return
+	var tinted: Dictionary = player.call("_test_read_gpu_particles", glitter_copy)
+	if not check(tinted.get("result", -1) == 0, "Glitter copy readback"):
+		return
+	var velocity: PackedFloat32Array = tinted["state"]
+	if not check(Vector2(velocity[0], velocity[1]).length() < 1e-3 and absf(fposmod(velocity[2], 2.0) - 1.0) < 1e-2,
+			"Glitter copy reads the Velocity (0, 0, i + 1) of an even spark: %s" % velocity.slice(0, 3)):
 		return
 	# Copy: particle 0 sits on the first death of some frame + (0, 1, 0) (read on the GPU, one frame late).
 	var copied: Dictionary = player.call("_test_read_gpu_particles", copy)
@@ -157,6 +179,21 @@ func run() -> void:
 	await process_frame
 	print("PASS: Godot GPU Event Points match the Core reference")
 	quit(0)
+
+
+# The Glitter points of one frame: sparks of even indices, with the Velocity in the first user column.
+func check_glitter(item: Dictionary, seen: Dictionary, frame: int) -> bool:
+	var region: PackedByteArray = item["region"]
+	var capacity: int = item["points"]
+	for i in region.decode_u32(0):
+		var spark := roundi((point(region, capacity, i).x + 2.0) / 0.25)
+		var lane := (8 + 18 * capacity + i * 4) * 4
+		var velocity := Vector3(region.decode_float(lane), region.decode_float(lane + 4), region.decode_float(lane + 8))
+		if not check(spark % 2 == 0 and velocity.distance_to(Vector3(0, 0, 0.00001 * (spark + 1))) < 1e-7,
+				"Glitter %d of frame %d: spark %d, Velocity %s" % [i, frame, spark, velocity]):
+			return false
+		seen[spark] = seen.get(spark, 0) + 1
+	return true
 
 
 # The broken links of one frame: the region's PointA and PointB columns follow the 18 words a point of every region.

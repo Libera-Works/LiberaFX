@@ -117,6 +117,30 @@ auto readEnds(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& so
     return source.endColumns[0] != source.endColumns[1] && std::max(source.endColumns[0], source.endColumns[1]) < point_set::kLbMaxUserColumns;
 }
 
+// #347 the particle values that a set stores: u16 count, then for each u16 user column (0-based) and u16 value: 0 to 255 the attribute
+// slot of Editor/Assets/Gpu/Layout.json, from 256 on a named attribute of the particle. Only Velocity (1) is known.
+auto readValues(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
+    const auto word = [&] {
+        const auto value = static_cast<std::uint32_t>(cursor[0] | cursor[1] << 8);
+        cursor += 2;
+        left -= 2;
+        return value;
+    };
+    if (left < 2) return false;
+    const auto count = word();
+    if (count > 1 || left < std::size_t{count} * 4) return false;
+    if (count == 0) return true;
+    source.velocityColumn = word();
+    return word() == gpu_point_set::kLbValueVelocity && source.velocityColumn < point_set::kLbMaxUserColumns;
+}
+
+// #347 the user column of Velocity: four floats a point, the last one 0.
+auto storeVelocity(point_set::PointSet& set, std::uint32_t at, std::vector<float> column) -> Result {
+    auto columns = std::vector<std::vector<float>>(at + std::size_t{1});
+    columns[at] = std::move(column);
+    return set.setUserColumns(std::move(columns));
+}
+
 // After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none), then the sort (readSort), then
 // Constrain Points (#193).
 auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
@@ -252,7 +276,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         if (kind == 9 || kind == 10) {
             // #140 GPU Particle Points (9): u32 points; GPU Topology Points (10): u32 points, u32 segments; then u8 flags
             // (1: CPU readers, read back; 2, only on 9: broken links, #193, then u8 the user columns of PointA and PointB;
-            // 4, alone and only on 9: spray of water, #399, then the Fluid 3D's name: a u32 length and UTF-8, for a message).
+            // 4, alone and only on 9: spray of water, #399, then the Fluid 3D's name: a u32 length and UTF-8, for a message);
+            // 9 without broken links and spray: the stored values (readValues).
             // The GPU fills a reserved region; `set` is the CPU copy the engine hands back.
             auto source = std::make_unique<PointSetSource>();
             source->gpuSource = kind == 9 ? 1 : 2;
@@ -275,6 +300,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 rest -= length;
             }
             if (source->gpuLinks && (source->gpuPoints > gpu_point_set::kLbMaxBrokenLinks || !readEnds(at, rest, *source))) return Result::InvalidBinary;
+            if (kind == 9 && !source->gpuLinks && !spray && !readValues(at, rest, *source)) return Result::InvalidBinary;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, kind == 10); status != Result::Ok) return status;
             source->set = std::move(empty);
@@ -565,23 +591,25 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             return Result::Ok;
         }
         if (kind == 1 || kind == 11) {
-            // 11 #152 Event Points: u8 event kinds (kLbEvent* mask), then the system id like Particle Points. Broken links
-            // (#193, alone in the mask) have the user columns of PointA and PointB after it.
-            auto events = std::uint8_t{};
+            // 11 #152 Event Points: u8 event kinds (kLbEvent* mask), u8 the names of the Emit Events (#347), then the system id like Particle Points. Broken links
+            // (#193, alone in the mask) have the user columns of PointA and PointB after it, the others the stored values (readValues).
+            auto events = std::uint8_t{}, names = kLbAnyEventName;
             if (kind == 11) {
-                if (rest < 1 || *at == 0 || (*at != kLbEventBroken && (*at & ~kLbEventKinds) != 0)) return Result::InvalidBinary;
+                if (rest < 2 || at[1] == 0 || *at == 0 || (*at != kLbEventBroken && (*at & ~kLbEventKinds) != 0)) return Result::InvalidBinary;
                 events = *at;
-                ++at;
-                --rest;
+                names = at[1];
+                at += 2;
+                rest -= 2;
             }
             if (rest < 16) return Result::InvalidBinary;
             auto source = std::make_unique<PointSetSource>();
             source->particles = true;
             source->events = events;
+            source->eventNames = names;
             std::copy_n(at, 16, source->system.begin());
             at += 16;
             rest -= 16;
-            if (events == kLbEventBroken && !readEnds(at, rest, *source)) return Result::InvalidBinary;
+            if (!(events == kLbEventBroken ? readEnds(at, rest, *source) : readValues(at, rest, *source))) return Result::InvalidBinary;
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
@@ -796,7 +824,7 @@ auto PointSetLibrary::captureEvents(PointSetSource& source, const std::vector<Ev
     auto& vertices = source.captured;
     vertices.clear();
     for (const auto& event : events)
-        if ((event.kind & source.events) != 0) vertices.push_back(event.vertex);
+        if (source.holds(event)) vertices.push_back(event.vertex);
     source.eventTotal += static_cast<double>(vertices.size());
     auto view = LiberaProceduralModelView{};
     view.vertices = vertices.data();
@@ -810,9 +838,15 @@ auto PointSetLibrary::captureEvents(PointSetSource& source, const std::vector<Ev
             column.assign(vertices.size() * 4, 0.0f);
             auto point = std::size_t{};
             for (const auto& event : events)
-                if ((event.kind & source.events) != 0) column[point++ * 4] = event.ends[end];
+                if (source.holds(event)) column[point++ * 4] = event.ends[end];
         }
         if (const auto status = set->setUserColumns(std::move(columns)); status != Result::Ok) return status;
+    } else if (source.storesVelocity()) {
+        auto column = std::vector<float>{};
+        column.reserve(vertices.size() * 4);
+        for (const auto& event : events)
+            if (source.holds(event)) column.insert(column.end(), {event.velocity[0], event.velocity[1], event.velocity[2], 0.0f});
+        if (const auto status = storeVelocity(*set, source.velocityColumn, std::move(column)); status != Result::Ok) return status;
     }
     if (const auto status = source.adopt(std::move(set), textures()); status != Result::Ok) return status;
     ++revision;
@@ -915,6 +949,8 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         const auto& data = system->particleData;
         auto& vertices = source->captured;
         vertices.clear();
+        const auto storesVelocity = source->storesVelocity();
+        auto velocities = std::vector<float>{};
         // The live particles are the first `live` active indices (the rest of the table is stale).
         for (auto index = std::size_t{}; index < system->live; ++index)
         {
@@ -928,6 +964,8 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
             const auto finite = gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
                 math::particleSeed(system->seed, data.id[slot]), size, color, vertex);
             if (finite) vertices.push_back(vertex);
+            if (finite && storesVelocity)
+                velocities.insert(velocities.end(), {static_cast<float>(velocity[0]), static_cast<float>(velocity[1]), static_cast<float>(velocity[2]), 0.0f});
             if (vertices.size() >= 1000000) break; // point_set's point limit
         }
         auto view = LiberaProceduralModelView{};
@@ -935,6 +973,8 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         view.vertexCount = static_cast<std::uint32_t>(vertices.size());
         auto set = std::make_shared<point_set::PointSet>();
         if (const auto status = set->configure(view); status != Result::Ok) return status;
+        if (storesVelocity)
+            if (const auto status = cpu_particle_detail::storeVelocity(*set, source->velocityColumn, std::move(velocities)); status != Result::Ok) return status;
         if (const auto status = source->adopt(std::move(set), pointSets->textures()); status != Result::Ok) return status;
         ++pointSets->revision;
     }
@@ -1063,8 +1103,9 @@ auto CpuParticleWorld::setGpuPointSet(std::size_t index, const std::uint32_t* wo
     auto& source = *library.sources[index];
     auto set = std::make_shared<point_set::PointSet>();
     if (const auto status = gpu_point_set::decode(words, count, source.gpuPoints, source.gpuPrimitives,
-            source.gpuSource == 2 ? gpu_point_set::kLbKindTopology : source.gpuLinks ? gpu_point_set::kLbKindLinks : gpu_point_set::kLbKindParticles,
-            *set, source.endColumns);
+            source.gpuSource == 2 ? gpu_point_set::kLbKindTopology : source.gpuLinks ? gpu_point_set::kLbKindLinks
+                : source.storesVelocity() ? gpu_point_set::kLbKindValues : gpu_point_set::kLbKindParticles,
+            *set, source.gpuLinks ? source.endColumns : &source.velocityColumn);
         status != Result::Ok)
         return status == Result::NonFinite ? Result::InvalidArgument : status;
     if (const auto status = source.adopt(std::move(set), library.textures()); status != Result::Ok) return status;
@@ -1103,8 +1144,10 @@ void CpuParticleWorld::Impl::rebuildGpuData()
         reservation.lines = source->gpuSource == 2;
         reservation.points = source->gpuPoints;
         reservation.primitives = source->gpuPrimitives;
-        reservation.links = source->gpuLinks;
-        std::copy_n(source->endColumns, 2, reservation.endColumns);
+        const auto stored = source->storesVelocity();
+        reservation.userColumns = source->gpuLinks ? 2u : stored ? 1u : 0u;
+        if (source->gpuLinks) std::copy_n(source->endColumns, 2, reservation.columns);
+        else if (stored) reservation.columns[0] = source->velocityColumn;
     }
     auto tail = std::uint32_t{};
     gpuFieldData[point_set::kLbGpuBlockWord] = point_set::packGpu(sets.data(), sets.size(), gpuFieldData, reservations.data(), &tail);
@@ -1156,16 +1199,42 @@ void System::recordEventPoint(std::uint8_t kind, std::uint32_t slot) noexcept
     if (makeEventPoint(kind, slot, event)) eventPoints.push_back(event);
 }
 
-void System::deferEmittedEvent(BatchEvents& blockEvents, std::uint32_t slot) const noexcept
+static auto eventName(double name) noexcept -> std::uint8_t
+{
+    return static_cast<std::uint8_t>(1u << (name >= 0 && name < kLbMaxEventNames ? static_cast<std::uint32_t>(name) : 0u));
+}
+
+void System::recordEmittedEvent(std::uint32_t slot, double name) noexcept
 {
     if ((eventPointKinds & kLbEventEmitted) == 0) return;
-    if (blockEvents.points.size() >= kLbMaxEventPoints)
+    if (eventPoints.size() <= runEvents)
+    {
+        const auto before = eventPoints.size();
+        recordEventPoint(kLbEventEmitted, slot);
+        if (eventPoints.size() == before) return;
+    }
+    eventPoints.back().names |= eventName(name);
+}
+
+void System::deferEmittedEvent(BatchEvents& blockEvents, std::uint32_t slot, double name) const noexcept
+{
+    if ((eventPointKinds & kLbEventEmitted) == 0) return;
+    // One point for each particle and stage (#347); the commands run particle by particle.
+    auto& points = blockEvents.points;
+    if (points.size() > blockEvents.stageBegin && points.back().slot == slot)
+    {
+        points.back().event.names |= eventName(name);
+        return;
+    }
+    if (points.size() >= kLbMaxEventPoints)
     {
         ++blockEvents.extra;
         return;
     }
     auto point = BatchEvents::Point{slot, {}};
-    if (makeEventPoint(kLbEventEmitted, slot, point.event)) blockEvents.points.push_back(point);
+    if (!makeEventPoint(kLbEventEmitted, slot, point.event)) return;
+    point.event.names = eventName(name);
+    points.push_back(point); // reserved by the caller
 }
 
 void System::recordBatchEvent(const EventPoint& event) noexcept
@@ -1199,6 +1268,7 @@ bool System::makeEventPoint(std::uint8_t kind, std::uint32_t slot, EventPoint& e
     const double size[2] = {data.size[0][slot], data.size[1][slot]};
     const double color[4] = {data.color[0][slot], data.color[1][slot], data.color[2][slot], data.color[3][slot]};
     event.kind = kind;
+    for (auto lane = 0; lane < 3; ++lane) event.velocity[lane] = static_cast<float>(velocity[lane]);
     return gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
         particleSeed(seed, data.id[slot]), size, color, event.vertex);
 }

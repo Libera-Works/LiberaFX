@@ -65,7 +65,7 @@ public static partial class ParticleSamples
         static GpuEditorState State(string id, int capacity, string spawnCode, string updateCode) => GpuPointSetState(id, capacity, spawnCode, updateCode);
     }
 
-    public const string GpuEventSparks = "Sparks", GpuEventDeaths = "Spark deaths", GpuEventEmits = "Spark emits",
+    public const string GpuEventSparks = "Sparks", GpuEventDeaths = "Spark deaths", GpuEventEmits = "Spark emits", GpuEventGlitter = "Spark glitter", GpuEventGlitterCopy = "Glitter copy",
         GpuEventPairs = "Pairs", GpuEventLinks = "Snapped links", GpuEventLinkCopy = "Link copy", GpuEventLinkEcho = "Link echo";
 
     /// <summary>
@@ -73,6 +73,8 @@ public static partial class ParticleSamples
     /// once they are older than 0.1 s and die at 0.2 + id × 0.01 s. "Spark deaths" (deaths) and "Spark emits" (Emit Event)
     /// are their Event Points; GPU Copy moves particle i to the i-th death of the previous frame (y + 1), CPU Echo is born
     /// from the deaths read back.
+    /// #347 names and Velocity: a spark of an even id fires "Glitter", one whose id % 4 is not 2 fires "Smoke" (so id 0, 4, 8, 12 fire both in one
+    /// step); "Spark glitter" holds the first name. GPU Glitter copy puts particle i at the Velocity of its point i, 100000 times as large: (0, 0, id + 1).
     /// #193 broken links: four GPU Pairs snap their link at 0.25 s, by the second of their two Constraints (#469); "Snapped links" holds them, GPU Link copy puts particle i at
     /// (PointA, PointB, stretch) of link i, CPU Link echo is born from the links read back.
     /// </summary>
@@ -83,13 +85,16 @@ public static partial class ParticleSamples
         var sparks = root.AddChild("GpuParticle", GpuEventSparks, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, GpuPointSetParticles)], []),
             (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(GpuPointSetState("sparks", 64, """
                 @Position = float3(particleId * 0.25 - 2, 1, 0);
-                @Velocity = float3(0, 0, 0);
+                @Velocity = float3(0, 0, 0.00001 * (particleId + 1));
                 @Lifetime = 0.2 + particleId * 0.01;
                 @Size = float2(0.1, 0.1);
                 @Color = float4(1, 0.5, 0.1, 1);
                 """, """
-                let fired = emitEvent(saturate((@Age - 0.1) * 1000));
-                @Velocity = float3(0, 0, 0);
+                let old = saturate((@Age - 0.1) * 1000);
+                let quarter = frac(particleId * 0.25);
+                let glitter = emitEvent("Glitter", old * (1 - 2 * frac(particleId * 0.5)));
+                let smoke = emitEvent("Smoke", old * saturate(abs(quarter - 0.5) * 8));
+                @Velocity = float3(0, 0, 0.00001 * (particleId + 1));
                 """), GpuParticleEditorService.Json)));
         root.SetParameter(sparks, TopologyLayer.ProducerParameter, "string", GpuEventSparks);
         root.AddChild("GpuParticle", GpuPointSetCopy, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, GpuPointSetParticles)], []),
@@ -105,6 +110,19 @@ public static partial class ParticleSamples
                 @Position = select(lessthan(particleId, count), pointSetRead("Position", at) + float3(0, 1, 0), @Position);
                 @Velocity = float3(0, 0, 0);
                 """), GpuParticleEditorService.Json)));
+        root.AddChild("GpuParticle", GpuEventGlitterCopy, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, 2)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(GpuPointSetState("glitterCopy", 2, """
+                @Position = float3(0, -5, 0);
+                @Velocity = float3(0, 0, 0);
+                @Lifetime = 1000;
+                @Size = float2(0.05, 0.05);
+                @Color = float4(1, 1, 1, 1);
+                """, $$"""
+                let at = pointSetSample("{{GpuEventGlitter}}:vertex", particleId);
+                let count = pointSetCount("{{GpuEventGlitter}}:points");
+                @Position = select(lessthan(particleId, count), pointSetRead("Velocity:Float3", at) * 100000, @Position);
+                @Velocity = float3(0, 0, 0);
+                """, burst: 2), GpuParticleEditorService.Json)));
         root.System(false, 0, 30, 1, [1, .2, .2, 1], pointSet: GpuEventLinks, pointSetDomain: "vertex", name: GpuEventLinkEcho, size: .05);
         var pairsState = GpuPointSetState("pairs", 8, "@Lifetime = 1;", "@Velocity = float3(0, 0, 0);");
         var snap = GpuConstraintSamples.CreateSnap() with { Resources = pairsState.Program.Resources, Flow = pairsState.Program.Flow };
@@ -127,10 +145,11 @@ public static partial class ParticleSamples
                 @Velocity = float3(0, 0, 0);
                 """, burst: 4), GpuParticleEditorService.Json)));
         var attributes = new Builder();
-        foreach (var (name, system, kind) in new[]
-            { (GpuEventDeaths, GpuEventSparks, "death"), (GpuEventEmits, GpuEventSparks, "emitted"), (GpuEventLinks, GpuEventPairs, "broken") })
+        foreach (var (name, system, kind, fired) in new[]
+            { (GpuEventDeaths, GpuEventSparks, "death", ""), (GpuEventEmits, GpuEventSparks, "emitted", ""), (GpuEventLinks, GpuEventPairs, "broken", ""),
+                (GpuEventGlitter, GpuEventSparks, "emitted", "Glitter") })
         {
-            var events = attributes.Add(PointSetTable.EventsKind, name, ("system", "string", system), ("events", "string", kind));
+            var events = attributes.Add(PointSetTable.EventsKind, name, ("system", "string", system), ("events", "string", kind), (EventNames.Parameter, "string", fired));
             var output = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", name));
             attributes.Wire(events, output, "model", "points");
         }

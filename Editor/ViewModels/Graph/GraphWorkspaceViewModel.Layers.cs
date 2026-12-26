@@ -306,6 +306,9 @@ public sealed partial class GraphWorkspaceViewModel
                 LiberaFx.Converter.Cpu.PointSetTable.EffectiveValue(node, "events").GetString() == LiberaFx.Converter.Cpu.PointSetTable.BrokenEventsValue))
             foreach (var name in new[] { LiberaFx.Converter.Cpu.PointSetTable.PointAColumn, LiberaFx.Converter.Cpu.PointSetTable.PointBColumn })
                 if (columns.All(known => known.Name != name)) columns.Add(new PointAttributeColumns.Column(name, 1));
+        // #347: the points of particles, and of their events, have the particles' Velocity.
+        if (graph.Nodes.Any(LiberaFx.Converter.Cpu.PointSetTable.HasVelocity) && columns.All(known => known.Name != LiberaFx.Converter.Cpu.PointSetTable.VelocityAttribute))
+            columns.Add(new PointAttributeColumns.Column(LiberaFx.Converter.Cpu.PointSetTable.VelocityAttribute, 3));
         return columns;
     }
 
@@ -317,6 +320,14 @@ public sealed partial class GraphWorkspaceViewModel
             return LiberaFx.Services.Gpu.GpuPointSetSources.ScopeWaters(root).Select(node => node.Name).Distinct(StringComparer.Ordinal).ToArray();
         var names = LiberaFx.Converter.Cpu.WorldFieldTable.ScopeParticleSystems(root).Select(node => node.Name);
         return (events == LiberaFx.Converter.Cpu.PointSetTable.BrokenEventsValue ? names.Concat(LiberaFx.Converter.Cpu.PointSetTable.ConstrainedNames(root)) : names).Distinct(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>#347: the event names that the Emit Events of a particle system fire.</summary>
+    public IReadOnlyList<string> EventNames(string system)
+    {
+        var root = IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot;
+        return LiberaFx.Converter.Cpu.WorldFieldTable.ScopeParticleSystems(root).FirstOrDefault(node => node.Name == system) is { } source
+            ? LiberaFx.Converter.Cpu.EventNames.Of(source).Where(name => name.Length > 0).ToArray() : [];
     }
 
     public IReadOnlyList<string> PointSetNames() =>

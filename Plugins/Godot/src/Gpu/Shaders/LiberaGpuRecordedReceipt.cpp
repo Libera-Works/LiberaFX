@@ -147,6 +147,9 @@ bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
 // The stored word: anything above 1 is a damaged buffer.
 uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
+// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
+uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
+void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
@@ -220,10 +223,10 @@ void LiberaReceiptFail()
 bool LiberaReceiptShapes()
 {
     uint capacity = pc.Capacity;
-    return uint(_SourceParticles.length()) / LiberaParticle_ROWS >= capacity && uint(_CandidateParticles.length()) / LiberaParticle_ROWS >= capacity &&
-        uint(_CandidateIds.length()) >= capacity && uint(_ExpectedBirths.length()) >= capacity &&
 )LFX"
-R"LFX(        uint(_ExecutionTrace.length()) >= (capacity + 1u) * 2u && uint(_SourceReceipt.length()) >= 9u &&
+R"LFX(    return uint(_SourceParticles.length()) / LiberaParticle_ROWS >= capacity && uint(_CandidateParticles.length()) / LiberaParticle_ROWS >= capacity &&
+        uint(_CandidateIds.length()) >= capacity && uint(_ExpectedBirths.length()) >= capacity &&
+        uint(_ExecutionTrace.length()) >= (capacity + 1u) * 2u && uint(_SourceReceipt.length()) >= 9u &&
         uint(_SourceIds.length()) >= (pc.Bootstrap != 0u ? 1u : capacity);
 }
 

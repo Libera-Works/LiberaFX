@@ -15,7 +15,8 @@ internal interface IGpuInstructionHandler
 }
 
 /// <summary>The tables of the kernel that is being encoded, by name.</summary>
-internal sealed class GpuEncoding(IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<string> worldFields, IReadOnlyList<string> pointSets)
+internal sealed class GpuEncoding(IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<string> worldFields, IReadOnlyList<string> pointSets,
+    IReadOnlyList<string> eventNames)
 {
     private readonly Dictionary<string, uint> _resources = resources.Select((resource, index) => (resource.Id, Index: (uint)index))
         .ToDictionary(x => x.Id, x => x.Index, StringComparer.Ordinal);
@@ -27,6 +28,8 @@ internal sealed class GpuEncoding(IReadOnlyList<ResourceDeclaration> resources, 
     public ResourceDeclaration Resource(uint slot) => resources[(int)slot];
     public uint WorldField(string name) => (uint)GpuWorldFields.Index(worldFields, name);
     public uint PointSet(string name) => (uint)GpuPointSets.Index(pointSets, name);
+
+    public uint EventName(string name) => (uint)GpuEventNames.NumberOf(eventNames, name);
 
     /// <summary>The kernel's index of a table; equal tables are one.</summary>
     public uint CurveTable(GpuCurveTable table)
@@ -48,6 +51,7 @@ internal static class GpuInstructionHandlers
         registry.Encode(new WorldField(), GpuOp.WorldField);
         registry.Encode(new SceneDepth(), GpuOp.SceneDepth, GpuOp.SceneCollide);
         registry.Encode(new PointSet(), GpuOp.PointSetSample, GpuOp.PointSetRead, GpuOp.PointSetCount);
+        registry.Encode(new EmitEvent(), GpuOp.EmitEvent);
     }
 
     /// <summary>#270: one table lookup (docs/design/vm-speed.md, "F-Curve tables").</summary>
@@ -140,6 +144,14 @@ internal static class GpuInstructionHandlers
             if (check.Stage == KernelStage.Render)
                 check.Error(n, "SceneDepthStage", "Scene Depth is read in Spawn and Update kernels, not in render kernels.");
         }
+    }
+
+    /// <summary>#347: Resource is the event's name (null: none), integer.x its number.</summary>
+    private sealed class EmitEvent : IGpuInstructionHandler, IGpuOperatorChecks
+    {
+        public GpuInstructionWords Encode(GpuNode node, GpuEncoding encoding) => new(Integer: encoding.EventName(node.Resource?.Trim() ?? ""));
+        public GpuNodePayload Payload(GpuOp op) => new(Resource: true);
+        public void Validate(GpuNode n, GpuNodeCheck check) { }
     }
 
     private sealed class PointSet : IGpuInstructionHandler, IGpuOperatorChecks

@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
             pointSetPublishes = created;
             var copies = 0;
             foreach (var publish in publishes)
-                if (publish.events != 0) copies = Math.Max(copies, publish.Copies);
+                if (publish.EventKinds != 0) copies = Math.Max(copies, publish.Copies);
             if (copies != 0)
             {
                 events = LiberaGpuLayout.NewParticles(checked(program.capacity * copies));
@@ -66,7 +66,7 @@ namespace LiberaFx.Unity
                 else
                 {
                     resources.MarkSubmitted();
-                    publish.SnapshotParticles(publish.Payload.events != 0 ? events : resources.particles);
+                    publish.SnapshotParticles(publish.Payload.EventKinds != 0 ? events : resources.particles);
                 }
             }
             ClearEvents(); // #175: the snapshots read what the last frame recorded; this frame's steps start from no events.
@@ -97,7 +97,7 @@ namespace LiberaFx.Unity
         /// per-frame clear) and reads those copies back, so a test compares the region with Core's reference.</summary>
         internal void SnapshotEventsForTest(LiberaGpuPointSetPublish publish, LiberaGpuParticle[] copies)
         {
-            if (events == null || publish.Payload.events == 0 || copies.Length != LiberaGpuLayout.ParticleCount(events))
+            if (events == null || publish.Payload.EventKinds == 0 || copies.Length != LiberaGpuLayout.ParticleCount(events))
                 throw new InvalidOperationException("The system records no Event Points of this size.");
             publish.SnapshotParticles(events);
             events.GetData(copies);

@@ -825,7 +825,7 @@ auto System::ParticleOps::emitEvent(System& system, const Callback& context, std
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)particleData; (void)operation; (void)particle;
-    system.recordEventPoint(kLbEventEmitted, particle);
+    system.recordEmittedEvent(particle, call.inputs[0]);
     call.selectedBranch = 0;
     return Result::Ok;
 }

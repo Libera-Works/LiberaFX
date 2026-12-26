@@ -240,11 +240,11 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
             topology = &topologies[config.topology];
         }
         const auto slots = topology ? topology->pointCapacity : emitter.capacity * gpu_point_set::publishCopies(config.events);
-        if (config.slots != slots || config.regionWords != gpu_point_set::regionWords(config.points, config.primitives, config.events == gpu_point_set::kLbEventLinks) ||
+        if (config.slots != slots || config.regionWords != gpu_point_set::regionWords(config.points, config.primitives, gpu_point_set::publishColumns(config.events)) ||
             config.scratchWords != gpu_point_set::scratchWords(slots, topology ? slots : 0u))
             return fail(error, "A GPU Point Set's sizes do not match its source", Result::InvalidBinary);
         auto snapshot = createSnapshot(device, pipelines, config, topology ? TopologyCount : ParticleCount, [&](const GpuPointSetSnapshot& made) {
-            if (!topology) return particleBindings(config.events != 0 ? emitter.events : emitter.particles, made);
+            if (!topology) return particleBindings(gpu_point_set::eventKinds(config.events) != 0 ? emitter.events : emitter.particles, made);
             auto bindings = TypedArray<RDUniform>{};
             bindings.append(gpu_runtime_detail::storageUniform(0, topology->points));
             bindings.append(gpu_runtime_detail::storageUniform(1, topology->segments));
