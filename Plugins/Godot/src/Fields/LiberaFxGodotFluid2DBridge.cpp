@@ -446,7 +446,7 @@ void FluidRenderBridge::restartOnRenderThread(const FluidResources& resources, c
     clearOnRenderThread(resources, settings);
     *resources.simulationTime = 0;
     *resources.served = 0;
-    if (resources.fluidField) gpu_detail::removeFluidGrid(*device_, *resources.fluidField);
+    if (resources.fluidField) gpu_detail::forgetFluidGrid(*device_, *resources.fluidField);
     auto uniforms = PackedByteArray{};
     if (uniforms.resize(kLbUniformBytes) != OK) {
         recordError("Could not stage Fluid2D uniforms");

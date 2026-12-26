@@ -9,6 +9,7 @@
 #include <godot_cpp/variant/callable_custom.hpp>
 
 #include <cstring>
+#include <utility>
 
 namespace liberafx::godot_adapter::gpu_detail {
 
@@ -38,13 +39,18 @@ void GpuFieldReadbackState::received(std::uint32_t slot, const std::uint32_t* wo
         }
     }
     std::lock_guard<std::mutex> guard(lock);
-    if (slot < Ring) pending[slot] = false;
+    if (slot < Ring)
+    {
+        pending[slot] = false;
+        if (std::exchange(forgotten[slot], false)) return;
+    }
     if (count < Words) return;
     points = std::move(decoded);
     ids = std::move(keys);
     latencySteps = slot < Ring ? static_cast<int>(step - enqueued[slot]) : 0;
     dropped = words[1];
     fresh = true;
+    ++deliveries;
 }
 
 auto GpuFieldReadbackState::consume(std::vector<double>& outPoints, std::vector<std::uint64_t>& outIds, int& latency) -> bool
@@ -190,6 +196,13 @@ auto recordFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& 
     device.compute_list_dispatch(list, (capacity + 63u) / 64u, 1, 1);
     device.compute_list_end();
     return queueFieldReadback(device, shared, free);
+}
+
+void forgetFieldReadback(GpuFieldReadbackState& state)
+{
+    std::lock_guard<std::mutex> guard(state.lock);
+    state.forgotten = state.pending;
+    state.fresh = false;
 }
 
 void releaseFieldReadback(RenderingDevice& device, std::shared_ptr<GpuFieldReadbackState>& state)

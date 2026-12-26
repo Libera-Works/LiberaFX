@@ -87,6 +87,7 @@ namespace LiberaFx.Unity
         {
             if (grid == null) return;
             Pool.Release(key, grid);
+            if (LiberaGpuRetirement.Ended) Trim(); // #549: nobody plays another fluid
         }
 
         private static LiberaFluidGrid Replace(LiberaFluidGridKey key, LiberaFluidGrid lost)

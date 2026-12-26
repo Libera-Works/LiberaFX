@@ -16,6 +16,46 @@ namespace LiberaFx.Unity
         // release. Keep the physical wrappers alive and report the failure.
         static readonly List<Action> quarantine = new List<Action>();
 
+        // What waits for the GPU. ready: whether its read-backs have come (null: it has none).
+        sealed class Held
+        {
+            internal Action release;
+            internal Func<bool> ready;
+        }
+        static readonly HashSet<Held> held = new HashSet<Held>();
+
+        /// <summary>#549: the player quits, or the editor quits or loads the scripts anew. No frame follows in which something
+        /// could wait, so what is held goes now, and what retires from here on goes at once. Effects may still be alive.</summary>
+        internal static bool Ended { get; private set; }
+
+#if !UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void EndWithThePlayer() => Application.quitting += End;
+#endif
+
+        static void End()
+        {
+            Ended = true;
+            foreach (var item in new List<Held>(held)) Finish(item);
+            LiberaGpuPool.Trim(true);
+        }
+
+        static void Finish(Held item)
+        {
+            if (!held.Remove(item)) return;
+            if (item.ready != null && !item.ready()) AsyncGPUReadback.WaitAllRequests();
+            item.release();
+            PendingCount--;
+        }
+
+        static Held Hold(Action release, Func<bool> ready = null)
+        {
+            var item = new Held { release = release, ready = ready };
+            held.Add(item);
+            PendingCount++;
+            return item;
+        }
+
         // Runs the steps, one in each frame of the game.
         static void RunInGame(IEnumerator steps)
         {
@@ -45,14 +85,30 @@ namespace LiberaFx.Unity
         }
 
         [UnityEditor.InitializeOnLoadMethod]
-        static void ContinueInEditMode() => UnityEditor.EditorApplication.playModeStateChanged += change =>
+        static void ContinueInEditMode()
         {
-            if (change != UnityEditor.PlayModeStateChange.EnteredEditMode) return;
-            if (host != null) DestroyImmediate(host.gameObject);
-            var left = running.ToArray();
-            running.Clear();
-            foreach (var steps in left) RunInEditor(steps);
-        };
+            UnityEditor.EditorApplication.quitting += End;
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += End;
+            UnityEditor.EditorApplication.playModeStateChanged += change =>
+            {
+                if (change != UnityEditor.PlayModeStateChange.EnteredEditMode) return;
+                if (host != null) DestroyImmediate(host.gameObject);
+                var left = running.ToArray();
+                running.Clear();
+                foreach (var steps in left) RunInEditor(steps);
+                RunInEditor(EmptyThePool());
+            };
+        }
+
+        // #549: the game's frames free the emptied chunks of the GPU pool. After the last one the editor's loop does it.
+        static IEnumerator EmptyThePool()
+        {
+            while (held.Count != 0 || LiberaGpuPool.Waiting)
+            {
+                LiberaGpuPool.Trim();
+                yield return null;
+            }
+        }
 
         static void RunInEditor(IEnumerator steps)
         {
@@ -77,31 +133,31 @@ namespace LiberaFx.Unity
         internal static void RetireRecordedFence(Action release, GraphicsFence fence, Action unknown=null)
         {
             if (release==null) return;
-            PendingCount++;
+            var item = Hold(release);
+            if (Ended) { Finish(item); return; }
             if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
             {
                 unknown?.Invoke();
-                Quarantine(release);
+                Quarantine(item);
                 return;
             }
-            Run(AfterStrictFence(release, fence, unknown));
+            Run(AfterStrictFence(item, fence, unknown));
         }
 
-        static IEnumerator AfterStrictFence(Action release, GraphicsFence fence, Action unknown)
+        static IEnumerator AfterStrictFence(Held item, GraphicsFence fence, Action unknown)
         {
             while (true)
             {
                 if (!TryPollStrictFence(fence, out bool passed))
                 {
                     unknown?.Invoke();
-                    Quarantine(release);
+                    Quarantine(item);
                     yield break;
                 }
                 if (passed) break;
                 yield return null;
             }
-            release();
-            PendingCount--;
+            Finish(item);
         }
 
         internal static void Retire(ComputeBuffer particles, ComputeBuffer args, Mesh mesh, bool queuedDraw)
@@ -116,13 +172,14 @@ namespace LiberaFx.Unity
         internal static void Retire(Action release, bool requireFence = false, Func<bool> consumersReady = null)
         {
             if (release == null) return;
-            PendingCount++;
-            Run(AfterFrame(release, requireFence, consumersReady));
+            var item = Hold(release, consumersReady);
+            if (Ended) Finish(item);
+            else Run(AfterFrame(item, requireFence));
         }
 
-        static IEnumerator AfterFrame(Action release, bool requireFence, Func<bool> consumersReady)
+        static IEnumerator AfterFrame(Held item, bool requireFence)
         {
-            while (consumersReady != null && !consumersReady()) yield return null;
+            while (item.ready != null && !item.ready()) yield return null;
             // Go on in the next frame, after queued camera draws have been submitted. The editor's loop may run once more
             // before they are. (WaitForEndOfFrame does not resume in the Editor's batch mode.)
             yield return null;
@@ -131,10 +188,10 @@ namespace LiberaFx.Unity
             {
                 if (!TryCreateStrictFence(out var strict))
                 {
-                    Quarantine(release);
+                    Quarantine(item);
                     yield break;
                 }
-                var steps = AfterStrictFence(release, strict, null);
+                var steps = AfterStrictFence(item, strict, null);
                 while (steps.MoveNext()) yield return null;
                 yield break;
             }
@@ -143,13 +200,13 @@ namespace LiberaFx.Unity
                 var fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
                 while (!fence.passed) yield return null;
             }
-            release();
-            PendingCount--;
+            Finish(item);
         }
 
-        static void Quarantine(Action release)
+        static void Quarantine(Held item)
         {
-            quarantine.Add(release);
+            if (!held.Remove(item)) return;
+            quarantine.Add(item.release);
             Debug.LogError("Libera GPU private-generation retirement has no valid completion fence. Resources are retained; they are not reusable.");
         }
 

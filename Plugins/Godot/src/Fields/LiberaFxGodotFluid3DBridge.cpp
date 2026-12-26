@@ -491,7 +491,8 @@ void Bridge::restart(const Resources& resources)
         if (!self->device_ || !resources.uniforms.is_valid()) return;
         self->clearOnRenderThread(resources);
         *resources.time = 0;
-        if (resources.fluidField) gpu_detail::removeFluidGrid(*self->device_, *resources.fluidField);
+        if (resources.fluidField) gpu_detail::forgetFluidGrid(*self->device_, *resources.fluidField);
+        if (resources.readback) gpu_detail::forgetFieldReadback(*resources.readback); // its points
     });
 }
 

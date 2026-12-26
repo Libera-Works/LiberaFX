@@ -46,6 +46,7 @@ struct FluidFieldReadbackState {
     // Render thread (record) and download callbacks, under lock.
     std::mutex lock;
     std::array<bool, Ring> pending{};
+    std::array<bool, Ring> forgotten{}; // in flight, and of a fluid that has begun anew since
     std::array<std::uint32_t, Ring> enqueued{};
     std::array<std::array<double, 16>, Ring> matrices{}; // row-major domain -> effect when recorded
     std::uint32_t step = 0;
@@ -75,6 +76,8 @@ auto fluidGridFrame() -> std::uint64_t; // main thread: the number of this frame
 void beginFluidGrid(godot::RenderingDevice& device, FluidFieldReadbackState& state);
 // Render thread, after FieldGridGpu wrote the grid into `grid`.
 void fluidGridMade(FluidFieldReadbackState& state, const godot::RID& grid, const std::array<double, 16>& domainToEffect);
+// Render thread, when the fluid begins anew: nobody finds its grid until it steps again, on the GPU or on the CPU.
+void forgetFluidGrid(godot::RenderingDevice& device, FluidFieldReadbackState& state);
 // Render thread, before the fluid's buffers go.
 void removeFluidGrid(godot::RenderingDevice& device, FluidFieldReadbackState& state);
 // Render thread: uploads a reader's words (the first `upload` of `count`) and copies the grids that they read behind them.

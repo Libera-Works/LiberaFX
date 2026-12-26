@@ -1,0 +1,94 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #549: what GPU particles held in a game goes when the game ends, also when nothing plays after it. The frames of the game free the
+    /// emptied pools (LiberaGpuPool); once there are none, the editor's loop must. Before, the buffers stayed until the scripts were
+    /// loaded anew, and Unity reported each ("GarbageCollector disposing of ComputeBuffer"). gpu-children-small.lfxp (draw-order
+    /// fixtures; set LIBERAFX_DRAW_ORDER_FIXTURES=DIR). Exits the Editor (0 = pass).
+    /// </summary>
+    [InitializeOnLoad]
+    public static class LiberaGpuEndOfGameVerification
+    {
+        const string Key = "LiberaGpuEndOfGameVerification.Active";
+        const double LimitSeconds = 20; // the hold is 2 s
+        static LiberaFxEffect effect;
+        static long playing;
+        static double ended;
+
+        static LiberaGpuEndOfGameVerification() => EditorApplication.playModeStateChanged += Changed;
+
+        public static void Run()
+        {
+            SessionState.SetBool(Key, true);
+            EditorSettings.enterPlayModeOptionsEnabled = false;
+            EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
+        }
+
+        static void Changed(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(Key, false)) return;
+            try
+            {
+                if (state == PlayModeStateChange.EnteredPlayMode)
+                {
+                    var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
+                    Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_DRAW_ORDER_FIXTURES.");
+                    var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+                    var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-children-small.lfxp"));
+                    asset.SetPackageBytes(bytes);
+                    new GameObject("Camera").AddComponent<Camera>().transform.position = new Vector3(0, 0, -5);
+                    var owner = new GameObject("End of game");
+                    owner.SetActive(false);
+                    effect = owner.AddComponent<LiberaFxEffect>();
+                    Require(effect.ConfigureForSession(asset, LiberaPerViewVerification.GpuBindings(bytes)) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    effect.SkipUnseenDraws = false;
+                    owner.SetActive(true);
+                    Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
+                    Require(effect.SendSignal("Child", Vector3.zero) == NativeResult.Ok, "Fire Child: " + effect.LastError);
+                    EditorApplication.update += Playing;
+                }
+                else if (state == PlayModeStateChange.EnteredEditMode)
+                {
+                    ended = EditorApplication.timeSinceStartup;
+                    EditorApplication.update += After;
+                }
+            }
+            catch (Exception error) { Finish(error); }
+        }
+
+        static void Playing()
+        {
+            if (Time.frameCount < 30) return;
+            EditorApplication.update -= Playing;
+            playing = LiberaGpuPool.Read().bytes;
+            EditorApplication.isPlaying = false;
+        }
+
+        static void After()
+        {
+            var left = LiberaGpuPool.Read();
+            var waited = EditorApplication.timeSinceStartup - ended;
+            if (playing > 0 && left.bytes != 0 && waited < LimitSeconds) return;
+            EditorApplication.update -= After;
+            Debug.Log($"GPU pools: {playing} bytes in the game, {left.bytes} left {waited:F1} s after it; {LiberaGpuParticleRuntime.PendingRetirements} waiting for the GPU");
+            Finish(playing <= 0 ? new InvalidOperationException("The effect holds a pool in the game.")
+                : left.bytes != 0 || left.pools != 0 ? new InvalidOperationException("The pools go when the game has ended.") : null);
+        }
+
+        static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+
+        static void Finish(Exception error)
+        {
+            SessionState.EraseBool(Key);
+            if (error != null) Debug.LogException(error);
+            else Debug.Log("PASS: Unity's GPU pools go when the game has ended");
+            EditorApplication.isPlaying = false;
+            EditorApplication.delayCall += () => LiberaVerification.End(error == null ? 0 : 1);
+        }
+    }
+}

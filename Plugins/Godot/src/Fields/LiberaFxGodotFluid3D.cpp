@@ -487,10 +487,21 @@ void PackageFluid3DRenderer::testFluidFields(Array& out) const
     for (const auto& state : impl_->active)
     {
         const auto& field = state->resources.fluidField;
-        if (!field) continue;
+        const auto& points = state->resources.readback;
+        if (!field && !points) continue;
         auto item = Dictionary{};
-        std::lock_guard<std::mutex> guard(field->lock);
         item["kind"] = "Fluid 3D";
+        if (points)
+        {
+            std::lock_guard<std::mutex> guard(points->lock);
+            item["points"] = points->deliveries;
+        }
+        if (!field)
+        {
+            out.append(item);
+            continue;
+        }
+        std::lock_guard<std::mutex> guard(field->lock);
         item["tag"] = String::utf8(field->config.tags.front().c_str());
         item["deliveries"] = field->deliveries;
         item["grids"] = field->grids.load();

@@ -1678,6 +1678,7 @@
         "Plugins/Unity/Runtime/Gpu/LiberaGpuPool.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Pool.cs",
         "Plugins/Unity/Editor/Tests/Gpu/LiberaGpuPoolVerification.cs",
+        "Plugins/Unity/Editor/Tests/Gpu/LiberaGpuEndOfGameVerification.cs",
         "Plugins/Unity/Editor/Tests/Gpu/LiberaGpuStagesVerification.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuDrawStages.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Stages.cs",
@@ -1701,7 +1702,7 @@
         "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap",
           "Libera.Runtime.GpuPoolScope.Equal", "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy", "Libera.Runtime.GpuPoolScope.HoldEmptyPool", "Libera.Runtime.GpuOnlyInstances", "Libera.Runtime.GpuStages.Scene", "Libera.Runtime.GpuStages.Slot"],
         "godot": ["gpu_children_smoke", "gpu_pool_scope_smoke", "gpu_live_instances_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuEndOfGameVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--statistics"],
@@ -3408,9 +3409,11 @@
         "Core/tests/Fields/WorldFieldFluidsTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaFluidFieldTests.cpp",
         "Plugins/Godot/Tests/fluid_field_smoke.gd",
+        "Plugins/Godot/Tests/fluid_off_on_smoke.gd",
         "Plugins/Godot/Tests/gpu_fluid_smoke.gd",
         "Plugins/Godot/Tests/flow_map_smoke.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidFieldVerification.cs",
+        "Plugins/Unity/Editor/Tests/Fields/LiberaFluidOffAndOnVerification.cs",
         "Plugins/Unity/Editor/Tests/Fields/LiberaGpuFluidVerification.cs",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFlowMapVerification.cs",
         "Tests/WorldFieldTests.FluidGrids.cs", "Tests/WorldFieldTests.FlowMaps.cs", "Tests/WorldFieldTests.FluidPushes.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
@@ -3420,8 +3423,8 @@
       "tests": {
         "ctest": ["liberafx_world_field_fluids_tests"],
         "unreal": ["Libera.Runtime.FluidField", "Libera.Runtime.FluidOffAndOn", "Libera.Runtime.GpuFluid", "Libera.Runtime.FlowMap"],
-        "godot": ["fluid_field_smoke", "gpu_fluid_smoke", "flow_map_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluidFieldVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run", "LiberaFx.Unity.Editor.LiberaFlowMapVerification.Run"]
+        "godot": ["fluid_field_smoke", "fluid_off_on_smoke", "gpu_fluid_smoke", "flow_map_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluidFieldVerification.Run", "LiberaFx.Unity.Editor.LiberaFluidOffAndOnVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run", "LiberaFx.Unity.Editor.LiberaFlowMapVerification.Run"]
       },
       "smoke": {
         "ctest": ["liberafx_world_field_fluids_tests"],
@@ -6735,7 +6738,7 @@
         "dotnet": ["--engine-renderers", "--package-needs", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
         "ctest": ["liberafx_renderer_level_tests"],
         "godot": ["quality_branch_smoke"],
-        "unreal": ["Libera.Runtime.RendererInUse", "Libera.Runtime.FluidOffAtLevel", "Libera.Editor.Spawnable.RendererCheck"],
+        "unreal": ["Libera.Runtime.RendererInUse", "Libera.Runtime.FluidOffAtLevel", "Libera.Runtime.GpuPartBelowSm5", "Libera.Editor.Spawnable.RendererCheck"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run"]
       },
       "smoke": {

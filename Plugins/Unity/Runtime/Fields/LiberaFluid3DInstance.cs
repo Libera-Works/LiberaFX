@@ -159,6 +159,7 @@ namespace LiberaFx.Unity
                 started = false;
                 LastSubsteps = 0;
                 FluidField?.Stop();
+                FieldReadback?.Stop();
             }
             Stopped = stopped;
         }

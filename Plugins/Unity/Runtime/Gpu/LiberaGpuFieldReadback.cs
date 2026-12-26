@@ -36,6 +36,7 @@ namespace LiberaFx.Unity
         readonly float cell;
         GraphicsBuffer cells;
         int pending, step;
+        int run; // counts the stops: a table that was asked for before the last one is dropped
         double[] points = Array.Empty<double>();
         ulong[] ids = Array.Empty<ulong>();
         int latencySteps;
@@ -71,13 +72,16 @@ namespace LiberaFx.Unity
         internal void Finish()
         {
             var enqueued = step;
+            var asked = run;
             ++pending;
-            AsyncGPUReadback.Request(cells, request => Received(request, enqueued));
+            AsyncGPUReadback.Request(cells, request => Received(request, enqueued, asked));
         }
 
         /// <summary>Set by the render scope each frame: a Field collected these tags in the last advance.</summary>
         internal bool Enabled { get; set; }
         internal int LatencySteps => latencySteps;
+        /// <summary>Tables received (tests).</summary>
+        internal int Deliveries { get; private set; }
 
         /// <summary>After the interpreter wrote this step's particles.</summary>
         internal void Step(ComputeBuffer particles, int capacity)
@@ -93,10 +97,10 @@ namespace LiberaFx.Unity
             Finish();
         }
 
-        void Received(AsyncGPUReadbackRequest request, int enqueued)
+        void Received(AsyncGPUReadbackRequest request, int enqueued, int asked)
         {
             --pending;
-            if (disposed || request.hasError) return;
+            if (disposed || asked != run || request.hasError) return;
             var words = request.GetData<uint>();
             if (words.Length < Words) return;
             var decoded = new List<double>();
@@ -116,6 +120,7 @@ namespace LiberaFx.Unity
             ids = keys.ToArray();
             latencySteps = step - enqueued;
             fresh = true;
+            ++Deliveries;
         }
 
         /// <summary>The newest decoded points (simulation space), once.</summary>
@@ -126,6 +131,13 @@ namespace LiberaFx.Unity
             if (!fresh) return false;
             fresh = false;
             return true;
+        }
+
+        /// <summary>The source is switched off and begins anew later: nothing that it had before comes back.</summary>
+        internal void Stop()
+        {
+            ++run;
+            fresh = false;
         }
 
         public void Dispose()

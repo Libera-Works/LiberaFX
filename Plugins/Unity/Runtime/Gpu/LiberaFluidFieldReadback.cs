@@ -35,6 +35,7 @@ namespace LiberaFx.Unity
         static readonly double[] Identity = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
 
         int pending;
+        int run; // counts the stops: a read-back that was asked for before the last one is dropped
         float[] cells = Array.Empty<float>();
         double[] matrix = Identity;
         bool fresh, lost, disposed;
@@ -76,14 +77,15 @@ namespace LiberaFx.Unity
         internal void Download(ComputeBuffer grid, Matrix4x4 domainToEffect)
         {
             var placed = RowMajor(domainToEffect);
+            var asked = run;
             ++pending;
-            AsyncGPUReadback.Request(grid, Grid.CellCount * 16, 0, request => Received(request, placed));
+            AsyncGPUReadback.Request(grid, Grid.CellCount * 16, 0, request => Received(request, placed, asked));
         }
 
-        void Received(AsyncGPUReadbackRequest request, double[] placed)
+        void Received(AsyncGPUReadbackRequest request, double[] placed, int asked)
         {
             --pending;
-            if (disposed) return;
+            if (disposed || asked != run) return;
             if (request.hasError || LoseNext > 0)
             {
                 if (LoseNext > 0) --LoseNext;
@@ -132,8 +134,13 @@ namespace LiberaFx.Unity
             return lanes;
         }
 
-        /// <summary>The fluid is switched off: its readers find no grid until it steps again.</summary>
-        internal void Stop() => LiberaFluidGrids.Remove(GridId);
+        /// <summary>The fluid is switched off: its readers find no grid until it steps again, on the GPU or on the CPU.</summary>
+        internal void Stop()
+        {
+            LiberaFluidGrids.Remove(GridId);
+            ++run;
+            fresh = false;
+        }
 
         public void Dispose()
         {

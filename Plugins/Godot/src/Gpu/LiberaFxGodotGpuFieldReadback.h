@@ -41,6 +41,7 @@ struct GpuFieldReadbackState {
     // Render thread (record) and download callbacks, under lock.
     godot::RID cells, uniforms;
     std::array<bool, Ring> pending{};
+    std::array<bool, Ring> forgotten{}; // in flight, and of a source that has begun anew since
     std::array<std::uint32_t, Ring> enqueued{};
     std::uint32_t step = 0;
     std::mutex lock;
@@ -49,6 +50,7 @@ struct GpuFieldReadbackState {
     int latencySteps = 0;
     std::uint32_t dropped = 0;
     bool fresh = false;
+    int deliveries = 0; // test hooks: tables received
 
     // A finished table (Words words) into points in simulation space; called from download callbacks.
     void received(std::uint32_t slot, const std::uint32_t* words, std::size_t count);
@@ -79,6 +81,9 @@ auto setupFieldReadback(godot::RenderingDevice& device, const GpuFieldReducePipe
 // queues a download when enabled and a ring slot is free.
 auto recordFieldReadback(godot::RenderingDevice& device, const GpuFieldReducePipeline& pipeline, std::uint32_t capacity,
     const std::shared_ptr<GpuFieldReadbackState>& state) -> bool;
+
+// Render thread, when the source begins anew: nothing that it had before comes back.
+void forgetFieldReadback(GpuFieldReadbackState& state);
 
 void releaseFieldReadback(godot::RenderingDevice& device, std::shared_ptr<GpuFieldReadbackState>& state);
 

@@ -17,7 +17,8 @@ namespace LiberaFx.Unity
     // data), a step dispatches alone at its slot's base.
     //
     // A chunk whose last slot goes stays for HoldSeconds (a game that spawns and destroys the same effect every few frames
-    // keeps it); Trim frees it then, and a pool with its last chunk. Main thread only.
+    // keeps it); Trim frees it then, and a pool with its last chunk. At the end (LiberaGpuRetirement.Ended) it does not stay.
+    // Main thread only.
     internal static class LiberaGpuPool
     {
         internal const double HoldSeconds = 2.0;
@@ -108,6 +109,8 @@ namespace LiberaFx.Unity
         static readonly List<Chunk> pending = new List<Chunk>();
         static int depth;
         static bool waiting;
+        /// <summary>Whether an emptied chunk waits out its hold.</summary>
+        internal static bool Waiting => waiting;
         static double lastTrim;
 
         /// <summary>Tests: false runs every system on buffers of its own, one dispatch each (as before #278).</summary>
@@ -235,6 +238,7 @@ namespace LiberaFx.Unity
             {
                 chunk.emptySince = Now;
                 waiting = true;
+                if (LiberaGpuRetirement.Ended) Trim(true);
             }
         }
 
@@ -254,7 +258,7 @@ namespace LiberaFx.Unity
                     {
                         var chunk = pool.chunks[i];
                         if (chunk.live != 0 || chunk.emptySince < 0) continue;
-                        if (now - chunk.emptySince < HoldSeconds) { stillWaiting = true; continue; }
+                        if (!LiberaGpuRetirement.Ended && now - chunk.emptySince < HoldSeconds) { stillWaiting = true; continue; }
                         chunk.particles?.Release(); chunk.custom?.Release();
                         chunk.registers?.Release(); chunk.instances?.Release(); chunk.mappings?.Release();
                         pool.chunks.RemoveAt(i);

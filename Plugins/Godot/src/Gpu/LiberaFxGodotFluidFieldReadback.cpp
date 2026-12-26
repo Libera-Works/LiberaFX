@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace liberafx::godot_adapter::gpu_detail {
 
@@ -15,7 +16,11 @@ void FluidFieldReadbackState::received(std::uint32_t slot, const float* values, 
 {
     const auto expected = static_cast<std::size_t>(config.grid.cellCount()) * 4;
     std::lock_guard<std::mutex> guard(lock);
-    if (slot < Ring) pending[slot] = false;
+    if (slot < Ring)
+    {
+        pending[slot] = false;
+        if (std::exchange(forgotten[slot], false)) return;
+    }
     if (slot >= Ring || count < expected)
     {
         lost.store(true);
@@ -83,6 +88,14 @@ void removeFluidGrid(RenderingDevice& device, FluidFieldReadbackState& state)
 {
     const auto before = fluidGrids().remove(state.gridId.load());
     if (before.is_valid()) device.free_rid(before);
+}
+
+void forgetFluidGrid(RenderingDevice& device, FluidFieldReadbackState& state)
+{
+    removeFluidGrid(device, state);
+    std::lock_guard<std::mutex> guard(state.lock);
+    state.forgotten = state.pending;
+    state.fresh = false;
 }
 
 auto uploadWorldFieldWords(RenderingDevice& device, const RID& buffer, PackedByteArray& words, std::uint32_t count, std::uint32_t upload,
