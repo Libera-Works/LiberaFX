@@ -66,6 +66,7 @@ namespace LiberaFx.Unity.Editor
                 camera.nearClipPlane = .05f;
                 camera.farClipPlane = 100;
                 camera.targetTexture = target;
+                Light sun = null;
                 Color[] pixels = null, before = null;
                 Require(Texture2D.blackTexture.GetPixel(0, 0) == Color.clear, "What a material reads instead of a fluid that is off covers nothing: " + Texture2D.blackTexture.GetPixel(0, 0));
                 var checks = 0;
@@ -87,7 +88,7 @@ namespace LiberaFx.Unity.Editor
                     Vector3 Point(int index) => new Vector3(Number(index), Number(index + 1), Number(index + 2)); // Unity's axes are those of the effect
                     Vector2 PixelOf(int index) => (Vector2)camera.WorldToViewportPoint(Point(index)) * Size;
                     Color PixelAt(Vector2 place) => pixels[Mathf.Clamp((int)place.y, 0, Size - 1) * Size + Mathf.Clamp((int)place.x, 0, Size - 1)];
-                    float Light(int index) { var seen = PixelAt(PixelOf(index)); return seen.r + seen.g; }
+                    float Shown(int index) { var seen = PixelAt(PixelOf(index)); return seen.r + seen.g; }
                     switch (words[0])
                     {
                         case "camera":
@@ -113,6 +114,23 @@ namespace LiberaFx.Unity.Editor
                             for (var end = played + (int)Number(2); played < end;)
                                 Require(effect.AdvancePreview(++played / 60d) == NativeResult.Ok, line + ": " + effect.LastError);
                             Shoot();
+                            break;
+                        case "ambient":
+                            var around = new SphericalHarmonicsL2();
+                            around.AddAmbientLight(new Color(Number(1), Number(2), Number(3)));
+                            RenderSettings.ambientMode = AmbientMode.Custom;
+                            RenderSettings.ambientProbe = around;
+                            break;
+                        case "sun":
+                            if (!sun) sun = new GameObject("Sun").AddComponent<Light>();
+                            sun.type = LightType.Directional;
+                            sun.intensity = Number(4);
+                            sun.enabled = Number(4) > 0;
+                            sun.transform.rotation = Quaternion.LookRotation(-Point(1));
+                            break;
+                        case "shows":
+                            if (Mathf.Abs(Shown(1) - Number(4)) > Number(4) * .1f) failures.Add($"{line}: light {Shown(1):F3}");
+                            checks++;
                             break;
                         case "picture":
                             LiberaTestCapture.Save(image, pipeline == "built-in" ? words[1] : words[1] + "-" + pipeline);
@@ -141,19 +159,19 @@ namespace LiberaFx.Unity.Editor
                             checks++;
                             break;
                         case "brighter":
-                            var bright = Light(1);
+                            var bright = Shown(1);
                             for (var other = 4; other + 2 < words.Length; other += 3)
-                                if (bright <= .05f || bright < Light(other) * 1.2f) failures.Add($"{line}: light {bright:F3}, and {Light(other):F3} at {other}");
+                                if (bright <= .05f || bright < Shown(other) * 1.2f) failures.Add($"{line}: light {bright:F3}, and {Shown(other):F3} at {other}");
                             checks++;
                             break;
                         case "even":
-                            var level = Light(1);
+                            var level = Shown(1);
                             for (var other = 4; other + 2 < words.Length; other += 3)
-                                if (level <= .05f || Mathf.Abs(Light(other) - level) > level * .1f) failures.Add($"{line}: light {level:F3}, and {Light(other):F3} at {other}");
+                                if (level <= .05f || Mathf.Abs(Shown(other) - level) > level * .1f) failures.Add($"{line}: light {level:F3}, and {Shown(other):F3} at {other}");
                             checks++;
                             break;
                         case "dim":
-                            if (Light(1) >= Number(4)) failures.Add($"{line}: light {Light(1):F3}");
+                            if (Shown(1) >= Number(4)) failures.Add($"{line}: light {Shown(1):F3}");
                             checks++;
                             break;
                         default: throw new InvalidDataException("Unknown line in place.txt: " + line);

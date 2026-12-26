@@ -2290,6 +2290,14 @@
           "to": "place.txt"
         },
         {
+          "from": "f2d/Fluid3DThickSmoke.lfxp",
+          "to": "Fluid3DThickSmoke.lfxp"
+        },
+        {
+          "from": "f2d/Fluid3DExplosion.lfxp",
+          "to": "Fluid3DExplosion.lfxp"
+        },
+        {
           "from": "f2d/place-water.lfxp",
           "to": "place-water.lfxp"
         },

@@ -21,7 +21,9 @@ namespace LiberaFx.Tests;
 /// picture (its name), wet and dry (a point that shows water or the black background), moved (a point, then three others: the
 /// picture has changed since the one before it, and nearest to the first), brighter (a point whose red and green light, linear, is
 /// at least 1.2 times that of each of the others), even (a point whose light is within a tenth of that of each of the others),
-/// dim (a point, then a limit: its light is less), tier (a quality tier, then frames that go on playing with it).
+/// dim (a point, then a limit: its light is less), tier (a quality tier, then frames that go on playing with it),
+/// ambient (red, green, blue: the light of the scene from all around) and sun (where its directional light stands, then its brightness:
+/// what a white matte surface shows; 0 = none), both for what is played after them, shows (a point, its red and green light, linear: within a tenth).
 /// </summary>
 internal static class Fluid2DPlaceFixtures
 {
@@ -98,6 +100,7 @@ internal static class Fluid2DPlaceFixtures
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(sample))));
             lines.Append($"camera {camera}\nplay {sample}.lfxp {frames}\npicture {sample}\n");
         }
+        LitFluidFixtures.Write(directory, lines);
         File.WriteAllText(Path.Combine(directory, "place.txt"), lines.ToString());
 
         void Save(string name, Fluid2DSettings water, double[]? rotation = null)

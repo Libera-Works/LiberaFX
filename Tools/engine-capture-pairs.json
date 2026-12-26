@@ -52,7 +52,15 @@
         "material-two": "Two materials read one fluid, with opposite strengths",
         "material-group": "The same in a Spawnable Group with two instances",
         "FluidSmoke": "",
-        "FluidShallowWater": ""
+        "FluidShallowWater": "",
+        "lit-smoke-right": "#349: Fluid3DThickSmoke, the scene's light from the right; the light from all around is the fluid's own in Unreal and the same one from the scene in the others",
+        "lit-smoke-left": "from the left",
+        "lit-smoke-front": "from behind the camera",
+        "lit-smoke-behind": "from behind the smoke",
+        "lit-smoke-no-sun": "without a directional light",
+        "lit-explosion-15": "#349: Fluid3DExplosion after a quarter of a second",
+        "lit-explosion-30": "after half a second",
+        "lit-explosion-60": "after a second"
       }
     },
     {

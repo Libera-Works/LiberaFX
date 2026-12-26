@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Components/DirectionalLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -72,6 +74,7 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
     view->ShowFlags.SetGrain(false);
     view->ShowFlags.SetVignette(false); // the engine's own darkening towards the corners is a tenth at the edges of the water
     LiberaTestCapture::UngradedColours(*view);
+    ADirectionalLight* sun = nullptr;
     auto* actor = world->SpawnActor<AActor>();
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
@@ -112,6 +115,7 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
     {
         for (auto frame = 0; frame < frames; ++frame)
         {
+            ++GFrameCounter; // the level's light is taken once per frame
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             LiberaTestFrame::EndAndWaitForGpu();
@@ -164,6 +168,25 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
         {
             ULiberaQualityLibrary::SetLiberaQualityTier(int32(number(1)));
             if (number(2) > 0) advance(int32(number(2)));
+        }
+        else if (kind == TEXT("ambient")) continue; // a sky light cannot be read here: a lit fluid takes its own, which is the same
+        else if (kind == TEXT("sun"))
+        {
+            if (!sun)
+            {
+                sun = world->SpawnActor<ADirectionalLight>();
+                sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+                sun->GetLightComponent()->SetLightColor(FLinearColor::White);
+            }
+            sun->GetLightComponent()->SetIntensity(float(number(4)) * UE_PI);
+            sun->GetLightComponent()->SetVisibility(number(4) > 0);
+            sun->GetLightComponent()->SetWorldRotation((-point(1)).Rotation());
+        }
+        else if (kind == TEXT("shows"))
+        {
+            const auto seen = pixelAt(pixelOf(point(1)));
+            TestTrue(FString::Printf(TEXT("%s: light %.3f"), *line, seen.R + seen.G), FMath::Abs(seen.R + seen.G - number(4)) <= number(4) * 0.1);
+            ++checks;
         }
         else if (kind == TEXT("picture")) LiberaTestCapture::Save(words[1], target, pixels);
         else if (kind == TEXT("wet") || kind == TEXT("dry"))

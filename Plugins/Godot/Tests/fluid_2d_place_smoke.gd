@@ -35,6 +35,9 @@ func run() -> void:
 	var camera := Camera3D.new()
 	viewport.add_child(camera)
 	camera.make_current()
+	var sun := DirectionalLight3D.new()
+	sun.visible = false
+	viewport.add_child(sun)
 	var player: Variant = null
 	var before: Image = null
 	var picture: Image = null
@@ -81,6 +84,19 @@ func run() -> void:
 					await RenderingServer.frame_post_draw
 					before = picture
 					picture = viewport.get_texture().get_image()
+			"ambient":
+				black.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+				black.environment.ambient_light_color = Color(float(words[1]), float(words[2]), float(words[3])).linear_to_srgb()
+			"sun":
+				sun.visible = float(words[4]) > 0.0
+				sun.light_energy = float(words[4])
+				var towards := point(words, 1)
+				sun.look_at_from_position(Vector3.ZERO, -towards, Vector3.UP if absf(towards.normalized().y) < 0.99 else Vector3.RIGHT)
+			"shows":
+				var there := brightness(picture, camera, words, 1)
+				if absf(there - float(words[4])) > float(words[4]) * 0.1:
+					fail("%s: light %.3f" % [line, there])
+				checks += 1
 			"picture":
 				load("res://liberafx_test_capture.gd").save(picture, words[1])
 			"wet", "dry":
