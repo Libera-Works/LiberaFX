@@ -13,7 +13,7 @@ title: Light
 * CPU パーティクルの **CPU Light Renderer**：生きているパーティクルが、それぞれ近くの物を照らします。パーティクル自身を描くカードと並べて置きます。[CPU Particle](cpu-particles.md)を参照してください。
 * [Direct Draw](direct-draw.md) の **Direct Light Renderer**：光を 1 つ置きます。爆発の閃光などに使います。
 
-> **今できること：** Godot ではどのライトも光ります。Unity では偽ライトが光ります（URP と Built-in）。Unreal Engine と、Unity のエンジンのライトはまだ作っていないので、このカードだけを描かずに飛ばします。エフェクトの残りは再生され、ログに 1 回だけ出て、エフェクトの統計で数えられます。
+> **今できること：** Godot と Unity（URP と Built-in）で光ります。Unreal Engine ではまだ作っていないので、このカードだけを描かずに飛ばします。エフェクトの残りは再生され、ログに 1 回だけ出て、エフェクトの統計で数えられます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -94,7 +94,11 @@ Unity では `LiberaFxQuality.FakeLightResolution = 0.5` と書きます。カ�
 
 Godot でエンジンのレンダラーが Compatibility のときは、偽ライトを描けません。Mobile も、MSAA がオンの間は描けません。そのとき偽ライトはエンジンのライトになり、ログに 1 回だけ出て、**エンジンのライトが同時に光る数**が効きます。
 
+Unity でも、頂点シェーダーでバッファーを読めない環境（OpenGL ES の一部など）では偽ライトを描けず、同じようにエンジンのライトになります。
+
 エンジンのライトは、シーンに置いたライトとエンジンの上限を分け合います。Godot では、エンジンのレンダラーが Mobile か Compatibility のとき、1 つのメッシュを照らせるのは最大 8 個です。Compatibility で 1 フレームに出せるのは、プロジェクト設定を上げなければ 32 個です。Forward+ は画面内に 512 個までです。大きな床で光が足りないときは、床を分けてください。
+
+Unity の URP では、URP アセットの **Additional Lights** を Per Pixel にしてください。Rendering Path が Forward のとき、1 つの物を照らせるのは最大 8 個で、アセットの **Per Object Limit** がそれより少ないこともあります。Forward+ にこの上限はありません。Built-in では、Quality 設定の **Pixel Light Count** が、1 つの物をきれいに照らせる数です。残りの光は粗くなります。また、Built-in のライトは距離による弱まり方が独自です。半径の中ほどではほかのエンジンと同じに見え、それより近くは少し暗く、遠くは少し明るくなります。
 
 エンジンのライトは影を出さず、ベイクした光やフォグにも入りません。
 

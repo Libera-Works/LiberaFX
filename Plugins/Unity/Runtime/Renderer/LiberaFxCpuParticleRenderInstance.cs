@@ -44,7 +44,7 @@ namespace LiberaFx.Unity
         private LiberaFxCpuMetaballRenderer metaballRenderer;
         // #171 a CPU Decal Renderer places one URP DecalProjector per particle instead of the sprite quads.
         private LiberaFxCpuDecalRenderer decalRenderer;
-        // #150 a Light Renderer gives its particles to the cameras' fake lights instead.
+        // #150 a Light Renderer gives its particles to the cameras' fake lights or to point lights instead.
         private LiberaFxCpuLightRenderer lightRenderer;
         // Render Graph inputs and outputs for every live particle (grown on demand).
         private LiberaFxRenderGraph renderGraph;

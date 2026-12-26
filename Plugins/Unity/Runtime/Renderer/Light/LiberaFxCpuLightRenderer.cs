@@ -38,23 +38,31 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_lights_update_all(IntPtr lights, ulong host, NativeAdapterScope* scope,
             NativeRendererView* view, out NativeLight* items, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_lights_update(IntPtr lights, ulong host, NativeAdapterScope* scope,
+            NativeRendererView* view, out NativeLight* items, out uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_lights_clear(IntPtr lights);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern uint libera_fake_light_step(double resolution, uint width, uint height, uint previous);
 
         static NativeLights()
         {
-            if (sizeof(NativeLight) != 56 || sizeof(NativeRendererView) != 8 + 3 * sizeof(double*) || sizeof(NativeAdapterScope) != 32)
+            if (sizeof(NativeLight) != 56 || IntPtr.Size == 8 && sizeof(NativeRendererView) != 32 || sizeof(NativeAdapterScope) != 32)
                 throw new InvalidOperationException("The light structs are not the C layout.");
         }
     }
 
     // #150 a Light Renderer (docs/site/light-renderer.md): Core decides which particles are lights and how strong; the fake lights
-    // of all cards are added up per camera (LiberaFxFakeLights). A card that asks for engine lights is left out and named
-    // (LiberaFxRenderDescriptionRead) until Unity makes them.
+    // of all cards are added up per camera (LiberaFxFakeLights), and engine lights are point lights of the scene (LiberaFxEngineLights).
+    // Where the graphics card cannot draw fake lights, a fake light is an engine light.
     internal sealed unsafe class LiberaFxCpuLightRenderer : IDisposable
     {
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
         private readonly Transform parent;
-        private readonly LiberaFxFakeLights.Set set;
+        private readonly LiberaFxFakeLights.Set set; // null: the card asks for engine lights
+        private readonly LiberaFxEngineLights engine;
+        private readonly float unitsPerMetre;
+        private static bool standInNamed;
         private readonly double[] camera = new double[16], projection = new double[4];
         private IntPtr lights;
 
@@ -64,17 +72,31 @@ namespace LiberaFx.Unity
             this.definition = definition;
             using (var description = NativeRenderDescription.Describe(definition.lightConfiguration, true))
                 NativeInstance.Check(NativeLights.libera_lights_create(description.Handle, definition.lightDraw, out lights));
-            set = LiberaFxFakeLights.Add(parent, definition.sort, 1f / metresPerUnit);
+            unitsPerMetre = 1f / metresPerUnit;
+            engine = new LiberaFxEngineLights(parent, definition.nodeId);
+            if (!definition.engineLights) set = LiberaFxFakeLights.Add(parent, definition.sort, unitsPerMetre);
         }
 
-        internal int ActiveLights => set.count;
+        internal int ActiveLights => (set?.count ?? 0) + engine.Count;
+        internal LiberaFxEngineLights Engine => engine;
 
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (lights == IntPtr.Zero || !parent) throw new ObjectDisposedException(nameof(LiberaFxCpuLightRenderer));
-            set.count = 0;
+            if (set != null) set.count = 0;
             // One list for every camera, made while some camera's band draws it (docs/design/light-renderer.md section 4).
-            if (!LiberaFxLodViews.DrawnAnywhere(definition.sort, parent)) return;
+            if (!LiberaFxLodViews.DrawnAnywhere(definition.sort, parent))
+            {
+                NativeLights.libera_lights_clear(lights);
+                engine.Show(null, 0, unitsPerMetre);
+                return;
+            }
+            var fake = set != null && LiberaFxFakeLights.Available;
+            if (set != null && !fake && !standInNamed)
+            {
+                standInNamed = true;
+                Debug.LogWarning("LIBERA FX: this graphics card cannot draw fake lights: they are engine lights here, as many as the card's Engine lights at once.");
+            }
             var scope = new NativeAdapterScope { kind = containerId == null ? 0u : 1u, instance = containerId == null ? 0 : instanceId };
             for (var index = 0; containerId != null && index < 16; ++index) scope.container[index] = containerId[index];
             var view = new NativeRendererView { structSize = (uint)sizeof(NativeRendererView) };
@@ -96,10 +118,14 @@ namespace LiberaFx.Unity
             {
                 view.camera = place;
                 view.projection = shape;
-                var result = NativeLights.libera_lights_update_all(lights, host.RuntimeHandle, &scope, seen ? &view : null, out items, out count);
+                var result = fake
+                    ? NativeLights.libera_lights_update_all(lights, host.RuntimeHandle, &scope, seen ? &view : null, out items, out count)
+                    : NativeLights.libera_lights_update(lights, host.RuntimeHandle, &scope, seen ? &view : null, out items, out count);
                 if (result != NativeResult.Ok)
                     throw new InvalidOperationException("Could not read the lights of " + definition.nodeId + ": " + result);
             }
+            engine.Show(items, fake ? 0 : (int)count, unitsPerMetre);
+            if (!fake) return;
             LiberaFxReusedArrays.Grow(ref set.lights, (int)count);
             for (var index = 0; index < count; ++index)
             {
@@ -116,7 +142,8 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             if (lights == IntPtr.Zero) return;
-            LiberaFxFakeLights.Remove(set);
+            if (set != null) LiberaFxFakeLights.Remove(set);
+            engine.Dispose();
             NativeLights.libera_lights_destroy(lights);
             lights = IntPtr.Zero;
         }

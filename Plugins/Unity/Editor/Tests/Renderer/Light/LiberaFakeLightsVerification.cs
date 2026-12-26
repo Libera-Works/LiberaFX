@@ -14,7 +14,7 @@ namespace LiberaFx.Unity.Editor
     /// particles 1 m apart along x, each a light of brightness 2 and radius 3 m, 1 m above a grey floor. Every 16th pixel of the floor is
     /// compared with the formula of docs/design/light-renderer.md (sections 3 and 7.2), for each size of the sum, without perspective from
     /// above and with it at a slant, also with the camera inside a light and with a near plane that cuts one, and with MSAA. A camera that
-    /// sees no light (hidden effect, layer that it does not draw, looking away, no effect) records no pass.
+    /// sees no light (hidden effect, layer that it does not draw, looking away, no effect) records no pass. Then engine lights (lights.lfxp).
     /// Fixtures: LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES. Run LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunUrp or RunBuiltin (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -123,12 +123,12 @@ namespace LiberaFx.Unity.Editor
             cameras[1].transform.LookAt(new Vector3(-1, Floor, 0));
         }
 
-        static void Play()
+        static void Play(string file = "lights-fake.lfxp")
         {
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES");
             Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES.");
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
-            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "lights-fake.lfxp")));
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, file)));
             var owner = new GameObject("Lights");
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
@@ -266,6 +266,78 @@ namespace LiberaFx.Unity.Editor
             yield return Wait();
             yield return Wait();
             Same(Look("gone", 1, 0)[0], dark[0], "the effect is gone");
+            foreach (var step in EngineLights(dark)) yield return step;
+        }
+
+        // lights.lfxp asks for engine lights, three at once: the particles with the lowest ids, at x = -3, -2 and -1. The same three where the
+        // graphics card cannot draw fake lights.
+        static IEnumerable EngineLights(Color[][] dark)
+        {
+            var perObject = QualitySettings.pixelLightCount;
+            QualitySettings.pixelLightCount = 8;
+            foreach (var standIn in new[] { false, true })
+            {
+                var name = standIn ? "stand-in" : "engine lights";
+                LiberaFxFakeLights.Refused = standIn;
+                Play(standIn ? "lights-fake.lfxp" : "lights.lfxp");
+                for (var frame = 0; frame < 6; ++frame) yield return Wait();
+                Require(effect.Statistics.MissingRenderers.Count == 0, name + ": not missing.");
+                var lamps = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+                Array.Sort(lamps, (a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
+                Require(lamps.Length == 3, name + ": " + lamps.Length + " lights, expected 3.");
+                for (var index = 0; index < 3; ++index)
+                    Require(lamps[index].enabled && lamps[index].shadows == LightShadows.None && Vector3.Distance(lamps[index].transform.position, new Vector3(index - 3, 0, 0)) < .001f &&
+                        Mathf.Abs(lamps[index].range - (GraphicsSettings.currentRenderPipeline ? 3 : 3 * LiberaFxEngineLights.BuiltinRange)) < .001f, name + ": light " + index + " at " + lamps[index].transform.position + ", range " + lamps[index].range);
+                var seen = Look(name.Replace(' ', '-'), 1, 0);
+                for (var index = 0; index < 2; ++index) Surface(seen[index], dark[index], cameras[index], name + ", camera " + index);
+                effect.gameObject.SetActive(false);
+                Same(Look("engine-hidden", 1, 0)[0], dark[0], name + ": a hidden effect");
+                Object.Destroy(effect.gameObject);
+                yield return Wait();
+                yield return Wait();
+                Require(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0, name + ": no light is left.");
+            }
+            LiberaFxFakeLights.Refused = false;
+            QualitySettings.pixelLightCount = perObject;
+        }
+
+        // The floor under three engine lights: its own colour times Core's falloff. URP has the same falloff. Built-in has its own
+        // curve (LiberaFxEngineLights), and the report says how far the two are apart.
+        static void Surface(Color[] seen, Color[] dark, Camera camera, string name)
+        {
+            var urp = (bool)GraphicsSettings.currentRenderPipeline;
+            var albedo = Mathf.GammaToLinearSpace(.7f) * .96f; // the rest of a surface that is no metal is its shine
+            float worst = 0, strongest = 0, most = 0, least = 10;
+            var where = "";
+            for (var y = 8; y < Size; y += 16)
+                for (var x = 8; x < Size; x += 16)
+                {
+                    if (!OnFloor(camera, x, y, out var place)) continue;
+                    float expected = 0, formula = 0;
+                    for (var light = 0; light < 3; ++light)
+                    {
+                        var way = new Vector3(light - 3, 0, 0) - place;
+                        var d = way.magnitude;
+                        if (d < 3) formula += 2 * albedo * Mathf.Pow(1 - Mathf.Pow(d / 3, 4), 2) / (d * d) * way.y / d;
+                        var part = d / (3 * LiberaFxEngineLights.BuiltinRange);
+                        expected += 2 * albedo * LiberaFxEngineLights.BuiltinStrength / 9 / (1 + 25 * part * part) * Mathf.Clamp01((1 - part) * 5) * way.y / d;
+                    }
+                    if (urp) expected = formula;
+                    var arrives = seen[y * Size + x].g - dark[y * Size + x].g;
+                    strongest = Mathf.Max(strongest, expected);
+                    if (formula > .2f)
+                    {
+                        most = Mathf.Max(most, arrives / formula);
+                        least = Mathf.Min(least, arrives / formula);
+                    }
+                    var off = Mathf.Abs(arrives - expected) - (urp ? .06f : .15f) * expected; // Built-in: at a slant its rough surfaces shine more
+                    if (off <= worst) continue;
+                    worst = off;
+                    where = x + ", " + y + ": " + arrives + ", expected " + expected;
+                }
+            report += name + ": brightest " + strongest.ToString("F3") + ", " + least.ToString("F3") + " to " + most.ToString("F3") + " of the formula where it is above 0.2, worst " + worst.ToString("F4") + "\n";
+            Require(strongest > .4f, name + ": the light is bright enough to compare: " + strongest);
+            Require(worst < .01f, name + ": the floor is " + worst + " off at " + where);
         }
 
         static IEnumerator Measure()
@@ -559,6 +631,7 @@ namespace LiberaFx.Unity.Editor
             SessionState.EraseBool(MeasureKey);
             LiberaFxFakeLights.LastPassRepeats = 1;
             LiberaFxFakeLights.OneLastDraw = false;
+            LiberaFxFakeLights.Refused = false;
             Time.captureFramerate = 0;
             LiberaFxQuality.FakeLightResolution = 0;
             File.WriteAllText(ResultPath, report + (error == null ? "PASS: fake lights light the floor as the formula says\n" : "FAIL: " + error + "\n"));

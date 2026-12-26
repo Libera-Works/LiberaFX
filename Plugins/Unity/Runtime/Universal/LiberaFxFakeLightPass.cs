@@ -37,7 +37,12 @@ namespace LiberaFx.Unity.Universal
         {
             RenderPipelineManager.beginCameraRendering -= Begin;
             RenderPipelineManager.beginCameraRendering += Begin;
+            LiberaFxEngineLights.Problem = Problem;
         }
+
+        static string Problem() =>
+            GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset asset && asset.additionalLightsRenderingMode == LightRenderingMode.Disabled
+                ? "the engine lights of a Light Renderer light nothing, because Additional Lights is off in the URP asset " + asset.name + "." : null;
 
         static void Begin(ScriptableRenderContext context, Camera camera)
         {

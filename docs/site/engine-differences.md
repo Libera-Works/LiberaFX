@@ -98,12 +98,12 @@ handled, so it is not grey for that renderer either.
 | [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ✓ | ✓ | ✓ (9) | ✓ | ✓ | ✓ | ✓ |
 | [Decals](decal-renderer.md) | △ (10) | △ (10) | △ (10) | △ (11) | ✗\* (12) | △ (13) | △ (14) | △ (14) |
 | [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ✓ | ✗\* (1) | ✓ | ✗\* (12) | ✗ (15) | ✗ (15) | ✗\* (15) |
-| [Lights](light-renderer.md) | ✗\* (16) | ✗\* (16) | ✗\* (16) | ✗\* (16) | ✗\* (16) | ✓ | △ (17) | △ (18) |
+| [Lights](light-renderer.md) | ✗\* (16) | ✗\* (16) | ✗\* (16) | ✓ | △ (17) | ✓ | △ (18) | △ (19) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ✓ | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (19) | ✓ | ✓ | △ (20) | ✗\* |
-| [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (19) | ✓ | ✓ | ✓ | ✗ |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (21) | △ (21) | ✗\* | ✓ (19) | ✓ | ✓ | △ (22) | ✗ |
-| [Distortion](render-targets.md) | ✓ | ✓ | ✗ | ✓ (19) | ✓ | ✓ | ✓ | ✗ |
+| [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (20) | ✓ | ✓ | △ (21) | ✗\* |
+| [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (20) | ✓ | ✓ | ✓ | ✗ |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (22) | △ (22) | ✗\* | ✓ (20) | ✓ | ✓ | △ (23) | ✗ |
+| [Distortion](render-targets.md) | ✓ | ✓ | ✗ | ✓ (20) | ✓ | ✓ | ✓ | ✗ |
 
 1. Needs Shader Model 5.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
@@ -121,12 +121,13 @@ handled, so it is not grey for that renderer either.
 14. Godot draws at most 8 decals on one mesh here: more need a floor of several meshes. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
 15. The decal draws without the fluid.
 16. Not made there yet.
-17. While MSAA is on, a Fake Light is an engine light.
-18. A Fake Light is an engine light there.
-19. The URP renderer needs the LIBERA FX Post Process feature.
-20. Light above 2 is cut.
-21. Only unlit or translucent materials draw into the target.
-22. Negative values and the depth test need Forward+.
+17. An Engine Light gets weaker with the distance a little differently there: darker close to it, brighter towards the end.
+18. While MSAA is on, a Fake Light is an engine light.
+19. A Fake Light is an engine light there.
+20. The URP renderer needs the LIBERA FX Post Process feature.
+21. Light above 2 is cut.
+22. Only unlit or translucent materials draw into the target.
+23. Negative values and the depth test need Forward+.
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other

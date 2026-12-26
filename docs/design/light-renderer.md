@@ -397,6 +397,11 @@ every camera its list on the main thread, `LiberaFxGodotFakeLightPass.cpp` draws
 - The copy of the picture has the picture's own format. A linear copy of an 8-bit picture (HDR off) lost the hue of dark places, and the light made that strong: green and red patches.
 - The normals always come from the depth, also where URP has normals. XR in one pass for both eyes is not handled and not tried.
 
+**Engine lights in Unity** (`LiberaFxEngineLights.cs`): one point light per slot under the effect, no shadows, no bounce. URP lights a matte floor as the formula says
+(measured: 1.02 to 1.04 of it, the rest is the shine of a rough surface). Built-in keeps its own curve: measured it is `1 / (1 + 25 (d / range)²)` with an end from 0.8 of the range on. Strength 32 / radius² and
+0.88 of the radius as the range make it equal to Core's falloff at half the radius (0.8 of it at a third, 1.6 at 0.7).
+Where a graphics card cannot read a buffer in the vertex shader, a fake light becomes an engine light, with one line in the log.
+
 **Built in Unity, Built-in pipeline.** `LiberaFxFakeLightBuiltin.cs` puts the same passes into a command buffer at `BeforeForwardAlpha`, only at a camera that sees a light. `LiberaFakeLightsVerification.RunBuiltin` runs the same checks, and the deferred path.
 
 - The light reads the picture and changes it, so the camera draws into a texture meanwhile (`forceIntoRenderTexture`), and its depth texture is asked for. In the deferred path the depth has another name (`ResolvedDepth`).

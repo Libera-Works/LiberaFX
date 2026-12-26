@@ -51,6 +51,7 @@ namespace LiberaFx.Unity
             optionsId = Shader.PropertyToID("_Options"), copyId = Shader.PropertyToID("_LiberaFakeLightPicture"),
             normalsId = Shader.PropertyToID("_LiberaFakeLightNormals"), targetId = Shader.PropertyToID("_LiberaFakeLightSum");
         static Material material;
+        static Shader shader;
         static double resolution;
 
         // Verification: how many passes were recorded since the start.
@@ -59,6 +60,9 @@ namespace LiberaFx.Unity
         // Measurement (LiberaFakeLightsVerification.MeasureUrp): the last pass this many times over, and as one draw also where the camera has several samples.
         internal static int LastPassRepeats = 1;
         internal static bool OneLastDraw;
+
+        // Verification: as on a graphics card that cannot draw them.
+        internal static bool Refused;
 
         internal static double Resolution
         {
@@ -72,8 +76,10 @@ namespace LiberaFx.Unity
         internal static double UsedResolution(Camera camera) =>
             camera && views.TryGetValue(camera, out var view) && view.step != 0 ? 1.0 / view.step : 0.0;
 
-        // Whether this pipeline draws a card of LIBERA_LIGHT type `type` as fake lights.
-        internal static bool Supported(uint type) => type == 0;
+        // Whether this graphics card can draw them: the balls read the lights in the vertex shader.
+        internal static bool Available => !Refused && SystemInfo.maxComputeBufferInputsVertex > 0 && Shader && Shader.isSupported;
+
+        static Shader Shader => shader ? shader : shader = Resources.Load<Shader>("LiberaFakeLight");
 
         internal static Set Add(Transform owner, LiberaFxDrawSort sort, float unitsPerMetre)
         {
@@ -147,9 +153,8 @@ namespace LiberaFx.Unity
         {
             if (!material)
             {
-                var shader = Resources.Load<Shader>("LiberaFakeLight");
-                if (!shader) return;
-                material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                if (!Shader) return;
+                material = new Material(Shader) { hideFlags = HideFlags.HideAndDontSave };
             }
             var step = NativeLights.libera_fake_light_step(resolution, (uint)width, (uint)height, view.step);
             view.step = step == 0 ? 1u : step;

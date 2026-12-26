@@ -13,7 +13,7 @@ A **Light renderer** makes each particle a light. It is a renderer card, like Sp
 * **CPU Light Renderer** in a CPU particle: each live particle lights what is near it. Put it beside the card that draws the particle itself. See [CPU particles](cpu-particles.md).
 * **Direct Light Renderer** in a [Direct Draw](direct-draw.md): one light, for example the flash of an explosion.
 
-> **Today:** all lights work in Godot, and fake lights in Unity (URP and Built-in). Unreal Engine and engine lights in Unity are not made yet: there the card is left out, the rest of the effect plays, the log says so once, and the effect's statistics count it.
+> **Today:** lights work in Godot and in Unity (URP and Built-in). Unreal Engine has none yet: there the card is left out, the rest of the effect plays, the log says so once, and the effect's statistics count it.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -82,7 +82,11 @@ In Unity, set `LiberaFxQuality.FakeLightResolution = 0.5`. `LiberaFxQuality.Used
 
 With Compatibility as the engine's renderer, Godot cannot draw fake lights, and Mobile cannot while MSAA is on. There a fake light becomes an engine light, the log says so once, and **Engine lights at once** counts.
 
+In Unity, a graphics card that cannot read a buffer in the vertex shader (some with OpenGL ES) cannot draw fake lights either. The same happens there.
+
 Engine lights share the engine's own limits with the lights of your scene. In Godot, Mobile and Compatibility as the engine's renderer light one mesh with at most 8 of these lights, and Compatibility shows 32 in a frame unless the project setting is raised; Forward+ takes 512 in view. Split a large floor into pieces if lights are missing on it.
+
+In Unity's URP, set **Additional Lights** in the URP asset to Per Pixel. With the Forward rendering path one object takes at most 8 lights, and the asset's **Per Object Limit** can be lower; Forward+ has no limit for one object. In the Built-in pipeline, **Pixel Light Count** in the Quality settings says how many lights an object gets at full quality; the others are rougher. Built-in lights also get weaker with the distance in their own way: at half the radius they look as in the other engines, closer to the light a little darker, and farther out a little brighter.
 
 Engine lights have no shadows and are not part of baked light or fog.
 

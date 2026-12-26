@@ -1935,7 +1935,7 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 
 #### Light Renderer (`lights`)
 
-#150: particles light the scene around them: Core chooses which particles are lights and fades the changes (LbLights.h, C ABI renderer/Light.h), Godot makes OmniLight3D of the RenderingServer in its three renderers, and in Forward+ and Mobile adds up fake lights in a target of 1/n of the picture (LbFakeLight.h, Shaders/FakeLight), as Unity does in URP and Built-in; Unreal and engine lights in Unity leave the draw out, counted and named.
+#150: particles light the scene around them: Core chooses which particles are lights and fades the changes (LbLights.h, C ABI renderer/Light.h), Godot makes OmniLight3D of the RenderingServer in its three renderers, and in Forward+ and Mobile adds up fake lights in a target of 1/n of the picture (LbFakeLight.h, Shaders/FakeLight), as Unity does in URP and Built-in, beside point lights for engine lights; Unreal leaves the draw out, counted and named.
 
 - Depends on: `render-graph`, `cpu-particles`, `project-renderers`
 - Used by: nothing
@@ -2666,5 +2666,6 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | unity | `LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Timing` | manual measurement, under the measure lock |
 | godot | `fluid_3d_light_timing_smoke` | manual measurement, under the measure lock |
 | godot | `material_parameter_timing_smoke` | manual measurement, under the measure lock |
+| unity | `LiberaFx.Unity.Editor.LiberaFakeLightsVerification.MeasureUrp` | manual measurement, under the measure lock |
 | unity | `LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run` | manual measurement, under the measure lock |
 | unity | `LiberaFx.Unity.Editor.LiberaProceduralPixelCost.Run` | manual measurement, under the measure lock |
