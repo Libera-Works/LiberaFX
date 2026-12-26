@@ -17,6 +17,12 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 ## After the first release
 
 - **Authoring files and the runtime ABI are the compatibility contract.** Authoring files are `.lfxproj` and `.lfxgroup` and the assets they reference. From the first release on, a new editor opens older authoring files: a version bump comes with a converter in the editor and CLI. The native ABI (`abiVersion`) and the shader ABI keep their own numbers.
+- **How an older file is opened (user, 2026-12-26, #564; to be built before the RC).** Steps, each one version up (1 to 2, 2 to 3), run in order.
+  - A step is a project and a DLL of its own. It works on the JSON and does not reference the editor's classes, so a change of the editor cannot break it. After its release it does not change.
+  - The reader of the editor knows only the present version. It has no branch for an older one.
+  - **A file holds every setting, also those at their default.** Today it leaves them out (32,932 of 56,940 in the samples, 2026-12-26), so a changed default would silently change old effects. A setting that comes later has a default that keeps the behaviour from before.
+  - Every released version has a frozen list of its nodes, written from the definitions: identity, saved name, pins, types, settings. It says what a node was when that node is gone or has become another one.
+  - The file on disk stays as it is until the author saves.
 - **Binaries are not kept compatible.** Cooked binaries are LFXP packages, bytecode, the CPU particle package, GPU payloads and LGPK packets. They are output, so they are re-cooked from the authoring files with the CLI for each runtime release; a runtime reads only the binary version it ships with.
 - **These formats are outside the rule:**
   - third-party formats
