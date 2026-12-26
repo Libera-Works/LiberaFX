@@ -737,13 +737,13 @@
     },
     {
       "file": "Editor/Assets/Samples/SparkPortal.lfxproj",
-      "node": "693f7004-9dad-4173-9543-21cdd0e99f95",
+      "node": "ead944fd-983c-41cc-a895-2eced592ee6b",
       "kind": "ProceduralModel",
       "program": "1bfe9af38db1b90e"
     },
     {
       "file": "Editor/Assets/Samples/SparkPortal.lfxproj",
-      "node": "7b3189d3-710c-40a2-a737-c48d375443b8",
+      "node": "e9689576-bba2-4ee4-86ff-2d985c7a1947",
       "kind": "ProceduralModel",
       "program": "1bfe9af38db1b90e"
     },
@@ -1427,13 +1427,13 @@
     },
     {
       "file": "Tests/PastAssets/SparkPortal/SparkPortal.lfxproj",
-      "node": "693f7004-9dad-4173-9543-21cdd0e99f95",
+      "node": "ead944fd-983c-41cc-a895-2eced592ee6b",
       "kind": "ProceduralModel",
       "program": "1bfe9af38db1b90e"
     },
     {
       "file": "Tests/PastAssets/SparkPortal/SparkPortal.lfxproj",
-      "node": "7b3189d3-710c-40a2-a737-c48d375443b8",
+      "node": "e9689576-bba2-4ee4-86ff-2d985c7a1947",
       "kind": "ProceduralModel",
       "program": "1bfe9af38db1b90e"
     },
