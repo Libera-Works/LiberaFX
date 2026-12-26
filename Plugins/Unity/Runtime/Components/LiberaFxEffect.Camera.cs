@@ -65,9 +65,17 @@ namespace LiberaFx.Unity
             foreach (var pair in namedViews) visit(pair.Key, pair.Value);
         }
 
+        /// <summary>The last camera of the Game view: it may be off by now. Null when it is gone.</summary>
+        internal Camera LastEffectCamera { get; private set; }
+
         private Camera ResolveView(string view)
         {
-            if (view == "Game") return ResolveEffectCamera();
+            if (view == "Game")
+            {
+                var game = ResolveEffectCamera();
+                if (game) LastEffectCamera = game;
+                return game;
+            }
             return namedViews.TryGetValue(view, out var camera) && camera ? camera : null;
         }
 

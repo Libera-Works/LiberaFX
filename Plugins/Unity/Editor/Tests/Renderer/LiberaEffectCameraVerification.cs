@@ -31,7 +31,10 @@ namespace LiberaFx.Unity.Editor
             ("the override at 3 beside a tagged camera", -3, Use.Screen, true, 3, Use.Override, false, true),
             ("the override at -3 beside a tagged camera", 3, Use.Screen, true, -3, Use.Override, false, false),
             ("only a camera into a texture at -3", -3, Use.Texture, false, 0, Use.Off, false, false),
-            ("a tagged camera into a texture beside the screen's at 3", 3, Use.Screen, false, -3, Use.Texture, true, true)
+            ("a tagged camera into a texture beside the screen's at 3", 3, Use.Screen, false, -3, Use.Texture, true, true),
+            // The game may render a camera that is off by hand: the last one stays.
+            ("the last camera, now off, at -3", -3, Use.Off, true, 0, Use.Off, false, false),
+            ("the last camera, now off, at 3", 3, Use.Off, true, 0, Use.Off, false, true)
         };
         static readonly string[] files = { "per-view-decal.lfxp", "per-view-gpu-decal.lfxp", "per-view-slot-metaball.lfxp" };
         static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();

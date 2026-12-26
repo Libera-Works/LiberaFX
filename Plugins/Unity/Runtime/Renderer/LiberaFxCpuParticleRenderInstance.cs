@@ -272,7 +272,8 @@ namespace LiberaFx.Unity
             }
             // #285: a card split per camera builds this copy for its camera; else the camera that draws the scope's Render View (#128).
             var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
-            var cam = own ? own : LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent);
+            var cam = own ? own : LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent,
+                    once: !string.IsNullOrEmpty(definition.sort.slot));
             drawnOnGpu = false;
             if (gpuSprites == null || !LiberaFxCpuSpriteGpu.Enabled) LiberaFxCpuSpriteBatches.Leave(batchMember); // #265
             if (gpuSprites != null && LiberaFxCpuSpriteGpu.Enabled)

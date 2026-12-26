@@ -172,7 +172,8 @@ namespace LiberaFx.Unity
                 renderGraph.SetContext(drawMatrix, definition.drawScale);
                 // #285: a card split per camera (only on an expanded route) is built for its group's camera; else the Render View's (#128).
                 var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
-                renderGraph.SetView(own ? own : LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent), effectToWorld);
+                renderGraph.SetView(own ? own : LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent,
+                    once: !string.IsNullOrEmpty(definition.sort.slot)), effectToWorld);
                 renderGraph.SetHost(host, containerId, instanceId);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             }

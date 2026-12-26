@@ -181,7 +181,9 @@ namespace LiberaFx.Unity.Editor
             effect = owner.AddComponent<LiberaFxEffect>();
             Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configure (" + effect.LastError + ")");
             owner.SetActive(true);
-            // Camera-facing ribbons take Camera.main when they start, which skips disabled cameras.
+            // On when the effect starts, then off and rendered by hand: a part under a slot keeps the effect's last camera (#566). A ribbon
+            // needs one, with or without the MainCamera tag.
+            camera.tag = name.Contains("ribbon") ? "Untagged" : "MainCamera";
             camera.enabled = true;
             try { Require(effect.Play() == NativeResult.Ok, name + ": plays (" + effect.LastError + ")"); }
             finally { camera.enabled = false; }

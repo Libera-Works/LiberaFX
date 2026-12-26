@@ -69,7 +69,8 @@ namespace LiberaFx.Unity
                     if (own) return own;
                 }
             // #128: a scope in another Render View faces the camera that draws that view.
-            return LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.description.viewDependent);
+            return LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.description.viewDependent,
+                once: !string.IsNullOrEmpty(definition.sort.slot));
         }
 
         /// <summary>After the first camera's strip: one mesh per further camera, each shown only to its own.</summary>
