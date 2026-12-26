@@ -283,7 +283,7 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
     }
     auto first = TestState(1);
     auto edited = TestState(3);
-    FTestParticle result[3]{};
+    FTestParticle result[4]{};
     ENQUEUE_RENDER_COMMAND(LiberaGpuReadbackTest)([first, edited, &result](FRHICommandListImmediate& commandList)
     {
         auto read = [&commandList](const TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe>& state, FTestParticle& output)
@@ -312,14 +312,17 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
         read(edited, result[1]);
         first->Dispatch(commandList, frame);
         read(first, result[2]);
+        first->Dispatch(commandList, frame);
+        read(first, result[3]);
     });
     FlushRenderingCommands();
     TestTrue(TEXT("Spawn and update produced a live particle"), result[0].SeedAlive.Y == 1);
     TestTrue(TEXT("GPU position changed"), FMath::IsNearlyEqual(result[0].PositionAge.X, 1.0f));
-    TestTrue(TEXT("GPU age advanced"), FMath::IsNearlyEqual(result[0].PositionAge.W, 0.5f));
+    TestEqual(TEXT("The first Update of a new particle has a step of 0 (#562)"), result[0].PositionAge.W, 0.0f);
+    TestTrue(TEXT("GPU age advanced"), result[2].SeedAlive.Y == 1 && FMath::IsNearlyEqual(result[2].PositionAge.W, 0.5f));
     TestTrue(TEXT("GPU color initialized"), FMath::IsNearlyEqual(result[0].Color.X, 1.0f));
     TestTrue(TEXT("Different IR produced different GPU position"), FMath::IsNearlyEqual(result[1].PositionAge.X, 3.0f));
-    TestTrue(TEXT("Lifetime killed the particle"), result[2].SeedAlive.Y == 0);
+    TestTrue(TEXT("Lifetime killed the particle"), result[3].SeedAlive.Y == 0);
     return true;
 }
 
@@ -673,7 +676,7 @@ bool FLiberaGpuBillboardReadbackTest::RunTest(const FString& parameters)
         anchoredState->Dispatch(commandList, anchoredFrame);
         render(anchoredState, litPixels[1], &leftPixels, &rightPixels,
             RelativeToEmitter(translated, anchoredFrame.Position));
-        state->Dispatch(commandList, frame);
+        for (auto step = 0; step < 2; ++step) state->Dispatch(commandList, frame); // the first Update had a step of 0
         render(state, litPixels[2], nullptr, nullptr, FMatrix44f::Identity);
     });
     FlushRenderingCommands();
@@ -861,7 +864,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     runtime->Initialize(actor);
     TestTrue(TEXT("Actual GPU runtime accepts the canonical default starter"), runtime->SetEffect(asset));
     TestTrue(TEXT("Actual GPU runtime starts playback"), runtime->Play());
-    runtime->Tick(0.2f);
+    for (auto step = 0; step < 2; ++step) runtime->Tick(0.2f); // the first Update of a new particle has a step of 0
     auto state = runtime->State;
     if (!state)
     {
