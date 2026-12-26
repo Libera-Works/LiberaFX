@@ -5,34 +5,6 @@ const char* const kLbGpuParticleBlend =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// #250 fixed-step render interpolation: each slot drawn between its previous step and its last step by Alpha. A slot
-// that holds another particle than before (dead then, dead now, another seed, or younger: the slot was reused) draws
-// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime, Custom0 (size.w) and
-// the seed / alive words are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer PreviousBlock { LiberaParticle _Previous[]; };
-layout(set=0,binding=2,std430) writeonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    float Alpha;
-    uint ParticleBase;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -84,6 +56,34 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// #250 fixed-step render interpolation: each slot drawn between its previous step and its last step by Alpha. A slot
+// that holds another particle than before (dead then, dead now, another seed, or younger: the slot was reused) draws
+// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime, Custom0 (size.w) and
+// the seed / alive words are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer PreviousBlock { LiberaParticle _Previous[]; };
+layout(set=0,binding=2,std430) writeonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    float Alpha;
+    uint ParticleBase;
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 

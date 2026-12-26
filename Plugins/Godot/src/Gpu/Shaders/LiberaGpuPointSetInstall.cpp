@@ -5,16 +5,6 @@ const char* const kLbGpuPointSetInstall =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// Copies a GPU Point Set source's region into a reader's World Field data (#140, docs/design/gpu-point-set-sources.md).
-// The set header (26 words at block + 1 + 26 * set) was packed by liberafx::point_set::packGpu with a reservation:
-// word 2 locates the region's Position column (8 words after the region's header) relative to the block, and word 11
-// carries the published flag (16). Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer RegionBlock { uint _Region[]; };
-layout(set=0,binding=1,std430) buffer WorldFieldBlock { uint _WorldField[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uvec4 Install;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -66,6 +56,16 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Copies a GPU Point Set source's region into a reader's World Field data (#140, docs/design/gpu-point-set-sources.md).
+// The set header (26 words at block + 1 + 26 * set) was packed by liberafx::point_set::packGpu with a reservation:
+// word 2 locates the region's Position column (8 words after the region's header) relative to the block, and word 11
+// carries the published flag (16). Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer RegionBlock { uint _Region[]; };
+layout(set=0,binding=1,std430) buffer WorldFieldBlock { uint _WorldField[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uvec4 Install;
+} pc;
 
 
 void InstallMain(uvec3 id)

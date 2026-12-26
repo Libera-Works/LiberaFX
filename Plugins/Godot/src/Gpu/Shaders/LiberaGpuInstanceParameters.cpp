@@ -5,24 +5,6 @@ const char* const kLbGpuInstanceParametersWrite =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// #300 the material parameters of every GPU sprite or model instance (docs/design/shared-materials.md): Blocks vectors per
-// instance, each from the Render Graph's output row or a constant. Dispatched after the instances pass, and only for a draw
-// that has parameters. The instance order is the instances pass's: instance i is part i - rank * Parts of the rank-th
-// particle, or part-major for a CPU sprite. Portable Libera shader source: see docs/design/shader-sdk.md.
-
-layout(set=0,binding=0,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=1,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
-layout(set=0,binding=2,std430) writeonly buffer ChannelsBlock { vec4 _Channels[]; };
-layout(set=0,binding=3,std140) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint Blocks;
-    uint Base;
-    uvec4 Info;
-    uvec4 Offsets[9];
-    vec4 Values[36];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -74,6 +56,24 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// #300 the material parameters of every GPU sprite or model instance (docs/design/shared-materials.md): Blocks vectors per
+// instance, each from the Render Graph's output row or a constant. Dispatched after the instances pass, and only for a draw
+// that has parameters. The instance order is the instances pass's: instance i is part i - rank * Parts of the rank-th
+// particle, or part-major for a CPU sprite. Portable Libera shader source: see docs/design/shader-sdk.md.
+
+layout(set=0,binding=0,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=1,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
+layout(set=0,binding=2,std430) writeonly buffer ChannelsBlock { vec4 _Channels[]; };
+layout(set=0,binding=3,std140) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint Blocks;
+    uint Base;
+    uvec4 Info;
+    uvec4 Offsets[9];
+    vec4 Values[36];
+} pc;
 
 // The read value, or the default when it is not finite (Core's MaterialParameters::write does the same).
 float LiberaParameterLane(float read, float other)
@@ -142,24 +142,6 @@ const char* const kLbGpuInstanceParametersWriteWorld =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// #300 the material parameters of every GPU sprite or model instance (docs/design/shared-materials.md): Blocks vectors per
-// instance, each from the Render Graph's output row or a constant. Dispatched after the instances pass, and only for a draw
-// that has parameters. The instance order is the instances pass's: instance i is part i - rank * Parts of the rank-th
-// particle, or part-major for a CPU sprite. Portable Libera shader source: see docs/design/shader-sdk.md.
-
-layout(set=0,binding=0,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=1,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
-layout(set=0,binding=2,std430) writeonly buffer ChannelsBlock { vec4 _Channels[]; };
-layout(set=0,binding=3,std140) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint Blocks;
-    uint Base;
-    uvec4 Info;
-    uvec4 Offsets[9];
-    vec4 Values[36];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -211,6 +193,24 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// #300 the material parameters of every GPU sprite or model instance (docs/design/shared-materials.md): Blocks vectors per
+// instance, each from the Render Graph's output row or a constant. Dispatched after the instances pass, and only for a draw
+// that has parameters. The instance order is the instances pass's: instance i is part i - rank * Parts of the rank-th
+// particle, or part-major for a CPU sprite. Portable Libera shader source: see docs/design/shader-sdk.md.
+
+layout(set=0,binding=0,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=1,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
+layout(set=0,binding=2,std430) writeonly buffer ChannelsBlock { vec4 _Channels[]; };
+layout(set=0,binding=3,std140) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint Blocks;
+    uint Base;
+    uvec4 Info;
+    uvec4 Offsets[9];
+    vec4 Values[36];
+} pc;
 
 // The read value, or the default when it is not finite (Core's MaterialParameters::write does the same).
 float LiberaParameterLane(float read, float other)

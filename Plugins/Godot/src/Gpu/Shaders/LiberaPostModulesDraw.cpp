@@ -4,6 +4,57 @@ namespace liberafx::gpu::shaders {
 const char* const kLbPostModulesDrawDistortionVertex =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -57,57 +108,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -283,6 +283,57 @@ void main()
 const char* const kLbPostModulesDrawDistortionFragment =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -336,57 +387,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -564,6 +564,57 @@ void main()
 const char* const kLbPostModulesDrawRadialBlurVertex =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -617,57 +668,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -843,6 +843,57 @@ void main()
 const char* const kLbPostModulesDrawRadialBlurFragment =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -896,57 +947,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -1124,6 +1124,57 @@ void main()
 const char* const kLbPostModulesDrawChromaticAberrationVertex =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -1177,57 +1228,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -1403,6 +1403,57 @@ void main()
 const char* const kLbPostModulesDrawChromaticAberrationFragment =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -1456,57 +1507,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -1684,6 +1684,57 @@ void main()
 const char* const kLbPostModulesDrawNegativeVertex =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -1737,57 +1788,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -1963,6 +1963,57 @@ void main()
 const char* const kLbPostModulesDrawNegativeFragment =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -2016,57 +2067,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -2244,6 +2244,57 @@ void main()
 const char* const kLbPostModulesDrawVignetteVertex =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -2297,57 +2348,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -2523,6 +2523,57 @@ void main()
 const char* const kLbPostModulesDrawVignetteFragment =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -2576,57 +2627,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -2804,6 +2804,57 @@ void main()
 const char* const kLbPostModulesDrawFlashVertex =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -2857,57 +2908,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -3083,6 +3083,57 @@ void main()
 const char* const kLbPostModulesDrawFlashFragment =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -3136,57 +3187,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -3364,6 +3364,57 @@ void main()
 const char* const kLbPostModulesDrawCopyVertex =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -3417,57 +3468,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -3643,6 +3643,57 @@ void main()
 const char* const kLbPostModulesDrawCopyFragment =
 R"LFX(
 #version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
 #ifndef LIBERA_IMPORT_POSTMODULES_TYPES
 #define LIBERA_IMPORT_POSTMODULES_TYPES
 // What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
@@ -3696,57 +3747,6 @@ struct CopyVaryings
     vec4 position;
     float unused;
 };
-#ifndef LIBERA_SDK_PRELUDE
-#define LIBERA_SDK_PRELUDE
-float saturate(float x) { return clamp(x, 0.0, 1.0); }
-vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
-vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
-vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
-float fmod(float a, float b) { return a - b * trunc(a / b); }
-vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
-vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
-vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
-uint asuint(float x) { return floatBitsToUint(x); }
-uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
-uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
-uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
-uint asuint(int x) { return uint(x); }
-uvec2 asuint(ivec2 x) { return uvec2(x); }
-uvec3 asuint(ivec3 x) { return uvec3(x); }
-uvec4 asuint(ivec4 x) { return uvec4(x); }
-uint asuint(uint x) { return x; }
-uvec2 asuint(uvec2 x) { return x; }
-uvec3 asuint(uvec3 x) { return x; }
-uvec4 asuint(uvec4 x) { return x; }
-int asint(float x) { return floatBitsToInt(x); }
-ivec2 asint(vec2 x) { return floatBitsToInt(x); }
-ivec3 asint(vec3 x) { return floatBitsToInt(x); }
-ivec4 asint(vec4 x) { return floatBitsToInt(x); }
-int asint(uint x) { return int(x); }
-ivec2 asint(uvec2 x) { return ivec2(x); }
-ivec3 asint(uvec3 x) { return ivec3(x); }
-ivec4 asint(uvec4 x) { return ivec4(x); }
-int asint(int x) { return x; }
-ivec2 asint(ivec2 x) { return x; }
-ivec3 asint(ivec3 x) { return x; }
-ivec4 asint(ivec4 x) { return x; }
-float asfloat(uint x) { return uintBitsToFloat(x); }
-vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
-vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
-vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
-float asfloat(int x) { return intBitsToFloat(x); }
-vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
-vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
-vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
-float asfloat(float x) { return x; }
-vec2 asfloat(vec2 x) { return x; }
-vec3 asfloat(vec3 x) { return x; }
-vec4 asfloat(vec4 x) { return x; }
-bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
-bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
-bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
-bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
-#endif
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 

@@ -5,31 +5,6 @@ const char* const kLbGpuTopologyInterpolateBegin =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
-// #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
-// GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
-// everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
-// segments, Sides the spare side directions (#301).
-// A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-
-layout(set=0,binding=0,std430) readonly buffer BuiltPointsBlock { vec4 _BuiltPoints[]; };
-layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltSegments[]; };
-layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
-layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint BuiltCapacity;
-    uint PointCapacity;
-    uint Pieces;
-    uint Curve;
-    uint Planes;
-    uint ValueRows;
-    float FilterLength;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -81,6 +56,31 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
+// GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
+// everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
+// strip its place in it (the strips lie close together), Fill writes the points and the
+// segments, Sides the spare side directions (#301).
+// A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+layout(set=0,binding=0,std430) readonly buffer BuiltPointsBlock { vec4 _BuiltPoints[]; };
+layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltSegments[]; };
+layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint BuiltCapacity;
+    uint PointCapacity;
+    uint Pieces;
+    uint Curve;
+    uint Planes;
+    uint ValueRows;
+    float FilterLength;
+} pc;
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
@@ -652,31 +652,6 @@ const char* const kLbGpuTopologyInterpolatePlace =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
-// GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
-// everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
-// segments, Sides the spare side directions (#301).
-// A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-
-layout(set=0,binding=0,std430) readonly buffer BuiltPointsBlock { vec4 _BuiltPoints[]; };
-layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltSegments[]; };
-layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
-layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint BuiltCapacity;
-    uint PointCapacity;
-    uint Pieces;
-    uint Curve;
-    uint Planes;
-    uint ValueRows;
-    float FilterLength;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -728,6 +703,31 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
+// GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
+// everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
+// strip its place in it (the strips lie close together), Fill writes the points and the
+// segments, Sides the spare side directions (#301).
+// A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+layout(set=0,binding=0,std430) readonly buffer BuiltPointsBlock { vec4 _BuiltPoints[]; };
+layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltSegments[]; };
+layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint BuiltCapacity;
+    uint PointCapacity;
+    uint Pieces;
+    uint Curve;
+    uint Planes;
+    uint ValueRows;
+    float FilterLength;
+} pc;
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
@@ -1299,31 +1299,6 @@ const char* const kLbGpuTopologyInterpolateFill =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
-// GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
-// everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
-// segments, Sides the spare side directions (#301).
-// A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-
-layout(set=0,binding=0,std430) readonly buffer BuiltPointsBlock { vec4 _BuiltPoints[]; };
-layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltSegments[]; };
-layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
-layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint BuiltCapacity;
-    uint PointCapacity;
-    uint Pieces;
-    uint Curve;
-    uint Planes;
-    uint ValueRows;
-    float FilterLength;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -1375,6 +1350,31 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
+// GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
+// everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
+// strip its place in it (the strips lie close together), Fill writes the points and the
+// segments, Sides the spare side directions (#301).
+// A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+layout(set=0,binding=0,std430) readonly buffer BuiltPointsBlock { vec4 _BuiltPoints[]; };
+layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltSegments[]; };
+layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint BuiltCapacity;
+    uint PointCapacity;
+    uint Pieces;
+    uint Curve;
+    uint Planes;
+    uint ValueRows;
+    float FilterLength;
+} pc;
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
@@ -1946,31 +1946,6 @@ const char* const kLbGpuTopologyInterpolateSides =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
-// GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
-// everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
-// strip its place in it (the strips lie close together), Fill writes the points and the
-// segments, Sides the spare side directions (#301).
-// A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-
-layout(set=0,binding=0,std430) readonly buffer BuiltPointsBlock { vec4 _BuiltPoints[]; };
-layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltSegments[]; };
-layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
-layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint BuiltCapacity;
-    uint PointCapacity;
-    uint Pieces;
-    uint Curve;
-    uint Planes;
-    uint ValueRows;
-    float FilterLength;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -2022,6 +1997,31 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// #409: the Topology Graph's Interpolate on the GPU (docs/design/line-interpolation.md): puts points between the points
+// GpuTopology (or GpuTopologyCustom) built and writes a second set of points, segments and counters in the same layout, so
+// everything after it reads that set. The CPU twin is LbRibbonInterpolate.cpp. Begin starts the set, Place gives every
+// strip its place in it (the strips lie close together), Fill writes the points and the
+// segments, Sides the spare side directions (#301).
+// A link the Filter dropped stays dropped, its added points lie on its first point and no curve looks over it.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+layout(set=0,binding=0,std430) readonly buffer BuiltPointsBlock { vec4 _BuiltPoints[]; };
+layout(set=0,binding=1,std430) readonly buffer BuiltSegmentsBlock { uint _BuiltSegments[]; };
+layout(set=0,binding=2,std430) readonly buffer BuiltCountersBlock { uint _BuiltCounters[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=6,std430) buffer StartsBlock { uint _Starts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint BuiltCapacity;
+    uint PointCapacity;
+    uint Pieces;
+    uint Curve;
+    uint Planes;
+    uint ValueRows;
+    float FilterLength;
+} pc;
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:

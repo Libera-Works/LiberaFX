@@ -5,51 +5,6 @@ const char* const kLbGpuSpriteInstances =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// GPU sprites as quad model instances (docs/design/sprite-materials.md). The sprite Render Graph
-// gives, in effect world space, a position, right and up axes, a size and a color; the engine draws
-// a built-in unit quad (corners at +-0.5 in model x/y) with the sprite's material, so
-// M = [right * size.x, up * size.y, normalize(cross(right, up)), position]. A composition draws each
-// part as its own instance (Parts instances per particle slot), placed and sized by its timeline: the part turns as
-// a rigid rectangle (the CPU Sprite Renderer's rule; #151 fixed a shear of non-square sprites).
-// MoreSlots.z set (#151 fix 2b, a CPU sprite drawn here): instances are part-major (every particle's part 0, then
-// part 1, ...) and channel 19 is the CPU instance random, in Custom1 (LbCpuSpriteGpu.h).
-// Besides the transform and color (channels 0-3) each instance gets the system custom-data
-// channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
-// frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
-#define LiberaSpriteRead(index) _Timeline[index]
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) readonly buffer TimelineBlock { vec4 _Timeline[]; };
-layout(set=0,binding=3,std430) writeonly buffer InstancesBlock { vec4 _Instances[]; };
-layout(set=0,binding=4,std430) writeonly buffer CustomBlock { vec4 _Custom[]; };
-layout(set=0,binding=5,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
-layout(set=0,binding=6,std430) writeonly buffer DrawnSlotsBlock { uint _DrawnSlots[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint ParticleBase;
-    uvec4 Slots;
-    uvec4 MoreSlots;
-    uvec4 SpriteInfo;
-    vec4 Rows[6];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -101,6 +56,51 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// GPU sprites as quad model instances (docs/design/sprite-materials.md). The sprite Render Graph
+// gives, in effect world space, a position, right and up axes, a size and a color; the engine draws
+// a built-in unit quad (corners at +-0.5 in model x/y) with the sprite's material, so
+// M = [right * size.x, up * size.y, normalize(cross(right, up)), position]. A composition draws each
+// part as its own instance (Parts instances per particle slot), placed and sized by its timeline: the part turns as
+// a rigid rectangle (the CPU Sprite Renderer's rule; #151 fixed a shear of non-square sprites).
+// MoreSlots.z set (#151 fix 2b, a CPU sprite drawn here): instances are part-major (every particle's part 0, then
+// part 1, ...) and channel 19 is the CPU instance random, in Custom1 (LbCpuSpriteGpu.h).
+// Besides the transform and color (channels 0-3) each instance gets the system custom-data
+// channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
+// frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
+#define LiberaSpriteRead(index) _Timeline[index]
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) readonly buffer TimelineBlock { vec4 _Timeline[]; };
+layout(set=0,binding=3,std430) writeonly buffer InstancesBlock { vec4 _Instances[]; };
+layout(set=0,binding=4,std430) writeonly buffer CustomBlock { vec4 _Custom[]; };
+layout(set=0,binding=5,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
+layout(set=0,binding=6,std430) writeonly buffer DrawnSlotsBlock { uint _DrawnSlots[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint ParticleBase;
+    uvec4 Slots;
+    uvec4 MoreSlots;
+    uvec4 SpriteInfo;
+    vec4 Rows[6];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 

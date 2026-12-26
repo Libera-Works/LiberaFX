@@ -209,8 +209,11 @@ internal static class ModuleAssembler
         var head = marker.Success ? source[..marker.Index] : "";
         var tail = marker.Success ? source[(marker.Index + marker.Length)..] : source;
 
-        // Order: types (head), declarations, the backend's own declarations (Before), helper prelude, code.
+        // Order: helper prelude (the functions of a type use it, as those of a buffer of rows), types (head), declarations, the
+        // backend's own declarations (Before), code.
         var body = new StringBuilder();
+        var prelude = dialect.Prelude;
+        if (prelude.Length != 0) body.Append(prelude.TrimEnd('\n')).Append('\n');
         body.Append(head);
         var bindings = options.DeclareResources
             ? dialect.Declare(module, body, includeWritable: compute, usage, module.Kernels.FirstOrDefault(item => item.Name == onlyKernel))
@@ -220,8 +223,6 @@ internal static class ModuleAssembler
             foreach (var pass in module.Passes)
                 body.Append(dialect.Varyings(pass));
         if (options.Before is { } before) body.Append(dialect.MapLanguage(module.Snippets[before]).TrimEnd('\n')).Append('\n');
-        var prelude = dialect.Prelude;
-        if (prelude.Length != 0) body.Append(prelude.TrimEnd('\n')).Append('\n');
         body.Append(tail.TrimEnd('\n')).Append('\n');
         if (compute)
             foreach (var kernel in module.Kernels.Where(item => onlyKernel is null || item.Name == onlyKernel))

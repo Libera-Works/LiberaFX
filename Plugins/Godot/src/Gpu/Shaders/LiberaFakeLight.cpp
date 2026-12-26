@@ -4,52 +4,6 @@ namespace liberafx::gpu::shaders {
 const char* const kLbFakeLightCopyVertex =
 R"LFX(
 #version 450
-// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
-layout(set=0,binding=1) uniform sampler2D _SceneDepth;
-layout(set=0,binding=2) uniform sampler2D _SceneNormal;
-layout(set=0,binding=3) uniform sampler2D _Picture;
-layout(set=0,binding=4) uniform sampler2D _SmallNormal;
-layout(set=0,binding=5) uniform sampler2D _Sum;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Screen;
-    vec4 Small;
-    vec4 Unproject;
-    vec4 DepthRead;
-    vec4 Options;
-} pc;
-struct CopyVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct NormalsVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct LightVaryings
-{
-    vec4 position;
-    uint which;
-};
-struct ResolveVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveNearVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveFarVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -101,6 +55,52 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
+layout(set=0,binding=1) uniform sampler2D _SceneDepth;
+layout(set=0,binding=2) uniform sampler2D _SceneNormal;
+layout(set=0,binding=3) uniform sampler2D _Picture;
+layout(set=0,binding=4) uniform sampler2D _SmallNormal;
+layout(set=0,binding=5) uniform sampler2D _Sum;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Screen;
+    vec4 Small;
+    vec4 Unproject;
+    vec4 DepthRead;
+    vec4 Options;
+} pc;
+struct CopyVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct NormalsVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct LightVaryings
+{
+    vec4 position;
+    uint which;
+};
+struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -644,52 +644,6 @@ void main()
 const char* const kLbFakeLightCopyFragment =
 R"LFX(
 #version 450
-// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
-layout(set=0,binding=1) uniform sampler2D _SceneDepth;
-layout(set=0,binding=2) uniform sampler2D _SceneNormal;
-layout(set=0,binding=3) uniform sampler2D _Picture;
-layout(set=0,binding=4) uniform sampler2D _SmallNormal;
-layout(set=0,binding=5) uniform sampler2D _Sum;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Screen;
-    vec4 Small;
-    vec4 Unproject;
-    vec4 DepthRead;
-    vec4 Options;
-} pc;
-struct CopyVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct NormalsVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct LightVaryings
-{
-    vec4 position;
-    uint which;
-};
-struct ResolveVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveNearVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveFarVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -741,6 +695,52 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
+layout(set=0,binding=1) uniform sampler2D _SceneDepth;
+layout(set=0,binding=2) uniform sampler2D _SceneNormal;
+layout(set=0,binding=3) uniform sampler2D _Picture;
+layout(set=0,binding=4) uniform sampler2D _SmallNormal;
+layout(set=0,binding=5) uniform sampler2D _Sum;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Screen;
+    vec4 Small;
+    vec4 Unproject;
+    vec4 DepthRead;
+    vec4 Options;
+} pc;
+struct CopyVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct NormalsVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct LightVaryings
+{
+    vec4 position;
+    uint which;
+};
+struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -1286,52 +1286,6 @@ void main()
 const char* const kLbFakeLightNormalsVertex =
 R"LFX(
 #version 450
-// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
-layout(set=0,binding=1) uniform sampler2D _SceneDepth;
-layout(set=0,binding=2) uniform sampler2D _SceneNormal;
-layout(set=0,binding=3) uniform sampler2D _Picture;
-layout(set=0,binding=4) uniform sampler2D _SmallNormal;
-layout(set=0,binding=5) uniform sampler2D _Sum;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Screen;
-    vec4 Small;
-    vec4 Unproject;
-    vec4 DepthRead;
-    vec4 Options;
-} pc;
-struct CopyVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct NormalsVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct LightVaryings
-{
-    vec4 position;
-    uint which;
-};
-struct ResolveVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveNearVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveFarVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -1383,6 +1337,52 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
+layout(set=0,binding=1) uniform sampler2D _SceneDepth;
+layout(set=0,binding=2) uniform sampler2D _SceneNormal;
+layout(set=0,binding=3) uniform sampler2D _Picture;
+layout(set=0,binding=4) uniform sampler2D _SmallNormal;
+layout(set=0,binding=5) uniform sampler2D _Sum;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Screen;
+    vec4 Small;
+    vec4 Unproject;
+    vec4 DepthRead;
+    vec4 Options;
+} pc;
+struct CopyVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct NormalsVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct LightVaryings
+{
+    vec4 position;
+    uint which;
+};
+struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -1926,52 +1926,6 @@ void main()
 const char* const kLbFakeLightNormalsFragment =
 R"LFX(
 #version 450
-// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
-layout(set=0,binding=1) uniform sampler2D _SceneDepth;
-layout(set=0,binding=2) uniform sampler2D _SceneNormal;
-layout(set=0,binding=3) uniform sampler2D _Picture;
-layout(set=0,binding=4) uniform sampler2D _SmallNormal;
-layout(set=0,binding=5) uniform sampler2D _Sum;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Screen;
-    vec4 Small;
-    vec4 Unproject;
-    vec4 DepthRead;
-    vec4 Options;
-} pc;
-struct CopyVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct NormalsVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct LightVaryings
-{
-    vec4 position;
-    uint which;
-};
-struct ResolveVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveNearVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveFarVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -2023,6 +1977,52 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
+layout(set=0,binding=1) uniform sampler2D _SceneDepth;
+layout(set=0,binding=2) uniform sampler2D _SceneNormal;
+layout(set=0,binding=3) uniform sampler2D _Picture;
+layout(set=0,binding=4) uniform sampler2D _SmallNormal;
+layout(set=0,binding=5) uniform sampler2D _Sum;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Screen;
+    vec4 Small;
+    vec4 Unproject;
+    vec4 DepthRead;
+    vec4 Options;
+} pc;
+struct CopyVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct NormalsVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct LightVaryings
+{
+    vec4 position;
+    uint which;
+};
+struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -2568,52 +2568,6 @@ void main()
 const char* const kLbFakeLightLightVertex =
 R"LFX(
 #version 450
-// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
-layout(set=0,binding=1) uniform sampler2D _SceneDepth;
-layout(set=0,binding=2) uniform sampler2D _SceneNormal;
-layout(set=0,binding=3) uniform sampler2D _Picture;
-layout(set=0,binding=4) uniform sampler2D _SmallNormal;
-layout(set=0,binding=5) uniform sampler2D _Sum;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Screen;
-    vec4 Small;
-    vec4 Unproject;
-    vec4 DepthRead;
-    vec4 Options;
-} pc;
-struct CopyVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct NormalsVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct LightVaryings
-{
-    vec4 position;
-    uint which;
-};
-struct ResolveVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveNearVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveFarVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -2665,6 +2619,52 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
+layout(set=0,binding=1) uniform sampler2D _SceneDepth;
+layout(set=0,binding=2) uniform sampler2D _SceneNormal;
+layout(set=0,binding=3) uniform sampler2D _Picture;
+layout(set=0,binding=4) uniform sampler2D _SmallNormal;
+layout(set=0,binding=5) uniform sampler2D _Sum;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Screen;
+    vec4 Small;
+    vec4 Unproject;
+    vec4 DepthRead;
+    vec4 Options;
+} pc;
+struct CopyVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct NormalsVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct LightVaryings
+{
+    vec4 position;
+    uint which;
+};
+struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -3208,52 +3208,6 @@ void main()
 const char* const kLbFakeLightLightFragment =
 R"LFX(
 #version 450
-// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
-layout(set=0,binding=1) uniform sampler2D _SceneDepth;
-layout(set=0,binding=2) uniform sampler2D _SceneNormal;
-layout(set=0,binding=3) uniform sampler2D _Picture;
-layout(set=0,binding=4) uniform sampler2D _SmallNormal;
-layout(set=0,binding=5) uniform sampler2D _Sum;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Screen;
-    vec4 Small;
-    vec4 Unproject;
-    vec4 DepthRead;
-    vec4 Options;
-} pc;
-struct CopyVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct NormalsVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct LightVaryings
-{
-    vec4 position;
-    uint which;
-};
-struct ResolveVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveNearVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveFarVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -3305,6 +3259,52 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
+layout(set=0,binding=1) uniform sampler2D _SceneDepth;
+layout(set=0,binding=2) uniform sampler2D _SceneNormal;
+layout(set=0,binding=3) uniform sampler2D _Picture;
+layout(set=0,binding=4) uniform sampler2D _SmallNormal;
+layout(set=0,binding=5) uniform sampler2D _Sum;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Screen;
+    vec4 Small;
+    vec4 Unproject;
+    vec4 DepthRead;
+    vec4 Options;
+} pc;
+struct CopyVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct NormalsVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct LightVaryings
+{
+    vec4 position;
+    uint which;
+};
+struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -3850,52 +3850,6 @@ void main()
 const char* const kLbFakeLightResolveVertex =
 R"LFX(
 #version 450
-// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
-layout(set=0,binding=1) uniform sampler2D _SceneDepth;
-layout(set=0,binding=2) uniform sampler2D _SceneNormal;
-layout(set=0,binding=3) uniform sampler2D _Picture;
-layout(set=0,binding=4) uniform sampler2D _SmallNormal;
-layout(set=0,binding=5) uniform sampler2D _Sum;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Screen;
-    vec4 Small;
-    vec4 Unproject;
-    vec4 DepthRead;
-    vec4 Options;
-} pc;
-struct CopyVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct NormalsVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct LightVaryings
-{
-    vec4 position;
-    uint which;
-};
-struct ResolveVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveNearVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveFarVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -3947,6 +3901,52 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
+layout(set=0,binding=1) uniform sampler2D _SceneDepth;
+layout(set=0,binding=2) uniform sampler2D _SceneNormal;
+layout(set=0,binding=3) uniform sampler2D _Picture;
+layout(set=0,binding=4) uniform sampler2D _SmallNormal;
+layout(set=0,binding=5) uniform sampler2D _Sum;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Screen;
+    vec4 Small;
+    vec4 Unproject;
+    vec4 DepthRead;
+    vec4 Options;
+} pc;
+struct CopyVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct NormalsVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct LightVaryings
+{
+    vec4 position;
+    uint which;
+};
+struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -4490,52 +4490,6 @@ void main()
 const char* const kLbFakeLightResolveFragment =
 R"LFX(
 #version 450
-// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
-layout(set=0,binding=1) uniform sampler2D _SceneDepth;
-layout(set=0,binding=2) uniform sampler2D _SceneNormal;
-layout(set=0,binding=3) uniform sampler2D _Picture;
-layout(set=0,binding=4) uniform sampler2D _SmallNormal;
-layout(set=0,binding=5) uniform sampler2D _Sum;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Screen;
-    vec4 Small;
-    vec4 Unproject;
-    vec4 DepthRead;
-    vec4 Options;
-} pc;
-struct CopyVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct NormalsVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct LightVaryings
-{
-    vec4 position;
-    uint which;
-};
-struct ResolveVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveNearVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
-struct ResolveFarVaryings
-{
-    vec4 position;
-    vec2 uv;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -4587,6 +4541,52 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Fake lights: a sum of all lights at 1/n of the picture, put onto the picture once. See FakeLight.shader.json.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer LightsBlock { vec4 _Lights[]; };
+layout(set=0,binding=1) uniform sampler2D _SceneDepth;
+layout(set=0,binding=2) uniform sampler2D _SceneNormal;
+layout(set=0,binding=3) uniform sampler2D _Picture;
+layout(set=0,binding=4) uniform sampler2D _SmallNormal;
+layout(set=0,binding=5) uniform sampler2D _Sum;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Screen;
+    vec4 Small;
+    vec4 Unproject;
+    vec4 DepthRead;
+    vec4 Options;
+} pc;
+struct CopyVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct NormalsVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct LightVaryings
+{
+    vec4 position;
+    uint which;
+};
+struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader

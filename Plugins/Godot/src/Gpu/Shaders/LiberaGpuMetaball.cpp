@@ -5,50 +5,6 @@ const char* const kLbGpuMetaballClear =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
-// and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballVertex
-{
-    vec4 position;
-    vec4 normal;
-    vec4 color;
-    vec4 uv0;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
-layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
-layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
-layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
-layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint ParticleBase;
-    uvec4 Slots;
-    float IsoLevel;
-    float VoxelSize;
-    uint MaxGridResolution;
-    uint MaxVertices;
-    vec4 Rows[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -100,6 +56,50 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
+// and Marching Cubes iso-surface extraction. Portable Libera shader source.
+struct LiberaMetaballVertex
+{
+    vec4 position;
+    vec4 normal;
+    vec4 color;
+    vec4 uv0;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
+layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
+layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
+layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
+layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint ParticleBase;
+    uvec4 Slots;
+    float IsoLevel;
+    float VoxelSize;
+    uint MaxGridResolution;
+    uint MaxVertices;
+    vec4 Rows[3];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -559,50 +559,6 @@ const char* const kLbGpuMetaballReduceBounds =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
-// and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballVertex
-{
-    vec4 position;
-    vec4 normal;
-    vec4 color;
-    vec4 uv0;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
-layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
-layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
-layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
-layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint ParticleBase;
-    uvec4 Slots;
-    float IsoLevel;
-    float VoxelSize;
-    uint MaxGridResolution;
-    uint MaxVertices;
-    vec4 Rows[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -654,6 +610,50 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
+// and Marching Cubes iso-surface extraction. Portable Libera shader source.
+struct LiberaMetaballVertex
+{
+    vec4 position;
+    vec4 normal;
+    vec4 color;
+    vec4 uv0;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
+layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
+layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
+layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
+layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint ParticleBase;
+    uvec4 Slots;
+    float IsoLevel;
+    float VoxelSize;
+    uint MaxGridResolution;
+    uint MaxVertices;
+    vec4 Rows[3];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -1113,50 +1113,6 @@ const char* const kLbGpuMetaballFinalizeBounds =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
-// and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballVertex
-{
-    vec4 position;
-    vec4 normal;
-    vec4 color;
-    vec4 uv0;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
-layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
-layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
-layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
-layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint ParticleBase;
-    uvec4 Slots;
-    float IsoLevel;
-    float VoxelSize;
-    uint MaxGridResolution;
-    uint MaxVertices;
-    vec4 Rows[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -1208,6 +1164,50 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
+// and Marching Cubes iso-surface extraction. Portable Libera shader source.
+struct LiberaMetaballVertex
+{
+    vec4 position;
+    vec4 normal;
+    vec4 color;
+    vec4 uv0;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
+layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
+layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
+layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
+layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint ParticleBase;
+    uvec4 Slots;
+    float IsoLevel;
+    float VoxelSize;
+    uint MaxGridResolution;
+    uint MaxVertices;
+    vec4 Rows[3];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -1667,50 +1667,6 @@ const char* const kLbGpuMetaballClearGrid =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
-// and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballVertex
-{
-    vec4 position;
-    vec4 normal;
-    vec4 color;
-    vec4 uv0;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
-layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
-layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
-layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
-layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint ParticleBase;
-    uvec4 Slots;
-    float IsoLevel;
-    float VoxelSize;
-    uint MaxGridResolution;
-    uint MaxVertices;
-    vec4 Rows[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -1762,6 +1718,50 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
+// and Marching Cubes iso-surface extraction. Portable Libera shader source.
+struct LiberaMetaballVertex
+{
+    vec4 position;
+    vec4 normal;
+    vec4 color;
+    vec4 uv0;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
+layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
+layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
+layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
+layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint ParticleBase;
+    uvec4 Slots;
+    float IsoLevel;
+    float VoxelSize;
+    uint MaxGridResolution;
+    uint MaxVertices;
+    vec4 Rows[3];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -2221,50 +2221,6 @@ const char* const kLbGpuMetaballSplat =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
-// and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballVertex
-{
-    vec4 position;
-    vec4 normal;
-    vec4 color;
-    vec4 uv0;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
-layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
-layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
-layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
-layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint ParticleBase;
-    uvec4 Slots;
-    float IsoLevel;
-    float VoxelSize;
-    uint MaxGridResolution;
-    uint MaxVertices;
-    vec4 Rows[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -2316,6 +2272,50 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
+// and Marching Cubes iso-surface extraction. Portable Libera shader source.
+struct LiberaMetaballVertex
+{
+    vec4 position;
+    vec4 normal;
+    vec4 color;
+    vec4 uv0;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
+layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
+layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
+layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
+layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint ParticleBase;
+    uvec4 Slots;
+    float IsoLevel;
+    float VoxelSize;
+    uint MaxGridResolution;
+    uint MaxVertices;
+    vec4 Rows[3];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -2775,50 +2775,6 @@ const char* const kLbGpuMetaballMarch =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
-// and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballVertex
-{
-    vec4 position;
-    vec4 normal;
-    vec4 color;
-    vec4 uv0;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
-layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
-layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
-layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
-layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint ParticleBase;
-    uvec4 Slots;
-    float IsoLevel;
-    float VoxelSize;
-    uint MaxGridResolution;
-    uint MaxVertices;
-    vec4 Rows[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -2870,6 +2826,50 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
+// and Marching Cubes iso-surface extraction. Portable Libera shader source.
+struct LiberaMetaballVertex
+{
+    vec4 position;
+    vec4 normal;
+    vec4 color;
+    vec4 uv0;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
+layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
+layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
+layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
+layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint ParticleBase;
+    uvec4 Slots;
+    float IsoLevel;
+    float VoxelSize;
+    uint MaxGridResolution;
+    uint MaxVertices;
+    vec4 Rows[3];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -3329,50 +3329,6 @@ const char* const kLbGpuMetaballFinalizeDraw =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
-// and Marching Cubes iso-surface extraction. Portable Libera shader source.
-struct LiberaMetaballVertex
-{
-    vec4 position;
-    vec4 normal;
-    vec4 color;
-    vec4 uv0;
-};
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
-layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
-layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
-layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
-layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    uint ParticleBase;
-    uvec4 Slots;
-    float IsoLevel;
-    float VoxelSize;
-    uint MaxGridResolution;
-    uint MaxVertices;
-    vec4 Rows[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -3424,6 +3380,50 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
+// and Marching Cubes iso-surface extraction. Portable Libera shader source.
+struct LiberaMetaballVertex
+{
+    vec4 position;
+    vec4 normal;
+    vec4 color;
+    vec4 uv0;
+};
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
+layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
+layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
+layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
+layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    uint ParticleBase;
+    uvec4 Slots;
+    float IsoLevel;
+    float VoxelSize;
+    uint MaxGridResolution;
+    uint MaxVertices;
+    vec4 Rows[3];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 

@@ -5,21 +5,6 @@ const char* const kLbGpuPointSetTopologyCount =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// A GPU topology as a Point Set source (#140, docs/design/gpu-point-set-sources.md): every built point becomes a point
-// (Position, Normal up, Tangent along its strip, UV0 = (along the strip 0 to 1, strip number), UV1 = (width, strip
-// number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
-// each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
-// chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
-// (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=3,std430) buffer RegionBlock { uint _Region[]; };
-layout(set=0,binding=4,std430) buffer ScratchBlock { uint _Scratch[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uvec4 Source;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -71,6 +56,21 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// A GPU topology as a Point Set source (#140, docs/design/gpu-point-set-sources.md): every built point becomes a point
+// (Position, Normal up, Tangent along its strip, UV0 = (along the strip 0 to 1, strip number), UV1 = (width, strip
+// number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
+// each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
+// chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
+// (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=3,std430) buffer RegionBlock { uint _Region[]; };
+layout(set=0,binding=4,std430) buffer ScratchBlock { uint _Scratch[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uvec4 Source;
+} pc;
 
 uint LiberaPointSetTopologyKept()
 {
@@ -216,21 +216,6 @@ const char* const kLbGpuPointSetTopologyScan =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
-// A GPU topology as a Point Set source (#140, docs/design/gpu-point-set-sources.md): every built point becomes a point
-// (Position, Normal up, Tangent along its strip, UV0 = (along the strip 0 to 1, strip number), UV1 = (width, strip
-// number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
-// each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
-// chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
-// (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=3,std430) buffer RegionBlock { uint _Region[]; };
-layout(set=0,binding=4,std430) buffer ScratchBlock { uint _Scratch[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uvec4 Source;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -282,6 +267,21 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// A GPU topology as a Point Set source (#140, docs/design/gpu-point-set-sources.md): every built point becomes a point
+// (Position, Normal up, Tangent along its strip, UV0 = (along the strip 0 to 1, strip number), UV1 = (width, strip
+// number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
+// each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
+// chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
+// (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=3,std430) buffer RegionBlock { uint _Region[]; };
+layout(set=0,binding=4,std430) buffer ScratchBlock { uint _Scratch[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uvec4 Source;
+} pc;
 
 uint LiberaPointSetTopologyKept()
 {
@@ -427,21 +427,6 @@ const char* const kLbGpuPointSetTopologyWrite =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// A GPU topology as a Point Set source (#140, docs/design/gpu-point-set-sources.md): every built point becomes a point
-// (Position, Normal up, Tangent along its strip, UV0 = (along the strip 0 to 1, strip number), UV1 = (width, strip
-// number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
-// each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
-// chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
-// (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=3,std430) buffer RegionBlock { uint _Region[]; };
-layout(set=0,binding=4,std430) buffer ScratchBlock { uint _Scratch[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uvec4 Source;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -493,6 +478,21 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// A GPU topology as a Point Set source (#140, docs/design/gpu-point-set-sources.md): every built point becomes a point
+// (Position, Normal up, Tangent along its strip, UV0 = (along the strip 0 to 1, strip number), UV1 = (width, strip
+// number), Color) and every kept segment a line, with the running length table Surface sampling reads. Count counts
+// each chunk's strip starts and kept segments (and sums their lengths), Scan turns them into offsets, Write writes each
+// chunk from its offsets. The arithmetic is liberafx::gpu_point_set::publishTopology
+// (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=3,std430) buffer RegionBlock { uint _Region[]; };
+layout(set=0,binding=4,std430) buffer ScratchBlock { uint _Scratch[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uvec4 Source;
+} pc;
 
 uint LiberaPointSetTopologyKept()
 {

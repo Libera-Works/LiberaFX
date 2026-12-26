@@ -5,53 +5,6 @@ const char* const kLbGpuRenderGraphBatch =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-#ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
-#define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
-// The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
-// and the topology (GpuTopologyCustom, GpuTopologyRender) modules (#225, docs/design/vm-typed-values.md). A packet is
-// the 64-byte LGPK header (Instructions[0..3]: instruction count word 3, register words 4, stage 5, constant words 7,
-// default-age flag 12, custom attribute stride 13, records-events flag 14, system Seed 15), then 32-byte instructions
-// (Instructions[4 + 2n] = op | type << 16, destination word, a, b; [5 + 2n] = c, d, aux, integer), then the constant
-// pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
-// (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
-// Registers[word * stride + particle], where stride is the kernel's thread bound.
-// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// #265 draw batching (docs/design/draw-batching.md): the Render Graph of several effects' draws of one program, each
-// particle with its member's globals (GpuRenderGraphEval.lsl), then its position output moved by the member's origin
-// offset so it is relative to the batch origin. Portable Libera shader source: see docs/design/shader-sdk.md.
-
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
-layout(set=0,binding=3,std430) buffer RegistersBlock { uint _Registers[]; };
-layout(set=0,binding=4,std430) buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=5,std430) readonly buffer SegmentsBlock { vec4 _Segments[]; };
-layout(set=0,binding=6,std430) readonly buffer SegmentOfBlock { uint _SegmentOf[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint OutputStride;
-    float Time;
-    vec4 ViewProjection;
-    uint PositionSlot;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -103,6 +56,53 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+#ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
+#define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
+// The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
+// and the topology (GpuTopologyCustom, GpuTopologyRender) modules (#225, docs/design/vm-typed-values.md). A packet is
+// the 64-byte LGPK header (Instructions[0..3]: instruction count word 3, register words 4, stage 5, constant words 7,
+// default-age flag 12, custom attribute stride 13, records-events flag 14, system Seed 15), then 32-byte instructions
+// (Instructions[4 + 2n] = op | type << 16, destination word, a, b; [5 + 2n] = c, d, aux, integer), then the constant
+// pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
+// (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
+// Registers[word * stride + particle], where stride is the kernel's thread bound.
+// The importing module declares Instructions and Registers, and imports GpuLayout.generated.lsl (the particle) before this file.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// #265 draw batching (docs/design/draw-batching.md): the Render Graph of several effects' draws of one program, each
+// particle with its member's globals (GpuRenderGraphEval.lsl), then its position output moved by the member's origin
+// offset so it is relative to the batch origin. Portable Libera shader source: see docs/design/shader-sdk.md.
+
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer CustomDataBlock { uint _CustomData[]; };
+layout(set=0,binding=2,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
+layout(set=0,binding=3,std430) buffer RegistersBlock { uint _Registers[]; };
+layout(set=0,binding=4,std430) buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=5,std430) readonly buffer SegmentsBlock { vec4 _Segments[]; };
+layout(set=0,binding=6,std430) readonly buffer SegmentOfBlock { uint _SegmentOf[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint OutputStride;
+    float Time;
+    vec4 ViewProjection;
+    uint PositionSlot;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader

@@ -5,40 +5,6 @@ const char* const kLbGpuParticleSortKeys =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
-// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
-// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
-// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
-layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
-layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
-layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint ParticleBase;
-    uvec4 Info;
-    uvec4 Pass;
-    vec4 Camera[2];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -90,6 +56,40 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint ParticleBase;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -334,40 +334,6 @@ const char* const kLbGpuParticleSortStep =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
-// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
-// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
-// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
-layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
-layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
-layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint ParticleBase;
-    uvec4 Info;
-    uvec4 Pass;
-    vec4 Camera[2];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -419,6 +385,40 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint ParticleBase;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -663,40 +663,6 @@ const char* const kLbGpuParticleSortClear =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
-// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
-// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
-// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
-layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
-layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
-layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint ParticleBase;
-    uvec4 Info;
-    uvec4 Pass;
-    vec4 Camera[2];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -748,6 +714,40 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint ParticleBase;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -992,40 +992,6 @@ const char* const kLbGpuParticleSortDigits =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
-// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
-// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
-// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
-layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
-layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
-layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint ParticleBase;
-    uvec4 Info;
-    uvec4 Pass;
-    vec4 Camera[2];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -1077,6 +1043,40 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint ParticleBase;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -1321,40 +1321,6 @@ const char* const kLbGpuParticleSortOffsets =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
-// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
-// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
-// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
-layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
-layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
-layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint ParticleBase;
-    uvec4 Info;
-    uvec4 Pass;
-    vec4 Camera[2];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -1406,6 +1372,40 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint ParticleBase;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -1650,40 +1650,6 @@ const char* const kLbGpuParticleSortBases =
 R"LFX(
 #version 450
 layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
-// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
-// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
-// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
-layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
-layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
-layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint ParticleBase;
-    uvec4 Info;
-    uvec4 Pass;
-    vec4 Camera[2];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -1735,6 +1701,40 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint ParticleBase;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -1979,40 +1979,6 @@ const char* const kLbGpuParticleSortScatter =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
-// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
-// The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
-struct LiberaParticle
-{
-    vec4 positionAge; // Position xyz, Age w
-    vec4 velocityLifetime; // Velocity xyz, Lifetime w
-    vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
-};
-#endif
-// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
-// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
-// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
-// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
-layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
-layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
-layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
-layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint Capacity;
-    uint ParticleBase;
-    uvec4 Info;
-    uvec4 Pass;
-    vec4 Camera[2];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -2064,6 +2030,40 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+#define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The GPU particle record (docs/design/particle-layout.md).
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
+struct LiberaParticle
+{
+    vec4 positionAge; // Position xyz, Age w
+    vec4 velocityLifetime; // Velocity xyz, Lifetime w
+    vec4 color; // Color xyzw
+    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
+    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+};
+#endif
+// #168 per-particle sort of a GPU renderer (docs/design/particle-sort.md), the GPU side of liberafx/engine/Particles/LbParticleSort.h:
+// View Depth dot(position - camera, forward) and Distance |position - camera|^2 farthest first, Oldest First larger
+// age first, Youngest First smaller age first. Keys are binary32 mapped to unsigned bits that sort in float order;
+// a non-finite key, a dead slot and the padding past Capacity sort last. Equal keys keep ascending slot index.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
+layout(set=0,binding=2,std430) buffer KeysBlock { uvec2 _Keys[]; };
+layout(set=0,binding=3,std430) readonly buffer PlanBlock { uint _Plan[]; };
+layout(set=0,binding=4,std430) buffer DigitsBlock { uint _Digits[]; };
+layout(set=0,binding=5,std430) buffer CountsBlock { uint _Counts[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint Capacity;
+    uint ParticleBase;
+    uvec4 Info;
+    uvec4 Pass;
+    vec4 Camera[2];
+} pc;
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 

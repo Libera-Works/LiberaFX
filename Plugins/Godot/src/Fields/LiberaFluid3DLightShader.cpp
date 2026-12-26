@@ -5,31 +5,6 @@ const char* const kLbFluid3DLightEmbers =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-// The light grid of a Fluid 3D volume (docs/design/fluid-3d-light.md, #349): a coarse grid over the domain box that says,
-// for each of its cells, how much smoke lies between the cell and the scene's light and how much light of the fire
-// arrives there. The volume draw reads it once per step (Fluid3DLighting.lsl). It does not depend on the camera.
-// Core's liberafx_fluid3d_light_tests runs it as C++.
-//
-// Fields, Heat: the volume textures of the draw (fluid-3d.md, 5.1). EmbersOut (read as Embers) and LightGrid: LightCells texels, rgba16f.
-// Constants: Grid xyz fine cells; Domain xyz metres, w absorption per metre and density; LightCells xyz coarse cells,
-// w largest number of shadow steps; LightDirection xyz towards the light in domain axes, w 1 = there is a light;
-// Look the draw's (x model, y temperature of full emission, z emission); FireColor rgb; Glow x reach in metres,
-// y strength (1 = the light that the fire shows), z steps in each direction (0 = no fire light), w reserved.
-layout(set=0,binding=0) uniform sampler3D _Fields;
-layout(set=0,binding=1) uniform sampler3D _Heat;
-layout(set=0,binding=2) uniform sampler3D _Embers;
-layout(set=0,binding=3,rgba16f) uniform writeonly image3D _EmbersOut;
-layout(set=0,binding=4,rgba16f) uniform writeonly image3D _LightGrid;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 LightCells;
-    vec4 LightDirection;
-    vec4 Look;
-    vec4 FireColor;
-    vec4 Glow;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -81,6 +56,31 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The light grid of a Fluid 3D volume (docs/design/fluid-3d-light.md, #349): a coarse grid over the domain box that says,
+// for each of its cells, how much smoke lies between the cell and the scene's light and how much light of the fire
+// arrives there. The volume draw reads it once per step (Fluid3DLighting.lsl). It does not depend on the camera.
+// Core's liberafx_fluid3d_light_tests runs it as C++.
+//
+// Fields, Heat: the volume textures of the draw (fluid-3d.md, 5.1). EmbersOut (read as Embers) and LightGrid: LightCells texels, rgba16f.
+// Constants: Grid xyz fine cells; Domain xyz metres, w absorption per metre and density; LightCells xyz coarse cells,
+// w largest number of shadow steps; LightDirection xyz towards the light in domain axes, w 1 = there is a light;
+// Look the draw's (x model, y temperature of full emission, z emission); FireColor rgb; Glow x reach in metres,
+// y strength (1 = the light that the fire shows), z steps in each direction (0 = no fire light), w reserved.
+layout(set=0,binding=0) uniform sampler3D _Fields;
+layout(set=0,binding=1) uniform sampler3D _Heat;
+layout(set=0,binding=2) uniform sampler3D _Embers;
+layout(set=0,binding=3,rgba16f) uniform writeonly image3D _EmbersOut;
+layout(set=0,binding=4,rgba16f) uniform writeonly image3D _LightGrid;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 LightCells;
+    vec4 LightDirection;
+    vec4 Look;
+    vec4 FireColor;
+    vec4 Glow;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -536,31 +536,6 @@ const char* const kLbFluid3DLightLight =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-// The light grid of a Fluid 3D volume (docs/design/fluid-3d-light.md, #349): a coarse grid over the domain box that says,
-// for each of its cells, how much smoke lies between the cell and the scene's light and how much light of the fire
-// arrives there. The volume draw reads it once per step (Fluid3DLighting.lsl). It does not depend on the camera.
-// Core's liberafx_fluid3d_light_tests runs it as C++.
-//
-// Fields, Heat: the volume textures of the draw (fluid-3d.md, 5.1). EmbersOut (read as Embers) and LightGrid: LightCells texels, rgba16f.
-// Constants: Grid xyz fine cells; Domain xyz metres, w absorption per metre and density; LightCells xyz coarse cells,
-// w largest number of shadow steps; LightDirection xyz towards the light in domain axes, w 1 = there is a light;
-// Look the draw's (x model, y temperature of full emission, z emission); FireColor rgb; Glow x reach in metres,
-// y strength (1 = the light that the fire shows), z steps in each direction (0 = no fire light), w reserved.
-layout(set=0,binding=0) uniform sampler3D _Fields;
-layout(set=0,binding=1) uniform sampler3D _Heat;
-layout(set=0,binding=2) uniform sampler3D _Embers;
-layout(set=0,binding=3,rgba16f) uniform writeonly image3D _EmbersOut;
-layout(set=0,binding=4,rgba16f) uniform writeonly image3D _LightGrid;
-layout(push_constant,std430) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 LightCells;
-    vec4 LightDirection;
-    vec4 Look;
-    vec4 FireColor;
-    vec4 Glow;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -612,6 +587,31 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The light grid of a Fluid 3D volume (docs/design/fluid-3d-light.md, #349): a coarse grid over the domain box that says,
+// for each of its cells, how much smoke lies between the cell and the scene's light and how much light of the fire
+// arrives there. The volume draw reads it once per step (Fluid3DLighting.lsl). It does not depend on the camera.
+// Core's liberafx_fluid3d_light_tests runs it as C++.
+//
+// Fields, Heat: the volume textures of the draw (fluid-3d.md, 5.1). EmbersOut (read as Embers) and LightGrid: LightCells texels, rgba16f.
+// Constants: Grid xyz fine cells; Domain xyz metres, w absorption per metre and density; LightCells xyz coarse cells,
+// w largest number of shadow steps; LightDirection xyz towards the light in domain axes, w 1 = there is a light;
+// Look the draw's (x model, y temperature of full emission, z emission); FireColor rgb; Glow x reach in metres,
+// y strength (1 = the light that the fire shows), z steps in each direction (0 = no fire light), w reserved.
+layout(set=0,binding=0) uniform sampler3D _Fields;
+layout(set=0,binding=1) uniform sampler3D _Heat;
+layout(set=0,binding=2) uniform sampler3D _Embers;
+layout(set=0,binding=3,rgba16f) uniform writeonly image3D _EmbersOut;
+layout(set=0,binding=4,rgba16f) uniform writeonly image3D _LightGrid;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 LightCells;
+    vec4 LightDirection;
+    vec4 Look;
+    vec4 FireColor;
+    vec4 Glow;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader

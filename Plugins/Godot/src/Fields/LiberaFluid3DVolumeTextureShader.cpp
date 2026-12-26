@@ -5,16 +5,6 @@ const char* const kLbFluid3DVolumeTexture =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-// Copies a Fluid 3D Published buffer into the two volume textures of the ray march
-// (docs/design/fluid-3d.md §5.1). One thread per cell, cell index x + W * (y + H * z).
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer PublishedBlock { vec4 _Published[]; };
-layout(set=0,binding=1,rgba16f) uniform writeonly image3D _Fields;
-layout(set=0,binding=2,rgba16f) uniform writeonly image3D _Heat;
-layout(push_constant,std430) uniform Parameters
-{
-    uvec4 Grid;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -66,6 +56,16 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Copies a Fluid 3D Published buffer into the two volume textures of the ray march
+// (docs/design/fluid-3d.md §5.1). One thread per cell, cell index x + W * (y + H * z).
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer PublishedBlock { vec4 _Published[]; };
+layout(set=0,binding=1,rgba16f) uniform writeonly image3D _Fields;
+layout(set=0,binding=2,rgba16f) uniform writeonly image3D _Heat;
+layout(push_constant,std430) uniform Parameters
+{
+    uvec4 Grid;
+} pc;
 
 
 void CopyMain(uvec3 id)

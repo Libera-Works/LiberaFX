@@ -5,17 +5,6 @@ const char* const kLbGpuDrawBox =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// The box of the sprites or models that a draw drew, in the space of its Bounds (#413). Runs only while an editor's preview asks
-// for it. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) buffer InstancesBlock { vec4 _Instances[]; };
-layout(set=0,binding=1,std430) buffer BoxBlock { uint _Box[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint InstanceCount;
-    vec4 MeshCentre;
-    vec4 MeshExtent;
-    vec4 ToBox[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -67,6 +56,17 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The box of the sprites or models that a draw drew, in the space of its Bounds (#413). Runs only while an editor's preview asks
+// for it. Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) buffer InstancesBlock { vec4 _Instances[]; };
+layout(set=0,binding=1,std430) buffer BoxBlock { uint _Box[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint InstanceCount;
+    vec4 MeshCentre;
+    vec4 MeshExtent;
+    vec4 ToBox[3];
+} pc;
 #ifndef LIBERA_IMPORT_INSTANCESPAN
 #define LIBERA_IMPORT_INSTANCESPAN
 // The size of a drawn instance, once for every kernel that measures drawn instances (gpu-instance-reach, gpu-draw-box); Core's

@@ -5,48 +5,6 @@ const char* const kLbFluid3DClear =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -98,6 +56,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -2307,48 +2307,6 @@ const char* const kLbFluid3DInitializeWater =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -2400,6 +2358,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -4609,48 +4609,6 @@ const char* const kLbFluid3DAdvectVelocity =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -4702,6 +4660,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -6911,48 +6911,6 @@ const char* const kLbFluid3DApplyForces =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -7004,6 +6962,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -9213,48 +9213,6 @@ const char* const kLbFluid3DDivergence =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -9306,6 +9264,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -11515,48 +11515,6 @@ const char* const kLbFluid3DJacobi =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -11608,6 +11566,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -13817,48 +13817,6 @@ const char* const kLbFluid3DProjectVelocity =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -13910,6 +13868,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -16119,48 +16119,6 @@ const char* const kLbFluid3DAdvectState =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -16212,6 +16170,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -18421,48 +18421,6 @@ const char* const kLbFluid3DPublish =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -18514,6 +18472,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -20723,48 +20723,6 @@ const char* const kLbFluid3DOutput =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -20816,6 +20774,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -23025,48 +23025,6 @@ const char* const kLbFluid3DCollect =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -23118,6 +23076,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -25327,48 +25327,6 @@ const char* const kLbFluid3DFieldGrid =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -25420,6 +25378,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -27629,48 +27629,6 @@ const char* const kLbFluid3DFieldGridGpu =
 R"LFX(
 #version 450
 layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
-#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
-#define LIBERA_IMPORT_WORLDFIELD_TYPES
-// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
-// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
-// world_field::pack laid out. Keep the two in step; the Unreal test
-// Libera.Runtime.WorldField compares them.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
-// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
-// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
-// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-//
-// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
-// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
-// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
-layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
-layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
-layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
-layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
-layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
-layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
-layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
-layout(set=0,binding=7,std140) uniform Parameters
-{
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Motion;
-    vec4 Source;
-    vec4 SourceVelocity;
-    vec4 Model;
-    vec4 Reaction;
-    vec4 Color;
-    vec4 Time;
-    mat4 DomainToEffect;
-    mat4 EffectToDomain;
-    uint SlotCount;
-    float Cell;
-    float Threshold;
-    uint WorldFieldWordCount;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -27722,6 +27680,48 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader

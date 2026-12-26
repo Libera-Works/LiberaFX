@@ -4,38 +4,6 @@ namespace liberafx::gpu::shaders {
 const char* const kLbGpuTopologyDrawTopologyVertex =
 R"LFX(
 #version 450
-// Draws the points and segments GpuTopology built (#82 W6-2), like Ribbon Draw:
-// the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
-// 1 right), and a cross ribbon adds a second plane. A point's Render Graph Normal (#128, packed in its
-// third vector's .y by GpuTopologyRender) replaces the facing reference there.
-// One quad per segment and plane;
-// the vertex count comes from the indirect arguments. Portable Libera shader
-// source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
-layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=3) uniform sampler2D _Texture;
-layout(set=0,binding=4,std140) uniform Parameters
-{
-    mat4 SimToHost;
-    mat4 ViewProjection;
-    vec4 PreViewTranslation;
-    vec4 Camera;
-    vec4 Up;
-    uint Facing;
-    uint Planes;
-    uint CurvePieces;
-    uint SegmentCapacity;
-    float WidthToHost;
-    float TargetLight;
-} pc;
-struct TopologyVaryings
-{
-    vec4 position;
-    vec4 color;
-    vec2 uv;
-    uint valid;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -87,6 +55,38 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Draws the points and segments GpuTopology built (#82 W6-2), like Ribbon Draw:
+// the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
+// 1 right), and a cross ribbon adds a second plane. A point's Render Graph Normal (#128, packed in its
+// third vector's .y by GpuTopologyRender) replaces the facing reference there.
+// One quad per segment and plane;
+// the vertex count comes from the indirect arguments. Portable Libera shader
+// source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
+layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=3) uniform sampler2D _Texture;
+layout(set=0,binding=4,std140) uniform Parameters
+{
+    mat4 SimToHost;
+    mat4 ViewProjection;
+    vec4 PreViewTranslation;
+    vec4 Camera;
+    vec4 Up;
+    uint Facing;
+    uint Planes;
+    uint CurvePieces;
+    uint SegmentCapacity;
+    float WidthToHost;
+    float TargetLight;
+} pc;
+struct TopologyVaryings
+{
+    vec4 position;
+    vec4 color;
+    vec2 uv;
+    uint valid;
+};
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
@@ -499,38 +499,6 @@ void main()
 const char* const kLbGpuTopologyDrawTopologyFragment =
 R"LFX(
 #version 450
-// Draws the points and segments GpuTopology built (#82 W6-2), like Ribbon Draw:
-// the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
-// 1 right), and a cross ribbon adds a second plane. A point's Render Graph Normal (#128, packed in its
-// third vector's .y by GpuTopologyRender) replaces the facing reference there.
-// One quad per segment and plane;
-// the vertex count comes from the indirect arguments. Portable Libera shader
-// source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
-layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=3) uniform sampler2D _Texture;
-layout(set=0,binding=4,std140) uniform Parameters
-{
-    mat4 SimToHost;
-    mat4 ViewProjection;
-    vec4 PreViewTranslation;
-    vec4 Camera;
-    vec4 Up;
-    uint Facing;
-    uint Planes;
-    uint CurvePieces;
-    uint SegmentCapacity;
-    float WidthToHost;
-    float TargetLight;
-} pc;
-struct TopologyVaryings
-{
-    vec4 position;
-    vec4 color;
-    vec2 uv;
-    uint valid;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -582,6 +550,38 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Draws the points and segments GpuTopology built (#82 W6-2), like Ribbon Draw:
+// the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
+// 1 right), and a cross ribbon adds a second plane. A point's Render Graph Normal (#128, packed in its
+// third vector's .y by GpuTopologyRender) replaces the facing reference there.
+// One quad per segment and plane;
+// the vertex count comes from the indirect arguments. Portable Libera shader
+// source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
+layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=3) uniform sampler2D _Texture;
+layout(set=0,binding=4,std140) uniform Parameters
+{
+    mat4 SimToHost;
+    mat4 ViewProjection;
+    vec4 PreViewTranslation;
+    vec4 Camera;
+    vec4 Up;
+    uint Facing;
+    uint Planes;
+    uint CurvePieces;
+    uint SegmentCapacity;
+    float WidthToHost;
+    float TargetLight;
+} pc;
+struct TopologyVaryings
+{
+    vec4 position;
+    vec4 color;
+    vec2 uv;
+    uint valid;
+};
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:

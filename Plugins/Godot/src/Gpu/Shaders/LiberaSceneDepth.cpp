@@ -5,18 +5,6 @@ const char* const kLbSceneDepth =
 R"LFX(
 #version 450
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
-// Scene Depth (world-layers.md W7c): device depth -> linear view depth in host units.
-// A texel with no surface (the far plane / sky) becomes 0, which the particle ops treat as empty.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-
-layout(set=0,binding=0) uniform sampler2D _Depth;
-layout(set=0,binding=1,r32f) uniform writeonly image2D _Output;
-layout(push_constant,std430) uniform Parameters
-{
-    uvec4 Size;
-    vec4 Transform;
-    vec4 Flags;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -68,6 +56,18 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Scene Depth (world-layers.md W7c): device depth -> linear view depth in host units.
+// A texel with no surface (the far plane / sky) becomes 0, which the particle ops treat as empty.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+layout(set=0,binding=0) uniform sampler2D _Depth;
+layout(set=0,binding=1,r32f) uniform writeonly image2D _Output;
+layout(push_constant,std430) uniform Parameters
+{
+    uvec4 Size;
+    vec4 Transform;
+    vec4 Flags;
+} pc;
 
 
 void LinearizeMain(uvec3 id)

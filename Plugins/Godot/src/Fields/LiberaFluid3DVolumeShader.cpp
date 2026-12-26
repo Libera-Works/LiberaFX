@@ -4,34 +4,6 @@ namespace liberafx::gpu::shaders {
 const char* const kLbFluid3DVolumeVolumeVertex =
 R"LFX(
 #version 450
-#ifndef LIBERA_IMPORT_FLUID3DRAY_TYPES
-#define LIBERA_IMPORT_FLUID3DRAY_TYPES
-// What every ray through the box of a Fluid 3D needs (docs/design/fluid-3d.md section 5): the box, its vertices and the read of a cell.
-// Imported first by the draws of the volume and by the pass that finds where the water begins and ends (#470).
-#endif
-layout(set=0,binding=0) uniform sampler3D _Fields;
-layout(set=0,binding=1) uniform sampler3D _Heat;
-layout(set=0,binding=2) uniform sampler2D _SceneDepth;
-layout(set=0,binding=3,std140) uniform Parameters
-{
-    mat4 DomainToHost;
-    mat4 ViewProjection;
-    vec4 PreViewTranslation;
-    vec4 Camera;
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Color;
-    vec4 Look;
-    vec4 Light;
-    vec4 Scene;
-    vec4 SceneMap;
-    vec4 Forward;
-} pc;
-struct VolumeVaryings
-{
-    vec4 position;
-    vec4 domain;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -83,6 +55,34 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_FLUID3DRAY_TYPES
+#define LIBERA_IMPORT_FLUID3DRAY_TYPES
+// What every ray through the box of a Fluid 3D needs (docs/design/fluid-3d.md section 5): the box, its vertices and the read of a cell.
+// Imported first by the draws of the volume and by the pass that finds where the water begins and ends (#470).
+#endif
+layout(set=0,binding=0) uniform sampler3D _Fields;
+layout(set=0,binding=1) uniform sampler3D _Heat;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
+layout(set=0,binding=3,std140) uniform Parameters
+{
+    mat4 DomainToHost;
+    mat4 ViewProjection;
+    vec4 PreViewTranslation;
+    vec4 Camera;
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Color;
+    vec4 Look;
+    vec4 Light;
+    vec4 Scene;
+    vec4 SceneMap;
+    vec4 Forward;
+} pc;
+struct VolumeVaryings
+{
+    vec4 position;
+    vec4 domain;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -725,34 +725,6 @@ void main()
 const char* const kLbFluid3DVolumeVolumeFragment =
 R"LFX(
 #version 450
-#ifndef LIBERA_IMPORT_FLUID3DRAY_TYPES
-#define LIBERA_IMPORT_FLUID3DRAY_TYPES
-// What every ray through the box of a Fluid 3D needs (docs/design/fluid-3d.md section 5): the box, its vertices and the read of a cell.
-// Imported first by the draws of the volume and by the pass that finds where the water begins and ends (#470).
-#endif
-layout(set=0,binding=0) uniform sampler3D _Fields;
-layout(set=0,binding=1) uniform sampler3D _Heat;
-layout(set=0,binding=2) uniform sampler2D _SceneDepth;
-layout(set=0,binding=3,std140) uniform Parameters
-{
-    mat4 DomainToHost;
-    mat4 ViewProjection;
-    vec4 PreViewTranslation;
-    vec4 Camera;
-    vec4 Grid;
-    vec4 Domain;
-    vec4 Color;
-    vec4 Look;
-    vec4 Light;
-    vec4 Scene;
-    vec4 SceneMap;
-    vec4 Forward;
-} pc;
-struct VolumeVaryings
-{
-    vec4 position;
-    vec4 domain;
-};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -804,6 +776,34 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_FLUID3DRAY_TYPES
+#define LIBERA_IMPORT_FLUID3DRAY_TYPES
+// What every ray through the box of a Fluid 3D needs (docs/design/fluid-3d.md section 5): the box, its vertices and the read of a cell.
+// Imported first by the draws of the volume and by the pass that finds where the water begins and ends (#470).
+#endif
+layout(set=0,binding=0) uniform sampler3D _Fields;
+layout(set=0,binding=1) uniform sampler3D _Heat;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
+layout(set=0,binding=3,std140) uniform Parameters
+{
+    mat4 DomainToHost;
+    mat4 ViewProjection;
+    vec4 PreViewTranslation;
+    vec4 Camera;
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Color;
+    vec4 Look;
+    vec4 Light;
+    vec4 Scene;
+    vec4 SceneMap;
+    vec4 Forward;
+} pc;
+struct VolumeVaryings
+{
+    vec4 position;
+    vec4 domain;
+};
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader

@@ -5,56 +5,6 @@ const char* const kLbSource =
 R"LFX(
 #version 450
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
-#ifndef LIBERA_IMPORT_PIXELNOISE_TYPES
-#define LIBERA_IMPORT_PIXELNOISE_TYPES
-// The noises of the image nodes (docs/design/procedural-textures-2.md, section 3), by their usual definitions. Every
-// kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
-// binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
-// turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
-// Needs GpuShared/LiberaMath.lsl and Random.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-#ifndef LIBERA_IMPORT_PIXELTILES_TYPES
-#define LIBERA_IMPORT_PIXELTILES_TYPES
-// Tiles and shapes of the image nodes (#348, docs/design/procedural-textures-2.md, section 5). Every tiling meets itself at the
-// edges of the picture when its repeats are whole, and the number of rows is even for the kinds whose rows are shifted.
-// Distances are measured in the picture, so a line is equally wide on every side of a stretched tile.
-// Needs GpuShared/LiberaMath.lsl and PixelNoise.lsl. Compiled as C++ by liberafx_pixel_tile_tests.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-#ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
-#define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
-// Trusted interpreter of a pixel program (docs/design/procedural-textures-2.md section 4). The rows of the program are data:
-// this file contains no graph-supplied shader code. The form of the rows, and what every operation reads, is written down in
-// Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
-// Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
-// float literals have a digit on both sides of the point here.
-// The formulas that it shares with the CPU VM and the GPU VM (LiberaFormula..., #395) are those of Core/Shared/Vm/Formulas.lsl.
-// Needs GpuShared/LiberaMath.lsl, GpuShared/VmFormulas.generated.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-#endif
-layout(set=0,binding=0,std430) readonly buffer RowsBlock { vec4 _Rows[]; };
-layout(set=0,binding=1,rgba16f) uniform writeonly image2D _Output;
-layout(set=0,binding=2) uniform sampler2D _Texture_0;
-layout(set=0,binding=3) uniform sampler2D _Texture_1;
-layout(set=0,binding=4) uniform sampler2D _Texture_2;
-layout(set=0,binding=5) uniform sampler2D _Texture_3;
-layout(set=0,binding=6) uniform sampler2D _Texture_4;
-layout(set=0,binding=7) uniform sampler2D _Texture_5;
-layout(set=0,binding=8) uniform sampler2D _Texture_6;
-layout(set=0,binding=9) uniform sampler2D _Texture_7;
-layout(set=0,binding=10) uniform sampler2D _Texture_8;
-layout(set=0,binding=11) uniform sampler2D _Texture_9;
-layout(set=0,binding=12) uniform sampler2D _Texture_10;
-layout(set=0,binding=13) uniform sampler2D _Texture_11;
-layout(push_constant,std430) uniform Parameters
-{
-    uint StepCount;
-    int ResultInput;
-    uint Resolution;
-    float LocalTime;
-    uint FirstLine;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -106,6 +56,56 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+#ifndef LIBERA_IMPORT_PIXELNOISE_TYPES
+#define LIBERA_IMPORT_PIXELNOISE_TYPES
+// The noises of the image nodes (docs/design/procedural-textures-2.md, section 3), by their usual definitions. Every
+// kind tiles: the hash wraps its cell at the scale, for each axis. All numbers that move a cell are whole or a short
+// binary fraction, so both edges of a picture give the same bits. Hash values are divided by powers of two only: compilers
+// turn a division by a constant into a multiplication, which is exact for those. No hardware sine or integer remainder.
+// Needs GpuShared/LiberaMath.lsl and Random.lsl. Compiled as C++ by liberafx_pixel_noise_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+#ifndef LIBERA_IMPORT_PIXELTILES_TYPES
+#define LIBERA_IMPORT_PIXELTILES_TYPES
+// Tiles and shapes of the image nodes (#348, docs/design/procedural-textures-2.md, section 5). Every tiling meets itself at the
+// edges of the picture when its repeats are whole, and the number of rows is even for the kinds whose rows are shifted.
+// Distances are measured in the picture, so a line is equally wide on every side of a stretched tile.
+// Needs GpuShared/LiberaMath.lsl and PixelNoise.lsl. Compiled as C++ by liberafx_pixel_tile_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+#ifndef LIBERA_IMPORT_PIXELINTERPRETER_TYPES
+#define LIBERA_IMPORT_PIXELINTERPRETER_TYPES
+// Trusted interpreter of a pixel program (docs/design/procedural-textures-2.md section 4). The rows of the program are data:
+// this file contains no graph-supplied shader code. The form of the rows, and what every operation reads, is written down in
+// Core/include/liberafx/engine/Procedural/LbPixelProgram.h; Core checks a program before any engine sees it.
+// Core runs this same text as C++ (Core/Source/Procedural/LbPixelShader.generated.inl, written by PixelShaderCpp.cmake), so
+// float literals have a digit on both sides of the point here.
+// The formulas that it shares with the CPU VM and the GPU VM (LiberaFormula..., #395) are those of Core/Shared/Vm/Formulas.lsl.
+// Needs GpuShared/LiberaMath.lsl, GpuShared/VmFormulas.generated.lsl, Distortion/Distortion.lsl, Exposure/Exposure.lsl, PixelNoise.lsl and PixelTiles.lsl.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+layout(set=0,binding=0,std430) readonly buffer RowsBlock { vec4 _Rows[]; };
+layout(set=0,binding=1,rgba16f) uniform writeonly image2D _Output;
+layout(set=0,binding=2) uniform sampler2D _Texture_0;
+layout(set=0,binding=3) uniform sampler2D _Texture_1;
+layout(set=0,binding=4) uniform sampler2D _Texture_2;
+layout(set=0,binding=5) uniform sampler2D _Texture_3;
+layout(set=0,binding=6) uniform sampler2D _Texture_4;
+layout(set=0,binding=7) uniform sampler2D _Texture_5;
+layout(set=0,binding=8) uniform sampler2D _Texture_6;
+layout(set=0,binding=9) uniform sampler2D _Texture_7;
+layout(set=0,binding=10) uniform sampler2D _Texture_8;
+layout(set=0,binding=11) uniform sampler2D _Texture_9;
+layout(set=0,binding=12) uniform sampler2D _Texture_10;
+layout(set=0,binding=13) uniform sampler2D _Texture_11;
+layout(push_constant,std430) uniform Parameters
+{
+    uint StepCount;
+    int ResultInput;
+    uint Resolution;
+    float LocalTime;
+    uint FirstLine;
+} pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader

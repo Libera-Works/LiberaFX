@@ -5,19 +5,6 @@ const char* const kLbGpuStripBox =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// The box of the strips that a GPU ribbon drew, in the space of its Bounds (#413). Runs only while an editor's preview asks for it.
-// A strip is as wide as its points and lies across its direction, so on an axis it reaches less the more it runs along that axis.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=3,std430) buffer BoxBlock { uint _Box[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    uint SegmentCapacity;
-    float HalfWidth;
-    vec4 ToBox[3];
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -69,6 +56,19 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The box of the strips that a GPU ribbon drew, in the space of its Bounds (#413). Runs only while an editor's preview asks for it.
+// A strip is as wide as its points and lies across its direction, so on an axis it reaches less the more it runs along that axis.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=3,std430) buffer BoxBlock { uint _Box[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    uint SegmentCapacity;
+    float HalfWidth;
+    vec4 ToBox[3];
+} pc;
 #ifndef LIBERA_IMPORT_INSTANCESPAN
 #define LIBERA_IMPORT_INSTANCESPAN
 // The size of a drawn instance, once for every kernel that measures drawn instances (gpu-instance-reach, gpu-draw-box); Core's

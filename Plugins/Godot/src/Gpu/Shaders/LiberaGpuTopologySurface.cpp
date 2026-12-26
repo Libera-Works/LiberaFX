@@ -5,38 +5,6 @@ const char* const kLbGpuTopologySurface =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// #181: the strips GpuTopology built (#82 W6-2), expanded once per frame into triangles for a GPU Ribbon Renderer that
-// has a material: one thread per quad (segment, plane), six vertices in the GPU metaball surface's layout,
-// so the engines draw them with that material like a metaball surface. The geometry matches GpuTopologyDraw's: the strip
-// faces the camera (or a fixed up), u runs along it, v across (0 left, 1 right), a cross ribbon adds a second plane,
-// and a point's Render Graph Normal (#128) replaces the facing reference. A quad that is
-// not drawn (past the built segments, dropped by the Filter, not finite) collapses to one point.
-// Portable Libera shader source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
-struct LiberaTopologySurfaceVertex
-{
-    vec4 position;
-    vec4 normal;
-    vec4 color;
-    vec4 uv0;
-};
-
-layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=3,std430) writeonly buffer DrawArgsBlock { uint _DrawArgs[]; };
-layout(set=0,binding=4,std430) writeonly buffer VerticesBlock { LiberaTopologySurfaceVertex _Vertices[]; };
-layout(push_constant,std430) uniform Parameters
-{
-    mat4 SimToHost;
-    vec4 Camera;
-    vec4 Up;
-    uint Facing;
-    uint Planes;
-    uint CurvePieces;
-    uint SegmentCapacity;
-    float WidthToHost;
-    uint MaxVertices;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -88,6 +56,38 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// #181: the strips GpuTopology built (#82 W6-2), expanded once per frame into triangles for a GPU Ribbon Renderer that
+// has a material: one thread per quad (segment, plane), six vertices in the GPU metaball surface's layout,
+// so the engines draw them with that material like a metaball surface. The geometry matches GpuTopologyDraw's: the strip
+// faces the camera (or a fixed up), u runs along it, v across (0 left, 1 right), a cross ribbon adds a second plane,
+// and a point's Render Graph Normal (#128) replaces the facing reference. A quad that is
+// not drawn (past the built segments, dropped by the Filter, not finite) collapses to one point.
+// Portable Libera shader source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
+struct LiberaTopologySurfaceVertex
+{
+    vec4 position;
+    vec4 normal;
+    vec4 color;
+    vec4 uv0;
+};
+
+layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=3,std430) writeonly buffer DrawArgsBlock { uint _DrawArgs[]; };
+layout(set=0,binding=4,std430) writeonly buffer VerticesBlock { LiberaTopologySurfaceVertex _Vertices[]; };
+layout(push_constant,std430) uniform Parameters
+{
+    mat4 SimToHost;
+    vec4 Camera;
+    vec4 Up;
+    uint Facing;
+    uint Planes;
+    uint CurvePieces;
+    uint SegmentCapacity;
+    float WidthToHost;
+    uint MaxVertices;
+} pc;
 #ifndef LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:

@@ -5,21 +5,6 @@ const char* const kLbGpuTopologyPublish =
 R"LFX(
 #version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
-// Copies what GpuTopology built into one RGBA32F image for engines whose materials cannot read
-// buffers (Godot, #82 W8-4). Texel i sits at (i % Width, i / Width): texels 0 and 1 hold the
-// counters (as bits), then 3 per point, then the segments four to a texel (as bits).
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
-layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
-layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
-layout(set=0,binding=3,rgba32f) uniform writeonly image2D _Output;
-layout(push_constant,std430) uniform Parameters
-{
-    uint Width;
-    uint Texels;
-    uint PointCapacity;
-    uint SegmentCapacity;
-} pc;
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -71,6 +56,21 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Copies what GpuTopology built into one RGBA32F image for engines whose materials cannot read
+// buffers (Godot, #82 W8-4). Texel i sits at (i % Width, i / Width): texels 0 and 1 hold the
+// counters (as bits), then 3 per point, then the segments four to a texel (as bits).
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=1,std430) readonly buffer SegmentsBlock { uint _Segments[]; };
+layout(set=0,binding=2,std430) readonly buffer CountersBlock { uint _Counters[]; };
+layout(set=0,binding=3,rgba32f) uniform writeonly image2D _Output;
+layout(push_constant,std430) uniform Parameters
+{
+    uint Width;
+    uint Texels;
+    uint PointCapacity;
+    uint SegmentCapacity;
+} pc;
 
 vec4 LiberaTopologyPublishWords(uint first, uint count)
 {
