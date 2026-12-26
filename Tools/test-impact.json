@@ -188,7 +188,7 @@
     },
     "core-compile": {
       "tier": "L1",
-      "title": "Core and its native tests compiled with GCC and with Clang, and all of Core as one file, as GitHub does after a push (#462); the tests without fixtures run with GCC. A compiler that is not installed is a named skip",
+      "title": "Core and its native tests compiled with GCC and with Clang, and all of Core as one file, as GitHub does after a push (#462), and as WebAssembly for web builds (#407); the tests without fixtures run with GCC and as WebAssembly. A compiler that is not installed is a named skip",
       "steps": [
         { "run": ["{python}", "Tools/Compile-Core.py", "--output", "{work}/core-compile"] }
       ]

@@ -1,11 +1,11 @@
-"""Compiles Core and its native tests with GCC and with Clang, and all of Core as one file, before GitHub does (#462).
+"""Compiles Core and its native tests with GCC, with Clang and for the web, and all of Core as one file, before GitHub does (#462).
 Tools/liberatools/core_compile.py says what is built and what is left out.
 
 A compiler that is not installed is a named skip (LIBERA-SKIP) under Tools/test-skip-allowlist.json. Exit code: 0 everything that
 could be compiled did and the tests pass, 1 a fault or a skip that is not allowed, 77 nothing was compiled at all.
 Builds and tests run under the compile lock.
 
-  python Tools/Compile-Core.py --output <folder> [--only gcc,clang,one-file] [--jobs <n>]"""
+  python Tools/Compile-Core.py --output <folder> [--only gcc,clang,one-file,web] [--jobs <n>]"""
 import argparse
 import concurrent.futures
 import os
@@ -38,10 +38,10 @@ def make(build: core_compile.Build, compiler: str, output: Path, jobs: int) -> l
 
 
 def test(build: core_compile.Build, compiler: str, output: Path, jobs: int) -> list[str]:
-    for name, reason in core_compile.LEFT_OUT.items():
+    for name, reason in core_compile.left_out(build).items():
         print(f'  not run with {build.name}: {name} ({reason})')
     begin = time.monotonic()
-    done = subprocess.run(core_compile.test_command(output / build.name, jobs), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+    done = subprocess.run(core_compile.test_command(build, output / build.name, jobs), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                           encoding='utf-8', errors='replace', env=core_compile.environment(compiler))
     if done.returncode:
         print(done.stdout)
@@ -67,7 +67,7 @@ def main() -> int:
     faults = []
     locks = engine_lock.EngineLocks()
     if builds:
-        with locks.held('compile', 'Core with GCC and Clang'):
+        with locks.held('compile', 'Core with GCC, Clang and Emscripten'):
             # The one-file build is two long compilers; beside the others they cost no time.
             long = [build for build in builds if build.targets]
             with concurrent.futures.ThreadPoolExecutor(1) as beside:
@@ -89,7 +89,7 @@ def main() -> int:
     if faults or refused:
         print(f'FAIL: Core with other compilers, {len(faults)} fault(s):', *(f'  {fault}' for fault in faults), sep='\n')
         return 1
-    print(f'OK: Core compiles as {", ".join(build.name for build in builds)}.' if builds else 'SKIP: neither GCC nor Clang is installed.')
+    print(f'OK: Core compiles as {", ".join(build.name for build in builds)}.' if builds else 'SKIP: no compiler is installed.')
     return 0 if builds else 77
 
 

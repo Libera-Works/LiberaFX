@@ -290,7 +290,7 @@ LIBERA_INTEROP_ASSERT(offsetof(LiberaLifetimeSample, age) == 0 &&
     offsetof(LiberaLifetimeSample, normalizedAge) == 16 &&
     offsetof(LiberaLifetimeSample, expired) == 24 &&
     offsetof(LiberaLifetimeSample, infinite) == 28);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaVmOperationInfo) == 40 &&
+LIBERA_INTEROP_ASSERT(sizeof(LiberaVmOperationInfo) == (sizeof(void*) == 8 ? 40 : 32) &&
     LIBERA_INTEROP_ALIGNOF(LiberaVmOperationInfo) == 8);
 #endif
 

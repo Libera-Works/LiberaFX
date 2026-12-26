@@ -335,8 +335,9 @@ LIBERA_INTEROP_ASSERT(offsetof(LiberaSpawnableSignalInputBinding, signalTypeId) 
     offsetof(LiberaSpawnableSignalInputBinding, pool) == 32 &&
     offsetof(LiberaSpawnableSignalInputBinding, proxyNodeId) == 40 &&
     offsetof(LiberaSpawnableSignalInputBinding, signalNodeId) == 56);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaInstanceOptions) == 48 && offsetof(LiberaInstanceOptions, flags) == 24 &&
-    offsetof(LiberaInstanceOptions, timeScale) == 32);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaInstanceOptions) == (sizeof(void*) == 8 ? 48 : 40) &&
+    offsetof(LiberaInstanceOptions, flags) == (sizeof(void*) == 8 ? 24 : 12) &&
+    offsetof(LiberaInstanceOptions, timeScale) == (sizeof(void*) == 8 ? 32 : 24));
 LIBERA_INTEROP_ASSERT(sizeof(LiberaGameIoEvent) == 208 && offsetof(LiberaGameIoEvent, properties) == 184 &&
     offsetof(LiberaGameIoEvent, effectId) == 192 &&
     LIBERA_INTEROP_ALIGNOF(LiberaGameIoEvent) == 8);

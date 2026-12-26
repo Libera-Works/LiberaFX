@@ -86,7 +86,7 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
   return LIBERA_OK;
 }
 
-static_assert(sizeof(LiberaSpawnableHostOptions) == 64, "LiberaSpawnableHostOptions layout is ABI");
+static_assert(sizeof(LiberaSpawnableHostOptions) == (sizeof(void*) == 8 ? 64 : 56), "LiberaSpawnableHostOptions layout is ABI");
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_ex(const uint8_t *bytes,
     uint64_t byteCount, const LiberaSpawnableHostOptions *configuration, LiberaSpawnableHostHandle *outHost) {

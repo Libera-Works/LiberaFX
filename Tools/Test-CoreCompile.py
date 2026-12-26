@@ -52,16 +52,17 @@ check(searched == [str(Path('some') / 'bin'), *os.environ['PATH'].split(os.paths
 
 # A name in LEFT_OUT that no test has any more would hide nothing and tell a lie.
 registered = ''.join(file.read_text(encoding='utf-8') for file in (paths.REPOSITORY / 'Core/tests/cmake').glob('*.cmake'))
-for name, reason in core_compile.LEFT_OUT.items():
-    check(f'NAME {name} ' in registered and bool(reason), f'{name} is left out, but it is no native test or has no reason.')
+words = f" {' '.join(registered.split())} "
+for name, reason in {**core_compile.LEFT_OUT, **core_compile.LEFT_OUT_OF_THE_WEB}.items():
+    check(f' {name} ' in words and bool(reason), f'{name} is left out, but it is no native test or has no reason.')
 
 with tempfile.TemporaryDirectory() as temporary:
     folder = Path(temporary)
-    none = {'LIBERAFX_GCC': str(folder / 'none'), 'LIBERAFX_CLANG': str(folder / 'none')}
+    none = {'LIBERAFX_GCC': str(folder / 'none'), 'LIBERAFX_CLANG': str(folder / 'none'), 'LIBERAFX_EMSCRIPTEN': str(folder / 'none')}
     for strict, code in (('', 77), ('1', 1)):
         done = compile_core(folder / 'out', LIBERAFX_REQUIRE_NO_SKIPS=strict, **none)
-        for compiler in ('gcc', 'clang'):
-            check(f'LIBERA-SKIP [core-compile] {{compiler:{compiler}}}' in done.stdout and 'only on GitHub' in done.stdout, f'No word that {compiler} is missing: {done.stdout}{done.stderr}')
+        for compiler, elsewhere in (('gcc', 'only on GitHub'), ('clang', 'only on GitHub'), ('emscripten', 'nowhere else')):
+            check(f'LIBERA-SKIP [core-compile] {{compiler:{compiler}}}' in done.stdout and elsewhere in done.stdout, f'No word that {compiler} is missing: {done.stdout}{done.stderr}')
         check(done.returncode == code and ('FAIL: core-compile' in done.stdout) == bool(strict), f'Without a compiler the exit code is {done.returncode}, not {code}: {done.stdout}')
     done = compile_core(folder / 'out', '--only', 'gcc,msvc')
     check(done.returncode == 2 and 'no build is named msvc' in done.stderr, f'An unknown build is accepted: {done.stderr}')
