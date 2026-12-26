@@ -310,8 +310,10 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
         read(first, result[0]);
         edited->Dispatch(commandList, frame);
         read(edited, result[1]);
+        frame.SpawnCount = 0; // else the same birth again: the step of 0 of a new particle, and no age
         first->Dispatch(commandList, frame);
         read(first, result[2]);
+        frame.Delta = 2; // the Lifetime
         first->Dispatch(commandList, frame);
         read(first, result[3]);
     });
@@ -676,7 +678,9 @@ bool FLiberaGpuBillboardReadbackTest::RunTest(const FString& parameters)
         anchoredState->Dispatch(commandList, anchoredFrame);
         render(anchoredState, litPixels[1], &leftPixels, &rightPixels,
             RelativeToEmitter(translated, anchoredFrame.Position));
-        for (auto step = 0; step < 2; ++step) state->Dispatch(commandList, frame); // the first Update had a step of 0
+        frame.SpawnCount = 0;
+        frame.Delta = 3; // longer than the Lifetime
+        state->Dispatch(commandList, frame);
         render(state, litPixels[2], nullptr, nullptr, FMatrix44f::Identity);
     });
     FlushRenderingCommands();
