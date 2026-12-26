@@ -246,8 +246,8 @@ void fragment() {
 // #351: the vertices of a model that moves from a texture (Core/Shared/Shaders/VertexAnimation).
 static auto animationText() -> godot::String
 {
-    return godot::String("\n#define LIBERA_ANIMATED\n#define LIBERA_ANIMATION_CHANNEL ") + godot::String::num_int64(draw::kLbVertexAnimationChannel) + "\n" +
-        godot::String::utf8(gpu::shaders::kLbVertexAnimation) + R"(
+    // The shared text reads its texels from animation_texture (VertexAnimation.shader.json), so the uniforms come first.
+    return godot::String("\n#define LIBERA_ANIMATED\n#define LIBERA_ANIMATION_CHANNEL ") + godot::String::num_int64(draw::kLbVertexAnimationChannel) + R"(
 uniform sampler2D animation_texture : filter_nearest, repeat_disable;
 uniform vec3 animation_box_min;
 uniform vec3 animation_box_size;
@@ -255,20 +255,10 @@ uniform float animation_frames = 1.0;
 uniform float animation_rows = 1.0;
 uniform bool animation_loops = false;
 uniform bool animation_pieces = false;
-vec4 AnimationTexel(vec2 column, float frame, float part) {
-    return texelFetch(animation_texture, LiberaVertexAnimationTexel(column, frame, animation_rows, part), 0);
-}
+)" + godot::String::utf8(gpu::shaders::kLbVertexAnimation) + R"(
 void AnimateModel(float place, vec2 column, inout vec3 position, inout vec3 normal) {
-    float first = 0.0;
-    float second = 0.0;
-    float blend = 0.0;
-    LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(place, animation_frames, animation_loops), animation_frames, animation_loops, first, second, blend);
-    if (animation_pieces) {
-        LiberaVertexAnimationPiece(AnimationTexel(column, first, 0.0), AnimationTexel(column, first, 1.0), AnimationTexel(column, second, 0.0),
-            AnimationTexel(column, second, 1.0), AnimationTexel(column, animation_frames, 0.0), blend, animation_box_min, animation_box_size, position, normal);
-    } else {
-        LiberaVertexAnimationVertex(AnimationTexel(column, first, 0.0), AnimationTexel(column, second, 0.0), blend, animation_box_min, animation_box_size, position, normal);
-    }
+    vec4 shape = vec4(animation_frames, animation_rows, animation_loops ? 1.0 : 0.0, animation_pieces ? 1.0 : 0.0);
+    LiberaVertexAnimationMove(place, column, shape, animation_box_min, animation_box_size, position, normal);
 }
 )";
 }

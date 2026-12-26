@@ -43,7 +43,8 @@ public static partial class DrawOrderTests
     /// <summary>The timing cases of Tools/Benchmarks/measure-gpu-live.py: gpu-live-&lt;slots&gt;-&lt;alive percent&gt;.lfxp; the same with
     /// "-curl": the Curl Turbulence sample's Update, the live ones spread over the whole ring (GpuLiveCurl), or with "-curlarc" side by
     /// side; "-math": an Update of operations that run lane by lane (GpuLiveMath); gpu-program-&lt;small|middle|large&gt;-&lt;slots&gt; (#395); and gpu-live-named.lfxp: the GPU logo morph
-    /// (many named attributes) with every slot alive for the whole run; "gpu-live-ribbon-...": FixedStepRibbonTimings (#277); "gpu-constraint-ropes-...": GpuConstraintTests (#469).</summary>
+    /// (many named attributes) with every slot alive for the whole run; "gpu-live-ribbon-...": FixedStepRibbonTimings (#277); "gpu-constraint-ropes-...": GpuConstraintTests (#469);
+    /// gpu-live-model-&lt;still|moving&gt;.lfxp: 16 balls of 1,089 vertices, a Procedural Model or a Vertex Animation (#351).</summary>
     public static void WriteGpuLiveTimingFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -69,6 +70,8 @@ public static partial class DrawOrderTests
         }
         File.WriteAllBytes(Path.Combine(directory, "gpu-live-named.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
             MorphFixtures.GpuLogoMorph(burst: 16384, capacity: 16384, lifetime: 1000))));
+        foreach (var moving in (bool[])[false, true])
+            WriteGpuChildrenFixture(directory, $"gpu-live-model-{(moving ? "moving" : "still")}.lfxp", 16, 8, model: gpu => VertexAnimationTests.Ball(gpu, moving));
         TopologyLayerTests.WriteFixedStepRibbonTimings(directory);
         GpuConstraintTests.WriteTimingFixtures(directory);
     }
@@ -114,9 +117,9 @@ public static partial class DrawOrderTests
     }
 
     private static void WriteGpuChildrenFixture(string directory, string file, uint? capacity, double? rate, string? sortMode = null,
-        Func<GpuProgram, GpuProgram>? program = null, GraphSnapshot? look = null)
+        Func<GpuProgram, GpuProgram>? program = null, GraphSnapshot? look = null, Func<GraphNodeSnapshot, GraphSnapshot>? model = null)
     {
-        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate, sortMode, program, look));
+        var package = SpawnableGroupPackage.Compile(GpuChildrenDocument(capacity, rate, sortMode, program, look, model));
         Require(package.Templates.Count == 1 && package.Templates[0].InstanceMatrixInput is not null,
             $"{file}: one template that carries its Instance Matrix rows.");
         File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
@@ -124,7 +127,7 @@ public static partial class DrawOrderTests
 
     /// <summary>The effect of gpu-children.lfxp (null capacity and rate: the GPU Particle's defaults).</summary>
     internal static GraphSnapshot GpuChildrenDocument(uint? capacity = null, double? rate = null, string? sortMode = null,
-        Func<GpuProgram, GpuProgram>? change = null, GraphSnapshot? look = null)
+        Func<GpuProgram, GpuProgram>? change = null, GraphSnapshot? look = null, Func<GraphNodeSnapshot, GraphSnapshot>? model = null)
     {
         GraphNodeSnapshot Make(string typeName, params NodeParameterSnapshot[] parameters)
         {
@@ -166,8 +169,9 @@ public static partial class DrawOrderTests
                 }
             };
         var read = Make(InstanceMatrixLowering.KindName);
+        var drawn = model?.Invoke(gpu) ?? new GraphSnapshot([gpu], []);
         var group = Node(GraphNodeKind.SpawnableGroup,
-            new GraphSnapshot([read, gpu], [new(read.Id, gpu.Id, "emitterMatrix", "value")])) with { Name = "Child" };
+            new GraphSnapshot([read, .. drawn.Nodes], [new(read.Id, gpu.Id, "emitterMatrix", "value"), .. drawn.Connections])) with { Name = "Child" };
         var signal = Make("InputSignal", Value("name", "string", GpuChildrenSignal),
             Value("valueType", "enum:1e309707-1fa0-4d38-aed9-42d000000002", 7));
         var place = Make("Transform");

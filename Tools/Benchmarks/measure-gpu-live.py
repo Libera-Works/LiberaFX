@@ -4,7 +4,7 @@
   python Tools/Benchmarks/measure-gpu-live.py --work <folder> --test-bin <CommentImageSmokeTests folder> --fixtures <regen-fixtures output>
       [--godot-exe <console exe> --godot-build <build dir>] [--unity-exe <Unity> --unity-project <staged project>]
       [--unreal-project <project>.uproject] [--engines godot,unity,unreal]
-      [--plan layout|live|all] [--cases 1024:100:1,16384:2:60:curl] [--packages <name>=<file>.lfxp[:children],...]
+      [--plan layout|live|all|model] [--cases 1024:100:1,16384:2:60:curl] [--packages <name>=<file>.lfxp[:children],...]
       [--modes spawn] [--drawn] [--runs 4] [--warmup 300]
       [--base <checkout> --base-test-bin <folder> --base-fixtures <folder> [--base-packages <name>=<file>.lfxp,...]
        [--interpreter <json>] [--base-interpreter <json>]
@@ -14,7 +14,8 @@ Build the engines' plugins first (this script never builds, so nothing is compil
 options is left out. Everything runs in one go under the measure lock.
 
 Cases: --plan layout (default) is the list of #225: memory speed, many small effects, dead slots, the solver, named values, sorting.
---plan live is the list of #309 (slots, live percent, children); --plan all adds its whole grid. --cases names such cases instead;
+--plan live is the list of #309 (slots, live percent, children); --plan all adds its whole grid.
+--plan model: a ball at rest and as a Vertex Animation (#351), 1 and 100 times 16 of them; use it with --drawn. --cases names such cases instead;
 --packages adds any other package (with --cases or --packages alone, no plan runs). Children are fired by the signal "Child" and may
 be left out (0: the package as it plays). A package must keep its number of living particles for the whole run; --warmup frames of
 1/60 s pass before the first round. A relative package path is looked up in the files the script has just written with --test-bin,
@@ -66,6 +67,8 @@ LAYOUT = [
     ('many named values', 'gpu-live-named.lfxp', 0),
     ('sorted x16', 'draw-order/gpu-children-sorted.lfxp', 16),
 ]
+# #351: what a Vertex Animation costs beside the same model at rest.
+MODEL = [(f'{kind} model x{count}', f'gpu-live-model-{kind}.lfxp', count) for count in (1, 100) for kind in ('still', 'moving')]
 # #309: slots, live percent, children, program (none: the default one, its live particles side by side; curl: a heavy Update, its
 # live particles spread over every thread group; curlarc: the same Update, they are side by side).
 LIVE = [(4096, 100, 1), (16384, 1, 60), (16384, 2, 60, 'curl'), (16384, 2, 60, 'curlarc'), (16384, 10, 60, 'curl'),
@@ -106,6 +109,8 @@ def planned(args: argparse.Namespace) -> list[tuple[str, str, int]]:
     found = []
     if args.cases:
         found = [live_case(*(int(part) if part.isdigit() else part for part in case.split(':'))) for case in args.cases.split(',')]
+    elif args.plan == 'model':
+        found = list(MODEL)
     elif args.plan == 'layout' or not (args.plan or args.packages):
         found = list(LAYOUT)
     elif args.plan:
@@ -296,7 +301,7 @@ def main() -> int:
     parser.add_argument('--godot-build', default='')
     parser.add_argument('--unity-project', default='')
     parser.add_argument('--unreal-project', default='')
-    parser.add_argument('--plan', choices=('layout', 'live', 'all'))
+    parser.add_argument('--plan', choices=('layout', 'live', 'all', 'model'))
     parser.add_argument('--cases', default='', help='slots:live percent:children[:curl|:curlarc],... of --gpu-live-timing-fixtures')
     parser.add_argument('--packages', type=packages, default=[], help='<name>=<file>.lfxp[:children],...')
     parser.add_argument('--modes', type=lambda text: listed(text, ('full', 'apart', 'spawn')), default=['spawn'])

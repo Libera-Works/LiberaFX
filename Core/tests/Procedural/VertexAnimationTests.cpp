@@ -2,8 +2,8 @@
 // through Core and through the text of the shader (VertexAnimation.lsl, compiled as C++), as an engine draws them, and every
 // vertex must be where the script's formula says, in the axes of every engine.
 #include "../../Source/Math/LbFloatPolicy.h"
-#include "../../Source/Gpu/LbLslCpp.h"
 #include "../../Source/Package/LbBake.h"
+#include "../../Source/Procedural/LbVertexAnimationTexels.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 #include "liberafx/renderer/VertexAnimation.h"
@@ -49,13 +49,6 @@ struct Drawn final
         LIBERAFX_CHECK(animation::makeTexture(model, basis, texture) == Result::Ok);
         LIBERAFX_CHECK(texture.texels.size() == std::size_t{texture.width} * texture.height * 4);
     }
-    auto texel(shader::float2 column, float frame, float part) const -> shader::float4
-    {
-        const auto at = shader::LiberaVertexAnimationTexel(column, frame, static_cast<float>(texture.rowsPerFrame), part);
-        LIBERAFX_CHECK(at.x >= 0 && at.y >= 0 && at.x < static_cast<int>(texture.width) && at.y < static_cast<int>(texture.height));
-        const auto* lanes = texture.texels.data() + (static_cast<std::size_t>(at.y) * texture.width + static_cast<std::size_t>(at.x)) * 4;
-        return {lanes[0] / 65535.0f, lanes[1] / 65535.0f, lanes[2] / 65535.0f, lanes[3] / 65535.0f};
-    }
     auto vertex(std::uint32_t index, float frame) const -> Point
     {
         const auto uv = animation::columnOf(model, index);
@@ -64,17 +57,18 @@ struct Drawn final
         const auto low = shader::float3(texture.boxMin[0], texture.boxMin[1], texture.boxMin[2]);
         const auto size = shader::float3(texture.boxSize[0], texture.boxSize[1], texture.boxSize[2]);
         const auto count = static_cast<float>(model.frames);
-        auto first = 0.0f, second = 0.0f, blend = 0.0f;
-        shader::LiberaVertexAnimationFrames(frame, count, model.loop, first, second, blend);
         const auto rest = host({{model.vertices[index].position[0], model.vertices[index].position[1], model.vertices[index].position[2]},
             {model.vertices[index].normal[0], model.vertices[index].normal[1], model.vertices[index].normal[2]}});
         auto position = shader::float3(float(rest.position[0]), float(rest.position[1]), float(rest.position[2]));
         auto normal = shader::float3(float(rest.normal[0]), float(rest.normal[1]), float(rest.normal[2]));
-        if (model.movement == Movement::Vertices)
-            shader::LiberaVertexAnimationVertex(texel(column, first, 0), texel(column, second, 0), blend, low, size, position, normal);
-        else
-            shader::LiberaVertexAnimationPiece(texel(column, first, 0), texel(column, first, 1), texel(column, second, 0),
-                texel(column, second, 1), texel(column, count, 0), blend, low, size, position, normal);
+        for (const auto last : {0.0f, count - 1.0f, count})
+            for (const auto part : {0.0f, 1.0f})
+            {
+                if (model.movement == Movement::Vertices && (part > 0 || last == count)) continue;
+                const auto at = shader::LiberaVertexAnimationTexel(column, last, static_cast<float>(texture.rowsPerFrame), part);
+                LIBERAFX_CHECK(at.x >= 0 && at.y >= 0 && at.x < static_cast<int>(texture.width) && at.y < static_cast<int>(texture.height));
+            }
+        shader::LiberaVertexAnimationAt(frame, column, shader::vertexAnimationShape(model, texture), low, size, position, normal, shader::VertexAnimationTexels{texture});
         return {{position.x, position.y, position.z}, {normal.x, normal.y, normal.z}};
     }
     auto host(const Point& effect) const -> Point

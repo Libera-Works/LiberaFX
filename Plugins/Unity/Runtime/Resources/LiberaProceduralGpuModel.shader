@@ -1,6 +1,7 @@
 // #181: a GPU Model Renderer drawing a Procedural Model: the model's mesh by procedural instancing
 // (LiberaGpuModel.hlsl), coloured by its Procedural Material's pixel program (or its texture, or white) times the
 // mesh's vertex color and the particle's Render Graph color. The mesh has the model's pivot at its origin.
+// LIBERA_MOVING (a Vertex Animation, #351) is a keyword of the vertex stage alone: the pixel program, which takes long to compile, never reads it.
 Shader "Libera/Procedural GPU Model"
 {
     Properties
@@ -86,7 +87,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
-            #pragma multi_compile_local _ LIBERA_MOVING
+            #pragma multi_compile_local_vertex _ LIBERA_MOVING
             ENDHLSL
         }
         Pass
@@ -99,7 +100,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma fragment depth
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
-            #pragma multi_compile_local _ LIBERA_MOVING
+            #pragma multi_compile_local_vertex _ LIBERA_MOVING
             ENDHLSL
         }
         Pass
@@ -113,7 +114,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
-            #pragma multi_compile_local _ LIBERA_MOVING
+            #pragma multi_compile_local_vertex _ LIBERA_MOVING
             ENDHLSL
         }
     }
@@ -129,7 +130,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
-            #pragma multi_compile_local _ LIBERA_MOVING
+            #pragma multi_compile_local_vertex _ LIBERA_MOVING
             #include "UnityCG.cginc"
             #include "../LiberaGpuModel.hlsl"
             sampler2D _MainTex;

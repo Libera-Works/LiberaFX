@@ -2957,7 +2957,7 @@
     },
     {
       "module": "vertex-animation",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "material",
       "path": "Runtime/LiberaVertexAnimation.hlsl",
       "bindings": []

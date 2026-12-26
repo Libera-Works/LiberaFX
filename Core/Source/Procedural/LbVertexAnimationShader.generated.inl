@@ -1,9 +1,17 @@
 // Generated from Core/Shared/Shaders by Core/Source/Procedural/VertexAnimationCpp.cmake. DO NOT EDIT.
+// Include LbVertexAnimationTexels.h first.
 
 // ==== VertexAnimation/VertexAnimation.lsl
+#define LIBERA_DECLARATIONS
+#define LIBERA_CONTEXT_PARAMS , const VertexAnimationTexels& Movement
+#define LIBERA_CONTEXT_ARGS , Movement
+#define LIBERA_LOAD(resource, at) resource.load(at)
 // Vertex animation (#351, docs/design/vertex-animation.md, sections 4 and 5). A texel is four fractions, 0 to 1. Core writes the
 // texture in the engine's own axes (LbVertexAnimation.h), so nothing here knows about axes; boxMin and boxSize are in its units.
+// The engines call LiberaVertexAnimationMove; how one of them reads a texel is the "loads" entry of the .shader.json (#574).
 // Compiled as C++ by liberafx_vertex_animation_tests. Portable Libera shader source: see docs/design/shader-sdk.md.
+
+LIBERA_DECLARATIONS
 
 // The frame at a place in the animation, 0 to 1, that the Render Graph has worked out. A loop goes on beyond 1 and below 0, and
 // its 1 is its first frame again. Without a loop the first and the last frame stay.
@@ -84,3 +92,43 @@ void LiberaVertexAnimationPiece(float4 placeA, float4 rotationA, float4 placeB, 
     position = boxMin + float3(place.x, place.y, place.z) * boxSize + LiberaVertexAnimationTurn(rotation, arm);
     normal = LiberaVertexAnimationTurn(rotation, normal);
 }
+
+float4 LiberaVertexAnimationRead(float2 column, float frame, float rowsPerFrame, float part LIBERA_CONTEXT_PARAMS)
+{
+    return LIBERA_LOAD(Movement, LiberaVertexAnimationTexel(column, frame, rowsPerFrame, part));
+}
+
+// The whole vertex step: a resting vertex and its normal, moved to a frame, which may lie between two of them.
+// shape: frames, rows a frame, 1 = loops, 1 = pieces.
+void LiberaVertexAnimationAt(float frame, float2 column, float4 shape, float3 boxMin, float3 boxSize,
+    float3& position, float3& normal LIBERA_CONTEXT_PARAMS)
+{
+    float first = 0.0f;
+    float second = 0.0f;
+    float blend = 0.0f;
+    LiberaVertexAnimationFrames(frame, shape.x, shape.z > 0.5f, first, second, blend);
+    float4 placeA = LiberaVertexAnimationRead(column, first, shape.y, 0.0f LIBERA_CONTEXT_ARGS);
+    float4 placeB = LiberaVertexAnimationRead(column, second, shape.y, 0.0f LIBERA_CONTEXT_ARGS);
+    if (shape.w > 0.5f)
+    {
+        float4 rotationA = LiberaVertexAnimationRead(column, first, shape.y, 1.0f LIBERA_CONTEXT_ARGS);
+        float4 rotationB = LiberaVertexAnimationRead(column, second, shape.y, 1.0f LIBERA_CONTEXT_ARGS);
+        float4 rest = LiberaVertexAnimationRead(column, shape.x, shape.y, 0.0f LIBERA_CONTEXT_ARGS);
+        LiberaVertexAnimationPiece(placeA, rotationA, placeB, rotationB, rest, blend, boxMin, boxSize, position, normal);
+    }
+    else
+    {
+        LiberaVertexAnimationVertex(placeA, placeB, blend, boxMin, boxSize, position, normal);
+    }
+}
+
+// The same at a place in the animation, 0 to 1, as an instance carries it.
+void LiberaVertexAnimationMove(float place, float2 column, float4 shape, float3 boxMin, float3 boxSize,
+    float3& position, float3& normal LIBERA_CONTEXT_PARAMS)
+{
+    LiberaVertexAnimationAt(LiberaVertexAnimationFrame(place, shape.x, shape.z > 0.5f), column, shape, boxMin, boxSize, position, normal LIBERA_CONTEXT_ARGS);
+}
+#undef LIBERA_DECLARATIONS
+#undef LIBERA_CONTEXT_PARAMS
+#undef LIBERA_CONTEXT_ARGS
+#undef LIBERA_LOAD

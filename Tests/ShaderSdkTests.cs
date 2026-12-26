@@ -247,14 +247,8 @@ internal static partial class ShaderSdkTests
                                 "        LiberaDistortionOffset(UV,vec2(1.0,0.0),vec2(0.0,1.0),vec2(0.5),true,0.03,0.5,0.65,0.25);\n    ALBEDO=vec3(o,0.0);\n}\n",
                             "sprite-material" => "\nvoid fragment()\n{\n    vec2 uvA; vec2 uvB; float blend;\n    vec4 a=vec4(0.0,0.0,0.5,0.5); vec4 b=vec4(0.5,0.0,0.5,0.5);\n" +
                                 "    LiberaFlipbookUV(UV,LiberaFlipbookRect(a),b,a.x,uvA,uvB,blend);\n    ALBEDO=LiberaFlipbookMix(vec4(uvA,0.0,1.0),vec4(uvB,0.0,1.0),blend).rgb;\n}\n",
-                            // Vertex animation (#351): two texels of a vertex, five of a piece, read as an engine's glue reads them.
-                            "vertex-animation" => "\nuniform sampler2D animation : filter_nearest;\nuniform float rows=1.0;\n" +
-                                "vec4 texel(vec2 column,float frame,float part) { return texelFetch(animation,LiberaVertexAnimationTexel(column,frame,rows,part),0); }\n" +
-                                "void vertex()\n{\n    float a=0.0; float b=0.0; float blend=0.0;\n    float frame=LiberaVertexAnimationFrame(COLOR.r+TIME,24.0,true);\n" +
-                                "    LiberaVertexAnimationFrames(frame,24.0,true,a,b,blend);\n    vec3 position=VERTEX; vec3 normal=NORMAL;\n" +
-                                "    if (UV.x>0.5) LiberaVertexAnimationVertex(texel(UV2,a,0.0),texel(UV2,b,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
-                                "    else LiberaVertexAnimationPiece(texel(UV2,a,0.0),texel(UV2,a,1.0),texel(UV2,b,0.0),texel(UV2,b,1.0),texel(UV2,24.0,0.0),blend,vec3(0.0),vec3(1.0),position,normal);\n" +
-                                "    VERTEX=position; NORMAL=normal;\n}\n",
+                            // Vertex animation (#351, #574): the whole vertex step, as Godot's models call it.
+                            "vertex-animation" => "\nvoid vertex()\n{\n    LiberaVertexAnimationMove(COLOR.r+TIME,UV2,vec4(24.0,1.0,1.0,UV.x>0.5 ? 1.0 : 0.0),vec3(0.0),vec3(1.0),VERTEX,NORMAL);\n}\n",
                             "exposure" => "\nvoid fragment()\n{\n    EMISSION=LiberaExposure(vec3(UV,0.0),0.5);\n}\n",
                             // #470: with Godot's reader of the water's picture, as a material uses it.
                             "water-fade" => "\nvoid fragment()\n{\n    ALBEDO=vec3(LIBERA_WATER);\n}\n",
@@ -274,6 +268,7 @@ internal static partial class ShaderSdkTests
                         // A library that reads engine data gets the engine's reader first.
                         var reader = shader.Module.Id == "particle-sprite"
                             ? "uniform sampler2D sprite_timeline : filter_nearest;\nvec4 LiberaSpriteRead(uint i) { return texelFetch(sprite_timeline,ivec2(int(i%256u),int(i/256u)),0); }\n"
+                            : shader.Module.Id == "vertex-animation" ? "uniform sampler2D animation_texture : filter_nearest;\n"
                             : shader.Module.Id == "water-fade" ? "uniform float libera_metres_per_unit=1.0;\n" : "";
                         File.WriteAllText(Path.Combine(sources, name + ".gdshader"), (shader.Module.Id == "post-modules" ? "shader_type canvas_item;\n" : "shader_type spatial;\n") + (shader.Module.Id == "exposure" ? "" : "render_mode unshaded;\n") + reader + code + stages);
                         expected.Add(name + ".gdshader");
@@ -658,15 +653,11 @@ ParticleMaterialValues MakeParticle()
                 }
                 else if (shader.Module.Id == "vertex-animation")
                 {
-                    // #351: two texels of a vertex, five of a piece, in the vertex stage.
-                    const string entry = "Texture2D<float4> Animation;\nfloat4 Texel(float2 column, float frame, float part)" +
-                        " { return Animation.Load(int3(LiberaVertexAnimationTexel(column, frame, 1.0, part), 0)); }\n" +
-                        "float4 Main(float3 position : POSITION, float3 normal : NORMAL, float2 column : TEXCOORD1, float age : TEXCOORD2) : SV_Position { float a = 0, b = 0, blend = 0;" +
-                        " LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(age, 24, true), 24, true, a, b, blend);" +
-                        " LiberaVertexAnimationVertex(Texel(column, a, 0), Texel(column, b, 0), blend, 0, 1, position, normal);" +
-                        " LiberaVertexAnimationPiece(Texel(column, a, 0), Texel(column, a, 1), Texel(column, b, 0), Texel(column, b, 1), Texel(column, 24, 0), blend, 0, 1, position, normal);" +
-                        " return float4(position + normal, 1); }\n";
-                    variants.Add(("material", text + entry, "Main", "vs_6_0"));
+                    // #351, #574: the whole vertex step. Unreal passes its texture in, Unity's glue reads its buffer in a function of its own.
+                    const string reader = "Texture2D<float4> Animation;\nfloat4 LiberaMovementTexel(int2 at) { return Animation.Load(int3(at, 0)); }\n";
+                    var entry = "float4 Main(float3 position : POSITION, float3 normal : NORMAL, float2 column : TEXCOORD1, float4 shape : TEXCOORD2, float place : TEXCOORD3) : SV_Position {" +
+                        " LiberaVertexAnimationMove(place, column, shape, 0, 1, position, normal" + (shader.Backend.Id == "unreal" ? ", Animation" : "") + "); return float4(position + normal, 1); }\n";
+                    variants.Add(("material", reader + text + entry, "Main", "vs_6_0"));
                 }
                 else if (shader.Module.Id == "exposure")
                 {

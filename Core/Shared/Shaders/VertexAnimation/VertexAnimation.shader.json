@@ -1,13 +1,27 @@
 {
   // Models that move from a texture (#351, docs/design/vertex-animation.md): the frame of a particle, the texel of a vertex and
-  // the vertex's place. Pure functions: the engine's glue reads the texels, without a filter, and passes them in.
+  // the vertex's place. Every engine calls LiberaVertexAnimationMove. Its glue declares where the texels are (a texture without a
+  // filter; in Unity a buffer), and "loads" says how one is read: Unity's and Godot's glue stands before this text.
   "schemaVersion": 1,
   "id": "vertex-animation",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaVertexAnimation",
   "source": "VertexAnimation.lsl",
+  "resources": [
+    { "name": "Movement", "kind": "texture2D" }
+  ],
   "profiles": {
     "material": {
+      "backends": {
+        "unreal": {
+          "declareResources": false,
+          "contextParams": ", Texture2D movement",
+          "contextArgs": ", movement",
+          "loads": { "Movement": "movement.Load(int3({0}, 0))" }
+        },
+        "unity": { "declareResources": false, "loads": { "Movement": "LiberaMovementTexel({0})" } },
+        "godot": { "declareResources": false, "loads": { "Movement": "texelFetch(animation_texture, {0}, 0)" } }
+      },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaVertexAnimation.ush", "guard": "LIBERA_VERTEX_ANIMATION_INCLUDED" },
         "unity": { "path": "Runtime/LiberaVertexAnimation.hlsl", "guard": "LIBERA_VERTEX_ANIMATION_INCLUDED" },

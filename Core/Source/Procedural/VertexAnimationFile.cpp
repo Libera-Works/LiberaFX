@@ -2,7 +2,7 @@
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 #include "liberafx/renderer/VertexAnimation.h"
 #include "../Math/LbFloatPolicy.h"
-#include "../Gpu/LbLslCpp.h"
+#include "LbVertexAnimationTexels.h"
 
 #include <algorithm>
 #include <cmath>
@@ -83,13 +83,6 @@ auto create(const LiberaVertexAnimationSource& source, LiberaVertexAnimation** o
     return result == Result::Ok ? finish(std::move(animation), out) : result;
 }
 
-auto texel(const Texture& texture, shader::float2 column, float frame, float part) -> shader::float4
-{
-    const auto at = shader::LiberaVertexAnimationTexel(column, frame, static_cast<float>(texture.rowsPerFrame), part);
-    const auto* lanes = texture.texels.data() + (static_cast<std::size_t>(at.y) * texture.width + static_cast<std::size_t>(at.x)) * 4;
-    return {lanes[0] / 65535.0f, lanes[1] / 65535.0f, lanes[2] / 65535.0f, lanes[3] / 65535.0f};
-}
-
 // The mesh in `posed`, with the box around every frame in effect axes.
 void view(LiberaVertexAnimation& self, LiberaProceduralModelView& out)
 {
@@ -112,9 +105,7 @@ void pose(LiberaVertexAnimation& self, float frame)
     const auto& a = *self.animation;
     const auto& t = self.texture;
     const auto low = shader::float3(t.boxMin[0], t.boxMin[1], t.boxMin[2]), size = shader::float3(t.boxSize[0], t.boxSize[1], t.boxSize[2]);
-    const auto frames = static_cast<float>(a.frames);
-    auto first = 0.0f, second = 0.0f, blend = 0.0f;
-    shader::LiberaVertexAnimationFrames(frame, frames, a.loop, first, second, blend);
+    const auto shape = shader::vertexAnimationShape(a, t);
     self.posed = restingMesh(a);
     for (auto index = std::size_t{}; index < a.vertices.size(); ++index)
     {
@@ -122,11 +113,7 @@ void pose(LiberaVertexAnimation& self, float frame)
         const auto column = shader::float2(rest.uv2[0], rest.uv2[1]);
         auto position = shader::float3(rest.position[0], rest.position[1], rest.position[2]);
         auto normal = shader::float3(rest.normal[0], rest.normal[1], rest.normal[2]);
-        if (a.movement == Movement::Vertices)
-            shader::LiberaVertexAnimationVertex(texel(t, column, first, 0), texel(t, column, second, 0), blend, low, size, position, normal);
-        else
-            shader::LiberaVertexAnimationPiece(texel(t, column, first, 0), texel(t, column, first, 1), texel(t, column, second, 0),
-                texel(t, column, second, 1), texel(t, column, frames, 0), blend, low, size, position, normal);
+        shader::LiberaVertexAnimationAt(frame, column, shape, low, size, position, normal, shader::VertexAnimationTexels{t});
         const float place[3] = {position.x, position.y, position.z}, direction[3] = {normal.x, normal.y, normal.z};
         std::copy_n(place, 3, rest.position);
         std::copy_n(direction, 3, rest.normal);

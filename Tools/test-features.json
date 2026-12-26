@@ -4259,6 +4259,7 @@
         "Core/Source/Procedural/VertexAnimationFile.cpp",
         "Core/Source/Procedural/LbVertexAnimationShader.generated.inl",
         "Core/Source/Procedural/VertexAnimationCpp.cmake",
+        "Core/Source/Procedural/LbVertexAnimationTexels.h",
         "Editor/Services/Bake/AnimatedModel.cs",
         "Editor/Services/Bake/GltfAnimatedModel.cs",
         "Editor/Services/Files/Exr/**",

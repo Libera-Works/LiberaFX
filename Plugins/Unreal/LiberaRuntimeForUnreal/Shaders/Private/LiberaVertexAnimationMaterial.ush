@@ -3,32 +3,10 @@
 #pragma once
 #include "/LiberaGpu/Private/LiberaVertexAnimation.ush"
 
-float4 LiberaMovementTexel(Texture2D movement, float2 column, float frame, float rows, float part)
-{
-    return movement.Load(int3(LiberaVertexAnimationTexel(column, frame, rows, part), 0));
-}
-
-void LiberaMoveVertex(Texture2D movement, float4 shape, float3 boxMin, float3 boxSize, float2 column, float place,
-    inout float3 position, inout float3 normal)
-{
-    bool loops = shape.z > 0.5;
-    float first = 0.0;
-    float second = 0.0;
-    float blend = 0.0;
-    LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(place, shape.x, loops), shape.x, loops, first, second, blend);
-    if (shape.w > 0.5)
-        LiberaVertexAnimationPiece(LiberaMovementTexel(movement, column, first, shape.y, 0.0), LiberaMovementTexel(movement, column, first, shape.y, 1.0),
-            LiberaMovementTexel(movement, column, second, shape.y, 0.0), LiberaMovementTexel(movement, column, second, shape.y, 1.0),
-            LiberaMovementTexel(movement, column, shape.x, shape.y, 0.0), blend, boxMin, boxSize, position, normal);
-    else
-        LiberaVertexAnimationVertex(LiberaMovementTexel(movement, column, first, shape.y, 0.0), LiberaMovementTexel(movement, column, second, shape.y, 0.0),
-            blend, boxMin, boxSize, position, normal);
-}
-
 float3 LiberaMovedPosition(Texture2D movement, float4 shape, float3 boxMin, float3 boxSize, float2 column, float place, float3 position)
 {
     float3 normal = float3(0.0, 0.0, 1.0);
-    LiberaMoveVertex(movement, shape, boxMin, boxSize, column, place, position, normal);
+    LiberaVertexAnimationMove(place, column, shape, boxMin, boxSize, position, normal, movement);
     return position;
 }
 
@@ -37,7 +15,7 @@ float3 LiberaMovedPosition(Texture2D movement, float4 shape, float3 boxMin, floa
 float3 LiberaMovedNormal(Texture2D movement, float4 shape, float3 boxMin, float3 boxSize, float2 column, float place, float3 position,
     float3 normal, float3x3 toWorld)
 {
-    LiberaMoveVertex(movement, shape, boxMin, boxSize, column, place, position, normal);
+    LiberaVertexAnimationMove(place, column, shape, boxMin, boxSize, position, normal, movement);
     [unroll] for (int axis = 0; axis < 3; ++axis) toWorld[axis] /= max(length(toWorld[axis]), 1e-8);
     return mul(normal, toWorld);
 }

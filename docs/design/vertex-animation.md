@@ -145,14 +145,17 @@ beyond that is refused, with the number that is too large and, where a lower fra
 
 ## 5. One shader function
 
-`Core/Shared/Shaders/VertexAnimation/VertexAnimation.lsl`, a library as the sprite helpers are: it computes, the engine's glue reads the texels.
+`Core/Shared/Shaders/VertexAnimation/VertexAnimation.lsl`, a library as the sprite helpers are. Since #574 it holds the whole vertex step; an engine only says how it
+reads one texel (`loads` in `VertexAnimation.shader.json`): Unreal from the texture it passes in, Unity from a buffer, Godot from a uniform.
 The generator writes it for the three engines. Core compiles the same text as C++ (`LbVertexAnimationShader.generated.inl`) and shows
 a frame with it (`liberafx/renderer/VertexAnimation.h`), so the editor's picture is what the engines draw. The editor also packs through that
 interface: there is no second writer in C#.
 
 | Function | Does |
 | --- | --- |
-| `LiberaVertexAnimationFrame` | the frame at a place, whether it came from there or from a wire |
+| `LiberaVertexAnimationMove` | all of it: a resting vertex and its normal to their place in the animation. What an engine calls |
+| `...At` | the same for a frame number. What Core and its test call |
+| `...Frame` | the frame at a place, whether it came from there or from a wire |
 | `...Frames` | the two frames around it, and how far between them |
 | `...Texel` | the texel of a vertex in a frame |
 | `...Vertex` | *Vertices*: place and normal from two texels |
@@ -236,7 +239,7 @@ Procedural Material with a World Position Offset (`LiberaVertexAnimationMaterial
 **GPU particles (stage 5).** The place is one number of the renderer's output row, as for CPU particles (`animationOffset` of its binding). The pass
 that writes the material parameters of the instances (`gpu-instance-parameters`) puts it into lane 2 of the block at channel 20: `0x80000000` in the
 block's offset says so. The rest is what the CPU particles have: the masters in Unreal, the shader in Godot. In Unity the vertex shader of
-the GPU models reads the frames itself (`LiberaModelMovement.hlsl`, the variant `LIBERA_MOVING`), because these copies are never written out.
+the GPU models reads the frames itself (`LiberaModelMovement.hlsl`, the keyword `LIBERA_MOVING` of the vertex stage: the pixel program is compiled once), because these copies are never written out.
 
 An engine behind the C interface gets the frames from the host by their key (`libera_spawnable_host_vertex_animation`) and the texels in its own axes
 (`libera_vertex_animation_texture`).

@@ -49,6 +49,47 @@ internal static partial class VertexAnimationTests
         return root.Graph with { AutoDestroyWhenIdle = false };
     }
 
+    /// <summary>The particle <paramref name="gpu"/> with a ball of 1,089 vertices, at rest or breathing: what a Vertex Animation costs
+    /// beside the same model without one (gpu-live-model-*.lfxp of Tools/Benchmarks/measure-gpu-live.py).</summary>
+    internal static GraphSnapshot Ball(GraphNodeSnapshot gpu, bool moving)
+    {
+        const int Segments = 32;
+        var root = new ParticleSamples.Builder();
+        Guid card;
+        if (moving)
+        {
+            var normals = Enumerable.Range(0, (Segments + 1) * (Segments + 1)).Select(vertex =>
+            {
+                double turn = vertex % (Segments + 1) * Math.Tau / Segments, tilt = vertex / (Segments + 1) * Math.PI / Segments;
+                return new System.Numerics.Vector3((float)(Math.Sin(tilt) * Math.Cos(turn)), (float)Math.Cos(tilt), (float)(Math.Sin(tilt) * Math.Sin(turn)));
+            }).ToArray();
+            var indices = Enumerable.Range(0, Segments * Segments).SelectMany(cell =>
+            {
+                var first = cell / Segments * (Segments + 1) + cell % Segments;
+                return (int[])[first, first + 1, first + Segments + 1, first + 1, first + Segments + 2, first + Segments + 1];
+            }).ToArray();
+            var mesh = new AnimatedMesh([.. normals.Select(normal => normal / 2)], normals, [.. normals.Select(_ => System.Numerics.Vector2.Zero)],
+                [.. normals.Select(_ => System.Numerics.Vector4.One)], indices)
+            { Shapes = [new([.. normals.Select(normal => normal * normal.Y * 0.2f)], [])], Weights = [0] };
+            var model = new AnimatedModel([new(-1, default, System.Numerics.Quaternion.Identity, System.Numerics.Vector3.One, 0)], [mesh],
+                [new("Breath", [new(0, AnimatedValue.Weights, AnimatedSteps.Linear, [0, 1, 2], [0, 1, 0])])]);
+            card = root.Add(VertexAnimationCard.NodeKind, "Ball");
+            root.Replace(card, VertexAnimationCard.With(root.Node(card), model, "00", PreviewNativeLibrary.ResolveLibraryPath()));
+            Require(VertexAnimationCard.Info(root.Node(card)) is { Pieces: false, Vertices: (Segments + 1) * (Segments + 1) }, "every vertex of the ball moves");
+        }
+        else
+        {
+            card = root.Add("ProceduralModel", "Ball");
+            root.Replace(card, ProceduralGraph.WithRecipe(root.Node(card), new ProceduralRecipe
+            { Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Sphere"), Size = [1, 1, 1], SegmentsU = Segments, SegmentsV = Segments }));
+        }
+        var state = GpuParticleEditorService.ReadState(gpu);
+        state.RendererSettings["renderStep"] = new GpuRendererSettings(SizeScale: 1, Renderer: GpuSpriteRenderer.Model);
+        gpu = GpuParticleEditorService.WithState(gpu, state);
+        (gpu, var pin) = GpuRenderGraph.RendererPin(gpu, RendererInputs.ModelPort);
+        return new([gpu, root.Node(card)], [new(card, gpu.Id, pin, "value")]);
+    }
+
     private static void Gpu()
     {
         var root = MovingOnGpu();
