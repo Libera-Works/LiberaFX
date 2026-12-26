@@ -69,6 +69,16 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuFountain-aot-retirement.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuPool-gameio.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fallback/cpu-particles.lfxp")
+    # #388: once an effect is as large as it gets, a frame takes no memory: Fields, Point Sets, Constraints and topologies
+    # keep their lists.
+    add_test(NAME liberafx_steady_frames_fixture_tests
+        COMMAND liberafx_spawnable_host_pool_tests --steady "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/shared-chains/shared-chains.lfxp"
+            --steady "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuConstraintCloth.lfxp"
+            --steady "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuConstraintRope.lfxp"
+            --steady "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuPointSetTopology.lfxp"
+            --steady "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuTrailLights.lfxp"
+            --steady "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/ElementHits.lfxp"
+            --steady "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/FieldParentExplosion.lfxp")
     if(LIBERAFX_BUILD_INTEROP)
         add_test(NAME liberafx_interop_host_pool_fixture_tests
             COMMAND liberafx_interop_host_pool_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch/CpuFountain-aot-100.lfxp"
@@ -79,6 +89,7 @@ endif()
 liberafx_fixture_tests(
     liberafx_interop_host_pool_fixture_tests
     liberafx_spawnable_host_pool_fixture_tests
+    liberafx_steady_frames_fixture_tests
     liberafx_effect_world_fixture_tests
     liberafx_scoped_termination_fixture_tests
     liberafx_interop_host_pool_tests

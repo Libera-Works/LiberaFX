@@ -109,12 +109,13 @@ void ConstrainedPoints::follow(const point_set::Chains& chains, std::uint32_t co
     }
 }
 
-void ConstrainedPoints::readBrokenLinks(std::vector<std::uint64_t>& pairs) const
+void ConstrainedPoints::readBrokenLinks(std::vector<std::uint64_t>& pairs)
 {
+    pairs.clear();
     core.brokenLinks(pairs);
     const auto* chains = output ? output->chains() : nullptr;
     if (!chains || pairs.empty()) return;
-    auto places = std::vector<std::pair<std::uint64_t, std::uint64_t>>{};
+    places.clear();
     places.reserve(chains->points.size());
     for (auto place = std::size_t{}; place < chains->points.size(); ++place)
         places.emplace_back(chains->keys[chains->points[place]], (std::uint64_t{chains->strips[place]} << 32) | (place + 1));
@@ -262,15 +263,14 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
     }
     try
     {
-        auto built = std::make_shared<point_set::PointSet>(*input);
-        if (const auto status = built->reposition(scratch.data(), count); status != Result::Ok) return status;
-        if (tensionColumn >= 0 && built->userColumns() && static_cast<std::size_t>(tensionColumn) < built->userColumns()->size() &&
-            (*built->userColumns())[static_cast<std::size_t>(tensionColumn)].size() == std::size_t{count} * 4)
+        const auto pulls = tensionColumn >= 0 && input->hasUserColumn(static_cast<std::uint32_t>(tensionColumn));
+        auto built = spare.take();
+        if (const auto status = built->configureMoved(*input, scratch.data(), count, pulls); status != Result::Ok) return status;
+        if (pulls)
         {
-            auto columns = *built->userColumns();
-            for (auto point = 0u; point < count; ++point)
-                columns[static_cast<std::size_t>(tensionColumn)][std::size_t{point} * 4] = static_cast<float>(core.tension[point]);
-            if (const auto status = built->setUserColumns(std::move(columns)); status != Result::Ok) return status;
+            tension = (*input->userColumns())[static_cast<std::size_t>(tensionColumn)];
+            for (auto point = 0u; point < count; ++point) tension[std::size_t{point} * 4] = static_cast<float>(core.tension[point]);
+            if (const auto status = built->writeUserColumn(static_cast<std::uint32_t>(tensionColumn), tension.data()); status != Result::Ok) return status;
         }
         // The points that were merged stay so, wherever they went; only the weights are gone.
         if (source.picks())

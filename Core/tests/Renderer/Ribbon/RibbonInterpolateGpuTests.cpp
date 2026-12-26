@@ -83,7 +83,8 @@ std::vector<LiberaRibbonStripPoint> expected(const Strip& strip, uint curve, uin
         if (cut(link)) cuts.push_back(link);
     if (strip.closed && cuts.empty())
     {
-        auto ring = liberafx::ribbon_interpolate::interpolate(strip.points, curve, pieces, true);
+        auto ring = std::vector<LiberaRibbonStripPoint>{};
+        liberafx::ribbon_interpolate::interpolate(strip.points, curve, pieces, true, ring);
         LIBERAFX_CHECK(ring.size() == n * pieces);
         ring.push_back(ring.front());
         return ring;
@@ -92,7 +93,8 @@ std::vector<LiberaRibbonStripPoint> expected(const Strip& strip, uint curve, uin
     const auto run = [&](std::size_t from, std::size_t to) { // the points from..to, linked
         auto input = std::vector<LiberaRibbonStripPoint>{};
         for (auto k = from; k <= to; ++k) input.push_back(strip.points[k % n]);
-        const auto part = input.size() < 2 ? input : liberafx::ribbon_interpolate::interpolate(input, curve, pieces, false);
+        auto part = input;
+        if (input.size() >= 2) liberafx::ribbon_interpolate::interpolate(input, curve, pieces, false, part);
         for (auto k = std::size_t{}; k < part.size(); ++k)
         {
             const auto index = from * pieces + k;

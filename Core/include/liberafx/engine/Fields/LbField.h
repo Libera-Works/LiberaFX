@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/engine/Host/LbKeptLists.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 #include <array>
@@ -99,12 +100,13 @@ public:
     auto query(const double* position, const ProximitySettings& settings,
         std::size_t segmentBudget, ProximityResult& out) const noexcept -> Result;
     [[nodiscard]] auto segmentCount() const noexcept -> std::size_t { return _segments.size(); }
-    // The index as flat arrays (for upload to the GPU, world-layers.md W6-1):
-    // 8 floats per segment (a.xyz, startLength, b.xyz, 0), the grid's cell
-    // ranges and members, its minimum, cell counts, cell size and total length.
-    void exportGrid(std::vector<float>& segments, std::vector<std::uint32_t>& cellStart,
-        std::vector<std::uint32_t>& cellSegments, std::array<double, 3>& minimum,
+    // The index as words at the end of `words` (for upload to the GPU, world-layers.md W6-1), in this order from the
+    // given offsets on: 8 floats per segment (a.xyz, startLength, b.xyz, 0), the grid's cell ranges, its members. And
+    // its minimum, cell counts, cell size and total length.
+    void exportGrid(std::vector<std::uint32_t>& words, std::array<std::uint32_t, 3>& offsets, std::array<double, 3>& minimum,
         std::array<std::uint32_t, 3>& cells, double& cellSize, double& totalLength) const;
+    // #388: an empty index again, which keeps its memory for the next build (KeptLists).
+    void reuse() noexcept;
 
 private:
     struct Segment final {
@@ -118,6 +120,10 @@ private:
     std::vector<Segment> _segments;
     std::vector<std::uint32_t> _cellStart;
     std::vector<std::uint32_t> _cellSegments;
+    // A build writes here and swaps, so one that fails leaves the index as it was.
+    std::vector<Segment> _nextSegments;
+    std::vector<std::uint32_t> _nextStart, _nextMembers, _fill;
+    KeptLists _kept;
     std::array<double, 3> _minimum{};
     std::array<std::uint32_t, 3> _cells{};
     double _cellSize = 1;

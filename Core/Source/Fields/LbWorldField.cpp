@@ -82,8 +82,17 @@ void Frame::clear() noexcept
         source.ids.clear();
         source.colors.clear();
         source.velocities.clear();
-        source.gatherValues.clear();
     }
+    try
+    {
+        spareValues_.clear();
+        for (std::size_t index = 0; index < sourceCount_; ++index)
+            for (auto &values : sources_[index].gatherValues) spareValues_.push_back(std::move(values.second));
+        spareGrids_.clear();
+        for (auto &gathered : gathered_) spareGrids_.push_back(std::move(gathered.grid));
+    }
+    catch (...) {} // what is not kept is made again
+    for (std::size_t index = 0; index < sourceCount_; ++index) sources_[index].gatherValues.clear();
     sourceCount_ = 0;
     attractors_.clear();
     externals_.clear();
@@ -91,9 +100,55 @@ void Frame::clear() noexcept
     particleGrids_.clear();
     gathered_.clear();
     physics_.clear();
-    tagStore_.clear();
+    fewTags_ = tagStore_.size() > 64 && tagCount_ <= tagStore_.size() / 4 ? fewTags_ + 1 : 0;
+    if (fewTags_ >= kLbSpareFrames)
+    {
+        tagStore_.resize(tagCount_);
+        fewTags_ = 0;
+    }
+    tagCount_ = 0;
     linger_ = nullptr;
-    consumers_.clear();
+    for (auto it = consumers_.begin(); it != consumers_.end();)
+    {
+        if (frame_ - it->second.boundIn >= kLbSpareFrames)
+        {
+            it = consumers_.erase(it);
+            continue;
+        }
+        // What a binding shares with others goes now: a grid is used again when nobody holds it.
+        if (it->second.boundIn == frame_)
+            for (auto &binding : it->second.bindings)
+            {
+                binding.fluids.clear();
+                binding.sdfGrid.reset();
+            }
+        ++it;
+    }
+    ++frame_;
+}
+
+void Binding::reuse() noexcept
+{
+    kept.reuse(points, cellStart, cellItems, captureRank, capturedAt, colors, lineVelocities, attractors, linger, externals, steps,
+               fluids, sdfShapes);
+    auto fresh = Binding{};
+    fresh.kept = kept;
+    fresh.points.swap(points);
+    fresh.cellStart.swap(cellStart);
+    fresh.cellItems.swap(cellItems);
+    fresh.captureRank.swap(captureRank);
+    fresh.capturedAt.swap(capturedAt);
+    fresh.colors.swap(colors);
+    fresh.lineVelocities.swap(lineVelocities);
+    fresh.attractors.swap(attractors);
+    fresh.linger.swap(linger);
+    fresh.externals.swap(externals);
+    fresh.steps.swap(steps);
+    fresh.fluids.swap(fluids);
+    fresh.sdfShapes.swap(sdfShapes);
+    polyline.reuse();
+    fresh.polyline = std::move(polyline);
+    *this = std::move(fresh);
 }
 
 SourceSet &Frame::nextSourceSlot()
@@ -208,8 +263,10 @@ void Frame::addAttractor(EffectId instance, const Definition &definition, const 
     const auto scale = timeScale(definition, time);
     const auto reach = reachAt(definition, time);
     if (!(scale > 0) || !(reach > 0)) return;
-    tagStore_.push_back(definition.publishTags);
-    auto attractor = Attractor{instance, &tagStore_.back(), {}, reach, definition.strength * scale};
+    if (tagCount_ == tagStore_.size()) tagStore_.emplace_back();
+    auto &tags = tagStore_[tagCount_++];
+    tags = definition.publishTags;
+    auto attractor = Attractor{instance, &tags, {}, reach, definition.strength * scale};
     attractor.shell = definition.shell;
     attractor.definition = &definition;
     attractor.row = row;
@@ -273,7 +330,7 @@ std::int64_t cellOf(double value, double origin, double cell, std::int64_t limit
 
 // Uniform grid, cell >= radius (and at most 64 cells per axis), so a query
 // sphere touches only the 3x3x3 cells around the query point.
-void buildGrid(Binding &binding)
+void buildGrid(Binding &binding, BindScratch &scratch)
 {
     const auto count = binding.points.size() / 3;
     binding.cellStart.clear();
@@ -296,7 +353,8 @@ void buildGrid(Binding &binding)
     }
     const auto cells = static_cast<std::size_t>(binding.dims[0] * binding.dims[1] * binding.dims[2]);
     binding.cellStart.assign(cells + 1, 0);
-    std::vector<std::uint32_t> cellOfPoint(count);
+    auto &cellOfPoint = scratch.cellOfPoint;
+    cellOfPoint.resize(count);
     for (std::size_t i = 0; i < count; ++i)
     {
         std::int64_t c[3];
@@ -307,17 +365,18 @@ void buildGrid(Binding &binding)
     }
     for (std::size_t c = 0; c < cells; ++c) binding.cellStart[c + 1] += binding.cellStart[c];
     binding.cellItems.resize(count);
-    auto cursor = binding.cellStart;
+    auto &cursor = scratch.cursor;
+    cursor = binding.cellStart;
     for (std::size_t i = 0; i < count; ++i) binding.cellItems[cursor[cellOfPoint[i]]++] = static_cast<std::uint32_t>(i);
 }
 // Ribbon shape: each source's points in id order; consecutive ids form one
 // strip, so separate trails (and separate systems) never join.
-void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources, std::uint32_t maxPoints,
-                 bool velocities)
+void buildRibbon(Binding &binding, BindScratch &scratch, std::uint32_t maxPoints, bool velocities)
 {
-    auto strips = std::vector<std::uint32_t>{};
-    auto order = std::vector<std::uint32_t>{};
-    for (const auto *source : sources)
+    auto &strips = scratch.strips;
+    auto &order = scratch.order;
+    strips.clear();
+    for (const auto *source : scratch.matched)
     {
         const auto count = source->ids.size();
         order.resize(count);
@@ -351,26 +410,17 @@ void buildRibbon(Binding &binding, const std::vector<const SourceSet *> &sources
                                               strips.size(), binding.radius);
     if (built != Result::Ok)
     {
-        binding.polyline = {};
+        binding.polyline.reuse();
         binding.lineVelocities.clear();
     }
 }
 
-struct Present final
+// Updates one Field's memory from the frame's matched sources and writes the capture rank into the entries of the
+// particles inside it (capturedNow). The captured points count from the Field's own place (#396: that of the placed effect
+// it belongs to).
+void remember(Memory &memory, const Definition &definition, BindScratch &scratch, const Matrix &place, double time, bool &truncated)
 {
-    std::uint64_t order = 0;
-    double capturedAt = 0;
-    const double *point = nullptr;
-    MemoryKey key;
-};
-
-// Updates one Field's memory from the frame's sources and returns, per key of
-// the particles inside it, the capture rank and time. The captured points count
-// from the Field's own place (#396: that of the placed effect it belongs to).
-std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>
-remember(Memory &memory, const Definition &definition, const std::vector<const SourceSet *> &sources, const Matrix &place,
-         double time, bool &truncated)
-{
+    ++memory.binding;
     // Going back in time (seek, restart) forgets everything.
     if (memory.started && time < memory.time) memory.clear();
     memory.started = true;
@@ -380,9 +430,10 @@ remember(Memory &memory, const Definition &definition, const std::vector<const S
     memory.center = definition.offset;
     auto inverse = kLbIdentity;
     if (!invert(place, inverse)) inverse = kLbIdentity;
-    auto present = std::vector<Present>{};
+    auto &present = scratch.present;
+    present.clear();
     const auto radius2 = definition.radius * definition.radius;
-    for (const auto *source : sources)
+    for (const auto *source : scratch.matched)
         for (std::size_t i = 0; i < source->ids.size(); ++i)
         {
             const auto *p = &source->points[i * 3];
@@ -402,24 +453,31 @@ remember(Memory &memory, const Definition &definition, const std::vector<const S
                 entry.order = memory.nextOrder++;
             }
             entry.lastSeen = time;
-            present.push_back({entry.order, entry.capturedAt, p, key});
+            present.push_back({entry.capturedAt, p, &entry});
         }
     for (auto it = memory.entries.begin(); it != memory.entries.end();)
         it = time - it->second.lastSeen > definition.forget ? memory.entries.erase(it) : std::next(it);
-    std::sort(present.begin(), present.end(), [](const Present &a, const Present &b) { return a.order < b.order; });
+    std::sort(present.begin(), present.end(), [](const auto &a, const auto &b) { return a.entry->order < b.entry->order; });
     memory.capturedPoints.resize(present.size() * 3);
     memory.capturedAt.resize(present.size());
     memory.capturedOrder.resize(present.size());
-    auto ranks = std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>{};
-    ranks.reserve(present.size());
     for (std::size_t rank = 0; rank < present.size(); ++rank)
     {
         transformPoint(inverse, present[rank].point, &memory.capturedPoints[rank * 3]);
         memory.capturedAt[rank] = present[rank].capturedAt;
-        memory.capturedOrder[rank] = present[rank].order;
-        ranks.emplace(present[rank].key, std::pair{static_cast<std::uint32_t>(rank), present[rank].capturedAt});
+        auto &entry = *present[rank].entry;
+        memory.capturedOrder[rank] = entry.order;
+        if (entry.binding == memory.binding) continue; // the same particle twice: its first rank counts
+        entry.binding = memory.binding;
+        entry.rank = static_cast<std::uint32_t>(rank);
     }
-    return ranks;
+}
+
+// The entry of a particle that the last remember found inside, or null.
+auto capturedNow(const Memory &memory, const MemoryKey &key) noexcept -> const Memory::Entry *
+{
+    const auto found = memory.entries.find(key);
+    return found != memory.entries.end() && found->second.binding == memory.binding ? &found->second : nullptr;
 }
 } // namespace world_field_detail
 using namespace world_field_detail;
@@ -442,7 +500,17 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
     auto &state = consumers_[consumer];
     auto inverse = kLbIdentity;
     if (!invert(world, inverse)) inverse = kLbIdentity;
-    state.bindings.assign(definitions.size(), Binding{});
+    state.boundIn = frame_;
+    if (state.bindings.size() > definitions.size()) state.bindings.erase(state.bindings.begin() + static_cast<std::ptrdiff_t>(definitions.size()), state.bindings.end());
+    for (auto &binding : state.bindings) binding.reuse();
+    if (state.bindings.size() < definitions.size()) state.bindings.resize(definitions.size());
+    bindScratch_.reuse();
+    auto &matched = bindScratch_.matched;
+    const auto match = [&](const Definition &definition) {
+        matched.clear();
+        for (std::size_t source = 0; source < sourceCount_; ++source)
+            if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
+    };
     for (std::size_t index = 0; index < definitions.size(); ++index)
     {
         const auto &definition = definitions[index];
@@ -456,21 +524,16 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
         binding.pulls = definition.kind == Kind::CollectParticles && definition.selfOnly && !definition.lineVelocity;
         binding.flow = definition.flow;
         binding.swirl = definition.swirl;
-        auto ranks = std::unordered_map<MemoryKey, std::pair<std::uint32_t, double>, MemoryKeyHash>{};
         const auto remembers = definition.kind == Kind::CollectParticles && definition.memory && memory && index < memory->size();
         if (remembers)
         {
-            auto matched = std::vector<const SourceSet *>{};
-            for (std::size_t source = 0; source < sourceCount_; ++source)
-                if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
-            ranks = remember((*memory)[index], definition, matched, at, time, binding.truncated);
+            match(definition);
+            remember((*memory)[index], definition, bindScratch_, at, time, binding.truncated);
         }
         if (definition.kind == Kind::CollectParticles && definition.shape == Shape::Ribbon)
         {
-            auto matched = std::vector<const SourceSet *>{};
-            for (std::size_t source = 0; source < sourceCount_; ++source)
-                if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
-            buildRibbon(binding, matched, definition.maxSources, definition.lineVelocity);
+            match(definition);
+            buildRibbon(binding, bindScratch_, definition.maxSources, definition.lineVelocity);
         }
         else if (definition.kind == Kind::CollectParticles)
         {
@@ -486,9 +549,9 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
                 if (remembers)
                     for (std::size_t i = 0; i < take / 3; ++i)
                     {
-                        const auto found = ranks.find(MemoryKey{source.instance, source.system, source.ids[i]});
-                        binding.captureRank.push_back(found == ranks.end() ? kLbNotCaptured : found->second.first);
-                        binding.capturedAt.push_back(found == ranks.end() ? 0.0 : found->second.second);
+                        const auto *found = capturedNow((*memory)[index], MemoryKey{source.instance, source.system, source.ids[i]});
+                        binding.captureRank.push_back(found ? found->rank : kLbNotCaptured);
+                        binding.capturedAt.push_back(found ? found->capturedAt : 0.0);
                     }
                 if (take < source.points.size())
                 {
@@ -496,7 +559,7 @@ const View *Frame::bind(const void *consumer, EffectId instance, const std::vect
                     break;
                 }
             }
-            buildGrid(binding);
+            buildGrid(binding, bindScratch_);
         }
         else if (definition.kind == Kind::CollectFields)
         {
@@ -620,16 +683,13 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         out[base + 22] = bits(binding.swirl);
         if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
         {
-            auto segments = std::vector<float>{};
-            auto cellStart = std::vector<std::uint32_t>{}, cellItems = std::vector<std::uint32_t>{};
+            auto offsets = std::array<std::uint32_t, 3>{};
             auto minimum = std::array<double, 3>{};
             auto cells = std::array<std::uint32_t, 3>{};
             auto cellSize = 1.0, total = 0.0;
-            binding.polyline.exportGrid(segments, cellStart, cellItems, minimum, cells, cellSize, total);
-            out[base + 4] = static_cast<std::uint32_t>(segments.size() / 8);
-            out[base + 5] = append(segments);
-            out[base + 6] = append(cellStart);
-            out[base + 7] = append(cellItems);
+            binding.polyline.exportGrid(out, offsets, minimum, cells, cellSize, total);
+            out[base + 4] = static_cast<std::uint32_t>(binding.polyline.segmentCount());
+            for (auto part = 0; part < 3; ++part) out[base + 5 + part] = offsets[part];
             for (auto axis = 0; axis < 3; ++axis)
             {
                 out[base + 8 + axis] = bits(minimum[axis]);
@@ -642,13 +702,11 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         else if (binding.kind == Kind::CollectParticles)
         {
             // Words, not floats: an RGBA8 colour with alpha 255 is a NaN pattern a float copy could change.
-            auto points = std::vector<std::uint32_t>{};
-            points.reserve(binding.points.size() / 3 * 4);
+            out[base + 5] = static_cast<std::uint32_t>(out.size());
             for (std::size_t i = 0; i + 2 < binding.points.size(); i += 3)
-                points.insert(points.end(), {bits(binding.points[i]), bits(binding.points[i + 1]), bits(binding.points[i + 2]),
+                out.insert(out.end(), {bits(binding.points[i]), bits(binding.points[i + 1]), bits(binding.points[i + 2]),
                     i / 3 < binding.colors.size() ? binding.colors[i / 3] : 0xFFFFFFFFu});
             out[base + 4] = static_cast<std::uint32_t>(binding.points.size() / 3);
-            out[base + 5] = append(points);
             out[base + 6] = append(binding.cellStart);
             out[base + 7] = append(binding.cellItems);
             for (auto axis = 0; axis < 3; ++axis)
@@ -659,34 +717,31 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             out[base + 11] = bits(binding.cell);
             if (!binding.captureRank.empty())
             {
-                auto capture = std::vector<std::uint32_t>{};
-                capture.reserve(binding.captureRank.size() * 2);
+                out[base + 16] = static_cast<std::uint32_t>(out.size());
                 for (std::size_t i = 0; i < binding.captureRank.size(); ++i)
                 {
-                    capture.push_back(binding.captureRank[i]);
-                    capture.push_back(bits(binding.capturedAt[i]));
+                    out.push_back(binding.captureRank[i]);
+                    out.push_back(bits(binding.capturedAt[i]));
                 }
-                out[base + 16] = append(capture);
             }
         }
         else if (binding.kind == Kind::CollectFields || binding.kind == Kind::PublishAttractor)
         {
-            auto attractors = std::vector<float>{};
+            out[base + 5] = static_cast<std::uint32_t>(out.size());
             for (const auto &a : binding.attractors)
-                attractors.insert(attractors.end(), {float(a.position[0]), float(a.position[1]), float(a.position[2]), float(a.radius),
+                for (const auto value : {float(a.position[0]), float(a.position[1]), float(a.position[2]), float(a.radius),
                     float(a.axes[0][0]), float(a.axes[0][1]), float(a.axes[0][2]), float(a.strength),
                     float(a.axes[1][0]), float(a.axes[1][1]), float(a.axes[1][2]), float(static_cast<int>(a.shape)),
                     float(a.axes[2][0]), float(a.axes[2][1]), float(a.axes[2][2]), float(static_cast<int>(a.forceMode)),
                     float(a.extent[0]), float(a.extent[1]), float(a.extent[2]), float(a.shell),
-                    float(a.direction[0]), float(a.direction[1]), float(a.direction[2]), 0.0f});
+                    float(a.direction[0]), float(a.direction[1]), float(a.direction[2]), 0.0f})
+                    out.push_back(bits(value));
             out[base + 4] = static_cast<std::uint32_t>(binding.attractors.size());
-            out[base + 5] = append(attractors);
         }
         if ((binding.kind == Kind::CollectFields || binding.kind == Kind::Simulation) && !binding.linger.empty())
         {
-            auto block = std::vector<float>{float(binding.lingerOrigin[0]), float(binding.lingerOrigin[1]),
-                                            float(binding.lingerOrigin[2]), float(binding.lingerCell)};
-            const auto offset = append(block);
+            const auto offset = append(std::array{float(binding.lingerOrigin[0]), float(binding.lingerOrigin[1]),
+                                                  float(binding.lingerOrigin[2]), float(binding.lingerCell)});
             for (auto axis = 0; axis < 3; ++axis) out.push_back(static_cast<std::uint32_t>(binding.lingerDims[axis]));
             out.push_back(0);
             for (std::size_t i = 0; i + 2 < binding.linger.size(); i += 3)
@@ -695,16 +750,16 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         }
         else if (binding.kind == Kind::Composite)
         {
-            auto steps = std::vector<std::uint32_t>{};
+            const auto steps = out.size();
             for (const auto &step : binding.steps)
             {
                 const auto carry = step.op == CompositeOp::Carry;
-                steps.insert(steps.end(), {static_cast<std::uint32_t>(step.op) | (carry ? step.turn : static_cast<std::uint32_t>(step.by)) << 8, step.b,
+                out.insert(out.end(), {static_cast<std::uint32_t>(step.op) | (carry ? step.turn : static_cast<std::uint32_t>(step.by)) << 8, step.b,
                                            carry ? bits(step.phase) : step.weight, bits(step.blend)});
-                if (carry) out[base + 7] = static_cast<std::uint32_t>(steps.size() / 4);
+                if (carry) out[base + 7] = static_cast<std::uint32_t>((out.size() - steps) / 4);
             }
             out[base + 4] = static_cast<std::uint32_t>(binding.steps.size());
-            out[base + 5] = append(steps);
+            out[base + 5] = static_cast<std::uint32_t>(steps);
             out[base + 6] = binding.first;
         }
         else if (binding.kind == Kind::Procedural)

@@ -205,26 +205,26 @@ void fields()
     LIBERAFX_CHECK(asFloat(words[ends + 1]) == 1 && asFloat(words[ends + 5]) == 3 && asFloat(words[ends + 10]) == 7 && asFloat(words[ends + 14]) == 7);
 }
 
-// Lines without a reader of their velocity: what one more step of the topology and one frame of the Field allocate and hold.
+// Lines without a reader of their velocity: what one more frame of the Field allocates, and what the Field holds.
 struct Cost final
 {
     std::uint64_t allocations = 0;
-    std::int64_t bytes = 0; // kept more than before the frame
+    std::int64_t bytes = 0; // held since before the first frame
     std::size_t words = 0, held = 0;
 };
 
 Cost cost(bool velocity)
 {
     namespace counting = liberafx::counting_allocator;
-    auto frame = wf::Frame{};
     const auto definitions = std::vector<wf::Definition>{ribbon(velocity)};
+    const auto bytes = counting::liveBytes();
+    auto frame = wf::Frame{};
     auto result = Cost{};
     auto words = std::vector<std::uint32_t>{};
     for (auto round = 0; round < 3; ++round)
     {
         frame.clear();
         const auto allocations = counting::allocations();
-        const auto bytes = counting::liveBytes();
         auto &source = frame.beginSource(1, 10, kTags);
         for (auto i = 0; i < 256; ++i)
         {
@@ -243,11 +243,13 @@ Cost cost(bool velocity)
 void costsNothing()
 {
     const auto derived = cost(false), asked = cost(true);
-    std::printf("256 line points a frame: Derived Field %llu allocations, %lld bytes kept, %zu words packed, %zu velocities held; "
+    std::printf("256 line points a frame: Derived Field %llu allocations, %lld bytes held, %zu words packed, %zu velocities held; "
                 "Line Velocity Field %llu, %lld, %zu, %zu\n",
                 static_cast<unsigned long long>(derived.allocations), static_cast<long long>(derived.bytes), derived.words, derived.held,
                 static_cast<unsigned long long>(asked.allocations), static_cast<long long>(asked.bytes), asked.words, asked.held);
-    // 255 segments of 8 words more for the one that asks; nothing at all held for the other.
+    // #388: the third frame is written in the memory of the ones before it. 255 segments of 8 words more for the one that asks;
+    // no velocity held for the other.
+    LIBERAFX_CHECK(derived.allocations == 0 && asked.allocations == 0);
     LIBERAFX_CHECK(derived.held == 0 && asked.words == derived.words + 255 * 8 && asked.bytes > derived.bytes);
 }
 } // namespace

@@ -167,6 +167,29 @@ The world of one instance in the groups of the samples, 10 particles a system, a
 The systems of an effect's root have no group and own their tables. None of the bundled effects needs more memory than
 before: the median root goes from 59,958 to 46,841 bytes.
 
+### Lists that stay from frame to frame (#388)
+
+What an effect fills anew in every frame keeps its memory, so an effect that stays as large as it is takes none:
+
+| What | Where it stays |
+| --- | --- |
+| Bindings of the World Fields: points, cells, lines, attractors, steps | the Field frame of the world, one place for each consumer (`world_field::Frame`) |
+| Point Sets of particles, events, topologies and GPU read-backs, and the points of a Constraint | two sets for each source, filled in turn (`SparePointSets`): readers keep the last one while the next is written |
+| Strips, neighbours and paths of the topology rules, the Custom rule too | the topology (`ribbon_topology::Scratch`) |
+
+They have no limit of their own; the limits of particles and points hold. They give memory back: a list of more than 4 KB that was
+at most a quarter full in 120 frames in a row lets its memory go and takes what it needs again (`KeptLists`, `kLbSpareFrames`). An
+effect that grows large again within two seconds therefore takes nothing. A consumer of Fields that nobody asked for in 120 frames
+is forgotten.
+
+A set that a reader still holds is never written: `SparePointSets` takes another one. So a reader on another thread, or one that
+keeps a set for some frames, sees what it was given.
+
+These still take memory in a frame: a set that is sorted or weighted or has Point Attributes, the columns of Broken Links, and a
+Trail when a particle is born.
+
+The test is `liberafx_spawnable_host_pool_tests --steady <package>`: 240 frames after the first 600 may not allocate.
+
 ## GPU
 
 The GpuParticle kernel binds 4 UAVs (Particles, CustomData, Registers, Trace) and 8 SRVs (Instructions, WorldFieldData,

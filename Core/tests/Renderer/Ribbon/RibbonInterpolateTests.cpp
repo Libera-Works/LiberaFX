@@ -24,7 +24,9 @@ auto samePlace(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> bool {
 
 auto run(const Points& input, std::uint32_t curve, std::uint32_t pieces, bool ring) -> Points
 {
-    return liberafx::ribbon_interpolate::interpolate(input, curve, pieces, ring);
+    auto result = Points{};
+    liberafx::ribbon_interpolate::interpolate(input, curve, pieces, ring, result);
+    return result;
 }
 
 void openStrips()

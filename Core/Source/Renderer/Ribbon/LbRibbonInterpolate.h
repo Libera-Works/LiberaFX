@@ -11,10 +11,10 @@ auto canClose(const std::vector<LiberaRibbonStripPoint>& input) noexcept -> bool
 
 // Every link of input becomes `pieces` pieces along the curve (LIBERA_RIBBON_CURVE_*). Width, colour and the source of the
 // particle values are linear in t. An open strip keeps its two end points exactly. A ring lists each point once: its
-// neighbours wrap around, the closing link gets pieces too, and the last point returned is the one before the first. When
-// the last point of a ring repeats the first, that point is the seam: it is returned last and has no link of its own.
+// neighbours wrap around, the closing link gets pieces too, and the last of `points` is the one before the first. When
+// the last point of a ring repeats the first, that point is the seam: it comes last and has no link of its own.
 // input has two points or more.
-auto interpolate(const std::vector<LiberaRibbonStripPoint>& input, std::uint32_t curve, std::uint32_t pieces, bool ring)
-    -> std::vector<LiberaRibbonStripPoint>;
+auto interpolate(const std::vector<LiberaRibbonStripPoint>& input, std::uint32_t curve, std::uint32_t pieces, bool ring,
+    std::vector<LiberaRibbonStripPoint>& points) -> void;
 
 }

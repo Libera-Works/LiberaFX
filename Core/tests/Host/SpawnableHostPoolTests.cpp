@@ -377,6 +377,32 @@ static void sharedPointAllocationCheck(const char* path)
     play(4,"Readers allocated after the publisher had gone.");
     for (const auto& lease:leases) check(pool->release(lease));
 }
+// #388: what an effect fills anew in every frame keeps its memory, so once it is as large as it gets it allocates nothing:
+// the lines between points, Constrain Points, the bindings of Fields. Gives the allocations of 240 frames after the first 600.
+static auto steadyAllocations(const char* path) -> std::size_t
+{
+    using namespace liberafx;
+    using namespace liberafx::pool_tests;
+    auto options=SpawnableHostPoolOptions{}; options.capacity=2; options.maximumCapacity=2;
+    auto pool=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(load(path),options,pool));
+    auto world=std::unique_ptr<EffectWorld>{}; check(EffectWorld::create({},world));
+    auto leases=std::array<SpawnableHostLease,2>{}; auto frames=std::array<EffectFrame,2>{};
+    for (auto i=0u;i<frames.size();++i) check(pool->acquire(leases[i],frames[i].host));
+    auto found=std::size_t{};
+    for (auto step=0;step<840;++step) {
+        for (auto& frame:frames) { frame.time=step/60.0; frame.delta=step ? 1.0/60 : 0; }
+        const auto before=allocation_check::count.load(); allocation_check::enabled=step>=600;
+        const auto result=world->advance(frames.data(),frames.size(),1/60.0); allocation_check::enabled=false;
+        check(result); for (const auto& frame:frames) check(frame.result);
+        found+=allocation_check::count.load()-before;
+        for (const auto& frame:frames) { // as a game reads them; an effect whose Signals nobody takes stops
+            auto event=SpawnableHostEvent{}; while (frame.host->popEvent(event)) {}
+            auto signal=NamedIoEvent{}; while (frame.host->popGameIoEvent(signal)) {}
+        }
+    }
+    for (const auto& lease:leases) check(pool->release(lease));
+    return found;
+}
 void hierarchicalAllocationCheck(const char *path)
 {
     using namespace liberafx;
@@ -495,6 +521,13 @@ int main(int argc,char** argv) {
             {
                 liberafx::pool_tests::require(index + 1 < argc, "Missing shared points fixture.");
                 sharedPointAllocationCheck(argv[++index]);
+                continue;
+            }
+            if (std::strcmp(argv[index], "--steady") == 0)
+            {
+                liberafx::pool_tests::require(index + 1 < argc, "Missing steady fixture.");
+                const auto count = steadyAllocations(argv[++index]);
+                if (count != 0) throw std::runtime_error(std::string(argv[index]) + ": " + std::to_string(count) + " allocations in 240 steady frames.");
                 continue;
             }
             liberafx::pool_tests::fixture(argv[index],true);

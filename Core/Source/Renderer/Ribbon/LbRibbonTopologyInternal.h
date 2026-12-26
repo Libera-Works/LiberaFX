@@ -2,7 +2,9 @@
 
 #include "liberafx/LiberaFX.h"
 #include "LbRibbonFrame.h"
+#include "LbRibbonPointGrid.h"
 #include "LbRibbonTopologyCustom.h"
+#include "liberafx/engine/Host/LbKeptLists.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -110,6 +112,56 @@ auto writeStrip(const LiberaRibbonPoint* points, std::uint32_t pointCount, const
     float* surfaceNormals, LiberaRibbonCounts& counts) -> LiberaResult;
 }
 
+namespace liberafx::ribbon_topology {
+// #479: who a point of a surface is: the place it has there, and the round in which it was born.
+struct Seat final {
+    std::uint64_t round = 0;
+    std::uint32_t place = 0, particle = 0;
+    bool operator<(const Seat& other) const noexcept { return round != other.round ? round < other.round : place < other.place; }
+};
+// Rules 3-5: the neighbours of every particle, rising: those of particle i are links[starts[i] .. starts[i + 1]).
+struct Neighbours final {
+    struct Link final {
+        std::uint32_t from = 0, to = 0;
+        double distance = 0;
+    };
+    struct Row final {
+        const Link *first, *last;
+        auto begin() const noexcept -> const Link* { return first; }
+        auto end() const noexcept -> const Link* { return last; }
+    };
+    std::vector<Link> links;
+    std::vector<std::uint32_t> starts;
+    auto operator[](std::size_t particle) const noexcept -> Row
+    {
+        return {links.data() + starts[particle], links.data() + starts[particle + 1]};
+    }
+};
+// #388: the lists that an update fills and nobody reads afterwards. They keep their memory for the next update.
+struct Scratch final {
+    std::vector<LiberaCpuParticleSnapshot> ordered;
+    std::vector<LiberaRibbonStripPoint> strip, torn, filtered, smooth; // of the rule, between broken links, of the Filter, with its curve
+    std::vector<std::uint64_t> ids;
+    std::vector<double> lengths;
+    std::vector<Seat> seats;
+    Neighbours neighbours;
+    PointGrid grid;
+    std::vector<Neighbours::Link> chosen;
+    std::vector<std::pair<double, std::uint32_t>> candidates;
+    std::vector<std::pair<float, std::uint32_t>> queue;
+    std::vector<float> distances;
+    std::vector<std::uint32_t> previous;
+    std::vector<std::array<double, 4>> values, nextValues;
+    std::vector<ribbon_custom::Segment> segments;
+    KeptLists kept;
+    void reuse() noexcept
+    {
+        kept.reuse(ordered, strip, torn, filtered, smooth, ids, lengths, seats, neighbours.links, neighbours.starts, chosen, grid.entries, grid.starts, grid.buckets, candidates, queue,
+            distances, previous, values, nextValues, segments);
+    }
+};
+}
+
 struct LiberaRibbonTopology final {
     LiberaRibbonTopologyDesc desc{};
     struct Trail final {
@@ -141,7 +193,7 @@ struct LiberaRibbonTopology final {
     // by id; values: the rows `sources` (one per point of `points`) name. A Trail's rows are those its points recorded.
     std::uint32_t valueStride = 0;
     std::vector<float> nextValues, values;
-    std::unordered_map<std::uint64_t, std::uint32_t> valueRows;
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> valueRows; // rising by id
     std::vector<LiberaRibbonValueSource> sources;
     // #193 (constraint-domain.md §3): the point pairs the rule joined in the last update, by stable point id (a
     // particle's spawn id, a Point Set point's id), smaller id first, before the Filter splits strips. The Constraint
@@ -155,6 +207,7 @@ struct LiberaRibbonTopology final {
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
     liberafx::ribbon_topology::UniqueIds uniqueIds; // validateParticles
+    liberafx::ribbon_topology::Scratch scratch;
 };
 
 namespace liberafx::ribbon_topology {
@@ -170,8 +223,8 @@ void addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibb
 inline auto stripPoint(const LiberaRibbonTopology& topology, const LiberaRibbonPoint& point, std::uint64_t id)
     -> LiberaRibbonStripPoint
 {
-    const auto found = topology.valueRows.find(id);
-    const auto row = found == topology.valueRows.end() ? 0u : found->second;
+    const auto found = std::lower_bound(topology.valueRows.begin(), topology.valueRows.end(), std::pair{id, std::uint32_t{0}});
+    const auto row = found == topology.valueRows.end() || found->first != id ? 0u : found->second;
     return {point, {row, row, 0}};
 }
 // #479: the two rows of a link whose rule joins particles two by two (joinsPairs), with the link's own random value in lane 3.

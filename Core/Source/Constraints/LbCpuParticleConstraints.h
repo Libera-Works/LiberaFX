@@ -8,6 +8,7 @@
 #include "../Collision/LbCollideNodes.h"
 #include "../Fields/LbWorldField.h"
 #include "../Particles/LbCpuParticleTables.h"
+#include "../PointSets/LbSparePointSets.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include <array>
@@ -177,7 +178,8 @@ struct ConstrainedPoints final {
     std::shared_ptr<const point_set::PointSet> input, output;
     std::vector<EventPoint> brokenLinks; // of the last step (core.recordBreaks)
     std::vector<double> position, velocity; // 3 a point of `input`
-    std::vector<float> scratch;
+    std::vector<float> scratch, tension;
+    point_set::SparePointSets spare; // the outputs
     // Shared Points (point_set::Chains): who each point of position / velocity is (0: nobody), the world place of their
     // zero, and space for the links by key and for points whose place in the set changed.
     std::vector<std::uint64_t> keys;
@@ -186,12 +188,13 @@ struct ConstrainedPoints final {
     std::vector<std::array<std::uint64_t, 2>> keyedLinks;
     std::vector<double> oldPosition, oldVelocity;
     std::vector<std::pair<std::uint64_t, std::uint32_t>> oldKeys;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> places; // of readBrokenLinks
     double lastTime = 0;
     bool started = false;
     // The table bytes after the sort: the settings, and with `fields` the Field and its strength. False when they are invalid.
     auto read(const std::uint8_t*& cursor, std::size_t& left, bool fields) -> bool;
     // The broken links as the ids the source's topologies read (CpuParticleWorld::readField).
-    void readBrokenLinks(std::vector<std::uint64_t>& pairs) const;
+    void readBrokenLinks(std::vector<std::uint64_t>& pairs);
     // Shared Points: moves position and velocity to where their points are in the set now, and the world zero to its new
     // place; keys stay 0 for a point that has none yet, and present tells which points exist.
     void follow(const point_set::Chains& chains, std::uint32_t count);

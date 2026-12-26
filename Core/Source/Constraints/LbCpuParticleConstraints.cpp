@@ -372,7 +372,6 @@ void ConstraintCore::measureBorn() noexcept
 
 void ConstraintCore::brokenLinks(std::vector<std::uint64_t>& pairs) const
 {
-    pairs.clear();
     if (broke == 0) return;
     for (const auto& item : state)
         if (item.broken)
@@ -627,12 +626,10 @@ auto ConstraintSolver::solve(std::size_t card, ParticleStorage& storage, std::si
 void ConstraintSolver::brokenLinks(std::uint32_t constraints, std::vector<std::uint64_t>& pairs) const
 {
     pairs.clear();
-    auto more = std::vector<std::uint64_t>{};
     for (auto card = std::size_t{}; card < cards.size(); ++card)
     {
         if ((constraints >> std::min<std::size_t>(card, 31) & 1u) == 0) continue;
-        cards[card].core.brokenLinks(more);
-        pairs.insert(pairs.end(), more.begin(), more.end());
+        cards[card].core.brokenLinks(pairs);
     }
 }
 }

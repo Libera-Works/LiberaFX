@@ -829,7 +829,7 @@ auto PointSetLibrary::captureEvents(PointSetSource& source, const std::vector<Ev
     auto view = LiberaProceduralModelView{};
     view.vertices = vertices.data();
     view.vertexCount = static_cast<std::uint32_t>(vertices.size());
-    auto set = std::make_shared<point_set::PointSet>();
+    auto set = source.spare.take();
     if (const auto status = set->configure(view); status != Result::Ok) return status;
     if (source.events == kLbEventBroken) {
         auto columns = std::vector<std::vector<float>>(std::max(source.endColumns[0], source.endColumns[1]) + std::size_t{1});
@@ -910,7 +910,8 @@ auto PointSetLibrary::refresh(double time) -> Result {
         if (shared) {
             source->set = std::move(shared);
         } else {
-            auto snapshot = std::make_shared<point_set::PointSet>();
+            // A shared set is read by other effects too, for as long as they like.
+            auto snapshot = source->sharedKey.empty() ? source->spare.take() : std::make_shared<point_set::PointSet>();
             auto result = snapshot->configure(view);
             if (result == Result::Ok) result = source->adopt(std::move(snapshot), textures());
             if (result != Result::Ok) return result;
@@ -971,7 +972,7 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         auto view = LiberaProceduralModelView{};
         view.vertices = vertices.data();
         view.vertexCount = static_cast<std::uint32_t>(vertices.size());
-        auto set = std::make_shared<point_set::PointSet>();
+        auto set = source->spare.take();
         if (const auto status = set->configure(view); status != Result::Ok) return status;
         if (storesVelocity)
             if (const auto status = cpu_particle_detail::storeVelocity(*set, source->velocityColumn, std::move(velocities)); status != Result::Ok) return status;
@@ -1075,7 +1076,7 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
         view.vertexCount = static_cast<std::uint32_t>(vertices.size());
         view.indices = indices.data();
         view.indexCount = static_cast<std::uint32_t>(indices.size());
-        auto set = std::make_shared<point_set::PointSet>();
+        auto set = source->spare.take();
         if (const auto result = set->configure(view, true); result != Result::Ok) return result;
         if (const auto result = source->adopt(std::move(set), pointSets->textures()); result != Result::Ok) return result;
         ++pointSets->revision;
@@ -1101,7 +1102,7 @@ auto CpuParticleWorld::setGpuPointSet(std::size_t index, const std::uint32_t* wo
     auto& library = *impl_->pointSets;
     if (index >= library.sources.size() || !library.sources[index]->gpuSource) return Result::InvalidArgument;
     auto& source = *library.sources[index];
-    auto set = std::make_shared<point_set::PointSet>();
+    auto set = source.spare.take();
     if (const auto status = gpu_point_set::decode(words, count, source.gpuPoints, source.gpuPrimitives,
             source.gpuSource == 2 ? gpu_point_set::kLbKindTopology : source.gpuLinks ? gpu_point_set::kLbKindLinks
                 : source.storesVelocity() ? gpu_point_set::kLbKindValues : gpu_point_set::kLbKindParticles,
@@ -1134,8 +1135,10 @@ void CpuParticleWorld::Impl::rebuildGpuData()
             gpuFieldData[14 + row * 4 + row] = bits(1.0f);
         }
     }
-    auto sets = std::vector<const point_set::PointSet*>{};
-    auto reservations = std::vector<point_set::GpuReservation>{};
+    auto& sets = gpuSets;
+    auto& reservations = gpuReservations;
+    sets.clear();
+    reservations.clear();
     for (const auto& source : pointSets->sources)
     {
         sets.push_back(source->set.get());

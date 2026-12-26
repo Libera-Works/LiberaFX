@@ -4,6 +4,7 @@
 #include "../Constraints/LbCpuParticleConstraints.h"
 #include "../PointSets/LbPointRule.h"
 #include "../Fields/LbWorldField.h"
+#include "../PointSets/LbSparePointSets.h"
 #include "../Topology/LbLineVelocity.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Vm/LbCustomNodePolicy.h"
@@ -450,6 +451,7 @@ struct PointSetSource final {
         return Result::Ok;
     }
     std::vector<LiberaProceduralModelVertex> captured;
+    point_set::SparePointSets spare; // what an advance fills anew: particles, events, topologies, GPU read-backs
     // #153: set when the built set is the same in every host (not animated, no Engine Texture): the source's table
     // bytes, the key prepared hosts share the set under (cpu_particle_point_sets_detail::findSharedSet).
     std::string sharedKey;
@@ -909,6 +911,8 @@ struct CpuParticleWorld::Impl final {
     std::uint64_t packedPoseRevision = 0;
     void patchGpuPoses() noexcept;
     void rebuildGpuData();
+    std::vector<const point_set::PointSet*> gpuSets; // of rebuildGpuData, one a source
+    std::vector<point_set::GpuReservation> gpuReservations;
     // Particle Points: copies each source system's live particles into its Point Set.
     Result capturePointSetParticles();
     // Topology Points: runs each topology source's rule at `time` and rebuilds its line set.

@@ -16,12 +16,14 @@ namespace liberafx::world_field::detail
 // sources: the frame's first sourceCount sources. cells: particle_field::kLbWordsPerCell words a cell. truncated: some
 // particles were left out.
 void gatherCpu(const Definition &definition, std::uint32_t field, const SourceSet *sources, std::size_t sourceCount,
-               EffectId instance, const double boxMin[3], const std::uint32_t dims[3], std::vector<std::uint32_t> &cells, bool &truncated);
+               EffectId instance, const double boxMin[3], const std::uint32_t dims[3], std::vector<GatherItem> &items,
+               std::vector<std::uint32_t> &cells, bool &truncated);
 
 // Turns fixed-point sums into a world-space grid (velocity xyz, influence) for sampling and packing: Density pushes
 // down the density gradient, Velocity / Attribute carry their mean faded where a cell holds less than full density.
-std::shared_ptr<const Fluid> resolveGather(const Definition &definition, const double boxMin[3], const std::uint32_t dims[3],
-                                           const std::vector<std::uint32_t> &cells);
+// fluid: a new one, or one of an earlier frame that nobody holds. density: memory to work in.
+void resolveGather(const Definition &definition, const double boxMin[3], const std::uint32_t dims[3],
+                   const std::vector<std::uint32_t> &cells, std::vector<double> &density, Fluid &fluid);
 
 // The grid box of a Particle Field in the bind's world: its centre is the offset (world is the effect-to-world matrix).
 void gatherBox(const Definition &definition, const Matrix &world, double boxMin[3], std::uint32_t dims[3]) noexcept;

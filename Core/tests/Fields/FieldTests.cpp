@@ -202,12 +202,13 @@ void proximityBitsMatchFullScan()
         const auto cellSize = 0.25 + 0.25 * (round % 5);
         PolylineIndex index;
         require(index.build(points.data(), points.size() / 3, strips.data(), strips.size(), cellSize) == Result::Ok, "bits build");
-        std::vector<float> exported;
-        std::vector<std::uint32_t> cellStart, cellSegments;
+        std::vector<std::uint32_t> words;
+        std::array<std::uint32_t, 3> offsets{};
         std::array<double, 3> minimum{};
         std::array<std::uint32_t, 3> cells{};
         double size = 0, total = 0;
-        index.exportGrid(exported, cellStart, cellSegments, minimum, cells, size, total);
+        index.exportGrid(words, offsets, minimum, cells, size, total);
+        const std::vector<std::uint32_t> cellStart(words.begin() + offsets[1], words.begin() + offsets[2]), cellSegments(words.begin() + offsets[2], words.end());
         struct Seg { Vec a, b; double start; };
         std::vector<Seg> segments;
         auto lengthSoFar = 0.0;

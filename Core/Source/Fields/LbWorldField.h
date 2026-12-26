@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/engine/Host/LbKeptLists.h"
 #include "../Collision/LbSceneDepthCollide.h"
 #include "liberafx/engine/Fields/LbField.h"
 #include "../Package/LbBake.h"
@@ -487,6 +488,10 @@ struct Binding final
     SdfForce sdfForce = SdfForce::Repel;
     std::vector<SdfShape> sdfShapes;
     std::shared_ptr<const bake::Data> sdfGrid;
+
+    KeptLists kept;
+    // #388: as a new one, with the memory of the lists that are filled in every frame.
+    void reuse() noexcept;
 };
 
 inline constexpr std::uint32_t kLbNotCaptured = 0xffffffffu;
@@ -522,9 +527,12 @@ struct Memory final
     {
         double capturedAt = 0, lastSeen = 0;
         std::uint64_t order = 0;
+        std::uint64_t binding = 0; // the last bind (Memory::binding) that found it inside, and its rank there
+        std::uint32_t rank = 0;
     };
     std::unordered_map<MemoryKey, Entry, MemoryKeyHash> entries;
     std::uint64_t nextOrder = 1;
+    std::uint64_t binding = 0; // counts the binds; never goes back
     double time = 0;
     bool started = false;
     std::vector<double> capturedPoints; // effect space, xyz
@@ -715,6 +723,28 @@ struct SimulationScratch final
     std::vector<double> divergence, pressure, next;
 };
 
+// What a bind needs while it runs; binds run one after another.
+struct GatherItem final
+{
+    std::uint64_t id;
+    std::uint32_t source, point;
+};
+
+struct BindScratch final
+{
+    struct Present final
+    {
+        double capturedAt = 0;
+        const double *point = nullptr;
+        Memory::Entry *entry = nullptr;
+    };
+    std::vector<const SourceSet *> matched;
+    std::vector<Present> present;
+    std::vector<std::uint32_t> cellOfPoint, cursor, strips, order;
+    KeptLists kept;
+    void reuse() noexcept { kept.reuse(matched, present, cellOfPoint, cursor, strips, order); }
+};
+
 class Frame final
 {
   public:
@@ -748,6 +778,8 @@ class Frame final
     void addFluid(std::shared_ptr<const Fluid> fluid);
     // Particle Field (§10.6): values for Field table row `field` of the source added last; a GPU-gathered grid.
     void addGatherValues(std::uint32_t field, std::vector<double> &&values);
+    // An empty list for it, with the memory of one of the last frame.
+    auto gatherValues() -> std::vector<double>;
     void addParticleGrid(std::shared_ptr<const ParticleGrid> grid);
     // Resolves every definition of one consumer (one CPU particle world) at
     // effect time `time`. memory (one per definition) is updated for the
@@ -775,6 +807,7 @@ class Frame final
     {
         std::vector<Binding> bindings;
         View view;
+        std::uint64_t boundIn = 0; // frame_
     };
     // Particle Field (LbWorldFieldGather.cpp): the grid of row `field` for this instance, gathered once a frame.
     std::shared_ptr<const Fluid> gather(const Definition &definition, std::uint32_t field, EffectId instance, const Matrix &world,
@@ -795,15 +828,31 @@ class Frame final
         EffectId instance;
         std::uint32_t field = 0;
         bool truncated = false;
-        std::shared_ptr<const Fluid> grid;
+        std::shared_ptr<Fluid> grid;
     };
     std::vector<Gathered> gathered_;
+    // #388: what the last frame used, for this one; what it does not take goes.
+    std::vector<std::shared_ptr<Fluid>> spareGrids_;
+    std::vector<std::vector<double>> spareValues_;
+    struct GatherScratch final
+    {
+        std::vector<std::uint32_t> cells;
+        std::vector<double> density;
+        std::vector<GatherItem> items;
+        KeptLists kept;
+    };
+    GatherScratch gatherScratch_;
     std::vector<PhysicsEvent> physics_;
     SimulationScratch simulationScratch_; // binds run one after another
     // Published tags are copied: the engine may query after an instance is gone.
-    std::deque<std::vector<std::string>> tagStore_;
+    std::deque<std::vector<std::string>> tagStore_; // the first tagCount_ are of this frame, the others keep their memory
+    std::size_t tagCount_ = 0;
+    std::uint32_t fewTags_ = 0; // frames in a row in which at most a quarter was used
     LingerGrid *linger_ = nullptr;
+    // #388: a consumer keeps its bindings from frame to frame; one that did not bind for kLbSpareFrames frames goes.
     std::unordered_map<const void *, Consumer> consumers_;
+    std::uint64_t frame_ = 1;
+    BindScratch bindScratch_;
     std::array<double, 3> origin_{};
     const scene_depth::Image *sceneDepth_ = nullptr;
 };

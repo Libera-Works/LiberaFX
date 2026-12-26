@@ -67,7 +67,7 @@ auto liberafx::ribbon_interpolate::canClose(const std::vector<LiberaRibbonStripP
 }
 
 auto liberafx::ribbon_interpolate::interpolate(const std::vector<LiberaRibbonStripPoint>& input, std::uint32_t curve,
-    std::uint32_t pieces, bool ring) -> std::vector<LiberaRibbonStripPoint>
+    std::uint32_t pieces, bool ring, std::vector<LiberaRibbonStripPoint>& points) -> void
 {
     using namespace ribbon_interpolate_detail;
     const auto n = input.size();
@@ -82,7 +82,7 @@ auto liberafx::ribbon_interpolate::interpolate(const std::vector<LiberaRibbonStr
         return Link{&input[index ? index - 1 : 0], &input[index], &input[index + 1],
             &input[index + 2 < n ? index + 2 : index + 1], index == 0, index + 2 == n};
     };
-    auto points = std::vector<LiberaRibbonStripPoint>{};
+    points.clear();
     points.reserve(links * pieces + 1);
     for (auto index = std::size_t{}; index < links; ++index)
     {
@@ -112,5 +112,4 @@ auto liberafx::ribbon_interpolate::interpolate(const std::vector<LiberaRibbonStr
             points.back().z = points.front().z;
         }
     }
-    return points;
 }

@@ -16,7 +16,7 @@ void captureGatherValues(const System& system, const std::vector<world_field::De
             std::find(system.tables->tags.begin(), system.tables->tags.end(), field.queryTags[0]) == system.tables->tags.end())
             continue;
         const auto velocity = field.gatherChannel == static_cast<std::uint8_t>(particle_field::Channel::Velocity);
-        auto values = std::vector<double>{};
+        auto values = frame.gatherValues();
         const auto& data = system.particleData;
         const auto slots = std::min<std::size_t>(system.capacity, data.slots);
         for (auto slot = std::size_t{}; slot < slots; ++slot)

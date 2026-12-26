@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace liberafx::field {
@@ -147,7 +148,8 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
         if (!finite(points[i])) return Result::NonFinite;
     try
     {
-        auto segments = std::vector<Segment>{};
+        auto &segments = _nextSegments;
+        segments.clear();
         auto lengthSoFar = 0.0;
         std::size_t first = 0;
         for (std::size_t strip = 0; strip < stripCount; ++strip)
@@ -184,7 +186,8 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
             cells[axis] = std::uint32_t(std::floor(extent)) + 1;
         }
         const auto cellCount = std::size_t(cells[0]) * cells[1] * cells[2];
-        auto counts = std::vector<std::uint32_t>(cellCount + 1, 0);
+        auto &counts = _nextStart;
+        counts.assign(cellCount + 1, 0);
         auto range = [&](const Segment& s, std::array<std::uint32_t, 3>& lo, std::array<std::uint32_t, 3>& hi) {
             for (std::size_t axis = 0; axis < 3; ++axis)
             {
@@ -208,8 +211,10 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
             if (references > (std::size_t(1) << 26)) return Result::InvalidArgument;
         }
         for (std::size_t i = 1; i < counts.size(); ++i) counts[i] += counts[i - 1];
-        auto fill = counts;
-        auto members = std::vector<std::uint32_t>(references);
+        auto &fill = _fill;
+        fill = counts;
+        auto &members = _nextMembers;
+        members.resize(references);
         for (std::uint32_t index = 0; index < segments.size(); ++index)
         {
             range(segments[index], lo, hi);
@@ -217,9 +222,9 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
                 for (auto y = lo[1]; y <= hi[1]; ++y)
                     for (auto x = lo[0]; x <= hi[0]; ++x) members[fill[cellIndex(x, y, z)]++] = index;
         }
-        _segments = std::move(segments);
-        _cellStart = std::move(counts);
-        _cellSegments = std::move(members);
+        _segments.swap(segments);
+        _cellStart.swap(counts);
+        _cellSegments.swap(members);
         _minimum = minimum;
         _cells = cells;
         _cellSize = cellSize;
@@ -235,17 +240,36 @@ auto PolylineIndex::build(const double* points, std::size_t pointCount, const st
     }
 }
 
-void PolylineIndex::exportGrid(std::vector<float>& segments, std::vector<std::uint32_t>& cellStart,
-    std::vector<std::uint32_t>& cellSegments, std::array<double, 3>& minimum,
+void PolylineIndex::reuse() noexcept
+{
+    if (_kept.reuse(_segments, _cellStart, _cellSegments, _fill))
+    {
+        _nextSegments = {};
+        _nextStart = {};
+        _nextMembers = {};
+    }
+    _minimum = {};
+    _cells = {};
+    _cellSize = 1;
+    _totalLength = _extent = 0;
+}
+
+void PolylineIndex::exportGrid(std::vector<std::uint32_t>& words, std::array<std::uint32_t, 3>& offsets, std::array<double, 3>& minimum,
     std::array<std::uint32_t, 3>& cells, double& cellSize, double& totalLength) const
 {
-    segments.clear();
-    segments.reserve(_segments.size() * 8);
+    const auto word = [](double value) noexcept {
+        const auto narrow = static_cast<float>(value);
+        auto bits = std::uint32_t{};
+        std::memcpy(&bits, &narrow, sizeof(bits));
+        return bits;
+    };
+    offsets[0] = static_cast<std::uint32_t>(words.size());
     for (const auto& s : _segments)
-        segments.insert(segments.end(), {float(s.a[0]), float(s.a[1]), float(s.a[2]), float(s.startLength),
-            float(s.b[0]), float(s.b[1]), float(s.b[2]), 0.0f});
-    cellStart = _cellStart;
-    cellSegments = _cellSegments;
+        words.insert(words.end(), {word(s.a[0]), word(s.a[1]), word(s.a[2]), word(s.startLength), word(s.b[0]), word(s.b[1]), word(s.b[2]), 0u});
+    offsets[1] = static_cast<std::uint32_t>(words.size());
+    words.insert(words.end(), _cellStart.begin(), _cellStart.end());
+    offsets[2] = static_cast<std::uint32_t>(words.size());
+    words.insert(words.end(), _cellSegments.begin(), _cellSegments.end());
     minimum = _minimum;
     cells = _cells;
     cellSize = _cellSize;

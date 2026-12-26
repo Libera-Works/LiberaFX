@@ -3,6 +3,7 @@
 #include "LbWorldFieldInternal.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <iterator>
@@ -282,7 +283,9 @@ bool LingerGrid::deposit(const Attractor &attractor, const std::vector<std::stri
 
 void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, const double at[3], Binding &binding) const
 {
-    auto matched = std::vector<char>(tagSets_.size(), 0);
+    auto few = std::array<char, 64>{}; // an effect world has a few sets of tags: no memory for them
+    auto many = std::vector<char>(tagSets_.size() > few.size() ? tagSets_.size() : 0, 0);
+    auto *matched = many.empty() ? few.data() : many.data();
     auto any = false;
     for (std::size_t i = 0; i < tagSets_.size(); ++i)
         any |= (matched[i] = queryMatches(mode, query, tagSets_[i]) ? 1 : 0) != 0;

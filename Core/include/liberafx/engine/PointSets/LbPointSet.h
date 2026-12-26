@@ -197,6 +197,14 @@ public:
     // lines: every index triple is a segment (a, b, b), weighted by length (Topology Points).
     Result configure(const LiberaProceduralModelView& view, bool lines = false) noexcept;
     bool lines() const noexcept { return geometry_->lines; }
+    // #388: an empty set again, which keeps the memory of a geometry that no other set shares for the next configure or
+    // configureMoved. Only for a set that nobody else holds.
+    void reuse() noexcept;
+    // The points that its geometry has memory for.
+    std::size_t keptPoints() const noexcept { return geometry_->columns.empty() ? 0 : geometry_->columns[0].values.capacity() / 3; }
+    // This set becomes `from` with other positions, as a copy that is repositioned, in the memory that it has. ownColumns: its
+    // user columns are its own, so writeUserColumn writes them where they are. Failure leaves the set empty.
+    Result configureMoved(const PointSet& from, const float* xyz, std::uint32_t count, bool ownColumns) noexcept;
     // A curve through `count` knots (2 or more; closed adds the segment back to the first). Builds the arc-length
     // table and the frames. Failure leaves the set unchanged.
     Result configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept;
@@ -360,7 +368,11 @@ private:
         std::uint32_t morphCount = 0;
         std::vector<float> morphs; // 6 a point a morph
         std::shared_ptr<const CurveData> curve; // curve sets only
+        void clear() noexcept; // empty; the points and primitives keep their memory
+        Result measure() noexcept; // the primitives' sizes, from the positions
     };
+    // The geometry when no other set shares it, to be written; else null.
+    Geometry* ownGeometry() noexcept;
     struct Weights {
         std::vector<double> pointEnd, primitiveEnd; // running totals
         double points = 0, primitives = 0;
@@ -375,7 +387,7 @@ private:
     std::shared_ptr<const Strips> strips_; // #183 Sort Points, #116 curves; null: one strip
     std::shared_ptr<const Chains> chains_; // #193: Shared Points
     std::shared_ptr<const std::vector<std::uint32_t>> merged_; // #479: a point each, the one that stands for it
-    std::shared_ptr<const Geometry> geometry_ = std::make_shared<const Geometry>();
+    std::shared_ptr<const Geometry> geometry_ = std::make_shared<Geometry>(); // written in place (ownGeometry), so not made const
     std::shared_ptr<const std::vector<float>> pose_; // 12 a bone
     std::shared_ptr<const std::vector<float>> morphWeights_; // 1 a morph
     std::uint64_t revision_ = 0;

@@ -3,27 +3,14 @@
 #include <new>
 
 // #479 rule 9, Surface Edges: the points are joined like the corners of a surface.
-namespace ribbon_topology_edges_detail {
-// Who a point is: the place it has on the surface, and the round in which it was born.
-struct Seat final {
-    std::uint64_t round = 0;
-    std::uint32_t place = 0, particle = 0;
-    bool operator<(const Seat& other) const noexcept
-    {
-        return round != other.round ? round < other.round : place < other.place;
-    }
-};
-}
-
 void liberafx::ribbon_topology::rebuildSurface(LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles,
     std::uint32_t count)
 {
-    using ribbon_topology_edges_detail::Seat;
     const auto& starts = topology.surfaceStarts;
     if (starts.size() < 2) return;
     const auto points = static_cast<std::uint32_t>(starts.size() - 1);
-    auto seats = std::vector<Seat>{};
-    seats.reserve(count);
+    auto& seats = topology.scratch.seats;
+    seats.clear();
     for (auto index = 0u; index < count; ++index)
     {
         const auto id = particles[index].id;
@@ -36,7 +23,8 @@ void liberafx::ribbon_topology::rebuildSurface(LiberaRibbonTopology& topology, c
         else if (id >= 1) seats.push_back({(id - 1) / points, static_cast<std::uint32_t>(id % points), index});
     }
     std::sort(seats.begin(), seats.end());
-    auto strip = std::vector<LiberaRibbonStripPoint>(2);
+    auto& strip = topology.scratch.strip;
+    strip.assign(2, {});
     const auto end = [&topology](const LiberaCpuParticleSnapshot& particle) {
         return stripPoint(topology, {particle.position[0], particle.position[1], particle.position[2],
             static_cast<float>(particle.size[0]), static_cast<float>(particle.color[0]), static_cast<float>(particle.color[1]),

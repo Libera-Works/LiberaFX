@@ -10,6 +10,9 @@ add_executable(liberafx_gpu_point_set_tests tests/Gpu/GpuPointSetSourceTests.cpp
 target_link_libraries(liberafx_gpu_point_set_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_point_set_tests COMMAND liberafx_gpu_point_set_tests)
 # The Point Sets of an effect from a pool (#193).
+add_executable(liberafx_spare_point_sets_tests tests/PointSets/SparePointSetsTests.cpp)
+target_link_libraries(liberafx_spare_point_sets_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_spare_point_sets_tests COMMAND liberafx_spare_point_sets_tests)
 add_executable(liberafx_point_set_reuse_tests tests/PointSets/PointSetReuseTests.cpp)
 target_link_libraries(liberafx_point_set_reuse_tests PRIVATE liberafx_native)
 target_compile_features(liberafx_point_set_reuse_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})

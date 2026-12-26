@@ -62,8 +62,15 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
     if ((!view.vertices && view.vertexCount) || (!view.indices && view.indexCount) || view.vertexCount > kMaxPoints ||
         (view.vertexCount == 0 && view.indexCount) || view.indexCount % 3 != 0 || view.indexCount > kMaxIndices)
         return Result::InvalidArgument;
+    // An empty set that shares nothing is filled where it is; a failure leaves it empty.
+    auto* const own = geometry_->points == 0 ? ownGeometry() : nullptr;
+    const auto fail = [own](Result result) {
+        if (own) *own = Geometry{};
+        return result;
+    };
     try {
-        auto candidate = std::make_shared<Geometry>();
+        auto candidate = own ? std::const_pointer_cast<Geometry>(geometry_) : std::make_shared<Geometry>();
+        candidate->clear();
         candidate->points = view.vertexCount;
         candidate->lines = lines;
         candidate->columns.resize(static_cast<std::size_t>(Attribute::BuiltInCount));
@@ -79,7 +86,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
             for (auto column = 0u; column < candidate->columns.size(); ++column)
                 for (auto lane = 0u; lane < kWidths[column]; ++lane) {
                     const auto value = sources[column][lane];
-                    if (!std::isfinite(value)) return Result::NonFinite;
+                    if (!std::isfinite(value)) return fail(Result::NonFinite);
                     candidate->columns[column].values[std::size_t{i} * kWidths[column] + lane] = value;
                 }
         }
@@ -89,8 +96,8 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         for (auto i = 0u; i < view.indexCount; i += 3) {
             const auto triangle = std::array<std::uint32_t, 3>{view.indices[i], view.indices[i + 1], view.indices[i + 2]};
             if (triangle[0] >= view.vertexCount || triangle[1] >= view.vertexCount || triangle[2] >= view.vertexCount)
-                return Result::InvalidArgument;
-            if (lines && triangle[1] != triangle[2]) return Result::InvalidArgument;
+                return fail(Result::InvalidArgument);
+            if (lines && triangle[1] != triangle[2]) return fail(Result::InvalidArgument);
             double ab[3], ac[3];
             for (auto lane = 0u; lane < 3; ++lane) {
                 ab[lane] = double(positions[triangle[1] * 3 + lane]) - positions[triangle[0] * 3 + lane];
@@ -98,7 +105,7 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
             }
             const double normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]};
             candidate->area += lines ? liberafx::math::deterministic::hypot(ab[0], ab[1], ab[2]) : .5 * liberafx::math::deterministic::hypot(normal[0], normal[1], normal[2]);
-            if (!std::isfinite(candidate->area)) return Result::NonFinite;
+            if (!std::isfinite(candidate->area)) return fail(Result::NonFinite);
             candidate->triangles.push_back(triangle);
             candidate->areaEnd.push_back(candidate->area);
         }
@@ -113,37 +120,110 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
         merged_.reset();
         ++revision_;
         return Result::Ok;
-    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+    } catch (const std::bad_alloc&) { return fail(Result::InsufficientWork); }
+}
+
+void PointSet::Geometry::clear() noexcept {
+    points = 0;
+    triangles.clear();
+    areaEnd.clear();
+    for (auto& column : columns) column.values.clear();
+    area = 0;
+    lines = false;
+    boneCount = 0;
+    bones.clear();
+    weights.clear();
+    boneNames.clear();
+    sectionFirst.clear();
+    sectionNames.clear();
+    morphCount = 0;
+    morphs.clear();
+    curve.reset();
+}
+
+auto PointSet::Geometry::measure() noexcept -> Result {
+    const auto& positions = columns[0].values;
+    area = 0;
+    for (auto t = std::size_t{}; t < triangles.size(); ++t) {
+        const auto& triangle = triangles[t];
+        double ab[3], ac[3];
+        for (auto lane = 0u; lane < 3; ++lane) {
+            ab[lane] = double(positions[triangle[1] * 3 + lane]) - positions[triangle[0] * 3 + lane];
+            ac[lane] = double(positions[triangle[2] * 3 + lane]) - positions[triangle[0] * 3 + lane];
+        }
+        const double normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]};
+        area += lines ? liberafx::math::deterministic::hypot(ab[0], ab[1], ab[2]) : .5 * liberafx::math::deterministic::hypot(normal[0], normal[1], normal[2]);
+        if (!std::isfinite(area)) return Result::NonFinite;
+        areaEnd[t] = area;
+    }
+    return Result::Ok;
+}
+
+auto PointSet::ownGeometry() noexcept -> Geometry* {
+    if (geometry_.use_count() != 1) return nullptr;
+    std::atomic_thread_fence(std::memory_order_acquire); // the last other owner may have read it on another thread
+    return std::const_pointer_cast<Geometry>(geometry_).get();
+}
+
+void PointSet::reuse() noexcept {
+    static const std::shared_ptr<const Geometry> empty = std::make_shared<Geometry>();
+    if (auto* own = ownGeometry()) own->clear();
+    else geometry_ = empty;
+    weights_.reset();
+    colors_.reset();
+    user_.reset();
+    strips_.reset();
+    chains_.reset();
+    merged_.reset();
+    pose_.reset();
+    morphWeights_.reset();
+}
+
+auto PointSet::configureMoved(const PointSet& from, const float* xyz, std::uint32_t count, bool ownColumns) noexcept -> Result {
+    if (&from == this || count != from.geometry_->points || (count && !xyz) || from.curve() || from.animated()) return Result::InvalidArgument;
+    if (!std::all_of(xyz, xyz + std::size_t{count} * 3, [](float value) { return std::isfinite(value); })) return Result::NonFinite;
+    try {
+        auto geometry = ownGeometry() ? std::const_pointer_cast<Geometry>(geometry_) : std::make_shared<Geometry>();
+        auto user = std::shared_ptr<std::vector<std::vector<float>>>{};
+        if (ownColumns && from.user_) {
+            if (user_ && user_.use_count() == 1) {
+                std::atomic_thread_fence(std::memory_order_acquire);
+                user = std::const_pointer_cast<std::vector<std::vector<float>>>(user_);
+            } else user = std::make_shared<std::vector<std::vector<float>>>();
+            *user = *from.user_;
+        }
+        *geometry = *from.geometry_;
+        if (count) std::copy_n(xyz, std::size_t{count} * 3, geometry->columns[0].values.begin());
+        const auto measured = geometry->measure();
+        const auto revision = std::max(revision_, from.revision_);
+        *this = from;
+        revision_ = revision;
+        geometry_ = std::move(geometry);
+        if (user) user_ = std::move(user);
+        weights_.reset();
+        ++revision_;
+        if (measured != Result::Ok) reuse();
+        return measured;
+    } catch (const std::bad_alloc&) {
+        reuse();
+        return Result::InsufficientWork;
+    }
 }
 
 auto PointSet::reposition(const float* xyz, std::uint32_t count) noexcept -> Result {
     if (count != geometry_->points || (count && !xyz) || curve() || animated()) return Result::InvalidArgument;
     if (!std::all_of(xyz, xyz + std::size_t{count} * 3, [](float value) { return std::isfinite(value); })) return Result::NonFinite;
     // #165: points alone, in a geometry that no other set shares, are written where they are: nothing below can fail.
-    if (count && geometry_->triangles.empty() && geometry_.use_count() == 1) {
-        std::atomic_thread_fence(std::memory_order_acquire); // the last other owner may have read it on another thread
-        std::copy_n(xyz, std::size_t{count} * 3, std::const_pointer_cast<Geometry>(geometry_)->columns[0].values.begin());
+    if (auto* own = count && geometry_->triangles.empty() ? ownGeometry() : nullptr) {
+        std::copy_n(xyz, std::size_t{count} * 3, own->columns[0].values.begin());
         weights_.reset();
         ++revision_;
         return Result::Ok;
     }
     try {
         auto candidate = std::make_shared<Geometry>(*geometry_);
-        auto& positions = candidate->columns[0].values;
-        std::copy_n(xyz, std::size_t{count} * 3, positions.begin());
-        candidate->area = 0;
-        for (auto t = std::size_t{}; t < candidate->triangles.size(); ++t) {
-            const auto& triangle = candidate->triangles[t];
-            double ab[3], ac[3];
-            for (auto lane = 0u; lane < 3; ++lane) {
-                ab[lane] = double(positions[triangle[1] * 3 + lane]) - positions[triangle[0] * 3 + lane];
-                ac[lane] = double(positions[triangle[2] * 3 + lane]) - positions[triangle[0] * 3 + lane];
-            }
-            const double normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]};
-            candidate->area += candidate->lines ? liberafx::math::deterministic::hypot(ab[0], ab[1], ab[2]) : .5 * liberafx::math::deterministic::hypot(normal[0], normal[1], normal[2]);
-            if (!std::isfinite(candidate->area)) return Result::NonFinite;
-            candidate->areaEnd[t] = candidate->area;
-        }
+        std::copy_n(xyz, std::size_t{count} * 3, candidate->columns[0].values.begin());
+        if (const auto measured = candidate->measure(); measured != Result::Ok) return measured;
         geometry_ = std::move(candidate);
         weights_.reset();
         ++revision_;

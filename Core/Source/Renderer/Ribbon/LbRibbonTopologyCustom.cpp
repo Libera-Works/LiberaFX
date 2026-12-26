@@ -1,12 +1,12 @@
 #include "LbRibbonTopologyCustom.h"
+#include "LbRibbonPointGrid.h"
+#include "liberafx/engine/Host/LbKeptLists.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <set>
-#include <unordered_map>
 #include <utility>
 
 namespace liberafx::ribbon_custom {
@@ -48,6 +48,11 @@ struct Rule final {
     std::uint32_t linkOffset = 0, widthOffset = 0, colorOffset = 0;
     std::vector<RenderParticle> particles;
     std::vector<double> custom, outputs;
+    // #388: what one update needs, in the memory of the last.
+    ribbon_topology::PointGrid grid;
+    std::vector<std::pair<double, double>> found;
+    std::vector<std::size_t> targets;
+    KeptLists kept;
 };
 
 auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
@@ -106,52 +111,27 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
 namespace ribbon_topology_custom_detail {
 
 // The nearest other point within radius allowed by direction (ties: the lower index), or -1.
-// A uniform grid with radius-sized cells keeps the search local.
-void nearest(const std::vector<LiberaCpuParticleSnapshot>& points, double radius, Direction direction,
+// A grid with radius-sized cells keeps the search local.
+void nearest(const std::vector<LiberaCpuParticleSnapshot>& points, double radius, Direction direction, ribbon_topology::PointGrid& grid,
     std::vector<std::pair<double, double>>& out)
 {
     const auto n = points.size();
     out.assign(n, {-1.0, 0.0});
-    const auto cell = [radius](double value) { return static_cast<std::int64_t>(std::floor(value / radius)); };
-    struct Key final {
-        std::int64_t x, y, z;
-        bool operator==(const Key& other) const { return x == other.x && y == other.y && z == other.z; }
-    };
-    struct Hash final {
-        std::size_t operator()(const Key& key) const
-        {
-            return static_cast<std::size_t>(key.x * 73856093LL ^ key.y * 19349663LL ^ key.z * 83492791LL);
-        }
-    };
-    std::unordered_map<Key, std::vector<std::uint32_t>, Hash> grid;
-    grid.reserve(n);
-    for (auto index = 0u; index < n; ++index)
-        grid[{cell(points[index].position[0]), cell(points[index].position[1]), cell(points[index].position[2])}].push_back(index);
+    grid.build(points, radius);
     for (auto index = 0u; index < n; ++index)
     {
         const auto& p = points[index];
-        const Key center{cell(p.position[0]), cell(p.position[1]), cell(p.position[2])};
         auto best = -1.0, bestDistance = std::numeric_limits<double>::infinity();
-        for (auto dx = -1; dx <= 1; ++dx)
-            for (auto dy = -1; dy <= 1; ++dy)
-                for (auto dz = -1; dz <= 1; ++dz)
-                {
-                    const auto found = grid.find({center.x + dx, center.y + dy, center.z + dz});
-                    if (found == grid.end()) continue;
-                    for (const auto other : found->second)
-                    {
-                        if (other == index || (direction == Direction::Older && other > index) ||
-                            (direction == Direction::Younger && other < index))
-                            continue;
-                        const auto x = points[other].position[0] - p.position[0];
-                        const auto y = points[other].position[1] - p.position[1];
-                        const auto z = points[other].position[2] - p.position[2];
-                        const auto d = std::sqrt(x * x + y * y + z * z);
-                        if (d > radius || d > bestDistance || (d == bestDistance && other > best)) continue;
-                        best = other;
-                        bestDistance = d;
-                    }
-                }
+        grid.visitNear(p, [&](std::uint32_t other) {
+            if (other == index || (direction == Direction::Older && other > index) || (direction == Direction::Younger && other < index)) return;
+            const auto x = points[other].position[0] - p.position[0];
+            const auto y = points[other].position[1] - p.position[1];
+            const auto z = points[other].position[2] - p.position[2];
+            const auto d = std::sqrt(x * x + y * y + z * z);
+            if (d > radius || d > bestDistance || (d == bestDistance && other > best)) return;
+            best = other;
+            bestDistance = d;
+        });
         if (best >= 0) out[index] = {best, bestDistance};
     }
 }
@@ -164,6 +144,7 @@ using namespace ribbon_topology_custom_detail;
 auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, double time, std::vector<Segment>& out) -> bool
 {
     out.clear();
+    rule.kept.reuse(rule.particles, rule.custom, rule.outputs, rule.grid.entries, rule.grid.starts, rule.grid.buckets, rule.found, rule.targets);
     const auto n = ordered.size();
     if (n == 0) return true;
     const auto slots = rule.slots.size();
@@ -180,12 +161,12 @@ auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, do
         target.id = source.id;
     }
     // Nearest Point searches are shared by the slots that ask for the same radius and direction.
-    std::vector<std::pair<double, double>> found;
+    auto& found = rule.found;
     for (auto slot = std::size_t{}; slot < slots; ++slot)
     {
         const auto& s = rule.slots[slot];
         const auto nearestSlot = s.kind == SlotKind::NearestPoint || s.kind == SlotKind::NearestDistance;
-        if (nearestSlot) nearest(ordered, s.parameter, s.direction, found);
+        if (nearestSlot) nearest(ordered, s.parameter, s.direction, rule.grid, found);
         for (auto index = std::size_t{}; index < n; ++index)
         {
             auto value = 0.0;
@@ -227,10 +208,12 @@ auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, do
         }
         return point;
     };
-    // One segment per distinct pair: i → j and j → i draw once.
-    std::set<std::pair<std::size_t, std::size_t>> seen;
+    // One segment per distinct pair: i → j and j → i draw once. targets: whom each point links to (itself: nobody).
+    auto& targets = rule.targets;
+    targets.resize(n);
     for (auto index = std::size_t{}; index < n; ++index)
     {
+        targets[index] = index;
         const auto link = rule.outputs[index * stride + rule.linkOffset];
         if (!std::isfinite(link) || std::abs(link) > 1e15) continue;
         auto target = static_cast<long long>(std::llround(link));
@@ -238,7 +221,8 @@ auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, do
         if (rule.wrap) target = ((target % count) + count) % count;
         else if (target < 0 || target >= count) continue;
         const auto other = static_cast<std::size_t>(target);
-        if (other == index || !seen.insert({std::min(index, other), std::max(index, other)}).second) continue;
+        targets[index] = other;
+        if (other == index || (other < index && targets[other] == index)) continue;
         out.push_back({at(index), at(other), ordered[index].id, ordered[other].id});
     }
     return true;
