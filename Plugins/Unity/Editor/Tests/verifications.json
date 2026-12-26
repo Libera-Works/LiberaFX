@@ -1719,6 +1719,16 @@
       "timeoutSeconds": 600,
       "$comment": "#285 the warning about a decal that reads the camera, in play mode with real frames: none when one camera takes over from another in one frame, one when two cameras draw in the same frame, also with nothing but decals in the scene."
     },
+    "LiberaFx.Unity.Editor.LiberaTextureCameraVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_TEXTURE_CAMERA_FIXTURES": "{fixtures}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#547 a scene whose only camera draws into a texture: billboards, a LOD band and snow around the camera (CPU and GPU) give the picture of a screen camera; beside a screen camera the texture camera changes nothing."
+    },
     "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run": {
       "group": true,
       "env": {

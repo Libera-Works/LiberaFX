@@ -71,6 +71,10 @@ namespace LiberaFx.Unity
             return namedViews.TryGetValue(view, out var camera) && camera ? camera : null;
         }
 
+        // The camera of the Game view: the override, the game camera of the main screen that Unity names as the current one, else of all
+        // enabled game cameras that see the effect's layer the one drawn last. One that draws into a texture or on another display (#547)
+        // counts only when no camera draws on the main screen, so a minimap or a mirror beside the player's camera changes nothing. Outside
+        // the drawing Camera.current is still the camera that drew last, which can be such a camera.
         private Camera ResolveEffectCamera()
         {
             if (EffectCameraOverride)
@@ -78,7 +82,8 @@ namespace LiberaFx.Unity
                 return EffectCameraOverride;
             }
             var rendering = Camera.current;
-            if (rendering && rendering.cameraType == CameraType.Game)
+            if (rendering && rendering.cameraType != CameraType.Game) rendering = null;
+            if (rendering && !rendering.targetTexture && rendering.targetDisplay == 0)
             {
                 return rendering;
             }
@@ -86,29 +91,29 @@ namespace LiberaFx.Unity
             var count = Camera.allCamerasCount;
             if (count == 0)
             {
-                return null;
+                return rendering;
             }
             if (viewCameras.Length < count)
             {
                 viewCameras = new Camera[count];
             }
-            Camera selected = null;
+            Camera selected = null, elsewhere = null;
             count = Camera.GetAllCameras(viewCameras);
             for (var index = 0; index < count; ++index)
             {
                 var candidate = viewCameras[index];
                 viewCameras[index] = null;
-                if (!candidate || candidate.cameraType != CameraType.Game || candidate.targetTexture ||
-                    candidate.targetDisplay != 0 || (candidate.cullingMask & (1 << gameObject.layer)) == 0)
+                if (!candidate || candidate.cameraType != CameraType.Game || (candidate.cullingMask & (1 << gameObject.layer)) == 0)
                 {
                     continue;
                 }
-                if (!selected || candidate.depth > selected.depth)
+                ref var best = ref (candidate.targetTexture || candidate.targetDisplay != 0 ? ref elsewhere : ref selected);
+                if (!best || candidate.depth > best.depth)
                 {
-                    selected = candidate;
+                    best = candidate;
                 }
             }
-            return selected;
+            return selected ? selected : elsewhere ? elsewhere : rendering;
         }
 
         // Before every advance: samples the views and the owner once per frame and lets Core publish them. A frame

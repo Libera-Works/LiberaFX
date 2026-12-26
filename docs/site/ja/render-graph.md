@@ -389,6 +389,10 @@ z がアスペクト、w がニアです。カットはカメラが飛んだフ�
 エンジンは、ビューが 1 フレームでカット距離（既定 10 m、**Camera Cut Distance** /
 `camera_cut_distance`）より遠くへ動いたときもカットを報告します。
 
+Unity の `Game` は、メイン画面に描く有効なカメラのうち、最後に描くものです。メイン画面に描くカメラがなければ、
+テクスチャや別のディスプレイに描くカメラのうち、最後に描くものを使います。
+`LiberaFxEffect` の **Effect Camera Override** で、カメラを自分で指定できます。
+
 <span id="engine-support"></span>
 ## Render View に使うカメラ
 

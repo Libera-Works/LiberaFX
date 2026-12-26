@@ -424,6 +424,9 @@ simulation logic; drawing should use **Render View** inside the Render Graph.
 Engines also report Cut when a view moves farther than its cut distance in one
 frame (10 m by default; **Camera Cut Distance** / `camera_cut_distance`).
 
+In Unity, `Game` is the enabled camera that draws last on the main screen. When no camera draws there, it is the one that draws last
+into a texture or on another display. **Effect Camera Override** on `LiberaFxEffect` names a camera yourself.
+
 <a id="engine-support"></a>
 
 ## Camera used for Render View
