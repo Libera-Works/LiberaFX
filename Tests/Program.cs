@@ -2220,6 +2220,11 @@ internal static class Program
             WaveGroupTests.Run();
             return;
         }
+        if (args is ["--boundary-types"])
+        {
+            BoundaryTypeTests.Run();
+            return;
+        }
         if (args is ["--group-places"])
         {
             GroupPlacesTests.Run();

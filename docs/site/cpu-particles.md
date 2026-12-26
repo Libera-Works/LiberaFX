@@ -213,7 +213,7 @@ If the model changes over time, Read Point Attributes returns the current shape 
 
 ## Send values in and out
 
-Inside Spawn or Update, add named **Particle Input** and **Particle Output** nodes (Float, Vector3 or Vector4). Each becomes a pin on the CPU Particle node.
+Inside Spawn or Update, add named **Particle Input** and **Particle Output** nodes. Each becomes a pin on the CPU Particle node. The first wire gives it a [type](groups.md#input-type), or you choose it: Float, Bool, Vector 3, Vector 4 or Signal.
 
 * An input in **Spawn** is read when each particle is born. An input in **Update** is read on every step.
 * **Particle Input Signal** belongs in Update. Each Signal from the parent graph reaches every particle on the next step.

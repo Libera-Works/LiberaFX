@@ -114,7 +114,7 @@ public static class GraphConversionRegistryTests
     /// <summary>#361: a node that a wire inserts by itself is in no list for choosing a node; the search at the loose end of a wire has it.</summary>
     private static void VerifyAutomaticConversionsAreNotListed()
     {
-        var hidden = GraphNodeDefinition.Core.Where(node => !GraphPolymorphism.IsHiddenVariant(node.Kind))
+        var hidden = GraphNodeDefinition.Core.Where(node => !GraphPolymorphism.IsHiddenVariant(node.Kind) && !BoundaryTypes.IsVariant(node.Kind))
             .Except(GraphConversionRegistry.Offered(GraphNodeDefinition.Core)).Select(node => node.Kind.Value).ToHashSet();
         // The cards for one attribute of a particle; a wire's end does not offer them either.
         string[] attributes = ["CpuParticleAge", "CpuParticleColor", "CpuParticleId", "CpuParticleLife", "CpuParticlePosition", "CpuParticleSeed",

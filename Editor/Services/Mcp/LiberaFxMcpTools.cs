@@ -440,7 +440,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_connect_nodes", Destructive = false, OpenWorld = false)]
-    [Description("Connect an output of the source node to an input of the target node. An input takes one wire (Signal inputs take several): remove the old wire first with libera_graph_disconnect_nodes. A refusal names the ports that exist.")]
+    [Description("Connect an output of the source node to an input of the target node. An input takes one wire (Signal inputs take several): remove the old wire first with libera_graph_disconnect_nodes. A Group Input or another input or output card without a wire takes the type of this one. A refusal names the ports that exist.")]
     public static async Task<string> ConnectNodes(
         ActiveGraphProvider activeGraph,
         [Description("Source node ID.")] string sourceId,
@@ -452,7 +452,7 @@ public sealed partial class LiberaFxMcpTools
             var graph = activeGraph.Graph;
             var source = FindNode(graph, sourceId);
             var target = FindNode(graph, targetId);
-            if (!graph.TryConnectNodes(source, target, out var error, targetPortId, sourcePortId))
+            if (!graph.TryConnectNodes(source, target, out var error, targetPortId, sourcePortId, takeType: true))
             {
                 var taken = error == GraphWorkspaceViewModel.InputTaken ? graph.Connections.FirstOrDefault(edge => edge.Target == target &&
                     edge.TargetPortId == (targetPortId ?? target.Definition.InputPorts?.FirstOrDefault()?.Id)) : null;

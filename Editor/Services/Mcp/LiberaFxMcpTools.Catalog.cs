@@ -312,8 +312,8 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_list_node_types", ReadOnly = true, OpenWorld = false)]
-    [Description("Browse the node types, by default a sorted summary page of those that can be added to the active graph (usableHereOnly=false for every type). summaryOnly=false adds descriptions, ports, parameters and conversions: read it before setting values. Use the returned kind or qualifiedName to create nodes. A pin with id=null is the default pin. In the help: places, renderer cards of the project, Sequence outputs.")]
-    [McpToolHelp("Browse the active project's authoring types. Returns a sorted summary page by default. Without kinds, lists only the types that can be added to the active graph (its place: Effect Graph, Spawnable, CPU stage, CPU/GPU Render Graph, Custom Topology, ...); set usableHereOnly=false for every type. Each row has usableHere and places (the places where the type is usable, from its node definition). Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. A project's own renderer card has renderer (the name its drawing code registers in the engine) and, when an effect with it cannot be converted, conversionProblem. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. Use the returned kind or qualifiedName to create nodes; libera_graph_create_node refuses a type that is not usable in the active graph.")]
+    [Description("Browse the node types, by default a sorted summary page of those that can be added to the active graph (usableHereOnly=false for every type). summaryOnly=false adds descriptions, ports, parameters and conversions: read it before setting values. Use the returned kind or qualifiedName to create nodes. A pin with id=null is the default pin. A row with types is one card for all of them: create one of its kinds. In the help: places, renderer cards of the project, Sequence outputs.")]
+    [McpToolHelp("Browse the active project's authoring types. Returns a sorted summary page by default. Without kinds, lists only the types that can be added to the active graph (its place: Effect Graph, Spawnable, CPU stage, CPU/GPU Render Graph, Custom Topology, ...); set usableHereOnly=false for every type. Each row has usableHere and places (the places where the type is usable, from its node definition). Set summaryOnly=false for descriptions, ports, parameters and explicit conversions. A project's own renderer card has renderer (the name its drawing code registers in the engine) and, when an effect with it cannot be converted, conversionProblem. Port arrays are empty when there are no pins; a pin with id=null is the default pin. Use libera_graph_describe_node_ports for effective instance pins. Sequence outputs then_0, then_1, etc. execute in order. An input or output card (Group Input, Spawn Input, Particle Output, ...) and a math node are one row for all their types; types gives the kind of each type of an input or output card, and libera_graph_set_node_type changes it later. Use the returned kind or qualifiedName to create nodes; libera_graph_create_node refuses a type that is not usable in the active graph.")]
     public static Task<string> ListNodeTypes(ActiveGraphProvider activeGraph,
         [Description("Optional substring of kind, type name, display name, qualified name, group or enum name.")] string? query = null,
         [Description("Optional exact catalog group (original or localized name).")] string? group = null,
@@ -333,7 +333,7 @@ public sealed partial class LiberaFxMcpTools
             var graph = activeGraph.Graph;
             var creatable = graph.CreatableNodeKinds();
             var rows = graph.AvailableNodeDefinitions
-                .Where(definition => requested is null ? !usableHereOnly || creatable.Contains(definition.Kind)
+                .Where(definition => requested is null ? !GraphConversionRegistry.IsNeverListed(definition.Kind) && (!usableHereOnly || creatable.Contains(definition.Kind))
                     : requested.Contains(definition.Kind.Value))
                 .Select(definition => (Definition: definition, Entry: new NodeCatalogEntryViewModel(definition)))
                 .Where(row => MatchesGroup(row.Definition, group) &&
@@ -411,6 +411,15 @@ public sealed partial class LiberaFxMcpTools
         {
             result["enumType"] = $"enum:{enumeration.TypeId:D}";
             result["enumName"] = enumeration.QualifiedName;
+        }
+
+        // #361: one row for all the types of an input or output card; each has a kind of its own.
+        if (BoundaryTypes.TryFamily(definition.Kind, out var boundary) && boundary.Base == definition.Kind)
+        {
+            result["types"] = JsonSerializer.SerializeToNode(boundary.Variants.Where(item => !GraphEnumBranchSchema.IsEnumPort(item.PortType))
+                .Select(item => new { type = item.PortType, kind = item.Kind.Value }), JsonOptions);
+            if (boundary.Variants.Any(item => GraphEnumBranchSchema.IsEnumPort(item.PortType)))
+                result["enumTypes"] = "enum:<GUID> of libera_graph_list_enums, with libera_graph_set_node_type";
         }
 
         // #302: a project's own renderer: the name its drawing code registers, and why no effect with the card can be converted.

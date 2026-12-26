@@ -216,7 +216,7 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 
 ## 値を出し入れする
 
-生成・更新ステージの中に、名前を付けた **Particle Input** / **Particle Output**（Float・Vector3・Vector4）を置くと、CPU Particle ノードのピンになります。
+生成・更新ステージの中に、名前を付けた **パーティクル入力**（Particle Input）と **パーティクル出力**（Particle Output）を置くと、CPU Particle ノードのピンになります。[型](groups.md#input-type)は最初につないだ線で決まります。自分で選ぶこともできます（Float・Bool・Vector 3・Vector 4・Signal）。
 
 * **生成** の入力は各パーティクルが生まれたときに、**更新** の入力は毎ステップ読まれます。
 * **パーティクル Signal 入力**（Particle Input Signal）は更新ステージに置きます。親グラフからの Signal は、次のステップですべてのパーティクルに届きます。

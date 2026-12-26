@@ -490,6 +490,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `libera_graph_connect_nodes`, `libera_graph_disconnect_nodes`,
   `libera_graph_move_node`, `libera_graph_rename_node`,
   `libera_graph_delete_node`.
+- Group Input, Group Output, Spawn Input, Particle Input and Particle Output are
+  one row each in `libera_graph_list_node_types`; `types` has the kind of each
+  type. Create the kind you need, or let the first wire of
+  `libera_graph_connect_nodes` give the type. `libera_graph_set_node_type`
+  changes it later and returns the wires that did not fit (`lostWires`).
+  `libera_graph_apply_plan` never changes a type.
 - Unknown nodes (definition missing, e.g. a custom node not installed) open
   with an "Unknown node: <type>" band; parameters, wires and child graph are
   kept and saved unchanged, but export fails until none are left. Replace one

@@ -68,6 +68,23 @@ public sealed partial class LiberaFxMcpTools
             return SerializeNode(graph, node.Id);
         });
 
+    [McpServerTool(Name = "libera_graph_set_node_type", Destructive = false, OpenWorld = false)]
+    [Description("Give a Group Input, Group Output, Spawn Input, Particle Input or Particle Output card another type, as one undoable edit. Its ID, its name, its pin outside and what fits the type stay. Returns the wires that did not fit and were removed (lostWires) and whether a value that was set could not stay as it was (valueChanged). A card without a wire also takes the type of the first one from libera_graph_connect_nodes.")]
+    public static Task<string> SetNodeType(ActiveGraphProvider activeGraph,
+        [Description("GUID of the card in the current graph.")] string nodeId,
+        [Description("One of types in its row of libera_graph_list_node_types: Float, Int32, Bool, FloatX2, FloatX3, FloatX4, Color, Matrix, Signal; or enum:<GUID> of libera_graph_list_enums, on a Group Input or Group Output.")] string type) =>
+        EditGraph(activeGraph, graph =>
+        {
+            var node = FindNode(graph, nodeId);
+            var choices = graph.BoundaryChoices(node);
+            if (choices.Count == 0) throw new McpException($"'{node.Name}' ({node.Id}) is no input or output card: it has no type to choose.");
+            var next = choices.FirstOrDefault(item => string.Equals(item.PortType, type, StringComparison.OrdinalIgnoreCase)) ??
+                throw new McpException($"'{node.Name}' cannot have the type '{type}' here. It can have: {string.Join(", ", choices.Where(item => !GraphEnumBranchSchema.IsEnumPort(item.PortType)).Select(item => item.PortType))}" +
+                    (choices.Any(item => GraphEnumBranchSchema.IsEnumPort(item.PortType)) ? " or enum:<GUID> of libera_graph_list_enums." : "."));
+            var result = graph.SetBoundaryType(node, next.Kind);
+            return JsonSerializer.Serialize(new { nodeId = node.Id, type = next.PortType, kind = next.Kind.Value, lostWires = result?.LostWires ?? [], valueChanged = result?.ValueChanged ?? false }, JsonOptions);
+        });
+
     [McpServerTool(Name = "libera_graph_disconnect_nodes", Destructive = false, OpenWorld = false)]
     [Description("Remove exactly one existing wire without deleting nodes. If more than one wire matches, specify its port IDs. Uses document undo history.")]
     public static Task<string> DisconnectNodes(ActiveGraphProvider activeGraph,

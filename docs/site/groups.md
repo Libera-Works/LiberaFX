@@ -49,7 +49,15 @@ Double-click a group to open it and use the breadcrumbs to go back, or expand it
 
 ### Give it pins
 
-Inside the group, add **Group Input** and **Group Output** nodes (Bool, Color, Float, Int32, Matrix, Signal, Vector2, Vector3, Vector4). Each one becomes a pin on the group node. They must sit directly inside the Graph Group (particle stages use them too).
+Inside the group, add **Group Input** and **Group Output** nodes. Each one becomes a pin on the group node. They must sit directly inside the Graph Group (particle stages use them too).
+
+<a id="input-type"></a>
+Each is one node for every type: Float, Int, Bool, Vector 2, Vector 3, Vector 4, Color, Matrix, Signal, or an enumeration such as a list of choices.
+
+* **The first wire gives the type.** A node without a wire, inside and on the group's pin, takes the type of the first one you connect. After that, a wire of another type gets a conversion, as on every node.
+* **You can choose it:** select the node and set **Type** in the Inspector. The name, the pin and every wire that fits stay. A wire that does not fit is removed, and the status line names it. The default value is converted: a number fills every component of a vector, and a vector keeps its first ones. One undo step brings everything back.
+
+The **Spawn Input** and **Group Output** of a Spawnable Group and the **Particle Input** and **Particle Output** of a CPU Particle work the same way, with the types they can carry.
 
 To let the parent change a setting without opening the group, select a node inside, and in the Inspector use **Expose … on the parent group** on the parameter; curves are exposed with **Expose selected curve(s)**. **Configure exposed items** on the group chooses what the group shows.
 
@@ -107,7 +115,7 @@ Inside an instance, **Time** and **Instance Age** start at 0, randomness gets th
 
 ### Send values in: Spawn Input
 
-Add a **Spawn Input** node inside the group (Bool, Color, Float, Matrix, Vector2, Vector3, Vector4). The group gets a pin of that type. Set its **Binding mode**:
+Add a **Spawn Input** node inside the group. The group gets a pin of its [type](#input-type), which can be a Bool, Color, Float, Matrix, Signal or vector. Set its **Binding mode**:
 
 * **Capture at spawn**: the value is read once, when the instance is created, and stays fixed. Use it for "where this burst was fired" or "how charged the shot was".
 * **Live**: the value is read again from the parent before every update, so the instance follows changes.

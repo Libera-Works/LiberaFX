@@ -89,10 +89,13 @@ public sealed partial class GraphWorkspaceViewModel
         ConnectionPreviewPoint = null;
         OnPropertyChanged(nameof(PendingOutputNode));
         OnPropertyChanged(nameof(PendingOutputPortId));
+        var kinds = (source.BaseDefinition.Kind, target.BaseDefinition.Kind);
         if (TryConnectNodes(source, target, out var error, targetPortId, sourcePortId,
             replaceExisting: true, allowAutoConversion: true))
         {
-            SetConnectionStatus("Messages.NodesConnected", source.Name, target.Name);
+            // #361: a card that took the type of the wire has said so already.
+            if (Nodes.Where(node => node.Id == source.Id || node.Id == target.Id).All(node => node.BaseDefinition.Kind == (node.Id == source.Id ? kinds.Item1 : kinds.Item2)))
+                SetConnectionStatus("Messages.NodesConnected", source.Name, target.Name);
         }
         else
         {
@@ -111,6 +114,8 @@ public sealed partial class GraphWorkspaceViewModel
         }
     }
 
+    /// <param name="allowAutoConversion">A conversion node comes between two types that do not fit; it includes <paramref name="takeType"/>.</param>
+    /// <param name="takeType">An input or output card without a wire takes the type of this one (#361). The cards of the graph are then new objects with the same IDs.</param>
     public bool TryConnectNodes(
         GraphNodeViewModel source,
         GraphNodeViewModel target,
@@ -118,12 +123,18 @@ public sealed partial class GraphWorkspaceViewModel
         string? targetPortId = null,
         string? sourcePortId = null,
         bool replaceExisting = false,
-        bool allowAutoConversion = false)
+        bool allowAutoConversion = false,
+        bool takeType = false)
     {
         sourcePortId = NamedOutput(source, sourcePortId);
-        if (!CanConnectNodes(source, target, out error, targetPortId, sourcePortId, replaceExisting, allowAutoConversion))
+        if (!CanConnectNodes(source, target, out error, targetPortId, sourcePortId, replaceExisting, allowAutoConversion, takeType))
             return false;
         targetPortId = NamedInput(target, targetPortId);
+        if ((allowAutoConversion || takeType) && TypeFromWire(CurrentScene(), source, sourcePortId, target, targetPortId, replaceExisting) is { } taken)
+        {
+            ConnectWithType(source, target, targetPortId, taken, replaceExisting);
+            return true;
+        }
         var commands = new List<IUndoableCommand>();
         if (replaceExisting &&
             (target.IsReroute || target.IsNamedRerouteDeclaration ||
@@ -172,9 +183,9 @@ public sealed partial class GraphWorkspaceViewModel
 
     public bool CanConnectNodes(GraphNodeViewModel source, GraphNodeViewModel target, out string? error,
         string? targetPortId = null, string? sourcePortId = null, bool replaceExisting = false,
-        bool allowAutoConversion = false)
+        bool allowAutoConversion = false, bool takeType = false)
     {
-        error = WireProblem(CurrentScene(), source, target, NamedInput(target, targetPortId), NamedOutput(source, sourcePortId), replaceExisting, allowAutoConversion);
+        error = WireProblem(CurrentScene(), source, target, NamedInput(target, targetPortId), NamedOutput(source, sourcePortId), replaceExisting, allowAutoConversion, takeType);
         return error is null;
     }
 
@@ -195,7 +206,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>The one rule for a new wire, of a single wire and of every wire of a plan: why it is refused, or null.</summary>
     private string? WireProblem(WireScene scene, GraphNodeViewModel source, GraphNodeViewModel target, string? targetPortId, string? sourcePortId,
-        bool replaceExisting = false, bool allowAutoConversion = false)
+        bool replaceExisting = false, bool allowAutoConversion = false, bool takeType = false)
     {
         string? error;
         if (IsReadOnly) return LocalizationService.Shared.Get("Inline.Locked");
@@ -291,7 +302,11 @@ public sealed partial class GraphWorkspaceViewModel
              // A node that takes its type from its wires takes a value through a reroute as it does without one.
              ((source.IsAnyReroute || target.IsAnyReroute) && !dstEff.IsPolymorphic && !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType))))
         {
-            if (allowAutoConversion &&
+            if ((allowAutoConversion || takeType) && TypeFromWire(scene, source, sourcePortId, target, targetPortId, replaceExisting) is not null)
+            {
+                // The card takes the type of the wire.
+            }
+            else if (allowAutoConversion &&
                 TryResolveAutoConversion(scene, source, target, targetPortId, sourcePortId, out _))
             {
                 // A unique explicit conversion node will be auto-inserted on connection.

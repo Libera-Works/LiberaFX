@@ -133,6 +133,15 @@ public static partial class GpuKernelGroups
 
     private static bool IsRead(KernelGraph kernel, string id) => kernel.Nodes.Any(reader => reader.Inputs.Contains(id)) || kernel.Writes.Any(write => write.Value == id);
 
+    /// <summary>#361: whether a wire of a kernel is on the pin that an input or output card of a group makes.</summary>
+    public static bool IsWired(GraphNodeSnapshot particle, Guid boundary)
+    {
+        var pin = boundary.ToString("N");
+        return GpuParticleEditorService.ReadState(particle).Program.Kernels.Any(kernel => kernel.Nodes.Any(node => node.Op == GpuOp.GroupOutput
+            ? node.Attribute?.EndsWith(pin, StringComparison.Ordinal) == true && IsRead(kernel, node.Id)
+            : (node.GroupPins ?? []).Zip(node.Inputs).Any(pair => pair.Second.Length > 0 && pair.First.EndsWith(pin, StringComparison.Ordinal))));
+    }
+
     private static IReadOnlyList<GpuNode> Expand(GraphNodeSnapshot group, GpuNode card, GpuNode[] used,
         IReadOnlyDictionary<string, GpuType> types, NodePlace place, Dictionary<string, string> results)
     {

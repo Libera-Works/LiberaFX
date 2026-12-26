@@ -6381,6 +6381,10 @@
         "Converter/Cpu/FixedChoiceLowering.cs",
         "Editor/Models/Graph/GroupBoundaryLowering.cs",
         "Editor/Models/Graph/GroupBoundarySchema.cs",
+        "Editor/Models/Graph/BoundaryTypes.cs",
+        "Editor/Models/Graph/BoundaryRetype.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.BoundaryTypes.cs",
+        "Editor/Views/Graph/BoundaryTypeView.cs",
         "Editor/Models/Graph/GroupExposedItem.cs",
         "Editor/Services/Assets/GroupAsset*.cs",
         "Editor/Services/Assets/GroupCompilationResolver.cs",
@@ -6393,6 +6397,7 @@
         "Editor/Views/Windows/GroupUpdatesWindow*",
         "docs/design/graph-group-inputs.md",
         "Tests/GroupInputDefaultTests.cs",
+        "Tests/BoundaryTypeTests.cs",
         "Tests/GroupPlacesTests.cs",
         "Tests/GpuKernelGroupTests.cs",
         "Tests/WaveGroupTests.cs",
@@ -6422,7 +6427,7 @@
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
       "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--group-inputs", "--group-places", "--kernel-groups", "--wave", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
+        "dotnet": ["--boundary-types", "--group-inputs", "--group-places", "--kernel-groups", "--wave", "--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--linked-standard-modules", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]

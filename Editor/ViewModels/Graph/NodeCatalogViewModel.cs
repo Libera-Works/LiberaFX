@@ -255,9 +255,11 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         IsPolymorphic = GraphPolymorphism.TryFamily(definition.Kind, out var family);
         var text = LocalizationService.Shared;
         var isCore = GraphNodeDefinition.Core.Contains(definition);
-        var labelKey = family?.DisplayNameKey ?? definition.DisplayNameKey;
-        Name = text.GetNodeLabel(labelKey, definition.Name);
-        SearchTerms = $"{text.GetNodeSearchTerms(labelKey, definition.Name)} " +
+        // #361: the first type of an input or output card stands for all its types; their names find it.
+        var boundary = BoundaryTypes.TryFamily(definition.Kind, out var types) && types.Base == definition.Kind ? types : null;
+        var labelKey = family?.DisplayNameKey ?? boundary?.DisplayNameKey ?? definition.DisplayNameKey;
+        Name = text.GetNodeLabel(labelKey, boundary?.Name ?? definition.Name);
+        SearchTerms = $"{text.GetNodeSearchTerms(labelKey, boundary?.Name ?? definition.Name)} " + (boundary is null ? "" : TypeSearchTerms(boundary)) +
                       $"{text.GetNodeSearchTerms(definition.GroupNameKey, definition.Group)} " +
                       (isCore ? text.GetEnglishOrDefault("Editor.CoreNodes", "Core") : projectName ?? definition.Namespace) +
                       (definition.Keywords.Count > 0 ? " " + string.Join(" ", definition.Keywords) : "");
@@ -281,6 +283,11 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         }
         DragIdentifier = (IsPolymorphic ? PolymorphicPrefix : "") + definition.Kind;
     }
+
+    private static string TypeSearchTerms(BoundaryFamily family) => string.Concat(family.Variants.Select(definition =>
+        LocalizationService.Shared.GetNodeSearchTerms(definition.DisplayNameKey, definition.Name) + " " + definition.TypeName + " " +
+        (GraphEnumBranchSchema.TryGetEnumDefinition(definition.Kind, out var enumeration)
+            ? LocalizationService.Shared.GetNodeSearchTerms($"EnumBranches.Type.{enumeration.TypeId:D}", enumeration.Name) + " " + enumeration.QualifiedName + " " : "")));
 
     // Add Node ▸ Field ▸ ◇ name (a World Field read preset to one Field) and
     // Add Node ▸ Topology ▸ ◆ name (a Direct Draw whose Direct Ribbon Renderer draws one topology) of this document.

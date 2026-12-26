@@ -131,6 +131,12 @@ public partial class NodePropertiesView : UserControl
         ParticleTopologyHost.Content = topologyVisible
             ? new LiberaFx.Views.Graph.ParticleTopologyEditorView(pane!.Graph, node!.Id) : null;
         ParticleTopologyHost.IsVisible = topologyVisible;
+        // #361: an input or output card has a type to choose.
+        var typed = node is not null && pane!.Graph.BoundaryChoices(node).Count > 1;
+        if (!typed) BoundaryTypeHost.Content = null;
+        else if (BoundaryTypeHost.Content is not LiberaFx.Views.Graph.BoundaryTypeView type || !type.Shows(pane!.Graph, node!.Id))
+            BoundaryTypeHost.Content = new LiberaFx.Views.Graph.BoundaryTypeView(pane!.Graph, node!.Id);
+        BoundaryTypeHost.IsVisible = typed;
         // #359: the list of a CPU particle, on its card and on the stage cards that have a pin for each attribute.
         var attributes = node is not null && pane!.Graph.Nodes.Contains(node) && pane.Graph.HasParticleAttributes(node);
         if (!attributes) ParticleAttributesHost.Content = null;

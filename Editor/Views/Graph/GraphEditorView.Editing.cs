@@ -259,6 +259,7 @@ public partial class GraphEditorView : UserControl
         {
             return target.InputPorts is { Count: > 0 } || hasLegacyInput;
         }
+        if (workspace.CanTakeType(target.Kind, srcCategory == GraphPortCategory.Signal ? "Signal" : srcType)) return true;
         if (SelectSchema.IsNode(target.Kind)) return srcCategory == GraphPortCategory.Parameter && SelectSchema.Carries(srcType);
         if (target.InputPorts is { Count: > 0 } inputs)
         {
