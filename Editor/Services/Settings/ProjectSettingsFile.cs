@@ -41,6 +41,24 @@ public sealed record ProjectSettings(IReadOnlyList<RenderTargetSlot>? RenderTarg
     string? MathPrecision = null)
 {
     public static readonly ProjectSettings Empty = new();
+
+    /// <summary>What the compiler and the cards read from now on. The editor and the command line call the same method, so an
+    /// effect gives the same package in both: a new setting that changes one belongs here.</summary>
+    public void MakeCurrent()
+    {
+        RenderTargets.Current = EffectiveRenderTargetSlots;
+        Models.Graph.SharedPointNames.Current = EffectiveSharedPointNames;
+        Models.Graph.GlobalGameIo.Current = EffectiveGlobalGameIo;
+        MaterialParameterList.Current = EffectiveMaterialParameters;
+        QualityLevels.Tiers = EffectiveQualityTiers;
+        QualityLevels.CurrentDefaultTier = EffectiveDefaultQualityTier;
+        QualityLevels.CurrentTransition = EffectiveLodTransition;
+        QualityLevels.Presets = EffectiveLodPresets;
+        QualityLevels.BudgetGroups = EffectiveBudgetGroups;
+        Models.Graph.MathPrecision.Current = EffectiveMathPrecision;
+        Models.Graph.TargetRenderers.Current = EffectiveTargetRenderers;
+    }
+
     /// <summary>What a Project settings file that does not exist yet starts with.</summary>
     public static ProjectSettings NewProject => new(TargetRenderers: Models.Graph.TargetRenderers.NewProject);
     /// <summary>null means the shipped default list (Distortion).</summary>

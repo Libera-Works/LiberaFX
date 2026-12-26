@@ -7,6 +7,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 
 // #331: linked standard modules resolve without any library folder, wherever the editor is not there to resolve them:
@@ -14,12 +15,9 @@ using LiberaFx.Services.Settings;
 // Needs LIBERAFX_CONVERTER_EXE and a fresh liberafx_native.
 internal static class LinkedStandardModuleTests
 {
-    // The samples that cannot convert by themselves: each reads a shared name that a project has to register.
-    private static readonly Dictionary<string, string> NeedsProject = new(StringComparer.Ordinal)
-    {
-        ["CpuSharedChandelier"] = "shared name 'SM_Chandelier/Candles' is not registered in this project",
-        ["DirectSharedChains"] = "shared name 'SM_Chandelier/Chain' is not registered in this project"
-    };
+    // What a project of these samples registers: two of them read a shared name.
+    private static readonly ProjectSettings Project = new(SharedPointNames: ParticleSamples.AllSharedNames);
+    private static readonly string[] ReadSharedNames = [ParticleSamples.SharedChandelierName, ParticleSamples.SharedChainsName];
 
     private static readonly string Samples = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples");
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
@@ -32,8 +30,13 @@ internal static class LinkedStandardModuleTests
         AnEarlierRevision();
         RegisteredModule();
         LiveTransfer();
-        SamplesKeepTheirPackages();
-        ConverterOnEverySample();
+        try
+        {
+            Project.MakeCurrent();
+            SamplesKeepTheirPackages();
+            ConverterOnEverySample();
+        }
+        finally { ProjectSettings.Empty.MakeCurrent(); }
         Console.WriteLine("PASS linked standard modules: resolver, same id in a library, registered modules, live transfer, same packages as with the saved copies, converter on every sample.");
     }
 
@@ -181,7 +184,6 @@ internal static class LinkedStandardModuleTests
                 if (before.Id == after.Id) continue;
                 renamed.Replace(before.Id.ToString("D"), after.Id.ToString("D")).Replace(before.Id.ToString("N"), after.Id.ToString("N"));
             }
-            if (NeedsProject.ContainsKey(name)) continue;
             var expected = EnginePackageExport.Compile(JsonSerializer.Deserialize<GraphSnapshot>(renamed.ToString(), Json)!, name);
             var actual = EnginePackageExport.Compile(resolved, name);
             Require(expected.Count == actual.Count && expected.Zip(actual).All(pair =>
@@ -199,48 +201,73 @@ internal static class LinkedStandardModuleTests
         LodLevels = saved.LodLevels, AssetId = saved.AssetId
     };
 
+    // #74: what the program writes is what the package compiler gives in this process, byte for byte. With
+    // SamplesKeepTheirPackages: the package the editor exports, which the engines' tests of the samples play.
     private static void ConverterOnEverySample()
     {
-        var output = Path.Combine(Path.GetTempPath(), "liberafx-samples-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "liberafx-samples-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var start = new ProcessStartInfo(TestEnvironment.ConverterExecutable(), ["batch", Samples, output])
-            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-            start.Environment["LIBERAFX_PREVIEW_NATIVE_LIBRARY"] = TestEnvironment.NativeLibrary();
-            using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the converter.");
-            var written = process.StandardOutput.ReadToEndAsync();
-            var reported = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit(300000))
+            Directory.CreateDirectory(root);
+            var (file, output) = (Path.Combine(root, "project.lfxsettings"), Path.Combine(root, "all"));
+            ProjectSettingsFile.Save(file, Project);
+            var (code, errors) = RunConverter("batch", Samples, output, "--project", file);
+            Require(code == 0 && errors.Length == 0, $"The converter refused bundled samples, or warns about them:\n{errors}");
+            foreach (var name in SampleNames()) Same(name, output);
+
+            // Every setting that changes a package counts, not only the names.
+            var other = Project with
             {
-                process.Kill(entireProcessTree: true);
-                throw new InvalidOperationException("The converter did not finish the samples in 5 minutes.");
-            }
-            _ = written.GetAwaiter().GetResult();
-            var errors = reported.GetAwaiter().GetResult();
-            var converted = Directory.Exists(output)
-                ? Directory.GetFiles(output, "*.lfxp").Select(path => Path.GetFileName(path).Split('.')[0]).ToHashSet(StringComparer.Ordinal) : [];
-            var missing = SampleNames().Where(name => !NeedsProject.ContainsKey(name) && !converted.Contains(name)).ToArray();
-            Require(missing.Length == 0, $"The converter refused {missing.Length} bundled samples ({string.Join(", ", missing)}):\n{errors}");
-            // #74: what the program writes is what the package compiler gives in this process, byte for byte. With
-            // SamplesKeepTheirPackages: the package the editor exports, which the engines' tests of the samples play.
-            foreach (var name in converted)
+                RenderTargetSlots = [.. RenderTargets.DefaultSlots.Select(slot => slot with { DepthTest = !slot.DepthTest })],
+                DefaultQualityTier = 1, LodTransition = 1.5, MathPrecision = MathPrecision.Exact
+            };
+            ProjectSettingsFile.Save(file, other);
+            const string slots = "DistortionShockwave";
+            foreach (var name in ReadSharedNames.Append(slots))
             {
-                var saved = Sample(name);
-                var package = EnginePackageExport.Compile(Resolved(saved, name), name);
-                foreach (var file in package)
-                    Require(File.Exists(Path.Combine(output, file.FileName)) && File.ReadAllBytes(Path.Combine(output, file.FileName)).AsSpan().SequenceEqual(file.Bytes),
-                        $"The converter's {file.FileName} is not the package the editor's compiler makes from the same sample.");
+                // Without the project: the two that read a shared name are refused, and the third has another package.
+                var plain = Path.Combine(root, "plain");
+                (code, errors) = RunConverter("convert", SamplePath(name), Path.Combine(plain, name + ".lfxp"));
+                Require(name == slots ? code == 0 : code == 1 && errors.Contains("is not registered in this project", StringComparison.Ordinal),
+                    $"{name} without a project: exit code {code}, {errors}");
+                var with = Path.Combine(root, "other");
+                (code, errors) = RunConverter("convert", SamplePath(name), Path.Combine(with, name + ".lfxp"), "--project", file);
+                Require(code == 0, $"{name} with the project: {errors}");
+                other.MakeCurrent();
+                Same(name, with);
+                foreach (var path in Directory.GetFiles(with, name + ".*"))
+                    Require(!File.ReadAllBytes(path).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(name == slots ? plain : output, Path.GetFileName(path)))),
+                        $"{Path.GetFileName(path)} does not follow the settings of the project.");
             }
-            var messages = errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            Require(process.ExitCode == 1 && !NeedsProject.Keys.Any(converted.Contains) && messages.Length == NeedsProject.Count &&
-                NeedsProject.All(sample => messages.Any(message => message.Contains(sample.Key + ".lfxproj", StringComparison.Ordinal) &&
-                    message.Contains(sample.Value, StringComparison.Ordinal))),
-                $"Only {string.Join(" and ", NeedsProject.Keys)} may fail, because their shared names are not registered; the converter said:\n{errors}");
         }
         finally
         {
-            if (Directory.Exists(output)) Directory.Delete(output, recursive: true);
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static void Same(string name, string output)
+    {
+        foreach (var file in EnginePackageExport.Compile(Resolved(Sample(name), name), name))
+            Require(File.Exists(Path.Combine(output, file.FileName)) && File.ReadAllBytes(Path.Combine(output, file.FileName)).AsSpan().SequenceEqual(file.Bytes),
+                $"The converter's {file.FileName} is not the package the editor's compiler makes from the same sample.");
+    }
+
+    private static (int Code, string Errors) RunConverter(params string[] arguments)
+    {
+        var start = new ProcessStartInfo(TestEnvironment.ConverterExecutable(), arguments)
+        { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.Environment["LIBERAFX_PREVIEW_NATIVE_LIBRARY"] = TestEnvironment.NativeLibrary();
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the converter.");
+        var written = process.StandardOutput.ReadToEndAsync();
+        var reported = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(300000))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new InvalidOperationException("The converter did not finish in 5 minutes.");
+        }
+        _ = written.GetAwaiter().GetResult();
+        return (process.ExitCode, reported.GetAwaiter().GetResult());
     }
 
     private static (StandardGroupAssetLibrary Standard, GroupAsset Asset) Registered()

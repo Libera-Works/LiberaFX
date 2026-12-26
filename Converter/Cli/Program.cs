@@ -95,13 +95,9 @@ internal static class Converter
                     default: Usage(Console.Error); return 2;
                 }
             }
-            // A missing file would read as empty settings; here it is a wrong path.
-            if (projectSettings is not null && !File.Exists(projectSettings)) throw new FileNotFoundException($"The project settings file {projectSettings} does not exist.");
-            var settings = projectSettings is null ? null : ProjectSettingsFile.Load(projectSettings);
-            if (settings is not null) GlobalGameIo.Current = GlobalGameIo.RequireIds(settings.EffectiveGlobalGameIo, projectSettings!);
-            if (settings is not null) MathPrecision.Current = settings.EffectiveMathPrecision;
+            var settings = projectSettings is null ? null : UseProject(projectSettings);
             // #391: which nodes the project's renderers do not draw. The option is for a build machine without a project settings file, or for another choice.
-            TargetRenderers.Current = targetRenderers is null ? settings?.EffectiveTargetRenderers ?? [] : TargetRenderers.Read(targetRenderers, settings?.EffectiveTargetRenderers ?? []);
+            if (targetRenderers is not null) TargetRenderers.Current = TargetRenderers.Read(targetRenderers, TargetRenderers.Current);
             ProjectNodePacks.Use(nodeFolders, settings?.Owner, settings?.NodePacksOff, trusted);
             PackNodes.Load(written, out var unmade);
             if (unmade.Count != 0) throw new InvalidDataException(string.Join(Environment.NewLine, unmade));
@@ -166,6 +162,16 @@ internal static class Converter
         }
     }
 
+    private static ProjectSettings UseProject(string path)
+    {
+        // A missing file would read as empty settings; here it is a wrong path.
+        if (!File.Exists(path)) throw new FileNotFoundException($"The project settings file {path} does not exist.");
+        var settings = ProjectSettingsFile.Load(path);
+        GlobalGameIo.RequireIds(settings.EffectiveGlobalGameIo, path);
+        settings.MakeCurrent();
+        return settings;
+    }
+
     // #110: bakes one Simulation Field of a project into an LFBK file (docs/design/bake.md). The settings default
     // to the ones saved on the node (Bake Seconds, Bake Frames per Second, Bake Loops).
     private static async Task<int> BakeAsync(string input, string output, string[] options)
@@ -188,6 +194,7 @@ internal static class Converter
                 case "--fps": fps = int.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--loop": loop = true; break;
                 case "--native": native = Path.GetFullPath(Next()); break;
+                case "--project": UseProject(Path.GetFullPath(Next())); break;
                 case "--force": force = true; break;
                 default: Usage(Console.Error); return 2;
             }
@@ -252,17 +259,17 @@ internal static class Converter
     {
         writer.WriteLine("Usage: LiberaFxConverter convert <input.lfxproj> <output.lfxp|output.lfxbundle|output.lfxrm> [options]");
         writer.WriteLine("       LiberaFxConverter batch <input-directory> <output-directory> [options]");
-        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --field <name> [--seconds <s>] [--fps <n>] [--loop] [--native <library>] [--force]");
-        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.png> --flow-map <Flow Map Field node name> [--native <library>] [--force]");
-        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --sdf <SDF Field name> [--force]");
-        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --point-set <Point Set name> [--native <library>] [--force]");
+        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --field <name> [--seconds <s>] [--fps <n>] [--loop] [--native <library>] [--project <project.lfxsettings>] [--force]");
+        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.png> --flow-map <Flow Map Field node name> [--native <library>] [--project <project.lfxsettings>] [--force]");
+        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --sdf <SDF Field name> [--project <project.lfxsettings>] [--force]");
+        writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --point-set <Point Set name> [--native <library>] [--project <project.lfxsettings>] [--force]");
         writer.WriteLine("Bake: runs the effect headless from 0 s at 1/60 s steps and writes the Simulation Field's velocity grid as an LFBK file; settings default to the node's Bake values.");
         writer.WriteLine("       LiberaFxConverter batch --list <effects.txt> <output-directory> [options]");
         writer.WriteLine("       LiberaFxConverter batch-list <effects.txt> <output-directory> [options]");
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");
         writer.WriteLine("Every graph (Spawnable Groups, Direct Draws, CPU/GPU particles, Fluid 2D/3D, World Fields, Topologies, Point Sets) uses the same package compiler as the editor.");
         writer.WriteLine("Options: --force  --groups <directory> (repeatable)  --nodes <directory> (repeatable)  --project <project.lfxsettings>  --target-renderers <id,id>  --trust-pack <pack id>=<sha256> (repeatable)  --embedded-groups");
-        writer.WriteLine("--project names the project settings file: its owner, its Global Game I/O list, and the node packs in the --nodes folders that the project does not use (nodePacksOff).");
+        writer.WriteLine("--project names the project settings file. The packages are then those that the editor makes with this project: shared Point Set names, render target slots, quality tiers, LOD presets, Global Game I/O, math precision, and without the node packs that the project does not use (nodePacksOff).");
         writer.WriteLine("--target-renderers <engine/renderer,...> names the renderers the game can run with, instead of the list in --project. For each one that does not draw the whole effect, one warning says which nodes; the effect is converted all the same.");
         writer.WriteLine("--trust-pack <pack id>=<sha256> (repeatable) allows the DLL of a node pack to run, when its content has this SHA-256. A DLL is a program; without this option none runs, whatever the project says.");
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");

@@ -400,18 +400,8 @@ public sealed class TeamProfilesService : ObservableObject
     // The compiler and the Target cards read the active project's slot list.
     private void ApplyRenderTargets()
     {
-        RenderTargets.Current = Active.EffectiveRenderTargetSlots;
-        SharedPointNames.Current = Active.EffectiveSharedPointNames;
-        GlobalGameIo.Current = Active.Settings.EffectiveGlobalGameIo;
-        MaterialParameterList.Current = Active.Settings.EffectiveMaterialParameters;
-        QualityLevels.Tiers = Active.Settings.EffectiveQualityTiers;
-        QualityLevels.CurrentDefaultTier = Active.Settings.EffectiveDefaultQualityTier;
-        QualityLevels.CurrentTransition = Active.Settings.EffectiveLodTransition;
-        QualityLevels.Presets = Active.Settings.EffectiveLodPresets;
-        QualityLevels.BudgetGroups = Active.Settings.EffectiveBudgetGroups;
+        Active.Settings.MakeCurrent();
         Models.Commands.UndoHistoryPreferences.ProjectMaximumSavedEntries = Active.Settings.UndoHistory?.MaximumSavedEntries;
-        MathPrecision.Current = Active.Settings.EffectiveMathPrecision;
-        TargetRenderers.Current = Active.Settings.EffectiveTargetRenderers;
     }
 
     private void SetStatus(string key, params object?[] args)
