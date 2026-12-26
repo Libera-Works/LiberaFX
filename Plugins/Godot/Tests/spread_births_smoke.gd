@@ -6,7 +6,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # Unity's LiberaSpreadBirthsVerification: the owner flies and turns every frame. The births of a frame lie apart from each
 # other, and the GPU Particle has each of them where the CPU system has it (GPU slot n - 1 is CPU particle n).
 # #502: with the switch off the births of a frame are together at the owner's new place, and the Emitter Delta of their first
-# Update is none, on the CPU and on the GPU.
+# Update is none, on the CPU and on the GPU. #562: that Update has no time yet either, so CPU and GPU agree here too.
 # Fixtures: LiberaFx.Tests --spread-births-fixtures <dir>; spread-births(-off).lfxp and spread-births.txt next to this script.
 # Requires LIBERAFX_GODOT_TEST_HOOKS.
 
@@ -83,8 +83,8 @@ func fly(system: String, spread: bool) -> bool:
 			return false
 		var moved := Vector3(color.x, color.y, color.z)
 		var cpu_moved := Vector3(cpu[index * 10 + 4], cpu[index * 10 + 5], cpu[index * 10 + 6])
+		largest = maxf(largest, GpuParticles.position(state, slot).distance_to(at))
 		if spread:
-			largest = maxf(largest, GpuParticles.position(state, slot).distance_to(at))
 			largest = maxf(largest, moved.distance_to(cpu_moved))
 		elif at.distance_to(newest) < 1e-4:
 			newborn += 1
@@ -98,7 +98,7 @@ func fly(system: String, spread: bool) -> bool:
 		return check(together == 0, "No two births share a place") \
 			and check(largest < 2e-3, "The GPU has every birth where the CPU has it")
 	return check(newborn > 1, "The births of the last frame are together") \
-		and check(largest < 2e-3, "The emitter has not moved since a birth that is not spread")
+		and check(largest < 2e-3, "A birth that is not spread is where the CPU has it, and the emitter has not moved since")
 
 
 func check(condition: bool, label: String) -> bool:

@@ -120,9 +120,10 @@ bool FlySpreadBirths(FAutomationTestBase &test, const FString &file, const FGuid
         // The Color holds what the Emitter Delta of the last Update made of the position.
         if (!test.TestEqual(TEXT("Particle ID and a whole quotient"), double(particle.color[3]), a)) return false;
         const auto moved = FVector(particle.color[0], particle.color[1], particle.color[2]), cpuMoved = FVector(r, g, b);
+        // #562: with the switch off too; the first Update of a birth that is not spread has no time yet.
+        largest = FMath::Max(largest, FVector::Dist(at, FVector(particle.position[0], particle.position[1], particle.position[2])));
         if (spread)
         {
-            largest = FMath::Max(largest, FVector::Dist(at, FVector(particle.position[0], particle.position[1], particle.position[2])));
             largest = FMath::Max(largest, FVector::Dist(cpuMoved, moved));
         }
         else if (FVector::Dist(at, newest) < 1e-4)
@@ -141,7 +142,7 @@ bool FlySpreadBirths(FAutomationTestBase &test, const FString &file, const FGuid
         return true;
     }
     test.TestTrue(TEXT("The births of the last tick are together"), newborn > 1);
-    test.TestTrue(TEXT("The emitter has not moved since a birth that is not spread"), largest < 2e-3);
+    test.TestTrue(TEXT("A birth that is not spread is where the CPU has it, and the emitter has not moved since"), largest < 2e-3);
     return true;
 }
 } // namespace

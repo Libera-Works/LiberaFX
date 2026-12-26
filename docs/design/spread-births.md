@@ -80,7 +80,7 @@ spawn), so a full trail ends behind the emitter.
   `FieldMappings` (rows 27-34), next to the Emitter Delta: `SpawnableHost::gpuBirthSpread`, C
   `libera_spawnable_host_gpu_birth_spread`. The kernel turns them into the matrix of each birth (`LiberaGpuBirth...`). Row 0 =
   (births to spread, fraction at the start, 1 / amount, angle), 1-3 the start, 4-6 the end turned back, 7 the axis.
-  A particle's first Update on the GPU gives it a whole step when nothing is spread (as before); a spread one gets the time it lived.
+  A particle's first Update on the GPU has the time it lived: none when nothing is spread, as on the CPU (#562; it was a whole step before).
 - **Package**: the value 4 in the CPU system's emission byte, then the ids of the Emitter Rates.
 
 ## Not chosen

@@ -3307,7 +3307,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
 R"LFX(            bornNow = false;
             part = -1.0;
         }
-        if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
+        // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
+        if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
@@ -6777,7 +6778,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
 R"LFX(            bornNow = false;
             part = -1.0;
         }
-        if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
+        // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
+        if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
@@ -10247,7 +10249,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
 R"LFX(            bornNow = false;
             part = -1.0;
         }
-        if (part >= 0.0) deltaTime = deltaTime * (1.0 - part);
+        // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
+        if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
         if (_Instructions[3u].x != 0u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));

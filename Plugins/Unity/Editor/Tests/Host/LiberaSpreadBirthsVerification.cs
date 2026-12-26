@@ -119,7 +119,9 @@ namespace LiberaFx.Unity.Editor
                 Require(slot.Color.w == (float)cpu.ColorA, $"Particle ID and a whole quotient: CPU {cpu.ColorA}, GPU {slot.Color.w}.");
                 var moved = new Vector3(slot.Color.x, slot.Color.y, slot.Color.z);
                 var cpuMoved = new Vector3((float)cpu.ColorR, (float)cpu.ColorG, (float)cpu.ColorB);
-                if (spread) largest = Mathf.Max(largest, Vector3.Distance(slot.Position, at), Vector3.Distance(moved, cpuMoved));
+                // #562: with the switch off too; the first Update of a birth that is not spread has no time yet.
+                largest = Mathf.Max(largest, Vector3.Distance(slot.Position, at));
+                if (spread) largest = Mathf.Max(largest, Vector3.Distance(moved, cpuMoved));
                 else if (Vector3.Distance(at, newest) < 1e-4f)
                 {
                     ++newborn;
@@ -130,7 +132,7 @@ namespace LiberaFx.Unity.Editor
             }
             report += $"{count} births, {together} on the place of another, {newborn} just born together, largest distance {largest}\n";
             Require(spread ? together == 0 : newborn > 1, spread ? "No two births share a place: " + report : "The births of the last frame are together: " + report);
-            Require(largest < 2e-3f, (spread ? "The GPU has every birth where the CPU has it: " : "The emitter has not moved since a birth that is not spread: ") + report);
+            Require(largest < 2e-3f, (spread ? "The GPU has every birth where the CPU has it: " : "A birth that is not spread is where the CPU has it, and the emitter has not moved since: ") + report);
         }
 
         static void Set(object target, string name, object value) =>
