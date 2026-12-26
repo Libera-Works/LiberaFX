@@ -63,6 +63,12 @@ internal static class VariableTests
         Require(NameOf(first) == "Variable" && NameOf(second) == "Variable 2", "Each new card has a name of its own.");
         var choices = read.InlineParameters.Single(item => item.Id == "name").StringChoices.Select(choice => choice.Value).ToArray();
         Require(choices.SequenceEqual(["", "Variable", "Variable 2"]), "A Read offers the variables of its graph: " + string.Join(", ", choices));
+        // The card of the Read stays when the new name of a variable is undone, and its list follows.
+        var (offered, told) = (read.InlineParameters.Single(item => item.Id == "name"), 0);
+        Edit(second, "name", "Speed");
+        offered.PropertyChanged += (_, e) => told += e.PropertyName == nameof(offered.StringChoices) ? 1 : 0;
+        Require(history.Undo() && workspace.Nodes.Contains(read) && told > 0 && offered.StringChoices.Any(choice => choice.Value == "Variable 2"), $"Undo changes the names that a Read offers, told {told} times.");
+        (first, second) = (workspace.GetNode(first.Id), workspace.GetNode(second.Id));
         Require(read.InlineParameters.All(item => item.Id != "type"), "The type of a Read is the variable's, not a setting.");
         Edit(first, "type", "FloatX3");
         Edit(read, "name", "Variable"); Edit(write, "name", "Variable");

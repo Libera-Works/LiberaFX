@@ -134,6 +134,13 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private bool IsFieldChoice => _exposed is null && (_node.Definition.TypeName == "PointSetConstrain" && Id == "field" ||
         _node.Definition.TypeName is "Fluid2D" or "Fluid3D" && Id == LiberaFx.Converter.Cpu.FluidPushes.Pin);
 
+    /// <summary>The names to choose from may be others now, though this parameter is the same.</summary>
+    internal void RefreshNameChoices()
+    {
+        if (IsVariableChoice || IsAttributeChoice || IsTopologyChoice || IsFieldChoice || IsPointSetChoice || IsEventSourceChoice)
+            OnPropertyChanged(nameof(StringChoices));
+    }
+
     private IReadOnlyList<NodeParameterChoice> FieldChoices()
     {
         var names = _graph.Document.ReadableFieldNames(_node.Id).ToList();

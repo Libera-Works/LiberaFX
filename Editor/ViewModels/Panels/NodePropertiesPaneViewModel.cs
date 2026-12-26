@@ -308,6 +308,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.PropertyChanged += OnGraphChanged;
         _graph.PointFileReadingChanged += RaisePointFileChanged;
         _graph.Nodes.CollectionChanged += OnNodesChanged;
+        _graph.GraphRestored += OnGraphRestored;
         _graph.Connections.CollectionChanged += OnConnectionsChanged;
         if (_graph.GroupAssets is { } catalog) catalog.Changed += OnGroupAssetsChanged;
         if (_debugger is not null) _debugger.PropertyChanged += OnDebuggerChanged;
@@ -356,6 +357,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.PropertyChanged -= OnGraphChanged;
         _graph.PointFileReadingChanged -= RaisePointFileChanged;
         _graph.Nodes.CollectionChanged -= OnNodesChanged;
+        _graph.GraphRestored -= OnGraphRestored;
         _graph.Connections.CollectionChanged -= OnConnectionsChanged;
         if (_graph.GroupAssets is { } previous) previous.Changed -= OnGroupAssetsChanged;
         _graph = _activeGraph.Graph;
@@ -363,6 +365,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.PropertyChanged += OnGraphChanged;
         _graph.PointFileReadingChanged += RaisePointFileChanged;
         _graph.Nodes.CollectionChanged += OnNodesChanged;
+        _graph.GraphRestored += OnGraphRestored;
         _graph.Connections.CollectionChanged += OnConnectionsChanged;
         if (_graph.GroupAssets is { } current) current.Changed += OnGroupAssetsChanged;
         OnPropertyChanged(nameof(Graph));
@@ -425,6 +428,12 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             OnPropertyChanged(nameof(CanPublishCurves));
             PublishCurvesCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    // A pinned node keeps its fields.
+    private void OnGraphRestored(object? sender, EventArgs e)
+    {
+        foreach (var parameter in Parameters) parameter.RefreshNameChoices();
     }
 
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -824,6 +833,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _graph.PropertyChanged -= OnGraphChanged;
         _graph.PointFileReadingChanged -= RaisePointFileChanged;
         _graph.Nodes.CollectionChanged -= OnNodesChanged;
+        _graph.GraphRestored -= OnGraphRestored;
         _graph.Connections.CollectionChanged -= OnConnectionsChanged;
         if (_graph.GroupAssets is { } catalog) catalog.Changed -= OnGroupAssetsChanged;
         if (_node is { } node) node.PropertyChanged -= OnNodeChanged;

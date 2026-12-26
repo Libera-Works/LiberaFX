@@ -303,6 +303,14 @@ internal static class CardGraphTests
             Require(Rows() == "Shape Transform Bend Array Transform Shape Merge CopyToPoints" &&
                 Cards()[7].GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text!.Contains("#6, ", StringComparison.Ordinal)), "The card names its Point Set: " + Rows());
             Proof(view, "petals-point-set.png");
+            // The stack stays open when an edit of another graph is undone, and its lists follow: what it shows itself did not change.
+            string[] Sets() => [.. view.GetVisualDescendants().OfType<ComboBox>().Single(box => box.ItemsSource!.Cast<object>().Contains(LiberaFx.Services.Settings.LocalizationService.Shared.Get("PointSet.None"))).ItemsSource!.Cast<string>()];
+            graph.AddShapeFor("Sphere", (root, _) => root);
+            Pump(window, () => true);
+            Require(Sets().Any(name => name.Contains("Sphere", StringComparison.Ordinal)), "A new Point Set is in the list: " + string.Join(", ", Sets()));
+            Require(graph.History.Undo(), "The new Point Set can be undone.");
+            Pump(window, () => true);
+            Require(graph.IsCardStackOpen && !Sets().Any(name => name.Contains("Sphere", StringComparison.Ordinal)), "Undo takes the Point Set out of the list: " + string.Join(", ", Sets()));
             Require(graph.History.Undo(), "The choice can be undone.");
             Pump(window, () => true);
             graph.OpenCardDisplay(Model(), true);

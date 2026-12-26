@@ -98,6 +98,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         IsVisible = true;
         LocalizationService.Shared.LanguageChanged += LanguageChanged;
         _workspace.Nodes.CollectionChanged += NodesChanged;
+        _workspace.GraphRestored += GraphRestored;
         Refresh(); Focus();
         SyncExternalInspector(true);
     }
@@ -106,7 +107,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         SyncExternalInspector(false);
         ClearTexturePreview();
         LocalizationService.Shared.LanguageChanged -= LanguageChanged;
-        if (_workspace is not null) _workspace.Nodes.CollectionChanged -= NodesChanged;
+        if (_workspace is not null)
+        {
+            _workspace.Nodes.CollectionChanged -= NodesChanged;
+            _workspace.GraphRestored -= GraphRestored;
+        }
         if (_observedNode is not null) _observedNode.PropertyChanged -= NodeChanged;
         _observedNode = null; IsVisible = false;
     }
@@ -542,7 +547,9 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             Refresh();
         }
     }
-    private void NodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void NodesChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRefresh();
+    private void GraphRestored(object? sender, EventArgs e) => QueueRefresh(); // the names of Point Sets, the wires of a picture
+    private void QueueRefresh()
     {
         if (_queued) return;
         _queued = true;

@@ -587,6 +587,9 @@ public sealed partial class GraphWorkspaceViewModel
         if (fewChanges)
         {
             Connections.Become([.. Connections.Intersect(connections)]);
+            // In its place, in one step: a view that is open on the node (the stack of a model) closes when the node is gone.
+            for (var index = 0; index < Nodes.Count; index++)
+                if (nodesById.TryGetValue(Nodes[index].Id, out var node) && !ReferenceEquals(node, Nodes[index])) Nodes[index] = node;
             Nodes.Become(nodes);
             Connections.Become(connections);
             foreach (var node in changedWires.SelectMany(wire => new[] { wire.Source, wire.Target }).Distinct()) node.RefreshWidth();
@@ -614,7 +617,15 @@ public sealed partial class GraphWorkspaceViewModel
         RefreshSelectedConnections();
         RefreshSignalOrder();
         RefreshTypeDiagnostics();
+        // A card that stays may offer names that another node, or another graph of the effect, has: Point Sets, variables, Fields.
+        foreach (var node in nodes.Where(node => ReferenceEquals(shown.GetValueOrDefault(node.Id), node)))
+            foreach (var parameter in node.InlineParameters) parameter.RefreshNameChoices();
+        GraphRestored?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>The open graph was set again (undo, redo, an edit of the whole effect), perhaps with every node as it was. A view that shows
+    /// anything of other graphs of the effect follows this; the lists of nodes and connections tell only what changed in this one.</summary>
+    internal event EventHandler? GraphRestored;
 
     public GraphNodeViewModel GetNode(Guid id)
     {
