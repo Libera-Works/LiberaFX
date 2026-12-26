@@ -46,7 +46,8 @@ Velocity=0, Lifetime=1, Color=1, Size=1, Rotation=0, Alive=1, deterministic Seed
 Update bounds by actual/capacity/count and ignores dead slots. It advances Age
 before the editable kernel unless that kernel explicitly writes Age. It does not
 implicitly integrate Position; the user kernel owns motion. Invalid/nonpositive
-Lifetime, nonfinite attributes, or Age >= Lifetime force Alive=0 after evaluation.
+Lifetime, or Age >= Lifetime force Alive=0 after evaluation. A stored value that is not finite is 0 (#581), as on the CPU;
+before, the particle ended.
 Stores preserve other attributes and spare slots during Update.
 
 Flow v1: at most one Spawn, at most one Update, then RenderSprite step(s).

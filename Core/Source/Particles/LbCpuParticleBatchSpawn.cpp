@@ -87,7 +87,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
             spawned = updated = spawnEnd = 0;
             spawnSent = updateSent = sentEnd = 0;
             nextId = firstId;
-            stages[0].batched = false;
+            stages[0].replayed = true; // #581: the next block goes on here
             for (auto p = 0u; p < size; ++p)
             {
                 const auto slot = particles[p];

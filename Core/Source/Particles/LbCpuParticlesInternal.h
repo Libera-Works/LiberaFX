@@ -18,6 +18,7 @@
 #include "LbBirthSpread.h"
 #include "LbCpuParticleSignals.h"
 #include "../Math/LbRandomMath.h"
+#include "../Vm/LbValueRules.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -33,8 +34,8 @@ namespace liberafx::cpu_particle_detail {
 // #153: shared, read-only bytecode (internProgramBytes in LbCpuParticlePackage.cpp).
 std::shared_ptr<const std::vector<std::uint8_t>> internProgramBytes(const std::uint8_t* bytes, std::size_t count);
 struct ParticleStage final {
-    // Whether this instance runs the stage's plan: not when it has none, nor after a value error until the next life.
-    bool batched = false;
+    bool batched = false;  // whether this instance runs the stage's plan
+    bool replayed = false; // #581: whether the interpreter ran a block of this step for a wrong value
     // #151: what the last step did, and how many particles it ran since the scope started (CpuStagePath, statistics).
     CpuBatchFallback fallback = CpuBatchFallback::NotRun;
     std::uint32_t lanes = 0;
@@ -175,15 +176,16 @@ struct ParticleSnapshot final {
 // Integrate Motion compiles to (Broadcast, Multiply, Add), so the Signal, the value node and the batch agree bit for bit.
 inline auto moveParticle(ParticleStorage& data, std::uint32_t slot, const float* acceleration, float dt) noexcept -> Result
 {
+    auto status = Result::Ok;
     for (auto lane = 0u; lane < 3; ++lane)
     {
         const auto velocity = data.velocity[lane][slot] + acceleration[lane] * dt;
         const auto position = data.position[lane][slot] + velocity * dt;
-        data.velocity[lane][slot] = velocity;
-        data.position[lane][slot] = position;
-        if (!std::isfinite(velocity) || !std::isfinite(position)) return Result::InvalidArgument;
+        data.velocity[lane][slot] = value_rules::leaving(velocity);
+        data.position[lane][slot] = value_rules::leaving(position);
+        if (!std::isfinite(velocity) || !std::isfinite(position)) status = Result::ValueReplaced; // #581
     }
-    return Result::Ok;
+    return status;
 }
 // #384: a system starts with this many slots and doubles them up to kLbSlotGrowth, then grows by half again in whole
 // kLbSlotGrowth (System::reserveSlots). A burst of ten particles does not pay for 64.
@@ -837,6 +839,10 @@ struct System final : ProgramTraits {
         tables->stages[plan.spawnStage ? 0 : 1].program.tellValue(node, note);
         return true;
     }
+    void tellWrong(BatchWork& work, const BatchStep& step, const ValueNoteText* note) const noexcept;
+    auto replaced(BatchWork& work, const BatchStep& step, Result error, std::size_t size) const noexcept -> bool;
+    auto lookAtSelects(BatchWork& work, std::size_t size) const noexcept -> bool;
+    static void leaveValues(BatchWork& work, std::size_t size) noexcept;
     // The same for the births, whose number the graph around the system gives (`source`, a node of it).
     void tellBirths(const Id& source, const ValueNoteText* note) const noexcept;
     static auto attributeNote(std::uint32_t operation) noexcept -> const ValueNoteText*;

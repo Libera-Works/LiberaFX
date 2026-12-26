@@ -139,7 +139,7 @@ void EvaluateMain(uint3 id)
         }
         else if (op == 18u)
         {
-            float4 v = asfloat(a);
+            float4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * LIBERA_CONST(OutputStride) + aux;
             LIBERA_STORE(Outputs, base, v.x);

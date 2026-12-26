@@ -53,8 +53,8 @@ One node for "if" and "switch": **Select** gives one of its inputs. The search f
   output; without one, what the output is wired to; without both, Float. When the last wire goes, the type goes back. The
   editor refuses another type while the wire is dragged. GPU kernels have no Matrix type, so no Matrix there.
 - **Out of range**: Stop at the last input (below 0: at the first), or Wrap.
-- An input that is not chosen cannot stop the effect. A division by zero behind it is ignored; behind the chosen input it
-  stops the effect, with the error NonFinite.
+- A wrong value behind an input that is not chosen is ignored, for example a division by zero. Behind the chosen input the author is
+  told, with the node that divided (#581).
 
 The result is the one of computing the chosen input only. The time is not: the CPU also computes the other inputs, since
 particles run in blocks whose members may choose differently, and nodes with a state behind an input keep running.
@@ -69,10 +69,11 @@ particles run in blocks whose members may choose differently, and nodes with a s
 - **GPU kernels**: the operator `Choose` (card title Select, `choose(["wrap",] number, a, b, …)` in kernel text) becomes
   the same chain in `Converter/Gpu/GpuLogicLowering.cs`.
 - **Inputs that are not chosen**: the converter marks the instructions only a Select reads (`VfxProgram.ForSelect`), with
-  bit 0 of the instruction's flags ([bytecode.md](bytecode.md)). When such an instruction fails with NonFinite or
-  DivideByZero, or reads a value that did, the runtime writes NaN and goes on (`Instance::leaveForSelect`; the batch
-  kernel `table` does it per particle). A Select, marked or not, checks only its number, its limit and the value it
-  chooses (`checkedInputs`): the first operations of a chain, and a Select in a Select, are marked themselves. An instruction that
+  bit 0 of the instruction's flags ([bytecode.md](bytecode.md)). Such an instruction gives the
+  same value as any other (`LbValueRules.h`), but tells nothing. The interpreter remembers which words hold a value with something wrong
+  behind it (`WrongSources`), and the first unmarked Select that chooses one tells the node. The batch only sees that something was wrong. It has the
+  interpreter run the block at the 1st, 2nd, 4th, 8th ... such block, since a graph may divide by 0 for every particle where no Select
+  looks. The first operations of a chain, and a Select in a Select, are marked themselves. An instruction that
   something else reads too, an output, a node a debugger watches and a node with a state are never marked.
 - **Point Sets**: the card **Point Set** (`PointSet`) names a set and gives it as a value of the type PointSet, to a
   Select or to the Point Set input of Point Set Sample, Point Set Info, Sample Curve and Follow Curve. Without a wire those

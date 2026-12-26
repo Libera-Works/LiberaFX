@@ -84,7 +84,7 @@ public sealed record EffectValueNote(string Note, IReadOnlyList<Guid> Nodes)
     internal static readonly IReadOnlySet<string> Known = new HashSet<string>(StringComparer.Ordinal)
     {
         "Rate", "Burst", "Total", "Size", "Lifetime", "Age", "Shape", "Neighbours", "CrowdedField", "Stream", "Sweep", "Location", "Loop",
-        "GroupLife", "Delay", "Endless"
+        "GroupLife", "Delay", "Divide", "NotFinite", "NotAllowed", "Whole", "Rotation", "Seed", "Endless"
     };
 }
 

@@ -870,8 +870,8 @@ void verifyRejects(const std::filesystem::path& folder)
     constexpr double nan[16]{NAN};
     require(evaluator->setView(nan, perspective) == Result::NonFinite, "Non-finite view rejected.");
 }
-// #395: size.x = Smoothstep(Age, 0, 1 + 1e36 * Life). The edges of particle 40 are too far apart: blocks and one at a time
-// give the same error, the same outputs of the particles before it, and none after it. (A failure reports no node.)
+// #395: size.x = Smoothstep(Age, 0, 1 + 1e36 * Life). The edges of particle 40 are too far apart: its size is 0, in blocks
+// and one at a time, and every other particle has its outputs (#581).
 void verifyFarEdges(const std::filesystem::path& folder)
 {
     const auto program = load(read(folder / "SpriteFarEdges.lfrg"));
@@ -888,12 +888,12 @@ void verifyFarEdges(const std::filesystem::path& folder)
         require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::Ok, "Near edges failed.");
         out.assign(out.size(), -12345.0);
         particles[40].life = 100;
-        require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::InvalidArgument,
-            "Edges that are too far apart are an error.");
-        require(out[39 * program->stride()] != -12345.0 && std::all_of(out.begin() + static_cast<std::ptrdiff_t>(40 * program->stride()),
-            out.end(), [](double value) { return value == -12345.0; }), "Particle 40 is not the one that failed.");
+        require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::Ok,
+            "Edges that are too far apart stop the graph.");
+        require(std::none_of(out.begin(), out.end(), [](double value) { return value == -12345.0 || !std::isfinite(value); }),
+            "A particle has no outputs.");
     }
-    require(outputs[0] == outputs[1], "A failing block leaves different outputs.");
+    require(outputs[0] == outputs[1], "A block with a wrong value leaves different outputs.");
 }
 // #151 fix 2a: blocks of 32 particles give the bits one particle at a time gives, for every fixture graph, and a
 // non-finite input fails with the same status after writing the same outputs.

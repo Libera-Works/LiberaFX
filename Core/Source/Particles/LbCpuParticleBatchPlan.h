@@ -3,7 +3,8 @@
 // no per-particle state is decoded once into steps over SoA columns: `scratch[column * width + particle]`.
 // Every step computes the same float operations in the same order as the interpreter, so a block of particles gives
 // the interpreter's bits. Values run instruction by instruction for the block, then the Signal commands run per
-// particle in dispatch order. Any value error replays the block in the interpreter, which decides the first error.
+// particle in dispatch order. The kernels put a wrong value right where they find it (#581,
+// Vm/LbValueRules.h); a block with one that they cannot is run by the interpreter, and the next one goes on here.
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../Vm/LbLogicalNodes.h"
 
@@ -60,7 +61,7 @@ struct BatchStep final {
     std::uint32_t firstInput = 0;  // into ParticleBatchPlan::inputs / inputTypes
     std::uint8_t inputCount = 0;
     bool inputsFinite = false;     // #270: every input word is finite whenever the step runs (see decodeBatch)
-    bool forSelect = false;        // #359: kLbInstructionForSelect, a particle's bad value stays as NaN
+    bool forSelect = false;        // #359: kLbInstructionForSelect, a wrong value is told only when a Select chose it
     std::uint32_t aux = 0, auxCount = 0;
     std::uint32_t table = 0xffffffffu; // #270: a Curve's CLUT table, or none (its keys)
 };
@@ -236,6 +237,11 @@ struct BatchWork final {
     std::size_t constantsFilled = 0, frameFilled = 0;
     // The step's injection failed: every block fails with it, so the interpreter replays and reports it in order.
     Result uniformStatus = Result::Ok;
+    // #581 (LbValueRules.h): a column may hold an infinity or NaN, from now on: nothing is known to be finite, and what leaves the
+    // block looks at its values.
+    bool wrongValues = false;
+    bool selectWrong = false, selectLook = false; // System::lookAtSelects
+    std::uint32_t selectLooks = 0;
     std::uint32_t failedNode = Instance::kLbNoFailedNode; // #445: the program node of the command that failed last
     std::vector<std::uint32_t> block;      // the chunk being formed (Update only: `chunks` of use)
     std::vector<std::uint32_t> failBlock;  // the failing block's particles and the rest of its chunk

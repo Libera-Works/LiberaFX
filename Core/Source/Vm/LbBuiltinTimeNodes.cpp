@@ -1,4 +1,5 @@
 #include "LbBuiltinNodesInternal.h"
+#include "LbValueNoteTexts.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <algorithm>
 #include <array>
@@ -46,13 +47,11 @@ template <bool normalized> auto evaluateLifetime(CustomNodeInvocation& call) noe
     std::memcpy(&state, call.state, sizeof(state));
     if (!state.captured)
     {
-        if (!std::isfinite(call.inputs[0]) || call.inputs[0] < 0)
-        {
-            return Result::InvalidValueType;
-        }
-        state.duration = call.inputs[0];
+        const auto wrong = !std::isfinite(call.inputs[0]) || call.inputs[0] < 0; // #581
+        state.duration = wrong ? 0.0 : call.inputs[0];
         state.captured = true;
         std::memcpy(call.state, &state, sizeof(state));
+        if (wrong) call.note = &value_notes::kLbLifeTime;
     }
     if (!std::isfinite(call.time) || call.time < 0)
     {
@@ -60,7 +59,7 @@ template <bool normalized> auto evaluateLifetime(CustomNodeInvocation& call) noe
     }
     auto age = std::min(call.time, state.duration);
     call.outputs[0] = normalized ? (state.duration == 0 ? 1 : age / state.duration) : state.duration - age;
-    return Result::Ok;
+    return call.note != nullptr ? Result::ValueReplaced : Result::Ok;
 }
 
 template <bool normalized> auto makeLifetimeDescriptor() noexcept -> CustomNodeDescriptor
@@ -97,9 +96,7 @@ auto hostTimeNodeDescriptors() noexcept -> const builtin_node_detail::HostTimeNo
 auto evaluateScalability(CustomNodeInvocation& call) noexcept -> Result
 {
     const auto tier = builtin_node_detail::effectiveQualityTier(call.quality);
-    const auto value = tier < 4 ? call.inputs[tier] : call.inputs[4];
-    if (!std::isfinite(value)) return Result::NonFinite;
-    call.outputs[0] = value;
+    call.outputs[0] = tier < 4 ? call.inputs[tier] : call.inputs[4];
     return Result::Ok;
 }
 

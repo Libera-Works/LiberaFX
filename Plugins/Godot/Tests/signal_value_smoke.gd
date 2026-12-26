@@ -107,9 +107,17 @@ func run() -> void:
 		check(left.size() == 1 and left[0].instance_id == str(instances[0]) and named("pong").size() == 1,
 			"the forced instance's report is dropped, the others arrive: %d, %d" % [left.size(), named("pong").size()])
 	player.stop()
-	# #445: an effect that divides by 0 after half a second stops, and the message names the node.
-	var wrong := FileAccess.get_file_as_string("res://PreviewFailure.node")
+	# #581: an effect that divides by 0 after half a second plays on, and the message names the node.
 	var link := Link.start(player)
+	var wrong := FileAccess.get_file_as_string("res://PreviewWrongValue.node")
+	link.feed([Link.frame(1, 6, 0, 0.1, FileAccess.get_file_as_bytes("res://PreviewWrongValue.lfxp"))])
+	check(link.problems.is_empty() and link.statistics().is_empty(), "an effect without a wrong value and Signals has no report: %s %s" % [link.problems, link.statistics()])
+	link.feed([Link.frame(2, 7, 6, 1.0)], 1.1)
+	check(link.problems.is_empty() and player.is_playing() and link.statistics().contains('"effects":[{"values":[{"note":"Divide","nodes":["%s"' % wrong),
+			"the message names %s: %s %s" % [wrong, link.problems, link.statistics()])
+
+	# #445: an effect that stops after half a second (a broken program): the message names the node.
+	wrong = FileAccess.get_file_as_string("res://PreviewFailure.node")
 	check(link.feed([Link.frame(1, 8, 0, 0.1, FileAccess.get_file_as_bytes("res://PreviewFailure.lfxp"))]) and link.statistics().is_empty(),
 			"PreviewFailure.lfxp plays, and an effect without an error and Signals has no report: %s %s" % [link.problems, link.statistics()])
 	link.feed([Link.frame(2, 9, 8, 1.0)])
@@ -117,8 +125,8 @@ func run() -> void:
 		if not link.problems.is_empty():
 			break
 		link.feed([])
-	check(link.problems.size() == 1 and link.problems[0].contains("result 9") and link.get_state() == Link.State.CONNECTED
-			and link.statistics().contains('"effects":[{"failure":{"result":9,"nodes":["%s"' % wrong),
+	check(link.problems.size() == 1 and link.problems[0].contains("result 1") and link.get_state() == Link.State.CONNECTED
+			and link.statistics().contains('"effects":[{"failure":{"result":1,"nodes":["%s"' % wrong),
 			"the error names %s: %s %s" % [wrong, link.problems, link.statistics()])
 	link.feed([])
 	check(link.problems.is_empty() and link.sent.is_empty(), "and is said once: %s %s" % [link.problems, link.sent])
@@ -126,7 +134,7 @@ func run() -> void:
 			and not link.statistics().contains('"failure"'), "the next program does not repeat it: %s" % [link.sent])
 	# An effect that fails in its first step is refused; the preview keeps its player, and the next program plays.
 	link.feed([Link.frame(1, 11, 0, 0.0, FileAccess.get_file_as_bytes("res://PreviewFailureAtStart.lfxp"))], 1.1)
-	check(link.problems.size() == 1 and link.problems[0].contains("result 9"), "the failing start is told: %s" % [link.problems])
+	check(link.problems.size() == 1 and link.problems[0].contains("result 1"), "the failing start is told: %s" % [link.problems])
 	link.feed([])
 	check(link.problems.is_empty(), "the failing start is said once: %s" % [link.problems])
 	check(link.feed([Link.frame(1, 12, 0, 0.0, bytes)], 1.1) and player.is_playing(), "the program after it plays: %s" % [link.problems])

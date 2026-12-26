@@ -107,8 +107,8 @@ descriptor (types, widths, colour flags, branch count) once.
 
 Each instruction starts with a u32: `op` (bits 0-15, `LbVmOp`), flags (bits 16-23), operand count (bits 24-31).
 Flag bit 0 (#359) is allowed on a table operation, `Curve` and `CallParameter`: only a Select reads the result as one of
-its two values, directly or through other instructions with the bit. A result that is no finite number is then kept as
-NaN and does not stop the evaluation; the Select that chooses it does ([value-logic.md](value-logic.md)). All other
+its two values, directly or through other instructions with the bit. A wrong result (a division by zero) is then
+told only if a Select chooses it ([value-logic.md](value-logic.md)). All other
 flags are zero; the loader refuses them.
 Operands follow as u32. A **destination** is a work word offset. A **source** is a work word offset, or a constant pool
 offset with bit 31 set. A binary operation is 16 bytes.
@@ -129,8 +129,9 @@ instructions follow the table:
 | `CallSignal` | node, type, input sources... | A custom Signal node; its inputs are read when the Signal is dispatched |
 | `Logical` | node, type, dst, input sources... | A logical event node (Core descriptors) |
 
-Arithmetic is IEEE binary32 in the order the design states, with no contraction. As before, a non-finite result, a
-Float division by zero, Int32 overflow and Int32 division by zero stop evaluation with an error. Matrix, quaternion and
+Arithmetic is IEEE binary32 in the order the design states, with no contraction. A division by zero gives 0, Int32
+overflow the nearest number, and a non-finite result stays until it leaves the program, where it is 0; the author is told (#581,
+[one-vm-source.md](one-vm-source.md), decision B). Matrix, quaternion and
 transcendental operations use `LbTypedMath` and `LbDeterministicMath`; a singular inverse or failed decompose writes
 zeros and `valid = 0`.
 

@@ -161,7 +161,7 @@ Findings:
 
 The element-wise built-in nodes (Abs … Mad, Compose) now run column by column on a block with the same per-element
 function as the scalar path (`laneValue`), so results are bit-identical; any non-finite input or output, or a lane
-error, reruns the block per particle so the first error and its code stay those of the scalar order.
+error, reruns the block per particle. Since #581 that gives 0 to the wrong particles and changes no other one; no value stops the effect.
 
 | | `advance` CMake | `advance` Unreal (timers on) | Unreal component (timers on) | Compose cycles CMake / Unreal |
 | --- | --- | --- | --- | --- |
@@ -483,8 +483,8 @@ it, that node's id; plus the particle evaluations on each path since the scope s
   `GameIo`, `EnumSelect`, `Logical`, `BranchGuard`, `StatefulNode`, `CustomNodeState`, `ParticleRead` (a particle
   operation that is not pure; before part 2 also nearby particles, Fields, scene depth and Spawn Index), `Operation`, `SignalFlow`,
   `BoundCustomInput`, `Columns`, `OutOfMemory`, `SpawnNeedsUpdate`; `Disabled` when the host turned batching off.
-- Step-time reasons: `Events` (events or signals delivered into the system this step), `ValueError` (a block failed;
-  the system stays on the interpreter), `TimeContext`.
+- Step-time reasons: `Events` (events or signals delivered into the system this step), `ValueError` (the interpreter ran a
+  block of this step, for a wrong value that the kernels cannot put right; the other blocks and the next steps stay on the batch path, #581), `TimeContext`.
 - Reported through `SystemStatistics::stages`, the C ABI (`LiberaSystemStatistics` grew from 72 to 144 bytes, fields
   at the end; `LIBERA_CPU_BATCH_FALLBACK_*`, `libera_cpu_batch_fallback_name`), the editor's Statistics card (a line
   per stage that left the batch path, with the node name) and `libera_statistics` (MCP: `spawn` / `update` with

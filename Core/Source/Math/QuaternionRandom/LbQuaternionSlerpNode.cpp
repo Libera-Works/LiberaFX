@@ -12,7 +12,7 @@ auto quaternionSlerp(CustomNodeInvocation& call) noexcept -> Result
     auto result = math::LbQuaternion{};
     if (!math::slerpQuaternion(quaternionInput(call), quaternionInput(call, 1), call.inputs[8], result))
     {
-        return Result::InvalidArgument;
+        call.note = &value_notes::kLbRotation;
     }
     return output(call, result);
 }

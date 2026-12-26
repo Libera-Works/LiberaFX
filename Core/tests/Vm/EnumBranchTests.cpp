@@ -422,7 +422,8 @@ void verifyInactiveDivideAndDefaults()
     auto selector = ParameterHandle{};
     LIBERAFX_CHECK(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
     LIBERAFX_CHECK(instance.setParameter(selector, 1) == Result::Ok);
-    LIBERAFX_CHECK(update(instance, 1) == Result::DivideByZero);
+    LIBERAFX_CHECK(update(instance, 1) == Result::Ok); // #581
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 0);
     LIBERAFX_CHECK(instance.setParameter(selector, 99) == Result::Ok);
     LIBERAFX_CHECK(update(instance, 2) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), -7);

@@ -12,13 +12,10 @@ auto quaternionRotateVector(CustomNodeInvocation& call) noexcept -> Result
     auto unit = math::LbQuaternion{};
     if (!math::normalizeQuaternion(quaternionInput(call), unit))
     {
-        return Result::InvalidArgument;
+        call.note = &value_notes::kLbRotation;
     }
     auto result = math::LbVector{};
-    if (!math::rotateByQuaternion(unit, vectorInput(call, 1), result))
-    {
-        return Result::NonFinite;
-    }
+    math::rotateByQuaternion(unit, vectorInput(call, 1), result);
     return output(call, result);
 }
 }

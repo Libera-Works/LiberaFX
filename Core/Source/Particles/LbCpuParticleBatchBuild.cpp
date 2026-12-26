@@ -61,7 +61,7 @@ void System::buildBatch(std::uint32_t stageIndex)
         return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     }
     // Eligible stages have no persistent state; their only mutable inputs are the per-step bound inputs. A single VM a
-    // thread (StageVm) serves unbatched births and the ordered replay after a value error; with bound inputs it owns the
+    // thread (StageVm) serves unbatched births and the ordered replay after a wrong value; with bound inputs it owns the
     // defaults they are written into, so refreshBatchInputs reads back exactly what the interpreter evaluates with.
     // The first is made here: a stage whose VM cannot start has no plan.
     try

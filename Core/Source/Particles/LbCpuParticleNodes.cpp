@@ -876,7 +876,7 @@ auto System::ParticleOps::setAttribute(System& system, const Callback& context, 
     else
     {
         const auto moved = moveParticle(particleData, particle, call.inputs, static_cast<float>(system.deltaOf(particle)));
-        if (moved != Result::Ok) return moved;
+        wrong = moved != Result::Ok;
     }
     call.selectedBranch = 0;
     if (!wrong) return Result::Ok;

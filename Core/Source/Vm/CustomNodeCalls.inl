@@ -109,18 +109,37 @@ auto Instance::callCustom(std::uint32_t index, const std::uint32_t* operands, co
         status = signalObserver_(signalObserverContext_, program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{index} * 16);
         if (status != Result::Ok) return status;
     }
+    if (wrongValues_ && signal) // #581: the values leave the graph
+        for (auto input = 0u; input < descriptor->inputCount; ++input)
+            if (inputSlots[input].type != kLbTypeInt32) value_rules::leave(inputs + inputSlots[input].offset, inputSlots[input].words);
     status = descriptor->function(invocation);
+    const auto finiteInputs = [&]() noexcept {
+        for (auto input = 0u; input < descriptor->inputCount; ++input)
+            for (auto word = 0u; word < inputSlots[input].words; ++word)
+                if (inputSlots[input].type != kLbTypeInt32 && !std::isfinite(inputs[inputSlots[input].offset + word])) return false;
+        return true;
+    };
     if (status != Result::Ok)
     {
-        if (status != Result::ValueReplaced) return status;
-        program_->tellValue(index, invocation.note); // #581
+        // #581: a node that does not know what to do with a value gives 0.
+        const auto* note = status == Result::ValueReplaced ? invocation.note : value_rules::noteOf(status);
+        if (status != Result::ValueReplaced)
+        {
+            if (note == nullptr) return status;
+            if (!signal) std::fill_n(invocation.outputs, outputWords, 0.0f);
+            else if (invocation.selectedBranch == 0xff) invocation.selectedBranch = 0; // the Signal goes on
+            if (!finiteInputs()) note = nullptr;
+        }
+        tellWrong(index, note);
     }
     for (auto output = 0u; output < descriptor->outputCount; ++output)
     {
         if (outputSlots[output].type == kLbTypeInt32) continue;
         for (auto word = 0u; word < outputSlots[output].words; ++word)
         {
-            if (!std::isfinite(invocation.outputs[outputSlots[output].offset + word])) return Result::NonFinite;
+            if (std::isfinite(invocation.outputs[outputSlots[output].offset + word])) continue;
+            tellWrong(index, finiteInputs() ? &value_notes::kLbNotFinite : nullptr);
+            wrongValues_ = true;
         }
     }
     if (invocationOut != nullptr) *invocationOut = invocation;
@@ -160,7 +179,8 @@ auto Instance::callLogical(std::uint32_t index, const std::uint32_t* operands, s
     {
         types[input] = floatTypeForWidth(descriptor->inputWidths[input]);
         auto source = operandPointer(operands[3 + input]);
-        for (auto lane = 0u; lane < descriptor->inputWidths[input]; ++lane) inputs[input * 4 + lane] = source[lane];
+        for (auto lane = 0u; lane < descriptor->inputWidths[input]; ++lane)
+            inputs[input * 4 + lane] = !wrongValues_ || std::isfinite(source[lane]) ? source[lane] : 0.0f; // #581
     }
     for (auto lane = 0u; lane < descriptor->outputWidth; ++lane) outputs[lane] = output[lane];
     auto state = reinterpret_cast<std::uint8_t*>(work_) + stateOffset(program_->bindings_, index);
@@ -210,8 +230,8 @@ auto Instance::callLogical(std::uint32_t index, const std::uint32_t* operands, s
     for (auto lane = 0u; lane < descriptor->outputWidth; ++lane)
     {
         auto value = static_cast<float>(outputs[lane]);
-        if (!std::isfinite(value)) return Result::NonFinite;
-        output[lane] = value;
+        if (!std::isfinite(value)) program_->tellValue(index, &value_notes::kLbNotFinite); // #581
+        output[lane] = value_rules::leaving(value);
     }
     emitted = invocation.emittedBranches;
     captured = invocation.captureSignalValue;

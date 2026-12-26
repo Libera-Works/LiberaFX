@@ -7,6 +7,7 @@
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <array>
 #include <cmath>
+#include <utility>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -157,10 +158,14 @@ void runGuards()
     LIBERAFX_CHECK(evaluate(2, input(0.3, 0.2, 0.1, 1, 3, 1.5), out) == Result::Ok && out[0] == 0);
     // Outside the coordinate domain: 0.
     LIBERAFX_CHECK(evaluate(1, input(2000000, 0, 0, 1), out) == Result::Ok && out[0] == 0);
-    // A seed must be a whole number 0..4294967295; non-finite inputs are errors.
-    LIBERAFX_CHECK(evaluate(1, input(0.3, 0.2, 0.1, 1.5), out) == Result::InvalidArgument);
-    LIBERAFX_CHECK(evaluate(1, input(0.3, 0.2, 0.1, -1), out) == Result::InvalidArgument);
-    LIBERAFX_CHECK(evaluate(3, input(std::nan(""), 0.2, 0.1, 1), out) == Result::NonFinite);
+    // #581: another seed than a whole number 0..4294967295 is the nearest one; an input that is not finite gives 0.
+    for (const auto& [seed, nearest] : {std::pair{1.5, 1.0}, std::pair{-1.0, 0.0}})
+    {
+        LIBERAFX_CHECK(evaluate(1, input(0.3, 0.2, 0.1, seed), out) == Result::ValueReplaced);
+        const auto replaced = out[0];
+        LIBERAFX_CHECK(evaluate(1, input(0.3, 0.2, 0.1, nearest), out) == Result::Ok && out[0] == replaced);
+    }
+    LIBERAFX_CHECK(evaluate(3, input(std::nan(""), 0.2, 0.1, 1), out) == Result::NonFinite); // the VM makes 0 of it
     // Turbulence stays in 0..1, Fbm in -1..1.
     for (auto i = 0; i < 200; ++i)
     {

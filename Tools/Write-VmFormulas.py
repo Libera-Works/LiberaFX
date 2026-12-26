@@ -233,7 +233,7 @@ def cpu_value(operation: dict) -> list[str]:
 
 
 def render_cpu(operations: list[dict]) -> str:
-    lines = [NOTE, "// The CPU VM's nodes and batch loops call these; an input that is not allowed is their error.", "#pragma once", "",
+    lines = [NOTE, "// The CPU VM's nodes and batch loops call these; an input that is not allowed gives 0, and they tell it.", "#pragma once", "",
              '#include "../Math/LbFloatPolicy.h"', '#include "../Math/LbDeterministicMath.h"', '#include "../Gpu/LbLslCpp.h"', '#include "liberafx/engine/Host/LbRuntimeResult.h"', "",
              "#include <algorithm>", "#include <cmath>", "#include <cstdint>", "",
              "namespace liberafx::vm_formula", "{", "using gpu_reference::abs;", "using gpu_reference::asfloat;", "using gpu_reference::asuint;", "using gpu_reference::ceil;", "using gpu_reference::floor;",

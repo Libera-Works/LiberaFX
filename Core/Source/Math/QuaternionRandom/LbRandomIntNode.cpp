@@ -14,12 +14,7 @@ auto randomInt(CustomNodeInvocation& call) noexcept -> Result
     {
         return Result::InvalidArgument;
     }
-    auto low = call.inputs[8], high = call.inputs[12];
-    if (low < -2147483648.0 || low > 2147483647.0 || low != std::floor(low) ||
-        high < -2147483648.0 || high > 2147483647.0 || high != std::floor(high))
-    {
-        return Result::InvalidArgument;
-    }
+    const auto low = wholeInput(call, 2, -2147483648.0, 2147483647.0), high = wholeInput(call, 3, -2147483648.0, 2147483647.0);
     return output(call, std::array<double, 1>{static_cast<double>(math::randomInteger(
         seed, sampleIndex, static_cast<std::int32_t>(low), static_cast<std::int32_t>(high), streamBase))});
 }

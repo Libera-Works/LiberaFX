@@ -19,6 +19,7 @@ auto System::attributeNote(std::uint32_t operation) noexcept -> const ValueNoteT
     {
     case 0x23: return &value_notes::kLbSize;
     case 0x24: return &value_notes::kLbLifetime;
+    case 0x25: return &value_notes::kLbNotFinite;
     case 0x26: return &value_notes::kLbAge;
     default: return nullptr;
     }
@@ -375,6 +376,23 @@ auto System::runBatchCommands(BatchWork& work, const std::uint32_t* particles, s
     return Result::Ok;
 }
 
+// #581: what the commands and the outputs read, and what is kept for the next step, leaves the program here.
+void System::leaveValues(BatchWork& work, std::size_t size) noexcept
+{
+    const auto& plan = *work.plan;
+    const auto leave = [&](std::uint32_t column, unsigned words) {
+        for (auto word = 0u; word < words; ++word) value_rules::leave(work.column(column + word), size);
+    };
+    const auto input = [&](std::uint32_t index) {
+        if (plan.inputTypes[index] != kLbTypeInt32) leave(plan.inputs[index], vmTypeWords(plan.inputTypes[index]));
+    };
+    for (const auto& command : plan.commands)
+        if (command.operation != kLbPublishSignal)
+            for (auto index = 0u; index < command.inputCount; ++index) input(command.firstInput + index);
+    for (const auto& output : plan.extra().outputs) input(output.input);
+    for (const auto& node : plan.extra().temporals) leave(node.input, node.settings.width);
+}
+
 auto System::evaluateBatch(BatchWork& work, const std::uint32_t* particles, std::size_t size, double time,
     const HostQualitySnapshot& quality, bool* commandsStarted, std::vector<std::uint32_t>* deaths,
     std::size_t* failedAt, BatchEvents* blockEvents) noexcept -> Result
@@ -399,6 +417,7 @@ auto System::evaluateBatch(BatchWork& work, const std::uint32_t* particles, std:
             if (status == Result::Ok)
             {
                 if (commandsStarted) *commandsStarted = true;
+                if (work.wrongValues) leaveValues(work, count);
                 status = runBatchCommands(work, particles + first, 0, count, deaths, blockEvents);
             }
             if (status != Result::Ok)
@@ -413,6 +432,7 @@ auto System::evaluateBatch(BatchWork& work, const std::uint32_t* particles, std:
     // All values are sampled before Signals, as in the interpreter. The Update caller requests ordered retirement as
     // well as the marker that distinguishes pure failures from already committed commands.
     if (commandsStarted) *commandsStarted = true;
+    if (work.wrongValues) leaveValues(work, size);
     for (auto first = std::size_t{}; first < size; first += kLbBatchLanes)
     {
         status = runBatchCommands(work, particles, first, std::min<std::size_t>(kLbBatchLanes, size - first), deaths, blockEvents);

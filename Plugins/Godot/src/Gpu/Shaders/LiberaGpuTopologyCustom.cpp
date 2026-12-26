@@ -1295,6 +1295,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
         LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
+// #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
+// (Core/Source/Vm/LbValueRules.h). Between the operations an infinity stays.
+uvec4 LiberaGpuLeaving(uvec4 bits)
+{
+    return uvec4(LiberaFinite(asfloat(bits.x)) ? bits.x : 0u, LiberaFinite(asfloat(bits.y)) ? bits.y : 0u,
+        LiberaFinite(asfloat(bits.z)) ? bits.z : 0u, LiberaFinite(asfloat(bits.w)) ? bits.w : 0u);
+}
+
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
@@ -1366,7 +1374,8 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
         uint markers = first + ((samples * bits + 31u) >> 5u);
         if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
-    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+)LFX"
+R"LFX(    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
     return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
 }
@@ -1620,7 +1629,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
-// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+)LFX"
+R"LFX(// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
 {
@@ -1761,7 +1771,7 @@ void EvaluateMain(uvec3 id)
         }
         else if (op == 18u)
         {
-            vec4 v = asfloat(a);
+            vec4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
@@ -3136,6 +3146,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
         LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
+// #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
+// (Core/Source/Vm/LbValueRules.h). Between the operations an infinity stays.
+uvec4 LiberaGpuLeaving(uvec4 bits)
+{
+    return uvec4(LiberaFinite(asfloat(bits.x)) ? bits.x : 0u, LiberaFinite(asfloat(bits.y)) ? bits.y : 0u,
+        LiberaFinite(asfloat(bits.z)) ? bits.z : 0u, LiberaFinite(asfloat(bits.w)) ? bits.w : 0u);
+}
+
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
@@ -3207,7 +3225,8 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
         uint markers = first + ((samples * bits + 31u) >> 5u);
         if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
-    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+)LFX"
+R"LFX(    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
     return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
 }
@@ -3461,7 +3480,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
-// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+)LFX"
+R"LFX(// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
 {
@@ -3602,7 +3622,7 @@ void EvaluateMain(uvec3 id)
         }
         else if (op == 18u)
         {
-            vec4 v = asfloat(a);
+            vec4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
@@ -4977,6 +4997,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
         LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
+// #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
+// (Core/Source/Vm/LbValueRules.h). Between the operations an infinity stays.
+uvec4 LiberaGpuLeaving(uvec4 bits)
+{
+    return uvec4(LiberaFinite(asfloat(bits.x)) ? bits.x : 0u, LiberaFinite(asfloat(bits.y)) ? bits.y : 0u,
+        LiberaFinite(asfloat(bits.z)) ? bits.z : 0u, LiberaFinite(asfloat(bits.w)) ? bits.w : 0u);
+}
+
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
@@ -5048,7 +5076,8 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
         uint markers = first + ((samples * bits + 31u) >> 5u);
         if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
-    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+)LFX"
+R"LFX(    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
     return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
 }
@@ -5302,7 +5331,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
-// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+)LFX"
+R"LFX(// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
 {
@@ -5443,7 +5473,7 @@ void EvaluateMain(uvec3 id)
         }
         else if (op == 18u)
         {
-            vec4 v = asfloat(a);
+            vec4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;

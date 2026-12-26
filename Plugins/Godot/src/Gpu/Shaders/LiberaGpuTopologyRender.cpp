@@ -1221,6 +1221,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
         LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
+// #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
+// (Core/Source/Vm/LbValueRules.h). Between the operations an infinity stays.
+uvec4 LiberaGpuLeaving(uvec4 bits)
+{
+    return uvec4(LiberaFinite(asfloat(bits.x)) ? bits.x : 0u, LiberaFinite(asfloat(bits.y)) ? bits.y : 0u,
+        LiberaFinite(asfloat(bits.z)) ? bits.z : 0u, LiberaFinite(asfloat(bits.w)) ? bits.w : 0u);
+}
+
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
@@ -1325,7 +1333,8 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     if (destination == 0xffffffffu) return;
     uint lanes = LiberaGpuLanes(type);
     _Registers[destination * stride + particle]=v.x;
-    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
+)LFX"
+R"LFX(    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
     if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
@@ -1577,7 +1586,8 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 
 // The strip's direction at the point here between the points before and after it (repeated at an open strip's ends).
 // Where the strip folds back onto itself, over links of any length, it is the chord of the quad: the chords of the two quads there are opposite,
-// so both place the same edge, with left and right exchanged.
+)LFX"
+R"LFX(// so both place the same edge, with left and right exchanged.
 vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord)
 {
     vec3 none = vec3(0.0, 0.0, 0.0);
@@ -1814,7 +1824,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #define LIBERA_IMPORT_GPURIBBONSPARE
 // #301: the spare side directions of a built strip. A strip whose direction is parallel to its facing reference has no
 // side of its own there (the cross product is zero); the draw then takes the direction the strip turns in, stored with
-// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
+)LFX"
+R"LFX(// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
 // the rule itself is GpuTopologyStrip's (LiberaTopologyStripSpareStep), the CPU strip's is LbRibbonFrame.h.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -2072,7 +2083,7 @@ void EvaluateMain(uvec3 id)
         else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
         else if (op == 18u)
         {
-            vec4 v = asfloat(a);
+            vec4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
@@ -2092,7 +2103,8 @@ void FrameMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
-    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
+)LFX"
+R"LFX(    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
     {
@@ -3378,6 +3390,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
         LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
+// #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
+// (Core/Source/Vm/LbValueRules.h). Between the operations an infinity stays.
+uvec4 LiberaGpuLeaving(uvec4 bits)
+{
+    return uvec4(LiberaFinite(asfloat(bits.x)) ? bits.x : 0u, LiberaFinite(asfloat(bits.y)) ? bits.y : 0u,
+        LiberaFinite(asfloat(bits.z)) ? bits.z : 0u, LiberaFinite(asfloat(bits.w)) ? bits.w : 0u);
+}
+
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
@@ -3482,7 +3502,8 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     if (destination == 0xffffffffu) return;
     uint lanes = LiberaGpuLanes(type);
     _Registers[destination * stride + particle]=v.x;
-    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
+)LFX"
+R"LFX(    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
     if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
@@ -3734,7 +3755,8 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 
 // The strip's direction at the point here between the points before and after it (repeated at an open strip's ends).
 // Where the strip folds back onto itself, over links of any length, it is the chord of the quad: the chords of the two quads there are opposite,
-// so both place the same edge, with left and right exchanged.
+)LFX"
+R"LFX(// so both place the same edge, with left and right exchanged.
 vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord)
 {
     vec3 none = vec3(0.0, 0.0, 0.0);
@@ -3971,7 +3993,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #define LIBERA_IMPORT_GPURIBBONSPARE
 // #301: the spare side directions of a built strip. A strip whose direction is parallel to its facing reference has no
 // side of its own there (the cross product is zero); the draw then takes the direction the strip turns in, stored with
-// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
+)LFX"
+R"LFX(// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
 // the rule itself is GpuTopologyStrip's (LiberaTopologyStripSpareStep), the CPU strip's is LbRibbonFrame.h.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -4229,7 +4252,7 @@ void EvaluateMain(uvec3 id)
         else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
         else if (op == 18u)
         {
-            vec4 v = asfloat(a);
+            vec4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
@@ -4249,7 +4272,8 @@ void FrameMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
-    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
+)LFX"
+R"LFX(    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
     {
@@ -5535,6 +5559,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
         LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
+// #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
+// (Core/Source/Vm/LbValueRules.h). Between the operations an infinity stays.
+uvec4 LiberaGpuLeaving(uvec4 bits)
+{
+    return uvec4(LiberaFinite(asfloat(bits.x)) ? bits.x : 0u, LiberaFinite(asfloat(bits.y)) ? bits.y : 0u,
+        LiberaFinite(asfloat(bits.z)) ? bits.z : 0u, LiberaFinite(asfloat(bits.w)) ? bits.w : 0u);
+}
+
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
@@ -5639,7 +5671,8 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     if (destination == 0xffffffffu) return;
     uint lanes = LiberaGpuLanes(type);
     _Registers[destination * stride + particle]=v.x;
-    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
+)LFX"
+R"LFX(    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
     if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
@@ -5891,7 +5924,8 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 
 // The strip's direction at the point here between the points before and after it (repeated at an open strip's ends).
 // Where the strip folds back onto itself, over links of any length, it is the chord of the quad: the chords of the two quads there are opposite,
-// so both place the same edge, with left and right exchanged.
+)LFX"
+R"LFX(// so both place the same edge, with left and right exchanged.
 vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord)
 {
     vec3 none = vec3(0.0, 0.0, 0.0);
@@ -6128,7 +6162,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #define LIBERA_IMPORT_GPURIBBONSPARE
 // #301: the spare side directions of a built strip. A strip whose direction is parallel to its facing reference has no
 // side of its own there (the cross product is zero); the draw then takes the direction the strip turns in, stored with
-// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
+)LFX"
+R"LFX(// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
 // the rule itself is GpuTopologyStrip's (LiberaTopologyStripSpareStep), the CPU strip's is LbRibbonFrame.h.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -6386,7 +6421,7 @@ void EvaluateMain(uvec3 id)
         else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
         else if (op == 18u)
         {
-            vec4 v = asfloat(a);
+            vec4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
@@ -6406,7 +6441,8 @@ void FrameMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
-    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
+)LFX"
+R"LFX(    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
     {

@@ -4,6 +4,7 @@
 #include "LbRenderGraphBatch.h"
 #include "../Particles/LbCpuParticleBatchDecode.h"
 #include "../Particles/LbCpuParticleBatchKernels.h"
+#include "../Vm/LbValueRules.h"
 #include "../Math/LbCurveLut.h"
 
 #include <algorithm>
@@ -301,7 +302,7 @@ auto call(BatchWork& work, const BatchStep& step, const Instance& instance, std:
                 std::memcpy(inputs + inputSlots[input].offset + word, column + std::size_t{word} * kLbLanes + p, sizeof(float));
         }
         const auto status = descriptor->function(invocation);
-        if (status != Result::Ok && status != Result::ValueReplaced) return status;
+        if (status != Result::Ok) return status;
         for (auto output = 0u; output < descriptor->outputCount; ++output)
         {
             if (outputSlots[output].type == kLbTypeInt32) continue;
@@ -323,11 +324,13 @@ auto run(RenderGraphBatch& batch, const std::vector<BatchStep>& steps, const Ins
     {
         auto* out = work.column(step.output);
         auto status = Result::Ok;
-        if (step.forSelect && step.kind != BatchStepKind::Table && !cpu_particle_batch_kernels_detail::readsFinite(work, step, size))
-            return Result::NonFinite; // #359: the interpreter keeps the NaN of such a node
         switch (step.kind)
         {
-        case BatchStepKind::Table: status = cpu_particle_batch_kernels_detail::table(work, step, size); break;
+        case BatchStepKind::Table:
+            // #581: any other wrong value has the interpreter run the block, which tells it.
+            status = cpu_particle_batch_kernels_detail::table(work, step, size);
+            if (step.forSelect && value_rules::noteOf(status) != nullptr) status = Result::Ok;
+            break;
         case BatchStepKind::Time: std::fill_n(out, size, time); break;
         case BatchStepKind::Curve:
         {

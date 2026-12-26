@@ -36,6 +36,17 @@ inline constexpr ValueNoteText kLbLoop{"Loop",
 inline constexpr ValueNoteText kLbLifeTime{"GroupLife",
     "The Life Time of a group was below 0 or not a number. The effect plays on with 0, so the group ends at once."};
 inline constexpr ValueNoteText kLbDelay{"Delay", "The time of a Delay was below 0 or not a number. The effect plays on with 0."};
+inline constexpr ValueNoteText kLbDivide{"Divide", "A node divided by 0. The effect plays on with 0."};
+inline constexpr ValueNoteText kLbNotFinite{"NotFinite",
+    "The result of a node was too large, or no number at all. The effect plays on, with 0 where the value is used."};
+inline constexpr ValueNoteText kLbNotAllowed{"NotAllowed",
+    "A node got a number that it has no result for, such as the square root of a number below 0. The effect plays on with 0."};
+inline constexpr ValueNoteText kLbWhole{"Whole",
+    "A whole number was too large (they go from -2,147,483,648 to 2,147,483,647). The effect plays on with the nearest one."};
+inline constexpr ValueNoteText kLbRotation{"Rotation",
+    "A rotation had only zeros, which is no direction. The effect plays on without that rotation."};
+inline constexpr ValueNoteText kLbSeed{"Seed",
+    "A Seed, a Sample Index or a limit of whole numbers was no whole number in its range. The effect plays on with the nearest one."};
 inline constexpr ValueNoteText kLbEndless{"Endless",
     "Signals start each other without end here, or too many nodes in one step. The effect plays on, but what was left of them "
     "in that step is lost."};

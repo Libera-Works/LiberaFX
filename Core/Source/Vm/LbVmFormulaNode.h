@@ -1,9 +1,11 @@
 #pragma once
 
 // #395: the CPU VM's side of an operation from Core/Shared/Vm/Formulas.lsl, written once for all of them. The formula
-// itself is in LbVmFormulas.generated.h. The CPU's rule for errors: a number that is not finite, on either side, is
-// NonFinite; an input that the operation does not allow has the error that the formula names. (The GPU gives 0 for both.)
+// itself is in LbVmFormulas.generated.h. The rule for errors is the GPU's (#581): 0 in the lane whose
+// input is not finite or not allowed, or whose result is not finite. The node then tells it (ValueReplaced); an input that is not
+// finite was told where it comes from.
 #include "LbVmFormulas.generated.h"
+#include "LbValueNoteTexts.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 
 #include <cstddef>
@@ -22,18 +24,35 @@ template <typename Formula> constexpr auto laneOf(std::size_t input, unsigned la
 template <typename Formula, unsigned width>
 inline constexpr auto inputColumnCount = std::size_t{Formula::kShared ? (Formula::kInputs - 1) * width + 1 : Formula::kInputs * width};
 
+template <typename Formula>
+inline constexpr const ValueNoteText* notAllowed = Formula::kError == Result::DivideByZero ? &value_notes::kLbDivide : &value_notes::kLbNotAllowed;
+
 template <typename Formula, unsigned width, std::size_t... Input>
 auto evaluateLanes(CustomNodeInvocation& call, std::index_sequence<Input...>) noexcept -> Result
 {
+    auto status = Result::Ok;
+    const auto replace = [&](unsigned lane, const ValueNoteText* note) noexcept {
+        call.outputs[lane] = 0.0f;
+        if (status == Result::Ok || call.note == nullptr) call.note = note;
+        status = Result::ValueReplaced;
+    };
     for (auto lane = 0u; lane < width; ++lane)
     {
-        if (!(LiberaFinite(call.inputs[Input * 4 + laneOf<Formula>(Input, lane)]) && ...)) return Result::NonFinite;
-        if (!Formula::allowed(call.inputs[Input * 4 + laneOf<Formula>(Input, lane)]...)) return Formula::kError;
+        if (!(LiberaFinite(call.inputs[Input * 4 + laneOf<Formula>(Input, lane)]) && ...))
+        {
+            replace(lane, nullptr);
+            continue;
+        }
+        if (!Formula::allowed(call.inputs[Input * 4 + laneOf<Formula>(Input, lane)]...))
+        {
+            replace(lane, notAllowed<Formula>);
+            continue;
+        }
         const auto value = Formula::value(call.inputs[Input * 4 + laneOf<Formula>(Input, lane)]...);
-        if (!LiberaFinite(value)) return Result::NonFinite;
-        call.outputs[lane] = value;
+        if (LiberaFinite(value)) call.outputs[lane] = value;
+        else replace(lane, &value_notes::kLbNotFinite);
     }
-    return Result::Ok;
+    return status;
 }
 
 template <typename Formula, unsigned width> auto evaluate(CustomNodeInvocation& call) noexcept -> Result
@@ -81,7 +100,9 @@ auto evaluateBatch(CustomNodeInvocation& call, std::size_t count, const float* c
     for (auto lane = 0u; lane < width && valid; ++lane)
         valid = evaluateColumn<Formula>(count, outputColumns[lane], inputColumns[Input * width + laneOf<Formula>(Input, lane)]...);
     if (valid) return Result::Ok;
-    // Particle by particle, so the first error and its code are those of the scalar order.
+    // Particle by particle: only the wrong ones get 0.
+    auto worst = Result::Ok;
+    call.note = nullptr;
     float inputs[Formula::kInputs * 4]{};
     float outputs[4]{};
     auto scalar = call;
@@ -90,11 +111,14 @@ auto evaluateBatch(CustomNodeInvocation& call, std::size_t count, const float* c
     for (auto particle = std::size_t{}; particle < count; ++particle)
     {
         for (auto lane = 0u; lane < width; ++lane) ((inputs[Input * 4 + lane] = inputColumns[Input * width + laneOf<Formula>(Input, lane)][particle]), ...);
-        const auto status = evaluateLanes<Formula, width>(scalar, order);
-        if (status != Result::Ok) return status;
+        if (evaluateLanes<Formula, width>(scalar, order) != Result::Ok)
+        {
+            worst = Result::ValueReplaced;
+            if (call.note == nullptr) call.note = scalar.note;
+        }
         for (auto lane = 0u; lane < width; ++lane) outputColumns[lane][particle] = outputs[lane];
     }
-    return Result::Ok;
+    return worst;
 }
 
 template <typename Formula, unsigned width>
@@ -118,14 +142,19 @@ template <unsigned lanes, typename Number> auto vectorOf(Number number) noexcept
 template <typename Formula, unsigned lanes, std::size_t... Input>
 auto evaluateVector(CustomNodeInvocation& call, std::index_sequence<Input...>) noexcept -> Result
 {
+    const auto replaced = [&](const ValueNoteText* note) noexcept {
+        for (auto lane = 0u; lane < resultLanes<Formula, lanes>; ++lane) call.outputs[lane] = 0.0f;
+        call.note = note;
+        return Result::ValueReplaced;
+    };
     for (auto input = 0u; input < Formula::kInputs; ++input)
         for (auto lane = 0u; lane < lanes; ++lane)
-            if (!LiberaFinite(call.inputs[input * 4 + lane])) return Result::NonFinite;
+            if (!LiberaFinite(call.inputs[input * 4 + lane])) return replaced(nullptr);
     const auto value = Formula::value(vectorOf<lanes>([&](unsigned lane) noexcept { return call.inputs[Input * 4 + lane]; })...);
     const float numbers[] = {value.x, value.y, value.z, value.w};
     for (auto lane = 0u; lane < resultLanes<Formula, lanes>; ++lane)
     {
-        if (!LiberaFinite(numbers[lane])) return Result::NonFinite;
+        if (!LiberaFinite(numbers[lane])) return replaced(&value_notes::kLbNotFinite);
         call.outputs[lane] = numbers[lane];
     }
     return Result::Ok;
@@ -162,6 +191,8 @@ auto evaluateVectorBatch(CustomNodeInvocation& call, std::size_t count, const fl
             for (auto lane = 0u; lane < results && valid; ++lane) valid = finiteColumn(count, out[lane]);
         if (valid) return Result::Ok;
     }
+    auto worst = Result::Ok;
+    call.note = nullptr;
     float inputs[Formula::kInputs * 4]{};
     float outputs[4]{};
     auto scalar = call;
@@ -170,11 +201,14 @@ auto evaluateVectorBatch(CustomNodeInvocation& call, std::size_t count, const fl
     for (auto particle = std::size_t{}; particle < count; ++particle)
     {
         for (auto lane = 0u; lane < lanes; ++lane) ((inputs[Input * 4 + lane] = inputColumns[Input * lanes + lane][particle]), ...);
-        const auto status = evaluateVector<Formula, lanes>(scalar, order);
-        if (status != Result::Ok) return status;
+        if (evaluateVector<Formula, lanes>(scalar, order) != Result::Ok)
+        {
+            worst = Result::ValueReplaced;
+            if (call.note == nullptr) call.note = scalar.note;
+        }
         for (auto lane = 0u; lane < results; ++lane) outputColumns[lane][particle] = outputs[lane];
     }
-    return Result::Ok;
+    return worst;
 }
 
 template <typename Formula, unsigned lanes>

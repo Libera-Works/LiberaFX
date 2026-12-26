@@ -45,12 +45,11 @@ For the Curve table a test proves equal bits, and the fast functions had such a 
 
 - *Types.* CPU: Float 1 to 4, Int32, three matrices. GPU: Float 1 to 4, Int, UInt, Bool; a matrix is its rows. The 35 matrix and
   quaternion operations of the CPU have no GPU instruction, except Decompose Transform.
-- *Errors.* The CPU stops the evaluation at a non-finite number, a division by zero, an Int32 overflow and swapped Clamp limits. The GPU writes 0,
-  wraps the integer, or goes on.
+- *Errors.* Since #581 (2026-12-26) one rule for both, decision B at the end. Before, the CPU stopped the evaluation, and the GPU wrote 0 or went on.
 - *Finite results.* `// result: finite` promises that finite inputs always give a finite result; then the shared batch loop does
   not look at its results. It still looks at its inputs (unless the batch plan knows that they are finite) and at the
-  `allowed` rule. The block runner looks at every result anyway, and a block with any error runs again on the interpreter, which
-  chooses the error (a status; no node is reported). `FormulaTests.cpp`, `CpuBatch-far-edges` and `SpriteFarEdges` test this.
+  `allowed` rule. The block runner looks at every result anyway, and repairs the wrong particles in place
+  (#581). `FormulaTests.cpp`, `CpuBatch-far-edges` and `SpriteFarEdges` test this.
 - *Accurate functions.* Core computes in double and rounds once. `LiberaMath.lsl` has float only; the difference is 6e-8 to 8.5e-6.
 - *Formulas.* Lerp: `x*(1-t) + y*t` against `a + (b-a)*t`. Round at .5: away from zero against to even. Normalize: division by a root against `rsqrt`.
   Length: scaled by the largest component against plain. Noise: the same
@@ -115,7 +114,7 @@ reference for tools. For the kernels:
 
 ### What then
 
-- **A definition has three parts:** the formula, the inputs it allows, and its types. The CPU's wrapper makes an error of a forbidden input; the GPU's wrapper makes 0.
+- **A definition has three parts:** the formula, the inputs it allows, and its types. Both wrappers make 0 of a forbidden input (#581); the CPU's also tells the author.
   So both keep their rule, and neither formula contains it.
 - **The accurate functions stay two bodies, declared as a pair** in the same definition with their tolerance; the test is generated from that. Two bodies are honest here:
   float on the CPU would change its bits, and double made of two floats is slow and breaks when a shader compiler reorders.
@@ -160,7 +159,7 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | Constraints | contacts, friction, the step of a link | one source (`ConstraintFormulas.lsl`), templates on the CPU (`double`) |
 
 What the second group added to a description: `packet: x, size = 1.0` (the CPU's Floor has a step, the GPU's has not), `shared` (Lerp has one factor for all
-lanes), `error` (which error the CPU gives) and `terms` (a sum of two large numbers can be small, and a card that fuses a multiplication with an addition rounds once less; so
+lanes), `error` (what the CPU tells the author) and `terms` (a sum of two large numbers can be small, and a card that fuses a multiplication with an addition rounds once less; so
 the tolerance is measured against the terms, and the record holds their size after `~`).
 
 What the pairs added: `precision: double`. The text is written once. The CPU's form calculates in double, with Core's own sine, power and so on, and rounds once at the end; the card's form
@@ -356,5 +355,18 @@ Decided by the user (2026-12-23):
 
 - **A. One formula per operation: yes.** The GPU takes the CPU's formulas. This is a considerable change, so the results need not keep today's bits, on the
   GPU or on the CPU. Once it is in, its results are the reference, and later work must not change them.
-- **B. The error rules stay different: yes.** The CPU stops with an error, the GPU writes 0 and goes on. A shader cannot stop an effect, and the error helps the author.
+- **B. The error rules are the same** (decided again by the user on 2026-12-26, #581; on 2026-12-23 they were to stay different). A wrong
+  calculation on the CPU no longer stops the effect. It gives what the GPU gives, and a warning names the node. *Why:* an effect must not vanish
+  in a game, and the warning still helps the author. The rules are in the box below.
+  | What is wrong | Result, on the CPU and the GPU |
+  | --- | --- |
+  | A formula gets a number that it does not allow, or one that is not finite, or its result is not finite | 0 in that lane; for a formula of whole vectors, the vector 0 |
+  | A division by 0 | 0 in that lane |
+  | `+`, `-`, `*`, a division that overflow, and matrices, which are made of them | The infinity stays inside the program, also through moves and Selects. It becomes 0 where a value leaves: an attribute, an output, the input of a node with a state or a Signal |
+  | A rotation of only zeros | No rotation (`Core/Shared/Vm/Rotations.lsl`) |
+  | A curve read at an endless time; at no number | Its end; its start |
+  | A whole number beyond 32 bits | CPU: the nearest one. The GPU's Int nodes are floats and go on, rounded above 16,777,216 |
+
+  An addition has no test of its own on the GPU, because every particle would pay for it in every addition. A stored attribute has one test.
+  On the CPU the rules are in `Core/Source/Vm/LbValueRules.h`; it runs only after a loop has found a wrong value, as every loop looked before too.
 - **C. Upkeep alone is reason enough for stage 1.** This follows from an older rule of the user: never two versions to maintain.

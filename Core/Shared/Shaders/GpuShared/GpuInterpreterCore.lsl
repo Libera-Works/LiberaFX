@@ -18,6 +18,14 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
         LiberaGpuIsFinite(float4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
+// #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
+// (Core/Source/Vm/LbValueRules.h). Between the operations an infinity stays.
+uint4 LiberaGpuLeaving(uint4 bits)
+{
+    return uint4(LiberaFinite(asfloat(bits.x)) ? bits.x : 0u, LiberaFinite(asfloat(bits.y)) ? bits.y : 0u,
+        LiberaFinite(asfloat(bits.z)) ? bits.z : 0u, LiberaFinite(asfloat(bits.w)) ? bits.w : 0u);
+}
+
 uint LiberaGpuInstructionCount() { return LIBERA_LOAD(Instructions, 0u).w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since

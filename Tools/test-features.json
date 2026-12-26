@@ -690,6 +690,8 @@
         "Tools/Test-VmFormulas.py",
         "Tools/Write-Rotations.py",
         "Tools/Test-Rotations.py",
+        "Core/Source/Vm/LbValueRules.cpp",
+        "Core/Source/Vm/LbValueRules.h",
         "Core/Source/Vm/LbVmFormulas.generated.h",
         "Converter/Gpu/VmFormulas.cs",
         "Converter/Gpu/VmFormulas.generated.cs",

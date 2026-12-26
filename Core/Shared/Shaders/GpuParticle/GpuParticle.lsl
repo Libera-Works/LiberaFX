@@ -36,6 +36,7 @@ uint4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 
 void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uint4 bits, uint particle, uint type)
 {
+    if (type == 0u || type >= 4u) bits = LiberaGpuLeaving(bits); // #581
     if (slot >= LIBERA_PARTICLE_NAMED_SLOT)
     {
         // The other lanes of the row are other attributes of this particle, which no other thread writes.

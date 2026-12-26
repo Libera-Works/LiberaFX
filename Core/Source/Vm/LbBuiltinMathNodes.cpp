@@ -41,21 +41,14 @@ auto piColumns(CustomNodeInvocation&, std::size_t count, const float* const*, fl
 auto composeNode(CustomNodeInvocation& call) noexcept -> Result
 {
     for (auto lane = 0u; lane < 4; ++lane)
-    {
-        if (!vm_formula::LiberaFinite(call.inputs[lane * 4])) return Result::NonFinite;
         call.outputs[lane] = call.inputs[lane * 4];
-    }
     return Result::Ok;
 }
 
-auto composeColumns(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns, float* const* outputColumns) noexcept -> Result
+auto composeColumns(CustomNodeInvocation&, std::size_t count, const float* const* inputColumns, float* const* outputColumns) noexcept -> Result
 {
     for (auto lane = 0u; lane < 4; ++lane)
-    {
-        // The batch plan may know that the inputs are finite (#270).
-        if (!call.inputsFinite && !vm_formula::finiteColumn(count, inputColumns[lane])) return Result::NonFinite;
         std::copy_n(inputColumns[lane], count, outputColumns[lane]);
-    }
     return Result::Ok;
 }
 

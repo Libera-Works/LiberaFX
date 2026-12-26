@@ -1,5 +1,6 @@
 // Instance values and parameters: binding, validation, reads and writes (PMAP, #144).
 #include "LbVfxRuntimeInternal.h"
+#include "LbValueRules.h"
 
 #include <new>
 #include <vector>
@@ -124,6 +125,8 @@ auto Instance::value(const ValueHandle& handle, double out[4]) const noexcept ->
     auto words = operandPointer(record.offset);
     for (auto lane = 0u; lane < 4; ++lane)
         out[lane] = lane < handle.componentCount ? wordToDouble(words[lane], record.type) : 0.0;
+    if (wrongValues_)
+        for (auto lane = 0u; lane < 4; ++lane) out[lane] = std::isfinite(out[lane]) ? out[lane] : 0.0;
     return Result::Ok;
 }
 
@@ -351,6 +354,8 @@ auto Instance::valueComponents(const std::uint8_t nodeId[16], std::uint8_t port,
     if (source.words > 4) return Result::InvalidValueType;
     const auto* words = operandPointer(source.operand);
     for (auto lane = 0u; lane < 4; ++lane) out[lane] = lane < source.words ? wordToDouble(words[lane], source.type) : 0.0;
+    if (wrongValues_)
+        for (auto lane = 0u; lane < 4; ++lane) out[lane] = std::isfinite(out[lane]) ? out[lane] : 0.0;
     componentCount = source.words;
     return Result::Ok;
 }
@@ -380,6 +385,7 @@ auto Instance::valueWords(const std::uint8_t nodeId[16], std::uint8_t port, std:
     vmType = source.type;
     wordCount = source.words;
     std::memcpy(out, operandPointer(source.operand), std::size_t{wordCount} * sizeof(float));
+    if (wrongValues_ && vmType != kLbTypeInt32) value_rules::leave(out, wordCount);
     return Result::Ok;
 }
 

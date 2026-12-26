@@ -9,6 +9,7 @@
 #include "../Vm/LbVfxRuntimeValueInternal.h"
 #include "../Math/LbCurveLut.h"
 #include "../Vm/LbVmFormulas.generated.h"
+#include "../Vm/LbValueRules.h"
 #include "../Vm/LbVmReference.h"
 #include "LbCpuParticleBatchKernels.h"
 
@@ -177,17 +178,17 @@ auto tableColumns(BatchWork& work, const BatchStep& step, std::size_t size) noex
         {
         case vm::LbColumnStatus::Ok: return Result::Ok;
         case vm::LbColumnStatus::NonFinite: return Result::NonFinite;
-        default: return Result::InvalidValueType;
+        default: return Result::InvalidArgument; // a channel of a Mask
         }
     }
     }
 }
 
-// #359: Instance::readsFinite for a block.
+// Instance::readsFinite for a block.
 auto readsFinite(const BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> bool
 {
     const auto& plan = *work.plan;
-    if (step.inputsFinite) return true;
+    if (step.inputsFinite && !work.wrongValues) return true;
     const auto count = step.kind == cpu_particle_detail::BatchStepKind::Table ? checkedInputs(step.op, step.inputCount) : std::uint32_t{step.inputCount};
     for (auto input = 0u; input < count; ++input)
     {
@@ -199,33 +200,26 @@ auto readsFinite(const BatchWork& work, const BatchStep& step, std::size_t size)
 
 auto table(BatchWork& work, const BatchStep& step, std::size_t size) noexcept -> Result
 {
-    if (!step.forSelect) return tableColumns(work, step, size);
-    if (readsFinite(work, step, size))
-        if (const auto status = tableColumns(work, step, size); status != Result::NonFinite && status != Result::DivideByZero) return status;
+    const auto status = tableColumns(work, step, size);
+    if (status == Result::Ok || value_rules::noteOf(status) == nullptr) return status;
+    // #581: particle by particle, by the rules for wrong values. The good ones get what they had.
     const auto& plan = *work.plan;
-    // #359: particle by particle, NaN where the interpreter leaves one (Instance::leaveForSelect).
     const auto& info = vm::kLbVmOperations[step.op];
-    const auto checked = checkedInputs(step.op, info.inputCount);
     float gathered[vm::kLbVmMaxInputs][16];
     const float* in[vm::kLbVmMaxInputs]{};
     float result[32];
     for (auto p = std::size_t{}; p < size; ++p)
     {
-        auto good = true;
         for (auto input = 0u; input < info.inputCount; ++input)
         {
             const auto words = vmTypeWords(static_cast<std::uint8_t>(info.inputs[input]));
             for (auto word = 0u; word < words; ++word) gathered[input][word] = work.column(plan.inputs[step.firstInput + input] + word)[p];
             in[input] = gathered[input];
-            good = good && (input >= checked || info.inputs[input] == vm::LbVmType::Int32 || finiteWords(in[input], words, 1, 1));
         }
-        good = good && vm::evaluateReference(static_cast<LbVmOp>(step.op), in, result);
-        for (auto output = 0u; good && output < info.outputCount; ++output)
-            good = finiteWords(result + info.outputOffsets[output], vmTypeWords(static_cast<std::uint8_t>(info.outputs[output])), 1, 1);
-        for (auto word = 0u; word < info.resultWords; ++word)
-            work.column(step.output + word)[p] = good ? result[word] : std::numeric_limits<float>::quiet_NaN();
+        value_rules::evaluate(static_cast<LbVmOp>(step.op), in, result);
+        for (auto word = 0u; word < info.resultWords; ++word) work.column(step.output + word)[p] = result[word];
     }
-    return Result::Ok;
+    return status;
 }
 
 // #151 a Compare node: the condition as 1 or 0 and, when its Signal goes somewhere, the particles that send it (a rising
@@ -269,7 +263,7 @@ auto temporal(BatchWork& work, const BatchStep& step, const ParticleStorage& dat
 {
     const auto& node = work.plan->extra().temporals[step.aux];
     const auto width = std::uint32_t{node.settings.width};
-    if (width != 0 && !step.inputsFinite && !finiteWords(work.column(node.input), width, size, work.width)) return Result::NonFinite;
+    if (width != 0 && (!step.inputsFinite || work.wrongValues) && !finiteWords(work.column(node.input), width, size, work.width)) return Result::NonFinite;
     const auto* evaluated = node.state == kLbNoMask ? nullptr : data.logical[node.state].data();
     if (width == 0)
         for (auto p = std::size_t{}; p < size; ++p) work.column(step.output)[p] = evaluated && evaluated[particles[p]] != 0 ? 1.0f : 0.0f;
@@ -455,7 +449,7 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
     invocation.realEffectTime = realTime;
     invocation.realFrameDelta = realDelta;
     invocation.quality = &quality;
-    invocation.inputsFinite = step.inputsFinite;
+    invocation.inputsFinite = step.inputsFinite && !work.wrongValues;
     // #257: Point Set Count in a particle stage reads the scope's published counts, as the root graph does.
     if (pointSets && !pointSets->counts.empty())
     {
@@ -477,13 +471,19 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
                 outputColumns[outputCount++] = work.column(step.output + outputSlots[output].offset + word);
         setCurrent(particles[0]);
         const auto status = descriptor->functionBatch(invocation, size, inputColumns, outputColumns);
-        if (status != Result::Ok && !told(plan, step.node, status, invocation.note)) return status;
-        // The columns were just collected: check them directly.
-        auto finite = true;
-        for (auto output = 0u, column = 0u; output < descriptor->outputCount; ++output)
-            for (auto word = 0u; word < outputSlots[output].words; ++word, ++column)
-                if (outputSlots[output].type != kLbTypeInt32) finite &= finiteWords(outputColumns[column], 1, size);
-        return finite ? Result::Ok : Result::NonFinite;
+        if (status == Result::ValueReplaced) tellWrong(work, step, invocation.note);
+        if (status == Result::Ok || status == Result::ValueReplaced)
+        {
+            // The columns were just collected: check them directly.
+            auto finite = true;
+            for (auto output = 0u, column = 0u; output < descriptor->outputCount; ++output)
+                for (auto word = 0u; word < outputSlots[output].words; ++word, ++column)
+                    if (outputSlots[output].type != kLbTypeInt32) finite &= finiteWords(outputColumns[column], 1, size);
+            if (!finite) replaced(work, step, Result::NonFinite, size);
+            return Result::Ok;
+        }
+        if (value_rules::noteOf(status) == nullptr) return status;
+        invocation.note = nullptr; // #581: one of the particles has a wrong value; particle by particle below
     }
     invocation.inputs = inputs;
     invocation.outputs = outputs;
@@ -531,7 +531,19 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
 #if defined(LIBERAFX_PHASE_TIMERS)
             const auto t2 = phase_timers::cycleCounter();
 #endif
-            if (status != Result::Ok && !told(plan, step.node, status, invocation.note)) return status;
+            if (status != Result::Ok)
+            {
+                // #581: a node that does not know what to do with a value gives 0.
+                const auto* note = status == Result::ValueReplaced ? invocation.note : value_rules::noteOf(status);
+                if (status != Result::ValueReplaced)
+                {
+                    if (note == nullptr) return status;
+                    std::fill_n(outputs, outputWords, 0.0f);
+                    if (!readsFinite(work, step, size)) note = nullptr;
+                }
+                tellWrong(work, step, note);
+                invocation.note = nullptr;
+            }
             // Bit tests rather than std::isfinite: some MSVC toolsets call out per element (#151).
             auto bad = 0u;
             for (auto word = 0u; word < checks; ++word)
@@ -540,7 +552,7 @@ auto System::callBatchStep(BatchWork& work, const BatchStep& step, const std::ui
                 std::memcpy(&bits, outputs + checked[word], sizeof(bits));
                 bad |= (bits & 0x7f800000u) == 0x7f800000u ? 1u : 0u;
             }
-            if (bad != 0) return Result::NonFinite;
+            if (bad != 0) replaced(work, step, Result::NonFinite, size); // #581: it stays, as on the GPU
             for (auto word = 0u; word < outputWords; ++word) std::memcpy(outputColumns[word] + p, outputs + word, sizeof(float));
 #if defined(LIBERAFX_PHASE_TIMERS)
             const auto t3 = phase_timers::cycleCounter();
@@ -580,7 +592,10 @@ auto System::runBatchValues(BatchWork& work, const std::uint32_t* particles, std
     // #437: spread births have an Emitter Matrix each, so nothing is shared (a constant that only a shared step reads is in
     // the first row alone).
     if (shared != 0 && plan.spawnStage && birthSpread && birthSpread->active)
-        return runBatchSteps(work, 0, plan.values.size(), particles, size, time, quality);
+    {
+        const auto status = runBatchSteps(work, 0, plan.values.size(), particles, size, time, quality);
+        return status == Result::Ok && work.selectWrong && lookAtSelects(work, size) ? Result::NonFinite : status;
+    }
     if (shared != 0)
     {
         // #270: what every particle shares, once (see ParticleBatchPlan::constantSteps). An error there fails the block,
@@ -603,7 +618,44 @@ auto System::runBatchValues(BatchWork& work, const std::uint32_t* particles, std
             status = fill(plan.constantSteps, shared, plan.constantColumns, plan.sharedColumns.size(), work.frameFilled);
         if (status != Result::Ok) return status;
     }
-    return runBatchSteps(work, shared, plan.values.size(), particles, size, time, quality);
+    const auto status = runBatchSteps(work, shared, plan.values.size(), particles, size, time, quality);
+    return status == Result::Ok && work.selectWrong && lookAtSelects(work, size) ? Result::NonFinite : status;
+}
+
+// #581: tells what a node did with a value. One that only Selects read (#359) is told when a Select chose it, which the
+// interpreter knows: see lookAtSelects.
+void System::tellWrong(BatchWork& work, const BatchStep& step, const ValueNoteText* note) const noexcept
+{
+    if (note == nullptr) return;
+    if (step.forSelect) work.selectWrong = true;
+    else told(*work.plan, step.node, Result::ValueReplaced, note);
+}
+
+// #581: a step whose columns hold what the rules for wrong values give (LbValueRules.h). False for any other error.
+auto System::replaced(BatchWork& work, const BatchStep& step, Result error, std::size_t size) const noexcept -> bool
+{
+    const auto* note = value_rules::noteOf(error);
+    if (note == nullptr) return false;
+    const auto began = step.forSelect || error == Result::DivideByZero || readsFinite(work, step, size);
+    work.wrongValues = true;
+    if (began) tellWrong(work, step, note);
+    return true;
+}
+
+// #581: whether the interpreter runs this block, to find the wrong values that a Select chose. At the 1st, 2nd, 4th, 8th ... block
+// with one only, because a graph may divide by 0 for every particle where no Select looks. A chunk wider than a block comes again
+// block by block (evaluateBatch).
+auto System::lookAtSelects(BatchWork& work, std::size_t size) const noexcept -> bool
+{
+    work.selectWrong = false;
+    if (!work.selectLook)
+    {
+        ++work.selectLooks;
+        work.selectLook = (work.selectLooks & (work.selectLooks - 1)) == 0;
+    }
+    const auto look = work.selectLook;
+    if (size <= kLbBatchLanes) work.selectLook = false;
+    return look;
 }
 
 auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t lastStep,
@@ -616,14 +668,15 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
         const auto& step = plan.values[index];
         auto* out = work.column(step.output);
         auto status = Result::Ok;
-        // #359: only table steps keep NaN by themselves; the interpreter runs a block with one in another step.
-        if (step.forSelect && step.kind != BatchStepKind::Table && !readsFinite(work, step, size)) return Result::NonFinite;
 #if defined(LIBERAFX_PHASE_TIMERS)
         const auto stepStart = phase_timers::cycleCounter();
 #endif
         switch (step.kind)
         {
-        case BatchStepKind::Table: status = table(work, step, size); break;
+        case BatchStepKind::Table:
+            status = table(work, step, size);
+            if (status != Result::Ok && replaced(work, step, status, size)) status = Result::Ok;
+            break;
         case BatchStepKind::Time:
             std::fill_n(out, size, static_cast<float>(ownerPhase.time));
             break;
@@ -644,16 +697,12 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
             {
                 // #270: a baked table, the same float lookup as the interpreter.
                 const auto lut = readCurveLut(plan.curveLuts, step.table);
-                // The finite check is collected and returned after the loop, so the loop stays branch-free; the
-                // result code is the same and nothing reads this step's output once it fails.
-                auto finite = true;
                 for (auto p = std::size_t{}; p < size; ++p)
                 {
+                    // An endless time is the end and no number the start, by the lookup's own comparisons (#581).
                     const auto sampleTime = source ? static_cast<double>(source[p]) : ownerPhase.time;
-                    finite &= std::isfinite(sampleTime);
                     out[p] = curveLutLookup(lut, static_cast<float>(sampleTime));
                 }
-                if (!finite) return Result::NonFinite;
                 break;
             }
             const auto* keys = plan.curves + std::size_t{step.aux} * kLbCurveKeySize;
@@ -673,8 +722,7 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
                 const auto first = readDouble(keys + 8), last = readDouble(keys + std::size_t{count - 1} * kLbCurveKeySize + 8);
                 for (auto p = std::size_t{}; p < size; ++p)
                 {
-                    const auto sampleTime = source ? static_cast<double>(source[p]) : ownerPhase.time;
-                    if (!std::isfinite(sampleTime)) return Result::NonFinite;
+                    const auto sampleTime = value_rules::curveTime(source ? static_cast<double>(source[p]) : ownerPhase.time);
                     auto curve = 0.0;
                     if (sampleTime <= times[0]) curve = first;
                     else if (sampleTime >= times[count - 1]) curve = last;
@@ -693,8 +741,7 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
             }
             for (auto p = std::size_t{}; p < size; ++p)
             {
-                const auto sampleTime = source ? static_cast<double>(source[p]) : ownerPhase.time;
-                if (!std::isfinite(sampleTime)) return Result::NonFinite;
+                const auto sampleTime = value_rules::curveTime(source ? static_cast<double>(source[p]) : ownerPhase.time);
                 const auto value = static_cast<float>(evaluateCurve(keys, step.auxCount, sampleTime));
                 if (!std::isfinite(value)) return Result::NonFinite;
                 out[p] = value;

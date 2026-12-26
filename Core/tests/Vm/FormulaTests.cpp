@@ -28,6 +28,7 @@ using vm_formula::kLbVmFormulas;
 using vm_formula::LbVmFormulaInfo;
 
 // The numbers of all inputs one after the other, and the lanes of the result.
+// status: Ok, or what is wrong with the inputs or the result; the values are the ones that take its place then (#581).
 struct Case final
 {
     float inputs[8]{};
@@ -195,11 +196,17 @@ void evaluateNode(const LbVmFormulaInfo& formula, const CustomNodeDescriptor& no
     for (auto input = 0u; input < node.inputCount; ++input)
         for (auto lane = 0u; lane < node.inputTypes[input]; ++lane) inputs.at(input * 4 + lane) = entry.inputs[input * formula.lanes + lane];
     auto outputs = std::vector<float>(4);
-    entry.status = runtime_test_fixture::invokeCustom(node, inputs, outputs);
-    if (entry.status == Result::Ok) std::copy_n(outputs.begin(), 4, entry.values);
+    auto call = CustomNodeInvocation{};
+    entry.status = runtime_test_fixture::invokeCustom(node, inputs, outputs, &call);
+    std::copy_n(outputs.begin(), 4, entry.values);
+    if (entry.status == Result::Ok) return;
+    LIBERAFX_CHECK(entry.status == Result::ValueReplaced); // #581: never an error
+    entry.status = call.note == &value_notes::kLbDivide ? Result::DivideByZero : call.note == &value_notes::kLbNotAllowed ? formula.error : Result::NonFinite;
 }
 
 using Columns = std::vector<std::vector<float>>;
+
+auto batchStatus(const Case& entry) -> Result { return entry.status == Result::Ok ? Result::Ok : Result::ValueReplaced; }
 
 auto evaluateBatch(const LbVmFormulaInfo& formula, const std::vector<Case>& cases, Columns& output, int repeats = 1, bool inputsFinite = false,
     const CustomNodeDescriptor* narrow = nullptr) -> Result
@@ -245,8 +252,8 @@ auto finiteInputs(const LbVmFormulaInfo& formula, const Case& entry) -> bool
     return std::all_of(entry.inputs, entry.inputs + numbersOf(formula), [](float value) { return std::isfinite(value); });
 }
 
-// One particle's error, at any place of a block, is the error of the whole block: an input that is not finite (NaN and
-// both infinities, in every input) and an input that the operation does not allow. The second also when the batch plan
+// #581: one wrong particle, at any place of a block, gets its values, and all others keep theirs: an input that is not finite (NaN
+// and both infinities, in every input) and an input that the operation does not allow. The second also when the batch plan
 // knows that the inputs are finite (inputsFinite, #270) and the loop does not look at them.
 void errorsInBlocks(const LbVmFormulaInfo& formula, const std::vector<Case>& cases, const std::vector<Case>& valid)
 {
@@ -262,20 +269,20 @@ void errorsInBlocks(const LbVmFormulaInfo& formula, const std::vector<Case>& cas
         for (const auto place : {0u, 13u, 31u})
         {
             const auto kept = std::exchange(block[place], entry);
-            LIBERAFX_CHECK(evaluateBatch(formula, block, output) == entry.status);
-            if (finite) LIBERAFX_CHECK(evaluateBatch(formula, block, output, 1, true) == entry.status);
+            LIBERAFX_CHECK(evaluateBatch(formula, block, output) == Result::ValueReplaced);
+            for (auto particle = 0u; particle < 32; ++particle) LIBERAFX_CHECK(sameResults(output, particle, block[particle]));
+            if (finite) LIBERAFX_CHECK(evaluateBatch(formula, block, output, 1, true) == Result::ValueReplaced && sameResults(output, place, entry));
             block[place] = kept;
         }
     }
     LIBERAFX_CHECK(notFinite != 0);
-    // Two errors: the first particle decides.
+    // Two wrong ones.
     const auto first = std::find_if(cases.begin(), cases.end(), [&](const Case& entry) { return entry.status != Result::Ok && finiteInputs(formula, entry); });
     const auto second = std::find_if(cases.begin(), cases.end(), [&](const Case& entry) { return !finiteInputs(formula, entry); });
     if (first == cases.end()) return;
     block[5] = *first, block[20] = *second;
-    LIBERAFX_CHECK(evaluateBatch(formula, block, output) == first->status);
-    std::swap(block[5], block[20]);
-    LIBERAFX_CHECK(evaluateBatch(formula, block, output) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluateBatch(formula, block, output) == Result::ValueReplaced);
+    for (auto particle = 0u; particle < 32; ++particle) LIBERAFX_CHECK(sameResults(output, particle, block[particle]));
 }
 
 // The loop does not look at the results of an operation with `result: finite`. So its promise is tested over all sizes of
@@ -293,11 +300,10 @@ void finiteResults(const LbVmFormulaInfo& formula, const CustomNodeDescriptor& n
             entry.inputs[input] = fromBits(state ^ state >> 15);
         }
         evaluateNode(formula, node, entry);
-        LIBERAFX_CHECK(evaluateBatch(formula, {entry}, output) == entry.status);
-        if (entry.status == Result::Ok) LIBERAFX_CHECK(sameResults(output, 0, entry));
+        LIBERAFX_CHECK(evaluateBatch(formula, {entry}, output) == batchStatus(entry) && sameResults(output, 0, entry));
         if (!finiteInputs(formula, entry)) continue;
         LIBERAFX_CHECK(entry.status == Result::Ok || entry.status == formula.error || !formula.finite);
-        LIBERAFX_CHECK(evaluateBatch(formula, {entry}, output, 1, true) == entry.status);
+        LIBERAFX_CHECK(evaluateBatch(formula, {entry}, output, 1, true) == batchStatus(entry));
     }
 }
 
@@ -388,8 +394,8 @@ void narrowNodes(const LbVmFormulaInfo& formula, const std::vector<Case>& cases)
             evaluateNode(formula, nodeOf(formula, formula.node), entry);
             evaluateNode(formula, node, narrow);
             auto output = Columns{};
-            LIBERAFX_CHECK(narrow.status == entry.status && evaluateBatch(formula, {narrow}, output, 1, false, &node) == entry.status);
-            if (entry.status == Result::Ok) LIBERAFX_CHECK(sameBits(narrow.values, entry.values, node.outputTypes[0]) && sameResults(output, 0, narrow));
+            LIBERAFX_CHECK(narrow.status == entry.status && evaluateBatch(formula, {narrow}, output, 1, false, &node) == batchStatus(entry));
+            LIBERAFX_CHECK(sameBits(narrow.values, entry.values, node.outputTypes[0]) && sameResults(output, 0, narrow));
         }
     }
 }
@@ -482,7 +488,7 @@ auto run(int argc, char** argv) -> int
             if (entry.status == Result::Ok) valid.push_back(entry);
             if (writes) continue;
             auto output = Columns{};
-            LIBERAFX_CHECK(evaluateBatch(formula, {entry}, output) == entry.status);
+            LIBERAFX_CHECK(evaluateBatch(formula, {entry}, output) == batchStatus(entry) && sameResults(output, 0, entry));
 #ifdef LIBERAFX_FORMULA_TESTS_GPU
             wrong += compareShader(formula, entry) ? 0 : 1;
 #endif

@@ -330,7 +330,7 @@ void batchFallbackAndDeathTests()
     auto invalidValue = BatchStep{}; // Table operation 0 is not an operation: the block replays in the interpreter.
     system->tables->stages[0].plans[0].values.push_back(invalidValue);
     LIBERAFX_CHECK(system->tick(root, 0, true, false, {}) == Result::Ok);
-    LIBERAFX_CHECK(!system->stages[0].batched && liveIds(*system) == std::vector<std::uint64_t>({1, 2, 3}));
+    LIBERAFX_CHECK(system->stages[0].batched && system->stages[0].replayed && liveIds(*system) == std::vector<std::uint64_t>({1, 2, 3}));
 
     const auto addCommand = [](ParticleBatchPlan& plan, std::uint8_t operation, float value) {
         auto column = std::uint32_t{};
@@ -358,7 +358,7 @@ void batchFallbackAndDeathTests()
     LIBERAFX_CHECK(system->tick(root, 0, true, false, {}) == Result::Ok);
     system->particleData.life[0] = 0.5;
     system->tables->stages[1].plans[0].values.push_back(invalidValue);
-    LIBERAFX_CHECK(system->tick(root, 1, false, false, {}) == Result::Ok && !system->stages[1].batched);
+    LIBERAFX_CHECK(system->tick(root, 1, false, false, {}) == Result::Ok && system->stages[1].batched && system->stages[1].replayed);
     LIBERAFX_CHECK(liveIds(*system) == std::vector<std::uint64_t>({2, 3}));
     LIBERAFX_CHECK(system->tick(root, 2, false, false, {}) == Result::Ok && system->live == 0);
     LIBERAFX_CHECK(liveIds(*system).empty());

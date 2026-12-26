@@ -5,6 +5,7 @@
 #include "../Host/LbPhaseTimers.h"
 
 #include "LbVmFormulas.generated.h"
+#include "LbValueRules.h"
 #include "LbVmReference.h"
 
 namespace liberafx::vfx_evaluation_detail
@@ -189,6 +190,79 @@ inline auto execute(std::uint16_t opcode, const std::uint32_t* operands, float* 
     }
     }
 }
+
+// #581: the same after an error, by the rules for wrong values. Returns what was wrong.
+auto replaced(std::uint16_t opcode, const std::uint32_t* operands, float* values, const float* constants) noexcept -> Result
+{
+    if (opcode == 0 || opcode >= vm::kLbVmOpCount) return Result::UnsupportedBinary;
+    const auto& info = vm::kLbVmOperations[opcode];
+    const float* inputs[vm::kLbVmMaxInputs]{};
+    for (auto input = 0u; input < info.inputCount; ++input)
+    {
+        const auto operand = operands[1 + input];
+        inputs[input] = (operand & kLbConstantBit) != 0 ? constants + (operand & ~kLbConstantBit) : values + operand;
+    }
+    float result[32];
+    const auto status = value_rules::evaluate(static_cast<LbVmOp>(opcode), inputs, result);
+    std::memcpy(values + operands[0], result, std::size_t{info.resultWords} * sizeof(float));
+    return status;
+}
+
+// #359, #581: the nodes behind values that only Selects read and that were wrong in this evaluation, by the words that hold such a value
+// now. A Select tells the ones that it chose. Empty while the values are good.
+struct WrongSources final
+{
+    struct Source final { std::uint32_t first, end, node; const ValueNoteText* note; };
+    static constexpr std::uint32_t kLbMost = 32; // more are not told
+    Source sources[kLbMost];
+    std::uint32_t count = 0;
+
+    auto at(std::uint32_t operand) const noexcept -> const Source*
+    {
+        for (auto index = 0u; index < count; ++index)
+            if (operand >= sources[index].first && operand < sources[index].end) return &sources[index];
+        return nullptr;
+    }
+    // The words hold another value now; `note`, `node`: what was wrong behind it and where, or null.
+    void put(std::uint32_t first, std::uint32_t words, std::uint32_t node, const ValueNoteText* note) noexcept
+    {
+        for (auto index = 0u; index < count;)
+        {
+            if (sources[index].first < first + words && sources[index].end > first) sources[index] = sources[--count];
+            else ++index;
+        }
+        if (note != nullptr && count < kLbMost) sources[count++] = {first, first + words, node, note};
+    }
+};
+
+inline auto customOutputWords(const CustomNodeDescriptor& descriptor) noexcept -> std::uint32_t
+{
+    auto words = std::uint32_t{};
+    for (auto output = 0u; output < descriptor.outputCount; ++output) words += packedWords(vmTypeWords(descriptor.outputTypes[output]));
+    return words;
+}
+
+// A node with its instruction: from the table made at load (#276), or from the bytes, with the operands in `copy`.
+inline auto nodeAt(const std::uint8_t* bytes, std::size_t nodeMap, std::size_t code, const std::uint32_t* decoded, std::uint32_t index,
+                   std::uint32_t* copy) noexcept -> DecodedNode
+{
+    if (decoded != nullptr) return decodedNode(decoded, index);
+    const auto record = readNode(bytes, nodeMap, index);
+    auto node = DecodedNode{};
+    node.code = record.code;
+    node.guard = record.guard;
+    node.kind = record.kind;
+    if (node.kind == NodeKind::Alias || node.kind == NodeKind::CustomSignal) return node;
+    const auto instruction = bytes + code + node.code;
+    const auto header = readInstruction(instruction);
+    node.op = header.op;
+    node.forSelect = (header.flags & kLbInstructionForSelect) != 0;
+    node.operandCount = header.operandCount;
+    // Little-endian hosts only (every supported target); operands are 4-byte words.
+    std::memcpy(copy, instruction + 4, std::size_t{header.operandCount} * 4);
+    node.operands = copy;
+    return node;
+}
 } // namespace liberafx::vfx_evaluation_detail
 
 namespace liberafx
@@ -285,7 +359,8 @@ auto Instance::selectorValue(std::uint32_t nodeIndex) const noexcept -> std::int
     return wordToInt(*operandPointer(value.offset));
 }
 
-// #359: whether what an instruction for a Select needs is a finite number; else it passes NaN on.
+// Whether what an instruction needs is a finite number (of a Select, only its number and its limit); else the wrong value came from
+// before it.
 auto Instance::readsFinite(std::uint32_t index, std::uint16_t op, std::uint8_t nodeKind, const std::uint32_t* operands) const noexcept -> bool
 {
     const auto kind = static_cast<NodeKind>(nodeKind);
@@ -301,24 +376,12 @@ auto Instance::readsFinite(std::uint32_t index, std::uint16_t op, std::uint8_t n
     return true;
 }
 
-void Instance::leaveForSelect(std::uint32_t index, std::uint16_t op, std::uint8_t nodeKind, const std::uint32_t* operands) noexcept
+// #581: tells what a node did with a value, or, for one that only Selects read, that a Select may have to.
+void Instance::tellWrong(std::uint32_t index, const ValueNoteText* note) noexcept
 {
-    const auto kind = static_cast<NodeKind>(nodeKind);
-    constexpr auto nothing = std::numeric_limits<float>::quiet_NaN();
-    if (kind != NodeKind::CustomParameter)
-    {
-        const auto words = kind == NodeKind::Curve ? 1u : std::uint32_t{vm::kLbVmOperations[op].resultWords};
-        std::fill_n(values() + operands[0], words, nothing);
-        return;
-    }
-    const auto& descriptor = *program_->bindings_[index].descriptor;
-    auto* out = values() + operands[2];
-    for (auto output = 0u; output < descriptor.outputCount; ++output)
-    {
-        const auto words = vmTypeWords(descriptor.outputTypes[output]);
-        std::fill_n(out, words, nothing);
-        out += packedWords(words);
-    }
+    if (note == nullptr) return;
+    if (forSelect_) selectNote_ = note;
+    else program_->tellValue(index, note);
 }
 
 auto Instance::operandPointer(std::uint32_t operand) const noexcept -> const float*
@@ -344,7 +407,6 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
                     std::size_t{program_->logicalInstructionCount_} * sizeof(std::uint64_t));
     }
     const auto bytes = program_->bytes_;
-    const auto code = bytes + program_->codeOffset_;
     const auto constants = constantBase();
     const auto vals = values();
     std::uint32_t operandCopy[3 + kLbCustomMaxInputs];
@@ -352,26 +414,17 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
     const auto decoded = program_->decoded_.get();
     // #297: nodes that only read constants keep their values until a parameter is written. A debugger and a node
     // profiler see every node.
+    if (!pureRefresh && constantsChanged_) wrongValues_ = false; // every node runs now
     const auto steady = !pureRefresh && decoded != nullptr && !constantsChanged_ &&
                                 extra.debugging.beforeNode == nullptr && !extra.profiling.nodes
                             ? decoded + program_->steadyNodesAt_
                             : nullptr;
     const auto stepCount = steady != nullptr ? program_->steadyNodeCount_ : program_->nodeCount_;
+    WrongSources wrongSources; // not `= {}`, which would clear the array
     for (auto step = std::uint32_t{0}; step < stepCount; ++step)
     {
         const auto index = steady != nullptr ? steady[step] : step;
-        auto node = DecodedNode{};
-        if (decoded != nullptr)
-        {
-            node = decodedNode(decoded, index);
-        }
-        else
-        {
-            const auto record = readNode(bytes, program_->nodeMapOffset_, index);
-            node.code = record.code;
-            node.guard = record.guard;
-            node.kind = record.kind;
-        }
+        const auto node = nodeAt(bytes, program_->nodeMapOffset_, program_->codeOffset_, decoded, index, operandCopy);
         if (pureRefresh && (!dirty[index] || node.kind == NodeKind::Logical || node.kind == NodeKind::Alias ||
                             node.kind == NodeKind::CustomSignal))
             continue;
@@ -395,17 +448,6 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
 #if defined(LIBERAFX_PHASE_TIMERS)
         ++phase_timers::totals().calls[static_cast<std::size_t>(phase_timers::Phase::EvaluateNodes)];
 #endif
-        if (decoded == nullptr)
-        {
-            const auto instruction = code + node.code;
-            const auto header = readInstruction(instruction);
-            node.op = header.op;
-            node.forSelect = (header.flags & kLbInstructionForSelect) != 0;
-            node.operandCount = header.operandCount;
-            // Little-endian hosts only (every supported target); operands are 4-byte words.
-            std::memcpy(operandCopy, instruction + 4, std::size_t{header.operandCount} * 4);
-            node.operands = operandCopy;
-        }
         const auto operands = node.operands;
         if (node.kind != NodeKind::CustomParameter && node.kind != NodeKind::Logical &&
             node.kind != NodeKind::EnumSelect && extra.debugging.beforeNode != nullptr)
@@ -415,11 +457,6 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         }
         auto nodeScope = ProfileScope(extra.profiling, ProfileEvent::Node, index, extra.profiling.nodes);
         auto status = Result::Ok;
-        if (node.forSelect && !readsFinite(index, node.op, static_cast<std::uint8_t>(node.kind), operands))
-        {
-            leaveForSelect(index, node.op, static_cast<std::uint8_t>(node.kind), operands);
-            continue;
-        }
         switch (node.kind)
         {
         case NodeKind::Operation:
@@ -449,12 +486,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         case NodeKind::Curve:
         {
             const auto sampleTime =
-                operands[1] == kLbNoInput ? nodeTime() : static_cast<double>(*operandPointer(operands[1]));
-            if (!std::isfinite(sampleTime))
-            {
-                status = Result::NonFinite;
-                break;
-            }
+                value_rules::curveTime(operands[1] == kLbNoInput ? nodeTime() : static_cast<double>(*operandPointer(operands[1])));
             // #270: a baked table reads in float (operand 5); otherwise the keys evaluate in double.
             auto value = operands[5] != kLbNoCurveLut
                 ? static_cast<double>(curveLutLookup(readCurveLut(bytes + program_->curveLutsOffset_, operands[5]),
@@ -483,7 +515,9 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
             auto descriptor = program_->bindings_[index].descriptor;
             if (descriptor == nullptr) return failed(index, Result::UnknownCustomNode);
             if (pureRefresh && !isPureCustomNode(descriptor)) return failed(index, Result::UnsupportedBinary);
+            forSelect_ = node.forSelect;
             status = callCustom(index, operands, nullptr, nullptr);
+            forSelect_ = false;
             break;
         }
         case NodeKind::Logical:
@@ -496,9 +530,40 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         default:
             return failed(index, Result::UnsupportedBinary);
         }
-        if (node.forSelect && (status == Result::NonFinite || status == Result::DivideByZero))
-            leaveForSelect(index, node.op, static_cast<std::uint8_t>(node.kind), operands);
-        else if (status != Result::Ok) return failed(index, status);
+        if (status != Result::Ok)
+        {
+            // #581: the operation once more, by the rules for wrong values.
+            if (node.kind != NodeKind::Operation && node.kind != NodeKind::Curve) return failed(index, status);
+            if (node.kind == NodeKind::Operation) status = replaced(node.op, operands, vals, constants);
+            const auto* note = value_rules::noteOf(status);
+            if (note == nullptr) return failed(index, status);
+            wrongValues_ = true;
+            forSelect_ = node.forSelect;
+            tellWrong(index, node.forSelect || readsFinite(index, node.op, static_cast<std::uint8_t>(node.kind), operands) ? note : nullptr);
+            forSelect_ = false;
+        }
+        if (selectNote_ != nullptr || wrongSources.count != 0)
+        {
+            const auto custom = node.kind == NodeKind::CustomParameter;
+            const auto operation = node.kind == NodeKind::Operation;
+            auto from = index;
+            const auto* note = std::exchange(selectNote_, nullptr);
+            const auto select = operation && checkedInputs(node.op, 0) != 0;
+            const auto first = custom ? 3u : 1u;
+            const auto inputs = operation ? std::uint32_t{vm::kLbVmOperations[node.op].inputCount}
+                : custom ? std::uint32_t{node.operandCount} - first : node.kind == NodeKind::Curve ? 1u : 0u;
+            for (auto input = 0u; input < inputs && note == nullptr; ++input)
+                if (!select || input < 2 || (operandPointer(operands[1])[0] < operandPointer(operands[2])[0]) == (input == 2))
+                    if (const auto* source = wrongSources.at(operands[first + input]); source != nullptr) from = source->node, note = source->note;
+            if (note != nullptr && !node.forSelect)
+            {
+                program_->tellValue(from, note);
+                note = nullptr;
+            }
+            const auto words = operation ? std::uint32_t{vm::kLbVmOperations[node.op].resultWords}
+                : custom ? customOutputWords(*program_->bindings_[index].descriptor) : 1u;
+            wrongSources.put(custom ? operands[2] : operands[0], words, from, note);
+        }
     }
     if (!pureRefresh) constantsChanged_ = false;
     return Result::Ok;

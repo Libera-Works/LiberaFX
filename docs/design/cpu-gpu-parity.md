@@ -61,31 +61,30 @@ The CPU reads a field in 64-bit numbers, the GPU in 32-bit ones. What pushes a p
 
 What an author sets to round numbers is decided once, on the CPU: when a field begins and ends, and whether it pushes in a band ([field-kinds.md](field-kinds.md)).
 
-### Where a CPU particle stops the effect and a GPU particle goes on
+### A wrong value in a particle
 
-A list only (coordinator, 2026-12-26): nothing of it is changed yet. A CPU node that finds a value it does not allow ends the step with an error, and
-the effect stops. A GPU particle takes the value in the last column. Read in the code; the first row is settled.
+Since #581 (user, 2026-12-26) no value stops a CPU particle's effect, and both take the same value. The general rules are in
+[one-vm-source.md](one-vm-source.md), decision B. The CPU also tells the author; a GPU particle cannot.
 
-| Node | What stops the CPU | GPU |
+| Node | What is wrong | CPU and GPU |
 | --- | --- | --- |
-| Quaternion Axis Angle | (was: an axis of 0) **now no rotation on both**, and the card says so when the axis is set to 0 by hand | no rotation |
-| Quaternion Normalize, To Euler, Rotate Vector, Slerp | a quaternion of 0 | no rotation |
-| Quaternion Inverse | a quaternion of 0, or one so small that the inverse is too large | no rotation; the second is not finite |
-| Int Add, Subtract, Multiply; Float to Int | a result outside of 32 bits | goes on, rounded above 16,777,216 |
-| Int Divide | a divisor of 0 | 0, the rule of a division |
-| Divide, Mod, Floor with a step, Inverse Lerp, Remap | a divisor, a step or a range of 0 | 0 |
+| Quaternion Axis Angle, Normalize, To Euler, Rotate Vector, Slerp, Inverse | an axis or a quaternion of 0 | no rotation |
+| Divide, Mod, Floor with a step, Inverse Lerp, Remap, Int Divide | a divisor, a step or a range of 0 | 0 |
 | Smoothstep | both edges the same | 0 |
 | Square Root; Log, Log10 | a number below 0; 0 or below | 0 |
-| Every node of numbers, the fast ones too | a result that is not finite | 0 |
-| Noise | a Seed that is not a whole number from 0 to 4,294,967,295 | a Seed has to be a number there, not a computed value |
-| Random Int | a limit that is not a whole number of 32 bits | no such node yet (item 9) |
-| Set Life | below 0 | the particle ends |
-| Set Age | below 0 | 0 |
-| Set Size | below 0 | stays as it is |
-| Normalized Age | a life of 0 | the particle ended before |
-| Emit from Shape: Sphere, Box, Circle | a radius or an extent below 0 | goes on: the shape is mirrored |
-| Find Neighbours | a radius that is not above 0, a limit that is not a whole number | other node (Neighbour rules) |
-| Point Set Sample | a stream or a duration that is not allowed | checked when the effect is made |
+| Every other node of numbers, the fast ones too | a result that is not finite | 0; after `+`, `-` and `*` only where the value is stored |
+| Set Life, Set Age, Set Size | below 0 | 0 |
+| Emit from Shape: Sphere, Box, Circle | a radius or an extent below 0 | 0 |
+
+What still differs, on purpose:
+
+| Node | CPU | GPU |
+| --- | --- | --- |
+| Int Add, Subtract, Multiply; Float to Int, with a result outside of 32 bits | the nearest number of 32 bits | goes on, rounded above 16,777,216 |
+| Noise with a Seed that is not a whole number from 0 to 4,294,967,295 | the nearest one | the Seed has to be a number there, not a computed value |
+| Random Int with a limit that is not a whole number of 32 bits | the nearest one | no such node yet (item 9) |
+| Find Neighbours with a radius that is not above 0 | finds nobody | other node (Neighbour rules) |
+| Point Set Sample with a stream or a duration that is not allowed | the nearest stream, the start of the curve | checked when the effect is made |
 
 ## 2. The plan
 

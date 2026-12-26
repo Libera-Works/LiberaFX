@@ -12,7 +12,7 @@ auto quaternionToEuler(CustomNodeInvocation& call) noexcept -> Result
     auto result = math::LbVector{};
     if (!math::quaternionToEuler(quaternionInput(call), result))
     {
-        return Result::InvalidArgument;
+        call.note = &value_notes::kLbRotation;
     }
     return output(call, result);
 }

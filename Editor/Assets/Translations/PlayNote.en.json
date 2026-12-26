@@ -17,5 +17,11 @@
   "PlayNote.Loop": "The time, length or number of a loop is below 0, or the number is no whole number. The effect plays on: the number is rounded down, and what is below 0 is 0.",
   "PlayNote.GroupLife": "The Life Time of the group is below 0 or not a number. The effect plays on with 0, so the group ends at once.",
   "PlayNote.Delay": "The time of the Delay is below 0 or not a number. The effect plays on with 0.",
+  "PlayNote.Divide": "A division by 0. The effect plays on with 0.",
+  "PlayNote.NotFinite": "A result is too large, or no number at all. The effect plays on with 0.",
+  "PlayNote.NotAllowed": "A calculation got a number that has no result, for example the square root of a number below 0. The effect plays on with 0.",
+  "PlayNote.Whole": "A whole number is too large. The effect plays on with the largest or smallest one that there is.",
+  "PlayNote.Rotation": "A rotation has only zeros, or its axis has no length. The effect plays on without that rotation.",
+  "PlayNote.Seed": "A Seed is no whole number from 0 on, or too large. The effect plays on with the nearest one.",
   "PlayNote.Endless": "Signals start each other without end here, or too many nodes in one step. The effect plays on, but what was left of them in that step is lost."
 }

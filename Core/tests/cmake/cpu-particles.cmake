@@ -32,7 +32,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         --mixed-error "${batch}/CpuBatch-error-order.lfxp" --late-error "${batch}/CpuBatch-late-error.lfxp"
         --far-edges "${batch}/CpuBatch-far-edges.lfxp"
         --own "${batch}/CpuOwn-values.lfxp" --own-error "${batch}/CpuOwn-late-error.lfxp"
-        "${batch}/CpuCompare-signals.lfxp" "${batch}/CpuCompare-move.lfxp" --batched "${batch}/CpuCompare-select.lfxp" --batched "${batch}/CpuCompare-variables.lfxp" --batched "${batch}/CpuCompare-variables-swap.lfxp" --batched "${batch}/CpuCompare-point-sets.lfxp" --select-error "${batch}/CpuCompare-select-error.lfxp" --compare-error "${batch}/CpuCompare-late-error.lfxp"
+        "${batch}/CpuCompare-signals.lfxp" "${batch}/CpuCompare-move.lfxp" --batched-looks "${batch}/CpuCompare-select.lfxp" --batched "${batch}/CpuCompare-variables.lfxp" --batched "${batch}/CpuCompare-variables-swap.lfxp" --batched "${batch}/CpuCompare-point-sets.lfxp" --select-error "${batch}/CpuCompare-select-error.lfxp" --compare-error "${batch}/CpuCompare-late-error.lfxp"
         "${fallback}")
     add_test(NAME liberafx_cpu_particle_batch_signal_tests COMMAND liberafx_cpu_particle_batch_tests
         "${batch}/CpuEventRainSplash.lfxp" "${batch}/CpuEvents-dense.lfxp" "${batch}/CpuBatch-shared.lfxp" "${batch}/CpuBranch-signals.lfxp"

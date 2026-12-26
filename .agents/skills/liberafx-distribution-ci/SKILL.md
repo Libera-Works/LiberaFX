@@ -41,6 +41,12 @@ description: Build, verify or publish LIBERA FX releases and prereleases, mainta
 
 Scripts of step 5 for the next release: none. Projects saved with a preview version are not carried over (user, 2026-12-22), so no new conversion script is written (2026.12.579 had `Convert-ProceduralGraphs.py` and `Convert-Constraints.py`; they stay on that release page only).
 
+Notes the next release must carry (#562, one Particle card, and #581; remove this list once released):
+- **CPU Particle and GPU Particle are one card, Particle** (#562), with *Runs on* for the CPU or the GPU. Older files change when they are opened.
+- **A wrong number never stops an effect** (#581). A division by 0, the root of a number below 0, a result that is too large, a Lifetime below 0 or 5.5 births stopped a CPU effect with an error. Now it goes on with 0 or the nearest value, the same on CPU and GPU, and the editor's status bar and the game's log name the node once. An effect that used to end by such an error goes on.
+- **A GPU particle whose stored value is not finite gets 0 there** (#581), as a CPU particle does. Before, the particle ended.
+- **InverseLerp between two numbers that lie further apart than the largest float gives 0 on the CPU** (#395, #581), as on the GPU.
+
 ### GitHub prerelease body template
 
 Replace every placeholder with evidence for **this** release; omit inapplicable bullets and never present the template itself as verification. Keep both languages aligned. Link each claimed engine observation to its actual environment and distinguish a build, package inspection and real rendering. Do not carry past observations forward as if they were rerun.

@@ -84,7 +84,7 @@ The same four nodes work on a Particle card on the GPU.
 - **+** adds inputs, up to 16. An input without a wire is the number typed on its pin.
 - The first wire decides the type: Scalar, Vector, Color, Bool or Matrix. Remove the last wire and it can take another type. (On the GPU, **Select** does not take Matrix.)
 - **Out of range** says what a number below 0 or past the last input picks: stop at the end, or wrap around.
-- An input that is not chosen cannot stop the effect, for example with a division by zero. The CPU still spends the time to compute it.
+- A wrong number behind an input that is not chosen is ignored, for example a division by zero. The CPU still spends the time to compute it.
 
 ## Time
 

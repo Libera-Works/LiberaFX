@@ -572,7 +572,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 <span id="node-select"></span>
 #### Select
 
-`Select` — Passes on one of its inputs. A number chooses by the number on the pin (1.9 is 1); a Bool chooses between False and True. Add inputs with +. The first wire on an input decides the type. An input that is not chosen cannot stop the effect with a wrong number, such as a division by 0.
+`Select` — Passes on one of its inputs. A number chooses by the number on the pin (1.9 is 1); a Bool chooses between False and True. Add inputs with +. The first wire on an input decides the type. A wrong number behind an input that is not chosen, such as a division by 0, is ignored.
 
 - **Inputs:** Choose `index`: `Float`, 0–15 `in0..15`: `Float` (dynamic 2–16, default 2)
 - **Outputs:** Value `value`: `Float`

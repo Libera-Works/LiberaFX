@@ -323,8 +323,8 @@ inline auto readInstruction(const std::uint8_t *code) noexcept -> InstructionHea
           static_cast<std::uint8_t>(word >> 24)};
 }
 
-// #359: only a Select reads this instruction's result, directly or through others with this bit. A result that is no finite
-// number (or a division by zero) then does not stop the evaluation: it stays as NaN, and stops it if a Select chooses it.
+// #359: only a Select reads this instruction's result, directly or through others with this bit. A wrong
+// result (a division by zero) is then told only if a Select chooses it; its value is the same with or without the bit (#581).
 constexpr auto kLbInstructionForSelect = std::uint8_t{1};
 
 // How many inputs of such an instruction must be finite numbers before it runs: all, but of a Select only the number and

@@ -20,7 +20,7 @@ using static ValueLogicTests;
 /// <summary>
 /// #359 Select (docs/design/value-logic.md): the type follows the first wire, on every number in and out of range both
 /// settings choose the same input on the CPU (Core's Render Graph over the C ABI) and in a GPU kernel, and an input that is
-/// not chosen cannot stop the effect.
+/// not chosen is ignored, also when its number is wrong.
 /// </summary>
 internal static class SelectNodeTests
 {

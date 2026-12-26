@@ -101,7 +101,7 @@ A node inside a [Graph Group](groups.md) follows the project too. The command li
 
 ## Range remapping & error rules
 
-Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. All inputs must be finite: overflow/non-finite calculations, division by zero in Modulo or Inverse Lerp, and equal bounds in Smoothstep report an error. Underflow may produce zero.
+Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. A calculation without a result does not end the effect. It gives 0, on the CPU and the GPU: a division by 0, also in Modulo and Inverse Lerp, equal edges in Smoothstep, the square root of a number below 0, and a result that is too large. A [message names the card](troubleshooting.md#value-replaced).
 
 ## Next steps
 

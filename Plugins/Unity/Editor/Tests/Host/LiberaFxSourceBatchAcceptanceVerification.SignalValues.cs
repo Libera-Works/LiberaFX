@@ -32,26 +32,26 @@ namespace LiberaFx.Unity.Editor
 
         private static int Occurrences(string text, string part) => (text.Length - text.Replace(part, "").Length) / part.Length;
 
-        // #445: an effect that divides by 0 after half a second stops, and the preview's message names the node.
-        private static void VerifyPreviewFailure(string folder)
+        // #581: an effect that divides by 0 after half a second plays on, and the preview's message names the node.
+        private static void VerifyPreviewWrongValue(string folder)
         {
-            var wrong = File.ReadAllText(Path.Combine(folder, "PreviewFailure.node"));
+            var wrong = File.ReadAllText(Path.Combine(folder, "PreviewWrongValue.node"));
             var owner = new GameObject("Preview failure owner");
             owner.SetActive(false);
             var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var component = owner.AddComponent<LiberaFxEffect>();
             try
             {
-                package.SetPackageBytes(File.ReadAllBytes(Path.Combine(folder, "PreviewFailure.lfxp")));
+                package.SetPackageBytes(File.ReadAllBytes(Path.Combine(folder, "PreviewWrongValue.lfxp")));
                 component.KeepsPreviewReport = true; // as the live preview does
-                Require(component.ConfigureForSession(package, null) == NativeResult.Ok, "Could not configure the failing package.");
+                Require(component.ConfigureForSession(package, null) == NativeResult.Ok, "Could not configure the package with the wrong value.");
                 owner.SetActive(true);
-                Require(component.Play() == NativeResult.Ok, "The failing package must start: " + component.LastError);
-                Require(!(LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 8) ?? "").Contains("\"effects\""), "An effect without an error and Signals has no report.");
+                Require(component.Play() == NativeResult.Ok, "The package with the wrong value must start: " + component.LastError);
+                Require(!(LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 8) ?? "").Contains("\"effects\""), "An effect without a wrong value and Signals has no report.");
                 for (var step = 0; step < 60; ++step) NextFrame(component);
-                var failed = LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 8);
-                Require(failed != null && failed.Contains("\"effects\":[{\"failure\":{\"result\":9,\"nodes\":[\"" + wrong), "The error must name " + wrong + ": " + failed);
-                Require(component.Play() == NativeResult.Ok && !(LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 9) ?? "").Contains("\"failure\""), "The next play must not repeat it.");
+                var told = LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 8);
+                Require(told != null && told.Contains("\"effects\":[{\"values\":[{\"note\":\"Divide\",\"nodes\":[\"" + wrong), "The message must name " + wrong + ": " + told);
+                Require(string.IsNullOrEmpty(component.LastError), "The effect must play on: " + component.LastError);
             }
             finally
             {
@@ -174,7 +174,7 @@ namespace LiberaFx.Unity.Editor
                     "The statistics message must count the " + rejected + " dropped firings: " + statistics);
 
                 Require(component.Stop() == NativeResult.Ok, "Signal value cleanup Stop failed.");
-                VerifyPreviewFailure(Path.GetDirectoryName(fixture));
+                VerifyPreviewWrongValue(Path.GetDirectoryName(fixture));
                 VerifyPreviewAfterFailure(Path.GetDirectoryName(fixture), File.ReadAllBytes(fixture));
                 File.WriteAllText(Path.Combine(ProjectRoot, resultFile),
                     "PASS: two valued firings per frame; pong values; per-instance where/kicked values; validation; preview statistics\n");

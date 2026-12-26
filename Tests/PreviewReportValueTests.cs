@@ -18,6 +18,7 @@ internal static class PreviewReportValueTests
         Texts();
         Births(library);
         Particles(library);
+        Calculations(library);
         Groups(library);
         Edited(library);
         Console.WriteLine("Values that an effect plays on without passed.");
@@ -97,6 +98,47 @@ internal static class PreviewReportValueTests
                 };
             });
             Plays($"a {pin} below 0", graph, library, left, note, pin == "size" ? both.Id : value.Id);
+        }
+    }
+
+    // A calculation without a result, in the size of 8 particles: they all live on, and the node is told that did it.
+    private static void Calculations(string library)
+    {
+        var id = Node("CpuParticleId");
+        var zero = Node("Multiply", Number("b", 0));
+        var divide = Node("Divide", Number("a", 1));
+        GraphConnectionSnapshot[] byZero = [new(id.Id, zero.Id, "a", GraphNodeDefinition.Find(id.Kind)!.OutputPorts?.FirstOrDefault()?.Id), new(zero.Id, divide.Id, "b")];
+        Sized("a division by 0", [id, zero, divide], byZero, divide.Id, "Divide", divide.Id);
+        var root = Node("Sqrt");
+        var below = Node("Subtract", Number("b", 1000));
+        Sized("the root of a number below 0", [id, below, root], [new(id.Id, below.Id, "a", byZero[0].SourcePortId), new(below.Id, root.Id, "a")], root.Id, "NotAllowed", root.Id);
+        // The second product is too large; what the others make of it is not told.
+        var large = Node("Multiply", Number("b", 1e20));
+        var larger = Node("Multiply", Number("b", 1e30));
+        var after = Node("Add", Number("b", 1));
+        Sized("a product that is too large", [id, large, larger, after], [new(id.Id, large.Id, "a", byZero[0].SourcePortId), new(large.Id, larger.Id, "a"),
+            new(larger.Id, after.Id, "a")], after.Id, "NotFinite", larger.Id);
+        // Behind a Select: only when it is chosen.
+        foreach (var chosen in new[] { 0d, 1d })
+        {
+            var select = Node("Select");
+            var index = Node("Add", Number("b", chosen)); // worked out while it plays
+            Sized($"input {chosen} of a Select", [id, zero, divide, index, select], [.. byZero, new(zero.Id, index.Id, "a"),
+                new(index.Id, select.Id, "index"), new(id.Id, select.Id, "in0", byZero[0].SourcePortId), new(divide.Id, select.Id, "in1")],
+                select.Id, chosen == 0 ? null : "Divide", divide.Id);
+        }
+
+        void Sized(string what, GraphNodeSnapshot[] nodes, GraphConnectionSnapshot[] edges, Guid value, string? note, Guid node)
+        {
+            var (graph, _, _) = Emitting(stage => Constant(stage, "EmissionBurst", "value", 8));
+            var both = Node("ScalarToVector2");
+            graph = InSystem(graph, "CpuParticleSpawn", stage =>
+            {
+                var output = stage.Nodes.Single(item => CpuParticleSchema.Name(item.Kind) == "CpuParticleAttributesOutput");
+                return stage with { Nodes = [.. stage.Nodes, .. nodes, both], Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                    .. edges, new(value, both.Id, "a", GraphNodeDefinition.Find(nodes.Single(item => item.Id == value).Kind)!.OutputPorts?.FirstOrDefault()?.Id), new(both.Id, output.Id, "size")] };
+            });
+            Plays(what, graph, library, 8, note, node);
         }
     }
 

@@ -41,7 +41,7 @@ public static class CpuBatchFallbackText
         CpuBatchFallback.OutOfMemory => "out of memory while building the batch plan",
         CpuBatchFallback.SpawnNeedsUpdate => "Spawn runs in blocks only when Update does",
         CpuBatchFallback.Events => "particle events or signals arrived this step",
-        CpuBatchFallback.ValueError => "a value error (for example a division by zero) stopped the batch path",
+        CpuBatchFallback.ValueError => "a wrong value (for example a rotation of only zeros) had a block of this step run again",
         CpuBatchFallback.TimeContext => "the step's time or quality was refused",
         _ => "unknown reason"
     };

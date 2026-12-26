@@ -7,6 +7,7 @@
 #include "../../Source/Math/LbRandomMath.h"
 #include "../TestCheck.h"
 #include <cmath>
+#include <utility>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -70,11 +71,12 @@ void runQuaternionTests()
     inputs = {};
     for (auto id : {3u, 5u, 8u, 10u, 11u})
     {
+        // #581: a quaternion of 0 is no rotation, as on the GPU.
         outputs.fill(123);
-        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
+        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::ValueReplaced);
         for (auto lane = 0u; lane < descriptor(id).outputTypes[0]; ++lane)
         {
-            LIBERAFX_CHECK(outputs[lane] == 0);
+            LIBERAFX_CHECK(outputs[lane] == (lane == 3 ? 1 : 0));
         }
     }
     // An axis of 0 is no rotation, as on the GPU: an effect in a running game does not stop for it (#562).
@@ -84,9 +86,9 @@ void runQuaternionTests()
     LIBERAFX_CHECK(evaluate(3, inputs, outputs) == Result::Ok && close(outputs[0], std::sqrt(0.5)));
     inputs = {std::numeric_limits<float>::denorm_min(), 0, 0, 0};
     LIBERAFX_CHECK(evaluate(3, inputs, outputs) == Result::Ok && outputs[0] == 1);
-    LIBERAFX_CHECK(evaluate(5, inputs, outputs) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(5, inputs, outputs) == Result::Ok && !std::isfinite(outputs[0])); // the VM makes 0 of it
     inputs = {std::numeric_limits<double>::infinity(), 0, 0, 1};
-    LIBERAFX_CHECK(evaluate(3, inputs, outputs) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(3, inputs, outputs) == Result::ValueReplaced && outputs == Outputs({0, 0, 0, 1}));
 
     // Exact convention checks against the existing matrix implementation, including gimbal lock.
     const auto angles = std::array<math::LbVector, 9>{{
@@ -193,12 +195,22 @@ void runRandomTests()
     }
     for (auto id : {0x21u, 0x22u, 0x23u, 0x24u, 0x25u})
     {
-        inputs[0] = 0.5;
-        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
-        inputs[0] = 12345; inputs[4] = 4294967296.0;
-        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
-        inputs[4] = -1;
-        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
+        // #581: the nearest whole number that there is.
+        const auto nearest = [&](unsigned input, double wrong, double right) {
+            auto expected = Outputs{};
+            const auto before = std::exchange(inputs[input], right);
+            LIBERAFX_CHECK(evaluate(id, inputs, expected) == Result::Ok);
+            inputs[input] = wrong;
+            outputs = {};
+            LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::ValueReplaced && outputs == expected);
+            inputs[input] = before;
+        };
+        nearest(0, 0.5, 0);
+        nearest(0, -1, 0);
+        nearest(4, 17.5, 17);
+        nearest(4, -1, 0);
+        inputs[4] = 4294967296.0;
+        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::ValueReplaced);
         inputs[4] = 17;
     }
     // #144: node inputs and outputs are binary32, so the node sees integers up to 2^24 exactly;
@@ -206,10 +218,10 @@ void runRandomTests()
     inputs[8] = -16777216.0; inputs[12] = 16777216.0;
     LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::Ok);
     LIBERAFX_CHECK(outputs[0] == static_cast<double>(static_cast<float>(math::randomInteger(12345, 17, -16777216, 16777216))));
-    inputs[8] = 0.5;
-    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::InvalidArgument);
-    inputs[8] = 2147483648.0;
-    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::InvalidArgument);
+    inputs[8] = 0.5; inputs[12] = 0;
+    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::ValueReplaced && outputs[0] == 0);
+    inputs[8] = 2147483648.0; inputs[12] = 2147483648.0;
+    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::ValueReplaced && outputs[0] == 2147483648.0);
     inputs[8] = -9; inputs[12] = -9;
     LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::Ok && outputs[0] == -9);
     inputs[8] = 10; inputs[12] = -10;

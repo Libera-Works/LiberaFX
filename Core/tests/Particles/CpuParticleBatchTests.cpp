@@ -3,6 +3,7 @@
 #include "../../Source/Particles/LbCpuParticlesInternal.h"
 #include "../TestThreads.h"
 #include <algorithm>
+#include <cstring>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -30,6 +31,7 @@ struct SpawnableHostTestAccess {
 namespace liberafx::cpu_particle_batch_tests {
 inline std::uint32_t lanes = 1;
 void require(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
+void require(bool condition, const std::string& message) { require(condition, message.c_str()); }
 void check(Result result)
 {
     if (result != Result::Ok)
@@ -40,11 +42,10 @@ void check(Result result)
 // --moving: the owner (and so the Emitter Matrix every Spawn graph reads) moves every frame. Bound inputs are per-step
 // constant columns of the batch plan; the batch must still give the interpreter's bits.
 bool movingOwner = false;
-bool replaysError = false;
 // --phases: the game signals "loop" and "end" enter the effect's phases; each phase has plans of its own.
 bool playPhases = false;
 // --batched (#359): no block may fail and run again on the interpreter, which would hide a wrong block path.
-bool onlyBatched = false;
+bool onlyBatched = false, seldomLooks = false;
 // --own (#500): the stages read and write the particles' own attributes, each as a column.
 bool ownAttributes = false;
 void requireOwnColumns(const cpu_particle_detail::ParticleBatchPlan& plan)
@@ -142,8 +143,8 @@ void requireNoLifetimeColor(const char* path)
     auto host = std::unique_ptr<SpawnableHost>{};
     require(SpawnableHost::create(std::move(package), {}, host) == Result::UnknownCustomNode, "A package with operation 0x49 was not refused.");
 }
-void compare(const char* path, bool expectBatch, bool expectError = false, Result expectedFailure = Result::DivideByZero,
-    int errorFrame = 1, bool expectSpawn = true, const char* referencePath = nullptr, bool automaticBatching = true,
+void compare(const char* path, bool expectBatch, const char* expectedNote = nullptr,
+    int noteFrame = 1, bool expectSpawn = true, const char* referencePath = nullptr, bool automaticBatching = true,
     bool anySelection = false)
 {
     auto stream = std::ifstream(path, std::ios::binary);
@@ -152,6 +153,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     auto package = SpawnablePackage{};
     check(loadSpawnablePackage(bytes.data(),bytes.size(),package));
     auto referencePackage=SpawnablePackage{};
+    if (!referencePath) check(loadSpawnablePackage(bytes.data(), bytes.size(), referencePackage)); // with notes of its own
     if (referencePath) {
         auto referenceStream=std::ifstream(referencePath,std::ios::binary);
         require(referenceStream.good(),"Could not read the unoptimized reference package.");
@@ -208,7 +210,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     check(SpawnableHost::create(package,options,automatic));
     options.cpuParticleBatching = false;
     options.threads = {};
-    check(SpawnableHost::create(referencePath ? referencePackage : package,options,reference));
+    check(SpawnableHost::create(referencePackage,options,reference));
     const auto stageIo=[&](auto&& wanted) {
         return std::any_of(systems.begin(),systems.end(),[&](const auto& system) {
             return std::any_of(system->tables->stages.begin(),system->tables->stages.end(),[&](const auto& stage) {
@@ -227,7 +229,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             const auto scale = frame==40 ? 0.0 : frame==60 ? .25 : 1.0;
             check(automatic->setTimeScale(scale)); check(reference->setTimeScale(scale));
         }
-        const auto delta = frame==0 ? 0.0 : expectError ? .25 : frame%7==0 ? .1 : frame%3==0 ? 1.0/120 : 1.0/60;
+        const auto delta = frame==0 ? 0.0 : expectedNote ? .25 : frame%7==0 ? .1 : frame%3==0 ? 1.0/120 : 1.0/60;
         time += delta;
         if (frame % 25 == 0) { // #270: a step's shared values follow the host's quality
             auto quality = HostQualitySnapshot{};
@@ -239,18 +241,16 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         if (movingOwner) { moveOwner(*automatic, frame); moveOwner(*reference, frame); }
         const auto actual = automatic->advance(time,delta), expected = reference->advance(time,delta);
         require(actual == expected, "Batch and interpreter returned different status codes.");
-        if (expectError && frame == errorFrame) {
-            require(actual == expectedFailure, "Batched evaluation did not preserve the first failure in particle order.");
-            static_cast<void>(compareSent(*automatic, *reference));
-            if (replaysError) {
-                // The host reports a status and no node. The status is the interpreter's: it ran the failing block again.
-                auto effect = EffectStatistics{};
-                auto stats = std::vector<SystemStatistics>{};
-                check(automatic->statistics(effect, &stats));
-                require(std::any_of(stats.begin(), stats.end(), [](const auto& system) { return system.stages[1].interpretedRuns != 0; }),
-                    "The failing block did not run again on the interpreter.");
-            }
-            return;
+        // #581: a wrong value ends nothing. Both told it in the same step, about the same node.
+        if (expectedNote && frame == noteFrame) {
+            const auto notes = package.valueNotes->all(), others = referencePackage.valueNotes->all();
+            require(!notes.empty() && notes.size() == others.size(), "The two paths did not tell the same number of wrong values.");
+            // The batch finds them node by node and the interpreter particle by particle, so not in the same order.
+            for (const auto& note : notes)
+                require(std::any_of(others.begin(), others.end(), [&](const auto& other) { return note.nodes == other.nodes && note.text == other.text; }),
+                    std::string(path) + ": only the batch told " + note.text->key);
+            if (std::none_of(notes.begin(), notes.end(), [&](const auto& note) { return std::strcmp(note.text->key, expectedNote) == 0; }))
+                throw std::runtime_error(std::string(path) + ": told " + notes.front().text->key + " and not " + expectedNote);
         }
         check(actual);
         for (const auto& system : systems) {
@@ -274,6 +274,9 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
                 check(automatic->cpuParticleAt(system->id.data(),index,a));
                 check(reference->cpuParticleAt(system->id.data(),index,b));
                 require(std::memcmp(&a,&b,sizeof(a))==0, "Batch changed full particle state or stable ordering.");
+                const auto numbers = {a.position[0], a.position[1], a.position[2], a.color[0], a.color[1], a.color[2], a.color[3], a.size[0], a.size[1]};
+                require(!expectedNote || std::all_of(numbers.begin(), numbers.end(), [](float number) { return std::isfinite(number); }),
+                    "A particle kept a value that is not finite.");
                 require(std::memcmp(&a,&copied[1+index%37],sizeof(a))==0,"Bulk read changed snapshot values or ordering.");
                 auto ta = CpuParticleTiming{}, tb = CpuParticleTiming{};
                 check(automatic->cpuParticleTiming({},system->id.data(),index,ta));
@@ -305,7 +308,8 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
             automaticSystems[index].droppedSpawns == referenceSystems[index].droppedSpawns, "Batch changed the counted drops.");
     for (const auto& stats : automaticSystems) {
         const auto& update = stats.stages[1];
-        if (onlyBatched && update.interpretedRuns != 0)
+        // #581: with a division by 0 that no particle chooses, the interpreter looks at the 1st, 2nd, 4th, 8th ... block.
+        if (onlyBatched && update.interpretedRuns > (seldomLooks ? update.batchedRuns / 20 : 0))
             throw std::runtime_error(std::string(path) + ": " + std::to_string(update.interpretedRuns) + " particles ran again on the interpreter");
         if (!anySelection && automaticBatching && expectBatch && update.fallback != CpuBatchFallback::Events) {
             if (update.fallback != CpuBatchFallback::None)
@@ -325,7 +329,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     }
 }
 // #384: the instances of a group share the VM that runs what the batch path cannot. In one step a Signal sends every
-// instance through it; later the block of one instance is replayed on it, because particle 40 fails. What the particles
+// instance through it; later the block of one instance is replayed on it, because particle 40 has a wrong value (#581: and all go on). What the particles
 // published arrives once, from their own instance, in the interpreter's order.
 void groupReplay(const char* path)
 {
@@ -356,10 +360,10 @@ void groupReplay(const char* path)
             auto& host = *hosts[which];
             if (frame <= 3) check(host.fireGameSignal("start"));
             if (frame == 6) check(host.fireGameSignal("trigger"));
-            // The instance that fails is not the one that made the VM.
+            // The instance with the wrong value is not the one that made the VM.
             if (frame == 10) check(host.forceTerminate(instances[which][0]));
             const auto result = host.advance(frame / 60.0, 1.0 / 60);
-            require(result == (frame < 61 ? Result::Ok : Result::DivideByZero), "The group did not fail in the expected step.");
+            check(result);
             for (auto event = NamedIoEvent{}; host.popGameIoEvent(event);) {}
             for (auto event = SpawnableHostEvent{}; host.popEvent(event);)
             {
@@ -373,13 +377,10 @@ void groupReplay(const char* path)
             "The group did not start three instances.");
         for (auto index = std::size_t{}; index < instances[0].size(); ++index)
         {
-            // After the failing instance the interpreter runs none; on several threads the next one has run already.
-            if (frame == 61 && index == 2) continue;
             published.clear();
             static_cast<void>(compareSent(*hosts[0], *hosts[1], instances[0][index], instances[1][index], &published));
             if (frame < 61 || index != 1) continue;
-            // Particles 1 to 39 come before the one that fails.
-            require(published.size() >= 39 && published.back().particleId == 39, "The replayed block did not publish its Signals.");
+            require(published.size() >= 39, "The replayed block did not publish its Signals.");
             for (auto first = published.begin(); first != published.end(); ++first)
                 require(std::none_of(first + 1, published.end(), [&](const auto& other) { return other.particleId == first->particleId &&
                     other.io == first->io; }), "The replay published a Signal twice.");
@@ -388,7 +389,7 @@ void groupReplay(const char* path)
         auto effect = EffectStatistics{};
         auto systems = std::vector<SystemStatistics>{};
         check(hosts[0]->statistics(effect, &systems));
-        require(systems.size() == 1 && systems[0].stages[1].fallback == (frame == 6 ? CpuBatchFallback::Events : CpuBatchFallback::ValueError),
+        require(systems.size() == 1 && systems[0].stages[1].fallback == (frame == 6 ? CpuBatchFallback::Events : CpuBatchFallback::None),
             "The group did not run on the VM that its instances share.");
     }
 }
@@ -400,8 +401,7 @@ int runAll(int argc, char** argv)
         try
         {
             for (const auto automatic : {true, false})
-                liberafx::cpu_particle_batch_tests::compare(argv[3], true, false,
-                    liberafx::Result::DivideByZero, 1, true, argv[2], automatic);
+                liberafx::cpu_particle_batch_tests::compare(argv[3], true, nullptr, 1, true, argv[2], automatic);
             std::cout << "AOT and reference CPU paths agree.\n";
             return 0;
         }
@@ -420,74 +420,71 @@ int runAll(int argc, char** argv)
                 const auto* original=argv[++index];
                 const auto* optimized=argv[++index];
                 for (const auto automatic : {true, false})
-                    liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,original,automatic);
+                    liberafx::cpu_particle_batch_tests::compare(optimized,true,nullptr,1,true,original,automatic);
             } else if (mode == "--optimized") {
                 // The default compile (exports and the preview) against one without the optimizer, on both paths.
                 if (index+2 >= argc-1) throw std::runtime_error("Supply original and optimized packages.");
                 const auto* original=argv[++index];
                 const auto* optimized=argv[++index];
                 for (const auto automatic : {true, false})
-                    liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,
+                    liberafx::cpu_particle_batch_tests::compare(optimized,true,nullptr,1,true,
                         original,automatic,true);
             } else if (mode == "--unused-operation") {
                 if (++index >= argc-1) throw std::runtime_error("Supply a fixture that reads Age.");
                 liberafx::cpu_particle_batch_tests::requireNoLifetimeColor(argv[index]);
             } else if (mode == "--spawn-fallback") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the unsupported Spawn fixture.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,false,liberafx::Result::DivideByZero,1,false);
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,nullptr,1,false);
             } else if (mode == "--birth-divide" || mode == "--birth-mixed") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the birth failure fixture.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,
-                    liberafx::Result::DivideByZero,0); // mixed: also a Lifetime below 0, which is 0 (#581)
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,"Divide",0); // mixed: also a Lifetime below 0, which is 0 (#581)
             } else if (mode == "--divide-zero" || mode == "--mixed-error") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the division-by-zero fixture.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,
-                    liberafx::Result::DivideByZero); // mixed: also a Lifetime below 0, which is 0 (#581)
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,"Divide"); // mixed: also a Lifetime below 0, which is 0 (#581)
             } else if (mode == "--late-error") {
-                // #270 D: the first error is on particle 40 (age 2, frame 8), past the first 32-particle block of a
-                // wider chunk: the blocks before it commit, and the error and state match the interpreter.
+                // #270 D: the first wrong value is on particle 40 (age 2, frame 8), past the first 32-particle block of a
+                // wider chunk: the blocks before and after it stay batched, and the state matches the interpreter.
                 if (++index >= argc-1) throw std::runtime_error("Supply the late-error fixture.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,8);
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,"Divide",8);
             } else if (mode == "--far-edges") {
-                // #395: Smoothstep refuses the edges of particle 40. The batch plan knows that its inputs are finite, and no
+                // #395: Smoothstep has no result for the edges of particle 40. The batch plan knows that its inputs are finite, and no
                 // operation before it looks at its own results.
                 if (++index >= argc-1) throw std::runtime_error("Supply the far-edges fixture.");
-                liberafx::cpu_particle_batch_tests::replaysError = true;
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::InvalidArgument,0);
-                liberafx::cpu_particle_batch_tests::replaysError = false;
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,"NotAllowed",0);
             } else if (mode == "--compare-error") {
                 // #151: the failing block's replay on the shared VM knows which Compare nodes already fired.
                 if (++index >= argc-1) throw std::runtime_error("Supply the Compare error fixture.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,4);
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,"Divide",4);
             } else if (mode == "--group-replay") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the group fixture.");
                 liberafx::cpu_particle_batch_tests::groupReplay(argv[index]);
             } else if (mode == "--count-error") {
                 // #151: the replay knows the counts kept so far: the third Signal of particle 40 fails.
                 if (++index >= argc-1) throw std::runtime_error("Supply the count error fixture.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::DivideByZero,2);
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,"Divide",2);
             } else if (mode == "--moving") {
                 // A batched Spawn that reads the Emitter Matrix, with the owner moving every frame.
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");
                 liberafx::cpu_particle_batch_tests::movingOwner = true;
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true);
                 liberafx::cpu_particle_batch_tests::movingOwner = false;
-            } else if (mode == "--batched") {
+            } else if (mode == "--batched" || mode == "--batched-looks") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");
                 liberafx::cpu_particle_batch_tests::onlyBatched = true;
+                liberafx::cpu_particle_batch_tests::seldomLooks = mode == "--batched-looks";
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true);
-                liberafx::cpu_particle_batch_tests::onlyBatched = false;
+                liberafx::cpu_particle_batch_tests::onlyBatched = liberafx::cpu_particle_batch_tests::seldomLooks = false;
             } else if (mode == "--own" || mode == "--own-error") {
-                // #500: --own-error: Move fails for particle 40 after the attributes were written.
+                // #500: --own-error: Move has no finite result for particle 40 after the attributes were written.
                 if (++index >= argc-1) throw std::runtime_error("Supply the own attributes fixture.");
                 liberafx::cpu_particle_batch_tests::ownAttributes = true;
                 liberafx::cpu_particle_batch_tests::onlyBatched = mode == "--own";
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,mode=="--own-error",liberafx::Result::InvalidArgument);
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,mode=="--own-error" ? "NotFinite" : nullptr);
                 liberafx::cpu_particle_batch_tests::ownAttributes = liberafx::cpu_particle_batch_tests::onlyBatched = false;
             } else if (mode == "--select-error") {
-                // #359: particle 40 chooses the input that divides by zero.
+                // #359: particle 40 chooses the input that divides by zero; only then it is told.
                 if (++index >= argc-1) throw std::runtime_error("Supply the Select error fixture.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,liberafx::Result::NonFinite,0);
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true,"Divide",0);
             } else if (mode == "--phases") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");
                 liberafx::cpu_particle_batch_tests::playPhases = true;
@@ -517,7 +514,7 @@ int runAll(int argc, char** argv)
             } else if (mode == "--any") {
                 // Any package (the samples): automatic and interpreter agree whether or not a stage is batched.
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],false,false,liberafx::Result::DivideByZero,1,true,
+                liberafx::cpu_particle_batch_tests::compare(argv[index],false,nullptr,1,true,
                     nullptr,true,true);
             } else liberafx::cpu_particle_batch_tests::compare(argv[index],true);
         }

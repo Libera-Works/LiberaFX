@@ -583,8 +583,8 @@ void verifySignalFanout()
     LIBERAFX_CHECK(log.count == 3);
     log.count = 0;
     log.failNode = 2;
-    LIBERAFX_CHECK(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::InvalidArgument);
-    LIBERAFX_CHECK(log.count == 5);
+    LIBERAFX_CHECK(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::Ok); // #581: a wrong value drops no Signal
+    LIBERAFX_CHECK(log.count == 6);
     log.failNode = 99;
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
 
@@ -623,7 +623,7 @@ void verifySignalFanout()
     run(queue);
     log.count = 0;
     log.failNode = 2;
-    LIBERAFX_CHECK(instance.dispatchDeferredSignal(1, 10) == liberafx::Result::InvalidArgument);
+    LIBERAFX_CHECK(instance.dispatchDeferredSignal(1, 10) == liberafx::Result::Ok);
     LIBERAFX_CHECK(instance.nextDeferredSignal(due, has) == liberafx::Result::Ok && !has);
     log = {};
     LIBERAFX_CHECK(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
@@ -1054,7 +1054,9 @@ void verifyTyped(const std::vector<std::uint8_t>& bytes)
     LIBERAFX_CHECK(divideInstance.initialize(program, divideWork.data(), divideWork.size()) == liberafx::Result::Ok);
     LIBERAFX_CHECK(divideInstance.updateAsync(0, enqueue, &divideQueue) == liberafx::Result::Ok);
     run(divideQueue);
-    LIBERAFX_CHECK(divideInstance.result() == liberafx::Result::DivideByZero);
+    LIBERAFX_CHECK(divideInstance.result() == liberafx::Result::Ok); // #581: 0 in the lane with the divisor of 0
+    LIBERAFX_CHECK(divideInstance.valueComponents(runtime_test_fixture::nodeIdAt(divideByZero, 5), values.data(), count) == liberafx::Result::Ok);
+    LIBERAFX_CHECK(count == 4 && values[0] != 0 && values[1] == 0 && values[2] != 0 && values[3] != 0);
 }
 
 }
@@ -1181,6 +1183,8 @@ auto main() -> int
     LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size()) == liberafx::Result::Ok);
     LIBERAFX_CHECK(instance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
-    LIBERAFX_CHECK(instance.result() == liberafx::Result::DivideByZero);
+    LIBERAFX_CHECK(instance.result() == liberafx::Result::Ok); // #581
+    auto quotient = 1.0;
+    LIBERAFX_CHECK(instance.value(runtime_test_fixture::nodeIdAt(corrupt, 2), quotient) == liberafx::Result::Ok && quotient == 0);
     return 0;
 }

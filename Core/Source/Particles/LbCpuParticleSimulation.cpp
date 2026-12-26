@@ -350,8 +350,9 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
     notePath(1, updateFallback);
     if (updateFallback == CpuBatchFallback::None)
     {
+        stages[1].replayed = false;
         const auto result = updateBatches(time, quality);
-        if (!stages[1].batched) notePath(1, CpuBatchFallback::ValueError);
+        if (stages[1].replayed) notePath(1, CpuBatchFallback::ValueError);
         if (result != Result::Ok) return result;
     }
     else for (auto index = 0u; index < slots; ++index)
@@ -453,9 +454,10 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
         refreshBatchInputs(0);
         const auto savedDelta=stepDelta;
         stepDelta=0;
+        stages[0].replayed = false;
         const auto result=spawnBatches(remaining,time,quality);
         stepDelta=savedDelta;
-        if (!stages[0].batched) notePath(0, CpuBatchFallback::ValueError);
+        if (stages[0].replayed) notePath(0, CpuBatchFallback::ValueError);
         if (result!=Result::Ok) return result;
         remaining=0;
     }

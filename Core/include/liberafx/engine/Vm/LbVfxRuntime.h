@@ -598,9 +598,9 @@ private:
     std::int32_t selectorValue(std::uint32_t nodeIndex) const noexcept;
     const float* operandPointer(std::uint32_t operand) const noexcept;
     Result findValue(const std::uint8_t nodeId[16], std::uint8_t port, ValueSource& out) const noexcept;
-    // #359: `kind` is a NodeKind.
+    // #581 (LbValueRules.h): a node got or made a value that is no number. `kind` is a NodeKind.
     auto readsFinite(std::uint32_t index, std::uint16_t op, std::uint8_t kind, const std::uint32_t* operands) const noexcept -> bool;
-    void leaveForSelect(std::uint32_t index, std::uint16_t op, std::uint8_t kind, const std::uint32_t* operands) noexcept;
+    void tellWrong(std::uint32_t index, const ValueNoteText* note) noexcept;
     std::uint32_t sourceNodeOf(std::uint32_t operand) const noexcept;
     Result findParameter(std::uint32_t nodeIndex, std::uint8_t slot, std::uint32_t& record) const noexcept;
     Result callLogical(std::uint32_t index, const std::uint32_t* operands, std::uint8_t signalSlot,
@@ -657,6 +657,9 @@ private:
     // #297: a parameter or value was written since the last complete evaluation, so the next one runs every node,
     // also the ones that only read constants (Program::steadyNodesAt_).
     bool constantsChanged_ = true;
+    // #581: a value here may be an infinity or NaN, so what leaves the graph looks at it (LbValueRules.h). `forSelect_`: the node
+    // that runs is read by Selects only (#359): it tells nothing, but sets `selectNote_`, and the Select that chooses it tells it (WrongSources).
+    bool wrongValues_ = false, forSelect_ = false;
     bool forceRequestsEnabled_ = false;
     std::uint8_t forceScope_ = 0;
     std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
@@ -694,6 +697,7 @@ private:
     std::uint64_t pendingEvaluationSerial_ = 0;
     SignalObserver signalObserver_ = nullptr;
     void* signalObserverContext_ = nullptr;
+    const ValueNoteText* selectNote_ = nullptr; // #581
     std::uint64_t updateSerial_ = 0;
 };
 

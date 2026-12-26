@@ -189,7 +189,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             failedNode = lane.work->failedNode;
             return lane.status;
         }
-        stages[1].batched = false;
+        stages[1].replayed = true;
         // The replayed blocks emitted nothing yet, so every kept event is before them.
         recordLane(lane, lane.failStart);
         auto death = lane.deaths.begin() + static_cast<std::ptrdiff_t>(lane.nextDeath);
@@ -212,24 +212,16 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
                 recordDeath(slot);
             }
         }
-        for (auto slot = lane.failEnd; slot < lane.end; ++slot)
-        {
-            if (!particleData.active[slot]) continue;
-            if (!customUpdateAge) particleData.age[slot] += stepDelta;
-            if (over(slot))
-            {
-                particleData.active[slot] = false;
-                recordDeath(slot);
-                continue;
-            }
-            const auto replayed = run(slot, 1, time, quality);
-            if (replayed != Result::Ok) return replayed;
-            if (over(slot))
-            {
-                particleData.active[slot] = false;
-                recordDeath(slot);
-            }
-        }
+        // #581: the rest of the lane goes on after the block.
+        lane.nextDeath = static_cast<std::size_t>(death - lane.deaths.begin());
+        lane.begin = lane.failEnd;
+        lane.batched = 0;
+        lane.status = Result::Ok;
+        lane.commandsStarted = false;
+        lane.failSize = 0;
+        lane.events.published.clear();
+        runUpdateLane(lane, *lane.work, time, quality);
+        --index; // joins it again, up to its end or the next such block
     }
     return Result::Ok;
 }

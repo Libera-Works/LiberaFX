@@ -10,7 +10,7 @@
   "ValueLogic.Node.Branch": "Branch",
   "ValueLogic.Node.Select": "Select",
   "ValueLogic.Description.Branch": "Sends each Signal to [[ValueLogic.Port.True]] or to [[ValueLogic.Port.False]], by the condition at the moment it arrives. Every Signal goes one way, with the values it carries, also when several arrive in one step. To choose by the quality level, wire [[Scalability.TierNode]] to a [[Logical.Node.Compare]] and its [[ValueLogic.Port.Condition]] to this node.",
-  "ValueLogic.Description.Select": "Passes on one of its inputs. A number chooses by the number on the pin (1.9 is 1); a Bool chooses between [[ValueLogic.Port.False]] and [[ValueLogic.Port.True]]. Add inputs with +. The first wire on an input decides the type. An input that is not chosen cannot stop the effect with a wrong number, such as a division by 0.",
+  "ValueLogic.Description.Select": "Passes on one of its inputs. A number chooses by the number on the pin (1.9 is 1); a Bool chooses between [[ValueLogic.Port.False]] and [[ValueLogic.Port.True]]. Add inputs with +. The first wire on an input decides the type. A wrong number behind an input that is not chosen, such as a division by 0, is ignored.",
   "ValueLogic.Port.Condition": "Condition",
   "ValueLogic.Port.Choose": "Choose",
   "ValueLogic.Port.False": "False",

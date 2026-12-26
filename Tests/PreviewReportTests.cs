@@ -7,43 +7,62 @@ using LiberaFx.Services.Samples;
 using LiberaFx.Tests;
 using LiberaFx.ViewModels.Main;
 
-// #445 an error while an effect plays names the author's node; #352 how often each Output Signal was sent
+// #445, #581 a wrong value while an effect plays names the author's node; #352 how often each Output Signal was sent
 // (docs/design/preview-report.md). Real graphs through the converter and the native host.
 internal static class PreviewReportTests
 {
     public static void Run(string library)
     {
         Messages();
-        Failures(library);
+        Divisions(library);
         Signals(library);
         PreviewReportValueTests.Run(library);
         Console.WriteLine("Preview report passed.");
     }
 
-    /// <summary>For the engines: an effect that stops with DivideByZero after half a second, and the id of the node that does it; and one
-    /// that does so in its first step.</summary>
-    public static void WriteFailing(string folder)
+    /// <summary>For the engines: an effect that divides by 0 after half a second, and the id of the node that does it; and two that stop,
+    /// after half a second and in their first step.</summary>
+    public static void WriteWrong(string folder)
     {
+        WriteDividing(folder);
         File.WriteAllText(Path.Combine(folder, "PreviewFailure.node"), WriteFailing(folder, "PreviewFailure.lfxp", 0.5).ToString("D"));
-        WriteFailing(folder, "PreviewFailureAtStart.lfxp", 0);
+        WriteFailing(folder, "PreviewFailureAtStart.lfxp", -1);
     }
 
+    // #581: no value stops an effect, so this program is broken by hand. The input of a Point Set Count is always a constant; here it reads
+    // a number that falls below 0 at `seconds`, which Core refuses (InvalidArgument).
     private static Guid WriteFailing(string folder, string file, double seconds)
     {
-        var (nodes, edges, wrong) = Dividing(seconds);
+        var time = Node("Time");
+        var left = Node("Subtract", FinishFixtures.Parameter("a", "float", seconds));
+        var count = Node("PointSetCount", FinishFixtures.Parameter("set", "float", 0d));
         var output = Node("OutputProperty", Text("name", "Value"));
-        var package = SpawnableGroupPackage.Compile(new GraphSnapshot([.. nodes, output], [.. edges, new(wrong.Id, output.Id, "value")]) { AutoDestroyWhenIdle = false });
-        File.WriteAllBytes(Path.Combine(folder, file), SpawnableGroupPackageBinary.Serialize(package));
-        return wrong.Id;
+        GraphConnectionSnapshot[] edges = [new(time.Id, left.Id, "b")];
+        var program = VfxProgram.Compile(new GraphSnapshot([time, left, count, output], [.. edges, new(count.Id, output.Id, "value")]) { AutoDestroyWhenIdle = false });
+        var custom = program.CustomInstructions.Single(item => item.NodeId == count.Id);
+        var source = program.Instructions.ToList().FindIndex(item => item.NodeId == left.Id);
+        custom.Inputs[0] = custom.Inputs[0] with { SourceIndex = source, SourceWidth = 1 };
+        var package = SpawnableGroupPackage.Compile(new GraphSnapshot([time, left, output], [.. edges, new(left.Id, output.Id, "value")]) { AutoDestroyWhenIdle = false });
+        File.WriteAllBytes(Path.Combine(folder, file), SpawnableGroupPackageBinary.Serialize(package with { ParentBytecode = program.ToBinary() }));
+        return count.Id;
     }
 
-    private static void Failures(string library)
+    private static void WriteDividing(string folder)
+    {
+        var (nodes, edges, wrong) = Dividing(0.5);
+        var output = Node("OutputProperty", Text("name", "Value"));
+        var package = SpawnableGroupPackage.Compile(new GraphSnapshot([.. nodes, output], [.. edges, new(wrong.Id, output.Id, "value")]) { AutoDestroyWhenIdle = false });
+        File.WriteAllBytes(Path.Combine(folder, "PreviewWrongValue.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        File.WriteAllText(Path.Combine(folder, "PreviewWrongValue.node"), wrong.Id.ToString("D"));
+    }
+
+    private static void Divisions(string library)
     {
         // In the effect: 1 / (1 - Time) at 1 s, read by a Property.
         var (nodes, edges, wrong) = Dividing(1);
         var output = Node("OutputProperty", Text("name", "Value"));
         var root = new GraphSnapshot([.. nodes, output], [.. edges, new(wrong.Id, output.Id, "value")]);
-        Stops("the effect", root, library, 1, 9, wrong.Id, []);
+        PlaysOn("the effect", root, library, 1, wrong.Id, []);
 
         // In a group, in a group.
         (nodes, edges, wrong) = Dividing(0.5);
@@ -53,19 +72,19 @@ internal static class PreviewReportTests
         var starts = Node("OnStart");
         var outer = Node("SpawnableGroup") with { Name = "outer", ChildGraph = new([starts, inner, Node("LifeTime", FinishFixtures.Parameter("seconds", "float", 5d))], [new(starts.Id, inner.Id, "spawn", "then")]) };
         var start = Node("OnStart");
-        Stops("a group in a group", new([start, outer], [new(start.Id, outer.Id, "spawn", "then")]), library, 0.5, 9, wrong.Id, [outer.Id, inner.Id]);
+        PlaysOn("a group in a group", new([start, outer], [new(start.Id, outer.Id, "spawn", "then")]), library, 0.5, wrong.Id, [outer.Id, inner.Id]);
 
         // A Signal: the time of a Delay divides by 0.
         (nodes, edges, wrong) = Dividing(0);
         var delay = Node("Delay");
         start = Node("OnStart");
         var hit = Node("SpawnableGroup") with { ChildGraph = new([Node("LifeTime")], []) };
-        Stops("a Signal", new([start, delay, hit, .. nodes], [.. edges, new(wrong.Id, delay.Id, "seconds"), new(start.Id, delay.Id, "signal", "then"),
-            new(delay.Id, hit.Id, "spawn", "then")]), library, 0, 9, wrong.Id, []);
+        PlaysOn("a Signal", new([start, delay, hit, .. nodes], [.. edges, new(wrong.Id, delay.Id, "seconds"), new(start.Id, delay.Id, "signal", "then"),
+            new(delay.Id, hit.Id, "spawn", "then")]), library, 0, wrong.Id, []);
 
         // A value of CPU particles, in Update.
         var (graph, node, system, update) = Particles();
-        Stops("CPU particles", graph, library, 1, 9, node, [system, update]);
+        PlaysOn("CPU particles", graph, library, 1, node, [system, update]);
     }
 
     // CPU particles whose size in Update divides by 0 from an age of half a second on.
@@ -91,29 +110,18 @@ internal static class PreviewReportTests
         return (graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == system.Id ? changed : node)] }, divide.Id, system.Id, update.Id);
     }
 
-    private static void Stops(string what, GraphSnapshot graph, string library, double seconds, int result, Guid node, Guid[] path)
+    // #581: no division stops the effect, and it is told once, at the author's node.
+    private static void PlaysOn(string what, GraphSnapshot graph, string library, double seconds, Guid node, Guid[] path)
     {
         graph = graph with { AutoDestroyWhenIdle = false };
-        var failure = Play(graph, library, seconds) ?? throw new InvalidOperationException($"{what}: the effect must stop.");
-        var place = failure.Locate(graph);
-        Require(failure.Result == result && place?.NodeId == node && place.Path.SequenceEqual(path),
-            $"{what}: {failure.Describe(place)} among {string.Join(", ", failure.Nodes)}; expected {node}.");
-        var text = MainViewModel.DescribePlayError(new NativeHostException(result, failure), graph);
-        Require(text.Contains("result " + result, StringComparison.Ordinal) && text.Contains(place!.Name, StringComparison.Ordinal) && !text.Contains("PlayError.", StringComparison.Ordinal), text);
-        Require(failure.Sentence(graph).Contains(node.ToString("D"), StringComparison.Ordinal), failure.Sentence(graph));
-        Console.WriteLine($"{what}: {text}");
-    }
-
-    private static EffectFailure? Play(GraphSnapshot graph, string library, double seconds)
-    {
-        try
-        {
-            using var host = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
-            for (var step = 0; step <= seconds * 60 + 2; step++) host.Advance(step / 60.0, step == 0 ? 0 : 1 / 60.0);
-            Require(host.Report() is { Failure: null }, "A report without an error names none.");
-            return null;
-        }
-        catch (NativeHostException error) { return error.Failure ?? throw new InvalidOperationException("The error names no node: " + error.Message); }
+        using var host = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
+        for (var step = 0; step <= seconds * 60 + 2; step++) host.Advance(step / 60.0, step == 0 ? 0 : 1 / 60.0);
+        var told = host.Report().Values;
+        Require(host.Report().Failure is null && told.Count == 1 && told[0].Note == "Divide",
+            $"{what}: told {string.Join(", ", told.Select(item => item.Note))}; expected one division by 0.");
+        var place = told[0].Locate(graph);
+        Require(place?.NodeId == node && place.Path.SequenceEqual(path), $"{what}: at {place?.Name}, expected {node}.");
+        Console.WriteLine($"{what}: {told[0].Describe(place)}");
     }
 
     private static (GraphNodeSnapshot[] Nodes, GraphConnectionSnapshot[] Edges, GraphNodeSnapshot Wrong) Dividing(double at)
@@ -164,6 +172,14 @@ internal static class PreviewReportTests
             """{"signals":[],"failure":{"result":0,"nodes":[]}}""", """{"signals":[],"failure":{"result":9}}""", """{"signals":[],"values":[{"note":"Rate"}]}""", """{"signals":[],"values":[{"note":"","nodes":[]}]}""", """{"signals":[],"extra":1}""", string.Join(",", Enumerable.Repeat("""{"signals":[]}""", 65)) })
             Require(!Send(6, wrong), "This must be refused: " + wrong);
         Require(Send(6, """{"signals":[]}"""), "An effect that sent nothing.");
+
+        // An error that does end an effect: the text for the author.
+        var card = Node("Divide") with { Name = "Wrong" };
+        var graph = new GraphSnapshot([card], []);
+        var failure = new EffectFailure(4, [card.Id]);
+        var text = MainViewModel.DescribePlayError(new NativeHostException(4, failure), graph);
+        Require(text.Contains("result 4", StringComparison.Ordinal) && text.Contains("Wrong", StringComparison.Ordinal) && !text.Contains("PlayError.", StringComparison.Ordinal), text);
+        Require(failure.Sentence(graph).Contains(card.Id.ToString("D"), StringComparison.Ordinal), failure.Sentence(graph));
 
         bool Send(long sequence, string effects) => telemetry.Receive(peer, Encoding.UTF8.GetBytes(
             $$$"""{"type":"statistics","programSequence":{{{sequence}}},"counters":{},"limits":{},"effects":[{{{effects}}}]}"""));

@@ -9,15 +9,10 @@ auto quaternionInverse(CustomNodeInvocation& call) noexcept -> Result
     {
         return status;
     }
-    auto value = quaternionInput(call);
-    if (value == math::LbQuaternion{})
-    {
-        return Result::InvalidArgument;
-    }
     auto result = math::LbQuaternion{};
-    if (!math::inverseQuaternion(value, result))
+    if (!math::inverseQuaternion(quaternionInput(call), result))
     {
-        return Result::NonFinite;
+        call.note = &value_notes::kLbRotation;
     }
     return output(call, result);
 }

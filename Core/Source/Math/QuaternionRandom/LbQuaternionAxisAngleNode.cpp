@@ -12,7 +12,7 @@ auto quaternionAxisAngle(CustomNodeInvocation& call) noexcept -> Result
     auto result = math::LbQuaternion{};
     if (!math::quaternionFromAxisAngle(vectorInput(call), call.inputs[4], result))
     {
-        return Result::InvalidArgument;
+        call.note = &value_notes::kLbRotation;
     }
     return output(call, result);
 }

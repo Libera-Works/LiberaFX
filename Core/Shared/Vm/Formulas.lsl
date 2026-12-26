@@ -16,8 +16,8 @@
 //   packet:    the parameters in the order of the GPU instruction's operands, if it is another order. NAME = NUMBER: the
 //              instruction has no such operand, and the GPU always calculates with that number. (LOW, HIGH): one operand, a float2
 //   shared:    the last parameter, when the node has one number of it for all lanes of a vector
-//   allowed:   the inputs that have a result, besides that every input is finite. Else the CPU stops with an error and the GPU gives 0
-//   error:     which error the CPU then gives: InvalidArgument (also when this line is missing), DivideByZero or NonFinite
+//   allowed:   the inputs that have a result, besides that every input is finite. Else the result is 0; the CPU also tells the author (#581)
+//   error:     what the CPU then tells: InvalidArgument (also when this line is missing), DivideByZero or NonFinite
 //   result:    `finite` when finite, allowed inputs can only give a finite number: the CPU's batch then does not look at it again
 //   tolerance: how many float steps a graphics card may differ from the recorded result (Core/tests/Vm/FormulaReference.txt).
 //              0 only where the graphics APIs promise the exact result. -0 and 0 are equal, and so are 0 and a denormal number.

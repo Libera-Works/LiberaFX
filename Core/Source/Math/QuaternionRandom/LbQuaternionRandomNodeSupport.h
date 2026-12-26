@@ -3,6 +3,7 @@
 #include "LbQuaternionRandomNodes.h"
 #include "../LbQuaternionMath.h"
 #include "../LbRandomMath.h"
+#include "../../Vm/LbValueNoteTexts.h"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -38,7 +39,9 @@ inline auto validate(CustomNodeInvocation& call, std::initializer_list<unsigned>
         {
             if (!std::isfinite(call.inputs[index * 4 + lane]))
             {
-                return Result::NonFinite;
+                // #581: it was told where it comes from. No rotation, or 0.
+                if (outputWidth == 4) call.outputs[3] = 1;
+                return Result::ValueReplaced;
             }
         }
         ++index;
@@ -61,19 +64,21 @@ inline auto vectorInput(const CustomNodeInvocation& call, unsigned input = 0) no
 template <std::size_t count>
 auto output(CustomNodeInvocation& call, const std::array<double, count>& value) noexcept -> Result
 {
-    for (auto component : value)
-    {
-        // Outputs are binary32 (#144): a double that overflows float is not finite either.
-        if (!std::isfinite(static_cast<float>(component)))
-        {
-            return Result::NonFinite;
-        }
-    }
+    // Outputs are binary32 (#144). One that is not finite stays as on the GPU; the VM tells it (LbValueRules.h).
     for (auto lane = std::size_t{}; lane < count; ++lane)
     {
         call.outputs[lane] = static_cast<float>(value[lane]);
     }
-    return Result::Ok;
+    return call.note != nullptr ? Result::ValueReplaced : Result::Ok;
+}
+
+// #581: the nearest whole number in the range; it is told when it was another.
+inline auto wholeInput(CustomNodeInvocation& call, unsigned input, double least, double most) noexcept -> double
+{
+    const auto value = static_cast<double>(call.inputs[input * 4]);
+    const auto nearest = std::clamp(std::floor(value), least, most);
+    if (nearest != value) call.note = &value_notes::kLbSeed;
+    return nearest;
 }
 
 // Seed and Sample Index are inputs 0 and 1; the Node Seed (#213) is the last input (nodeSeedInput) and becomes the
@@ -81,10 +86,9 @@ auto output(CustomNodeInvocation& call, const std::array<double, count>& value) 
 inline auto randomInputs(CustomNodeInvocation& call, unsigned nodeSeedInput, std::uint32_t& seed, std::uint32_t& sampleIndex,
     std::uint32_t& streamBase) noexcept -> bool
 {
-    auto a = call.inputs[0], b = call.inputs[4], c = call.inputs[nodeSeedInput * 4];
-    if (a < 0 || a > 4294967295.0 || a != std::floor(a) ||
-        b < 0 || b > 4294967295.0 || b != std::floor(b) ||
-        c < 0 || c >= 3.0 * math::kLbNodeSeedSourceUnit || c != std::floor(c))
+    const auto a = wholeInput(call, 0, 0, 4294967295.0), b = wholeInput(call, 1, 0, 4294967295.0);
+    const auto c = call.inputs[nodeSeedInput * 4];
+    if (c < 0 || c >= 3.0 * math::kLbNodeSeedSourceUnit || c != std::floor(c))
     {
         return false;
     }

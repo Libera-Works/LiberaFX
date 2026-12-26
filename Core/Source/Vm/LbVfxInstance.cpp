@@ -1,5 +1,6 @@
 #include "LbVfxProgramInputsInternal.h"
 #include "LbVfxRuntimeValueInternal.h"
+#include "LbValueRules.h"
 
 #include <new>
 #include <vector>
@@ -74,6 +75,8 @@ auto Instance::initialize(const Program &program, double *work,
     }
   }
   constantsChanged_ = true;
+  wrongValues_ = forSelect_ = false;
+  selectNote_ = nullptr;
   initializedStateCount_ = 0;
   updateSerial_ = 0;
   evaluationSerial_ = 0;

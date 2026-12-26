@@ -199,11 +199,11 @@ int main()
         auto instance = Instance{};
         LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size()) == Result::Ok);
         LIBERAFX_CHECK(instance.setTimeContext(0, 0) == Result::Ok);
-        // #534: a Point Set node without the Point Sets of a scope says so.
+        // #534: a Point Set node knows that it needs the Point Sets of a scope; without them it gives 0 (#581).
         const auto readsSets = instance.readsPointSets();
         LIBERAFX_CHECK(readsSets == (registry[i].typeId[0] == 0x7c && registry[i].typeId[15] >= 0x90));
         LIBERAFX_CHECK(instance.updateAsync(0, enqueue, nullptr) == Result::Ok);
-        LIBERAFX_CHECK(instance.result() == (readsSets ? Result::InvalidArgument : Result::Ok));
+        LIBERAFX_CHECK(instance.result() == Result::Ok);
     }
 
     for (auto index = std::size_t{51}; index < 53; ++index)
@@ -294,12 +294,12 @@ int main()
     input[0] = -2.1; input[4] = 2;
     LIBERAFX_CHECK(evaluate(registry[1], input, output) == Result::Ok && output[0] == -4);
     input[4] = 0;
-    LIBERAFX_CHECK(evaluate(registry[1], input, output) == Result::DivideByZero);
-    LIBERAFX_CHECK(evaluate(registry[4], input, output) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(registry[1], input, output) == Result::ValueReplaced && output[0] == 0);
+    LIBERAFX_CHECK(evaluate(registry[4], input, output) == Result::ValueReplaced && output[0] == 0);
     input[0] = 180;
     LIBERAFX_CHECK(evaluate(registry[16], input, output) == Result::Ok && output[0] == -180);
     input = {}; input[0] = std::numeric_limits<float>::max(); input[1] = input[0];
-    LIBERAFX_CHECK(evaluate(registry[24], input, output) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(registry[24], input, output) == Result::ValueReplaced && output[0] == 0);
     LIBERAFX_CHECK(evaluate(registry[26], input, output) == Result::Ok &&
            std::abs(output[0] - std::sqrt(0.5)) < 1e-6 && output[1] == output[0]);
     input = {};
@@ -323,16 +323,16 @@ int main()
                descriptor.outputCount == 1 && descriptor.outputTypes[0] == 1);
         input = {};
         input[0] = std::numeric_limits<double>::infinity();
-        LIBERAFX_CHECK(evaluate(descriptor, input, output) == Result::NonFinite);
+        LIBERAFX_CHECK(evaluate(descriptor, input, output) == Result::ValueReplaced && output[0] == 0);
         input[0] = std::numeric_limits<double>::quiet_NaN();
-        LIBERAFX_CHECK(evaluate(descriptor, input, output) == Result::NonFinite);
+        LIBERAFX_CHECK(evaluate(descriptor, input, output) == Result::ValueReplaced && output[0] == 0);
     }
     input = {}; input[0] = -5.5; input[4] = 2;
     LIBERAFX_CHECK(evaluate(registry[62], input, output) == Result::Ok && output[0] == -1.5);
     input[0] = 5.5; input[4] = -2;
     LIBERAFX_CHECK(evaluate(registry[62], input, output) == Result::Ok && output[0] == 1.5);
     input[4] = 0;
-    LIBERAFX_CHECK(evaluate(registry[62], input, output) == Result::DivideByZero);
+    LIBERAFX_CHECK(evaluate(registry[62], input, output) == Result::ValueReplaced && output[0] == 0);
     input = {}; input[0] = -1.25;
     LIBERAFX_CHECK(evaluate(registry[63], input, output) == Result::Ok && output[0] == 0.75);
     LIBERAFX_CHECK(evaluate(registry[64], input, output) == Result::Ok && output[0] == -1);
@@ -346,8 +346,8 @@ int main()
     input[0] = 3;
     LIBERAFX_CHECK(evaluate(registry[66], input, output) == Result::Ok && output[0] == 8);
     input[0] = 10000;
-    LIBERAFX_CHECK(evaluate(registry[65], input, output) == Result::NonFinite);
-    LIBERAFX_CHECK(evaluate(registry[66], input, output) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(registry[65], input, output) == Result::ValueReplaced && output[0] == 0);
+    LIBERAFX_CHECK(evaluate(registry[66], input, output) == Result::ValueReplaced && output[0] == 0);
     input = {}; input[0] = 0.25; input[8] = 1;
     LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::Ok && output[0] == 0.15625);
     input[0] = -1;
@@ -355,7 +355,7 @@ int main()
     input[0] = 2;
     LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::Ok && output[0] == 1);
     input[8] = 0;
-    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::InvalidArgument);
+    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::ValueReplaced && output[0] == 0);
     // #395: with Low above High the curve falls.
     input[8] = -1; input[0] = -0.25;
     LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::Ok && output[0] == 0.15625);
@@ -363,16 +363,16 @@ int main()
     LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::Ok && output[0] == 0);
     input[0] = 0; input[4] = -std::numeric_limits<float>::max();
     input[8] = std::numeric_limits<float>::max();
-    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::InvalidArgument);
+    LIBERAFX_CHECK(evaluate(registry[67], input, output) == Result::ValueReplaced && output[0] == 0);
     input = {}; input[0] = 2; input[4] = 4; input[8] = 0;
     LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::Ok && output[0] == 0.5);
     input[0] = 6;
     LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::Ok && output[0] == -0.5);
     input[8] = 4;
-    LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::DivideByZero);
+    LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::ValueReplaced && output[0] == 0);
     input[0] = 0; input[4] = -std::numeric_limits<float>::max();
     input[8] = std::numeric_limits<float>::max();
-    LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::DivideByZero);
+    LIBERAFX_CHECK(evaluate(registry[68], input, output) == Result::ValueReplaced && output[0] == 0);
     input = {}; input[0] = -2;
     LIBERAFX_CHECK(evaluate(registry[69], input, output) == Result::Ok && output[0] == 0);
     input[0] = 2;

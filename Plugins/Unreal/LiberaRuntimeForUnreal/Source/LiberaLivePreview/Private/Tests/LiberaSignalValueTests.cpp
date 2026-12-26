@@ -129,27 +129,27 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
     const auto report = [&view] { return view.reportCount == 1 ? FString(UTF8_TO_TCHAR(view.reports[0])) : FString{}; };
     TestTrue(TEXT("#352: the sent Output Signals are counted: ") + report(), report().StartsWith(TEXT("{\"signals\":[{\"node\":\"")));
 
-    // #445: an effect that divides by 0 after half a second stops, and the message names the node.
-    auto failingBytes = TArray<uint8>{};
+    // #581: an effect that divides by 0 after half a second plays on, and the message names the node.
+    auto wrongBytes = TArray<uint8>{};
     auto wrong = FString{};
     const auto folder = FPaths::GetPath(fixture);
-    if (!TestTrue(TEXT("The failing package loads"), FFileHelper::LoadFileToArray(failingBytes, *(folder / TEXT("PreviewFailure.lfxp"))) &&
-            FFileHelper::LoadFileToString(wrong, *(folder / TEXT("PreviewFailure.node")))))
+    if (!TestTrue(TEXT("The package with the wrong value loads"), FFileHelper::LoadFileToArray(wrongBytes, *(folder / TEXT("PreviewWrongValue.lfxp"))) &&
+            FFileHelper::LoadFileToString(wrong, *(folder / TEXT("PreviewWrongValue.node")))))
         return finish(false);
     component->Stop();
-    auto failingAsset = NewObject<ULiberaSpawnableAsset>();
-    TestEqual(TEXT("The failing package is taken"), failingAsset->SetPackageBytes(failingBytes), ELiberaRuntimeResult::Ok);
-    component->Package = failingAsset;
+    auto wrongAsset = NewObject<ULiberaSpawnableAsset>();
+    TestEqual(TEXT("The package with the wrong value is taken"), wrongAsset->SetPackageBytes(wrongBytes), ELiberaRuntimeResult::Ok);
+    component->Package = wrongAsset;
     component->bKeepsPreviewReport = true; // as the editor connection does
-    if (!TestEqual(TEXT("The failing package starts"), component->Play(), ELiberaRuntimeResult::Ok)) return finish(false);
+    if (!TestEqual(TEXT("The package with the wrong value starts"), component->Play(), ELiberaRuntimeResult::Ok)) return finish(false);
     for (auto step = 0; step < 64; ++step) // steps that a float adds up without an error, so that the time is 0.5 once
     {
         component->TickComponent(1.0f / 64, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 64);
     }
     statistics.Read({component});
-    TestTrue(FString::Printf(TEXT("The error names %s: %s"), *wrong, *report()),
-        report().StartsWith(TEXT("{\"failure\":{\"result\":9,\"nodes\":[\"") + wrong));
+    TestTrue(FString::Printf(TEXT("The message names %s: %s"), *wrong, *report()),
+        report().StartsWith(TEXT("{\"values\":[{\"note\":\"Divide\",\"nodes\":[\"") + wrong));
     return finish(true);
 }
 

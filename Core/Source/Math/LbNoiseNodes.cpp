@@ -1,5 +1,7 @@
 #include "LbNoiseNodes.h"
 #include "../Fields/LbFieldNoise.h"
+#include "../Vm/LbValueNoteTexts.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -17,7 +19,7 @@ struct NoiseInputs
     float gain = 0;
 };
 
-auto readInputs(const CustomNodeInvocation& call, unsigned count, NoiseInputs& inputs) noexcept -> Result
+auto readInputs(CustomNodeInvocation& call, unsigned count, NoiseInputs& inputs) noexcept -> Result
 {
     if (call.inputs == nullptr || call.outputs == nullptr || call.inputSlots == nullptr || call.inputCount != count ||
         call.outputCount != 1)
@@ -35,11 +37,9 @@ auto readInputs(const CustomNodeInvocation& call, unsigned count, NoiseInputs& i
         }
     }
     inputs.position = {call.inputs[0], call.inputs[1], call.inputs[2]};
-    const auto seed = static_cast<double>(call.inputs[4]);
-    if (seed < 0 || seed > 4294967295.0 || seed != std::floor(seed))
-    {
-        return Result::InvalidArgument;
-    }
+    const auto given = static_cast<double>(call.inputs[4]);
+    const auto seed = std::clamp(std::floor(given), 0.0, 4294967295.0); // #581: the nearest one
+    if (seed != given) call.note = &value_notes::kLbSeed;
     inputs.seed = static_cast<std::uint32_t>(seed);
     if (count > 2)
     {
@@ -48,6 +48,11 @@ auto readInputs(const CustomNodeInvocation& call, unsigned count, NoiseInputs& i
         inputs.gain = call.inputs[12];
     }
     return Result::Ok;
+}
+
+auto done(const CustomNodeInvocation& call) noexcept -> Result
+{
+    return call.note != nullptr ? Result::ValueReplaced : Result::Ok;
 }
 
 auto gradientNoise(CustomNodeInvocation& call) noexcept -> Result
@@ -59,7 +64,7 @@ auto gradientNoise(CustomNodeInvocation& call) noexcept -> Result
         return status;
     }
     call.outputs[0] = noise::gradient(inputs.position, inputs.seed);
-    return Result::Ok;
+    return done(call);
 }
 
 auto fbm(CustomNodeInvocation& call) noexcept -> Result
@@ -71,7 +76,7 @@ auto fbm(CustomNodeInvocation& call) noexcept -> Result
         return status;
     }
     call.outputs[0] = noise::fbm(inputs.position, inputs.seed, inputs.octaves, inputs.gain);
-    return Result::Ok;
+    return done(call);
 }
 
 auto turbulence(CustomNodeInvocation& call) noexcept -> Result
@@ -83,7 +88,7 @@ auto turbulence(CustomNodeInvocation& call) noexcept -> Result
         return status;
     }
     call.outputs[0] = noise::turbulence(inputs.position, inputs.seed, inputs.octaves, inputs.gain);
-    return Result::Ok;
+    return done(call);
 }
 
 auto curlNoise(CustomNodeInvocation& call) noexcept -> Result
@@ -98,7 +103,7 @@ auto curlNoise(CustomNodeInvocation& call) noexcept -> Result
     call.outputs[0] = value[0];
     call.outputs[1] = value[1];
     call.outputs[2] = value[2];
-    return Result::Ok;
+    return done(call);
 }
 
 // Type ids 5e1d0166-7a1d-4e2b-9c3f-0000000000NN (Editor/Assets/Nodes/{GradientNoise,Fbm,Turbulence,CurlNoise}.json).

@@ -12,7 +12,7 @@ auto quaternionNormalize(CustomNodeInvocation& call) noexcept -> Result
     auto result = math::LbQuaternion{};
     if (!math::normalizeQuaternion(quaternionInput(call), result))
     {
-        return Result::InvalidArgument;
+        call.note = &value_notes::kLbRotation;
     }
     return output(call, result);
 }

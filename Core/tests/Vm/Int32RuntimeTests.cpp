@@ -159,8 +159,8 @@ void verifyArithmetic(const char* filename, std::uint16_t opcode, std::int32_t e
     LIBERAFX_CHECK(int32Output(loaded, operation) == expected);
 }
 
-void verifyFailure(const char* filename, std::uint16_t opcode,
-                   std::int32_t left, std::int32_t right, liberafx::Result expected)
+void verifyWrongValue(const char* filename, std::uint16_t opcode,
+                   std::int32_t left, std::int32_t right, std::int32_t expected)
 {
     auto bytes = fixture(filename);
     auto loaded = Loaded{};
@@ -171,7 +171,8 @@ void verifyFailure(const char* filename, std::uint16_t opcode,
     LIBERAFX_CHECK(loaded.instance.setParameter(leftParameter, left) == liberafx::Result::Ok);
     LIBERAFX_CHECK(loaded.instance.setParameter(rightParameter, right) == liberafx::Result::Ok);
     evaluate(loaded);
-    LIBERAFX_CHECK(loaded.instance.result() == expected);
+    LIBERAFX_CHECK(loaded.instance.result() == liberafx::Result::Ok);
+    LIBERAFX_CHECK(int32Output(loaded, operation) == expected);
 }
 
 void verifyOverrides()
@@ -219,7 +220,8 @@ void verifyConversions()
 
     LIBERAFX_CHECK(loaded.instance.setParameter(sourceParameter, 2147483648.0) == liberafx::Result::Ok);
     evaluate(loaded);
-    LIBERAFX_CHECK(loaded.instance.result() == liberafx::Result::ArithmeticOverflow);
+    LIBERAFX_CHECK(loaded.instance.result() == liberafx::Result::Ok);
+    LIBERAFX_CHECK(int32Output(loaded, toInt) == std::numeric_limits<std::int32_t>::max());
 
     LIBERAFX_CHECK(loaded.instance.setParameter(sourceParameter,
         std::numeric_limits<double>::quiet_NaN()) == liberafx::Result::NonFinite);
@@ -255,15 +257,16 @@ int main()
     verifyArithmetic("Int32Divide.lfxp", kDivideI32, 4);
     verifyArithmetic("GroupBoundary.lfxp", kMultiplyI32, -51);
 
-    verifyFailure("Int32Add.lfxp", kAddI32, std::numeric_limits<std::int32_t>::max(), 1,
-        liberafx::Result::ArithmeticOverflow);
-    verifyFailure("Int32Subtract.lfxp", kSubtractI32, std::numeric_limits<std::int32_t>::min(), 1,
-        liberafx::Result::ArithmeticOverflow);
-    verifyFailure("Int32Multiply.lfxp", kMultiplyI32, std::numeric_limits<std::int32_t>::max(), 2,
-        liberafx::Result::ArithmeticOverflow);
-    verifyFailure("Int32Divide.lfxp", kDivideI32, 1, 0, liberafx::Result::DivideByZero);
-    verifyFailure("Int32Divide.lfxp", kDivideI32, std::numeric_limits<std::int32_t>::min(), -1,
-        liberafx::Result::ArithmeticOverflow);
+    // #581: the nearest number, and 0 for a division by 0.
+    verifyWrongValue("Int32Add.lfxp", kAddI32, std::numeric_limits<std::int32_t>::max(), 1,
+        std::numeric_limits<std::int32_t>::max());
+    verifyWrongValue("Int32Subtract.lfxp", kSubtractI32, std::numeric_limits<std::int32_t>::min(), 1,
+        std::numeric_limits<std::int32_t>::min());
+    verifyWrongValue("Int32Multiply.lfxp", kMultiplyI32, std::numeric_limits<std::int32_t>::max(), 2,
+        std::numeric_limits<std::int32_t>::max());
+    verifyWrongValue("Int32Divide.lfxp", kDivideI32, 1, 0, 0);
+    verifyWrongValue("Int32Divide.lfxp", kDivideI32, std::numeric_limits<std::int32_t>::min(), -1,
+        std::numeric_limits<std::int32_t>::max());
 
     verifyOverrides();
     verifyConversions();

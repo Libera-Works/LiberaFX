@@ -287,7 +287,7 @@ bool FLiberaPreviewWarmupTest::RunTest(const FString&)
     return true;
 }
 
-// An effect that fails while it is previewed (PreviewFailure.lfxp divides by 0 after half a second): the error is told once, and the
+// An effect that fails while it is previewed (PreviewFailure.lfxp, a broken program, stops after half a second): the error is told once, and the
 // next program plays without it. The same for an effect that fails in its first step.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewAfterFailureTest, "Libera.Runtime.EditorConnection.PreviewAfterFailure",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -327,7 +327,7 @@ bool FLiberaPreviewAfterFailureTest::RunTest(const FString&)
     tick(1);
     TestTrue(TEXT("And its time"), connection->ApplyMessageForTest(Frame(2, 9, 8, 1.0, kLbPlaying, {})));
     for (auto index = 0; index < 60 && connection->LastResult == ELiberaRuntimeResult::Ok; ++index) tick(1);
-    TestEqual(TEXT("The preview tells the error"), connection->LastResult, ELiberaRuntimeResult::DivideByZero);
+    TestEqual(TEXT("The preview tells the error"), connection->LastResult, ELiberaRuntimeResult::InvalidArgument);
     TestTrue(TEXT("The connection stays"), connection->IsActive());
     connection->LastResult = ELiberaRuntimeResult::Ok;
     tick(3);

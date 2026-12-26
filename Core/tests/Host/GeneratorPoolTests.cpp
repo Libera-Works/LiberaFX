@@ -447,7 +447,7 @@ void constantNodeTests(const liberafx::Program& program, bool addsTime)
     LIBERAFX_CHECK(instance.overrideValue(handle, over) == Result::Ok);
     run(5);
     LIBERAFX_CHECK(is(amount, 9) && is(sum, 9 + time(5)));
-    // A value that overflows fails at every evaluation until the parameter is written again.
+    // #581: a value that overflows is 0 at every evaluation until the parameter is written again.
     if (!addsTime)
     {
         const std::uint8_t other[16]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
@@ -455,7 +455,7 @@ void constantNodeTests(const liberafx::Program& program, bool addsTime)
                        instance.setParameter(other, 0, 0, 3e38) == Result::Ok);
         for (auto frame = 6; frame < 8; ++frame)
             LIBERAFX_CHECK(instance.updateAsync(frame, inlineJob, nullptr) == Result::Ok &&
-                           instance.result() == Result::NonFinite);
+                           instance.result() == Result::Ok && is(sum, 0));
         LIBERAFX_CHECK(instance.setParameter(other, 0, 0, 0) == Result::Ok &&
                        instance.setParameter(amount, 0, 0, 1) == Result::Ok);
         run(8);

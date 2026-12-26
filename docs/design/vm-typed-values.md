@@ -485,7 +485,7 @@ These definitions are the contract for CPU and GPU. Every one has a CPU referenc
 **Arithmetic (Add / Subtract / Multiply / Divide, Float1..4, Int32)**
 - Results are per component, IEEE binary32, round to nearest. There is no flush-to-zero promise; denormals follow the platform.
 - **Float × FloatN** and **FloatN × Float** are their own ops; there is no broadcast instruction. Today's `ScalarToVectorN` remains only where the graph asks for it.
-- **Divide by zero:** whether it is an error stays as it is today. The batch tests compare the first error exactly (`CpuBatch-divide-zero`, `CpuBatch-error-order`).
+- **Divide by zero:** 0 in that lane (#581). `CpuBatch-divide-zero` and `CpuBatch-error-order` compare the batch with the interpreter.
 - **Non-finite values** propagate as in IEEE. Float overflows to ±inf at about 3.4e38, much earlier than double. Positions stay far below that because of the origin rule.
 
 **Multiply (3x3·3x3, 3x4·3x4, 4x4·4x4)**
@@ -990,7 +990,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - `LbFloatPolicy.h`; CMake FP flags; Unreal `FPSemantics = Precise`.
   - `LbDeterministicMath` (`LbDeterministicMath.h/.cpp`): every function within 1 ulp of the correctly rounded float result on the sampled ranges (0 ulp measured against the double C library); signed zero, NaN, infinity and `pow` special cases as C. `sinCosDegrees` reduces in degrees, so multiples of 90° are exact and sin 30° is exactly 0.5.
   - `LbTypedMath` (`LbTypedMath.h`, `LbTypedMath.cpp`, `LbTypedRotation.cpp`, `LbTypedMathInternal.h`).
-  - `Editor/Assets/Vm/Operations.json` (70 operations) → `Tools/Write-VmOperations.py` → `LbVmOperations.generated.h` (`LbVmType`, `LbVmOp`, `kLbVmOperations` with input/output types and result offsets). `LbVmReference` evaluates any operation by id; Int32 overflow and division by zero are errors.
+  - `Editor/Assets/Vm/Operations.json` (70 operations) → `Tools/Write-VmOperations.py` → `LbVmOperations.generated.h` (`LbVmType`, `LbVmOp`, `kLbVmOperations` with input/output types and result offsets). `LbVmReference` evaluates any operation by id; Int32 overflow and division by zero return false; what the VM makes of them is in `LbValueRules.h` (#581).
   - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`Math.h`).
   - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA, and in the Unreal module: `Libera.Runtime.MathDeterminism` (in `LiberaRuntimeCore`, so it runs the code built with that module's `FPSemantics = Precise`) passes on UE 5.9 with MSVC x64 (2026-12-12; `FPSemantics` exists in UE 5.8 and 5.9). Not yet run: ARM64, gcc.
 - 2026-12-12: stages 2 and 3 done together (compiler and interpreter land as one format change).
