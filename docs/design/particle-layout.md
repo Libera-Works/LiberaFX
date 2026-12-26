@@ -76,7 +76,7 @@ for each value), with numbered custom channels. They do not use the GPU record. 
 
 - **Their own copy of the struct (H), 13 files:** `GpuShared/GpuInterpreterCore.lsl`, and the modules `GpuConstraint`,
   `GpuFieldGather`, `GpuFieldReduce`, `GpuLiveInstances` (Godot only), `GpuMetaball`, `GpuModelInstances`,
-  `GpuParticleBlend`, `GpuParticleSort`, `GpuPointSetParticles`, `GpuRecordedReceipt`, `GpuSpriteInstances`, `GpuTopology`.
+  `GpuParticleBlend`, `GpuParticleSort`, `GpuPointSetParticles`, `GpuSpriteInstances`, `GpuTopology`.
 - **Use the interpreter's struct:** `GpuParticle`, `GpuRenderGraph`, `GpuRenderGraphBatch`, `GpuTopologyCustom`,
   `GpuTopologyRender`.
 - **Bind `CustomData`:** `GpuParticle`, `GpuRenderGraph`, `GpuRenderGraphBatch`, `GpuConstraint`, `GpuFieldGather`, and the

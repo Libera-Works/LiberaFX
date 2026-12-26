@@ -53,9 +53,9 @@ bool ULiberaGpuEffectRuntime::SetSceneDepthForTest(const TArray<float>& depth, i
 bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report)
 {
     bytes.Reset();
-    if (!State || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5 || State->PrivateSelection.load())
+    if (!State || GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
     {
-        report = TEXT("No playing SM5 GPU instance with a legacy particle buffer.");
+        report = TEXT("No playing SM5 GPU instance.");
         return false;
     }
     auto state = State;
@@ -64,7 +64,7 @@ bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& b
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuTestParticleReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
     {
-        const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         if (!consumer || !consumer->CanSubmit() || !consumer->Owner->ParticleBuffer()) return;
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestParticles"));
         FRDGBuilder graph(commandList);
@@ -251,17 +251,7 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuDevelopmentReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
     {
-        auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
-        if (state->PrivateSelection.load())
-        {
-            const auto selected = LiberaLoadSelected(*state);
-            if (!selected || selected->Selector == 0) return;
-#if WITH_DEV_AUTOMATION_TESTS
-            copied = ReadLiberaGpuSelectedDiagnostic(commandList, selected, bytes);
-#endif
-            return;
-        }
-        else consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         if (!consumer || !consumer->CanSubmit()) return;
         const auto resourceOwner = consumer->Owner;
         if (!resourceOwner->ParticleBuffer()) return;
@@ -325,7 +315,7 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
     int32 reason = 0;
     ENQUEUE_RENDER_COMMAND(LiberaGpuGeneratedFramebuffer)([state, &colored, &lit, &sample, &resolved, &reason](FRHICommandListImmediate& commandList)
     {
-        const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         if (!consumer) { reason = 1; return; }
         const auto resourceOwner = consumer->Owner;
         if (!resourceOwner->ParticleBuffer()) { reason = 2; return; }
@@ -362,7 +352,7 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
                                            FMatrix44f::Identity, &state->Flow.Last()),
                                        state->SpriteBuffer(graph, state->Flow.Last()),
                                        state->Flow.Last().bSpriteAnimation ? state->Flow.Last().SpritePartCount : 1,
-                                       state->Flow.Last().bSpriteAnimation, consumer);
+                                       state->Flow.Last().bSpriteAnimation);
         AddEnqueueCopyPass(graph, &readback, target);
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback)) return;

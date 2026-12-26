@@ -95,39 +95,22 @@ FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts()
 }
 
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
-    const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner,
-    const FLiberaGpuParticleResources* copySource) -> bool
+    const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner) -> bool
 {
     if (resourceOwner->ScopeEpoch != ScopeEpoch ||
         !liberafx::gpu::generationOpen(ScopeEpoch))
     {
         return false; // Stop/reset revoked this scope, including queued dispatches.
     }
-    if (resourceOwner->bWriteSealed || !liberafx::gpu::generationOpen(resourceOwner->Epoch) ||
-        (!copySource && resourceOwner->ExecutionTrace))
+    if (!liberafx::gpu::generationOpen(resourceOwner->Epoch))
     {
-        UE_LOG(LogTemp, Error, TEXT("Cannot mutate an evidence-bearing Libera GPU candidate through legacy dispatch."));
+        UE_LOG(LogTemp, Error, TEXT("Cannot simulate Libera GPU particles that are retired."));
         return false;
     }
     // #109: Render Graphs of this state follow the tier of the frame being simulated.
     QualityTier = frame.QualityTier;
     Finish = frame.Finish;
-    if (!copySource)
-    {
-        // Direct legacy dispatches (including private verification) mutate
-        // the scope too. Inactive writes must not revoke their own source.
-        if (resourceOwner->PhysicalBudget)
-        {
-            if (resourceOwner->Particles)
-            {
-                return false; // Immutable private bootstrap, never reset in-place.
-            }
-        }
-        else
-        {
-            ScopeEpoch->invalidate();
-        }
-    }
+    ScopeEpoch->invalidate();
     resourceOwner->Epoch->invalidate();
     if (!liberafx::gpu::generationOpen(ScopeEpoch) ||
         !liberafx::gpu::generationOpen(resourceOwner->Epoch))
@@ -138,77 +121,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     FRDGBufferRef particles;
     FRDGBufferRef registers;
     FRDGBufferRef customData;
-    auto executionTrace = FRDGBufferRef{};
-    auto identityIds = FRDGBufferRef{};
-    auto expectedBirths = FRDGBufferRef{};
-    auto receipt = FRDGBufferRef{};
-    auto frameSelector = FRDGBufferRef{};
-    auto sourceParticles = FRDGBufferRef{};
-    auto sourceIds = FRDGBufferRef{};
-    auto sourceReceipt = FRDGBufferRef{};
-    if (copySource)
-    {
-        check(&resourceOwner.Get() != copySource);
-        check(!resourceOwner->Particles && !resourceOwner->CustomData && !resourceOwner->Registers);
-        executionTrace = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, (uint32(Capacity) + 1) * 2),
-            TEXT("LiberaGpu.ExecutionTrace"));
-        AddClearUAVPass(graph, graph.CreateUAV(executionTrace), 0);
-        resourceOwner->ExecutionTrace = graph.ConvertToExternalBuffer(executionTrace);
-#if WITH_DEV_AUTOMATION_TESTS
-        resourceOwner->ExecutionPasses = TestTraceFirstOrdinal;
-#endif
-        const auto copy = [&](const TRefCountPtr<FRDGPooledBuffer>& source,
-            const FRDGBufferDesc& description, const TCHAR* name, uint64 bytes)
-        {
-            auto target = graph.CreateBuffer(description, name);
-            AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(source), 0, bytes);
-            return target;
-        };
-        const auto customCount = FMath::Max(1u, uint32(Capacity) * CustomFloatStride);
-        const auto registerCount = FMath::Max(1u, uint32(Capacity) * MaximumRegisters);
-        // #278: a pooled source is read at its slot.
-        const auto copyAt = [&](const TRefCountPtr<FRDGPooledBuffer>& source, const FRDGBufferDesc& description,
-            const TCHAR* name, uint64 offset, uint64 bytes)
-        {
-            auto target = graph.CreateBuffer(description, name);
-            AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(source), offset, bytes);
-            return target;
-        };
-        particles = copyAt(copySource->ParticleBuffer(), LiberaGpuParticlesDesc(Capacity),
-            TEXT("LiberaGpu.InactiveParticles"), uint64(copySource->ParticleBase()) * kLbGpuParticleStrideBytes, uint64(Capacity) * kLbGpuParticleStrideBytes);
-        customData = copyAt(copySource->CustomBuffer(), FRDGBufferDesc::CreateStructuredDesc(4, customCount),
-            TEXT("LiberaGpu.InactiveCustom"), uint64(copySource->ParticleBase()) * CustomFloatStride * 4, uint64(customCount) * 4);
-        registers = copy(copySource->Registers, FRDGBufferDesc::CreateStructuredDesc(4, registerCount),
-            TEXT("LiberaGpu.InactiveRegisters"), uint64(registerCount) * 4);
-        resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
-        resourceOwner->CustomData = graph.ConvertToExternalBuffer(customData);
-        resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
-        sourceParticles = copyAt(copySource->ParticleBuffer(), LiberaGpuParticlesDesc(Capacity),
-            TEXT("LiberaGpu.InactiveSource"), uint64(copySource->ParticleBase()) * kLbGpuParticleStrideBytes, uint64(Capacity) * kLbGpuParticleStrideBytes);
-        identityIds = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(8, Capacity), TEXT("LiberaGpu.IdentityIds"));
-        expectedBirths = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, Capacity), TEXT("LiberaGpu.ExpectedBirths"));
-        receipt = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 9), TEXT("LiberaGpu.ParticleReceipt"));
-        frameSelector = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 1), TEXT("LiberaGpu.FrameSelector"));
-        AddClearUAVPass(graph, graph.CreateUAV(receipt), 0);
-        AddClearUAVPass(graph, graph.CreateUAV(frameSelector), 0);
-        resourceOwner->IdentityIds = graph.ConvertToExternalBuffer(identityIds);
-        resourceOwner->ExpectedBirths = graph.ConvertToExternalBuffer(expectedBirths);
-        resourceOwner->ParticleReceipt = graph.ConvertToExternalBuffer(receipt);
-        resourceOwner->FrameSelector = graph.ConvertToExternalBuffer(frameSelector);
-        if (copySource->ParticleReceipt)
-        {
-            sourceIds = graph.RegisterExternalBuffer(copySource->IdentityIds);
-            sourceReceipt = graph.RegisterExternalBuffer(copySource->ParticleReceipt);
-        }
-        else
-        {
-            const auto zeroId = uint64{};
-            const auto zeroReceipt = std::array<uint32, 9>{};
-            sourceIds = CreateStructuredBuffer(graph, TEXT("LiberaGpu.EmptyIdentity"), 8, 1, &zeroId, 8);
-            sourceReceipt = CreateStructuredBuffer(graph, TEXT("LiberaGpu.EmptyReceipt"), 4, 9, zeroReceipt.data(), 36);
-        }
-    }
-    else if (resourceOwner->PoolSlot || (bPooled && !resourceOwner->Particles && !resourceOwner->PhysicalBudget
+    if (resourceOwner->PoolSlot || (bPooled && !resourceOwner->Particles
 #if WITH_DEV_AUTOMATION_TESTS
         && TestInitialParticles.IsEmpty()
 #endif
@@ -266,36 +179,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             registers = graph.RegisterExternalBuffer(resourceOwner->Registers);
         }
     }
-    const auto recordReceipt = [&](uint32 phase)
-    {
-        auto parameters = graph.AllocParameters<FLiberaGpuRecordedReceiptCS::FParameters>();
-        parameters->LiberaGpuReceiptSourceParticles = graph.CreateSRV(sourceParticles);
-        parameters->LiberaGpuReceiptCandidateParticles = graph.CreateSRV(particles);
-        parameters->LiberaGpuReceiptSourceIds = graph.CreateSRV(sourceIds);
-        parameters->LiberaGpuReceiptSourceReceipt = graph.CreateSRV(sourceReceipt);
-        parameters->LiberaGpuReceiptExecutionTrace = graph.CreateSRV(executionTrace);
-        parameters->LiberaGpuReceiptCandidateIds = graph.CreateUAV(identityIds);
-        parameters->LiberaGpuReceiptExpectedBirths = graph.CreateUAV(expectedBirths);
-        parameters->LiberaGpuReceiptReceipt = graph.CreateUAV(receipt);
-        parameters->LiberaGpuReceiptFrameSelector = graph.CreateUAV(frameSelector);
-        parameters->LiberaGpuReceiptCapacity = Capacity;
-        parameters->LiberaGpuReceiptSpawnStart = frame.SpawnStart == uint32(Capacity) ? 0u : frame.SpawnStart;
-        parameters->LiberaGpuReceiptSpawnCount = frame.SpawnCount;
-        parameters->LiberaGpuReceiptExpectedPasses = phase == 0 ? 1u : resourceOwner->ExecutionPasses;
-        parameters->LiberaGpuReceiptBootstrap = copySource->ParticleReceipt ? 0u : 1u;
-        parameters->LiberaGpuReceiptSourceSelector = resourceOwner->RecordedSourceSelector;
-        parameters->LiberaGpuReceiptPhase = phase;
-        parameters->LiberaGpuReceiptScope = FUintVector2(uint32(resourceOwner->RecordedScope), uint32(resourceOwner->RecordedScope >> 32));
-        parameters->LiberaGpuReceiptNonce = FUintVector2(uint32(resourceOwner->RecordedNonce), uint32(resourceOwner->RecordedNonce >> 32));
-        parameters->LiberaGpuReceiptSourceNonce = FUintVector2(uint32(copySource->RecordedNonce), uint32(copySource->RecordedNonce >> 32));
-        TShaderMapRef<FLiberaGpuRecordedReceiptCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.RealReceipt.%u", phase),
-            shader, parameters, FIntVector(1, 1, 1));
-    };
-    if (copySource)
-    {
-        recordReceipt(0);
-    }
     // Program packets are immutable scope inputs, not per-payload scratch.
     // Binding another payload must not append duplicate program resources.
     if (Programs.IsEmpty())
@@ -308,18 +191,10 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             Programs.Add(graph.ConvertToExternalBuffer(program));
         }
     }
-    if (copySource || resourceOwner->bStrictRetirement)
-    {
-        resourceOwner->RecordedPrograms = Programs;
-    }
     auto shader = TShaderRef<FLiberaGpuInterpreterCS>(TShaderMapRef<FLiberaGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)));
-    // Untraced frames bind a stand-in trace (LiberaGpuTraceCount = 0 switches tracing off).
-    auto traceBuffer = executionTrace;
-    if (!traceBuffer)
-    {
-        traceBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2), TEXT("LiberaGpu.NoExecutionTrace"));
-        AddClearUAVPass(graph, graph.CreateUAV(traceBuffer), 0u); ++GLiberaGpuPasses;
-    }
+    // The interpreter declares a trace buffer; nothing is traced (LiberaGpuTraceCount = 0).
+    auto traceBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2), TEXT("LiberaGpu.NoExecutionTrace"));
+    AddClearUAVPass(graph, graph.CreateUAV(traceBuffer), 0u); ++GLiberaGpuPasses;
     // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none). #140: only the
     // words before the GPU Point Set regions are uploaded; the scope's sources install their snapshots there.
     auto worldFieldWords = 0u;
@@ -347,8 +222,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     AddClearUAVPass(graph, graph.CreateUAV(events), 0u); ++GLiberaGpuPasses;
     // #212: SpawnState (its initial words on the first step) and whether this step takes the Event Points: the first
-    // step after a new snapshot of the set. Private recorded copies keep the host's range.
-    const auto eventSpawn = EventSpawnPerEvent != 0 && !copySource;
+    // step after a new snapshot of the set.
+    const auto eventSpawn = EventSpawnPerEvent != 0;
     auto spawnState = FRDGBufferRef{};
     auto takeEvents = false;
     if (eventSpawn)
@@ -384,18 +259,13 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     constraintBuffers.Events = events;
     constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
         ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
-    if (!copySource || !Constraints.IsEmpty())
-    {
-        ConstraintSpawnTotal = LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity));
-        for (auto& topology : Topologies) topology.Born = ConstraintSpawnTotal; // #479
-    }
+    ConstraintSpawnTotal = LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity));
+    for (auto& topology : Topologies) topology.Born = ConstraintSpawnTotal; // #479
     const auto constraintStep = FLiberaGpuConstraintStep{particles, customData, uint32(Capacity), CustomFloatStride, ConstraintSpawnTotal,
         frame.SpawnCount, frame.Delta, *ProfileName};
-    // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links. A private
-    // recorded copy builds no topologies: its particles keep the links they have.
+    // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links.
     const auto linkConstraint = [&](int32 constraint)
     {
-        if (copySource) return;
         AddTopologyPasses(graph, particles, nullptr, frame.Time, ELiberaGpuTopologyStage::All, constraint);
         AddLiberaGpuConstraintLinkPasses(graph, Constraints, constraint, constraintBuffers, constraintStep, Topologies);
     };
@@ -426,8 +296,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuEvents = graph.CreateUAV(events);
             parameters->LiberaGpuSpawnState = graph.CreateUAV(spawnState);
             parameters->LiberaGpuTrace = graph.CreateUAV(traceBuffer);
-            parameters->LiberaGpuTracePass = executionTrace ? ++resourceOwner->ExecutionPasses : 0;
-            parameters->LiberaGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 4 ? executionTrace->Desc.NumElements / 2 : 0;
+            parameters->LiberaGpuTracePass = 0;
+            parameters->LiberaGpuTraceCount = 0;
             parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
             parameters->LiberaGpuWorldFieldWordCount = worldFieldWords;
             parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
@@ -460,10 +330,10 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 ++GLiberaGpuPasses;
                 FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.PrepareSpawn", *ProfileName), prepareShader, prepare, FIntVector(1, 1, 1));
             }
-            // #309: a Spawn over the host's range takes one thread a spawn; a range decided on the GPU and a recorded
-            // frame (it counts every slot) take one a slot, as Update does.
+            // #309: a Spawn over the host's range takes one thread a spawn; a range decided on the GPU takes
+            // one a slot, as Update does.
             auto threads = uint32(Capacity);
-            if (GLiberaGpuLiveOnly && step.Kind == TEXT("Spawn") && !eventSpawn && !executionTrace)
+            if (GLiberaGpuLiveOnly && step.Kind == TEXT("Spawn") && !eventSpawn)
             {
                 parameters->LiberaGpuTracePass = liberafx::gpu_batch::kLbSpawnRangePass;
                 threads = liberafx::gpu_batch::spawnThreads(count, uint32(Capacity));
@@ -497,48 +367,13 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             }
         }
     }
-    if (copySource)
-    {
-        recordReceipt(1);
-        recordReceipt(2);
-        graph.SetBufferAccessFinal(identityIds, ERHIAccess::SRVMask);
-        graph.SetBufferAccessFinal(expectedBirths, ERHIAccess::SRVMask);
-        graph.SetBufferAccessFinal(receipt, ERHIAccess::SRVMask);
-        graph.SetBufferAccessFinal(frameSelector, ERHIAccess::SRVMask);
-        graph.SetBufferAccessFinal(executionTrace, ERHIAccess::SRVMask);
-    }
     if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399
-    if (!copySource)
-    {
-        TopologyTime = frame.Time;
-        AddTopologyPasses(graph, particles, nullptr, frame.Time,
-            bBlendsRender ? ELiberaGpuTopologyStage::Step : ELiberaGpuTopologyStage::All); // #277
-        if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, *ProfileName);
-        for (const auto& field : ParticleFields)
-            field->AddPasses(graph, particles, customData, Capacity, CustomFloatStride, *ProfileName);
-    }
-    if (resourceOwner->PhysicalBudget)
-    {
-        const auto completion=RHICreateGPUFence(TEXT("LiberaGpu.ProducerAndSourceRead"));
-        if (!resourceOwner->RegisterConsumer(completion) ||
-            (copySource && !copySource->RegisterConsumer(completion)))
-        {
-            UE_LOG(LogTemp,Error,TEXT("Private GPU producer fence unavailable; recording rejected."));
-            return false;
-        }
-        auto parameters=graph.AllocParameters<FLiberaGpuRecordedFenceParameters>();
-        parameters->Particles=particles;
-        parameters->CustomData=customData;
-        parameters->Registers=registers;
-        graph.AddPass(RDG_EVENT_NAME("LiberaGpu.ProducerCompletion"),parameters,
-            ERDGPassFlags::Compute|ERDGPassFlags::NeverCull,
-            [completion](FRHICommandList& commands)
-            {
-                // Executed after the tracked writes AND source-copy/mesh
-                // reads, not merely after CPU graph construction.
-                commands.WriteGPUFence(completion);
-            });
-    }
+    TopologyTime = frame.Time;
+    AddTopologyPasses(graph, particles, nullptr, frame.Time,
+        bBlendsRender ? ELiberaGpuTopologyStage::Step : ELiberaGpuTopologyStage::All); // #277
+    if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, *ProfileName);
+    for (const auto& field : ParticleFields)
+        field->AddPasses(graph, particles, customData, Capacity, CustomFloatStride, *ProfileName);
     ++GLiberaGpuGraphs;
     graph.Execute();
     ++StepsRecorded;

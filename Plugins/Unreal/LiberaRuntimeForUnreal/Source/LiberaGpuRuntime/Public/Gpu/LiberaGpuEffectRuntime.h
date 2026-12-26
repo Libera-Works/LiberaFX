@@ -410,13 +410,7 @@ public:
 private:
     bool bQualityStopped = false; // #231
     void InvalidateParticleScope();
-    bool RejectSelectedMutation();
 #if WITH_DEV_AUTOMATION_TESTS
-    bool BeginSelectedVerification(bool lifecycleEvents = false,
-        std::shared_ptr<void> physicalBudget = {});
-    void TickSelectedVerification(float deltaTime, float emissionDelta, bool forceRoot = false,
-        bool lifecyclePulse = false);
-    bool RejectNextSelectedForVerification = false;
     friend class FLiberaGpuScopeLifetimeTest;
     friend class FLiberaGpuDefaultEmitterRendererTest;
     friend class FLiberaGpuFluid2DExecutionTest;

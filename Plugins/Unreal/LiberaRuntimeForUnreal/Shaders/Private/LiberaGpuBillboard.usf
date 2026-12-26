@@ -1,7 +1,4 @@
 #include "/Engine/Public/Platform.ush"
-#ifndef LIBERA_GPU_SELECTED
-#define LIBERA_GPU_SELECTED 0
-#endif
 #define LIBERA_GPU_PARTICLE_CUSTOM 1
 #define LIBERA_EXPOSURE 1.0 // drawn over the finished picture
 #include "/LiberaGpu/Private/LiberaPixelMaterial.ush"
@@ -9,11 +6,6 @@
 #include "/LiberaGpu/Private/LiberaGpuLayout.generated.ush"
 
 StructuredBuffer<uint4> ParticleData;
-#if LIBERA_GPU_SELECTED
-StructuredBuffer<uint> SelectedReceipt;
-StructuredBuffer<uint> SelectedSelector;
-uint ExpectedSelector;
-#endif
 StructuredBuffer<float4> SpriteData;
 uint SpriteEnabled;
 float4 LiberaSpriteRead(uint index) { return SpriteData[index]; }
@@ -52,17 +44,6 @@ struct VertexOutput
 
 VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
 {
-#if LIBERA_GPU_SELECTED
-    uint source = SelectedReceipt[6];
-    uint target = (((source >> 1u) + 1u) << 1u) | ((source & 1u) ^ 1u);
-    if (SelectedReceipt[0] != 1u || ExpectedSelector == 0u ||
-        SelectedSelector[0] != ExpectedSelector || target != ExpectedSelector)
-    {
-        VertexOutput rejected = (VertexOutput)0;
-        rejected.position = float4(2, 2, 2, 1);
-        return rejected;
-    }
-#endif
     static const float2 corners[6] = {
         float2(-1, -1), float2(1, -1), float2(-1, 1),
         float2(-1, 1), float2(1, -1), float2(1, 1)

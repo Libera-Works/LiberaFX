@@ -25,12 +25,12 @@ void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBac
     TArray<TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>>& leases)
 {
     // #399: a fluid makes its sets itself, after its steps.
-    if (PointSetPublishes.IsEmpty() || Volume || PrivateSelection.load()) return;
+    if (PointSetPublishes.IsEmpty() || Volume) return;
     // The particles as the last step left them; the topologies as the last step built them; #175 the Event Points copies
     // the last step recorded (the next step clears them).
     auto particles = FRDGBufferRef{};
     auto events = FRDGBufferRef{};
-    if (const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(ParticleResources); consumer && consumer->Owner->Particles)
+    if (const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(ParticleResources); consumer && consumer->Owner->Particles)
     {
         particles = graph.RegisterExternalBuffer(consumer->Owner->Particles);
         if (consumer->Owner->Events) events = graph.RegisterExternalBuffer(consumer->Owner->Events);
@@ -137,7 +137,7 @@ bool ULiberaGpuEffectRuntime::ReadPointSetPublishForTest(int32 index, TArray<uin
     points.Reset();
     segments.Reset();
     counters.Reset();
-    if (!State || GUsingNullRHI || State->PrivateSelection.load() || !State->PointSetPublishes.IsValidIndex(index))
+    if (!State || GUsingNullRHI || !State->PointSetPublishes.IsValidIndex(index))
     {
         report = TEXT("No playing GPU instance with that Point Set publish.");
         return false;
@@ -150,7 +150,7 @@ bool ULiberaGpuEffectRuntime::ReadPointSetPublishForTest(int32 index, TArray<uin
         const auto& publish = state->PointSetPublishes[index];
         const auto topologyIndex = publish->Desc.Topology;
         const auto* topology = state->Topologies.IsValidIndex(topologyIndex) ? &state->Topologies[topologyIndex] : nullptr;
-        const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         const auto source = !consumer ? TRefCountPtr<FRDGPooledBuffer>{}
             : liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 ? consumer->Owner->Events : consumer->Owner->Particles;
         if (!source || (topologyIndex >= 0 && (!topology || !topology->bBuilt)))

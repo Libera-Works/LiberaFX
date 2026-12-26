@@ -141,75 +141,42 @@ TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> TestState(float movement)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuScopeLifetimeTest,
-    "Libera.GPU.Scope.PhysicalRetirementDoesNotRevokeDescendants",
+    "Libera.GPU.Scope.Lifetime",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
 {
-    // CPU admission/ownership only. No RHI buffers, receipts, shader execution,
-    // or synthetic GPU Ready state is created by this test.
+    // Who may read the particles, on the CPU side only: no RHI buffers and no shaders.
     auto state = TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>(
         MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>());
     const auto scope = state->ScopeEpoch;
     auto root = TSharedPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(state->ParticleResources);
-    auto rootLease = FLiberaGpuParticleConsumerLease::AcquireLegacy(root.ToSharedRef());
-    if (!TestTrue(TEXT("Live legacy scope admits an initial lease"), rootLease.IsValid())) return false;
-    auto child = TSharedPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(
-        MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(scope, rootLease->ScopeTicket));
-    auto childLease = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(
-        MakeShared<FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(child.ToSharedRef()));
-    const auto descendant = MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(scope, childLease->ScopeTicket);
-    const auto descendantLease = FLiberaGpuParticleConsumerLease(descendant);
+    auto rootLease = FLiberaGpuParticleConsumerLease::Acquire(root.ToSharedRef());
+    if (!TestTrue(TEXT("A live scope admits an initial lease"), rootLease.IsValid())) return false;
     const auto rootWeak = TWeakPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(root);
-    const auto childWeak = TWeakPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(child);
-    TestTrue(TEXT("Descendant inherits the scope origin, not its ancestor physical epoch"),
-        descendantLease.ScopeTicket.origin == scope && descendantLease.ScopeTicket.origin != root->Epoch &&
-        descendantLease.ScopeTicket.origin != child->Epoch);
-    TestFalse(TEXT("Candidate provenance cannot enter legacy draw/readback before commit"),
-        FLiberaGpuParticleConsumerLease::AcquireLegacy(child.ToSharedRef()).IsValid());
-
     root->RetirePhysical();
     TestFalse(TEXT("Retiring a physical owner revokes its own lease"), rootLease->IsCurrent());
-    TestTrue(TEXT("Root physical close preserves child and descendant admission"),
-        childLease->IsCurrent() && descendantLease.IsCurrent());
+    TestFalse(TEXT("Retired buffers refuse a new lease"), FLiberaGpuParticleConsumerLease::Acquire(root.ToSharedRef()).IsValid());
+    TestTrue(TEXT("Retiring buffers does not close the scope"), liberafx::gpu::generationOpen(scope));
     rootLease.Reset();
     root.Reset();
     state.Reset();
-    TestFalse(TEXT("Descendants do not retain their physical root or State"), rootWeak.IsValid());
-    TestTrue(TEXT("Root destruction does not close the logical scope"), descendantLease.IsCurrent());
-
-    child->Epoch->invalidate();
-    TestFalse(TEXT("Local physical mutation revokes that owner's old lease"), childLease->IsCurrent());
-    TestTrue(TEXT("Intermediate physical mutation does not revoke descendants"), descendantLease.IsCurrent());
-    childLease.Reset();
-    child.Reset();
-    TestFalse(TEXT("Intermediate physical owner can retire independently"), childWeak.IsValid());
-    TestTrue(TEXT("Descendant remains current after all ancestors retire"), descendantLease.IsCurrent());
-
+    TestFalse(TEXT("Nothing keeps retired buffers"), rootWeak.IsValid());
     scope->invalidate();
-    TestFalse(TEXT("Normal scope mutation revokes inherited leases"), descendantLease.IsCurrent());
     const auto fresh = MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(scope);
-    const auto freshLease = FLiberaGpuParticleConsumerLease::AcquireLegacy(fresh);
-    TestTrue(TEXT("Nonterminal scope mutation admits a fresh legacy revision"),
+    const auto freshLease = FLiberaGpuParticleConsumerLease::Acquire(fresh);
+    TestTrue(TEXT("Nonterminal scope mutation admits a fresh lease"),
         freshLease && freshLease->IsCurrent());
     scope->invalidate(); // GT is ahead of the RT's normal mutable frame.
     TestTrue(TEXT("GT admission revocation does not drop an already-recorded normal RT draw"),
         freshLease && !freshLease->IsCurrent() && freshLease->CanSubmit());
-    const auto foreign = std::make_shared<liberafx::gpu::GenerationEpoch>();
-    foreign->invalidate();
-    foreign->invalidate(); // Same numeric revision as scope, different origin.
-    TestEqual(TEXT("Foreign-origin fixture uses the same numeric scope revision"), foreign->value(), scope->value());
-    const auto mismatched = MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(
-        scope, liberafx::gpu::captureGeneration(foreign));
-    TestFalse(TEXT("Equal numeric revisions from another scope are not interchangeable"),
-        FLiberaGpuParticleConsumerLease(mismatched).IsCurrent());
     scope->close();
     TestTrue(TEXT("Terminal scope close suppresses even an already-recorded normal draw"),
         freshLease && !freshLease->CanSubmit());
     TestTrue(TEXT("Scope close revokes leases but does not close a physical epoch"),
         freshLease && !freshLease->IsCurrent() && liberafx::gpu::captureGeneration(fresh->Epoch).isCurrent());
     TestFalse(TEXT("Closed scope refuses new draw/readback acquisition"),
-        FLiberaGpuParticleConsumerLease::AcquireLegacy(fresh).IsValid());
+        FLiberaGpuParticleConsumerLease::Acquire(fresh).IsValid());
     scope->invalidate();
     TestEqual(TEXT("Closed scope cannot be reopened by normal mutation"), scope->value(), std::uint64_t{0});
 
@@ -243,17 +210,13 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
     {
         TestFalse(TEXT("Reset without a live owner is rejected"), runtime->ResetEffect());
     });
-    TestTrue(TEXT("Rejected reset preserves the old scope for subsequent legacy playback"),
+    TestTrue(TEXT("Rejected reset preserves the old scope for the playback that follows"),
         liberafx::gpu::captureGeneration(runtime->State->ScopeEpoch).isCurrent());
     const auto stoppedPhysical = runtime->State->ParticleResources;
-    const auto stoppedLease = FLiberaGpuParticleConsumerLease::AcquireLegacy(stoppedPhysical);
-    const auto stoppedChild = MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(
-        runtime->State->ScopeEpoch, liberafx::gpu::captureGeneration(runtime->State->ScopeEpoch));
-    const auto stoppedChildLease = FLiberaGpuParticleConsumerLease(stoppedChild);
+    const auto stoppedLease = FLiberaGpuParticleConsumerLease::Acquire(stoppedPhysical);
     runtime->Stop();
     TestFalse(TEXT("Stop detaches the runtime state on GT"), runtime->HasRuntimeState());
-    TestTrue(TEXT("Stop revokes both selected and descendant admission"),
-        stoppedLease && !stoppedLease->IsCurrent() && !stoppedChildLease.IsCurrent());
+    TestTrue(TEXT("Stop revokes the leases of the scope"), stoppedLease && !stoppedLease->IsCurrent() && !stoppedLease->CanSubmit());
     TestTrue(TEXT("Stop does not retire or rewrite a retained physical payload"),
         liberafx::gpu::captureGeneration(stoppedPhysical->Epoch).isCurrent());
     return !HasAnyErrors();
@@ -386,222 +349,6 @@ bool FLiberaGpuSpawnIndexWrapTest::RunTest(const FString& parameters)
             TestTrue(*FString::Printf(TEXT("Slot %d: Spawn Index %d (read %f)"), slot, expected[slot], result[slot].PositionAge.X),
                 result[slot].SeedAlive.Y == 1 && result[slot].PositionAge.X == float(expected[slot]));
     }
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuInactiveRecordingTest,
-    "Libera.GPU.Compute.InactiveRecording",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FLiberaGpuInactiveRecordingTest::RunTest(const FString& parameters)
-{
-    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
-    {
-        AddError(TEXT("A real SM5 GPU is required for inactive recording."));
-        return false;
-    }
-    const auto state = TestState(1);
-    state->Capacity = 3; // Active lane, new birth, and untouched dead lane.
-    auto rejected = false;
-    auto independent = false;
-    auto unchanged = false;
-    auto preserved = false;
-    auto simulated = false;
-    auto witnessed = false;
-    auto invalidOrder = false;
-    auto leased = false;
-    auto identitySealed = false;
-    auto legacyIdentityRejected = false;
-    auto physicalIndependent = false;
-    auto legacyMutationRevoked = false;
-    auto selectorFinalized = false;
-    auto selectorRejected = false;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuInactiveRecording)(
-        [state, &rejected, &independent, &unchanged, &preserved, &simulated, &witnessed, &invalidOrder, &leased, &identitySealed,
-            &legacyIdentityRejected, &physicalIndependent, &legacyMutationRevoked, &selectorFinalized, &selectorRejected](FRHICommandListImmediate& commandList)
-    {
-        auto error = FString{};
-        auto frame = FLiberaGpuFrame{};
-        frame.Delta = 0.125f;
-        frame.SpawnCount = 1;
-        const auto source = state->ParticleResources;
-        rejected = !state->RecordInactiveFrame(commandList, frame, error) && !error.IsEmpty();
-        auto emptyFrame = frame;
-        emptyFrame.SpawnCount = 0;
-        state->Dispatch(commandList, emptyFrame); // Real empty initialized scope.
-        const auto firstIdentity = state->RecordInactiveFrame(commandList, frame, error);
-        const auto secondIdentity = firstIdentity ?
-            state->RecordInactiveFrame(commandList, emptyFrame, error, firstIdentity) : nullptr;
-        const auto descendantLease = secondIdentity ?
-            FLiberaGpuParticleConsumerLease::AcquireImmutable(secondIdentity.ToSharedRef()) : nullptr;
-        if (firstIdentity && descendantLease && descendantLease->IsCurrent())
-        {
-            firstIdentity->RetirePhysical(); // Physical source retirement only.
-            physicalIndependent = descendantLease->IsCurrent();
-        }
-        state->Dispatch(commandList, frame);
-        legacyMutationRevoked = descendantLease && !descendantLease->IsCurrent();
-        {
-            FRDGBuilder graph(commandList);
-            // Unused custom placeholder and register lanes carry nonzero bits.
-            AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(source->CustomBuffer())), 0x12345678u);
-            AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(source->Registers)), 0x9abcdef0u);
-            graph.Execute();
-        }
-        const auto read = [&](const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 bytes, TArray<uint8>& output)
-        {
-            FRHIGPUBufferReadback readback(TEXT("LiberaGpu.InactiveReadback"));
-            FRDGBuilder graph(commandList);
-            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(buffer), bytes);
-            graph.Execute();
-            if (!WaitForLiberaGpuReadback(commandList, readback))
-            {
-                return false;
-            }
-            const auto* data = readback.Lock(bytes);
-            if (!data)
-            {
-                return false;
-            }
-            output.SetNumUninitialized(bytes);
-            FMemory::Memcpy(output.GetData(), data, bytes);
-            readback.Unlock();
-            return true;
-        };
-        auto before = TArray<uint8>{};
-        if (firstIdentity && secondIdentity)
-        {
-            auto first = TArray<uint8>{}, second = TArray<uint8>{}, ids = TArray<uint8>{}, nextIds = TArray<uint8>{};
-            auto firstSelector = TArray<uint8>{}, secondSelector = TArray<uint8>{};
-            if (read(firstIdentity->ParticleReceipt, 36, first) && read(secondIdentity->ParticleReceipt, 36, second) &&
-                read(firstIdentity->IdentityIds, 3 * 8, ids) && read(secondIdentity->IdentityIds, 3 * 8, nextIds) &&
-                read(firstIdentity->FrameSelector, 4, firstSelector) && read(secondIdentity->FrameSelector, 4, secondSelector))
-            {
-                auto a = std::array<uint32, 9>{}, b = std::array<uint32, 9>{};
-                FMemory::Memcpy(a.data(), first.GetData(), 36);
-                FMemory::Memcpy(b.data(), second.GetData(), 36);
-                auto birthId = uint64{};
-                FMemory::Memcpy(&birthId, ids.GetData(), 8);
-                identitySealed = a[0] == 1 && b[0] == 1 && a[3] == 1 && a[4] == 0 && a[5] == 1 &&
-                    a[6] == 2 && b[6] == 5 && b[3] == 1 && b[4] == 0 && b[5] == 0 && a[1] == b[1] && a[2] == b[2] &&
-                    (a[7] != b[7] || a[8] != b[8]) && birthId == 1 && ids == nextIds;
-                auto selectedA = uint32{}, selectedB = uint32{};
-                FMemory::Memcpy(&selectedA, firstSelector.GetData(), 4);
-                FMemory::Memcpy(&selectedB, secondSelector.GetData(), 4);
-                selectorFinalized = identitySealed && selectedA == 5 && selectedB == 6 &&
-                    a[1] == uint32(firstIdentity->RecordedScope) && a[2] == uint32(firstIdentity->RecordedScope >> 32) &&
-                    a[7] == uint32(firstIdentity->RecordedNonce) && a[8] == uint32(firstIdentity->RecordedNonce >> 32) &&
-                    b[1] == uint32(secondIdentity->RecordedScope) && b[2] == uint32(secondIdentity->RecordedScope >> 32) &&
-                    b[7] == uint32(secondIdentity->RecordedNonce) && b[8] == uint32(secondIdentity->RecordedNonce >> 32);
-            }
-        }
-        auto custom = TArray<uint8>{};
-        auto registers = TArray<uint8>{};
-        if (!read(source->ParticleBuffer(), 3 * FTestParticle::GpuBytes, before) || !read(source->CustomBuffer(), 4, custom) ||
-            !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, registers))
-        {
-            return;
-        }
-        frame.SpawnStart = 1;
-        const auto programCount = state->Programs.Num();
-        auto pending = state->RecordInactiveFrame(commandList, frame, error);
-        if (!pending || !error.IsEmpty())
-        {
-            return;
-        }
-        independent = pending->Particles.GetReference() != source->ParticleBuffer().GetReference() &&
-            pending->CustomData.GetReference() != source->CustomBuffer().GetReference() &&
-            pending->Registers.GetReference() != source->Registers.GetReference() &&
-            &state->ParticleResources.Get() == &source.Get() &&
-            state->Programs.Num() == programCount;
-        auto after = TArray<uint8>{};
-        auto pendingParticles = TArray<uint8>{};
-        auto pendingCustom = TArray<uint8>{};
-        auto pendingRegisters = TArray<uint8>{};
-        auto afterCustom = TArray<uint8>{};
-        auto afterRegisters = TArray<uint8>{};
-        if (!read(source->ParticleBuffer(), 3 * FTestParticle::GpuBytes, after) ||
-            !read(source->CustomBuffer(), 4, afterCustom) || !read(source->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, afterRegisters) ||
-            !read(pending->Particles, 3 * FTestParticle::GpuBytes, pendingParticles) || !read(pending->CustomData, 4, pendingCustom) ||
-            !read(pending->Registers, 3 * FMath::Max(1u, state->MaximumRegisters) * 4, pendingRegisters))
-        {
-            return;
-        }
-        unchanged = before == after && custom == afterCustom && registers == afterRegisters;
-        // #225: registers are word-major (word w of all 3 lanes at bytes w * 12); the Update packet writes words 0-2 and
-        // 4-6, so words 3 and 7 are never touched.
-        preserved = custom == pendingCustom &&
-            FMemory::Memcmp(registers.GetData() + 3 * 12, pendingRegisters.GetData() + 3 * 12, 12) == 0 &&
-            FMemory::Memcmp(registers.GetData() + 7 * 12, pendingRegisters.GetData() + 7 * 12, 12) == 0;
-        const auto previous = FTestParticle::Read(before.GetData());
-        const auto updated = FTestParticle::Read(pendingParticles.GetData());
-        const auto born = FTestParticle::Read(pendingParticles.GetData(), 1);
-        simulated = updated.PositionAge.W > previous.PositionAge.W && born.SeedAlive.Y == 1;
-        auto trace = TArray<uint8>{};
-        auto rejectedReceipt = TArray<uint8>{};
-        if (read(pending->ParticleReceipt, 36, rejectedReceipt))
-        {
-            auto status = uint32{};
-            FMemory::Memcpy(&status, rejectedReceipt.GetData(), 4);
-            legacyIdentityRejected = (status & 2u) != 0;
-            auto rejectedSelector = TArray<uint8>{};
-            if (read(pending->FrameSelector, 4, rejectedSelector))
-            {
-                auto selected = uint32{};
-                FMemory::Memcpy(&selected, rejectedSelector.GetData(), 4);
-                selectorRejected = legacyIdentityRejected && selected == 0;
-            }
-        }
-        if (read(pending->ExecutionTrace, 4 * 8, trace))
-        {
-            auto words = std::array<uint32, 8>{};
-            FMemory::Memcpy(words.data(), trace.GetData(), sizeof(words));
-            witnessed = pending->ExecutionPasses == 2 && words[0] == 2 && words[2] == 2 && words[4] == 2 &&
-                words[1] == 0 && words[3] == 1 && words[5] == 0 && words[6] == 0 && words[7] == 0 &&
-                !source->ExecutionTrace;
-        }
-        frame.SpawnCount = uint32(state->Capacity) + 1;
-        rejected = rejected && !state->RecordInactiveFrame(commandList, frame, error) && !error.IsEmpty();
-        frame.SpawnCount = 1;
-        state->TestTraceFirstOrdinal = 1; // Skip ordinal one on the REAL interpreter path.
-        const auto invalid = state->RecordInactiveFrame(commandList, frame, error);
-        state->TestTraceFirstOrdinal = 0;
-        if (invalid && read(invalid->ExecutionTrace, 4 * 8, trace) && read(source->ParticleBuffer(), 3 * FTestParticle::GpuBytes, after))
-        {
-            auto failure = uint32{};
-            FMemory::Memcpy(&failure, trace.GetData() + 3 * 8, 4);
-            invalidOrder = failure != 0 && before == after;
-        }
-        const auto consumer = FLiberaGpuParticleConsumerLease::AcquireImmutable(pending.ToSharedRef());
-        if (consumer && consumer->IsImmutable() && consumer->IsCurrent())
-        {
-            const auto weak = TWeakPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(pending);
-            pending.Reset(); // The consumer, not the producer, now owns this payload.
-            state->ScopeEpoch->invalidate();
-            auto retained = TArray<uint8>{};
-            leased = weak.IsValid() && !consumer->IsCurrent() &&
-                read(consumer->Owner->ParticleBuffer(), 3 * FTestParticle::GpuBytes, retained) && retained == pendingParticles;
-            state->ScopeEpoch->close();
-            leased = leased && !consumer->IsCurrent() &&
-                !state->RecordInactiveFrame(commandList, frame, error) && !error.IsEmpty();
-        }
-        // All waits above are test readbacks, not production stage receipts.
-    });
-    FlushRenderingCommands();
-    TestTrue(TEXT("Uninitialized and invalid frames reject with a reason"), rejected);
-    TestTrue(TEXT("Inactive payloads are independent and never selected"), independent);
-    TestTrue(TEXT("Active particle/custom/register bytes are unchanged"), unchanged);
-    TestTrue(TEXT("Custom and untouched register data survive the copy"), preserved);
-    TestTrue(TEXT("Real interpreter spawn AND update execute on inactive data"), simulated);
-    TestTrue(TEXT("Every real kernel lane completed in order and only the admitted birth was marked"), witnessed);
-    TestTrue(TEXT("Real ready receipts finalize their candidate-local selectors"), selectorFinalized);
-    TestTrue(TEXT("A failed receipt cannot finalize its candidate selector"), selectorRejected);
-    TestTrue(TEXT("Missing first ordinal sets sticky GPU failure without changing the source"), invalidOrder);
-    TestTrue(TEXT("Const consumer retains its payload after producer release and source revocation"), leased);
-    TestTrue(TEXT("Real prepare/spawn/update/seal chain binds stable birth IDs to scope/generation/nonce"), identitySealed);
-    TestTrue(TEXT("Untracked legacy live particles never acquire invented birth identities"), legacyIdentityRejected);
-    TestTrue(TEXT("Actual recorded descendant survives its parent's physical retirement"), physicalIndependent);
-    TestTrue(TEXT("Actual legacy dispatch revokes recorded descendant admission"), legacyMutationRevoked);
     return true;
 }
 
@@ -1005,193 +752,6 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     TestEqual(TEXT("Explicit reset closes the old scope"), resetScope->value(), std::uint64_t{0});
     TestTrue(TEXT("Explicit reset installs a new scope identity"),
         runtime->State && runtime->State->ScopeEpoch != resetScope);
-    TestTrue(TEXT("Private static-white selection can begin on the fresh real adapter"), runtime->BeginSelectedVerification());
-    const auto selectedState = runtime->State;
-    const auto bootstrap = LiberaLoadSelected(*selectedState);
-    runtime->QueueBurst(1);
-    runtime->RejectNextSelectedForVerification = true; // Abort AFTER real GPU completion, not a synthetic Ready receipt.
-    runtime->Tick(0.125f, 0);
-    TestTrue(TEXT("Completed GPU proposal abort preserves the selected CPU frame and pending burst"),
-        LiberaLoadSelected(*selectedState) == bootstrap && runtime->GetSimulationTime() == 0 &&
-        runtime->PendingBurst == 1 && runtime->FrameIndex == 0);
-    runtime->Tick(0.125f, 0);
-    const auto committed = LiberaLoadSelected(*selectedState);
-    TestTrue(TEXT("GT commit publishes receipt/selector/clock/cursor/burst together"),
-        committed && committed != bootstrap && committed->Selector == 5 && committed->Frame == 1 &&
-        committed->Cursor == 1 && committed->Elapsed == 0.125 && runtime->GetSimulationTime() == 0.125 &&
-        runtime->PendingBurst == 0 && runtime->FrameIndex == 1 && runtime->SpawnCursor == 1);
-    TestTrue(TEXT("Selected real Host/VM shares the GPU cohort and immutable source lineage"),
-        committed && bootstrap && committed->Host && bootstrap->Host &&
-        committed->Host->isPreparedFrom(bootstrap->Host) &&
-        committed->Host->stamp().generation == bootstrap->Host->stamp().generation &&
-        committed->Host->stamp().revision == bootstrap->Host->stamp().revision + 1 &&
-        committed->Host->clock().effectTime == 0.125 && bootstrap->Host->clock().effectTime == 0 &&
-        committed->Owner->VerificationHost == committed->Host && committed->Host->pendingEvents() == 0);
-    if (committed && committed->Selector != 0)
-    {
-        FString selectedReport;
-        TestTrue(TEXT("Actual diagnostic readback acquires the selected cohort"), runtime->VerifyGpuSmoke(selectedReport));
-        const auto lease = MakeShared<FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(
-            committed->Owner, liberafx::gpu::captureGeneration(committed->Admission), committed->Selector);
-        auto recordedConsumer = false;
-        ENQUEUE_RENDER_COMMAND(LiberaGpuSelectedRasterConsumer)(
-            [selectedState, committed, lease, &recordedConsumer](FRHICommandListImmediate& commands)
-            {
-                FRDGBuilder graph(commands);
-                auto target = graph.CreateTexture(FRDGTextureDesc::Create2D(FIntPoint(4, 4), PF_R8G8B8A8,
-                    FClearValueBinding::Black, TexCreate_RenderTargetable | TexCreate_ShaderResource),
-                    TEXT("LiberaGpu.SelectedConsumerTarget"));
-                AddClearRenderTargetPass(graph, target);
-                auto draw = graph.AllocParameters<FLiberaGpuBillboardPassParameters>();
-                draw->VS.ParticleData = graph.CreateSRV(graph.RegisterExternalBuffer(committed->Owner->Particles));
-                draw->VS.SelectedReceipt = graph.CreateSRV(graph.RegisterExternalBuffer(committed->Owner->ParticleReceipt));
-                draw->VS.SelectedSelector = graph.CreateSRV(graph.RegisterExternalBuffer(committed->Owner->FrameSelector));
-                draw->VS.ViewProjection = FMatrix44f::Identity;
-                draw->VS.PreViewTranslation = FVector3f::ZeroVector;
-                draw->PS.PixelCount = 0; draw->PS.TextureFlags = 0;
-                draw->PS.BillboardTexture = GWhiteTexture->TextureRHI;
-                draw->PS.BillboardSampler = TStaticSamplerState<SF_Point>::GetRHI();
-                draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
-                AddLiberaGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 4, 4), selectedState->Capacity,
-                    GMaxRHIFeatureLevel, TEXT("LiberaGpu.SelectedConsumer"),
-                    LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 1, 0), 1), nullptr, 1, false, lease);
-                TRefCountPtr<IPooledRenderTarget> retainedTarget;
-                graph.QueueTextureExtraction(target, &retainedTarget);
-                graph.Execute();
-                commands.SubmitAndBlockUntilGPUIdle();
-                commands.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
-                const auto lock = std::lock_guard<std::mutex>(committed->Owner->ConsumerMutex);
-                recordedConsumer = !committed->Owner->ConsumerFences.IsEmpty();
-            });
-        FlushRenderingCommands(); // Recording assertion only; not a pixel/GPU completion claim.
-        TestTrue(TEXT("Actual selected raster records a tracked final-consumer GPU fence"), recordedConsumer);
-        runtime->Tick(0.125f, 0);
-        const auto second = LiberaLoadSelected(*selectedState);
-        TestTrue(TEXT("Next real generation revokes old admission without cancelling descendants"),
-            second && second->Selector == 6 && second->Frame == 2 && second->Elapsed == 0.25 &&
-            second->Host && second->Host->isCurrent() && second->Host->isPreparedFrom(committed->Host) &&
-            second->Host->clock().effectTime == 0.25 && committed->Host->clock().effectTime == 0.125 &&
-            !lease->CanSubmit() && committed->Scope.isCurrent() && committed->Owner->Particles);
-        runtime->Pause();
-        runtime->Tick(0.25f, 0);
-        TestTrue(TEXT("Private pause cancels proposals, not the committed frame"),
-            second && LiberaLoadSelected(*selectedState) == second && second->Scope.isCurrent() &&
-            runtime->GetSimulationTime() == 0.25);
-        TestTrue(TEXT("Private resume retains the selected scope"), runtime->Play());
-        TestFalse(TEXT("Unsupported material/input mutation is visible, not partially applied"),
-            runtime->SetDrawTransform(FMatrix44f::Identity, false));
-        runtime->QueueBurst(1);
-        runtime->RejectNextSelectedForVerification = true;
-        runtime->TickSelectedVerification(0, 0, true);
-        TestTrue(TEXT("Aborted REAL root force/GPU candidate preserves source and queued burst"),
-            LiberaLoadSelected(*selectedState) == second && runtime->PendingBurst == 1 &&
-            second->Host->emissionOpen() && second->Host->pendingEvents() == 0);
-        runtime->TickSelectedVerification(0, 0, true);
-        const auto terminal = LiberaLoadSelected(*selectedState);
-        TestTrue(TEXT("Terminal cohort owns actual Host force event and zero-birth GPU receipt"),
-            terminal && terminal != second && terminal->Host->terminal() && !terminal->Host->emissionOpen() &&
-            terminal->Host->pendingEvents() == 1 && terminal->Receipt[5] == 0 &&
-            terminal->Elapsed == second->Elapsed && runtime->PendingBurst == 0);
-        auto cursor = liberafx::gpu::VerificationEventCursor{};
-        auto event = liberafx::SpawnableHostEvent{};
-        TestTrue(TEXT("Current selected adapter claims owned REAL Host event; second claim is Busy"),
-            ClaimLiberaSelectedHost(selectedState.ToSharedRef(), cursor, event) == liberafx::Result::Ok &&
-            event.kind == liberafx::SpawnableHostEventKind::ForceTerminated && event.instanceId == 0 &&
-            event.time == terminal->Elapsed && cursor.sequence == 1 &&
-            ClaimLiberaSelectedHost(selectedState.ToSharedRef(), cursor, event) == liberafx::Result::Busy);
-        auto wrongCursor = cursor;
-        ++wrongCursor.sequence;
-        TestTrue(TEXT("Future ACK rejected; real current ACK and duplicate consume no GPU proof"),
-            AcknowledgeLiberaSelectedHost(selectedState.ToSharedRef(), wrongCursor) == liberafx::Result::NotReady &&
-            AcknowledgeLiberaSelectedHost(selectedState.ToSharedRef(), cursor) == liberafx::Result::Ok &&
-            AcknowledgeLiberaSelectedHost(selectedState.ToSharedRef(), cursor) == liberafx::Result::Ok &&
-            terminal->Host->pendingEvents() == 0 &&
-            ClaimLiberaSelectedHost(selectedState.ToSharedRef(), cursor, event) == liberafx::Result::NotReady);
-        runtime->Tick(0.125f, 0);
-        TestTrue(TEXT("Terminal cohort cannot resume VM/GPU stepping after ACK"),
-            LiberaLoadSelected(*selectedState) == terminal);
-        TestFalse(TEXT("Terminal diagnostic does not fabricate empty particles"), runtime->VerifyGpuSmoke(selectedReport));
-        TestTrue(TEXT("Reset returns private selection to a fresh legacy scope"), runtime->ResetEffect());
-        TestTrue(TEXT("Reset invalidates even duplicate old real-event ACK"),
-            AcknowledgeLiberaSelectedHost(selectedState.ToSharedRef(), cursor) == liberafx::Result::NotReady);
-        TestTrue(TEXT("Reset revokes the old selected scope while retained leases pin its buffers"),
-            !committed->Scope.isCurrent() && committed->Owner->Particles &&
-            !committed->Host->isCurrent() &&
-            !runtime->State->PrivateSelection.load());
-        TestTrue(TEXT("Fresh root-only fixture can begin after terminal reset"), runtime->BeginSelectedVerification());
-        const auto stopState = runtime->State;
-        runtime->TickSelectedVerification(0, 0, true);
-        TestTrue(TEXT("A real in-flight event is invalidated on explicit stop"),
-            ClaimLiberaSelectedHost(stopState.ToSharedRef(), cursor, event) == liberafx::Result::Ok);
-        runtime->Stop();
-        TestTrue(TEXT("Stop rejects stale in-flight ACK without claiming GPU completion"),
-            AcknowledgeLiberaSelectedHost(stopState.ToSharedRef(), cursor) == liberafx::Result::NotReady);
-        TestTrue(TEXT("Restore fresh ordinary scope for existing teardown check"), runtime->ResetEffect());
-        if (runtime->Play() && runtime->BeginSelectedVerification(true))
-        {
-            const auto eventState = runtime->State;
-            const auto eventRoot = LiberaLoadSelected(*eventState);
-            runtime->QueueBurst(1);
-            runtime->RejectNextSelectedForVerification = true;
-            runtime->TickSelectedVerification(0.0078125f, 0, false, true);
-            TestTrue(TEXT("Aborted actual normal event/GPU proposal preserves the source and input"),
-                LiberaLoadSelected(*eventState) == eventRoot &&
-                eventRoot->Host->pendingEvents() == 0 && runtime->PendingBurst == 1);
-            runtime->TickSelectedVerification(0.0078125f, 0, false, true);
-            const auto spawned = LiberaLoadSelected(*eventState);
-            TestTrue(TEXT("Normal actual Spawn owns the same GPU lifecycle topology cohort"),
-                spawned && spawned != eventRoot && spawned->Topology &&
-                spawned->Topology->receipt() == spawned->Receipt && !spawned->Host->terminal() &&
-                spawned->Host->pendingEvents() == 1 && spawned->Inputs.SpawnCount == 1 &&
-                spawned->InputBurst == 1 && spawned->Inputs.Seed == uint32(runtime->EmitterSeed) &&
-                spawned->bDynamicInputRate == (runtime->DynamicSpawnRate >= 0));
-            auto eventCursor = liberafx::gpu::VerificationEventCursor{};
-            auto progressEvent = liberafx::SpawnableHostEvent{};
-            TestTrue(TEXT("Claim actual progressing Spawn"), ClaimLiberaSelectedHost(eventState.ToSharedRef(),
-                eventCursor, progressEvent) == liberafx::Result::Ok &&
-                progressEvent.kind == liberafx::SpawnableHostEventKind::Spawn);
-            runtime->Tick(0.25f, 0);
-            TestTrue(TEXT("Normal pending event blocks another VM/GPU frame"),
-                LiberaLoadSelected(*eventState) == spawned);
-            TestTrue(TEXT("ACK actual Spawn"), AcknowledgeLiberaSelectedHost(eventState.ToSharedRef(), eventCursor) ==
-                liberafx::Result::Ok);
-            auto ribbon = liberafx::gpu::VerificationTopologyFrame::RibbonCopy{};
-            TestTrue(TEXT("Actual GPU topology reaches core Ribbon CPU copy, not a draw ACK"),
-                CopyLiberaSelectedRibbon(eventState.ToSharedRef(), ribbon) == liberafx::Result::Ok &&
-                ribbon.vertices.empty() && ribbon.indices.empty()); // Single-node topology.
-            runtime->Tick(0.25f, 0);
-            TestTrue(TEXT("Actual expiry emits ordered Destroy then cleanup Stop"),
-                ClaimLiberaSelectedHost(eventState.ToSharedRef(), eventCursor, progressEvent) == liberafx::Result::Ok &&
-                progressEvent.kind == liberafx::SpawnableHostEventKind::Destroy &&
-                AcknowledgeLiberaSelectedHost(eventState.ToSharedRef(), eventCursor) == liberafx::Result::Ok &&
-                ClaimLiberaSelectedHost(eventState.ToSharedRef(), eventCursor, progressEvent) == liberafx::Result::Ok &&
-                progressEvent.kind == liberafx::SpawnableHostEventKind::Stop);
-            TestTrue(TEXT("Reset while actual normal batch is in flight"), runtime->ResetEffect());
-            TestTrue(TEXT("Reset permanently invalidates old normal cursor"),
-                AcknowledgeLiberaSelectedHost(eventState.ToSharedRef(), eventCursor) == liberafx::Result::NotReady);
-            if (runtime->Play() && runtime->BeginSelectedVerification(true))
-            {
-                const auto normalStopState = runtime->State;
-                runtime->TickSelectedVerification(0, 0, false, true);
-                TestTrue(TEXT("Fresh normal Spawn can be claimed before stop"),
-                    ClaimLiberaSelectedHost(normalStopState.ToSharedRef(), eventCursor, progressEvent) ==
-                        liberafx::Result::Ok);
-                runtime->Stop();
-                TestTrue(TEXT("Stop invalidates a normal in-flight cursor"),
-                    AcknowledgeLiberaSelectedHost(normalStopState.ToSharedRef(), eventCursor) ==
-                        liberafx::Result::NotReady);
-                TestTrue(TEXT("Restore ordinary playback after normal-event stop"), runtime->Play());
-            }
-            else
-            {
-                AddError(TEXT("Normal-progress stop scenario could not start."));
-            }
-        }
-        else
-        {
-            AddError(TEXT("Bounded real lifecycle verification could not start."));
-        }
-    }
     auto finalState = TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>(runtime->State);
     TestTrue(TEXT("A live renderer exists before Stop"), finalState.IsValid());
     runtime->Tick(0.1f);

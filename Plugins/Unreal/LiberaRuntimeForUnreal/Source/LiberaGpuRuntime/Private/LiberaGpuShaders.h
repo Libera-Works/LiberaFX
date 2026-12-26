@@ -6,7 +6,9 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "Render/LiberaCameraProjection.h"
-#include "LiberaGpuDeferredRetirement.h"
+#include "RenderGraphResources.h"
+#include "RHIResources.h"
+#include <memory>
 #include "LiberaProceduralGpu.h"
 #include "LiberaFluidOutputTexture.h"
 #include "TextureResource.h"
@@ -58,8 +60,6 @@
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuGenerationEpoch.h"
-#include "liberafx/engine/Gpu/LbGpuVerificationHost.h"
-#include "liberafx/engine/Gpu/LbGpuVerificationTopology.h"
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -87,7 +87,7 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuWorldFieldData)
         // #175 GPU Event Points: 2 x capacity particle copies when the packets record events; a stand-in otherwise.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuEvents)
-        // Recorded frames: two words per slot (passes, births) + failure flags; a stand-in otherwise.
+        // A stand-in: nothing is traced.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTrace)
         // #212 SpawnState (16 words): the ring PrepareSpawn decides; a stand-in without an event spawn.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuSpawnState)
@@ -139,37 +139,6 @@ class FLiberaGpuPrepareSpawnCS : public FGlobalShader
 #undef LIBERA_GPU_FLOWMAP_PARAMETER
 
 void BindFlowMapTexture(FLiberaGpuInterpreterCS::FParameters& parameters, int32 textureIndex, FRHITexture* texture);
-
-class FLiberaGpuRecordedReceiptCS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuRecordedReceiptCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRecordedReceiptCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuReceiptSourceParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuReceiptCandidateParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuReceiptSourceIds)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuReceiptSourceReceipt)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuReceiptExecutionTrace)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint2>, LiberaGpuReceiptCandidateIds)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuReceiptExpectedBirths)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuReceiptReceipt)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuReceiptFrameSelector)
-        SHADER_PARAMETER(uint32, LiberaGpuReceiptCapacity)
-        SHADER_PARAMETER(uint32, LiberaGpuReceiptSpawnStart)
-        SHADER_PARAMETER(uint32, LiberaGpuReceiptSpawnCount)
-        SHADER_PARAMETER(uint32, LiberaGpuReceiptExpectedPasses)
-        SHADER_PARAMETER(uint32, LiberaGpuReceiptBootstrap)
-        SHADER_PARAMETER(uint32, LiberaGpuReceiptSourceSelector)
-        SHADER_PARAMETER(uint32, LiberaGpuReceiptPhase)
-        SHADER_PARAMETER(FUintVector2, LiberaGpuReceiptScope)
-        SHADER_PARAMETER(FUintVector2, LiberaGpuReceiptNonce)
-        SHADER_PARAMETER(FUintVector2, LiberaGpuReceiptSourceNonce)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
 
 #define LIBERA_FLUID_PARAMETERS \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaFluidRead0) \
@@ -277,13 +246,8 @@ class FLiberaGpuBillboardVS : public FGlobalShader
 {
     DECLARE_GLOBAL_SHADER(FLiberaGpuBillboardVS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuBillboardVS, FGlobalShader);
-    class FSelected : SHADER_PERMUTATION_BOOL("LIBERA_GPU_SELECTED");
-    using FPermutationDomain = TShaderPermutationDomain<FSelected>;
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, ParticleData)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, SelectedReceipt)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, SelectedSelector)
-        SHADER_PARAMETER(uint32, ExpectedSelector)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, SpriteData)
         SHADER_PARAMETER(uint32, SpriteEnabled)
         SHADER_PARAMETER(FMatrix44f, ViewProjection)
@@ -439,15 +403,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuBillboardPassParameters, )
     SHADER_PARAMETER_STRUCT_INCLUDE(FLiberaGpuBillboardPS::FParameters, PS)
 END_SHADER_PARAMETER_STRUCT()
 
-struct FLiberaGpuParticleConsumerLease;
-auto CanSubmitLiberaGpuConsumer(
-    const TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer) -> bool;
-auto LiberaGpuSelectedSelector(
-    const TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer) -> uint32;
-auto RegisterLiberaGpuSelectedConsumer(
-    const TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer,
-    const FGPUFenceRHIRef& completion) -> bool;
-
 /// Evaluates a renderer's Render Graph for every particle slot (count): one output row of
 /// RenderStride floats per slot, zero for dead slots. Null when the step has no valid graph.
 /// customData is the particles' custom attribute words (#127: Render Particle Orientation); null binds
@@ -469,8 +424,7 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
                                            const TCHAR *profileName,
                                            const FLiberaGpuRenderView &render,
                                            FRDGBufferRef spriteBuffer = nullptr, uint32 spriteParts = 1,
-                                           bool spriteEnabled = false,
-                                           TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe> consumer = nullptr);
+                                           bool spriteEnabled = false);
 
 struct FLiberaFluidSurfaceParameters
 {

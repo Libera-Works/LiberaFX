@@ -169,33 +169,19 @@ struct FLiberaGpuPixelMaterial
     float PixelTime = 0, PixelEmission = 1;
 };
 
-BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuRecordedFenceParameters, )
-    RDG_BUFFER_ACCESS(Particles, ERHIAccess::SRVCompute)
-    RDG_BUFFER_ACCESS(CustomData, ERHIAccess::SRVCompute)
-    RDG_BUFFER_ACCESS(Registers, ERHIAccess::SRVCompute)
-END_SHADER_PARAMETER_STRUCT()
-
-// Existing single-generation payload. RDG consumers acquire this owner once,
-// then register all payload resources from it. No slot reuse/selector yet.
-void RetireRecordedParticleBuffers(TArray<TRefCountPtr<FRDGPooledBuffer>> buffers,
-    TArray<FGPUFenceRHIRef> consumers = {}, liberafx::gpu::VerificationHostFrame::Frame host = {},
-    std::shared_ptr<void> physicalBudget = {}, std::shared_ptr<void> materialLifetime = {});
-
 // #274: particle resource sets alive (tests: a destroyed effect's GPU buffers are released, not left to GC).
 void LiberaGpuCountParticleResources(int64 change);
 
 struct FLiberaGpuParticleResources
 {
-    explicit FLiberaGpuParticleResources(std::shared_ptr<liberafx::gpu::GenerationEpoch> scopeEpoch,
-        liberafx::gpu::GenerationTicket sourceTicket = {})
-        : ScopeEpoch(MoveTemp(scopeEpoch)), SourceTicket(MoveTemp(sourceTicket))
+    explicit FLiberaGpuParticleResources(std::shared_ptr<liberafx::gpu::GenerationEpoch> scopeEpoch)
+        : ScopeEpoch(MoveTemp(scopeEpoch))
     {
         LiberaGpuCountParticleResources(1);
     }
     void RetirePhysical() const
     {
-        // Admission closes before the final CPU lease. Buffer destruction and
-        // its GPU fence remain deferred until the last physical owner drops.
+        // Admission closes before the final CPU lease; the buffers go when the last owner drops.
         Epoch->close();
     }
     ~FLiberaGpuParticleResources();
@@ -234,7 +220,6 @@ struct FLiberaGpuParticleResources
     }
     TRefCountPtr<FRDGPooledBuffer> CustomData;
     TRefCountPtr<FRDGPooledBuffer> Registers;
-    TRefCountPtr<FRDGPooledBuffer> ExecutionTrace;
     // #175: the GPU Event Points copies (EventCopies x capacity) when a publish of the program has events.
     TRefCountPtr<FRDGPooledBuffer> Events;
     // #212: SpawnState (16 words, LbGpuEventSpawn.h) when the program spawns per GPU event.
@@ -245,132 +230,43 @@ struct FLiberaGpuParticleResources
     uint32 EventSpawnDropsSeen = 0;
     bool bEventSpawnReading = false, bEventsTaken = false;
     void ReadEventSpawnDrops(FRDGBuilder& graph, FRDGBufferRef spawnState, std::atomic<uint64>& drops);
-    TRefCountPtr<FRDGPooledBuffer> IdentityIds, ExpectedBirths, ParticleReceipt, FrameSelector;
-    // Shared immutable input refs, retained even if recording later aborts.
-    TArray<TRefCountPtr<FRDGPooledBuffer>> RecordedPrograms;
-    liberafx::gpu::VerificationHostFrame::Frame VerificationHost;
-    std::shared_ptr<void> PhysicalBudget;
-    std::shared_ptr<void> MaterialLifetime;
-    uint64 RecordedScope = 0, RecordedNonce = 0;
-    uint32 RecordedSourceSelector = 2;
-    uint32 ExecutionPasses = 0;
-    // This token belongs to the logical scope, not this physical payload. A
-    // descendant keeps it alive after its source payload/state has retired.
+    // This token belongs to the logical scope, not to these buffers.
     const std::shared_ptr<liberafx::gpu::GenerationEpoch> ScopeEpoch;
     const std::shared_ptr<liberafx::gpu::GenerationEpoch> Epoch = std::make_shared<liberafx::gpu::GenerationEpoch>();
-    // Scope revision used to record this candidate; never a source-owner Epoch.
-    const liberafx::gpu::GenerationTicket SourceTicket;
-    bool bWriteSealed = false;
-    bool bStrictRetirement = false;
-    mutable std::mutex ConsumerMutex;
-    mutable TArray<FGPUFenceRHIRef> ConsumerFences;
-    auto RegisterConsumer(const FGPUFenceRHIRef& fence) const -> bool;
 };
 
 // Const physical owner retained until the RDG consumer finishes CPU recording.
 // RDG/RHI retention is still required afterwards; shared ownership is NOT a fence.
 struct FLiberaGpuParticleConsumerLease final
 {
-    explicit FLiberaGpuParticleConsumerLease(TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> owner,
-        liberafx::gpu::GenerationTicket selected = {}, uint32 selector = 0)
+    explicit FLiberaGpuParticleConsumerLease(TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> owner)
         : Owner(owner), Ticket(liberafx::gpu::captureGeneration(owner->Epoch)),
-          ScopeTicket(owner->SourceTicket.origin ? owner->SourceTicket : liberafx::gpu::captureGeneration(owner->ScopeEpoch)),
-          SelectedTicket(MoveTemp(selected)), Selector(selector)
+          ScopeTicket(liberafx::gpu::captureGeneration(owner->ScopeEpoch))
     {
     }
     TSharedRef<const FLiberaGpuParticleResources, ESPMode::ThreadSafe> Owner;
     liberafx::gpu::GenerationTicket Ticket;
     liberafx::gpu::GenerationTicket ScopeTicket;
-    const liberafx::gpu::GenerationTicket SelectedTicket;
-    const uint32 Selector;
     auto IsCurrent() const -> bool
     {
         return Ticket.isCurrent() && ScopeTicket.origin == Owner->ScopeEpoch && ScopeTicket.isCurrent();
     }
-    auto IsImmutable() const -> bool
-    {
-        return Owner->bWriteSealed;
-    }
     auto CanSubmit() const -> bool;
-    // Legacy rendering/readback share one acquisition boundary. Recorded
-    // candidates remain private until a real completion/receipt commit exists.
-    static auto AcquireLegacy(TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> owner)
+    // Every draw and read-back of the particles begins here; null once the scope or the buffers are closed.
+    static auto Acquire(TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> owner)
         -> TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>
     {
-        if (owner->bWriteSealed || owner->ParticleReceipt || owner->SourceTicket.origin)
-        {
-            return nullptr;
-        }
         const auto lease = MakeShared<FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(owner);
         if (!lease->CanSubmit()) return nullptr;
         return lease;
     }
-    // Recording lease only: immutability is NOT proof of receipt status Ready
-    // or GPU completion. Never use this to publish a candidate.
-    static auto AcquireImmutable(TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> owner)
-        -> TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>
-    {
-        if (!owner->bWriteSealed || owner->SourceTicket.origin != owner->ScopeEpoch ||
-            !owner->SourceTicket.isCurrent() ||
-            !liberafx::gpu::generationOpen(owner->Epoch))
-        {
-            return nullptr;
-        }
-        return MakeShared<FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(owner);
-    }
 };
-
-// Immutable selected cohort. std::atomic shared_ptr operations are the GT/RT
-// publication boundary; TSharedPtr's reference counting is not that boundary.
-struct FLiberaGpuSelectedFrame final
-{
-    liberafx::gpu::VerificationHostFrame::Frame Host;
-    liberafx::gpu::VerificationTopologyFrame::Frame Topology;
-    TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> Owner;
-    const std::shared_ptr<liberafx::gpu::GenerationEpoch> Admission =
-        std::make_shared<liberafx::gpu::GenerationEpoch>();
-    liberafx::gpu::GenerationTicket Scope;
-    std::array<uint32, 9> Receipt{};
-    std::array<uint32, 9> RequiredReceipt{};
-    uint32 Selector = 0, Cursor = 0, Frame = 0, SpawnTotal = 0, PendingBurst = 0;
-    double Elapsed = 0, Remainder = 0;
-    FLiberaGpuFrame Inputs;
-    double InputRate = 0;
-    uint32 InputBurst = 0;
-    bool bDynamicInputRate = false;
-    explicit FLiberaGpuSelectedFrame(TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> owner)
-        : Owner(owner), Scope(liberafx::gpu::captureGeneration(owner->ScopeEpoch)) {}
-};
-
-inline auto CanSubmitLiberaGpuConsumer(
-    const TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer) -> bool
-{
-    return consumer && consumer->CanSubmit();
-}
-
-inline auto LiberaGpuSelectedSelector(
-    const TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer) -> uint32
-{
-    return consumer ? consumer->Selector : 0u;
-}
-
-inline auto RegisterLiberaGpuSelectedConsumer(
-    const TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>& consumer,
-    const FGPUFenceRHIRef& completion) -> bool
-{
-    return consumer && consumer->Selector != 0 && consumer->Owner->RegisterConsumer(completion);
-}
 
 struct FLiberaGpuState : FLiberaGpuPixelMaterial
 {
     FLiberaGpuState() = default;
     FLiberaGpuState(const FLiberaGpuState&) = delete;
     auto operator=(const FLiberaGpuState&) -> FLiberaGpuState& = delete;
-    // Enabled only by the private automation friend. No public playback toggle.
-    std::atomic<bool> PrivateSelection{false};
-    std::shared_ptr<const FLiberaGpuSelectedFrame> Selected;
-    const std::shared_ptr<liberafx::gpu::GenerationEpoch> SelectionInputs =
-        std::make_shared<liberafx::gpu::GenerationEpoch>();
     TMap<FString, FLiberaGpuPixelMaterial> RendererMaterials;
     int32 Capacity = 0;
     FString ProfileName;
@@ -388,8 +284,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     uint32 ConstraintSpawnTotal = 0;
     // #193: the solver's persistent Links buffer (4 + 9 x capacity words), filled before each Constraint.
     TRefCountPtr<FRDGPooledBuffer> ConstraintLinks;
-    // Constructed once, never reassigned. GT cancellation must not read the
-    // render-thread-selected ParticleResources (future adoption can replace it).
+    // Constructed once, never reassigned: the game thread closes it without reading ParticleResources.
     const std::shared_ptr<liberafx::gpu::GenerationEpoch> ScopeEpoch =
         std::make_shared<liberafx::gpu::GenerationEpoch>();
     TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> ParticleResources =
@@ -480,7 +375,6 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     double FluidSimulationTime = 0;
 #if WITH_DEV_AUTOMATION_TESTS
     TArray<uint8> TestInitialParticles;
-    uint32 TestTraceFirstOrdinal = 0;
 #endif
 
     // Column vectors, as every matrix here: the plane of the fluid (surface units; x, y along it, z its height) to the host.
@@ -505,19 +399,9 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time, ELiberaGpuTopologyStage stage,
         int32 linkGroup = INDEX_NONE);
 
-    // Private command-recording boundary, not a selectable playback mode.
-    // Records a ParticleState receipt, NOT active-owner replacement, draw or CPU commit.
-    auto RecordInactiveFrame(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame, FString& error,
-        TSharedPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe> sourceOverride = nullptr,
-        liberafx::gpu::VerificationHostFrame::Frame preparedHost = {},
-        std::shared_ptr<void> physicalBudget = {})
-        -> TSharedPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>;
-
-    // The optional copy and all real interpreter passes share an RDG graph:
-    // RDG tracks copy-destination -> UAV dependencies before spawn/update.
+    // One simulation step: every pass of it is in one RDG graph.
     auto DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
-        const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner,
-        const FLiberaGpuParticleResources* copySource = nullptr) -> bool;
+        const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner) -> bool;
     // The step's 35 FieldMappings rows and the textures of the four slots (one system and every slot of a batch).
     void PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVector4f* rows, FRHITexture** textures);
 
@@ -546,27 +430,5 @@ extern bool GLiberaGpuLiveOnly;
 // #336: ULiberaGpuEffectRuntime::SetGpuStaged (render thread; LiberaGpuModelRenderer.cpp).
 extern bool GLiberaGpuStaged;
 
-// The game thread publishes Selected and the render thread reads it. std::atomic_load/store on a shared_ptr are
-// deprecated in C++20 (the MSVC STL warns), and std::atomic<std::shared_ptr> is missing from libc++, so the free
-// functions stay behind these two helpers.
-inline auto LiberaLoadSelected(const FLiberaGpuState& state) -> std::shared_ptr<const FLiberaGpuSelectedFrame>
-{
-    PRAGMA_DISABLE_DEPRECATION_WARNINGS
-    return std::atomic_load(&state.Selected);
-    PRAGMA_ENABLE_DEPRECATION_WARNINGS
-}
-
-inline void LiberaStoreSelected(FLiberaGpuState& state, std::shared_ptr<const FLiberaGpuSelectedFrame> selected)
-{
-    PRAGMA_DISABLE_DEPRECATION_WARNINGS
-    std::atomic_store(&state.Selected, std::move(selected));
-    PRAGMA_ENABLE_DEPRECATION_WARNINGS
-}
-
 // In every build: GetNativeDraws reads drawn models back.
 bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback);
-
-#if WITH_DEV_AUTOMATION_TESTS
-auto ReadLiberaGpuSelectedDiagnostic(FRHICommandListImmediate& commands,
-    const std::shared_ptr<const FLiberaGpuSelectedFrame>& selected, TArray<uint8>& bytes) -> bool;
-#endif

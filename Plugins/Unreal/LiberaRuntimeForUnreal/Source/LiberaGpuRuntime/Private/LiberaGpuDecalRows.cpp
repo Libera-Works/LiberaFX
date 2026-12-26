@@ -75,7 +75,7 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
         for (int32 index = 0; index < FLiberaGpuDecalReadback::Ring && free < 0; ++index)
             if (!readback->bPending[index]) free = index;
         if (free < 0) return; // never wait: a busy ring skips this frame
-        const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         if (!consumer || !consumer->Owner->ParticleBuffer()) return;
         FRDGBuilder graph(commandList);
         {

@@ -394,7 +394,7 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
     const auto count = state->Capacity;
     if (!step || count <= 0) return {};
     // Write only from the particles of the current scope, not from a sealed or adopted buffer.
-    const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+    const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
     if (!consumer || !consumer->Owner->ParticleBuffer()) return {};
     if (stages) stages->Begin(graph, work.Instances);
     const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
@@ -547,12 +547,11 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
         FLiberaGpuStages* stages) -> bool
     {
         // Private selected verification draws through its own path; render targets use the shared particles.
-        if (state->PrivateSelection.load()) return false;
         const auto* step = state->Flow.FindByPredicate([&](const auto& item)
             { return item.Id == flowId && item.Kind == TEXT("RenderSprite") && !item.bModel && !item.bMetaball && !item.bDecal; });
         const auto count = state->Capacity;
         if (!step || count <= 0) return false;
-        const auto consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(state->ParticleResources);
+        const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         if (!consumer || !consumer->Owner->ParticleBuffer()) return false;
         const auto parts = step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
         if (stages) stages->Begin(graph, count * parts); // #336

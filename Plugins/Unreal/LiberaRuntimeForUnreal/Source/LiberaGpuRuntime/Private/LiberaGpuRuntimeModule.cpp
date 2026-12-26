@@ -2,7 +2,6 @@
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "ShaderCore.h"
-#include "LiberaGpuDeferredRetirement.h"
 #include "LiberaProjectShaders.h"
 #include "Render/LiberaWaterExtent.h"
 #include "Misc/CoreDelegates.h"
@@ -21,23 +20,13 @@ public:
         if (plugin)
             AddShaderSourceDirectoryMapping(TEXT("/LiberaGpu"), FPaths::Combine(plugin->GetBaseDir(), TEXT("Shaders")));
         LiberaMapProjectShaders(); // #300
-        retirementHook = FCoreDelegates::OnEndFrameRT.AddStatic(&LiberaGpuPrivate::pollRetirements);
     }
 
     void ShutdownModule() override
     {
-        const auto handle = retirementHook;
-        ENQUEUE_RENDER_COMMAND(LiberaGpuRetirementShutdown)(
-            [handle](FRHICommandListImmediate&)
-            {
-                FCoreDelegates::OnEndFrameRT.Remove(handle);
-                LiberaGpuPrivate::shutdownRetirements();
-                LiberaWaterExtent::Shutdown();
-            });
-        FlushRenderingCommands(); // Module callback lifetime only; NOT GPU completion.
+        ENQUEUE_RENDER_COMMAND(LiberaGpuShutdown)([](FRHICommandListImmediate&) { LiberaWaterExtent::Shutdown(); });
+        FlushRenderingCommands();
     }
-private:
-    FDelegateHandle retirementHook;
 };
 
 IMPLEMENT_MODULE(FLiberaGpuRuntimeModule, LiberaGpuRuntime)

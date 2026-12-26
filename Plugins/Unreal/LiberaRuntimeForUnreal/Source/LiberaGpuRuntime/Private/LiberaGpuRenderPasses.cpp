@@ -182,8 +182,7 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
                                            const TCHAR *profileName,
                                            const FLiberaGpuRenderView &render,
                                            FRDGBufferRef spriteBuffer, uint32 spriteParts,
-                                           bool spriteEnabled,
-                                           TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe> consumer)
+                                           bool spriteEnabled)
 {
     if (spriteEnabled && spriteParts == 0)
     {
@@ -228,34 +227,13 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
     parameters->VS.EffectToHost1 = FVector4f(host.M[1][0], host.M[1][1], host.M[1][2], host.M[1][3]);
     parameters->VS.EffectToHost2 = FVector4f(host.M[2][0], host.M[2][1], host.M[2][2], host.M[2][3]);
     parameters->VS.UnitsPerMetre = render.UnitsPerMetre;
-    parameters->VS.ExpectedSelector = LiberaGpuSelectedSelector(consumer);
-    if (parameters->VS.ExpectedSelector == 0)
-    {
-        parameters->VS.SelectedReceipt = nullptr;
-        parameters->VS.SelectedSelector = nullptr;
-    }
-    auto permutation = FLiberaGpuBillboardVS::FPermutationDomain{};
-    permutation.Set<FLiberaGpuBillboardVS::FSelected>(parameters->VS.ExpectedSelector != 0);
-    TShaderMapRef<FLiberaGpuBillboardVS> vertexShader(shaderMap, permutation);
+    TShaderMapRef<FLiberaGpuBillboardVS> vertexShader(shaderMap);
     TShaderMapRef<FLiberaGpuBillboardPS> pixelShader(shaderMap);
-    const auto completion = parameters->VS.ExpectedSelector != 0 ?
-        RHICreateGPUFence(TEXT("LiberaGpu.SelectedConsumer")) : FGPUFenceRHIRef{};
     RDG_EVENT_SCOPE(graph, "LiberaGpu.Billboards");
     graph.AddPass(
         RDG_EVENT_NAME("%s.Billboards", profileName), parameters, ERDGPassFlags::Raster,
-        [parameters, vertexShader, pixelShader, rect, count, spriteParts, consumer, completion](FRHICommandList &commandList)
+        [parameters, vertexShader, pixelShader, rect, count, spriteParts](FRHICommandList &commandList)
         {
-            // Register only executed passes: a culled RDG pass never writes
-            // its fence and must not leave an unwritten retirement dependency.
-            if (parameters->VS.ExpectedSelector != 0 && !RegisterLiberaGpuSelectedConsumer(consumer, completion))
-            {
-                return; // Cannot submit a selected consumer without a GPU fence.
-            }
-            if (consumer && !CanSubmitLiberaGpuConsumer(consumer))
-            {
-                if (completion) commandList.WriteGPUFence(completion);
-                return; // Scope closed after acquisition; retain but do not submit.
-            }
             FGraphicsPipelineStateInitializer pipeline;
             commandList.ApplyCachedRenderTargets(pipeline);
             pipeline.BlendState = TStaticBlendState<CW_RGBA, BO_Add, BF_SourceAlpha, BF_InverseSourceAlpha,
@@ -272,7 +250,6 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
             SetShaderParameters(commandList, pixelShader, pixelShader.GetPixelShader(), parameters->PS);
             commandList.SetStreamSource(0, nullptr, 0);
             commandList.DrawPrimitive(0, 2 * spriteParts, count);
-            if (completion) commandList.WriteGPUFence(completion);
         });
 }
 

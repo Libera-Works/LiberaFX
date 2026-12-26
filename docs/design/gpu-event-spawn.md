@@ -22,7 +22,7 @@ Sample (vertex, index = Floor(Spawn Index ÷ K))**.
 | Spawnable Groups | Each group is a scope of its own: a system in it counts the events that the group's own GPU systems make. The names are looked up in one place (`GpuPointSetSources.GpuEventSets`, `MakesEvents`), which `PointSetCountBinding` uses too. A count of another scope's events is a compile error that names both systems. Broken links and spray are made only outside of the groups; the compiler names the group. | The Point Sets belong to the effect, but every scope publishes and installs its own events, and Core asks for a publisher in the same scope. |
 | Determinism | n comes from the deterministic Count → Scan → Write snapshot; PrepareSpawn is one thread; the range follows. Same events and same host count give the same children in the same slots. | No atomics in the decision. |
 | Seeds (#213) | A particle's id is the #213 birth order: births before this step + its place in the range + 1. With the GPU-decided range, births before this step = `SpawnState[3] − SpawnState[2]` (PrepareSpawn has already added the range), read in place of the host's `SpawnTotal` (`LiberaGpuRangeBornBefore`). | The seed input is one word, owned by the GPU in this mode. |
-| Not combined with | GPU Constraints (their links count births on the host) and the editor's private recorded frames (`GpuRecordedReceipt`): compile error / not supported. | Both need the host to know the range. Follow-up if wanted. |
+| Not combined with | GPU Constraints (their links count births on the host): compile error / not supported. | Both need the host to know the range. Follow-up if wanted. |
 
 ## 2. Package and ABI
 

@@ -61,7 +61,6 @@ UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::
 
 bool ULiberaGpuEffectRuntime::SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId)
 {
-    if (RejectSelectedMutation()) return false;
     if (!State || !binding.Program || binding.Count == 0)
     {
         LastError = TEXT("Invalid procedural particle material binding.");
@@ -192,21 +191,12 @@ public:
                 FLiberaFluid3DScene::Of(view, State->HostOrigin, depth, UE::FXRenderingUtils::GetRawViewRectUnsafe(view), output.ViewRect));
             return output;
         }
-        auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
-        if (State->PrivateSelection.load())
-        {
-            const auto selected = LiberaLoadSelected(*State);
-            if (!selected || !selected->Host || selected->Host->terminal() || selected->Selector == 0) return output;
-            consumer = MakeShared<FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(selected->Owner,
-                liberafx::gpu::captureGeneration(selected->Admission), selected->Selector);
-            if (!consumer->CanSubmit()) return output;
-        }
-        else consumer = FLiberaGpuParticleConsumerLease::AcquireLegacy(State->ParticleResources);
+        const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(State->ParticleResources);
         if (!consumer) return output;
         const auto resourceOwner = consumer->Owner;
         auto particles = resourceOwner->ParticleBuffer() ? graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()) : nullptr;
         // Sprite and model steps draw through engine instancing (LiberaGpuModelRenderer.cpp), not here.
-        if (particles && consumer->Selector == 0)
+        if (particles)
         {
             // W6-2: Ribbon renderers of these particles, from the points the last step built.
             static const FLiberaGpuFlowStep topologyStep{};
@@ -317,23 +307,7 @@ ULiberaGpuEffectRuntime::~ULiberaGpuEffectRuntime() = default;
 
 double ULiberaGpuEffectRuntime::GetSimulationTime() const
 {
-    if (State && State->PrivateSelection.load())
-    {
-        const auto selected = LiberaLoadSelected(*State);
-        return selected ? selected->Elapsed : 0;
-    }
     return Elapsed;
-}
-
-bool ULiberaGpuEffectRuntime::RejectSelectedMutation()
-{
-    if (!State || !State->PrivateSelection.load())
-    {
-        return false;
-    }
-    check(IsInGameThread());
-    LastError = TEXT("Private selected verification freezes renderer/simulation inputs; reset before changing them.");
-    return true;
 }
 
 TSharedPtr<ISceneViewExtension, ESPMode::ThreadSafe> ULiberaGpuEffectRuntime::GetSceneViewExtension() const
@@ -512,7 +486,6 @@ bool ULiberaGpuEffectRuntime::IsFluid3D() const
 bool ULiberaGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
     ULiberaGpuEffectRuntime* producer, liberafx::gpu_payload::GeneratedOutput output)
 {
-    if (RejectSelectedMutation()) return false;
     check(IsInGameThread());
     const auto* binding = Effect ? Effect->GetTextures().FindByPredicate(
         [&](const auto& texture) { return texture.Id == resourceId && texture.IsGenerated(); }) : nullptr;
@@ -529,7 +502,6 @@ bool ULiberaGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
 
 bool ULiberaGpuEffectRuntime::ConfigureEmitter(float emitterSpawnRate, int32 seed, bool canonicalSimulation)
 {
-    if (RejectSelectedMutation()) return false;
     if (!FMath::IsFinite(emitterSpawnRate) || emitterSpawnRate < 0)
     {
         LastError = TEXT("GPU spawn rate must be finite and nonnegative.");
@@ -546,7 +518,6 @@ bool ULiberaGpuEffectRuntime::ConfigureEmitter(float emitterSpawnRate, int32 see
 
 bool ULiberaGpuEffectRuntime::SetDynamicSpawnRate(double rate)
 {
-    if (RejectSelectedMutation()) return false;
     if (!FMath::IsFinite(rate) || rate < 0 || rate > 1000000)
     {
         LastError = TEXT("GPU spawn rate must be finite and between 0 and 1000000.");
@@ -601,7 +572,6 @@ void ULiberaGpuEffectRuntime::SetWorldFieldData(const uint32* words, int32 count
 
 bool ULiberaGpuEffectRuntime::SetEmitterTransform(const FMatrix44f& matrix)
 {
-    if (RejectSelectedMutation()) return false;
     check(IsInGameThread());
     if (!IsFiniteAffineDrawTransform(matrix)) { LastError = TEXT("Emitter Matrix must be finite and affine."); return false; }
     InvalidateParticleScope();
@@ -620,7 +590,6 @@ bool ULiberaGpuEffectRuntime::SetEffectValues(const FLiberaGpuEffectValues& valu
         }
     // Unchanged values (the default every frame without a discontinuity) are no simulation-input mutation.
     if (values == EffectValues) return true;
-    if (RejectSelectedMutation()) return false;
     InvalidateParticleScope();
     EffectValues = values;
     return true;
@@ -645,12 +614,6 @@ void ULiberaGpuEffectRuntime::ClearPendingBursts()
 void ULiberaGpuEffectRuntime::InvalidateParticleScope()
 {
     check(IsInGameThread());
-    if (State && State->PrivateSelection.load())
-    {
-        State->SelectionInputs->invalidate(); // Keep committed scope/draw alive.
-        return;
-    }
-    // Never inspect the render-thread-selected physical owner from GT.
     if (State) State->ScopeEpoch->invalidate();
 }
 
@@ -710,7 +673,6 @@ bool ULiberaGpuEffectRuntime::EmitterAnchor(FVector3f& anchor) const
 
 bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
 {
-    if ((!State || !State->bCanonicalSimulation) && RejectSelectedMutation()) return false;
     check(IsInGameThread());
     TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_SetDrawTransform);
     if (connected && !IsFiniteAffineDrawTransform(drawTransform))
@@ -1012,19 +974,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->EventSpawnSet = Effect->GetEventSpawnSet(); // #212
         state->EventSpawnPerEvent = Effect->GetEventSpawnPerEvent();
     }
-    if (State)
-    {
-        const auto previous = LiberaLoadSelected(*State);
-        if (previous)
-        {
-            previous->Admission->close();
-            if (previous->Host)
-            {
-                previous->Host->cancelScope();
-            }
-        }
-        State->ScopeEpoch->close();
-    }
+    if (State) State->ScopeEpoch->close();
     state->ViewToken.store(RenderViewToken, std::memory_order_relaxed);
     if (!LodTokens.IsEmpty())
     {
@@ -1087,16 +1037,6 @@ void ULiberaGpuEffectRuntime::Stop()
     bDrawsWater = false;
     if (State)
     {
-        if (State->PrivateSelection.load()) check(IsInGameThread());
-        const auto selected = LiberaLoadSelected(*State);
-        if (selected)
-        {
-            selected->Admission->close();
-            if (selected->Host)
-            {
-                selected->Host->cancelScope();
-            }
-        }
         // Immediate cross-thread admission revocation. Already queued leases
         // keep the OLD physical owner; never rewrite their buffers on Stop.
         State->ScopeEpoch->close();
@@ -1242,13 +1182,6 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
         return;
     }
     if (!FMath::IsFinite(SpawnPerSecond) || SpawnPerSecond < 0) return;
-#if WITH_DEV_AUTOMATION_TESTS
-    if (State->PrivateSelection.load())
-    {
-        TickSelectedVerification(deltaTime, emissionDelta);
-        return;
-    }
-#endif
     auto position = FVector3f::ZeroVector;
     if (!EmitterAnchor(position))
     {
