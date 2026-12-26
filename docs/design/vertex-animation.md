@@ -229,7 +229,8 @@ Procedural Material with a World Position Offset (`LiberaVertexAnimationMaterial
   worked out in the instance's own space and turned into the world by the instance's matrix, so a turned or stretched particle moves right.
 - The mesh is the resting one with the box of section 7 as its extended bounds. Every instance is hidden by that box; nothing else had to change.
 - Texture and mesh are shared by all effects of the process that play the same frames in the same axes and units (`FLiberaVertexAnimationModel`).
-- The masters are unlit, so they do not read the normals of the frames.
+- A second node works out the normal of the frames in the world, for the materials that read it (Fresnel, Surface Normal). The masters are unlit, so
+  nothing else does.
 - The Render Graph of such a renderer is worked out on the CPU, also where another model's would run on the GPU: that is stage 5.
 
 An engine behind the C interface gets the frames from the host by their key (`libera_spawnable_host_vertex_animation`) and the texels in its own axes

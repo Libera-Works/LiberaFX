@@ -1,5 +1,5 @@
-// #351: the vertex step of the "Moving" masters (LiberaProceduralMaterial.cpp): where a vertex of a Vertex Animation is now, in the
-// mesh's own space. column: the vertex's second UV. place: 0 to 1, from the instance. shape: frames, rows a frame, 1 = loops, 1 = pieces.
+// #351: the vertex step of the "Moving" masters (LiberaProceduralMaterial.cpp): where a vertex of a Vertex Animation is now and
+// its normal, in the mesh's own space. column: the vertex's second UV. place: 0 to 1, from the instance. shape: frames, rows a frame, 1 = loops, 1 = pieces.
 #pragma once
 #include "/LiberaGpu/Private/LiberaVertexAnimation.ush"
 
@@ -8,13 +8,13 @@ float4 LiberaMovementTexel(Texture2D movement, float2 column, float frame, float
     return movement.Load(int3(LiberaVertexAnimationTexel(column, frame, rows, part), 0));
 }
 
-float3 LiberaMovedPosition(Texture2D movement, float4 shape, float3 boxMin, float3 boxSize, float2 column, float place, float3 position)
+void LiberaMoveVertex(Texture2D movement, float4 shape, float3 boxMin, float3 boxSize, float2 column, float place,
+    inout float3 position, inout float3 normal)
 {
     bool loops = shape.z > 0.5;
     float first = 0.0;
     float second = 0.0;
     float blend = 0.0;
-    float3 normal = float3(0.0, 0.0, 1.0); // the masters are unlit
     LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(place, shape.x, loops), shape.x, loops, first, second, blend);
     if (shape.w > 0.5)
         LiberaVertexAnimationPiece(LiberaMovementTexel(movement, column, first, shape.y, 0.0), LiberaMovementTexel(movement, column, first, shape.y, 1.0),
@@ -23,5 +23,21 @@ float3 LiberaMovedPosition(Texture2D movement, float4 shape, float3 boxMin, floa
     else
         LiberaVertexAnimationVertex(LiberaMovementTexel(movement, column, first, shape.y, 0.0), LiberaMovementTexel(movement, column, second, shape.y, 0.0),
             blend, boxMin, boxSize, position, normal);
+}
+
+float3 LiberaMovedPosition(Texture2D movement, float4 shape, float3 boxMin, float3 boxSize, float2 column, float place, float3 position)
+{
+    float3 normal = float3(0.0, 0.0, 1.0);
+    LiberaMoveVertex(movement, shape, boxMin, boxSize, column, place, position, normal);
     return position;
+}
+
+// In the world. A Procedural Material reads the normal (Fresnel, Surface Normal), so it moves with the vertex. The size of each axis
+// is taken out, as the engine does for the normal of a mesh at rest (CalcTangentToWorldNoScale).
+float3 LiberaMovedNormal(Texture2D movement, float4 shape, float3 boxMin, float3 boxSize, float2 column, float place, float3 position,
+    float3 normal, float3x3 toWorld)
+{
+    LiberaMoveVertex(movement, shape, boxMin, boxSize, column, place, position, normal);
+    [unroll] for (int axis = 0; axis < 3; ++axis) toWorld[axis] /= max(length(toWorld[axis]), 1e-8);
+    return mul(normal, toWorld);
 }

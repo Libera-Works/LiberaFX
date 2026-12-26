@@ -27,6 +27,7 @@
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionDistance.h"
+#include "Materials/MaterialExpressionPreSkinnedNormal.h"
 #include "Materials/MaterialExpressionPreSkinnedPosition.h"
 #include "Materials/MaterialExpressionTransform.h"
 #include "Engine/Texture2D.h"
@@ -190,7 +191,10 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             rgb->DataIndex = 0; rgb->ConstDefaultValue = FLinearColor::White; expressions.AddExpression(rgb);
             instanceColor = interpolate(append(rgb, channel(3, 1)));
             addInput(TEXT("InstanceColor"), instanceColor);
-            addInput(TEXT("InstanceMisc"), interpolate(append(append(channel(16, 0), channel(18, 0)), append(channel(19, 0), channel(20, 0)))));
+            // #351: a moving model has no word index in channel 20. Its normal takes that float: 24 are the most that fit, because the depth,
+            // velocity and hit proxy passes of the engine have TEXCOORD6 for themselves.
+            auto* age = append(channel(16, 0), channel(18, 0));
+            addInput(TEXT("InstanceMisc"), interpolate(moving ? append(age, channel(19, 0)) : append(age, append(channel(19, 0), channel(20, 0)))));
             // Channels 4-15: the flipbook's current and next cell rects and (blend, frame position, frame count,
             // phase), read by the Sprite Flipbook / Flipbook UV / Sprite Time operations (sprite-materials.md).
             const auto channels4 = [&](uint32 first)
@@ -202,16 +206,26 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             addInput(TEXT("SpriteTime"), channels4(12));
             if (moving)
             {
-                // #351: how far the vertex is from its place at rest, in the instance's space, turned into the world.
-                auto* moved = NewObject<UMaterialExpressionCustom>(material);
-                moved->Inputs.Reset();
-                moved->OutputType = CMOT_Float3;
-                moved->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaVertexAnimationMaterial.ush"));
-                moved->Code = TEXT("return LiberaMovedPosition(Movement,Shape,BoxMin.xyz,BoxSize.xyz,Column,Place,Rest)-Rest;");
+                // #351: how far the vertex is from its place at rest, in the instance's space, turned into the world; and its normal
+                // in the world.
+                const auto vertexNode = [&](const TCHAR* code)
+                {
+                    auto* node = NewObject<UMaterialExpressionCustom>(material);
+                    node->Inputs.Reset();
+                    node->OutputType = CMOT_Float3;
+                    node->IncludeFilePaths.Add(TEXT("/LiberaGpu/Private/LiberaVertexAnimationMaterial.ush"));
+                    node->Code = code;
+                    expressions.AddExpression(node);
+                    return node;
+                };
+                auto* moved = vertexNode(TEXT("return LiberaMovedPosition(Movement,Shape,BoxMin.xyz,BoxSize.xyz,Column,Place,Rest)-Rest;"));
+                auto* normal = vertexNode(TEXT("return LiberaMovedNormal(Movement,Shape,BoxMin.xyz,BoxSize.xyz,Column,Place,Rest,Normal,DFToFloat3x3(GetInstanceToWorldDF(Parameters)));"));
+                const TCHAR* normalInput = TEXT("Normal"); // of the second node only
                 const auto input = [&](const TCHAR* inputName, UMaterialExpression* expression, int32 output = 0)
                 {
                     auto item = FCustomInput{}; item.InputName = FName(inputName); item.Input.Connect(output, expression);
-                    moved->Inputs.Add(item);
+                    if (inputName != normalInput) moved->Inputs.Add(item);
+                    normal->Inputs.Add(item);
                 };
                 auto* movement = NewObject<UMaterialExpressionTextureObjectParameter>(material);
                 movement->ParameterName = TEXT("Movement");
@@ -229,7 +243,8 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
                 column->CoordinateIndex = 1; expressions.AddExpression(column); input(TEXT("Column"), column);
                 input(TEXT("Place"), channel(liberafx::draw::kLbVertexAnimationChannel + liberafx::draw::kLbVertexAnimationLane, 0));
                 auto* rest = NewObject<UMaterialExpressionPreSkinnedPosition>(material); expressions.AddExpression(rest); input(TEXT("Rest"), rest);
-                expressions.AddExpression(moved);
+                auto* restNormal = NewObject<UMaterialExpressionPreSkinnedNormal>(material); expressions.AddExpression(restNormal); input(normalInput, restNormal);
+                addInput(TEXT("MovedNormal"), interpolate(normal));
                 auto* world = NewObject<UMaterialExpressionTransform>(material);
                 world->Input.Connect(0, moved); world->TransformSourceType = TRANSFORMSOURCE_Instance; world->TransformType = TRANSFORM_World;
                 expressions.AddExpression(world);
@@ -308,7 +323,7 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
             expressions.AddExpression(value); addInput(fadeNames[lane], value);
         }
         evaluator->Code = TEXT("PixelProgramContext context;context.count=(uint)Count;context.result=(int)round(Output);context.time=LocalTime;context.extraCount=(uint)ExtraCount;context.extraWidth=(uint)ExtraWidth; ParticleMaterialValues particle;");
-        evaluator->Code += sprite ? TEXT("particle.index=(uint)(InstanceMisc.w+0.5);") : TEXT("particle.index=0.0;");
+        evaluator->Code += sprite && !moving ? TEXT("particle.index=(uint)(InstanceMisc.w+0.5);") : TEXT("particle.index=0.0;");
         if (sprite)
         {
             evaluator->Code += TEXT("particle.color=InstanceColor;particle.standard=ParticleMaterialStandard(InstanceMisc.x,InstanceMisc.y,InstanceMisc.z);");
@@ -344,8 +359,9 @@ UMaterialInterface* Generate(liberafx::procedural_adapter::Blend blend, bool dou
         // Only sprites carry flipbook values; elsewhere a sprite cell is the whole texture.
         if (!sprite && !ribbon) evaluator->Code += TEXT("particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);");
         evaluator->Code += TEXT("particle.lodFade=float4(LodFadeHidden,LodFadeRemaining,LodFadeDirection,0);");
-        // #410: the smooth normal of the mesh; the engine's camera vector is the view axis of an orthographic view.
-        evaluator->Code += TEXT("particle.normal=Parameters.TangentToWorld[2];particle.toward=Parameters.CameraVector;");
+        // #410: the smooth normal of the mesh, moved with its vertices (#351); the engine's camera vector is the view axis of an orthographic view.
+        evaluator->Code += moving ? TEXT("particle.normal=MovedNormal;") : TEXT("particle.normal=Parameters.TangentToWorld[2];");
+        evaluator->Code += TEXT("particle.toward=Parameters.CameraVector;");
         // #490: LIBERA's X, Y, Z are Unreal's Y, Z, X; the axes of the view that is drawn; the plane of the triangle, where a stage has no derivatives the one seen straight on.
         evaluator->Code += TEXT("particle.axisX=float3(0,1,0);particle.axisY=float3(0,0,1);particle.axisZ=float3(1,0,0);"
             "particle.cameraX=ResolvedView.ViewRight;particle.cameraY=ResolvedView.ViewUp;particle.cameraZ=-ResolvedView.ViewForward;\n#if PIXELSHADER\n"

@@ -28,12 +28,15 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
+#include "UObject/StrongObjectPtr.h"
+#include "liberafx/engine/Procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Procedural/LbPixelProgram.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/renderer/VertexAnimation.h"
 
 // #351 (docs/design/vertex-animation.md).
 //  - Poses: the two files of the Core test (-LiberaVertexAnimationFiles=<Tests/Fixtures/VertexAnimation>), drawn by the "Moving"
-//    master at a place in the animation, give the picture of the mesh that Core's own pose has there.
+//    master at a place in the animation, give the picture of the mesh that Core's own pose has there, with its normals as colours.
 //  - The effect of the Godot and Unity checks (-LiberaVertexAnimationFixture=vertex-animation.lfxp): a box of eight cubes breaks,
 //    played in four ways. At 2.5 s the Direct Draw is in the middle of the clip (the effect's time), the particle that was born at
 //    0.25 s and lives for ever at a quarter, the one whose pin Animation holds 0.75 there, and the one without a loop at its end.
@@ -61,7 +64,7 @@ USceneCaptureComponent2D* MakeView(UWorld* world, const FVector& at, const FRota
     return view;
 }
 
-TArray<bool> Lit(UWorld* world, USceneCaptureComponent2D* view, const FString& name, TFunctionRef<void()> frame)
+TArray<FFloat16Color> Picture(UWorld* world, USceneCaptureComponent2D* view, const FString& name, TFunctionRef<void()> frame)
 {
     const auto capture = [&]
     {
@@ -81,10 +84,39 @@ TArray<bool> Lit(UWorld* world, USceneCaptureComponent2D* view, const FString& n
     auto pixels = TArray<FFloat16Color>{};
     view->TextureTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
     LiberaTestCapture::Save(name, view->TextureTarget.Get(), pixels);
+    return pixels;
+}
+
+TArray<bool> Lit(UWorld* world, USceneCaptureComponent2D* view, const FString& name, TFunctionRef<void()> frame)
+{
     auto lit = TArray<bool>{};
-    for (const auto& pixel : pixels) lit.Add(pixel.G.GetFloat() > 0.1f);
+    for (const auto& pixel : Picture(world, view, name, frame)) lit.Add(pixel.G.GetFloat() > 0.1f);
     return lit;
 }
+
+// A Procedural Material that shows the direction of the surface's normal: Surface Normal * 0.5 + 0.5.
+struct FNormalProgram
+{
+    TStrongObjectPtr<UTexture2D> Texture;
+    float Count = 3; // two steps and one
+
+    FNormalProgram()
+    {
+        constexpr auto none = static_cast<float>(liberafx::procedural::kPixelNoInput);
+        constexpr auto surfaceNormal = static_cast<float>(liberafx::procedural::PixelOperation::SurfaceNormal);
+        constexpr auto multiplyAdd = static_cast<float>(liberafx::procedural::FusedPixelOperation::MultiplyAdd);
+        const auto rows = std::array{surfaceNormal, 0.0f, none, none, none, none, 0.0f, 0.0f,
+            multiplyAdd, 0.0f, 0.0f, -1.0f, -1.0f, none, 0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f};
+        auto* texture = UTexture2D::CreateTransient(liberafx::procedural::kLbProgramTextureWidth, 1, PF_A32B32G32R32F);
+        texture->SRGB = false;
+        texture->Filter = TF_Nearest;
+        auto& mip = texture->GetPlatformData()->Mips[0];
+        liberafx::procedural::programTexels(rows.data(), rows.size(), static_cast<float*>(mip.BulkData.Lock(LOCK_READ_WRITE)));
+        mip.BulkData.Unlock();
+        texture->UpdateResource();
+        Texture.Reset(texture);
+    }
+};
 
 // Turned, sized and moved: the movement is in the instance's own space.
 FTransform Placed()
@@ -92,11 +124,13 @@ FTransform Placed()
     return FTransform(FRotator(20, 30, 10), FVector(40, -30, 20), FVector(1.5, 0.75, 1.25));
 }
 
-UInstancedStaticMeshComponent* Show(AActor* actor, UStaticMesh* mesh, UMaterialInterface* master, float place)
+UInstancedStaticMeshComponent* Show(AActor* actor, UStaticMesh* mesh, UMaterialInterface* master, const FNormalProgram& program, float place)
 {
     auto* material = UMaterialInstanceDynamic::Create(master, actor);
     material->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
     material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), 2);
+    material->SetTextureParameterValue(TEXT("PixelProgram"), program.Texture.Get());
+    material->SetScalarParameterValue(TEXT("PixelCount"), program.Count);
     constexpr auto placeChannel = int32(liberafx::draw::kLbVertexAnimationChannel + liberafx::draw::kLbVertexAnimationLane);
     auto* drawn = NewObject<UInstancedStaticMeshComponent>(actor);
     drawn->SetMobility(EComponentMobility::Movable);
@@ -132,7 +166,10 @@ bool Poses(FAutomationTestBase& test, UWorld* world, AActor* actor, const FStrin
     const auto placed = model->Mesh->GetBounds().TransformBy(Placed());
     const auto reach = placed.SphereRadius * 1.05;
     auto* view = MakeView(world, placed.Origin - look.Vector() * 5000, look, size, size, reach * 2);
-    auto before = TArray<bool>{};
+    const auto program = FNormalProgram{};
+    // Every direction has a channel above 0.2.
+    const auto isLit = [](const FFloat16Color& pixel) { return FMath::Max3(pixel.R.GetFloat(), pixel.G.GetFloat(), pixel.B.GetFloat()) > 0.1f; };
+    auto before = TArray<FFloat16Color>{};
     for (const auto place : {0.0f, 0.31f, 0.5f, 0.987f, 1.25f})
     {
         const auto frames = static_cast<float>(animation->frames);
@@ -145,25 +182,31 @@ bool Poses(FAutomationTestBase& test, UWorld* world, AActor* actor, const FStrin
         const auto now = wantedMesh->GetBounds().GetBox();
         test.TestTrue(*FString::Printf(TEXT("%s at %.3f is inside the box of the movement: %s in %s"), *name, place, *now.ToString(), *box.ToString()),
             box.IsInsideOrOn(now.Min) && box.IsInsideOrOn(now.Max));
-        auto* drawn = Show(actor, model->Mesh.Get(), moving, place);
+        auto* drawn = Show(actor, model->Mesh.Get(), moving, program, place);
         model->Bind(*CastChecked<UMaterialInstanceDynamic>(drawn->GetMaterial(0)));
-        const auto found = Lit(world, view, FString::Printf(TEXT("%s %.3f moved"), *name, place), [] {});
+        const auto found = Picture(world, view, FString::Printf(TEXT("%s %.3f moved"), *name, place), [] {});
         drawn->DestroyComponent();
-        drawn = Show(actor, wantedMesh, still, 0);
-        const auto wanted = Lit(world, view, FString::Printf(TEXT("%s %.3f Core"), *name, place), [] {});
+        drawn = Show(actor, wantedMesh, still, program, 0);
+        const auto wanted = Picture(world, view, FString::Printf(TEXT("%s %.3f Core"), *name, place), [] {});
         drawn->DestroyComponent();
-        auto lit = 0, wrong = 0, moved = 0;
+        auto lit = 0, wrong = 0, moved = 0, turned = 0;
         for (auto pixel = 0; pixel < size * size; ++pixel)
         {
-            lit += wanted[pixel];
-            wrong += wanted[pixel] != found[pixel];
-            moved += !before.IsEmpty() && before[pixel] != found[pixel];
+            const auto a = wanted[pixel], b = found[pixel];
+            lit += isLit(a);
+            wrong += isLit(a) != isLit(b);
+            moved += !before.IsEmpty() && isLit(before[pixel]) != isLit(b);
+            // 0.04 of a colour is about 5 degrees.
+            turned += isLit(a) && isLit(b) && FMath::Max3(FMath::Abs(a.R.GetFloat() - b.R.GetFloat()),
+                FMath::Abs(a.G.GetFloat() - b.G.GetFloat()), FMath::Abs(a.B.GetFloat() - b.B.GetFloat())) > 0.04f;
         }
-        test.AddInfo(FString::Printf(TEXT("%s at %.3f: %d pixels, %d differ from Core's pose, %d from the place before"), *name, place, lit, wrong, moved));
+        test.AddInfo(FString::Printf(TEXT("%s at %.3f: %d pixels, %d differ from Core's pose, %d from the place before, %d have another normal"),
+            *name, place, lit, wrong, moved, turned));
         const auto gone = !animation->loop && place > 0.95f; // the pieces of the box shrink to nothing at its end
         test.TestTrue(*FString::Printf(TEXT("%s at %.3f is %s (%d pixels)"), *name, place, gone ? TEXT("gone") : TEXT("drawn"), lit),
             gone ? lit < size * size / 1000 : lit > size * size / 100);
         test.TestTrue(*FString::Printf(TEXT("%s at %.3f is Core's pose (%d of %d pixels differ)"), *name, place, wrong, lit), wrong * 200 <= lit);
+        test.TestTrue(*FString::Printf(TEXT("%s at %.3f has the normals of Core's pose (%d of %d pixels differ)"), *name, place, turned, lit), turned * 100 <= lit);
         test.TestTrue(*FString::Printf(TEXT("%s has moved at %.3f"), *name, place), gone || before.IsEmpty() || moved > lit / 100);
         before = found;
     }
