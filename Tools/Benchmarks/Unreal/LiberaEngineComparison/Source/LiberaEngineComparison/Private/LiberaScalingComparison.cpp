@@ -3,6 +3,8 @@
 //
 //   Niagara           N systems (the engine's Fountain template, sprites, CPU simulation: NS_LiberaFountain_Draw1 /
 //                     Draw1k from Benchmark.LiberaComparison.Niagara.CreateAssets with -LiberaComparisonDrawRates)
+//   engine, same      #394: N of the engine's systems that are the same fountain as the LIBERA columns (NS_LiberaFountain_Same1 /
+//                     Same1k: lifetime, size, speed, gravity, fade, rate, additive, one texture x colour). The fair comparison
 //   LIBERA effects    N effects (engine-fountain-sim-1 / -1k), shared simulation
 //   LIBERA points     1 effect drawing N fountains at N points a Libera Point Source publishes under
 //                     LiberaComparison/Fountains (engine-fountain-points-<N>x<1|1k>)
@@ -18,10 +20,11 @@
 //     -ini:EditorPerProjectUserSettings:[/Script/UnrealEd.EditorPerformanceSettings]:bThrottleCPUWhenNotForeground=False
 //     -ExecCmds="libera.Comparison.Scaling" -LiberaComparisonFixtures=<dir> -LiberaComparisonOutput=<dir>
 //     [-LiberaScalingCounts=10,100,500] [-LiberaScalingWarmSeconds=4] [-LiberaScalingFrames=300]
-//     [-LiberaScalingColumns=niagara,effects,points,signals] [-LiberaScalingLive=1,1000] [-LiberaScalingToggle=<cvar>]
+//     [-LiberaScalingColumns=niagara,same,effects,points,signals] [-LiberaScalingLive=1,1000] [-LiberaScalingToggle=<cvar>]
 //     [-LiberaScalingEffect=engine-fountain-scroll]  (the effects column's fixture without its size; each effect then runs at
 //      its own speed, so their ages differ. #300: with -LiberaScalingToggle=libera.Render.TimePerParticle -LiberaScalingLive=1000)
 //     [-LiberaScalingSampleStartCmd=stat+dumpave+-start+-ms=0.05 -LiberaScalingSampleEndCmd=stat+dumpave+-stop]
+//     [-corelimit=7]  (the engine's own switch: 6 worker threads, about as on a console; the table says how many there were)
 //     [-LiberaScalingAfterOnly]  (no "before" half)
 //     [-LiberaScalingTrace=120]  (#394, where the time goes: after each sample window, which stays as it is, this many more
 //      frames of the same scene go to <output>/trace/<column>-<N>x<live>-<before|after>.utrace with the channels cpu, gpu and frame;
@@ -61,7 +64,7 @@ namespace LiberaScalingComparison
 {
 namespace
 {
-enum class EColumn : uint8 { Empty, Niagara, Effects, Points, Signals };
+enum class EColumn : uint8 { Empty, Niagara, Same, Effects, Points, Signals };
 struct FConfig
 {
     EColumn Column = EColumn::Empty;
@@ -84,6 +87,7 @@ const TCHAR* ColumnName(EColumn column)
     switch (column)
     {
     case EColumn::Niagara: return TEXT("Niagara");
+    case EColumn::Same: return TEXT("engine same fountain");
     case EColumn::Effects: return TEXT("LIBERA FX N effects");
     case EColumn::Points: return TEXT("LIBERA FX 1 effect + points");
     case EColumn::Signals: return TEXT("LIBERA FX 1 effect + signals");
@@ -96,6 +100,7 @@ const TCHAR* ColumnFile(EColumn column)
     switch (column)
     {
     case EColumn::Niagara: return TEXT("niagara");
+    case EColumn::Same: return TEXT("same");
     case EColumn::Effects: return TEXT("effects");
     case EColumn::Points: return TEXT("points");
     case EColumn::Signals: return TEXT("signals");
@@ -235,9 +240,10 @@ class FRunner
     {
         const auto points = Grid(config.Count);
         const auto size = config.Live == 1 ? TEXT("1") : TEXT("1k");
-        if (config.Column == EColumn::Niagara)
+        if (config.Column == EColumn::Niagara || config.Column == EColumn::Same)
         {
-            const auto path = FString::Printf(TEXT("/Game/LiberaComparison/NS_LiberaFountain_Draw%s.NS_LiberaFountain_Draw%s"), size, size);
+            const auto* kind = config.Column == EColumn::Same ? TEXT("Same") : TEXT("Draw");
+            const auto path = FString::Printf(TEXT("/Game/LiberaComparison/NS_LiberaFountain_%s%s.NS_LiberaFountain_%s%s"), kind, size, kind, size);
             auto* system = LoadObject<UNiagaraSystem>(nullptr, *path);
             if (!system)
             {
@@ -390,7 +396,7 @@ class FRunner
         for (const auto& result : Results)
             lines += FString::Printf(TEXT("%s,%d,%d,%s,%d,%lld,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.1f,%lld\n"), ColumnName(result.Config.Column),
                                      result.Config.Count, result.Config.Live,
-                                     result.Config.Column == EColumn::Niagara || result.Config.Column == EColumn::Empty
+                                     result.Config.Column < EColumn::Effects
                                          ? TEXT("-") : result.Config.bAfter ? TEXT("after") : TEXT("before"),
                                      result.Frames, result.Particles, result.Game, result.Render, result.Gpu, result.Frame,
                                      result.GameMedian, result.RenderMedian, result.GpuMedian, workers, result.Draws, result.LeftOut);
@@ -526,8 +532,8 @@ void StartScaling(const TArray<FString>&)
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingCounts="), counts, false);
     TArray<FString> parts;
     counts.ParseIntoArray(parts, TEXT(","));
-    // -LiberaScalingColumns=niagara,effects,points,signals and -LiberaScalingLive=1,1000 pick a part of the run.
-    auto columns = FString(TEXT("niagara,effects,points,signals"));
+    // -LiberaScalingColumns=niagara,same,effects,points,signals and -LiberaScalingLive=1,1000 pick a part of the run.
+    auto columns = FString(TEXT("niagara,same,effects,points,signals"));
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingColumns="), columns, false);
     auto lives = FString(TEXT("1,1000"));
     FParse::Value(FCommandLine::Get(), TEXT("LiberaScalingLive="), lives, false);
@@ -535,7 +541,7 @@ void StartScaling(const TArray<FString>&)
     lives.ParseIntoArray(liveParts, TEXT(","));
     TArray<int32> liveCounts;
     for (const auto& part : liveParts) liveCounts.Add(FCString::Atoi(*part));
-    const auto niagara = columns.Contains(TEXT("niagara")), effects = columns.Contains(TEXT("effects")),
+    const auto niagara = columns.Contains(TEXT("niagara")), same = columns.Contains(TEXT("same")), effects = columns.Contains(TEXT("effects")),
                pointColumn = columns.Contains(TEXT("points")), signalColumn = columns.Contains(TEXT("signals"));
     const auto afterOnly = FParse::Param(FCommandLine::Get(), TEXT("LiberaScalingAfterOnly"));
     GRunner->Configs.Add({EColumn::Empty, 0, 0, true});
@@ -544,6 +550,7 @@ void StartScaling(const TArray<FString>&)
         {
             const auto count = FCString::Atoi(*part);
             if (niagara) GRunner->Configs.Add({EColumn::Niagara, count, live, true});
+            if (same) GRunner->Configs.Add({EColumn::Same, count, live, true});
             for (const auto after : {false, true})
             {
                 if (afterOnly && !after) continue;

@@ -8,7 +8,7 @@ public class LiberaEngineComparisonEditor : ModuleRules
         CppStandard = CppStandardVersion.Cpp20;
         PrivateDependencyModuleNames.AddRange(new[]
         {
-            "Core", "CoreUObject", "Engine", "UnrealEd", "AssetTools", "AssetRegistry",
+            "Core", "CoreUObject", "Engine", "UnrealEd", "AssetTools", "AssetRegistry", "Json",
             "Niagara", "NiagaraCore", "NiagaraEditor"
         });
     }
