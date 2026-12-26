@@ -26,9 +26,10 @@ public sealed class IconButton : Button
         };
         _path.Bind(Shape.StrokeProperty, this.GetObservable(ForegroundProperty));
         Content = _path;
-        Padding = new Thickness(7);
-        MinWidth = 32;
-        MinHeight = 32;
+        // Below what the view or a style with a class sets (EditorChrome: 26 high in a bar), above the theme's Button.
+        SetValue(PaddingProperty, new Thickness(7), Avalonia.Data.BindingPriority.Template);
+        SetValue(MinWidthProperty, 32.0, Avalonia.Data.BindingPriority.Template);
+        SetValue(MinHeightProperty, 32.0, Avalonia.Data.BindingPriority.Template);
         UpdateIcon();
     }
 

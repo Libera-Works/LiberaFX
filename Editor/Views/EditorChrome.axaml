@@ -48,7 +48,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource EditorChromeDividerBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
-        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="Padding" Value="6,2" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.editor-toolbar-divider">
@@ -158,16 +158,23 @@
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="14" />
     </Style>
+    <!-- An input of one line is 26 high wherever it stands: it is centred in its row, so a taller neighbour does not stretch it. -->
     <Style Selector="TextBox, TextBox.editor-field, .editor-inspector TextBox">
         <Setter Property="MinHeight" Value="26" />
-        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- Several lines take the room that there is. -->
+    <Style Selector="TextBox[AcceptsReturn=True], TextBox[TextWrapping=Wrap]">
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
     <Style Selector="ComboBox, .editor-inspector ComboBox">
         <Setter Property="MinHeight" Value="26" />
-        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
     </Style>
@@ -175,10 +182,24 @@
         <Setter Property="viewsControls:NumberDrag.Kind" Value="Real" />
         <Setter Property="MinHeight" Value="26" />
         <Setter Property="Padding" Value="6,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
     </Style>
-    <Style Selector=".editor-inspector CheckBox">
+    <!-- The theme gives these inner parts a height of 32. -->
+    <Style Selector="NumericUpDown /template/ ButtonSpinner">
         <Setter Property="MinHeight" Value="26" />
+    </Style>
+    <Style Selector="CheckBox, .editor-inspector CheckBox">
+        <Setter Property="MinHeight" Value="26" />
+    </Style>
+    <!-- A plain style is weaker than a value written in a template. The :not makes it a style with a condition, which is stronger. -->
+    <Style Selector="CheckBox:not(.tall) /template/ Grid > Grid">
+        <Setter Property="Height" Value="26" />
+    </Style>
+    <Style Selector="Border.editor-toolbar-group Button.editor-tool, Border.editor-toolbar-group ToggleButton.editor-tool">
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="MinWidth" Value="30" />
+        <Setter Property="Padding" Value="5,3" />
     </Style>
 
     <Style Selector="Border.dock-compass-item">

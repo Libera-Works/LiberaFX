@@ -81,7 +81,7 @@ internal static class LanguageWindowsTests
         }
     }
 
-    private static void Tour(Action<string, Window> show)
+    internal static void Tour(Action<string, Window> show)
     {
         var main = new MainViewModel();
         using var drafts = new CrashDraftStore();

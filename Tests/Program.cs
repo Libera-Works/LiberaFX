@@ -1682,6 +1682,14 @@ internal static class Program
             PreviewRangeTests.Run();
             return;
         }
+        if (args is ["--input-height"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the input height regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            InputHeightTests.Run();
+            return;
+        }
         if (args is ["--preview-motion"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

@@ -6543,6 +6543,7 @@
         "Editor/Services/Extensions/LogTextExporter.cs",
         "Tests/DockLayoutTests.cs",
         "Tests/LanguageWindowsTests.cs",
+        "Tests/InputHeightTests.cs",
         "Editor/Views/LanguageTexts.cs",
         "Editor/Views/Controls/ComboBoxTexts.cs",
         "Tests/SettingsFontsTests.cs",
@@ -6550,9 +6551,9 @@
         "Tests/EditorAppearanceAudit.cs"
       ],
       "dependsOn": ["graph-editor"],
-      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows"],
+      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height"],
       "tests": {
-        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--authoring-batch"]
+        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--authoring-batch"]
       },
       "smoke": {
         "dotnet": ["--window-layout"]

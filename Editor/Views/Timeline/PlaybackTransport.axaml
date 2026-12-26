@@ -7,7 +7,7 @@
              x:DataType="servicesPreview:EditorPlayback"
              x:Name="Transport">
     <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="4" VerticalAlignment="Center">
-        <Border x:Name="MotionGroup" Classes="editor-toolbar-group" Padding="4,3">
+        <Border x:Name="MotionGroup" Classes="editor-toolbar-group" Padding="4,2">
             <Panel>
                 <ToggleButton x:Name="MotionButton" Classes="editor-tool" Padding="7,0" IsChecked="{Binding #MotionPopup.IsOpen, Mode=TwoWay}"
                               AutomationProperties.Name="{DynamicResource Text.Timeline.Motion}">
@@ -167,7 +167,7 @@
                          AutomationProperties.Name="{DynamicResource Text.Timeline.PreviewFrameRate}" />
                 <Border Classes="editor-toolbar-divider" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.Quality}" />
-                <ComboBox x:Name="QualityBox" Classes="editor-field" MinWidth="96" VerticalAlignment="Stretch" ItemsSource="{Binding QualityOptions}"
+                <ComboBox x:Name="QualityBox" Classes="editor-field" MinWidth="96" ItemsSource="{Binding QualityOptions}"
                           SelectedIndex="{Binding Quality, Mode=TwoWay}"
                           ToolTip.Tip="{DynamicResource Text.Timeline.QualityHelp}"
                           AutomationProperties.Name="{DynamicResource Text.Timeline.Quality}" />
