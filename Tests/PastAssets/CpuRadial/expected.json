@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 16086,
-    "packageSha256": "f7e4ea6c4ae9a472851cc7dda5da06b2369fed02285cec1fc2deb8efa3924b30"
+    "packageBytes": 14759,
+    "packageSha256": "e83028a6b0c2e6627ee8f37d468dee1f072d98d033799620d290c21a94e2db1f"
   },
   "play": {
     "step": "1/60",
@@ -109,28 +109,13 @@
       },
       {
         "time": 3,
-        "rootFinished": false,
+        "rootFinished": true,
         "instances": [],
         "particles": [
           {
             "scope": "root",
             "system": "Radial burst",
-            "count": 256,
-            "min": [
-              -8.8647,
-              -15.3988,
-              -8.9739
-            ],
-            "max": [
-              8.9727,
-              2.1766,
-              8.9933
-            ],
-            "mean": [
-              -0.0452,
-              -6.5653,
-              0.1899
-            ]
+            "count": 0
           }
         ]
       }

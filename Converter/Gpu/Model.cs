@@ -73,6 +73,9 @@ public sealed record KernelGraph
     public KernelStage Stage { get; init; }
     public List<GpuNode> Nodes { get; init; } = [];
     public List<AttributeWrite> Writes { get; init; } = [];
+    /// <summary>#465: this Update stops the Age of particles that stay (GpuStayLowering), so only an Age at the whole Lifetime ends one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HoldsAge { get; init; }
 }
 public sealed record GpuCurveKey(double Time, double Value, double InTangent = 0, double OutTangent = 0, int Interpolation = 0);
 

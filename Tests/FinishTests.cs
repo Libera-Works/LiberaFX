@@ -185,7 +185,7 @@ internal static class FinishTests
         }
         Require(Play(0) == 320, "Without Finish 8 rockets burst into 40 sparks each.");
         Require(Play(20) == 0, "A rocket in the air at Finish lives out its life and does not burst.");
-        Require(Play(31) == 0, "Nor does one that died in the step before Finish.");
+        Require(Play(30) == 0, "Nor does one that died in the step before Finish.");
         Require(Play(32) == 320, "Sparks born before Finish live on.");
 
         var gpu = SpawnableGroupPackage.Compile(FinishFixtures.GpuRockets());
@@ -225,10 +225,10 @@ internal static class FinishTests
                 if (!session.RootVisible) break;
                 most = Math.Max(most, session.CpuParticlePositions(sparks).Count);
             }
-            // Rockets of 0.5 s die in step 31, their sparks of 0.5 s are born in step 32.
+            // Rockets of 0.5 s die in step 30, their sparks of 0.5 s are born in step 31.
             Require(most == 320 && frame is >= 61 and <= 64, $"CPU rockets burst, then the effect ends: {most} sparks, {frame} frames.");
         }
-        Require(Math.Abs(EffectLengthMeasurement.Measure(graph, library).Seconds - 1.05) < 0.03, "The preview measures the CPU sparks.");
+        Require(Math.Abs(EffectLengthMeasurement.Measure(graph, library).Seconds - 61 / 60.0) < 0.02, "The preview measures the CPU sparks.");
         var gpu = EffectLengthMeasurement.Measure(FinishFixtures.GpuRockets(), library);
         var life = SpawnableGroupPackage.Compile(FinishFixtures.GpuRockets()).RootGpuLifetime!.Seconds;
         Require(gpu.Kind == EffectLengthKind.Ends && Math.Abs(gpu.Seconds - life) < 0.03, $"The preview measures the GPU sparks: {gpu}, {life}.");

@@ -1368,6 +1368,14 @@
         {
           "from": "spread-births/spread-births.txt",
           "to": "spread-births.txt"
+        },
+        {
+          "from": "spread-births/life-steps.lfxp",
+          "to": "life-steps.lfxp"
+        },
+        {
+          "from": "spread-births/life-steps.txt",
+          "to": "life-steps.txt"
         }
       ],
       "repoFiles": [],

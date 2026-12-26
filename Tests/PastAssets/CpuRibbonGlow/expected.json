@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 31404,
-    "packageSha256": "9b1f106706482940c377bbc69c35517c53de04da20ec50dd62148c96b52612c2"
+    "packageBytes": 28750,
+    "packageSha256": "feafc2e6e257a14f1f96ecd1fb49a384ce788c238d4714482008b7d609c93706"
   },
   "play": {
     "step": "1/60",
@@ -128,7 +128,7 @@
           {
             "scope": "root",
             "system": "Ribbon stream",
-            "count": 146,
+            "count": 144,
             "min": [
               0,
               0,
@@ -136,12 +136,12 @@
             ],
             "max": [
               0,
-              5.72,
+              5.7,
               0
             ],
             "mean": [
               0,
-              3.4911,
+              3.4601,
               0
             ]
           },
@@ -175,7 +175,7 @@
           {
             "scope": "root",
             "system": "Ribbon stream",
-            "count": 146,
+            "count": 144,
             "min": [
               0,
               0,
@@ -183,12 +183,12 @@
             ],
             "max": [
               0,
-              5.72,
+              5.7,
               0
             ],
             "mean": [
               0,
-              3.4911,
+              3.4601,
               0
             ]
           },

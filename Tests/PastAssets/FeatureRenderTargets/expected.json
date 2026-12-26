@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 70701,
-    "packageSha256": "44b5c6c15c333fa9a99f38ab5b15f55cbfb09f4aacaed376931019780967195d"
+    "packageBytes": 63709,
+    "packageSha256": "8a7bc03674f3a0eba79a5a5f80b482145454798a293f5e1eac86010c52c86019"
   },
   "play": {
     "step": "1/60",
@@ -89,10 +89,10 @@
           {
             "scope": "root",
             "system": "Distortion sprites",
-            "count": 46,
+            "count": 45,
             "min": [
               0,
-              -7.4089,
+              -7.0044,
               0
             ],
             "max": [
@@ -102,7 +102,7 @@
             ],
             "mean": [
               0,
-              -1.9059,
+              -1.7837,
               0
             ]
           }
@@ -116,10 +116,10 @@
           {
             "scope": "root",
             "system": "Distortion sprites",
-            "count": 46,
+            "count": 45,
             "min": [
               0,
-              -7.4089,
+              -7.0044,
               0
             ],
             "max": [
@@ -129,7 +129,7 @@
             ],
             "mean": [
               0,
-              -1.9059,
+              -1.7837,
               0
             ]
           }

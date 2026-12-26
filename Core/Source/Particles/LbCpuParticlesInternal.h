@@ -604,6 +604,7 @@ struct System final : ProgramTraits {
     void spreadStep(Instance& root, bool emitting, bool jumped, double plain) noexcept;
     void fillBirths(BatchWork& work, const std::uint32_t* particles, std::size_t size) noexcept;
     auto born(std::uint32_t slot) noexcept -> bool;
+    static constexpr double kLbLastPartOfStep = 0.05;
     // #465: this step holds the Age of the particles (SystemTables::staysAt, and the scope has not ended). Every death test
     // is over(): it takes a particle whose Age is held, also after its Update wrote Age or Lifetime.
     bool holdsAge = false;
@@ -616,7 +617,10 @@ struct System final : ProgramTraits {
     auto over(std::uint32_t slot) noexcept -> bool
     {
         holdAge(slot);
-        return particleData.age[slot] >= particleData.life[slot];
+        // #562: over in the step that ends within 1/20 of a step of the Lifetime, as in GpuParticle.lsl. Without it a life of whole
+        // steps lasted one more or not by the rounding of its float. A birth has a step of 0, and a held Age stays before the end.
+        const auto lastPart = holdsAge ? 0.0 : stepDelta * kLbLastPartOfStep;
+        return particleData.age[slot] >= particleData.life[slot] - lastPart;
     }
     // A particle's Spawn and first Update in the interpreter, and what follows a birth on either path.
     Result bear(std::uint32_t slot, double time, const HostQualitySnapshot& quality) noexcept;

@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 24639,
-    "packageSha256": "bc54decf8913a568b0818b7c47f1c72d3caa5f08b0444b1caabe5829e9d9fa90"
+    "packageBytes": 23312,
+    "packageSha256": "fbb323da382383e38e5e49f75e8db58c97732bd7e9d73ecec1a4e27b5401c4eb"
   },
   "play": {
     "step": "1/60",
@@ -88,7 +88,7 @@
           {
             "scope": "root",
             "system": "Sparks",
-            "count": 170,
+            "count": 167,
             "min": [
               -0.9883,
               -0.0006,
@@ -100,9 +100,9 @@
               0.9631
             ],
             "mean": [
-              0.0285,
-              1.4296,
-              0.0266
+              0.0187,
+              1.4106,
+              0.0228
             ]
           }
         ]
@@ -115,7 +115,7 @@
           {
             "scope": "root",
             "system": "Sparks",
-            "count": 170,
+            "count": 168,
             "min": [
               -0.9562,
               -0.041,
@@ -127,9 +127,9 @@
               0.9855
             ],
             "mean": [
-              0.0106,
-              1.4293,
-              -0.0184
+              0.0109,
+              1.4171,
+              -0.0209
             ]
           }
         ]

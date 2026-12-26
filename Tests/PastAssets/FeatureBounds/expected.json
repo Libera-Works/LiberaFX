@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 51835,
-    "packageSha256": "8fd8fecef90ed147bbac846bddeb5a7b9c088647887d01f6beb3826ac0361457"
+    "packageBytes": 49860,
+    "packageSha256": "6097403c16f213dbb035964b2a6e2cd6ebd9f2dee7c511e70900b58ef94afc83"
   },
   "play": {
     "step": "1/60",
@@ -128,10 +128,10 @@
           {
             "scope": "root",
             "system": "Auto padded",
-            "count": 46,
+            "count": 45,
             "min": [
               0,
-              -7.4089,
+              -7.0044,
               0
             ],
             "max": [
@@ -141,17 +141,17 @@
             ],
             "mean": [
               0,
-              -1.9059,
+              -1.7837,
               0
             ]
           },
           {
             "scope": "root",
             "system": "Fixed box",
-            "count": 46,
+            "count": 45,
             "min": [
               0,
-              -7.4089,
+              -7.0044,
               0
             ],
             "max": [
@@ -161,7 +161,7 @@
             ],
             "mean": [
               0,
-              -1.9059,
+              -1.7837,
               0
             ]
           }
@@ -175,10 +175,10 @@
           {
             "scope": "root",
             "system": "Auto padded",
-            "count": 46,
+            "count": 45,
             "min": [
               0,
-              -7.4089,
+              -7.0044,
               0
             ],
             "max": [
@@ -188,17 +188,17 @@
             ],
             "mean": [
               0,
-              -1.9059,
+              -1.7837,
               0
             ]
           },
           {
             "scope": "root",
             "system": "Fixed box",
-            "count": 46,
+            "count": 45,
             "min": [
               0,
-              -7.4089,
+              -7.0044,
               0
             ],
             "max": [
@@ -208,7 +208,7 @@
             ],
             "mean": [
               0,
-              -1.9059,
+              -1.7837,
               0
             ]
           }

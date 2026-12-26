@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 16349,
-    "packageSha256": "e20f1323412da47cb02bd27d8288a847e41ec625b5ec91b770005d9fbe4f003f"
+    "packageBytes": 15022,
+    "packageSha256": "b7777666f5f68c303b2db8ad32d46f61f4df90ce51f9971fabfdee4a3e7f4785"
   },
   "play": {
     "step": "1/60",
@@ -109,28 +109,13 @@
       },
       {
         "time": 3,
-        "rootFinished": false,
+        "rootFinished": true,
         "instances": [],
         "particles": [
           {
             "scope": "root",
             "system": "Sparks",
-            "count": 160,
-            "min": [
-              -9.1475,
-              -43.5945,
-              -10.2654
-            ],
-            "max": [
-              9.0622,
-              -24.1751,
-              10.1379
-            ],
-            "mean": [
-              0.3133,
-              -34.4222,
-              -0.0412
-            ]
+            "count": 0
           }
         ]
       }

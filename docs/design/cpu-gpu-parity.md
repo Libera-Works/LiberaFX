@@ -31,7 +31,7 @@ Read in the code, not tried in an engine.
 | Render Particle ID | An error, though the kernels know it | `GpuRenderGraph.cs:479` | S, shader | 5 |
 | First Update | **Done** 2026-12-26: a new particle has a step of 0 there on both; the GPU had a whole one. In the Spawn stage the GPU still has the whole step as Delta Time, the CPU 0 | `GpuParticle.lsl` | S, shader | done |
 | Birth by a Delay that ends on a step | The GPU particle is born one step earlier. The CPU is right, the GPU follows (decided 2026-12-26) | the emission of a GPU particle | S | before #562 is closed |
-| Life of a whole number of steps | Both can be one step late: of the lives of 1 to 600 steps at 60 steps a second 317 on the CPU and 210 on the GPU, and they differ in 307 (calculated, not run in an engine). Decided 2026-12-26 for both: a particle dies in the step that ends within 1/20 of the present step of its Lifetime. The rounding of the GPU's age stays below that for lives up to 60 s at 24, 30 and 60 steps a second and up to 30 s at 120. To look at with it: the duration of a loop and of an emitter, the end of an effect, births by a Delay | `GpuParticle.lsl`, `LbCpuParticlesInternal.h` | S, shader | before #562 is closed |
+| Life of a whole number of steps | **Done** 2026-12-26: a particle ends in the step that ends within 1/20 of the present step of its Lifetime, on both. Before, of the lives of 1 to 600 steps at 60 steps a second, 317 on the CPU and 210 on the GPU lasted one step too long, and they differed in 307 (calculated). The rounding of the GPU's age stays below 1/20 step for lives up to 60 s at 24, 30 and 60 steps a second and up to 30 s at 120; a longer life can still end one step apart. A birth has a step of 0 and never ends early. Delay, Life Time, loops and the end of an effect need no such rule: they count whole ticks (`LbTicks.h`), on the CPU for both | `GpuParticle.lsl`, `LbCpuParticlesInternal.h` (`System::over`) | S, shader | done |
 | Division of whole numbers | **Done** 2026-12-26: on the graphics cards here (one built in, one not) 82,891 of 262,144 quotients that are whole numbers came out just below, so Floor and Frac after them were wrong. Now all are whole. Modulo does not divide (it works on the bits), so it did not need this | `GpuSupport.lsl` | S, shader | done |
 | Lifetime that no kernel writes | **Done** 2026-12-26: 2 s on both; the GPU had 1 s. All 73 programs with a Spawn kernel in this repository, past assets included, write a Lifetime. A project does not say which build saved it last, so where a Lifetime is missing the conversion cannot tell whether 1 or 2 seconds were meant: it writes nothing, and its report asks the author to look | `GpuLifetimeBound.DefaultLifetime` | S, shader | done |
 | Particle ID | **Done** 2026-12-26: the number of the birth from 1 on both. Spawn stores it (4 bytes a particle, a whole number) only when a later kernel reads it. Only the Float of the pin is rounded past 16,777,216, as on the CPU. The slot is a pin of its own, **Slot**; in files it still has the name `particleId`, which the conversion of old projects changes | `GpuBirthNumber.cs` | S, shader | done |
@@ -50,6 +50,17 @@ Read in the code, not tried in an engine.
 
 The same on both: rate, burst, Spawn per Unit Distance and the Emission graph, births spread over the step, Quality and LOD, Finish State, seeds, sort modes,
 soft particles, When life ends, time scale and fixed steps.
+
+### Known limits of World Fields
+
+The CPU reads a field in 64-bit numbers, the GPU in 32-bit ones. What pushes a particle falls to 0 at the limit of the field, so rounding does not show there. These can differ for a single particle, or for one step, and stay as they are (2026-12-26):
+
+- **Inside** and **Count** of a field, for a particle exactly on the border.
+- Which of two equally strong fields wins under Strongest or Weakest, for a particle exactly half way between them.
+- **Direction** and **Nearest** of a Blend, which change over at a weight of 0.5: with an animated weight they can do so one step apart.
+- Near the centre of an explosion a last bit grows, so single particles can take another way. The whole looks the same.
+
+What an author sets to round numbers is decided once, on the CPU: when a field begins and ends, and whether it pushes in a band ([field-kinds.md](field-kinds.md)).
 
 ### Where a CPU particle stops the effect and a GPU particle goes on
 

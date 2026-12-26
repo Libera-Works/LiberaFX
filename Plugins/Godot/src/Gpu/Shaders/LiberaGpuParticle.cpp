@@ -3318,6 +3318,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
     bool bornNow = birth < LiberaGpuRangeCount(sim);
     float part = bornNow ? LiberaGpuBirthPart(sim, birth) : -1.0;
+    float lastPart = 0.0; // of the Lifetime: a particle ends in the step that ends within it (below)
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (_Instructions[1u].y == 0u)
     {
@@ -3359,9 +3360,13 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             part = -1.0;
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
+        // #562: 1/20 of a step, as System::over in LbCpuParticlesInternal.h: a life of whole steps ends with its last step on both,
+        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
+        // is held just before the Lifetime).
+        if (!bornNow && _Instructions[3u].x != 2u && LiberaGpuIsFinite(deltaTime)) lastPart = max(deltaTime, 0.0) * 0.05;
         if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
-        // Header word 12: Update ages particles by DeltaTime before the packet runs.
-        if (_Instructions[3u].x != 0u)
+        // Header word 12: 1 = Update ages particles by DeltaTime before the packet runs.
+        if (_Instructions[3u].x == 1u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
     }
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
@@ -3442,7 +3447,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         if (op != 18u) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
-    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p))
+    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     LiberaStore__Particles(at,p);
@@ -3459,7 +3464,8 @@ uint LiberaGpuSpawnThread(uint n)
     if (capacity == 0u) return 0xffffffffu;
     if (!LiberaGpuBatched())
         return n < min(pc.SpawnCount, capacity) ? (pc.SpawnStart + n) % capacity : 0xffffffffu;
-    // The last slot whose first thread is not past n; a slot without spawns shares its first thread with the next one.
+)LFX"
+R"LFX(    // The last slot whose first thread is not past n; a slot without spawns shares its first thread with the next one.
     uint slot = 0u;
     uint end = pc.SpawnStart;
      while (end - slot > 1u)
@@ -3476,8 +3482,7 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     bool tracing = pc.TraceCount != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
     uint i = !tracing && pc.TracePass == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
@@ -6841,6 +6846,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
     bool bornNow = birth < LiberaGpuRangeCount(sim);
     float part = bornNow ? LiberaGpuBirthPart(sim, birth) : -1.0;
+    float lastPart = 0.0; // of the Lifetime: a particle ends in the step that ends within it (below)
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (_Instructions[1u].y == 0u)
     {
@@ -6882,9 +6888,13 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             part = -1.0;
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
+        // #562: 1/20 of a step, as System::over in LbCpuParticlesInternal.h: a life of whole steps ends with its last step on both,
+        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
+        // is held just before the Lifetime).
+        if (!bornNow && _Instructions[3u].x != 2u && LiberaGpuIsFinite(deltaTime)) lastPart = max(deltaTime, 0.0) * 0.05;
         if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
-        // Header word 12: Update ages particles by DeltaTime before the packet runs.
-        if (_Instructions[3u].x != 0u)
+        // Header word 12: 1 = Update ages particles by DeltaTime before the packet runs.
+        if (_Instructions[3u].x == 1u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
     }
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
@@ -6965,7 +6975,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         if (op != 18u) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
-    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p))
+    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     LiberaStore__Particles(at,p);
@@ -6982,7 +6992,8 @@ uint LiberaGpuSpawnThread(uint n)
     if (capacity == 0u) return 0xffffffffu;
     if (!LiberaGpuBatched())
         return n < min(pc.SpawnCount, capacity) ? (pc.SpawnStart + n) % capacity : 0xffffffffu;
-    // The last slot whose first thread is not past n; a slot without spawns shares its first thread with the next one.
+)LFX"
+R"LFX(    // The last slot whose first thread is not past n; a slot without spawns shares its first thread with the next one.
     uint slot = 0u;
     uint end = pc.SpawnStart;
      while (end - slot > 1u)
@@ -6999,8 +7010,7 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     bool tracing = pc.TraceCount != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
     uint i = !tracing && pc.TracePass == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
@@ -10364,6 +10374,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
     bool bornNow = birth < LiberaGpuRangeCount(sim);
     float part = bornNow ? LiberaGpuBirthPart(sim, birth) : -1.0;
+    float lastPart = 0.0; // of the Lifetime: a particle ends in the step that ends within it (below)
     // Packet stage (header word 5): 0 Spawn, 1 Update.
     if (_Instructions[1u].y == 0u)
     {
@@ -10405,9 +10416,13 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             part = -1.0;
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
+        // #562: 1/20 of a step, as System::over in LbCpuParticlesInternal.h: a life of whole steps ends with its last step on both,
+        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
+        // is held just before the Lifetime).
+        if (!bornNow && _Instructions[3u].x != 2u && LiberaGpuIsFinite(deltaTime)) lastPart = max(deltaTime, 0.0) * 0.05;
         if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
-        // Header word 12: Update ages particles by DeltaTime before the packet runs.
-        if (_Instructions[3u].x != 0u)
+        // Header word 12: 1 = Update ages particles by DeltaTime before the packet runs.
+        if (_Instructions[3u].x == 1u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
     }
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
@@ -10488,7 +10503,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         if (op != 18u) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
-    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p))
+    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     LiberaStore__Particles(at,p);
@@ -10505,7 +10520,8 @@ uint LiberaGpuSpawnThread(uint n)
     if (capacity == 0u) return 0xffffffffu;
     if (!LiberaGpuBatched())
         return n < min(pc.SpawnCount, capacity) ? (pc.SpawnStart + n) % capacity : 0xffffffffu;
-    // The last slot whose first thread is not past n; a slot without spawns shares its first thread with the next one.
+)LFX"
+R"LFX(    // The last slot whose first thread is not past n; a slot without spawns shares its first thread with the next one.
     uint slot = 0u;
     uint end = pc.SpawnStart;
      while (end - slot > 1u)
@@ -10522,8 +10538,7 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
-)LFX"
-R"LFX(    uint capacity = pc.Capacity;
+    uint capacity = pc.Capacity;
     bool tracing = pc.TraceCount != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
     uint i = !tracing && pc.TracePass == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;

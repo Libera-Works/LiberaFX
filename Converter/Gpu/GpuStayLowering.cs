@@ -39,7 +39,7 @@ public static class GpuStayLowering
         var write = new AttributeWrite(own?.Id ?? b.Id(), "Age", age);
         var built = b.Build(replaced);
         var kernels = program.Kernels.ToList();
-        kernels[index] = built with { Writes = [.. built.Writes.Where(item => item.Attribute != "Age"), write] };
+        kernels[index] = built with { HoldsAge = true, Writes = [.. built.Writes.Where(item => item.Attribute != "Age"), write] };
         return program with { Kernels = kernels };
     }
 }

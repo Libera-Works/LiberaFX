@@ -79,6 +79,7 @@ public sealed class CompiledRegisterKernel
     public Guid KernelKey { get; }
     public KernelStage Stage { get; }
     public bool AdvanceDefaultAge { get; }
+    public bool HoldsAge { get; }
     public uint CustomFloatStride { get; }
     /// <summary>#213: the program's system Seed, header word 15 (the Spawn kernel makes particle Seeds from it).</summary>
     public uint SystemSeed { get; }
@@ -111,6 +112,7 @@ public sealed class CompiledRegisterKernel
         CustomFloatStride = (uint)customLayout.FloatStride;
         KernelId = k.Id; Stage = k.Stage;
         AdvanceDefaultAge = k.Stage == KernelStage.Update && !k.Writes.Any(w => w.Attribute == "Age");
+        HoldsAge = k.HoldsAge;
         KernelKey = Guid.TryParse(k.Id, out var guid) ? guid : new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(k.Id)).AsSpan(0, 16), bigEndian: true);
         var lookup = k.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
         var ordered = GpuCompiler.Topological(lookup);
@@ -283,7 +285,7 @@ public sealed class CompiledRegisterKernel
         UInt(4, PacketVersion); UInt(8, InstructionStride); UInt(12, (uint)encoded.Instructions.Count); UInt(16, encoded.RegisterWords);
         UInt(20, (uint)Stage); UInt(24, ProjectOperators.Count == 0 ? GpuOperatorNames.BuiltInPacketHash : GpuOperatorNames.PacketHash(Packs)); UInt(28, (uint)encoded.Constants.Count);
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
-        UInt(48, AdvanceDefaultAge ? 1u : 0u);
+        UInt(48, HoldsAge ? 2u : AdvanceDefaultAge ? 1u : 0u);
         UInt(52, CustomFloatStride);
         UInt(56, recordsEvents ? 1u : 0u);
         UInt(60, SystemSeed);

@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 154096,
-    "packageSha256": "21d9fc66902fd91410023e8f416c80cb94e64a565fae0162a84e19682f4f302c"
+    "packageBytes": 146816,
+    "packageSha256": "38777aac725e9c43c4084f406102d2e73d1d4a57465c003d82b78882c48c3bce"
   },
   "play": {
     "step": "1/60",
@@ -55,7 +55,7 @@
           {
             "scope": "root",
             "system": "Fireball",
-            "count": 40,
+            "count": 39,
             "min": [
               -1.0551,
               -0.8429,
@@ -67,9 +67,9 @@
               0.9865
             ],
             "mean": [
-              -0.0099,
-              0.0936,
-              -0.0642
+              -0.0214,
+              0.1129,
+              -0.0476
             ]
           },
           {

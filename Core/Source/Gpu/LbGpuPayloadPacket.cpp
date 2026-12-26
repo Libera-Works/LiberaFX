@@ -182,7 +182,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     if (stage > 1 || word(bytes + 8) != kInstruction || word(bytes + 20) != stage ||
         count > gpu::kLbGpuMaxInstructions ||
         constantWords > gpu::kLbGpuMaxConstantWords ||
-        word(bytes + 48) > 1 || word(bytes + 52) != customStride || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
+        word(bytes + 48) > 2 || word(bytes + 52) != customStride || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
         gpu::gpuPacketBytes(count, constantWords) != static_cast<std::uint64_t>(size))
         return failed(message, "invalid LGPK layout or stage");
     if (registerWords > gpu::kLbGpuMaxRegisterWords)
@@ -427,7 +427,9 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         if (word(bytes + 24) != packetTableHash(ownPacks))
             return failed(message, "the packet's instruction table hash does not match its node packs", Result::UnsupportedBinary);
     }
-    if (word(bytes + 48) != std::uint32_t(stage == 1 && (writes & (1u << 5)) == 0))
+    // 1: the Update ages particles before the packet. 2: the packet holds the Age (#465), so no part of a step ends its particles.
+    const auto ages = word(bytes + 48);
+    if (stage == 1 && (writes & (1u << 5)) != 0 ? ages == 1 : ages != stage)
         return failed(message, "LGPK default age flag disagrees with stores");
     return Result::Ok;
 }

@@ -246,6 +246,8 @@ void packets()
     auto update = kernel(updateKernel, 1);
     put(update, 48, 0); // default age flag must be set when no age store
     require(validateKernelPacket(update.data(), update.size(), updateKernel, 1, 0, use, &message) == Result::InvalidBinary);
+    put(update, 48, 2); // only a packet that stores the age can hold it
+    require(validateKernelPacket(update.data(), update.size(), updateKernel, 1, 0, use, &message) == Result::InvalidBinary);
     auto version = kernel(spawnKernel, 0);
     put(version, 4, 2);
     require(validateKernelPacket(version.data(), version.size(), spawnKernel, 0, 0, use, &message) == Result::UnsupportedBinary);

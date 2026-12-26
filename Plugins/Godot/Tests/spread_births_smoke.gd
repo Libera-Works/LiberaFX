@@ -35,6 +35,8 @@ func run() -> void:
 	for spread in [true, false]:
 		if not await fly(ids["cpu"], spread):
 			return
+	if not await whole_steps():
+		return
 	print("Spread births: GPU and CPU agree")
 	quit(0)
 
@@ -99,6 +101,42 @@ func fly(system: String, spread: bool) -> bool:
 			and check(largest < 2e-3, "The GPU has every birth where the CPU has it")
 	return check(newborn > 1, "The births of the last frame are together") \
 		and check(largest < 2e-3, "A birth that is not spread is where the CPU has it, and the emitter has not moved since")
+
+
+# #562: particle n lives n steps, a time that a float mostly cannot hold. In every step the same particles are gone on both sides.
+func whole_steps() -> bool:
+	var system := FileAccess.get_file_as_string("res://life-steps.txt").strip_edges().trim_prefix("cpu ")
+	var bytes := FileAccess.get_file_as_bytes("res://life-steps.lfxp")
+	if not check(not bytes.is_empty(), "life-steps.lfxp exists"):
+		return false
+	bytes[28] = 0
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	root.add_child(player)
+	if not check(player._play_package(bytes) == 0, "Play life-steps: " + player.get_gpu_error()):
+		return false
+	var before := 0
+	var ends := 0
+	for frame in 250:
+		await process_frame
+		var cpu: PackedFloat64Array = player.call("_test_read_cpu_particles", system)
+		var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
+		if not check(gpu.get("result", -1) == 0, "GPU particle readback: " + str(gpu.get("error", ""))):
+			return false
+		var state: PackedByteArray = (gpu["state"] as PackedFloat32Array).to_byte_array()
+		var living := {}
+		for index in cpu.size() / 10:
+			living[int(cpu[index * 10])] = true
+		for id in range(1, 241):
+			if not check(GpuParticles.alive(state, id - 1) == living.has(id), "Frame %d: particle %d lives on one side only (CPU %s)" % [frame, id, living.has(id)]):
+				return false
+		if before > 0 and living.size() < before:
+			if not check(living.size() == before - 1, "Frame %d: %d particles ended in one step" % [frame, before - living.size()]):
+				return false
+			ends += 1
+		before = living.size()
+	print("OBS: ", ends, " lives of whole steps ended one by one, on the CPU and the GPU in the same step")
+	player.stop()
+	return check(ends >= 239 and before == 0, "Every life ended (%d, %d left)" % [ends, before])
 
 
 func check(condition: bool, label: String) -> bool:

@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 157352,
-    "packageSha256": "893917da46965d2f8a7078c5c6ee83da1c1d3d32e81c831595525eeb31a3fabe"
+    "packageBytes": 152044,
+    "packageSha256": "11ddb35a9643e6de1b6143d735d284d6522fb2af98f0a556cc5c8d2130634b71"
   },
   "play": {
     "step": "1/60",
@@ -335,11 +335,11 @@
           {
             "scope": "root",
             "system": "Glow",
-            "count": 7,
+            "count": 6,
             "min": [
               -0.0139,
               0.9391,
-              -0.0094
+              0.0002
             ],
             "max": [
               0.0122,
@@ -347,9 +347,9 @@
               0.0068
             ],
             "mean": [
-              0.0016,
-              0.9494,
-              0.002
+              0.0009,
+              0.951,
+              0.0039
             ]
           },
           {

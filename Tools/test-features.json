@@ -2128,7 +2128,7 @@
         "Converter/Cpu/BirthSpreadLowering.cs",
         "Core/tests/Particles/SpreadBirthsTests.cpp",
         "Core/tests/cmake/spread-births.cmake",
-        "Tests/SpreadBirthsFixtures.cs",
+        "Tests/SpreadBirthsFixtures.cs", "Tests/SpreadBirthsFixtures.LifeSteps.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSpreadBirthsTests.cpp",
         "Plugins/Godot/Tests/spread_births_smoke.gd",
         "Plugins/Unity/Editor/Tests/Host/LiberaSpreadBirthsVerification.cs"

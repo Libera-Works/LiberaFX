@@ -332,6 +332,25 @@ void gpuRows(const Fixture& fixture)
     std::cout << "PASS: the GPU rows put each birth where the CPU puts it\n";
 }
 
+// #562: particle n lives n / 60 s, a float. Whatever the frame rate, it is gone at the end of the first step that reaches its life:
+// the number of the living is the exact one after every step.
+void wholeSteps(const std::filesystem::path& directory)
+{
+    constexpr auto kLbLives = 240; // SpreadBirthsFixtures.LifeSteps
+    const auto package = readFile(directory / "life-steps.lfxp");
+    const auto system = readId(directory / "life-steps.txt", "cpu");
+    for (const auto fps : {24, 30, 60, 120}) {
+        auto player = Player(package);
+        player.advance(0, 0, ownerAt(0));
+        for (auto step = 1; step <= kLbLives * fps / 60; ++step) {
+            player.advance(static_cast<double>(step) / fps, 1.0 / fps, ownerAt(0));
+            const auto alive = kLbLives - std::min(kLbLives, step * 60 / fps);
+            LIBERAFX_CHECK(player.read(system).size() == static_cast<std::size_t>(alive));
+        }
+    }
+    std::cout << "PASS: a life of whole steps ends with its last step\n";
+}
+
 // The way itself: exact ends, scale, half a turn, matrices that cannot be inverted or are mirrored.
 void way()
 {
@@ -385,5 +404,6 @@ int main(int argc, char** argv)
     moments(fixture);
     fixedStep(fixture);
     gpuRows(fixture);
+    wholeSteps(directory);
     return 0;
 }
