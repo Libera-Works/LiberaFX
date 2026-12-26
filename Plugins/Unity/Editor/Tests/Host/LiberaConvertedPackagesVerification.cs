@@ -11,9 +11,10 @@ namespace LiberaFx.Unity.Editor
     /// #74: what `LiberaFxConverter batch` writes from a project, without the editor, is imported as a user imports it (a .lfxp file in
     /// Assets) and plays: it is seen, Stop takes it away, and Play shows it again. GpuFireworks: GPU particles whose children start where
     /// they end. No binding asset is made for them (#509), as in a first try. GpuFluidVelocity: GPU particles in a Fluid 2D. GpuRibbonDust: GPU and CPU particles in one effect.
-    /// Last, GPU particles that read a Flow Map: without its texture the error names it, and with it in the Render Assets the effect plays.
+    /// Then another package takes the place of the file while the component stays as it is, and last a binding asset that somebody made for an older
+    /// version of the effect (another size, a texture that nothing reads any more) does no harm.
     /// As Unreal's Libera.Runtime.ConvertedPackages. Fixtures: Tests/Fixtures/converted-effects.txt, written by regen-fixtures.py; set
-    /// LIBERAFX_UNITY_CONVERTED_FIXTURES and LIBERAFX_UNITY_FLOW_MAP_FIXTURE. Exits the Editor (0 = pass).
+    /// LIBERAFX_UNITY_CONVERTED_FIXTURES. Exits the Editor (0 = pass).
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaConvertedPackagesVerification
@@ -23,8 +24,12 @@ namespace LiberaFx.Unity.Editor
         const int Size = 640;
 
         // Steps to play, then metres: what the camera looks at above the effect, and how far away it stands.
-        static readonly (string Name, int Steps, float Height, float Distance)[] Cases =
-            { ("GpuFireworks", 180, 8, 30), ("GpuFluidVelocity", 120, 0, 2), ("GpuRibbonDust", 120, 1, 25) };
+        static readonly (string Name, int Steps, float Height, float Distance, Start How)[] Cases =
+        {
+            ("GpuFireworks", 180, 8, 30, Start.Placed), ("GpuFluidVelocity", 120, 0, 2, Start.Placed), ("GpuRibbonDust", 120, 1, 25, Start.Placed),
+            ("GpuFireworks", 180, 8, 30, Start.Reimported), ("GpuFireworks", 180, 8, 30, Start.OldBindings)
+        };
+        enum Start { Placed, Reimported, OldBindings }
 
         static string directory, report;
         static int at, phase, startFrame; // phase 0: the first play, 1: stopped, 2: the second play, 3: stopped
@@ -71,20 +76,36 @@ namespace LiberaFx.Unity.Editor
             AssetDatabase.ImportAsset(AssetPath, ImportAssetOptions.ForceSynchronousImport);
             var asset = AssetDatabase.LoadAssetAtPath<LiberaFxEffectAsset>(AssetPath);
             Require(asset, one.Name + " did not import.");
-            var owner = new GameObject(one.Name);
-            owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok,
-                "Configure " + one.Name + ": " + effect.LastError);
-            effect.SkipUnseenDraws = false;
-            owner.SetActive(true);
+            if (one.How != Start.Reimported)
+            {
+                if (effect) Object.DestroyImmediate(effect.gameObject);
+                var owner = new GameObject("Converted package");
+                owner.SetActive(false);
+                effect = owner.AddComponent<LiberaFxEffect>();
+                Require(effect.ConfigureForSession(asset, one.How == Start.OldBindings ? OldBindings(File.ReadAllBytes(file)) : null) == NativeResult.Ok,
+                    "Configure " + one.Name + ": " + effect.LastError);
+                effect.SkipUnseenDraws = false;
+                owner.SetActive(true);
+            }
             phase = 0;
             Play();
         }
 
+        static LiberaFxUnityBindingAsset OldBindings(byte[] package)
+        {
+            var bindings = LiberaPerViewVerification.GpuBindings(package);
+            Require(bindings && bindings.GpuPrograms.Length > 0, "The package has GPU particles to bind.");
+            foreach (var entry in bindings.GpuPrograms)
+            {
+                entry.sizeScale = 3;
+                entry.textures = new[] { new LiberaGpuTextureBinding { resourceId = "GoneFlowMap", texture = Texture2D.grayTexture } };
+            }
+            return bindings;
+        }
+
         static void Play()
         {
-            Require(effect.Play() == NativeResult.Ok, "Play " + effect.name + ": " + effect.LastError);
+            Require(effect.Play() == NativeResult.Ok, "Play " + Cases[at].Name + " (" + Cases[at].How + "): " + effect.LastError);
             startFrame = Time.frameCount;
         }
 
@@ -94,7 +115,7 @@ namespace LiberaFx.Unity.Editor
             {
                 var stopped = phase % 2 == 1;
                 if (Time.frameCount < startFrame + (stopped ? 2 : Cases[at].Steps)) return;
-                var label = $"{effect.name}-{(stopped ? "stopped" : "play")}-{phase / 2}";
+                var label = $"{Cases[at].Name}-{Cases[at].How}-{(stopped ? "stopped" : "play")}-{phase / 2}";
                 Require(string.IsNullOrEmpty(effect.LastError), label + " has no error: " + effect.LastError);
                 var lit = Lit(label);
                 report += $"{label}: {lit} pixels lit\n";
@@ -109,7 +130,6 @@ namespace LiberaFx.Unity.Editor
                     if (phase == 2) Play();
                     return;
                 }
-                Object.DestroyImmediate(effect.gameObject);
                 if (++at < Cases.Length) Load();
                 else Finish(null);
             }

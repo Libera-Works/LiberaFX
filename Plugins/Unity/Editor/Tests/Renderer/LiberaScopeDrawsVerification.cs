@@ -70,16 +70,10 @@ namespace LiberaFx.Unity.Editor
                 camera.transform.SetPositionAndRotation(new Vector3(0, 10, 0), Quaternion.LookRotation(Vector3.down, Vector3.forward));
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, "scope-draws.lfxp")));
-                // One program binding for each GPU Particle, in groups too (scope-draws.nodes.txt, "Gpu <id>").
-                var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                    .SetValue(bindings, File.ReadAllLines(Path.Combine(directory, "scope-draws.nodes.txt"))
-                        .Select(line => line.Trim().Split(' ')).Where(parts => parts.Length == 2 && parts[0] == "Gpu")
-                        .Select(parts => new LiberaFxUnityGpuProgramBinding { nodeId = parts[1], spawnRate = 0, sizeScale = 1 }).ToArray());
                 var owner = new GameObject("Scope draws");
                 owner.SetActive(false);
                 effect = owner.AddComponent<LiberaFxEffect>();
-                Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
+                Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure: " + effect.LastError);
                 effect.SkipUnseenDraws = false;
                 owner.SetActive(true);
                 Play();

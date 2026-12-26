@@ -209,7 +209,7 @@
       },
       "draws": true,
       "timeoutSeconds": 600,
-      "$comment": "#74: packages of the command line converter (GPU particles, a Fluid 2D, GPU with CPU particles) are imported, seen, gone after Stop and seen again, without a binding asset (#509)."
+      "$comment": "#74: packages of the command line converter (GPU particles, a Fluid 2D, GPU with CPU particles) are imported, seen, gone after Stop and seen again, without a binding asset (#509); then the file is replaced under the same component, and an outdated binding asset does no harm."
     },
     "LiberaFx.Unity.Editor.LiberaManyRenderersVerification.Run": {
       "pipelines": ["urp"],

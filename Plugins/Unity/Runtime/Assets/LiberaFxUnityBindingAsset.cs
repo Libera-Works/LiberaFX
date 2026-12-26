@@ -34,8 +34,9 @@ namespace LiberaFx.Unity
     public sealed class LiberaFxUnityGpuProgramBinding
     {
         public string nodeId;
-        // The package carries the program (packets for the shared interpreter) and the sprite's material
-        // choice (resolved through the material bindings); Unity supplies only the simulation textures.
+        // The package carries the program (packets for the shared interpreter) and the sprite's material choice (resolved
+        // through the material bindings), so an entry is not needed (#509). One that exists still gives its textures, and the spawn
+        // rate of a program without one of its own; sizeScale is no longer read, the size is the package's.
         public LiberaGpuTextureBinding[] textures = Array.Empty<LiberaGpuTextureBinding>();
         [Min(0)] public float spawnRate = 64;
         [Min(0.0001f)] public float sizeScale = 1;

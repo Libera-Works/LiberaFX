@@ -24,18 +24,16 @@ namespace LiberaFx.Unity
             var isModel = gpuProgram.IsModel;
             var isMetaball = gpuProgram.IsMetaball;
             var isDecal = gpuProgram.IsDecal;
-            // #509: the package says all that a program needs, so it plays without an entry in a binding asset.
+            // #509: the package says all that a program needs, so it plays without an entry in a binding asset. An entry may be older than the
+            // package: the size is always the package's, and a texture that the program no longer reads is passed over.
             if (!gpuPrograms.TryGetValue(nodeId, out var configured))
-                configured = new LiberaFxUnityGpuProgramBinding { nodeId = nodeId, spawnRate = 100, sizeScale = isModel ? 1 : (float)renderer.sizeScale };
-            if (float.IsNaN(configured.spawnRate) || float.IsInfinity(configured.spawnRate) || configured.spawnRate < 0 ||
-                float.IsNaN(configured.sizeScale) || float.IsInfinity(configured.sizeScale) ||
-                configured.sizeScale <= 0 || configured.sizeScale > 10000)
-                throw new InvalidOperationException("Unity GPU spawn rate or size scale is invalid for " + nodeId + ".");
-            if (!isModel && Math.Abs(renderer.sizeScale - configured.sizeScale) > 0.0001)
-                throw new InvalidOperationException("Unity GPU renderer size binding is mismatched for " + nodeId + ".");
+                configured = new LiberaFxUnityGpuProgramBinding { nodeId = nodeId, spawnRate = 100 };
+            if (float.IsNaN(configured.spawnRate) || float.IsInfinity(configured.spawnRate) || configured.spawnRate < 0)
+                throw new InvalidOperationException("Unity GPU spawn rate is invalid for " + nodeId + ".");
             var generated = GeneratedResources(payload, index, info.resourceCount);
             var generatedIds = new HashSet<string>(generated.Select(reference => reference.resourceId), StringComparer.Ordinal);
-            var programTextures = configured.textures ?? Array.Empty<LiberaGpuTextureBinding>();
+            var programTextures = (configured.textures ?? Array.Empty<LiberaGpuTextureBinding>())
+                .Where(texture => texture != null && Array.Exists(metadata.resources, resource => resource.id == texture.resourceId)).ToArray();
             ValidateGpuTextures(metadata, programTextures, nodeId, generatedIds, gpuProgram);
             var materials = RendererMaterials(payload, index, NativeDescriptions.ListMaterials, renderer.materialCount);
             var textures = RendererTextures(payload, index, NativeDescriptions.ListTextures, renderer.textureCount);
