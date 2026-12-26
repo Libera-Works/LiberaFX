@@ -218,6 +218,24 @@ namespace LiberaFx.Unity
             ref NativeFluid3DDraw draw);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        static extern NativeResult libera_effect_memory_refusal(byte* effect, uint effectLength, ulong held, ulong wanted, byte* text,
+            uint capacity, out uint bytes);
+
+        /// <summary>Null: an effect that holds this much may take that much more. Otherwise the message for the log.</summary>
+        internal static string EffectMemoryRefusal(UnityEngine.Object effect, long held, long wanted)
+        {
+            Require(libera_effect_memory_refusal(null, 0, (ulong)held, (ulong)wanted, null, 0, out var bytes), "libera_effect_memory_refusal");
+            if (bytes == 0) return null;
+            var name = System.Text.Encoding.UTF8.GetBytes(effect ? effect.name + "\0" : "\0");
+            var text = new byte[bytes + name.Length + 1];
+            fixed (byte* from = name)
+            fixed (byte* to = text)
+                Require(libera_effect_memory_refusal(from, (uint)name.Length - 1, (ulong)held, (ulong)wanted, to, (uint)text.Length, out bytes),
+                    "libera_effect_memory_refusal");
+            return System.Text.Encoding.UTF8.GetString(text, 0, (int)bytes);
+        }
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid_grid_bytes(ref NativeFluidGridKey key, out ulong bytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid_grid_pool_create(IntPtr allocate, IntPtr destroy, IntPtr context, out IntPtr pool);

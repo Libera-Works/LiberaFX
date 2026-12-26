@@ -17,6 +17,15 @@ bool FLiberaSpawnableRenderState::FImpl::SharedSpriteHostAllowed(const UWorld* w
     return FPlatformProperties::RequiresCookedData() && world->WorldType == EWorldType::Game;
 }
 
+bool FLiberaSpawnableRenderState::FImpl::FailMemory(uint64 wanted)
+{
+    const auto* actor = Owner.GetOwner();
+    const auto name = actor ? actor->GetActorNameOrLabel() : Owner.GetName();
+    const auto message = FString(UTF8_TO_TCHAR(liberafx::effectMemoryRefusal(TCHAR_TO_UTF8(*name), RetainedBytes(), wanted).c_str()));
+    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *message);
+    return Fail(message);
+}
+
 bool FLiberaSpawnableRenderState::FImpl::Fail(const FString& message, ELiberaRuntimeResult result)
 {
     Failure = result;

@@ -20,8 +20,9 @@ namespace LiberaFx.Unity.Editor
                 VerifyInstanceLimit();
                 VerifyFullEventQueue();
                 VerifySharedModel();
+                VerifyFluidMemory();
                 File.WriteAllText(Path.Combine(ProjectRoot, resultFile),
-                    "PASS: spawns over the limit left out and counted; one warning; new instances when there is room; no frame lost with a full event queue; a hundred instances share one model\n");
+                    "PASS: spawns over the limit left out and counted; one warning; new instances when there is room; no frame lost with a full event queue; a hundred instances share one model; fluids up to the memory of an effect\n");
                 Debug.Log("PASS source-batch instance limit acceptance.");
             }
             catch (Exception error)
@@ -127,6 +128,43 @@ namespace LiberaFx.Unity.Editor
                 if (owner) { owner.SetActive(false); Object.DestroyImmediate(owner); }
                 Object.DestroyImmediate(package);
                 Object.DestroyImmediate(bindings);
+            }
+        }
+
+        // Fluids are counted by their memory and not by their number: twenty shots with two small ones each play. A shot with a
+        // large one holds 144 MiB, so the fourth does not fit into the 512 MiB of an effect: the effect stops and says why.
+        private static void VerifyFluidMemory()
+        {
+            foreach (var (file, shots, fits) in new[] { ("ManyFluids", 20, true), ("LargeFluid", 3, true), ("LargeFluid", 4, false) })
+            {
+                var fixture = Path.Combine(Path.GetDirectoryName(Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_LIMIT_FIXTURE")), file + ".lfxp");
+                var owner = new GameObject("Weapon");
+                owner.SetActive(false);
+                var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+                var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+                LiberaFxEffect component = null;
+                try
+                {
+                    package.SetPackageBytes(File.ReadAllBytes(fixture));
+                    component = owner.AddComponent<LiberaFxEffect>();
+                    Require(component.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "Could not configure " + file + ".");
+                    owner.SetActive(true);
+                    Require(component.Play() == NativeResult.Ok, file + " failed to play: " + component.LastError);
+                    for (var shot = 0; shot < shots; ++shot)
+                        Require(component.SendSignal("fire") == NativeResult.Ok, "A shot was refused.");
+                    var result = component.AdvancePreview(1.0 / 60);
+                    var why = component.LastError ?? "";
+                    if (fits) Require(result == NativeResult.Ok, $"{shots} shots of {file} must play, got {result}: {why}");
+                    else Require(result != NativeResult.Ok && why.Contains("'Weapon' needs 144 MiB more") && why.Contains("holds 432 MiB") &&
+                        why.Contains("may hold 512 MiB"), $"The fourth large fluid must be refused with a reason, got {result}: {why}");
+                }
+                finally
+                {
+                    if (component) component.Stop();
+                    if (owner) { owner.SetActive(false); Object.DestroyImmediate(owner); }
+                    Object.DestroyImmediate(package);
+                    Object.DestroyImmediate(bindings);
+                }
             }
         }
 

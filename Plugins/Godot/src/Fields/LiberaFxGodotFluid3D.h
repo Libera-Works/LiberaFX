@@ -5,6 +5,7 @@
 // Spaces: domain metres [0, Domain] (y up); domainToWorld places it in Godot's world: the Draw Matrix
 // (exported in world space) or the owner under the effect's coordinate basis.
 #pragma once
+#include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
 #include "LiberaFxGodotFluid3DEvents.h"
@@ -68,7 +69,7 @@ void registerFluid3DClasses();
 class PackageFluid3DRenderer final {
 public:
     static auto create(std::vector<Fluid3DProgram> rootPrograms, std::vector<Fluid3DTemplate> templates,
-        std::unique_ptr<PackageFluid3DRenderer>& out, godot::String& error) -> Result;
+        const std::shared_ptr<liberafx::EffectMemory>& memory, std::unique_ptr<PackageFluid3DRenderer>& out, godot::String& error) -> Result;
     ~PackageFluid3DRenderer();
 
     auto attach(godot::Node& owner, godot::String& error) -> Result;

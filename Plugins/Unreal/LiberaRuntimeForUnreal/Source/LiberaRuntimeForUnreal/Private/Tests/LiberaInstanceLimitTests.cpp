@@ -5,6 +5,8 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbEffectMemory.h"
+#include "LiberaTestSkip.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -204,7 +206,7 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
     return true;
 }
 
-// #394: a hundred shots show one model. It is there once, so it counts once against the 256 MiB of an effect, and not at
+// #394: about two hundred shots show one model. It is there once, so it counts once against the 512 MiB of an effect, and not at
 // all when the last shot ended; two rounds.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSharedModelMemoryTest,
     "Libera.Runtime.Spawnable.SharedModelMemory",
@@ -212,7 +214,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSharedModelMemoryTest,
 
 bool FLiberaSharedModelMemoryTest::RunTest(const FString&)
 {
-    constexpr auto kShots = 100;
+    constexpr auto kShots = 199;
     constexpr auto kDelta = 1.0f / 60.0f;
     auto fixture = FString{};
     auto packageBytes = TArray<uint8>{};
@@ -251,8 +253,8 @@ bool FLiberaSharedModelMemoryTest::RunTest(const FString&)
         {
             frame(1);
             const auto one = component->GetRetainedRenderBytes() - before;
-            TestTrue(TEXT("The shots would not fit with a model each"), one * kShots > 256ull * 1024 * 1024);
-            for (auto index = 0; index < 3 && component->bIsPlaying; ++index) frame(33);
+            TestTrue(TEXT("The shots would not fit with a model each"), one * kShots > liberafx::kLbEffectMemoryBytes);
+            for (auto index = 0; index < 3 && component->bIsPlaying; ++index) frame(66);
             TestTrue(TEXT("The effect plays on"), component->bIsPlaying && component->LastResult == ELiberaRuntimeResult::Ok);
             TestEqual(TEXT("Every shot is drawn"), component->GetRenderObjectCount(), kShots);
             TestEqual(TEXT("The shared model counts once"), component->GetRetainedRenderBytes() - before, one);
@@ -264,6 +266,60 @@ bool FLiberaSharedModelMemoryTest::RunTest(const FString&)
     component->Stop();
     world->DestroyWorld(false);
     return true;
+}
+
+// Fluids are counted by their memory and not by their number: twenty shots with two small ones each play. A shot with a large one
+// holds 144 MiB, so the fourth does not fit into the 512 MiB of an effect: the effect stops and says why.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFluidMemoryTest,
+    "Libera.Runtime.Spawnable.FluidMemory",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaFluidMemoryTest::RunTest(const FString&)
+{
+    auto fixture = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaInstanceLimitFixture="), fixture))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaInstanceLimitFixture"));
+    if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("Fluids need a real RHI."));
+    const auto* expected = TEXT("The effect 'Weapon' needs 144 MiB more graphics memory. It holds 432 MiB, and one effect may hold 512 MiB");
+    AddExpectedMessagePlain(expected, ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    struct FCase { const TCHAR* File; int32 Shots; bool bFits; };
+    for (const auto& item : {FCase{TEXT("ManyFluids"), 20, true}, FCase{TEXT("LargeFluid"), 3, true}, FCase{TEXT("LargeFluid"), 4, false}})
+    {
+        const auto name = FString::Printf(TEXT("%d shots of %s"), item.Shots, item.File);
+        auto packageBytes = TArray<uint8>{};
+        if (!TestTrue(name + TEXT(": read"), FFileHelper::LoadFileToArray(packageBytes, *(FPaths::GetPath(fixture) / item.File + TEXT(".lfxp"))))) return false;
+        auto asset = NewObject<ULiberaSpawnableAsset>();
+        if (!TestEqual(name + TEXT(": accepted"), asset->SetPackageBytes(packageBytes), ELiberaRuntimeResult::Ok)) return false;
+        auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
+            .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
+            .ShouldSimulatePhysics(false).SetTransactional(false);
+        auto world = UWorld::CreateWorld(EWorldType::Game, false, MakeUniqueObjectName(nullptr, UWorld::StaticClass(), TEXT("LiberaFluidMemoryWorld")),
+            nullptr, true, ERHIFeatureLevel::Num, &init);
+        if (!TestNotNull(TEXT("World"), world)) return false;
+        auto named = FActorSpawnParameters{};
+        named.Name = TEXT("Weapon");
+        auto actor = world->SpawnActor<AActor>(named);
+#if WITH_EDITOR
+        actor->SetActorLabel(TEXT("Weapon")); // a label goes before the name
+#endif
+        auto component = NewObject<ULiberaSpawnableComponent>(actor);
+        component->bAutoPlay = false;
+        component->Package = asset;
+        actor->AddInstanceComponent(component);
+        component->RegisterComponent();
+        if (TestEqual(name + TEXT(": plays"), component->Play(), ELiberaRuntimeResult::Ok))
+        {
+            for (auto shot = 0; shot < item.Shots; ++shot)
+                TestTrue(TEXT("A shot is taken"), component->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
+            component->TickComponent(1.0f / 60, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+            TestEqual(FString::Printf(TEXT("%s: goes on (%s)"), *name, *component->LastError), bool(component->bIsPlaying), item.bFits);
+            if (!item.bFits) TestTrue(TEXT("It says why: ") + component->LastError, component->LastError.Contains(expected));
+        }
+        component->Stop();
+        world->DestroyWorld(false);
+    }
+    return !HasAnyErrors();
 }
 
 #endif

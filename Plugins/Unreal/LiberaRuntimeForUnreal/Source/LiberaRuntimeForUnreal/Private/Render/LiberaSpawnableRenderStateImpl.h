@@ -26,6 +26,7 @@
 #include "LiberaDrawViews.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaRenderViewTokens.h"
+#include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
 #include "liberafx/engine/Renderer/LbDrawVisibility.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -683,6 +684,7 @@ struct FLiberaSpawnableRenderState::FImpl
     ELiberaRuntimeResult Failure = ELiberaRuntimeResult::InvalidValueType;
     uint64 RetainedBytes() const { return GpuBytes + Retained.total(); }
     explicit FImpl(ULiberaSpawnableComponent& owner) : Owner(owner) {}
+    bool FailMemory(uint64 wanted); // #574: over the memory of one effect
     bool Fail(const FString& message, ELiberaRuntimeResult result = ELiberaRuntimeResult::InvalidValueType);
     // #285 (LiberaSpawnableRenderCpuModelsGpu.cpp, drawing.md): a draw on an instanced primitive (sprite, model) whose
     // material lacks "Used with Instanced Static Meshes" is not drawn: draw.NotDrawn gets the material and the fix, warned

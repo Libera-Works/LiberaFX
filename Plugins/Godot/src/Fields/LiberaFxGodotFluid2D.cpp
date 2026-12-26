@@ -159,17 +159,14 @@ struct PackageFluid2DRenderer::Impl {
     Ref<Shader> shader;
     std::uint64_t rootNodeId = 0;
     RenderingServer* server = nullptr;
+    std::shared_ptr<liberafx::EffectMemory> memory; // of the effect, with its other fluids
     std::uint64_t reservedBytes = 0;
     bool reportedDrop = false;
     std::uint64_t droppedCount = 0; // #128: every dropped fluid, for the effect statistics
     std::vector<std::pair<Ref<Texture2D>, RID>> maps; // the textures of the Flow Maps, each uploaded once
 
-    // A Flow Map stands still once it was read, so only the other fluids count against the number that may step.
+    // A Flow Map stands still once it was read.
     static auto steps(const Fluid2DProgram& program) -> bool { return program.settings.model != 4; }
-    static auto stepping(const std::vector<Fluid2DProgram>& programs) -> std::size_t
-    {
-        return static_cast<std::size_t>(std::count_if(programs.begin(), programs.end(), steps));
-    }
 
     auto mapOf(const Fluid2DProgram& program, RID& output, String& detail) -> Result
     {
@@ -190,10 +187,8 @@ struct PackageFluid2DRenderer::Impl {
         String& detail) -> Result
     {
         const auto bytes = static_cast<std::uint64_t>(program.settings.width) * program.settings.height * 144;
-        if (bytes > 256ull * 1024 * 1024 - reservedBytes)
-        {
-            return error(detail, "Active Fluid2D storage exceeds the 256 MiB effect budget", Result::InsufficientWork);
-        }
+        if (const auto refusal = memory->refusal(bytes); !refusal.empty())
+            return error(detail, String::utf8(refusal.c_str()), Result::InsufficientWork);
         auto state = std::make_unique<FluidState>();
         state->program = program;
         if (!liberafx::gpu::makeFluid2DPlan(program.settings, state->plan)) {
@@ -222,6 +217,7 @@ struct PackageFluid2DRenderer::Impl {
         state->colorTexture.instantiate(); state->colorTexture->set_texture_rd_rid(state->resources.colorOutput);
         state->resources.fluidField = gpu_detail::makeFluidFieldReadback(program.fluidField);
         reservedBytes += bytes;
+        memory->add(bytes);
         output = std::move(state);
         return Result::Ok;
     }
@@ -330,7 +326,9 @@ struct PackageFluid2DRenderer::Impl {
         }
         auto detail = String{};
         bridge->release(std::move(state->resources), detail);
-        reservedBytes -= static_cast<std::uint64_t>(state->program.settings.width) * state->program.settings.height * 144;
+        const auto bytes = static_cast<std::uint64_t>(state->program.settings.width) * state->program.settings.height * 144;
+        reservedBytes -= bytes;
+        memory->release(bytes);
         state.reset();
     }
 
@@ -368,7 +366,7 @@ PackageFluid2DRenderer::~PackageFluid2DRenderer() = default;
 
 auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     std::vector<Fluid2DTemplate> templates,
-    std::unique_ptr<PackageFluid2DRenderer>& out, String& detail) -> Result
+    const std::shared_ptr<liberafx::EffectMemory>& memory, std::unique_ptr<PackageFluid2DRenderer>& out, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || out) {
@@ -382,10 +380,6 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     if (total == 0) {
         return Result::Ok;
     }
-    if (Impl::stepping(rootPrograms) > kLbMaximumActiveFluids) {
-        return error(detail, "A Godot Fluid2D root scope can contain at most 16 fluid programs",
-            Result::UnsupportedBinary);
-    }
     for (const auto& program : rootPrograms) {
         if (!liberafx::gpu::validFluid2DSettings(program.settings) ||
             !std::isfinite(program.sizeScale) || program.sizeScale <= 0 ||
@@ -395,10 +389,6 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
         }
     }
     for (const auto& definition : templates) {
-        if (Impl::stepping(definition.programs) > kLbMaximumActiveFluids) {
-            return error(detail, "A Godot Fluid2D Spawnable scope can contain at most 16 fluid programs",
-                Result::UnsupportedBinary);
-        }
         for (const auto& program : definition.programs) {
             if (!liberafx::gpu::validFluid2DSettings(program.settings) ||
                 !std::isfinite(program.sizeScale) || program.sizeScale <= 0 ||
@@ -410,6 +400,7 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     }
 
     auto impl = std::make_unique<Impl>();
+    impl->memory = memory;
     impl->server = RenderingServer::get_singleton();
     if (!impl->server) {
         return error(detail, "Godot RenderingServer is unavailable", Result::NotReady);
@@ -516,12 +507,6 @@ auto PackageFluid2DRenderer::handleEvent(const SpawnableHostEvent& event, String
             [&](const auto& item) { return item.containerId == containerId; });
         if (definition == impl_->templates.end()) {
             return Result::Ok;
-        }
-        const auto active = static_cast<std::size_t>(std::count_if(impl_->active.begin(), impl_->active.end(),
-            [](const auto& state) { return Impl::steps(state->program); }));
-        if (active + Impl::stepping(definition->programs) > kLbMaximumActiveFluids) {
-            return error(detail, "Godot Fluid2D supports at most 16 active root and Spawnable programs",
-                Result::InsufficientWork);
         }
         auto* root = Object::cast_to<FluidRenderScopeNode>(ObjectDB::get_instance(impl_->rootNodeId));
         if (!root || event.instanceId == 0 || !std::isfinite(event.time) ||

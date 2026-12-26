@@ -5,6 +5,7 @@
 #include "liberafx/engine/Fields/LbFluid3DDraw.h"
 #include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
+#include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
@@ -191,6 +192,25 @@ void fluid3dDraw()
     require(libera_fluid3d_draw(&settings, &view, &draw) == LIBERA_INVALID_ARGUMENT);
 }
 
+// One effect holds at most 512 MiB; a refusal says which effect, what it wanted and the limit.
+void effectMemory()
+{
+    constexpr auto mebibyte = uint64_t{1024 * 1024};
+    char text[256] = "x";
+    auto bytes = 7u;
+    require(libera_effect_memory_refusal("Fire", 4, 200 * mebibyte, 312 * mebibyte, text, sizeof(text), &bytes) == LIBERA_OK && bytes == 0 && !text[0]);
+    require(libera_effect_memory_refusal("Fire", 4, 200 * mebibyte, 312 * mebibyte + 1, text, sizeof(text), &bytes) == LIBERA_OK);
+    require(std::strcmp(text, "The effect 'Fire' needs 313 MiB more graphics memory. It holds 200 MiB, and one effect may hold 512 MiB. "
+        "Use smaller grids, lower capacities or fewer instances at once.") == 0 && bytes == std::strlen(text));
+    require(libera_effect_memory_refusal("Fire", 4, 0, UINT64_MAX, text, 11, &bytes) == LIBERA_OK && std::strcmp(text, "The effect") == 0);
+    require(libera_effect_memory_refusal(nullptr, 4, 0, 1, nullptr, 0, &bytes) == LIBERA_INVALID_ARGUMENT);
+    auto memory = liberafx::EffectMemory("Fire");
+    memory.add(500 * mebibyte);
+    require(memory.refusal(12 * mebibyte).empty() && memory.refusal(13 * mebibyte).find("'Fire' needs 13 MiB") != std::string::npos);
+    memory.release(1 * mebibyte);
+    require(memory.held() == 499 * mebibyte && memory.refusal(13 * mebibyte).empty());
+}
+
 struct Engine {
     uint64_t next = 1;
     std::map<uint64_t, LiberaFluidGridKey> alive;
@@ -299,6 +319,7 @@ int main()
     fluid2d();
     fluid3d();
     fluid3dDraw();
+    effectMemory();
     gridPool();
     particleField();
     layout();

@@ -363,6 +363,13 @@ typedef struct LiberaFluid3DDraw {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_draw(const LiberaFluid3DSettings* settings,
     const LiberaFluid3DDrawView* view, LiberaFluid3DDraw* outDraw);
 
+/* ---- The graphics memory of one effect (LbEffectMemory.h) ---- */
+
+/* Whether an effect that holds `held` bytes may take `wanted` more: *bytes = 0. Otherwise *bytes is the length of the message for the log
+   without its NUL, and text (if given) receives it, NUL-terminated and cut to capacity. effect: UTF-8 name for the message. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_memory_refusal(const char* effect, uint32_t effectLength,
+    uint64_t held, uint64_t wanted, char* text, uint32_t capacity, uint32_t* bytes);
+
 /* ---- Fluid Field: the coarse grid a fluid reduces for World Fields ---- */
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluidFieldGrid {

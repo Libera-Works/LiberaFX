@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "LiberaFxGodotFluidFieldReadback.h"
@@ -65,7 +66,7 @@ class PackageFluid2DRenderer final {
 public:
     static auto create(std::vector<Fluid2DProgram> rootPrograms,
         std::vector<Fluid2DTemplate> templates,
-        std::unique_ptr<PackageFluid2DRenderer>& out, godot::String& error) -> Result;
+        const std::shared_ptr<liberafx::EffectMemory>& memory, std::unique_ptr<PackageFluid2DRenderer>& out, godot::String& error) -> Result;
     ~PackageFluid2DRenderer();
 
     auto attach(godot::Node& owner, godot::String& error) -> Result;

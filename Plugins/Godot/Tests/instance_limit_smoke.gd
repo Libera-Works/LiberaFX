@@ -89,6 +89,7 @@ func run() -> void:
 	check(alive() == 2, "the platform profile's limit goes first")
 	full_event_queue(bytes)
 	shared_model()
+	fluids()
 	OS.remove_logger(log)
 	player.queue_free()
 	if failures == 0:
@@ -107,6 +108,30 @@ func full_event_queue(bytes: PackedByteArray) -> void:
 	frame(SHOTS)
 	check(player.is_playing() and alive() == SHOTS, "every shot spawned: %d of %d" % [alive(), SHOTS])
 	check(absf(player.get_effect_time() - before - 1.0 / 60.0) < 1e-9, "the time moved by the whole frame")
+
+
+# Fluids are counted by their memory and not by their number: twenty shots with two small ones each play. A shot with a large
+# one holds 144 MiB, so the fourth does not fit into the 512 MiB of an effect: the effect stops and says why.
+func fluids() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		return
+	player.name = "Weapon"
+	check(player._play_package(FileAccess.get_file_as_bytes("res://ManyFluids.lfxp")) == 0, "the weapon with small fluids plays")
+	frame(0)
+	frame(20)
+	frame(0)
+	check(player.is_playing(), "forty small fluids play at once: " + player.get_gpu_error())
+	player.stop()
+	check(player._play_package(FileAccess.get_file_as_bytes("res://LargeFluid.lfxp")) == 0, "the weapon with a large fluid plays")
+	frame(0)
+	frame(3)
+	check(player.is_playing(), "three large fluids fit: " + player.get_gpu_error())
+	check(player.send_signal("fire") == 0, "the fourth shot is taken")
+	var refused: bool = player._advance(1.0 / 60.0) != 0
+	var why: String = player.get_gpu_error()
+	print("OBS: the fourth: ", why)
+	check(refused and why.contains("'Weapon' needs 144 MiB more") and why.contains("holds 432 MiB") and why.contains("may hold 512 MiB"),
+		"the fourth does not fit, and the message names the effect, what it wanted and the limit: " + why)
 
 
 # #394: a hundred shots show one model. It is there once, so it counts once against the 256 MiB of an effect, and not at

@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 41;
+inline constexpr std::uint32_t kLbLimitCount = 42;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -49,6 +49,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"unity-d3d11-uav-8", LimitClass::Constraint, "Unity D3D11 unordered access views", "8 UAVs per compute kernel on D3D11"},
     {"generated-draw-bindings", LimitClass::Constraint, "Generated draw textures per scope", "64 generated draw texture bindings per scope"},
     {"gpu-work-budget", LimitClass::Temporary, "GPU work budget", "256 MiB per GPU program and per execution scope"},
+    {"effect-gpu-memory", LimitClass::Constraint, "Graphics memory of one effect", "512 MiB for all live scopes of one effect"},
     {"render-scope-draws", LimitClass::Temporary, "Draws per render scope", "128 draws"},
     {"gpu-programs-per-scope", LimitClass::Temporary, "GPU programs per scope", "16 GPU programs"},
     {"gpu-ribbon-draws", LimitClass::Temporary, "Ribbon renderers per GPU Particle", "8 Ribbon renderers"},

@@ -210,7 +210,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         },
         [this](const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice) {
             return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
-        });
+        }, String(get_name()).utf8().get_data());
     if (result == Result::Ok) {
         result = PackageRenderRenderer::create(package, meshBindings_, textureBindings_, materialBindings_,
             candidate->renderer, gpuError_, candidate->gpu.get());

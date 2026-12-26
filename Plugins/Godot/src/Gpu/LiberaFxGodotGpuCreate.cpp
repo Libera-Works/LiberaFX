@@ -13,7 +13,7 @@ namespace liberafx::godot_adapter {
 
 auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures& textureBindings,
     std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel,
-    const SpriteMaterialResolver& resolveSpriteMaterial) -> Result
+    const SpriteMaterialResolver& resolveSpriteMaterial, const std::string& effectName) -> Result
 {
     auto unreadParameters = godot::PackedStringArray{}; // #300
     // Each GPU Model Renderer's model, with its material overrides, from the player's bindings.
@@ -175,6 +175,8 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         out.reset(new PackageGpuRenderer(std::move(impl)));
         return Result::Ok;
     }
+    // The fluids of the effect share one budget. Its particles and procedural resources come into it with the pools (#574).
+    const auto memory = std::make_shared<liberafx::EffectMemory>(effectName);
     auto fluidTemplates = std::vector<Fluid2DTemplate>{};
     for (const auto& definition : impl->templates) {
         if (!definition.fluids.empty()) {
@@ -183,7 +185,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     }
     if (!rootFluids.empty() || !fluidTemplates.empty()) {
         result = PackageFluid2DRenderer::create(std::move(rootFluids), std::move(fluidTemplates),
-            impl->fluids, error);
+            memory, impl->fluids, error);
         if (result != Result::Ok) {
             return result;
         }
@@ -193,7 +195,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         if (!definition.volumes.empty()) volumeTemplates.push_back({definition.containerId, definition.volumes});
     if (!rootVolumes.empty() || !volumeTemplates.empty())
     {
-        result = PackageFluid3DRenderer::create(std::move(rootVolumes), std::move(volumeTemplates), impl->volumes, error);
+        result = PackageFluid3DRenderer::create(std::move(rootVolumes), std::move(volumeTemplates), memory, impl->volumes, error);
         if (result != Result::Ok) return result;
     }
     if (impl->emitters.empty() && impl->templates.empty() && !impl->fluids && !impl->volumes) {

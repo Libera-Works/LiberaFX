@@ -8,6 +8,7 @@
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridPool.h"
+#include "liberafx/engine/Host/LbEffectMemory.h"
 
 #include <algorithm>
 #include <array>
@@ -307,6 +308,26 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_draw(const LiberaFluid3DSettings
     outDraw->visible = gpu::makeFluid3DDraw(s, from, constants) ? 1u : 0u;
     static_assert(sizeof(LiberaFluid3DDraw) - offsetof(LiberaFluid3DDraw, camera) == sizeof(constants));
     std::memcpy(outDraw->camera, &constants, sizeof(constants));
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_memory_refusal(const char* effect, uint32_t effectLength, uint64_t held, uint64_t wanted,
+    char* text, uint32_t capacity, uint32_t* bytes)
+{
+    if (!bytes || (!effect && effectLength != 0) || (!text && capacity != 0)) return LIBERA_INVALID_ARGUMENT;
+    *bytes = 0;
+    if (capacity != 0) text[0] = '\0';
+    if (liberafx::fitsEffectMemory(held, wanted)) return LIBERA_OK;
+    try
+    {
+        const auto message = liberafx::effectMemoryRefusal({effect ? effect : "", effectLength}, held, wanted);
+        *bytes = static_cast<uint32_t>(message.size());
+        if (capacity == 0) return LIBERA_OK;
+        const auto count = std::min<std::size_t>(message.size(), capacity - 1);
+        std::memcpy(text, message.data(), count);
+        text[count] = '\0';
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
     return LIBERA_OK;
 }
 

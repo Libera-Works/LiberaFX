@@ -250,6 +250,15 @@
       "fix": "Lower capacities or custom attributes."
     },
     {
+      "id": "effect-gpu-memory",
+      "class": "constraint",
+      "title": "Graphics memory of one effect",
+      "value": "512 MiB for all live scopes of one effect",
+      "behavior": "stop",
+      "description": "What the live instances of one effect keep on the GPU, without the pixels of textures. An effect that needs more stops, and the log names the effect, what it wanted and the limit. Unreal counts particles, fluids and procedural resources; Unity and Godot count the fluids so far.",
+      "fix": "Use smaller grids, lower capacities or fewer instances at once."
+    },
+    {
       "id": "render-scope-draws",
       "class": "temporary",
       "title": "Draws per render scope",

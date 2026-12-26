@@ -63,7 +63,6 @@ constexpr auto kLbPassCount = 19u; // Fluid2DPass order, SharpenWater last
 constexpr auto kLbSourceMapBinding = 6, kLbUniformBinding = 7;
 constexpr auto kLbFieldCount = 7u;
 constexpr auto kLbUniformBytes = sizeof(Fluid2DUniforms);
-constexpr auto kLbMaximumActiveFluids = 16u;
 
 auto error(String& target, const String& message, Result result = Result::NotReady) -> Result;
 

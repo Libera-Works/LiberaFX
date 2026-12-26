@@ -52,9 +52,9 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     }
     if (count + (*definition)->CpuParticles.Num() +
         (*definition)->Ribbons.Num() +
-        (Owner.IsPreviewDebugDrawSuppressed() ? 0 : static_cast<int32>((*definition)->DebugDraws.size())) > 4096 ||
-        (*definition)->GpuBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - GpuBytes)
-        return Fail(TEXT("Active renderer or aggregate GPU memory budget exceeded."));
+        (Owner.IsPreviewDebugDrawSuppressed() ? 0 : static_cast<int32>((*definition)->DebugDraws.size())) > 4096)
+        return Fail(TEXT("More than 4096 renderers would be active in one effect."));
+    if (!liberafx::fitsEffectMemory(RetainedBytes(), (*definition)->GpuBytes)) return FailMemory((*definition)->GpuBytes);
     auto actor = Owner.GetOwner();
     if (!actor || !actor->GetWorld()) return Fail(TEXT("Rendering requires a registered world owner."));
     auto instance = MakeUnique<FInstance>();
@@ -96,8 +96,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         return made->Gpu[index]->GetFluidOutputTexture(output == liberafx::draw::TextureOutput::FluidDye ? GeneratedOutput::Dye : GeneratedOutput::Field);
     });
     instance->Retained = &Retained;
-    if (RetainedBytes() + instance->Definition->GpuBytes > ULiberaGpuEffectAsset::MaximumGpuBytes)
-        return Fail(TEXT("Active renderer or aggregate GPU memory budget exceeded."));
+    if (!liberafx::fitsEffectMemory(RetainedBytes(), instance->Definition->GpuBytes)) return FailMemory(instance->Definition->GpuBytes);
     const auto addFluid = [&](const FFluidProgram& fluid) -> bool
     {
         auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(

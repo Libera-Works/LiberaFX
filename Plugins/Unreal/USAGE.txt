@@ -371,7 +371,7 @@ Effect package playback
   PerInstanceCustomData 0-3.
   Scope Stop terminates its particles; queued GPU work retains shared render
   state until the render thread has consumed it.
-  At most 16 emitters/scope, 128 templates, 4096 active mesh objects and 256 MiB
+  At most 16 emitters/scope, 128 templates, 4096 active mesh objects and 512 MiB
   aggregate active GPU state are accepted. GPU execution requires a real SM5
   device. Root GPU particles without a known longest lifetime cannot end
   automatically: disable AutoDestroyWhenIdle and call Finish(Seconds) or Stop. Per-template named game I/O is unsupported;

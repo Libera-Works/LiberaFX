@@ -25,9 +25,6 @@ using namespace godot;
 using fluid3d::Bridge;
 using fluid3d::Resources;
 
-constexpr auto maximumActiveVolumes = 8u;
-constexpr auto volumeBudget = 512ull * 1024 * 1024;
-
 auto fail(String& target, const String& message, Result result = Result::NotReady) -> Result
 {
     target = message;
@@ -100,6 +97,7 @@ struct PackageFluid3DRenderer::Impl {
     std::vector<Fluid3DTemplate> templates;
     std::vector<std::unique_ptr<VolumeState>> active;
     std::uint64_t owner = 0;
+    std::shared_ptr<liberafx::EffectMemory> memory; // of the effect, with its other fluids
     std::uint64_t reservedBytes = 0;
     bool reportedDrop = false;
     std::uint64_t droppedCount = 0; // #128: every dropped fluid, for the effect statistics
@@ -108,8 +106,8 @@ struct PackageFluid3DRenderer::Impl {
     auto createState(const Fluid3DProgram& program, std::unique_ptr<VolumeState>& out, String& detail) -> Result
     {
         const auto bytes = storageBytes(program);
-        if (bytes > volumeBudget - reservedBytes)
-            return fail(detail, "Active Fluid 3D storage exceeds the 512 MiB effect budget", Result::InsufficientWork);
+        if (const auto refusal = memory->refusal(bytes); !refusal.empty())
+            return fail(detail, String::utf8(refusal.c_str()), Result::InsufficientWork);
         auto state = std::make_unique<VolumeState>();
         state->program = program;
         if (!liberafx::gpu::makeFluid3DPlan(program.settings, state->plan))
@@ -144,6 +142,7 @@ struct PackageFluid3DRenderer::Impl {
         state->draw->settings = program.settings;
         fluid3d::registerVolume(state->draw);
         reservedBytes += bytes;
+        memory->add(bytes);
         out = std::move(state);
         return Result::Ok;
     }
@@ -153,7 +152,9 @@ struct PackageFluid3DRenderer::Impl {
         if (!state) return;
         fluid3d::unregisterVolume(state->draw);
         bridge->release(std::move(state->resources));
-        reservedBytes -= storageBytes(state->program);
+        const auto bytes = storageBytes(state->program);
+        reservedBytes -= bytes;
+        memory->release(bytes);
         state.reset();
     }
 
@@ -237,7 +238,7 @@ PackageFluid3DRenderer::PackageFluid3DRenderer(std::unique_ptr<Impl> impl) noexc
 PackageFluid3DRenderer::~PackageFluid3DRenderer() = default;
 
 auto PackageFluid3DRenderer::create(std::vector<Fluid3DProgram> rootPrograms, std::vector<Fluid3DTemplate> templates,
-    std::unique_ptr<PackageFluid3DRenderer>& out, String& detail) -> Result
+    const std::shared_ptr<liberafx::EffectMemory>& memory, std::unique_ptr<PackageFluid3DRenderer>& out, String& detail) -> Result
 {
     detail = String{};
     if (!Thread::is_main_thread() || out) return fail(detail, "Godot Fluid 3D must be created on the main thread", Result::InvalidArgument);
@@ -245,12 +246,13 @@ auto PackageFluid3DRenderer::create(std::vector<Fluid3DProgram> rootPrograms, st
     for (const auto& definition : templates) total += definition.programs.size();
     if (total == 0) return Result::Ok;
     const auto valid = [](const Fluid3DProgram& program) { return liberafx::gpu::validFluid3DSettings(program.settings); };
-    if (rootPrograms.size() > maximumActiveVolumes || !std::all_of(rootPrograms.begin(), rootPrograms.end(), valid))
-        return fail(detail, "A Godot Fluid 3D scope runs at most 8 valid volumes", Result::UnsupportedBinary);
+    if (!std::all_of(rootPrograms.begin(), rootPrograms.end(), valid))
+        return fail(detail, "Invalid Godot Fluid 3D settings", Result::UnsupportedBinary);
     for (const auto& definition : templates)
-        if (definition.programs.size() > maximumActiveVolumes || !std::all_of(definition.programs.begin(), definition.programs.end(), valid))
-            return fail(detail, "A Godot Fluid 3D scope runs at most 8 valid volumes", Result::UnsupportedBinary);
+        if (!std::all_of(definition.programs.begin(), definition.programs.end(), valid))
+            return fail(detail, "Invalid Godot Fluid 3D settings", Result::UnsupportedBinary);
     auto impl = std::make_unique<Impl>();
+    impl->memory = memory;
     impl->templates = std::move(templates);
     auto result = fluid3d::sharedBridge(impl->bridge, detail);
     if (result != Result::Ok) return result;
@@ -288,8 +290,6 @@ auto PackageFluid3DRenderer::handleEvent(const SpawnableHostEvent& event, String
         const auto definition = std::find_if(impl_->templates.begin(), impl_->templates.end(),
             [&](const auto& item) { return item.containerId == containerId; });
         if (definition == impl_->templates.end()) return Result::Ok;
-        if (impl_->active.size() + definition->programs.size() > maximumActiveVolumes)
-            return fail(detail, "Godot Fluid 3D runs at most 8 active volumes", Result::InsufficientWork);
         if (event.instanceId == 0 || !std::isfinite(event.time) || std::any_of(impl_->active.begin(), impl_->active.end(), matches))
             return fail(detail, "Invalid or duplicate Godot Fluid 3D Spawnable instance", Result::InvalidArgument);
         auto added = std::vector<std::unique_ptr<VolumeState>>{};

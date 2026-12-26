@@ -1,6 +1,9 @@
+using LiberaFx.Tests;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 
 // #376: a fast weapon for the three engines' tests. Every "fire" spawns one instance of the Spawnable Group "Shot",
@@ -30,6 +33,25 @@ internal static class InstanceLimitFixtures
         File.WriteAllBytes(Path.Combine(folder, "InstanceLimit.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         File.WriteAllBytes(Path.Combine(folder, "InstanceLimit.container"), shot.Id.ToByteArray(bigEndian: true));
         WriteSharedModel(folder);
+        // Every shot has fluids: ManyFluids.lfxp small ones, a flat one and a volume, of which many run at once; LargeFluid.lfxp one of
+        // 144 MiB, of which an effect holds three (limit effect-gpu-memory).
+        WriteFluids(folder, "ManyFluids", new GpuEditorState { Fluid2D = new Fluid2DSettings { Width = 16, Height = 16 } },
+            new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke, 16) });
+        WriteFluids(folder, "LargeFluid", new GpuEditorState { Fluid2D = new Fluid2DSettings { Width = 1024, Height = 1024, PressureIterations = 1 } });
+    }
+
+    private static void WriteFluids(string folder, string name, params GpuEditorState[] fluids)
+    {
+        var shot = Node("SpawnableGroup") with
+        {
+            Name = "Shot",
+            ChildGraph = new GraphSnapshot([Node("LifeTime", ("seconds", ShotLife)), LocalFieldTestGraphs.Container([.. fluids.Select(state =>
+                GpuParticleEditorService.WithState(Node(state.Fluid3D is null ? "Fluid2D" : "Fluid3D"), state))])], [])
+        };
+        var fire = Node("InputSignal", ("name", "fire"));
+        var graph = new GraphSnapshot([fire, shot], [new(fire.Id, shot.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
+        GraphValidator.ValidateDocument(graph);
+        File.WriteAllBytes(Path.Combine(folder, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
     }
 
     /// <summary>#394: the same weapon, but every shot shows one fixed model with many triangles. The instances share the

@@ -758,6 +758,7 @@ namespace LiberaFx.Unity
                 effectForced = false;
                 LastSimulationBatchSize = 0;
                 renderStatistics.Reset();
+                renderStatistics.owner = this;
                 cancelledBatchScopes.Clear();
                 LastError = null;
                 ReleaseDefinitions();

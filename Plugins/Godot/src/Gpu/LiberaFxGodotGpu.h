@@ -61,7 +61,7 @@ public:
     static auto create(const SpawnablePackage& package,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings,
         std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel = {},
-        const SpriteMaterialResolver& resolveSpriteMaterial = {}) -> Result;
+        const SpriteMaterialResolver& resolveSpriteMaterial = {}, const std::string& effectName = {}) -> Result;
     // #304: makes the compute programs (shared by every player) that create() of this package will need, without its
     // buffers, so its first play does not compile. Main thread; nothing happens without a RenderingDevice or GPU particles.
     static void prewarmPrograms(const SpawnablePackage& package,

@@ -55,6 +55,14 @@
         {
           "from": "gameio/SharedModel.lfxp",
           "to": "SharedModel.lfxp"
+        },
+        {
+          "from": "gameio/ManyFluids.lfxp",
+          "to": "ManyFluids.lfxp"
+        },
+        {
+          "from": "gameio/LargeFluid.lfxp",
+          "to": "LargeFluid.lfxp"
         }
       ],
       "repoFiles": [],
