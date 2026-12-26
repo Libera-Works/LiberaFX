@@ -26,6 +26,11 @@ void PrepareMaster(UMaterial& material);
 // #518, game thread: what FLiberaMaterialWait asks on the render thread, for a decal. The engine asks nobody whether to draw one, so it is
 // hidden and shown from the game thread.
 bool IsHeldBack(const UMaterialInterface* material, ERHIFeatureLevel::Type level);
+
+// #518, game thread: whether a view can get this material of the post process. Unreal puts its own default one on the whole screen as long as
+// a shader is missing. The first call asks for all shaders of the material, whoever made it: LIBERA gives it to the view. True as well when it
+// does not compile, so that its author sees that.
+bool IsScreenReady(UMaterialInterface& material, ERHIFeatureLevel::Type level);
 #endif
 
 // #518: a primitive that draws with one of LIBERA's opaque or masked masters is not drawn while the editor compiles its shaders.

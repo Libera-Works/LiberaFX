@@ -2,6 +2,7 @@
 
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "LiberaCompilingMaterials.h"
 #include "LiberaPostProcessMaterials.h"
 #include "Render/LiberaPostProcess.h"
 
@@ -65,6 +66,12 @@ void ALiberaPostProcessController::PostRegisterAllComponents()
     Super::PostRegisterAllComponents();
     auto* world = GetWorld();
     auto* subsystem = world ? world->GetSubsystem<ULiberaPostProcessSubsystem>() : nullptr;
+#if WITH_EDITOR
+    // Asks for their shaders now, so that they are there when an effect first needs them.
+    if (world && !HasAnyFlags(RF_ClassDefaultObject))
+        for (const auto& material : Materials)
+            if (material) LiberaCompilingMaterials::IsScreenReady(*material, world->GetFeatureLevel());
+#endif
     if (!subsystem || subsystem->AddController(this)) return;
     UE_LOG(LogLiberaPostProcess, Warning, TEXT("LIBERA FX: '%s' does nothing, because the world already has a LIBERA Post Process Controller. Remove one of them."), *GetName());
 }

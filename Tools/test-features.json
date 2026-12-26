@@ -4160,6 +4160,7 @@
           "Libera.Render.CompilingMaterial",
           "Libera.Render.CompilingMaterialTold",
           "Libera.Render.MaterialsOnDemand",
+          "Libera.Render.PostProcessReady",
           "Libera.Runtime.Spawnable.GeneratedDrawFramebuffer"
         ],
         "godot": ["real_graphics_render_smoke"],
@@ -5227,7 +5228,7 @@
       "tests": {
         "dotnet": ["--post-process"],
         "ctest": ["liberafx_post_process_tests"],
-        "unreal": ["Libera.Runtime.PostProcessController", "Libera.Runtime.PostProcessRadialBlur"],
+        "unreal": ["Libera.Runtime.PostProcessController", "Libera.Runtime.PostProcessRadialBlur", "Libera.Render.PostProcessReady"],
         "godot": ["post_process_views_smoke", "post_process_controller_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp"]
       },

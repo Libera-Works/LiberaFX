@@ -26,6 +26,7 @@
 #include "Procedural/LiberaSpriteMaterials.h"
 #include "Render/LiberaCompilingMaterials.h"
 #include "Render/LiberaDecalPool.h"
+#include "Render/LiberaPostProcessController.h"
 
 namespace LiberaCompilingMaterialTests
 {
@@ -509,6 +510,99 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
         effect->GetOwner()->Destroy();
         world->SendAllEndOfFrameUpdates();
     }
+    return true;
+}
+
+// #518: a material of the post process that is not ready is no part of the picture; Unreal would put its own default one on the whole
+// screen. A Post Process Controller gives it to the view when its shaders are there.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPostProcessReadyTest, "Libera.Render.PostProcessReady",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaPostProcessReadyTest::RunTest(const FString&)
+{
+    using namespace LiberaCompilingMaterialTests;
+    using namespace LiberaNativeRenderRhiTests;
+    if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5)
+        return LiberaTestSkip::Skip(*this, TEXT("gpu:sm5"), TEXT("needs a real SM5 RHI"));
+    auto* cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    auto* world = CreateWorld(*this, TEXT("LiberaPostProcessReadyWorld"));
+    if (!TestNotNull(TEXT("The engine's cube"), cube) || !world) return false;
+    ON_SCOPE_EXIT
+    {
+        DestroyWorld(world);
+        FlushRenderingCommands();
+    };
+    // A grey cube on black; the material of the post process makes the whole screen green.
+    const TStrongObjectPtr<UMaterial> grey(NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient));
+    grey->SetShadingModel(MSM_Unlit);
+    auto* half = NewObject<UMaterialExpressionConstant>(grey.Get());
+    half->R = 0.5f;
+    grey->GetExpressionCollection().AddExpression(half);
+    grey->GetEditorOnlyData()->EmissiveColor.Connect(0, half);
+    grey->PostEditChange();
+    grey->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+    auto* actor = world->SpawnActor<AStaticMeshActor>();
+    actor->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+    actor->GetStaticMeshComponent()->SetStaticMesh(cube);
+    actor->GetStaticMeshComponent()->SetMaterial(0, grey.Get());
+    actor->SetActorScale3D(FVector(3));
+    auto capture = CreateCapture(*world, FVector::ZeroVector, 400.0);
+    capture.Component->ShowFlags.SetPostProcessing(true);
+    capture.Component->ShowFlags.SetPostProcessMaterial(true);
+    capture.Component->ShowFlags.SetTemporalAA(false);
+    capture.Component->ShowFlags.SetBloom(false);
+    capture.Component->bAlwaysPersistRenderingState = true; // the exposure of the pictures is one
+    capture.Component->PostProcessBlendWeight = 1;
+    capture.Component->PostProcessSettings.bOverride_AutoExposureMethod = true;
+    capture.Component->PostProcessSettings.AutoExposureMethod = AEM_Manual;
+    capture.Component->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    capture.Component->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
+    auto pixels = TArray<FColor>{};
+    for (auto round = 0; round < 4; ++round)
+    {
+        if (!TestTrue(TEXT("The cube"), CapturePixels(*world, capture, pixels))) return false;
+        GShaderCompilingManager->FinishAllCompilation();
+    }
+    const auto bare = pixels;
+    if (!TestTrue(TEXT("The cube is grey"), bare[128 * 256 + 128].R > 60 && bare[128 * 256 + 128].R == bare[128 * 256 + 128].G)) return false;
+    const auto look = [&](int32& changed, int32& wrong)
+    {
+        changed = wrong = 0;
+        if (!CapturePixels(*world, capture, pixels)) return false;
+        for (auto index = 0; index < pixels.Num(); ++index)
+        {
+            const auto &now = pixels[index], &old = bare[index];
+            const auto other = FMath::Max3(FMath::Abs(now.R - old.R), FMath::Abs(now.G - old.G), FMath::Abs(now.B - old.B)) > 24; // the picture has a noise
+            changed += other;
+            wrong += other && now.G <= 2 * FMath::Max(now.R, now.B);
+        }
+        return true;
+    };
+    const auto places = [&] { return FString::Printf(TEXT("the middle %s, a corner %s"), *pixels[128 * 256 + 128].ToString(), *pixels[8 * 256 + 8].ToString()); };
+
+    const TStrongObjectPtr<UMaterial> material(NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient));
+    material->MaterialDomain = MD_PostProcess;
+    material->BlendableLocation = BL_SceneColorBeforeDOF;
+    material->GetEditorOnlyData()->EmissiveColor.Connect(0, NewGreen(*material));
+    material->PostEditChange();
+    auto* controller = world->SpawnActor<ALiberaPostProcessController>();
+    if (!TestNotNull(TEXT("The Controller"), controller)) return false;
+    controller->Materials.Reset();
+    auto changed = 0, wrong = 0;
+    if (!TestTrue(TEXT("The picture with a Controller"), look(changed, wrong))) return false;
+    TestEqual(*FString::Printf(TEXT("Pixels that a Controller without a material changes (%s)"), *places()), changed, 0);
+    controller->Materials = {material.Get()}; // it reads no module, so every view gets it
+    if (!TestTrue(TEXT("The first picture"), look(changed, wrong))) return false;
+    LiberaTestCapture::Save(TEXT("post-process-first"), 256, pixels);
+    TestEqual(*FString::Printf(TEXT("Pixels that changed in the first picture (%s)"), *places()), changed, 0);
+    for (auto round = 0; round < 4; ++round)
+    {
+        GShaderCompilingManager->FinishAllCompilation();
+        if (!TestTrue(TEXT("A later picture"), look(changed, wrong))) return false;
+        TestEqual(*FString::Printf(TEXT("Pixels of another colour in a later picture (%s)"), *places()), wrong, 0);
+    }
+    LiberaTestCapture::Save(TEXT("post-process-ready"), 256, pixels);
+    TestEqual(*FString::Printf(TEXT("Pixels that changed when it is ready (%s)"), *places()), changed, pixels.Num());
     return true;
 }
 #endif

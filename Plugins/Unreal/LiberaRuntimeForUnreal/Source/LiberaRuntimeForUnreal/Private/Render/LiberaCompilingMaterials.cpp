@@ -4,6 +4,7 @@
 #include "MaterialDomain.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialRenderProxy.h"
 #include "Misc/App.h"
@@ -42,6 +43,34 @@ bool IsHeldBack(const UMaterialInterface* material, ERHIFeatureLevel::Type level
     if (!material || level != GMaxRHIFeatureLevel || !Solid().Contains(material->GetMaterial())) return false; // the level: as in IsOver
     const auto* resource = material->GetMaterialResource(GMaxRHIShaderPlatform);
     return !resource || !resource->IsGameThreadShaderMapComplete();
+}
+
+bool IsScreenReady(UMaterialInterface& material, ERHIFeatureLevel::Type level)
+{
+    check(IsInGameThread());
+    if (!FApp::CanEverRender() || level != GMaxRHIFeatureLevel) return true; // the level: as in IsOver
+    static TMap<TWeakObjectPtr<UMaterialInterface>, bool> known; // ready once: a later edit shows as it does with any material
+    const auto* over = known.Find(&material);
+    if (over && *over) return true;
+    const auto isReady = [&]
+    {
+        const auto* resource = material.GetMaterialResource(GMaxRHIShaderPlatform);
+        return resource && (resource->IsGameThreadShaderMapComplete() || !resource->GetCompileErrors().IsEmpty());
+    };
+    auto ready = isReady();
+    if (!ready && !over)
+    {
+        // An instance that changes the place in the post process has shaders of its own; any other has those of its parent.
+        auto* owner = &material;
+        for (auto* instance = Cast<UMaterialInstance>(owner); instance && !instance->bHasStaticPermutationResource && instance->Parent;
+             instance = Cast<UMaterialInstance>(owner)) owner = instance->Parent;
+        owner->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        ready = isReady();
+        for (auto item = known.CreateIterator(); item; ++item)
+            if (!item->Key.IsValid()) item.RemoveCurrent();
+    }
+    known.Add(&material, ready);
+    return ready;
 }
 
 void FLiberaMaterialWait::Start(TConstArrayView<UMaterialInterface*> materials)

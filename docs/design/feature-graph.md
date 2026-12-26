@@ -1735,7 +1735,7 @@ Mandatory Render Graph between simulation and renderers: contract, compilation, 
 | --- | --- | --- |
 | Logic | .NET | `--render-graph` (smoke), `--editor-checks` |
 | Native | ctest | `liberafx_render_graph_tests` (smoke), `liberafx_render_queue_tests` |
-| Engine | Unreal | `Libera.Runtime.Rendering.NativePrimitiveContracts` (smoke), `Libera.Runtime.Rendering.OpaqueBatchCompatibility`, `Libera.Runtime.Rendering.RealRhiAcceptance`, `Libera.Render.CompilingMaterial`, `Libera.Render.CompilingMaterialTold`, `Libera.Render.MaterialsOnDemand`, `Libera.Runtime.Spawnable.GeneratedDrawFramebuffer` |
+| Engine | Unreal | `Libera.Runtime.Rendering.NativePrimitiveContracts` (smoke), `Libera.Runtime.Rendering.OpaqueBatchCompatibility`, `Libera.Runtime.Rendering.RealRhiAcceptance`, `Libera.Render.CompilingMaterial`, `Libera.Render.CompilingMaterialTold`, `Libera.Render.MaterialsOnDemand`, `Libera.Render.PostProcessReady`, `Libera.Runtime.Spawnable.GeneratedDrawFramebuffer` |
 | Engine | Godot | `real_graphics_render_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunInstancingParity`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunOrdering`, `LiberaFx.Unity.Editor.LiberaFxSpawnableRenderVerification.Run` |
 
@@ -1992,7 +1992,7 @@ Procedural models, textures and materials: graph lowering, native pixel/model ev
 | --- | --- | --- |
 | Logic | .NET | `--post-process` (smoke) |
 | Native | ctest | `liberafx_post_process_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.PostProcessController` (smoke), `Libera.Runtime.PostProcessRadialBlur` |
+| Engine | Unreal | `Libera.Runtime.PostProcessController` (smoke), `Libera.Runtime.PostProcessRadialBlur`, `Libera.Render.PostProcessReady` |
 | Engine | Godot | `post_process_views_smoke`, `post_process_controller_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp` |
 

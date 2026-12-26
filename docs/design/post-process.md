@@ -176,6 +176,10 @@ are blended (`ISceneViewExtension::SetupView`), through the engine's own `Overri
 instance, which gets this view's values and buffer. The buffer is a render target for each view, filled before the engine's
 first post process pass.
 
+While the editor compiles a material of the post process, Unreal draws its own default one over the whole screen. So the Controller asks for
+the shaders when the level opens, and gives a material to a view only when they are there (#518). A material that does not compile is given, so
+that its author sees it. An instance in a Post Process Volume is the engine's to draw: the Controller cannot hold that one back.
+
 ### 5.2 Unity
 
 Shipped in `Runtime/PostProcess`: for each module `Libera<Module>.shader` and `Libera<Module>.mat`. They are files in the repository.
