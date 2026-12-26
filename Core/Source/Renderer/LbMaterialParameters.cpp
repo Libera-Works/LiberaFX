@@ -81,6 +81,13 @@ auto MaterialParameters::port(std::int64_t channel) const noexcept -> std::int32
         ? static_cast<std::int32_t>(index) : -1;
 }
 
+auto MaterialParameters::animation() const noexcept -> std::int32_t
+{
+    // A parameter of the project may lie on the same channel; it has a name.
+    const auto block = port(kLbVertexAnimationChannel);
+    return block >= 0 && names[static_cast<std::size_t>(block)].empty() ? block : -1;
+}
+
 auto MaterialParameters::reach(const double* rows, std::size_t stride, std::size_t count) const noexcept -> double
 {
     const auto block = port(kLbWorldOffsetChannel);
@@ -99,12 +106,12 @@ template <typename Row>
 static void writeBlocks(const MaterialParameters& parameters, const Row* row, float* destination, const EffectToHost& host) noexcept
 {
     const auto offset = parameters.port(kLbWorldOffsetChannel), direction = parameters.port(kLbWorldDirectionChannel);
-    const auto animation = parameters.port(kLbVertexAnimationChannel);
+    const auto animation = parameters.animation();
     for (auto index = std::int32_t{}; index < static_cast<std::int32_t>(parameters.blocks.size()); ++index, destination += 4)
     {
         const auto& block = parameters.blocks[static_cast<std::size_t>(index)];
         const auto port = index == offset || index == direction;
-        if (index == animation && parameters.names[static_cast<std::size_t>(index)].empty())
+        if (index == animation)
         {
             std::fill_n(destination, 4, 0.0f);
             const auto place = static_cast<float>(row[block.offset]);

@@ -23,6 +23,7 @@
     // x parts per particle, y part-major (a CPU sprite), z Order names the slots.
     { "name": "Info", "type": "uint4" },
     // Per block: the first of its four floats in the output row, or 0xffffffff for the constant in Values.
+    // #351: 0x80000000 beside it: one number, for the third lane (the place in a Vertex Animation; Core: kLbVertexAnimationBit).
     { "name": "Offsets", "type": "uint4", "arrayLength": 9 },
     // #375, WriteWorld: a world port has 0x40000000 in its offset, and its value says how it turns (Core: EffectToHost::code), as its
     // constant is always 0. So the ports take no room here, and a draw without them sends nothing for them.

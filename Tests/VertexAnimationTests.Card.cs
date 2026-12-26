@@ -32,6 +32,7 @@ internal static partial class VertexAnimationTests
             Screen(folder);
             Package();
             Pin();
+            Gpu();
             WavingStrip();
             ButterflyFlights();
             Butterfly();

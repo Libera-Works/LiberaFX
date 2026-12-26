@@ -45,6 +45,25 @@ auto ribbonValueRows(Reader& reader, const json::Value& render, ScopePayload& sc
     return true;
 }
 
+// #351: a renderer whose Procedural Model is a Vertex Animation has the place in it, and no other renderer has one.
+auto animationPlaces(Reader& reader, const json::Value& render, const ScopePayload& scope) -> bool
+{
+    auto resources = draw::RenderDescription{};
+    auto parsed = false;
+    for (const auto& program : scope.programs)
+        for (const auto& renderer : program.renderers)
+        {
+            const auto placed = renderer.materialParameters.animation() >= 0;
+            if (!renderer.proceduralModel && !placed) continue;
+            if (!parsed && !draw::detail::procedural(reader, render, resources)) return false;
+            parsed = true;
+            const auto* model = renderer.proceduralModel ? draw::findProcedural(resources, *renderer.proceduralModel) : nullptr;
+            if ((model && model->kind == draw::ProceduralKind::VertexAnimation) != placed)
+                return reader.fail("rendererBindings.animationOffset", "a Vertex Animation needs it, and nothing else has it");
+        }
+    return true;
+}
+
 // #391: what is off at the Feature Level. A ribbon goes; the renderer stays, because every program has one, but names nothing that
 // an engine would have to make: its entry is off at every tier, so it is never drawn while the particles live on.
 void leaveOut(const levels::DrawLevels& levels, Program& program)
@@ -410,7 +429,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
         scope.programs.push_back(std::move(program));
     }
     for (auto& program : scope.programs) leaveOut(scope.levels, program);
-    if (!ribbonValueRows(reader, render, scope)) return false;
+    if (!ribbonValueRows(reader, render, scope) || !animationPlaces(reader, render, scope)) return false;
     if (!bindings.rates.empty()) return reader.fail("gpuSpawnRates", "a spawn rate binding names no GPU particle program");
     if (!bindings.discontinuity.empty()) return reader.fail("gpuDiscontinuity", "a binding names no GPU particle program");
     if (!bindings.bursts.empty()) return reader.fail("gpuBurstTriggers", "a burst trigger names no GPU particle program");

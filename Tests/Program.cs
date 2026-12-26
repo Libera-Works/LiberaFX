@@ -424,6 +424,7 @@ internal static class Program
                 LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(args is [.., "shrink"]
                     ? LiberaFx.Tests.DirectDrawShrinkTests.Graph()
                     : args is [.., "animation"] ? LiberaFx.Tests.VertexAnimationTests.Moving()
+                    : args is [.., "gpu-animation"] ? LiberaFx.Tests.VertexAnimationTests.MovingOnGpu()
                     : LiberaFx.Tests.DirectDrawTests.Sample(out _, args.Length == 3 ? args[2] : "sprite"))));
             return;
         }

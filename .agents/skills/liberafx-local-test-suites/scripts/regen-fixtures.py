@@ -71,6 +71,7 @@ WRITERS = [
     ['--direct-draw-fixture', 'direct-shrink.lfxp', 'shrink'],
     ['--direct-draw-fixture', 'direct-sprite.lfxp', 'sprite'],
     ['--direct-draw-fixture', 'vertex-animation.lfxp', 'animation'],
+    ['--direct-draw-fixture', 'vertex-animation-gpu.lfxp', 'gpu-animation'],
     ['--particle-sample-fixtures', 'samples'],
     ['--particle-material-fixtures'],
     ['--preview-debug', 'preview'],

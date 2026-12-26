@@ -673,7 +673,7 @@ auto proceduralReferences(Reader& reader, RenderDescription& description) -> boo
         // #351: a Vertex Animation takes the place of a Procedural Model, and its draw has the place in the animation.
         const auto* model = draw.proceduralModel ? findProcedural(description, *draw.proceduralModel) : nullptr;
         const auto moves = model && model->kind == ProceduralKind::VertexAnimation;
-        if (moves != (draw.materialParameters.port(kLbVertexAnimationChannel) >= 0))
+        if (moves != (draw.materialParameters.animation() >= 0))
             return reader.fail("draws[" + std::to_string(index) + "].animationOffset", "a Vertex Animation needs it, and nothing else has it");
         if ((!moves && !check(draw.proceduralModel, ProceduralKind::Model, "proceduralModel")) ||
             !check(draw.proceduralTexture, ProceduralKind::Texture, "proceduralTexture") ||

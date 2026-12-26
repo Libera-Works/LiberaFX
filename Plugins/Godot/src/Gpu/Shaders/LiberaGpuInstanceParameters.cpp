@@ -107,6 +107,11 @@ void LiberaWriteParameters(uvec3 id, bool world)
                 LiberaParameterLane(_Outputs[from + axis.y], 0.0) * sign(value.y),
                 LiberaParameterLane(_Outputs[from + axis.z], 0.0) * sign(value.z), 0.0) * value.w;
         }
+        else if ((offset & 0xc0000000u) == 0x80000000u)
+        {
+            // #351 the place in a Vertex Animation: one number, in the third lane.
+            value = vec4(0.0, 0.0, LiberaParameterLane(_Outputs[row + (offset & 0x3fffffffu)], 0.0), 0.0);
+        }
         else if (offset != 0xffffffffu)
         {
             value = vec4(LiberaParameterLane(_Outputs[row + offset], value.x),
@@ -238,6 +243,11 @@ void LiberaWriteParameters(uvec3 id, bool world)
             value = vec4(LiberaParameterLane(_Outputs[from + axis.x], 0.0) * sign(value.x),
                 LiberaParameterLane(_Outputs[from + axis.y], 0.0) * sign(value.y),
                 LiberaParameterLane(_Outputs[from + axis.z], 0.0) * sign(value.z), 0.0) * value.w;
+        }
+        else if ((offset & 0xc0000000u) == 0x80000000u)
+        {
+            // #351 the place in a Vertex Animation: one number, in the third lane.
+            value = vec4(0.0, 0.0, LiberaParameterLane(_Outputs[row + (offset & 0x3fffffffu)], 0.0), 0.0);
         }
         else if (offset != 0xffffffffu)
         {

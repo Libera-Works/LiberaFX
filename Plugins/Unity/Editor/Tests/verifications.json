@@ -28,6 +28,7 @@
       "group": true,
       "env": {
         "LIBERAFX_VERTEX_ANIMATION_FIXTURE": "{fixtures}/vertex-animation.lfxp",
+        "LIBERAFX_VERTEX_ANIMATION_GPU_FIXTURE": "{fixtures}/vertex-animation-gpu.lfxp",
         "LIBERAFX_VERTEX_ANIMATION_FILES": "{repo}/Tests/Fixtures/VertexAnimation"
       },
       "draws": true,

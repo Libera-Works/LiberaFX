@@ -41,6 +41,7 @@
 //    played in four ways. At 2.5 s the Direct Draw is in the middle of the clip (the effect's time), the particle that was born at
 //    0.25 s and lives for ever at a quarter, the one whose pin Animation holds 0.75 there, and the one without a loop at its end.
 //    The outer edge of a box is 0.49 m from its middle when whole and 1.24 m when broken.
+//  - The same boxes drawn by four GPU particles (-LiberaVertexAnimationGpuFixture=vertex-animation-gpu.lfxp).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVertexAnimationTest, "Libera.Runtime.VertexAnimation",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -212,48 +213,27 @@ bool Poses(FAutomationTestBase& test, UWorld* world, AActor* actor, const FStrin
     }
     return true;
 }
-}
 
-bool FLiberaVertexAnimationTest::RunTest(const FString&)
+// The effect of the Godot and Unity checks. gpu: the one whose four boxes are drawn by GPU particles.
+bool Effect(FAutomationTestBase& test, UWorld* world, AActor* actor, const FString& fixture, bool gpu)
 {
-    using namespace LiberaVertexAnimationTest;
-    auto files = FString{}, fixture = FString{};
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVertexAnimationFiles="), files))
-        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaVertexAnimationFiles"));
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVertexAnimationFixture="), fixture))
-        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaVertexAnimationFixture"));
-    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
-        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
-    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
-    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
-    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    ULiberaSpawnableComponent* effect = nullptr;
+    const auto draws = !GUsingNullRHI;
+    const auto* particles = gpu ? TEXT("GPU particles") : TEXT("CPU particles");
+    auto bytes = TArray<uint8>{};
+    if (!test.TestTrue(TEXT("Read ") + fixture, FFileHelper::LoadFileToArray(bytes, *fixture))) return false;
+    auto* package = NewObject<ULiberaSpawnableAsset>();
+    if (!test.TestEqual(TEXT("Accept ") + fixture, package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
     ON_SCOPE_EXIT
     {
-        if (effect) effect->Stop();
-        FlushRenderingCommands();
-        world->DestroyWorld(false);
-        GEngine->DestroyWorldContext(world);
+        effect->Stop();
+        effect->DestroyComponent();
     };
-    auto* actor = world->SpawnActor<AActor>();
-    auto* root = NewObject<USceneComponent>(actor);
-    actor->SetRootComponent(root);
-    root->RegisterComponent();
-    const auto draws = !GUsingNullRHI;
-    if (draws)
-        for (const auto* name : {TEXT("Flag.lfbk"), TEXT("BreakingBox.lfbk")})
-            if (!Poses(*this, world, actor, files / name)) return false;
-
-    auto bytes = TArray<uint8>{};
-    if (!TestTrue(TEXT("Read vertex-animation.lfxp"), FFileHelper::LoadFileToArray(bytes, *fixture))) return false;
-    auto* package = NewObject<ULiberaSpawnableAsset>();
-    if (!TestEqual(TEXT("Accept vertex-animation.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
-    effect = NewObject<ULiberaSpawnableComponent>(actor);
     effect->bAutoPlay = false;
     effect->Package = package;
     actor->AddInstanceComponent(effect);
     effect->RegisterComponent();
-    if (!TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+    if (!test.TestEqual(*FString::Printf(TEXT("Play: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
     // Effect X is the engine's Y and effect Y its Z; 12 m across.
     constexpr auto width = 640, height = 240;
     constexpr auto pixelsPerMetre = width / 12.0;
@@ -268,10 +248,10 @@ bool FLiberaVertexAnimationTest::RunTest(const FString&)
     {
         tick(1 / 30.0f);
         LiberaTestFrame::End();
-        if (!TestTrue(*FString::Printf(TEXT("The effect plays at %.2f s: %s"), frame / 30.0, *effect->LastError),
+        if (!test.TestTrue(*FString::Printf(TEXT("%s: the effect plays at %.2f s: %s"), particles, frame / 30.0, *effect->LastError),
                 effect->LastError.IsEmpty())) return false;
         if (!draws || (frame != 6 && frame != 75)) continue;
-        const auto lit = Lit(world, view, FString::Printf(TEXT("effect %d"), frame), [&] { tick(0); });
+        const auto lit = Lit(world, view, FString::Printf(TEXT("%s effect %d"), particles, frame), [&] { tick(0); });
         // Where the outer edge of each box is; -1: it is not born yet.
         const auto places = frame == 6 ? std::array{0.2, -1.0, 0.75, 0.2} : std::array{0.5, 0.25, 0.75, 1.0};
         const TCHAR* names[] = {TEXT("with the effect's time"), TEXT("of the particle"), TEXT("with a wired place"), TEXT("without a loop")};
@@ -284,7 +264,7 @@ bool FLiberaVertexAnimationTest::RunTest(const FString&)
                     const auto distance = inside ? reach - 0.07 : reach + 0.07;
                     const auto column = FMath::FloorToInt32(width / 2 + (-4.5 + 3 * box + corner.X * distance) * pixelsPerMetre);
                     const auto row = FMath::FloorToInt32(height / 2 - corner.Y * distance * pixelsPerMetre);
-                    TestEqual(*FString::Printf(TEXT("The box %s at %.2f s, %.2f m from its middle, corner %s"), names[box], frame / 30.0, distance,
+                    test.TestEqual(*FString::Printf(TEXT("%s: the box %s at %.2f s, %.2f m from its middle, corner %s"), particles, names[box], frame / 30.0, distance,
                         *corner.ToString()), lit[row * width + column], inside && places[box] >= 0);
                 }
         }
@@ -292,7 +272,42 @@ bool FLiberaVertexAnimationTest::RunTest(const FString&)
     auto logical = 0, primitives = 0, opaque = 0, batches = 0, live = 0, capacity = 0;
     auto submitted = uint64{};
     effect->GetNativeRenderSubmissionStats(logical, primitives, opaque, batches, live, capacity, submitted);
-    TestEqual(TEXT("Four cards draw once each"), batches, 4);
+    if (!gpu) test.TestEqual(TEXT("Four cards draw once each"), batches, 4);
+    return true;
+}
+}
+
+bool FLiberaVertexAnimationTest::RunTest(const FString&)
+{
+    using namespace LiberaVertexAnimationTest;
+    auto files = FString{}, fixture = FString{}, gpuFixture = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVertexAnimationFiles="), files))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaVertexAnimationFiles"));
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVertexAnimationFixture="), fixture))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaVertexAnimationFixture"));
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaVertexAnimationGpuFixture="), gpuFixture))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaVertexAnimationGpuFixture"));
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        FlushRenderingCommands();
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor);
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    const auto draws = !GUsingNullRHI;
+    if (draws)
+        for (const auto* name : {TEXT("Flag.lfbk"), TEXT("BreakingBox.lfbk")})
+            if (!Poses(*this, world, actor, files / name)) return false;
+
+    if (!Effect(*this, world, actor, fixture, false) || (draws && !Effect(*this, world, actor, gpuFixture, true))) return false;
     return !HasAnyErrors();
 }
 #endif

@@ -4278,6 +4278,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_Moving_*.uasset",
         "Plugins/Unity/Runtime/LiberaVertexAnimation.*",
         "Plugins/Unity/Runtime/Procedural/LiberaFxVertexAnimation.cs",
+        "Plugins/Unity/Runtime/Resources/LiberaModelMovement.hlsl",
         "Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelRenderer.Movement.cs",
         "Plugins/Unity/Editor/Tests/Renderer/Model/LiberaVertexAnimationVerification.cs",
         "Plugins/Godot/src/Gpu/Shaders/LiberaVertexAnimation.*",

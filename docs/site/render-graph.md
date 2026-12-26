@@ -183,7 +183,7 @@ Used by **CPU Model Renderer** and **GPU Model Renderer**.
 | Scale | Vector3 | — | (1, 1, 1) |
 | Color | Color | — | Particle Color |
 
-While the renderer's Model is a [Vertex Animation](vertex-animation.md), a CPU Model Renderer also has **Animation** (Float):
+While the renderer's Model is a [Vertex Animation](vertex-animation.md), a CPU or GPU Model Renderer also has **Animation** (Float):
 the place in the animation, 0 to 1. Not wired, the animation plays by itself.
 
 The axes turn the model; Scale multiplies it. Color reaches the model's

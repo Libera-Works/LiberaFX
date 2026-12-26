@@ -23,8 +23,9 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>
-    /// The movement of a Vertex Animation (#351, docs/design/vertex-animation.md) in the host's axes and units. The compute step
-    /// that writes a model's copies reads it (LiberaCpuModelExpand.compute), so the material needs to know nothing about it. A
+    /// The movement of a Vertex Animation (#351, docs/design/vertex-animation.md) in the host's axes and units. For a CPU model
+    /// the compute step that writes its copies reads it (LiberaCpuModelExpand.compute), for a GPU model its shader
+    /// (LiberaProceduralGpuModel.shader). A
     /// buffer has the texels, because a compute shader reads them one by one: no device lacks the format.
     /// </summary>
     internal sealed unsafe class LiberaFxVertexAnimation : IDisposable
@@ -44,8 +45,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern void libera_vertex_animation_release(IntPtr animation);
 
-        private static readonly int TexelsId = Shader.PropertyToID("_Movement"), WidthId = Shader.PropertyToID("_MovementWidth"),
-            ShapeId = Shader.PropertyToID("_MovementShape"), BoxMinId = Shader.PropertyToID("_MovementBoxMin"),
+        private static readonly int TexelsId = Shader.PropertyToID("_Movement"), ShapeId = Shader.PropertyToID("_MovementShape"), BoxMinId = Shader.PropertyToID("_MovementBoxMin"),
             BoxSizeId = Shader.PropertyToID("_MovementBoxSize");
         private readonly int width;
         private readonly Vector4 shape; // frames, rows a frame, loops, pieces
@@ -85,11 +85,22 @@ namespace LiberaFx.Unity
         {
             if (texels == null) throw new ObjectDisposedException(nameof(LiberaFxVertexAnimation));
             shader.SetBuffer(kernel, TexelsId, texels);
-            shader.SetInt(WidthId, width);
             shader.SetVector(ShapeId, shape);
-            shader.SetVector(BoxMinId, bounds.min);
+            shader.SetVector(BoxMinId, BoxMin);
             shader.SetVector(BoxSizeId, bounds.size);
         }
+
+        /// <summary>For a draw whose shader moves the vertices itself (LiberaModelMovement.hlsl).</summary>
+        internal void Bind(MaterialPropertyBlock block)
+        {
+            if (texels == null) throw new ObjectDisposedException(nameof(LiberaFxVertexAnimation));
+            block.SetBuffer(TexelsId, texels);
+            block.SetVector(ShapeId, shape);
+            block.SetVector(BoxMinId, BoxMin);
+            block.SetVector(BoxSizeId, bounds.size);
+        }
+
+        private Vector4 BoxMin => new Vector4(bounds.min.x, bounds.min.y, bounds.min.z, width);
 
         public void Dispose()
         {

@@ -151,7 +151,7 @@ void placeDrawBoxes(std::vector<Emitter>& emitters, const Node3D* root, const Sp
             {
                 const auto mesh = multiMesh->get_mesh();
                 place.valid = place.valid && mesh.is_valid();
-                const auto box = mesh.is_valid() ? mesh->get_aabb() : AABB{};
+                const auto box = emitter.movingBox ? *emitter.movingBox : mesh.is_valid() ? mesh->get_aabb() : AABB{};
                 const auto centre = box.get_center(), half = box.size * 0.5;
                 place.meshCentre = {centre.x, centre.y, centre.z};
                 place.meshExtent = {half.x, half.y, half.z};

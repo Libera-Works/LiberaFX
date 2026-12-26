@@ -14,7 +14,7 @@ namespace LiberaFx.Unity.Editor
     /// at any time and in a mirrored basis too. (2) The effect of the Godot smoke, in the built-in pipeline and URP: a box of eight
     /// cubes breaks, played in four ways; at 2.5 s the Direct Draw in the middle of the clip (the time of the effect), the particle
     /// that was born at 0.25 s and lives for ever at a quarter, the one whose pin Animation holds 0.75 there, and the one without a
-    /// loop at its end. The outer edge of a box is 0.49 m from its middle when whole and 1.24 m when broken.
+    /// loop at its end. (3) The same boxes drawn by four GPU particles. The outer edge of a box is 0.49 m from its middle when whole and 1.24 m when broken.
     /// </summary>
     public static class LiberaVertexAnimationVerification
     {
@@ -41,12 +41,14 @@ namespace LiberaFx.Unity.Editor
                     Poses(Path.Combine(files, name), CoordinateBasis.Unreal);
                 }
                 LiberaVisualScene.UsePipeline(null);
-                Draw("built-in");
+                Draw("built-in", false);
+                Draw("built-in GPU", true);
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 if (urp)
                 {
                     LiberaVisualScene.UsePipeline(urp);
-                    Draw("URP");
+                    Draw("URP", false);
+                    Draw("URP GPU", true);
                 }
                 else
                 {
@@ -129,10 +131,12 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        private static void Draw(string name)
+        // gpu: the same boxes, each drawn by one GPU particle.
+        private static void Draw(string name, bool gpu)
         {
-            var path = Environment.GetEnvironmentVariable("LIBERAFX_VERTEX_ANIMATION_FIXTURE");
-            Require(Path.IsPathRooted(path ?? "") && File.Exists(path), "Supply LIBERAFX_VERTEX_ANIMATION_FIXTURE.");
+            var variable = gpu ? "LIBERAFX_VERTEX_ANIMATION_GPU_FIXTURE" : "LIBERAFX_VERTEX_ANIMATION_FIXTURE";
+            var path = Environment.GetEnvironmentVariable(variable);
+            Require(Path.IsPathRooted(path ?? "") && File.Exists(path), "Supply " + variable + ".");
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             package.SetPackageBytes(File.ReadAllBytes(path));
@@ -164,7 +168,7 @@ namespace LiberaFx.Unity.Editor
                     // Where the outer edge of each box is; -1: it is not born yet.
                     Boxes(name, camera, pixels, frame, frame == 6 ? new[] { 0.2f, -1f, 0.75f, 0.2f } : new[] { 0.5f, 0.25f, 0.75f, 1f });
                 }
-                Require(component.RenderStatistics.activeSubmissions == 4, name + ": four cards draw once each, not " + component.RenderStatistics.activeSubmissions + " times.");
+                if (!gpu) Require(component.RenderStatistics.activeSubmissions == 4, name + ": four cards draw once each, not " + component.RenderStatistics.activeSubmissions + " times.");
                 Released(component);
             }
             finally

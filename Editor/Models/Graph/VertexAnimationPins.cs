@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
@@ -22,7 +23,8 @@ public static class VertexAnimationPins
     private sealed record Playing(bool Loop, float Seconds);
 
     public static bool Is(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.TypeName == NodeType;
-    public static bool Supports(GraphNodeKind renderer) => GraphNodeDefinition.Find(renderer)?.TypeName == "CpuParticleModelDraw";
+    public static bool Supports(GraphNodeKind renderer) =>
+        GraphNodeDefinition.Find(renderer)?.TypeName is "CpuParticleModelDraw" or GpuRenderGraph.ModelRendererName;
 
     public static bool Shown(IReadOnlyList<NodeParameterSnapshot>? output) =>
         output?.FirstOrDefault(parameter => parameter.Id == Parameter)?.Value.ValueKind == JsonValueKind.True;

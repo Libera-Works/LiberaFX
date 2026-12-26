@@ -4,7 +4,8 @@ extends SceneTree
 # at 2.5 s each is somewhere else: the Direct Draw in the middle (the time of the effect), the particle that was born at 0.25 s
 # and lives for ever at a quarter, the one whose pin Animation holds 0.75 there, and the one without a loop at its end.
 # The outer edge of a box is 0.49 m from its middle when whole and 1.24 m when broken.
-# Fixture: CommentImageSmokeTests --direct-draw-fixture res://vertex-animation.lfxp animation.
+# The second effect has the same four boxes, each drawn by one GPU particle.
+# Fixtures: CommentImageSmokeTests --direct-draw-fixture res://vertex-animation.lfxp animation (and -gpu.lfxp gpu-animation).
 
 const SIZE := Vector2i(640, 240)
 const EXTENSION := "res://liberafx.gdextension"
@@ -18,9 +19,6 @@ func run() -> void:
 	if not GDExtensionManager.is_extension_loaded(EXTENSION):
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK, "Extension library loaded"):
 			return
-	var package := FileAccess.get_file_as_bytes("res://vertex-animation.lfxp")
-	if not check(not package.is_empty(), "The fixture is available"):
-		return
 	var view := SubViewport.new()
 	view.size = SIZE
 	view.own_world_3d = true
@@ -39,10 +37,23 @@ func run() -> void:
 	view.add_child(camera)
 	camera.look_at_from_position(Vector3(0, 0, 10), Vector3.ZERO)
 	camera.make_current()
+	if not await play(view, camera, "res://vertex-animation.lfxp", "CPU particles"):
+		return
+	# The Compatibility renderer has no GPU particles.
+	if RenderingServer.get_rendering_device() != null and not await play(view, camera, "res://vertex-animation-gpu.lfxp", "GPU particles"):
+		return
+	print("PASS: a Vertex Animation plays with the effect's time, with a particle's age, from its pin, and stops without a loop")
+	quit(0)
+
+
+func play(view: SubViewport, camera: Camera3D, path: String, particles: String) -> bool:
+	var package := FileAccess.get_file_as_bytes(path)
+	if not check(not package.is_empty(), "The fixture %s is available" % path):
+		return false
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	view.add_child(player)
-	if not check(player._play_package(package) == 0, "The effect loads"):
-		return
+	if not check(player._play_package(package) == 0, particles + ": the effect loads"):
+		return false
 	player.set_process_internal(false)
 	# Where the outer edge of each box is, by the effect's time: 0.49 + 0.75 * place.
 	var edge := func(place: float) -> float: return 0.49 + 0.75 * place
@@ -50,8 +61,8 @@ func run() -> void:
 	var names := ["with the effect's time", "of the particle", "with a wired place", "without a loop"]
 	for frame in 76:
 		var result: int = player._advance(0.0 if frame == 0 else 1.0 / 30.0)
-		if not check(result == 0, "The effect goes on at %.2f s (result %d)" % [frame / 30.0, result]):
-			return
+		if not check(result == 0, particles + ": the effect goes on at %.2f s (result %d)" % [frame / 30.0, result]):
+			return false
 		await process_frame
 		if not expected.has(frame):
 			continue
@@ -67,14 +78,13 @@ func run() -> void:
 				for probe in [[reach - 0.07, place >= 0.0], [reach + 0.07, false]]:
 					var at := Vector2i(camera.unproject_position(middle + corner * probe[0]))
 					var shown := image.get_pixelv(at).get_luminance() > 0.1
-					if not check(shown == probe[1], "At %.2f s the box %s is %s %.2f m from its middle, corner %s" %
+					if not check(shown == probe[1], particles + ": at %.2f s the box %s is %s %.2f m from its middle, corner %s" %
 							[frame / 30.0, names[index], "drawn" if shown else "missing", probe[0], corner]):
 						image.save_png("user://vertex-animation.png")
-						return
+						return false
 	player.stop()
 	player.free()
-	print("PASS: a Vertex Animation plays with the effect's time, with a particle's age, from its pin, and stops without a loop")
-	quit(0)
+	return true
 
 
 func check(condition: bool, label: String) -> bool:

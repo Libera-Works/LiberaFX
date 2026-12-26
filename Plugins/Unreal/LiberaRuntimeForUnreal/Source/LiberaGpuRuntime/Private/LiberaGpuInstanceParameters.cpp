@@ -66,6 +66,7 @@ void LiberaGpuSetStepParameters(FLiberaGpuFlowStep& step, const liberafx::draw::
         step.ParameterOffsets.Add(block.offset);
         step.ParameterValues.Append(block.value, 4);
     }
+    step.ParameterAnimationBlock = int32(parameters.animation());
 }
 
 int32 LiberaGpuStepPort(const FLiberaGpuFlowStep& step, int64 channel)
@@ -113,6 +114,8 @@ FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGp
         pass->LiberaGpuParametersOffsets[block / 4][block % 4] |= liberafx::draw::kLbWorldPortBit;
         liberafx::EffectToHost::code(&effectToHost.M[0][0], 4, block == offset, &pass->LiberaGpuParametersValues[block].X);
     }
+    if (const auto block = step.ParameterAnimationBlock; step.ParameterOffsets.IsValidIndex(block) && step.ParameterOffsets[block] >= 0)
+        pass->LiberaGpuParametersOffsets[block / 4][block % 4] |= liberafx::draw::kLbVertexAnimationBit;
     const auto* shaders = GetGlobalShaderMap(GMaxRHIFeatureLevel);
     const auto dispatch = [&](const auto& shader)
     {

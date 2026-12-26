@@ -31,11 +31,18 @@ Shader "Libera/Procedural GPU Model"
             CBUFFER_END
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaModelParticle.hlsl"
+#if defined(LIBERA_MOVING)
+            #include "LiberaModelMovement.hlsl"
+#endif
             #include "LiberaEngineMesh.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
-            struct Vertex { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Vertex { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR;
+#if defined(LIBERA_MOVING)
+                float2 column : TEXCOORD1; // #351: where the vertex is in the texture of its Vertex Animation
+#endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1;
                 nointerpolation float4 standard : TEXCOORD2; nointerpolation float4 custom0 : TEXCOORD3;
                 nointerpolation float4 custom1 : TEXCOORD4; nointerpolation float4 custom2 : TEXCOORD5; float3 normal : TEXCOORD6; };
@@ -44,6 +51,9 @@ Shader "Libera/Procedural GPU Model"
                 UNITY_SETUP_INSTANCE_ID(input);
                 Pixel output;
                 float3 local = input.position.xyz;
+#if defined(LIBERA_MOVING)
+                LiberaMoveModel(LiberaParameterRead(float4(0, 0, 0, 0), 20u, float4(0, 0, 0, 0)).z, input.column, local, input.normal); // 20: kLbVertexAnimationChannel
+#endif
                 output.position = TransformObjectToHClip(local);
                 output.view = TransformWorldToView(TransformObjectToWorld(local)); output.normal = LiberaViewNormal(input.normal);
                 output.uv = LiberaMeshUv(input.uv); output.color = LiberaMeshColor(input.color) * LiberaGpuModelCustomData();
@@ -76,6 +86,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
+            #pragma multi_compile_local _ LIBERA_MOVING
             ENDHLSL
         }
         Pass
@@ -88,6 +99,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma fragment depth
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
+            #pragma multi_compile_local _ LIBERA_MOVING
             ENDHLSL
         }
         Pass
@@ -101,6 +113,7 @@ Shader "Libera/Procedural GPU Model"
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
+            #pragma multi_compile_local _ LIBERA_MOVING
             ENDHLSL
         }
     }
@@ -116,17 +129,25 @@ Shader "Libera/Procedural GPU Model"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaGpuModelSetup
+            #pragma multi_compile_local _ LIBERA_MOVING
             #include "UnityCG.cginc"
             #include "../LiberaGpuModel.hlsl"
             sampler2D _MainTex;
             float _Emission;
             #include "LiberaPixelProgram.hlsl"
             #include "LiberaModelParticle.hlsl"
+#if defined(LIBERA_MOVING)
+            #include "LiberaModelMovement.hlsl"
+#endif
             #include "LiberaEngineMesh.hlsl"
             #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             float4 _LiberaLodFade; // quality-lod.md 8.2.9: 1 - fade, 1 - progress, direction
-            struct Vertex { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Vertex { float4 position : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR;
+#if defined(LIBERA_MOVING)
+                float2 column : TEXCOORD1; // #351: where the vertex is in the texture of its Vertex Animation
+#endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1;
                 nointerpolation float4 standard : TEXCOORD2; nointerpolation float4 custom0 : TEXCOORD3;
                 nointerpolation float4 custom1 : TEXCOORD4; nointerpolation float4 custom2 : TEXCOORD5; float3 normal : TEXCOORD6; };
@@ -134,6 +155,9 @@ Shader "Libera/Procedural GPU Model"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Pixel output;
+#if defined(LIBERA_MOVING)
+                LiberaMoveModel(LiberaParameterRead(float4(0, 0, 0, 0), 20u, float4(0, 0, 0, 0)).z, input.column, input.position.xyz, input.normal); // 20: kLbVertexAnimationChannel
+#endif
                 float4 local = float4(input.position.xyz, 1);
                 output.position=UnityObjectToClipPos(local);
                 output.view=UnityObjectToViewPos(local); output.normal=LiberaViewNormal(input.normal);

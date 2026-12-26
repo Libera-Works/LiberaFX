@@ -26,7 +26,7 @@ every device with compute shaders, and Godot with each of the engine's three ren
 
 1. Add a **Vertex Animation** node.
 2. Select it, press **Choose File…** and pick an animated `.glb`. The card shows a picture of the movement.
-3. Wire the node to the **Model** input of a **CPU Model Renderer** or of a **Direct Draw** with a Model Renderer.
+3. Wire the node to the **Model** input of a **CPU** or **GPU Model Renderer**, or of a **Direct Draw** with a Model Renderer.
 4. For the colours, wire a [Procedural Material](procedural-resources.md) to **Material**. It gets the UV, the normals and the
    vertex colours of the file, with the plain colours of its materials in them. Without one, the model is drawn in one colour.
 
@@ -66,7 +66,8 @@ With a loop, 1 is the first frame again.
 
 * **Memory**: a model whose parts only move and turn (a breaking box) stores a few numbers for each part and frame. A model that
   bends (a flag, shape keys) stores one for each vertex and frame: 1,000 vertices and 60 frames are half a megabyte.
-* **Drawing**: like a model that does not move, and a few texture reads for each vertex.
+* **Drawing**: like a model that does not move, and a few texture reads for each vertex. For many copies take **GPU Particles**: then the graphics
+  card also works out where each one is and how far its movement is.
 * The largest sizes are in [Limits and costs](limits-and-costs.md).
 
 ## Textures that you have already {#engine-material}
@@ -79,7 +80,6 @@ engine's material moves the vertices, and LIBERA FX gives each particle its own 
 | You have | an animated `.glb` | a model, a texture and a material that plays it |
 | Another engine | nothing to do | import both again and make the material again |
 | Colours | a [Procedural Material](procedural-resources.md) | your own material, with the engine's light |
-| **GPU Particles** | not yet | yes |
 | Liquids whose triangles change | no | when your material can do it |
 | In the preview of the editor | it moves | it does not: look at it in the engine |
 
@@ -176,7 +176,6 @@ pieces that turn, were not tested.*
 
 ## Not possible yet
 
-* **GPU Particles** do not draw one. Use a CPU Particle or a Direct Draw.
 * An **Engine Material** cannot move this node's model, because the movement is in the shader that LIBERA FX makes. Use a Procedural Material, or
   [a texture of your own](#engine-material).
 

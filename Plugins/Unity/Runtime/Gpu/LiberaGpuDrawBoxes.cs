@@ -198,10 +198,10 @@ namespace LiberaFx.Unity
                 if (!topology.PublishOnly) stripBoxes.Add(topology, new LiberaGpuDrawBoxes.Draw(node, topology.NodeId));
         }
 
-        void MeasureParticles(ComputeBuffer instances, int count, Mesh mesh)
+        void MeasureParticles(ComputeBuffer instances, int count, Mesh mesh, Bounds? moving = null)
         {
             if (drawBoxes != null && mesh)
-                drawBoxes.MeasureInstances(particleBox, instances, count, mesh.bounds, drawSort, transform, graphCamera, effectToWorld);
+                drawBoxes.MeasureInstances(particleBox, instances, count, moving ?? mesh.bounds, drawSort, transform, graphCamera, effectToWorld);
         }
 
         void MeasureStrips(LiberaGpuTopology topology, Camera camera)

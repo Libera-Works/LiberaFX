@@ -750,6 +750,21 @@ void rendererRules()
         require(read(model("res://a.tres", "", pixels), payload) == Result::Ok && payload.programs[0].renderers[0].proceduralMaterial);
         rejects(model("res://a.tres", first, pixels), "not both");
         rejects(model("", "", pixels), "needs its asset path");
+        // #351: a Vertex Animation has the place in it in the output row, and nothing else has one.
+        const auto moving = [&](const std::string& ids) {
+            auto out = model("", "", shape + ids);
+            out.render.pop_back();
+            out.render += R"(,"proceduralVersion":1,"proceduralResources":[{"nodeId":")" + row1 +
+                R"(","kind":"VertexAnimation","name":"Crate","animationFrames":{"$library":"00112233445566778899aabbccddeeff"}}]})";
+            return out;
+        };
+        require(read(moving(R"(,"animationOffset":19)"), payload, &error) == Result::Ok);
+        const auto& place = payload.programs[0].renderers[0].materialParameters;
+        require(place.animation() == 0 && place.blocks[0].offset == 19 && place.firstChannel == draw::kLbVertexAnimationChannel);
+        rejects(moving(""), "a Vertex Animation needs it");
+        rejects(moving(R"(,"animationOffset":20)"), "outside the Render Graph's output row");
+        rejects(model("", "", shape + R"(,"animationOffset":19)"), "nothing else has it");
+        rejects(model("res://a.tres", first, R"(,"animationOffset":19)"), "nothing else has it");
     }
     // Render-stage uniforms: 13..23 for particle renderers; 24 only for ribbons.
     rejects(withPrograms(base64(renderPacket()), base64(renderPacket(24))), "unsupported instruction");

@@ -38,6 +38,11 @@ void LiberaWriteParameters(uint3 id, bool world)
                 LiberaParameterLane(LIBERA_LOAD(Outputs, from + axis.y), 0.0) * sign(value.y),
                 LiberaParameterLane(LIBERA_LOAD(Outputs, from + axis.z), 0.0) * sign(value.z), 0.0) * value.w;
         }
+        else if ((offset & 0xc0000000u) == 0x80000000u)
+        {
+            // #351 the place in a Vertex Animation: one number, in the third lane.
+            value = float4(0.0, 0.0, LiberaParameterLane(LIBERA_LOAD(Outputs, row + (offset & 0x3fffffffu)), 0.0), 0.0);
+        }
         else if (offset != 0xffffffffu)
         {
             value = float4(LiberaParameterLane(LIBERA_LOAD(Outputs, row + offset), value.x),

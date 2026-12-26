@@ -32,6 +32,7 @@ namespace LiberaFx.Unity
         bool proceduralModelDraw;
         uint proceduralModelIndexCount;
         LiberaFxProceduralResource proceduralModelPixels;
+        LiberaFxVertexAnimation modelMovement; // #351: the model is a Vertex Animation; its shader moves the vertices
         // #192: its Point Set has no points yet, so its mesh is empty.
         bool ModelIsEmpty => proceduralModelDraw && proceduralModelIndexCount == 0;
 
@@ -47,6 +48,8 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("GPU model Procedural Model is outside this resource scope.");
             if (modelId != null && engine != null)
             {
+                if (producer.Movement != null)
+                    throw new InvalidOperationException("A Vertex Animation takes a Procedural Material, not an Engine Material.");
                 ConfigureModel(new LiberaFxPreparedRenderNode
                 {
                     nodeId = engine.nodeId, mesh = producer.mesh, materials = engine.materials, textures = engine.textures,
@@ -61,7 +64,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("GPU model Procedural Material is outside this resource scope.");
             var shader = Resources.Load<Shader>("LiberaProceduralGpuModel");
             if (!shader || !shader.isSupported) throw new InvalidOperationException("The procedural GPU model shader is unavailable.");
-            var material = LiberaFxSharedMaterials.Procedural(shader, pixels); // #300
+            var material = LiberaFxSharedMaterials.Procedural(shader, pixels, producer?.Movement != null ? "LIBERA_MOVING" : null); // #300
             material.enableInstancing = true;
             var mesh = modelId != null ? producer.mesh : engine.mesh;
             var materials = new Material[modelId != null ? 1 : mesh.subMeshCount];
@@ -82,8 +85,10 @@ namespace LiberaFx.Unity
             }
             ownedModelMaterials[0] = material;
             proceduralModelPixels = pixels;
+            modelMovement = producer?.Movement;
             foreach (var block in modelProperties)
             {
+                modelMovement?.Bind(block);
                 pixels?.BindFragment(block);
                 if (modelId == null) block.SetFloat(EngineModelId, LiberaFxProceduralResource.EngineModel(mesh));
             }
@@ -271,7 +276,7 @@ namespace LiberaFx.Unity
             modelKernel.SetVectorArray(RowsId, modelRows);
             state.MarkSubmitted();
             modelKernel.Dispatch(modelKernelIndex, (program.capacity + 63) / 64, 1, 1);
-            MeasureParticles(modelInstances, program.capacity, modelMesh); // #413
+            MeasureParticles(modelInstances, program.capacity, modelMesh, modelMovement?.bounds); // #413
             DispatchParameters(1);
             if (parameterRows != null)
                 foreach (var block in modelProperties) parameterRows.Bind(block);
@@ -306,6 +311,7 @@ namespace LiberaFx.Unity
                 LiberaFxSharedMaterials.Release(material);
             ownedModelMaterials = null;
             modelMaterials = null;
+            modelMovement = null;
             modelProperties = null;
             modelInputs = Array.Empty<LiberaFxRenderInputPayload>();
             modelInputProperties = Array.Empty<string>();

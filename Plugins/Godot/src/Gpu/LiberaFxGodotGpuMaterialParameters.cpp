@@ -184,7 +184,9 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
                 const auto& from = layout.parameters.blocks[block];
                 const auto offset = static_cast<std::int64_t>(block) == layout.parameters.port(draw::kLbWorldOffsetChannel);
                 const auto port = offset || static_cast<std::int64_t>(block) == layout.parameters.port(draw::kLbWorldDirectionChannel);
-                putWord(data + kLbConstantOffsets + block * 4, static_cast<std::uint32_t>(from.offset) | (port ? draw::kLbWorldPortBit : 0u)); // -1: the value below
+                const auto animation = from.offset >= 0 && static_cast<std::int64_t>(block) == layout.parameters.animation(); // #351
+                putWord(data + kLbConstantOffsets + block * 4, static_cast<std::uint32_t>(from.offset) |
+                    (port ? draw::kLbWorldPortBit : animation ? draw::kLbVertexAnimationBit : 0u)); // -1: the value below
                 for (auto lane = 0u; lane < 4; ++lane)
                     putFloat(data + kLbConstantValues + (block * 4 + lane) * 4, !port ? from.value[lane] : lane == 3 && !offset ? 1.0f : draw.axes[lane]);
             }

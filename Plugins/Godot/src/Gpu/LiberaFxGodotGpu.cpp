@@ -456,6 +456,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
     }
     for (auto& emitter : impl_->emitters)
     {
+        const ProceduralPackageRenderer::ModelAnimation* animation = nullptr;
         // #181: a GPU Model Renderer's Procedural Model: this scope's mesh.
         if (emitter.model && !emitter.proceduralModel.empty() && (emitter.material.is_valid() || emitter.modelMaterial.is_valid()))
         {
@@ -469,11 +470,22 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
             }
             // Set with its first surface only (its Point Set may have no points yet): Godot makes the indirect commands of a
             // MultiMesh when its mesh is set. The copies for other cameras get it too.
-            if (mesh->get_surface_count() != 0 && resourceOwner.multiMesh.is_valid() && resourceOwner.multiMesh->get_mesh() != mesh)
+            const auto changed = mesh->get_surface_count() != 0 && resourceOwner.multiMesh.is_valid() && resourceOwner.multiMesh->get_mesh() != mesh;
+            if (changed)
             {
                 resourceOwner.multiMesh->set_mesh(mesh);
                 for (auto& variant : resourceOwner.viewVariants)
                     if (variant.multiMesh.is_valid()) variant.multiMesh->set_mesh(mesh);
+            }
+            animation = procedural.modelAnimation(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+                emitter.instanceId, emitter.proceduralModel); // #351
+            if (animation && changed)
+            {
+                emitter.movingBox = godot::AABB(animation->boxMin, animation->boxSize);
+                if (emitter.material.is_null()) return Result::InvalidBinary; // an Engine Material: the tool refuses it
+                animation->bind(emitter.material);
+                if (emitter.proceduralMaterial.empty())
+                    emitter.material->set_shader(sprites::proceduralModelShader(procedural_adapter::Blend::Alpha, true, false, true, true));
             }
             if (emitter.proceduralMaterial.empty()) continue;
         }
@@ -491,7 +503,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
         {
             blend = surface::inView(blend, emitter.sort.viewLayer, emitter.target.adds);
             const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend, doubleSided, lodFade)
-                : emitter.model ? sprites::proceduralModelShader(blend, doubleSided, lodFade, !emitter.materialParameters.empty())
+                : emitter.model ? sprites::proceduralModelShader(blend, doubleSided, lodFade, !emitter.materialParameters.empty(), animation != nullptr)
                 : makeSpriteProceduralShader(blend, lodFade);
             if (emitter.material->get_shader() != shader) emitter.material->set_shader(shader);
         }

@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -501,6 +502,7 @@ struct EmitterFrame {
     int lodTier = 2;
     // #413 while an editor's preview measures: the particles' draw and each topology draw, seen from their Bounds.
     GpuDrawBoxPlace drawBoxPlace;
+    std::optional<godot::AABB> movingBox; // #351: of a model that is a Vertex Animation, around every frame
     std::vector<GpuDrawBoxPlace> stripBoxPlaces;
     double lodUnitsPerMetre = 1.0;
     // With graph-driven Material pin inputs: this scope's copy of the model mesh and its driven

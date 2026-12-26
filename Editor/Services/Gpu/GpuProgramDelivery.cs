@@ -70,6 +70,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>#300 the material parameters each instance holds (docs/design/shared-materials.md); null = none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<MaterialParameterPayload>? MaterialParameters { get; init; }
+    /// <summary>#351 the place in the Vertex Animation that is the Procedural Model, in the output row; null = none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AnimationOffset { get; init; }
 }
 /// <summary>
 /// A Ribbon renderer of this program's particles (world-layers.md W6-2): the program builds the
@@ -880,6 +883,8 @@ public static class GpuProgramDeliveryService
     {
         /// <summary>The Engine Material names a slot other than 0.</summary>
         public bool OtherSlots { get; init; }
+        /// <summary>#351 The Vertex Animation on the Model pin.</summary>
+        public GraphNodeSnapshot? Animation { get; init; }
     }
 
     private static GpuRendererPinData RendererPins(GraphNodeSnapshot gpu, GraphSnapshot child, GraphNodeSnapshot renderer,
@@ -893,8 +898,6 @@ public static class GpuProgramDeliveryService
         var modelPin = RendererInputs.OuterPin(child, renderer.Id, RendererInputs.ModelPort);
         var material = Source(materialPin);
         var model = Source(modelPin);
-        if (model is not null && VertexAnimationPins.Is(model.Kind))
-            throw new InvalidDataException($"GPU Particles do not draw a Vertex Animation yet ('{model.Name}'). Use a CPU Particle or a Direct Draw.");
         var procedural = materialPin is null ? null : ProceduralProgramBindings.Source(gpu, materialPin, "ProceduralMaterial", flatNodes, flatIncoming, scopes);
         return new(
             procedural,
@@ -905,7 +908,8 @@ public static class GpuProgramDeliveryService
             resources, flatIncoming, procedural is { } source && flatNodes.TryGetValue(source, out var recipe)
                 ? ProceduralResourceSchema.ReadEffective(recipe) : null)
         {
-            OtherSlots = material is not null && ParticleModelPayload.NamesOtherSlots(material)
+            OtherSlots = material is not null && ParticleModelPayload.NamesOtherSlots(material),
+            Animation = model is not null && VertexAnimationPins.Is(model.Kind) ? model : null
         };
     }
 
@@ -943,6 +947,12 @@ public static class GpuProgramDeliveryService
                 if (settings.Renderer == GpuSpriteRenderer.Model)
                     renderer = ModelParticleValues.Prepare(renderer, pixels, links, sources).Renderer;
             }
+            if (settings.Renderer == GpuSpriteRenderer.Model)
+            {
+                if (pin?.Animation is not null && drawMaterials is not null)
+                    throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': an Engine Material cannot move a Vertex Animation yet. Connect a Procedural Material, or none.");
+                renderer = VertexAnimationPins.Prepare(renderer, pin?.Animation);
+            }
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
             // #285 why this renderer depends on the camera (its Render Graph's view inputs, a View Depth / Distance sort).
             var materialParameters = MaterialParameterPins.Payload(renderer, renderGraph.Outputs.Select(output => (output.Id, output.Offset)),
@@ -967,6 +977,7 @@ public static class GpuProgramDeliveryService
                         MaterialParameters = materialParameters,
                         Model = WithMaterialPin(ParticleModelPayload.Procedural(renderer.Id), drawMaterials),
                         ProceduralModel = proceduralModel,
+                        AnimationOffset = pin.Animation is null ? null : renderGraph.Outputs.Single(output => output.Id == VertexAnimationPins.PinId).Offset,
                         Target = target,
                         ViewDependent = viewBits, // #285
                         Bounds = bounds,

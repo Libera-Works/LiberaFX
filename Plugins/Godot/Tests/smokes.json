@@ -290,6 +290,10 @@
         {
           "from": "vertex-animation.lfxp",
           "to": "vertex-animation.lfxp"
+        },
+        {
+          "from": "vertex-animation-gpu.lfxp",
+          "to": "vertex-animation-gpu.lfxp"
         }
       ],
       "repoFiles": [],

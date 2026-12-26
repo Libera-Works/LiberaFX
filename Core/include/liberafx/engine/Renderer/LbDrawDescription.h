@@ -120,6 +120,8 @@ inline constexpr std::int64_t kLbVertexAnimationChannel = 20;
 inline constexpr std::uint32_t kLbVertexAnimationLane = 2;
 // In a block's offset for gpu-instance-parameters: a world port, whose value is EffectToHost::code.
 inline constexpr std::uint32_t kLbWorldPortBit = 0x40000000u;
+// The same for the block of a Vertex Animation: one number for its lane 2.
+inline constexpr std::uint32_t kLbVertexAnimationBit = 0x80000000u;
 struct MaterialParameterBlock final {
     std::int32_t offset = -1;
     float value[4]{};
@@ -136,6 +138,8 @@ struct MaterialParameters final {
     }
     // The block of a world port (kLbWorldOffsetChannel, kLbWorldDirectionChannel), or -1 when the draw does not pass it.
     LIBERA_RUNTIME_CORE_API auto port(std::int64_t channel) const noexcept -> std::int32_t;
+    // The block of a Vertex Animation (MaterialParameters of a draw with animationOffset), or -1.
+    LIBERA_RUNTIME_CORE_API auto animation() const noexcept -> std::int32_t;
     // Whether the draw passes a world port: the GPU then runs the kernel WriteWorld, else Write.
     auto world() const noexcept -> bool { return port(kLbWorldOffsetChannel) >= 0 || port(kLbWorldDirectionChannel) >= 0; }
     // The longest World Offset of count output rows, in metres (0 without the port): how much an automatic box grows.

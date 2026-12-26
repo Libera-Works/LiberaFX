@@ -231,7 +231,12 @@ Procedural Material with a World Position Offset (`LiberaVertexAnimationMaterial
 - Texture and mesh are shared by all effects of the process that play the same frames in the same axes and units (`FLiberaVertexAnimationModel`).
 - A second node works out the normal of the frames in the world, for the materials that read it (Fresnel, Surface Normal). The masters are unlit, so
   nothing else does.
-- The Render Graph of such a renderer is worked out on the CPU, also where another model's would run on the GPU: that is stage 5.
+- The Render Graph of a CPU particle's renderer is worked out on the CPU, also where another model's would run on the GPU.
+
+**GPU particles (stage 5).** The place is one number of the renderer's output row, as for CPU particles (`animationOffset` of its binding). The pass
+that writes the material parameters of the instances (`gpu-instance-parameters`) puts it into lane 2 of the block at channel 20: `0x80000000` in the
+block's offset says so. The rest is what the CPU particles have: the masters in Unreal, the shader in Godot. In Unity the vertex shader of
+the GPU models reads the frames itself (`LiberaModelMovement.hlsl`, the variant `LIBERA_MOVING`), because these copies are never written out.
 
 An engine behind the C interface gets the frames from the host by their key (`libera_spawnable_host_vertex_animation`) and the texels in its own axes
 (`libera_vertex_animation_texture`).
@@ -324,7 +329,7 @@ Each lands alone.
 | **3**, done | Unity: the particle's transform for engine materials (section 2, #403), and the guide for engine materials with a test in each engine, EN and JA | pictures of a turned and scaled particle, own time each. After #375 and #302 R1 have landed |
 | **4** | Godot, then Unity, then Unreal: CPU particles and Direct Draw, with a Procedural Material | the same places and pictures in the three engines, box, two views |
 | **4b** | `.glb` files with bones (skins), as soon as Godot draws the card: the reader's joint matrices, frames as *Vertices* | .NET: every vertex against the skinned model |
-| **5** | GPU particles in the three engines | the CPU against the GPU |
+| **5**, done | GPU particles in the three engines | the CPU against the GPU |
 | **6** | Two bundled samples: a model that moves by itself (CpuButterflies) and a box that breaks at a Signal. The site's page and the cells of the engine table came with stage 4 | |
 | **7** | Finished textures (`.exr`) as a source | |
 

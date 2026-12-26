@@ -868,7 +868,10 @@ void vertexAnimations()
     auto parameters = MaterialParameters{};
     require(read(R"({"animationOffset":9})", true, parameters) && parameters.empty()); // a sprite has none
     require(read(R"({"animationOffset":9})", false, parameters) && parameters.firstChannel == kLbVertexAnimationChannel && parameters.blocks.size() == 1 &&
-        parameters.names[0].empty() && parameters.port(kLbVertexAnimationChannel) == 0);
+        parameters.names[0].empty() && parameters.port(kLbVertexAnimationChannel) == 0 && parameters.animation() == 0);
+    // A parameter with a name on that channel is the project's own.
+    require(read(R"({"materialParameters":[{"name":"mine/Glow","channel":20,"offset":3,"default":[0,0,0,0]}]})", false, parameters) &&
+        parameters.port(kLbVertexAnimationChannel) == 0 && parameters.animation() == -1);
     for (const auto* bad : {R"({"animationOffset":23})", R"({"animationOffset":-1})", R"({"animationOffset":"9"})"})
         require(!read(bad, false, parameters));
     require(read(R"({"animationOffset":22,"materialParameters":[{"name":"libera.params/ParticleTime","channel":16,"offset":15,"default":[0,0,0,0]}]})", false,

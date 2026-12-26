@@ -242,6 +242,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
             entry.ProceduralModel = IdText(*renderer.proceduralModel);
             if (renderer.model && !renderer.model->materials.empty())
             {
+                if (LiberaProcedural::IsVertexAnimation(definition.Procedural, entry.ProceduralModel))
+                    return Fail(TEXT("A Vertex Animation takes a Procedural Material, not an Engine Material."));
                 if (definition.GpuNodeIds.IsValidIndex(gpuIndex)) entry.Draw.Id = definition.GpuNodeIds[gpuIndex];
                 entry.Draw.Materials.Emplace(); // its one slot, without a material of its own
                 if (!ReadModelMaterials(*renderer.model, entry.Draw)) return false;
@@ -249,6 +251,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
                 break;
             }
             entry.Sprite.ProceduralMaterial = procedural;
+            entry.Sprite.ProceduralModel = entry.ProceduralModel; // #351: a Vertex Animation has masters of its own
             if (!ReadProceduralModelMaster(definition, entry.Sprite)) return false;
             break;
         }

@@ -167,6 +167,7 @@ namespace LiberaFx.Unity
             ValuesId = Shader.PropertyToID("_Values");
         private const int WorldPortBit = 0x40000000; // in a block's offset: its value says how the port turns (Core: kLbWorldPortBit)
         private const int MaxBlocks = 36;
+        private const int AnimationBit = unchecked((int)0x80000000); // the same for AnimationBlock (Core: kLbVertexAnimationBit)
         // #375 (docs/design/material-axes.md) the two world ports' channels (Core's kLbWorldOffsetChannel, kLbWorldDirectionChannel).
         private const int WorldOffsetChannel = 24, WorldDirectionChannel = 28;
         private const int AnimationChannel = 20, AnimationLane = 2; // #351: Core's kLbVertexAnimationChannel and -Lane
@@ -258,6 +259,7 @@ namespace LiberaFx.Unity
                 for (var index = 0; index < packed.Length; ++index) packed[index] = index < count ? offsets[index] : -1;
                 if (offsetBlock >= 0) packed[offsetBlock] |= WorldPortBit;
                 if (directionBlock >= 0) packed[directionBlock] |= WorldPortBit;
+                if (AnimationBlock >= 0) packed[AnimationBlock] |= AnimationBit;
                 shader.SetInts(OffsetsId, packed);
                 if (!world) shader.SetVectorArray(ValuesId, values);
                 shader.SetInt(BlocksId, count);

@@ -27,41 +27,12 @@ uint _SourceFirst;   // Indices: the submesh's first index in _SourceIndices
 uint _TriangleCount; // Indices: the submesh's triangles
 uint _OutFirst;      // Indices: the submesh's first index in the expanded index buffer
 
-// #351: MovingVertices reads the model's vertices from a Vertex Animation first (LiberaFxVertexAnimation.cs). _Source then has a
-// vertex's column in the position's w and its row inside a frame in the normal's w.
-#include "../LiberaVertexAnimation.hlsl"
-StructuredBuffer<uint2> _Movement; // the texels, four 16 bit fractions each
-uint _MovementWidth;               // texels in a row
-float4 _MovementShape;             // frames, rows a frame, 1 = loops, 1 = pieces
-float4 _MovementBoxMin;
-float4 _MovementBoxSize;
+// #351: MovingVertices reads the model's vertices from a Vertex Animation first. _Source then has a vertex's column in the
+// position's w and its row inside a frame in the normal's w.
+#include "LiberaModelMovement.hlsl"
 StructuredBuffer<float4> _Places;  // the instances' parameter rows (LiberaFxParameterRows): z of block _PlaceBlock of _PlaceBlocks
 uint _PlaceBlocks;
 uint _PlaceBlock;
-
-float4 MovementTexel(float2 column, float frame, float part)
-{
-    int2 at = LiberaVertexAnimationTexel(column, frame, _MovementShape.y, part);
-    uint2 bits = _Movement[(uint)at.y * _MovementWidth + (uint)at.x];
-    return float4(bits.x & 0xFFFFu, bits.x >> 16u, bits.y & 0xFFFFu, bits.y >> 16u) / 65535.0;
-}
-
-void Move(uint instance, float2 column, inout float3 position, inout float3 normal)
-{
-    float frames = _MovementShape.x;
-    bool loops = _MovementShape.z > 0.5;
-    float first = 0.0;
-    float second = 0.0;
-    float blend = 0.0;
-    float place = _Places[instance * _PlaceBlocks + _PlaceBlock].z;
-    LiberaVertexAnimationFrames(LiberaVertexAnimationFrame(place, frames, loops), frames, loops, first, second, blend);
-    if (_MovementShape.w > 0.5)
-        LiberaVertexAnimationPiece(MovementTexel(column, first, 0.0), MovementTexel(column, first, 1.0), MovementTexel(column, second, 0.0),
-            MovementTexel(column, second, 1.0), MovementTexel(column, frames, 0.0), blend, _MovementBoxMin.xyz, _MovementBoxSize.xyz, position, normal);
-    else
-        LiberaVertexAnimationVertex(MovementTexel(column, first, 0.0), MovementTexel(column, second, 0.0), blend,
-            _MovementBoxMin.xyz, _MovementBoxSize.xyz, position, normal);
-}
 
 float3x3 Linear(float4 r0, float4 r1, float4 r2)
 {
@@ -123,7 +94,7 @@ void MovingVertices(uint3 id : SV_DispatchThreadID)
     float4 n = _Source[vertex * 3u + 1u];
     float3 position = p.xyz;
     float3 normal = n.xyz;
-    Move(instance, float2(p.w, n.w), position, normal);
+    LiberaMoveModel(_Places[instance * _PlaceBlocks + _PlaceBlock].z, float2(p.w, n.w), position, normal);
     WriteVertex(i, instance, vertex, position, normal);
 }
 

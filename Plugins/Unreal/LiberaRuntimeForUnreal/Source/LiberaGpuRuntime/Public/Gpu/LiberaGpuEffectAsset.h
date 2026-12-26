@@ -153,6 +153,10 @@ struct FLiberaGpuFlowStep
     UPROPERTY()
     TArray<float> ParameterValues;
 
+    // #351: the block with the place in a Vertex Animation (its offset is one number of the output row); -1: none.
+    UPROPERTY()
+    int32 ParameterAnimationBlock = INDEX_NONE;
+
     // A GPU Metaball Renderer step ("builtin:metaball"): extracts a fused Marching Cubes mesh
     // from position, radius (RenderRightSlot), weight (RenderUpSlot) and color (RenderColorSlot).
     UPROPERTY()

@@ -60,6 +60,7 @@ FIXTURES = {
     'LiberaDirectModelFixture': 'direct-model.lfxp',
     'LiberaDirectRibbonFixture': 'direct-ribbon.lfxp',
     'LiberaVertexAnimationFixture': 'vertex-animation.lfxp',
+    'LiberaVertexAnimationGpuFixture': 'vertex-animation-gpu.lfxp',
     'LiberaCpuSpriteParityPackage': 'comparison/engine-fountain-sim-1k.lfxp',
     'LiberaMetaballFixtures': 'metaball',
     'LiberaGpuConstraintFixtures': 'gpu-constraint',
