@@ -111,3 +111,48 @@ drew last counts when it is over. An entry that is built once per view (#285) is
 ## 6. Later (#85, after RC)
 
 Chunking a draw into several boxes, culling checks per engine, occlusion, visibility feedback (#135).
+
+## 7. One setting for the whole effect (#571)
+
+Decided 2026-12-26, not built yet. Until it is, §1 to §4 describe what there is. Culling saves the drawing, never the simulation.
+
+**Where it is set.** Words: Automatic, Fixed, Camera, Never (自動, 固定, カメラの周り, しない), and As the effect (エフェクトに従う).
+
+| Place | Choices | Default |
+| --- | --- | --- |
+| Effect | Automatic, Fixed (centre, half size), Never | Automatic |
+| Particle and Direct cards | As the effect, Automatic, Fixed, Camera, Never; own box and padding | As the effect |
+| Renderer cards | none: the four parameters of §1 go away | |
+
+- The converter resolves it to one mode for each draw. The package keeps `bounds`; new are the mode `none`, `auto` for GPU draws, and a word that says
+  that a Fixed box is the effect's. The effect's box lies around the effect, also for the instances in it; a card's box stays around its owner.
+- Never says on the card that the drawing is always paid for.
+
+**Files of today** (one step of #564). Untouched defaults become As the effect. For GPU cards that replaces the box of 5 m, so they no longer vanish. A
+value equal to the default counts as untouched, since #564 writes defaults too. A changed setting moves to the card. Where two renderers of a card differ,
+two Fixed boxes become one that holds both, anything else becomes Automatic, and the report names it. 10 of the 103 bundled samples set a box (2 Camera, 8
+Fixed), and none has two different ones on a card. The 8 keep theirs until Automatic is proven for GPU particles, then lose it.
+
+**Automatic for GPU particles.** The picture must equal the one with Never:
+
+- Not measured yet, or a burst or a restart since the last measurement: drawn.
+- The box holds the measured one where it was in the world, and the same one moved along with the owner.
+- Each side grows by its last growth times the age of the measurement, plus the padding.
+- Particles that events give birth to also count the box of the card that sends the events.
+- **Out of view the particles themselves are measured**, position and size, every frame or every second one: the simulation runs anyway, so only the
+  read-back is late. How far the Render Graph moves the sprites from them comes from the last box that was drawn. The build of 1 frame in 8 alone would let
+  a fast thing appear about 8 frames late, which no author would understand. Only if the measuring is dear does it stay so, and the manual says it.
+- All boxes lie in one shared buffer, with one read-back a frame. A trial in Unreal measures the cost first, on the GPU and of the read-back.
+- Metaballs, decals and World Offset of GPU particles are always drawn at first, and measured in a second step.
+
+**Batches and views.**
+
+- The scene gets the box at the game thread's update. A batch takes the union of its members' boxes; each member's own box stays for `visibility-skip.md`.
+  A member with Never must not switch off the culling of the others: apart from them, or a box for each effect in the batch (#394 looks at that).
+- Camera with several views is the union of the boxes at all of them. Unreal places it at one camera today: test split screen, repair it in the same change.
+- A model out of view whose shadow is in view is drawn.
+
+**Order.** The trial, then the engines (they land when all three are green), then the file change after 2026-12-29.
+
+**Tests in each engine.** A GPU effect that goes past 5 m, a fast owner, a burst after a pause, looking away and back, something fast that comes into view,
+split screen, the shadow of a model that is out of view.
