@@ -1026,7 +1026,7 @@ The everyday effects of other engines built with the Effect Graph only (#163): f
 
 - Depends on: `samples`, `cpu-particles`, `direct-draw`
 - Used by: nothing
-- Files: `Editor/Services/Samples/ParticleSamples.Reference.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaReferenceEffectsTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaReferenceEffectsVerification.cs`, `Plugins/Godot/Tests/reference_effects_smoke.gd`
+- Files: `Editor/Services/Samples/ParticleSamples.Reference.cs`, `Editor/Services/Samples/ParticleSamples.Portal.cs`, `Tests/SparkPortalTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaReferenceEffectsTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaReferenceEffectsVerification.cs`, `Plugins/Godot/Tests/reference_effects_smoke.gd`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

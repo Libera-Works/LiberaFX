@@ -2,8 +2,8 @@
   "asset": "SparkPortal",
   "load": {
     "problems": [],
-    "nodes": 1021,
-    "connections": 1210,
+    "nodes": 1719,
+    "connections": 1897,
     "historyEntries": 1
   },
   "compile": {
@@ -23,8 +23,8 @@
     }
   },
   "info": {
-    "packageBytes": 1178578,
-    "packageSha256": "2edf879052d9659c1df5e6b9602257ce44af96e01bdc45cddeb2c80050322cb3"
+    "packageBytes": 1144318,
+    "packageSha256": "88025e0de4eb656604e405fab35c015f4ef37683fe745510a29d5883e0b5770b"
   },
   "play": {
     "step": "1/60",

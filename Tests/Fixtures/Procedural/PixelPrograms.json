@@ -1976,31 +1976,31 @@
     },
     {
       "file": "Editor/Assets/Samples/SparkPortal.lfxproj",
-      "node": "d805d469-3eaf-409b-903a-c7a5728d1764",
+      "node": "f4773025-19f7-4914-9818-8058cf9845d7",
       "kind": "ProceduralTexture",
       "program": "9ecc8cdc6182f59b"
     },
     {
       "file": "Editor/Assets/Samples/SparkPortal.lfxproj",
-      "node": "80378209-c4ea-4514-85f7-bf2cca974ca0",
+      "node": "e2356525-c10f-4a5d-9413-ff4814ed784b",
       "kind": "ProceduralMaterial",
       "program": "f33569ef23814098"
     },
     {
       "file": "Editor/Assets/Samples/SparkPortal.lfxproj",
-      "node": "88467630-df89-4541-9230-d1b260d43ca3",
+      "node": "3b672900-a264-4089-a4c1-cf6ce5516f7d",
       "kind": "ProceduralTexture",
       "program": "585f72a4af6ae3b4"
     },
     {
       "file": "Editor/Assets/Samples/SparkPortal.lfxproj",
-      "node": "df1f9d91-8602-4cfc-a7e6-0dc72da3f27e",
+      "node": "1fa7a9f2-c7e6-4aba-b576-97c08cd3ec43",
       "kind": "ProceduralMaterial",
       "program": "ee83658ad86018f5"
     },
     {
       "file": "Editor/Assets/Samples/SparkPortal.lfxproj",
-      "node": "d3d8940b-35c5-4783-af73-d94795a62569",
+      "node": "f5b33db5-db83-4f21-bcea-bbdf180ecde7",
       "kind": "ProceduralMaterial",
       "program": "1efd29459c541716"
     },
@@ -3818,31 +3818,31 @@
     },
     {
       "file": "Tests/PastAssets/SparkPortal/SparkPortal.lfxproj",
-      "node": "d805d469-3eaf-409b-903a-c7a5728d1764",
+      "node": "f4773025-19f7-4914-9818-8058cf9845d7",
       "kind": "ProceduralTexture",
       "program": "9ecc8cdc6182f59b"
     },
     {
       "file": "Tests/PastAssets/SparkPortal/SparkPortal.lfxproj",
-      "node": "80378209-c4ea-4514-85f7-bf2cca974ca0",
+      "node": "e2356525-c10f-4a5d-9413-ff4814ed784b",
       "kind": "ProceduralMaterial",
       "program": "f33569ef23814098"
     },
     {
       "file": "Tests/PastAssets/SparkPortal/SparkPortal.lfxproj",
-      "node": "88467630-df89-4541-9230-d1b260d43ca3",
+      "node": "3b672900-a264-4089-a4c1-cf6ce5516f7d",
       "kind": "ProceduralTexture",
       "program": "585f72a4af6ae3b4"
     },
     {
       "file": "Tests/PastAssets/SparkPortal/SparkPortal.lfxproj",
-      "node": "df1f9d91-8602-4cfc-a7e6-0dc72da3f27e",
+      "node": "1fa7a9f2-c7e6-4aba-b576-97c08cd3ec43",
       "kind": "ProceduralMaterial",
       "program": "ee83658ad86018f5"
     },
     {
       "file": "Tests/PastAssets/SparkPortal/SparkPortal.lfxproj",
-      "node": "d3d8940b-35c5-4783-af73-d94795a62569",
+      "node": "f5b33db5-db83-4f21-bcea-bbdf180ecde7",
       "kind": "ProceduralMaterial",
       "program": "1efd29459c541716"
     },
