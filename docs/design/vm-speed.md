@@ -575,16 +575,21 @@ In order of benefit:
 | 3 | **Built 2026-12-19** (same document): the constraint Signal (#151); flows that branch, merge or reach a node twice came with 1 | at most 23 % of the cloth's frame, 50 % of the rope's | small | none |
 | 4 | **Built 2026-12-19** (same document): constant and frame steps once per simulation step instead of once per block (#270 B, #151) | 4–5 % of the fountains' frame, 2–7 % of the value time of small effects | small | none; a failing step fails every block, so the interpreter replays in order |
 | 5 | **Not needed** (2026-12-22): Game I/O outputs, Branch Time, Previous Value and Current Phase's branches went to the batch path instead; the table below has the rest. Was: the interpreter in blocks of 32 (#151) | only for what 1–3 leave | large | |
-| 6 | Skipping sections whose inputs did not change (#270 B) | mostly taken by the steady nodes of #297 | middle | a measurement of an idle root first |
+| 6 | **Not needed** (2026-12-26): an idle root runs no node any more, see below. Was: skipping sections whose inputs did not change (#270 B) | under 4 % of an idle copy | middle | |
 
-The measurement item 6 waits for: a launcher whose root only waits, as many copies as a game keeps ready. `ElementHits.unreal.lfxp` is such
-a package (`LiberaFx.Tests --particle-sample-fixtures <dir>`). In a Release build of Core with `LIBERAFX_BUILD_BENCHMARKS=ON`:
+The measurement for item 6: 256 copies of an effect whose root only waits, as a game keeps them ready, on one thread, with
+`LIBERAFX_PHASE_TIMERS`. The timers are in the numbers, and other work ran on the PC, so only the shares count.
 
-```
-liberafx_small_effect_benchmarks ElementHits.unreal.lfxp 256 600 3
-```
+| Package | one copy, one frame | node loop of the root | nodes that ran |
+|---|---|---|---|
+| `ElementHits` (a launcher that waits for a Signal) | 1.4–2.1 µs | 0.04–0.05 µs | 0 |
+| `FluidFire` (nearly empty root) | 0.9–1.1 µs | 0.03 µs | 0 |
+| `GpuCurl100k` (its root follows the time) | 1.6–1.7 µs | 0.3 µs | 4 |
+| `DirectPointSetRings` (its root moves all the time) | 2.5–3.6 µs | 1.3–2.0 µs | 40 |
 
-It prints the CPU time of one frame for each copy. Item 6 is worth building when an idle copy costs clearly more than an empty effect.
+The steady nodes of #297 already leave out every node whose inputs did not change, so nothing is left to skip. The rest of an idle
+copy is the frame around the graph (boundary, pumps, the groups), which skipping sections would not touch. Without timers
+`liberafx_small_effect_benchmarks <package> 256 600 3` gives the time of one copy: 0.8–0.9 µs for `ElementHits`.
 
 Not built, by the rule that a pass whose effect is under about 1 % is left out:
 
