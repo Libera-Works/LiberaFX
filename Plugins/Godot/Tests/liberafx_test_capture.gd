@@ -18,10 +18,13 @@ static func save(image: Image, name: String) -> Image:
 	var copy := image.duplicate() as Image
 	if copy.is_compressed() and copy.decompress() != OK:
 		return image
-	var linear := _FLOAT_FORMATS.has(copy.get_format())
-	copy.convert(Image.FORMAT_RGBA8)
-	if linear:
-		copy.linear_to_srgb()
+	if _FLOAT_FORMATS.has(copy.get_format()):
+		# Before the cut to 8 bits, and Image.linear_to_srgb works only after it: dark smoke would get bands.
+		for y in copy.get_height():
+			for x in copy.get_width():
+				var colour := copy.get_pixel(x, y)
+				if colour.r > 0.0 or colour.g > 0.0 or colour.b > 0.0:
+					copy.set_pixel(x, y, colour.linear_to_srgb())
 	copy.convert(Image.FORMAT_RGB8)
 	DirAccess.make_dir_recursive_absolute(folder)
 	var path := folder.path_join(name + ".png")

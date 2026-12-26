@@ -388,6 +388,13 @@ table, look there.
 * **Colour in Unity (Gamma projects):** colours match the other engines only in
   a project set to the Linear colour space. The runtime works in linear colour;
   in a Gamma project Unity converts and blends in gamma, so colours differ.
+* **Bright colours in Unreal:** LIBERA FX hands over the same colour values in
+  the three engines, but with its default settings Unreal's own colour grading
+  makes bright, saturated colours deeper. The core of the flame in the sample
+  *FlameInWind* gets more red and less green and blue than in Unity and Godot.
+  For an equal look, set **Expand Gamut** and **Blue Correction** (Color
+  Grading ▸ Misc) to 0 in the Post Process Volume: the core is then within
+  about 1 % of the other engines. This was measured without a tone curve.
 
 ## Soft particles {#soft-particles}
 

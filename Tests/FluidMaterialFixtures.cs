@@ -79,6 +79,13 @@ internal static class FluidMaterialFixtures
         Point("dry", 0, 0);
         lines.Append("tier 0 2\n");
         Still();
+        // On again after a wind: the fluid starts from rest. With the old wind the ball would be at the side in the first picture.
+        lines.Append("tier 2 1\n");
+        Still();
+        lines.Append("tier 2 11\n");
+        Point("wet", -Far, 0);
+        Point("dry", 0, 0);
+        lines.Append("tier 0 0\n");
         Play("material-dye-off", OffInLow(Recipe(Step(30)), "DyeOutput"), 12);
         Point("dry", 0, 0);
         lines.Append("tier 2 12\n");

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
@@ -75,6 +76,18 @@ namespace LiberaTestCapture
         for (const auto& pixel : pixels)
             colors.Add(FLinearColor(pixel).ToFColor(true));
         Write(name, width, MoveTemp(colors));
+    }
+
+    // Unreal's colour grading makes bright, saturated colours deeper unless these two are off (docs/design/visual-checks.md). A
+    // Final Color capture whose colours are compared with Unity and Godot, or stand beside them in a film, calls this.
+    inline void UngradedColours(USceneCaptureComponent2D& capture)
+    {
+        capture.PostProcessBlendWeight = 1;
+        auto& post = capture.PostProcessSettings;
+        post.bOverride_ExpandGamut = true;
+        post.ExpandGamut = 0;
+        post.bOverride_BlueCorrection = true;
+        post.BlueCorrection = 0;
     }
 
     // The pixels just read from this render target (ReadPixels / ReadFloat16Pixels / ReadLinearColorPixels).

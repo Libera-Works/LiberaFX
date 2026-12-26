@@ -104,17 +104,13 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
     view->ShowFlags.SetAtmosphere(false);
     view->ShowFlags.SetLensFlares(false);
     view->ShowFlags.SetGrain(false);
-    view->PostProcessBlendWeight = 1;
+    LiberaTestCapture::UngradedColours(*view);
     auto& post = view->PostProcessSettings;
     post.bOverride_VignetteIntensity = true;
     post.VignetteIntensity = 0;
     // No tone curve: the picture is the light times the exposure.
     post.bOverride_ToneCurveAmount = true;
     post.ToneCurveAmount = 0;
-    post.bOverride_ExpandGamut = true;
-    post.ExpandGamut = 0;
-    post.bOverride_BlueCorrection = true;
-    post.BlueCorrection = 0;
     post.bOverride_LocalExposureHighlightContrastScale = true;
     post.LocalExposureHighlightContrastScale = 1;
     post.bOverride_LocalExposureShadowContrastScale = true;

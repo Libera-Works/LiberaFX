@@ -166,6 +166,12 @@ this fixture, pair by pair. It only reports; it never fails a run.
 | Written as | linear float → sRGB, clamped at 1 | as read | as read |
 | HDR ribbon preview (#282) | linear / 4 → sRGB | linear / 4 → sRGB | the exposure-0.2 image rescaled to linear / 4 → sRGB |
 
+- **A film or a picture of the three engines side by side** (#488) uses linear half floats in every engine, written as sRGB in one way: Unreal
+  `SCS_SceneColorHDR`, or `SCS_FinalColorHDR` with `LiberaTestCapture::UngradedColours`; Unity an `ARGBHalf` linear target and no post-processing;
+  Godot `use_hdr_2d` on the viewport. Measured with FlameInWind, the hottest pixel: 2.299 0.960 0.130 in all three before Unreal's colour
+  grading, 2.793 0.886 0.035 after it with Unreal's defaults, 2.322 0.967 0.131 with Expand Gamut and Blue Correction at 0. The two were switched
+  together, so the part of each is not known. Give Unreal's test world a player whose camera is the capture: without one, *Facing* looks
+  from the origin of the world.
 - The world is empty and black (#282, the user's request): the ground is only a receiver for the decal and for the
   soft sprites' depth, and shows nothing itself. Before, a gray lit ground (albedo 0.25) showed about 0.69 times as
   bright in Unreal as in Unity and Godot (the engine's shading of a lit surface, with exposure, specular, rough diffuse,

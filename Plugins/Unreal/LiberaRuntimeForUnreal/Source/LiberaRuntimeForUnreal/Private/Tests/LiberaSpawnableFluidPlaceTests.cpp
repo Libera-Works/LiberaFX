@@ -71,6 +71,7 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
     view->ShowFlags.SetLensFlares(false);
     view->ShowFlags.SetGrain(false);
     view->ShowFlags.SetVignette(false); // the engine's own darkening towards the corners is a tenth at the edges of the water
+    LiberaTestCapture::UngradedColours(*view);
     auto* actor = world->SpawnActor<AActor>();
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
