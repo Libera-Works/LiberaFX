@@ -13,6 +13,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectHash.h"
 
 // #391 (docs/design/target-renderers.md, section 12): an effect starts in a renderer that could not play one of its parts, when that part
@@ -83,6 +84,40 @@ bool FLiberaFluidOffAtLevelTest::RunTest(const FString&)
 #endif
         effect->Stop();
         effect->DestroyComponent();
+        world->DestroyWorld(false);
+    }
+    return !HasAnyErrors();
+}
+
+// #549: a part of the GPU that is played without an effect asks the world, as an effect does, and not the device. The editor's mobile
+// preview is a world below SM5 on a device that can do more. To draw there stops the editor, because our shaders are made for SM5.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuBelowSm5Test, "Libera.Runtime.GpuPartBelowSm5",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaGpuBelowSm5Test::RunTest(const FString&)
+{
+    if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("gpu:sm5"), TEXT("needs a real RHI"));
+    for (const auto level : {ERHIFeatureLevel::ES3_1, ERHIFeatureLevel::Num})
+    {
+        // Without a scene below SM5: the engine makes one only with the global shaders of that level, which an editor for SM5 has not loaded.
+        auto init = UWorld::InitializationValues().InitializeScenes(level != ERHIFeatureLevel::ES3_1).AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+            .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+        auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, level, &init);
+        if (!TestNotNull(TEXT("Isolated world"), world)) return false;
+        const auto runs = world->GetFeatureLevel() >= ERHIFeatureLevel::SM5;
+        const auto name = LexToString(world->GetFeatureLevel());
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        auto fluid = TStrongObjectPtr<ULiberaGpuEffectRuntime>(NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
+        fluid->Initialize(actor);
+        TestTrue(FString::Printf(TEXT("%s: the fluid is configured (%s)"), *name, *fluid->LastError),
+            fluid->SetFluid2D(liberafx::gpu::Fluid2DSettings{}, 1, FMatrix44f::Identity, true));
+        TestEqual(FString::Printf(TEXT("%s: it plays with SM5 only (%s)"), *name, *fluid->LastError), fluid->Play(), runs);
+        if (!runs) TestTrue(FString::Printf(TEXT("%s: it says why (%s)"), *name, *fluid->LastError), fluid->LastError.Contains(TEXT("Shader Model 5")));
+        fluid->Stop();
+        fluid.Reset();
         world->DestroyWorld(false);
     }
     return !HasAnyErrors();

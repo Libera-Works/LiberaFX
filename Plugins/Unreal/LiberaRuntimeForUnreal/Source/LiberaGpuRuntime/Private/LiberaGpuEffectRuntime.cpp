@@ -117,7 +117,7 @@ public:
     {
         // FViewInfo is the renderer's own class; FSceneView is its first base.
         const auto& view = *reinterpret_cast<const FSceneView*>(scene.View);
-        if (!scene.View || !scene.GraphBuilder || !scene.ColorTexture || !view.Family || view.Family->Scene != Scene || !State->Volume) return;
+        if (!scene.View || !scene.GraphBuilder || !scene.ColorTexture || !view.Family || view.Family->Scene != Scene || !State->Volume || !CanDraw(view)) return;
         auto token = FPrimitiveComponentId{};
         token.PrimIDValue = State->ViewToken.load(std::memory_order_relaxed);
         if (!LiberaRenderViews::Draws(view, token)) return;
@@ -137,7 +137,7 @@ public:
     void SubscribeToPostProcessingPass(EPostProcessingPass pass, const FSceneView& view,
         FPostProcessingPassDelegateArray& callbacks, bool enabled) override
     {
-        if (!view.Family || view.Family->Scene != Scene) return;
+        if (!view.Family || view.Family->Scene != Scene || !CanDraw(view)) return;
         // Into the scene's light, before bloom, exposure and tone mapping, as the engine's own translucency
         // (docs/design/fluid-3d.md §5.2). Unreal calls this pass whether or not motion blur is on.
         if (pass == EPostProcessingPass::MotionBlur)
@@ -255,6 +255,9 @@ public:
     }
 
 private:
+    // Our shaders are made for SM5. A world can go below it while the effect plays (the editor's mobile preview, #549).
+    static bool CanDraw(const FSceneView& view) { return view.GetFeatureLevel() >= ERHIFeatureLevel::SM5; }
+
     TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> State;
     FSceneInterface* Scene;
     // Render thread: the view RenderLight has drawn into, until its RenderDisplay.
@@ -831,7 +834,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         LastError = TEXT("GPU playback requires a live owner actor and world.");
         return false;
     }
-    if (GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5 || GUsingNullRHI) // #390: without a device a dispatch ends the process
+    // The world's level, not the device's: the editor's mobile preview draws below SM5 on a device that can do more (#549).
+    if (owner->GetWorld()->GetFeatureLevel() < ERHIFeatureLevel::SM5 || GUsingNullRHI) // #390: without a device a dispatch ends the process
     {
         LastError = TEXT("GPU particle and fluid execution require a graphics device with Shader Model 5.");
         return false;
