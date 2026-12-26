@@ -153,13 +153,19 @@ Built 2026-12-14.
     the limits we keep (8 UAVs in Unity on Direct3D 11, 64 SRVs in Unreal SM5); Godot as 8 and 9 storage buffers in one
     set. We keep no limit of our own for storage buffers per stage. `gpu-particle` already declares more than either, so a
     device that runs GPU particles runs these.
-  - *Cost.* From the code, not measured yet: with a fixed step, one build per drawn frame instead of one per step, so what
-    the same ribbon costs without a fixed step; at more steps than frames it is less than before. Without a fixed step:
-    one more binding, and one particle read instead of three history reads for each trail's newest point. To measure
-    on a quiet PC (about a minute per engine; build both sides first):
-    `python Tools/Benchmarks/measure-gpu-live.py --engines godot --runs 2 --warmup 150 --packages
-    trail=gpu-live-ribbon-trail-30.lfxp,trail-free=gpu-live-ribbon-trail-free.lfxp,...` with `--base` and `--base-packages`
-    for the build before; `--gpu-live-timing-fixtures` writes the packages (trail, chain and path, each `-30` and `-free`).
+  - *Cost.* With a fixed step, one build per drawn frame instead of one per step, so what the same ribbon costs without a fixed
+    step; at more steps than frames it is less than before. Without a fixed step: one more binding, and one particle read instead
+    of three history reads for each trail's newest point. Godot 4.8 at 60 frames a second, 2026-12-26, quiet PC, ms per frame:
+
+    | Ribbon | fixed step of 1/30 s | no fixed step |
+    | --- | --- | --- |
+    | Trail | 0.43 | 0.46 |
+    | Chain | 4.51 | 4.45 |
+    | Shortest Path | 1.13 | 2.67 |
+
+    Command: `python Tools/Benchmarks/measure-gpu-live.py --engines godot --runs 2 --warmup 150 --packages
+    trail=gpu-live-ribbon-trail-30.lfxp,trail-free=gpu-live-ribbon-trail-free.lfxp,...`; `--gpu-live-timing-fixtures` writes the
+    packages (trail, chain and path, each `-30` and `-free`). Unity and Unreal are not timed, nor is the build before the change.
   - *Code.* Godot `TopologyStage` (`LiberaFxGodotGpuTopology.h`), Unity `LiberaGpuTopologyStage` (`LiberaGpuTopology.cs`),
     Unreal `ELiberaGpuTopologyStage` (`LiberaGpuTopology.h`); the frame's build follows the particle mix (`present` in
     `PackageGpuRenderer::advance`, `LiberaGpuParticleRuntime.BlendRender`, `FLiberaGpuState::BlendRender`).
