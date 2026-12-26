@@ -1,3 +1,4 @@
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
@@ -59,24 +60,24 @@ public sealed partial class GraphWorkspaceViewModel
         };
     }
 
+    private static GraphNodeSnapshot SnapshotOf(GraphNodeViewModel node) => new(
+        node.Id,
+        node.BaseDefinition.Kind,
+        node.Name,
+        node.X,
+        node.Y,
+        node.BaseDefinition.PortType,
+        node.BaseDefinition.PortCategory,
+        node.Curve,
+        node.ChildGraph,
+        node.Parameters,
+        node.GroupAsset,
+        node.IsPolymorphic,
+        node.GroupOverrides) { SignalKeys = node.SignalKeys };
+
     public GraphSnapshot CreateCurrentSnapshot()
     {
-        var nodes = Nodes
-            .Select(node => new GraphNodeSnapshot(
-                node.Id,
-                node.BaseDefinition.Kind,
-                node.Name,
-                node.X,
-                node.Y,
-                node.BaseDefinition.PortType,
-                node.BaseDefinition.PortCategory,
-                node.Curve,
-                node.ChildGraph,
-                node.Parameters,
-                node.GroupAsset,
-                node.IsPolymorphic,
-                node.GroupOverrides) { SignalKeys = node.SignalKeys })
-            .ToArray();
+        var nodes = Nodes.Select(SnapshotOf).ToArray();
         var connections = Connections
             .Select(connection => new GraphConnectionSnapshot(
                 connection.Source.Id,
@@ -530,10 +531,19 @@ public sealed partial class GraphWorkspaceViewModel
         var selectedIds = SelectedNodes.Select(node => node.Id).ToArray();
         var expandedNodes = Nodes.Where(node => node.IsDetailsExpanded).Select(node => node.Id).ToHashSet();
         var nodesById = new Dictionary<Guid, GraphNodeViewModel>(snapshot.Nodes.Count);
+        // A node that stays as it is keeps its card: to undo one edit made every card of the graph again.
+        var shown = Nodes.ToDictionary(node => node.Id);
+        var same = GraphSharing.ById(GraphSharing.Share(new GraphSnapshot(snapshot.Nodes, []),
+            new GraphSnapshot([.. snapshot.Nodes.Where(item => shown.ContainsKey(item.Id)).Select(item => SnapshotOf(shown[item.Id]))], [])));
         foreach (var specification in snapshot.Nodes)
         {
             var definition = GraphNodeDefinition.Find(specification.Kind)
                 ?? throw new KeyNotFoundException($"Graph node definition '{specification.Kind}' was not found.");
+            if (ReferenceEquals(same.GetValueOrDefault(specification.Id), specification) && ReferenceEquals(shown[specification.Id].BaseDefinition, definition))
+            {
+                nodesById.Add(specification.Id, shown[specification.Id]);
+                continue;
+            }
             var node = new GraphNodeViewModel(
                 this,
                 definition,
@@ -553,22 +563,40 @@ public sealed partial class GraphWorkspaceViewModel
             nodesById.Add(node.Id, node);
         }
 
+        var wires = Connections.ToLookup(wire => (wire.Source, wire.Target, wire.TargetPortId, wire.SourcePortId));
+        var used = new HashSet<GraphConnectionViewModel>();
         var connections = new List<GraphConnectionViewModel>(snapshot.Connections.Count);
         foreach (var specification in snapshot.Connections)
         {
             var source = nodesById[specification.SourceNodeId];
             var target = nodesById[specification.TargetNodeId];
-            connections.Add(new GraphConnectionViewModel(source, target,
-                specification.TargetPortId, specification.SourcePortId));
+            connections.Add(wires[(source, target, specification.TargetPortId, specification.SourcePortId)].FirstOrDefault(used.Add) ??
+                new GraphConnectionViewModel(source, target, specification.TargetPortId, specification.SourcePortId));
         }
+
+        // Every node listens to these lists: a few changes are told one by one, many at once.
+        var nodes = snapshot.Nodes.Select(specification => nodesById[specification.Id]).ToArray();
+        var changedWires = Connections.Except(connections).Concat(connections.Except(Connections)).ToArray();
+        var fewChanges = nodes.Intersect(Nodes).Any() &&
+            Nodes.Except(nodes).Count() + nodes.Except(Nodes).Count() + changedWires.Length <= 24;
 
         _restoringGraph = true;
         try
         {
         SelectNode(null);
-        ClearConnections();
-        Nodes.ReplaceAll(snapshot.Nodes.Select(specification => nodesById[specification.Id]));
-        Connections.ReplaceAll(connections);
+        if (fewChanges)
+        {
+            Connections.Become([.. Connections.Intersect(connections)]);
+            Nodes.Become(nodes);
+            Connections.Become(connections);
+            foreach (var node in changedWires.SelectMany(wire => new[] { wire.Source, wire.Target }).Distinct()) node.RefreshWidth();
+        }
+        else
+        {
+            ClearConnections();
+            Nodes.ReplaceAll(nodes);
+            Connections.ReplaceAll(connections);
+        }
 
         SetSelection(selectedIds.Where(nodesById.ContainsKey).Select(id => nodesById[id]));
         _nextNodeIndex = Nodes.Count;

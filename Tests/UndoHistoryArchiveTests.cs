@@ -396,6 +396,24 @@ internal static class UndoHistoryArchiveTests
             FlushUiThread();
             Require(pane.StateCount == 1 && pane.EstimatedMemoryBytes > 0 && !string.IsNullOrWhiteSpace(pane.MemorySummary),
                 "HistoryPaneViewModel must expose state count and memory usage summary.");
+
+            // With the panel open, each edit made the views of all entries again.
+            for (var edit = 0; edit < 6; edit++) workspace.CreateNode(GraphNodeKind.Float, edit * 100, 0);
+            FlushUiThread();
+            var before = pane.Entries.ToArray();
+            workspace.CreateNode(GraphNodeKind.Float, 700, 0);
+            FlushUiThread();
+            Require(pane.Entries.Count == before.Length + 1 && pane.Entries.Take(before.Length - 1).SequenceEqual(before.Take(before.Length - 1)),
+                "An edit must keep the entries that stay as they are.");
+            workspace.History.Undo();
+            workspace.History.Undo();
+            workspace.CreateNode(GraphNodeKind.Add, 0, 300); // a branch
+            workspace.History.SetPinned(workspace.History.CurrentNodeId, true);
+            FlushUiThread();
+            using var fresh = new HistoryPaneViewModel(activeGraph);
+            string Shown(HistoryPaneViewModel shown) => string.Join("|", shown.Entries.Select(entry => (entry.Id, entry.Description, entry.IsCurrent, entry.IsPinned, entry.X, entry.Y))) +
+                string.Join("|", shown.Edges) + string.Join("|", shown.PinnedEntries.Select(entry => entry.Id));
+            Require(Shown(pane) == Shown(fresh) && pane.PinnedEntries.Count == 1, "The panel must show what a panel opened now shows.");
         }
         finally
         {

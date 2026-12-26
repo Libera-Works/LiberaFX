@@ -20,6 +20,7 @@ internal static class GraphCardLayerTests
     {
         _ = new ThemeSettingsService();
         BackAndReturnMakeNoCard();
+        UndoMakesOnlyWhatChanged();
         LargeLevel();
         HiddenLevelsTakeNoPart();
         ChangesWhileHidden();
@@ -112,6 +113,45 @@ internal static class GraphCardLayerTests
         }
         Require(test.Cards.MadeCards == numbers && test.Comments.MadeCards == comments,
             $"Going back and returning made {test.Cards.MadeCards - numbers + test.Comments.MadeCards - comments} cards.");
+    }
+
+    // To undo one edit made every card of the level again, 14 ms for each.
+    private static void UndoMakesOnlyWhatChanged()
+    {
+        using var test = new Fixture();
+        test.Enter();
+        var cards = test.Shown().ToHashSet();
+        var number = test.Graph.Nodes.First(node => node.Definition.Kind == GraphNodeKind.Float);
+        var (id, written) = (number.Id, JsonSerializer.Serialize(test.Graph.CreateSnapshot()));
+        test.Graph.SetParameter(number, "value", JsonSerializer.SerializeToElement(7.5));
+        test.Pump();
+        var changed = JsonSerializer.Serialize(test.Graph.CreateSnapshot());
+        test.Graph.History.Undo();
+        test.Pump();
+        Require(JsonSerializer.Serialize(test.Graph.CreateSnapshot()) == written && test.Graph.GetNode(id) != number, "Undo must bring the number back.");
+        Require(cards.Count(card => !test.Shown().Contains(card)) == 1 && test.Shown().Length == cards.Count, "Undo must make the card of the changed node only.");
+        Require(test.Graph.Connections.All(wire => test.Graph.Nodes.Contains(wire.Source) && test.Graph.Nodes.Contains(wire.Target)), "The wires must lead to the cards that are shown.");
+        var numbers = test.Cards.MadeCards;
+        test.Graph.CreateNode(GraphNodeKind.Float, 500, 600);
+        test.Pump();
+        // A reset asks each pin of each card again: seconds in a graph of some hundred nodes.
+        var resets = 0;
+        void Count(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) =>
+            resets += e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset ? 1 : 0;
+        test.Graph.Nodes.CollectionChanged += Count;
+        test.Graph.Connections.CollectionChanged += Count;
+        test.Graph.History.Undo();
+        test.Graph.Nodes.CollectionChanged -= Count;
+        test.Graph.Connections.CollectionChanged -= Count;
+        Require(resets == 0, "To take one node away must not tell every card of the level.");
+        test.Pump();
+        Require(test.Cards.MadeCards == numbers + 1 && JsonSerializer.Serialize(test.Graph.CreateSnapshot()) == written, "To take an added node away must make no card.");
+        test.Graph.DeleteNode(test.Graph.GetNode(id));
+        test.Pump();
+        test.Graph.History.Undo();
+        test.Pump();
+        Require(JsonSerializer.Serialize(test.Graph.CreateSnapshot()) == written && test.Shown().Length == cards.Count, "Undo must bring a deleted node back with its wire.");
+        Require(changed != written, "The number did not change.");
     }
 
     // From 40 nodes on, a level is filled bit by bit: it can be left at any time.

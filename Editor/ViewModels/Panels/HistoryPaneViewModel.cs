@@ -156,9 +156,6 @@ public sealed class HistoryPaneViewModel : Tool, IDisposable
         RefreshMemorySummary();
         OnPropertyChanged(nameof(CanPinCurrent));
         PinCurrentCommand.NotifyCanExecuteChanged();
-        Entries.Clear();
-        Edges.Clear();
-        PinnedEntries.Clear();
         var items = _history.GetDisplayItems();
         var rootId = items.Single(item => item.ParentId is null).Id;
         var itemsById = items.ToDictionary(item => item.Id);
@@ -205,23 +202,29 @@ public sealed class HistoryPaneViewModel : Tool, IDisposable
             }
         }
 
+        // What stays as it is keeps its view: with the panel open, each edit made all entries again.
+        var edges = new List<HistoryEdgeViewModel>();
         foreach (var item in items.Where(item => item.ParentId is not null))
         {
             var parent = positions[item.ParentId!.Value];
             var child = positions[item.Id];
-            Edges.Add(new HistoryEdgeViewModel(new Point(parent.X + NodeWidth * .5, parent.Y + NodeHeight),
+            edges.Add(new HistoryEdgeViewModel(new Point(parent.X + NodeWidth * .5, parent.Y + NodeHeight),
                 new Point(child.X + NodeWidth * .5, child.Y), item.IsCurrent));
         }
         CanvasWidth = Math.Max(320, rootWidth + CanvasMargin * 2);
         CanvasHeight = Math.Max(180, CanvasMargin * 2 + (maxDepth + 1) * NodeHeight + maxDepth * VerticalGap);
 
+        var shown = Entries.ToDictionary(entry => entry.Id);
+        var entries = new List<HistoryEntryViewModel>();
         foreach (var item in itemsById.Values)
         {
             var pos = positions.TryGetValue(item.Id, out var p) ? p : (X: CanvasMargin, Y: CanvasMargin);
-            var vm = new HistoryEntryViewModel(_history, item, pos.X, pos.Y, NodeWidth, NodeHeight);
-            Entries.Add(vm);
-            if (vm.IsPinned) PinnedEntries.Add(vm);
+            entries.Add(shown.TryGetValue(item.Id, out var old) && old.Shows(_history, item, pos.X, pos.Y)
+                ? old : new HistoryEntryViewModel(_history, item, pos.X, pos.Y, NodeWidth, NodeHeight));
         }
+        Edges.Become(edges);
+        Entries.Become(entries);
+        PinnedEntries.Become([.. entries.Where(entry => entry.IsPinned)]);
         OnPropertyChanged(nameof(HasPinnedEntries));
     }
 
@@ -260,6 +263,10 @@ public sealed record HistoryEdgeViewModel(Point Start, Point End, bool IsCurrent
 public sealed class HistoryEntryViewModel : ObservableObject
 {
     private readonly UndoRedoManager _history;
+    private readonly UndoRedoHistoryItem _item;
+
+    internal bool Shows(UndoRedoManager history, UndoRedoHistoryItem item, double x, double y) =>
+        ReferenceEquals(_history, history) && _item == item && X == x && Y == y;
 
     public Guid Id { get; }
 
@@ -290,6 +297,7 @@ public sealed class HistoryEntryViewModel : ObservableObject
         double x, double y, double width, double height)
     {
         _history = history;
+        _item = item;
         Id = item.Id;
         Description = item.IsArchive ? LocalizationService.Shared.Get("History.Archive", item.ArchiveCount) : item.Description;
         BranchName = item.BranchName;
