@@ -47,6 +47,9 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
   - A material reads 12 different textures (limit `material-textures`, #356). The number stands only in `Limits.json` (`count`); `Tools/Write-LimitsHeader.py` writes it for C, C# and the shaders, where `"repeat"` and `LIBERA_EACH` use it. After a change of it, generate the shaders and the Unreal masters `M_Procedural_*` again.
   - Add small per-frame rows to an existing read-only table (such as FieldMappings) instead of adding a new binding.
   - Record the binding count in the `.shader.json` comments, and check it in all three engines.
+- **Buffers of 16 byte rows** (#394, `docs/design/shader-sdk.md`): `"rows": true` makes the elements of a structured buffer `uint4` rows; the
+  kernel still loads and stores the struct. With `"layout": "<uint constant>"` the rows of an element are chosen at run time (read only), as for the
+  uploaded CPU particles (`Editor/Assets/Gpu/Layout.json`, `upload`). Never read such a buffer by a stride written by hand: use the generated accessor.
 - **Engine binding.**
   - After generating, wire the new kernel in each engine's glue (UE first, then Godot and Unity).
   - A new GPU instruction takes the next free number in `Editor/Assets/Vm/Operations.json` (0..1023, never reused or changed) and, as
