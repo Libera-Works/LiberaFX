@@ -548,12 +548,13 @@ namespace LiberaFx.Unity.Editor
             Require(effect.EffectTime > 0, "It goes on: " + effect.EffectTime);
             Require(Ok(effect.Stop()), "Stop: " + effect.LastError);
 
-            // A reference to an asset that is gone can never load: Failed at once, no wait.
+            // #581: a reference to an asset that is gone can never load: the effect plays without its points, no wait.
             AssetDatabase.DeleteAsset(LibraryFolder);
-            Require(!Ok(effect.Play()) && effect.LastError.Contains("cannot be loaded"), "A broken library reference: " + effect.LastError);
-            Is(LiberaFxEffectState.Failed, "After it");
+            Require(Ok(effect.Play()) && errors.Count == 0, "A broken library reference: " + effect.LastError);
+            Is(LiberaFxEffectState.Playing, "Without the library");
             yield return null;
-            Require(errors.Count == 1 && errors[0].Contains("cannot be loaded"), "The Error event says it too: " + string.Join(" | ", errors));
+            Is(LiberaFxEffectState.Playing, "It goes on without it");
+            Require(Ok(effect.Stop()), "Stop without the library: " + effect.LastError);
 
             // Another effect, given while this one waits, plays with its own seed and not with the one that this one waited with.
             var shared = (byte[])bytes.Clone();

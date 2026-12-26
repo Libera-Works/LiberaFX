@@ -175,6 +175,11 @@ engine loads it with the effect; nothing to do in the engines. No soft option.
   package), which register their content (`libera_library_register`, counted), and plays the bound package bytes.
 - **Missing libraries are named.** An unbound slot is reported at import and at Play with the library's name, id and
   output (`'Rocks' (8c1e…) output 'Surface'`); the effect returns NOT_READY until it is bound and loaded.
+- **A bound library that cannot be loaded** (deleted, not in the build) is not waited for (#581). The engine binds its slot
+  to nothing (`libera_package_bind_library` with a null library): the package then names a key that Core always has, an
+  empty Point Set. The effect plays without those points, and one warning names the library. Unreal knows it when the
+  streamable manager has ended without the asset, Unity when a set reference gives no asset. Godot loads the libraries
+  with the package, so there a slot is bound and loaded, or it has none and waits.
 - **No half-drawn frames:** an instance whose soft libraries are not all registered does not start (no spawn, no
   draw, time does not advance).
 

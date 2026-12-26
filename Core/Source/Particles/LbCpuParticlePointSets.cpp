@@ -359,6 +359,17 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             sources.push_back(std::move(source));
             return Result::Ok;
         }
+        if (kind == package_libraries::kLbEmptyPointSetSource) { // #581: the slot of a library that cannot be loaded
+            places.clear();
+            auto source = std::make_unique<PointSetSource>();
+            source->frozen = true;
+            auto empty = std::make_shared<point_set::PointSet>();
+            if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
+            if (!readSuffix(suffix, suffixLeft, *source)) return Result::InvalidBinary;
+            if (const auto status = source->adopt(std::move(empty), textures()); status != Result::Ok) return status;
+            sources.push_back(std::move(source));
+            return Result::Ok;
+        }
         if (kind == 5) {
             auto knots = std::uint32_t{};
             // u8 type, u8 closed (2: strips follow, #116), u32 knots, [u32 strips, each a u32 knot count and a u8 closed], knots.
@@ -723,7 +734,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             if (!payload) return Result::NotReady;
             const auto* body = payload->data();
             auto bodyLeft = payload->size();
-            if (bodyLeft < 2 || (*body != 0 && *body != 3 && *body != 5 && *body != 8)) return Result::InvalidBinary;
+            if (bodyLeft < 1 || (*body != 0 && *body != 3 && *body != 5 && *body != 8 && *body != package_libraries::kLbEmptyPointSetSource))
+                return Result::InvalidBinary;
             const auto bodyKind = *body;
             ++body;
             --bodyLeft;

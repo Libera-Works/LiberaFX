@@ -236,9 +236,10 @@ Mode, or call `Play()` explicitly. Inspect `LastError` on failure and use
 `State` is `Idle`, `Loading` (a soft library is not bound yet: `LastError` names
 it, and the effect starts once it is bound), `Playing`, `Ending`, `Finished` or
 `Failed` (`LastError` says why; the `Error` event reports it). An effect that reads
-a Skeletal Mesh is `Loading` until its first frame. A **Soft Libraries** entry
-whose asset is missing is `Failed`, not `Loading`; if the asset is in an
-AssetBundle, load the bundle before `Play`.
+a Skeletal Mesh is `Loading` until its first frame. When the asset
+of a **Soft Libraries** entry is missing, the effect plays without the points of
+that library, and the Console names it once. If the asset is in an AssetBundle,
+load the bundle before `Play`.
 
 Set the project's colour space to Linear (**Project Settings → Player → Other
 Settings → Color Space**). LIBERA FX works in linear colour, and its colours
@@ -277,7 +278,7 @@ Input Signal sends that Signal and leaves the end to the effect. `GetState` tell
 | State | Meaning |
 | --- | --- |
 | Idle | Not started, or stopped. |
-| Loading | `Play` was called and a soft library is not bound or not loaded yet, or the effect reads a Skeletal Mesh and waits for its first frame. The effect starts by itself; `LastError` says which library it waits for. A library that is bound but cannot be loaded is Failed. |
+| Loading | `Play` was called and a soft library is not bound or not loaded yet, or the effect reads a Skeletal Mesh and waits for its first frame. The effect starts by itself; `LastError` says which library it waits for. When a bound library cannot be loaded, the effect plays without its points, and the log names the library once. |
 | Playing | It runs, paused or not (`IsPaused`). |
 | Ending | It has been told to finish and still has something alive. |
 | Finished | It ended by itself or after `Finish`. |

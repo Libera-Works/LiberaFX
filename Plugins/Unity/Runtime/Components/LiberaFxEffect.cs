@@ -657,7 +657,7 @@ namespace LiberaFx.Unity
             package.HoldPlan(packageBytes, false); // #394
             // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
             // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
-            // (Loading); a library that does not fit is a failure.
+            // (Loading); one that cannot be loaded is an empty Point Set (#581); one that does not fit is a failure.
             uint slots;
             try { slots = LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount; }
             catch (InvalidOperationException error) { return FailPlayback(NativeResult.InvalidBinary, package.name + ": " + error.Message); }

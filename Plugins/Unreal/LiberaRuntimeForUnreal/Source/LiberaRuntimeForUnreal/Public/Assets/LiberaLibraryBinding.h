@@ -24,5 +24,8 @@ LIBERARUNTIMEFORUNREAL_API FString LiberaLibraryFitError(const liberafx::Spawnab
 // The package bytes with every soft slot bound to the asset's SoftLibraries entry. Ok: bound holds the bytes to play.
 // NotReady: a slot has no library (error names it), or the bound assets are not loaded yet (load lists them).
 // InvalidArgument: a bound library does not fit its slot (error says why).
+// #581: bWithoutMissing: a bound asset that is not loaded counts as one that cannot be loaded. Its slot reads an empty
+// Point Set; the result is Ok and error names it, for a warning.
 LIBERARUNTIMEFORUNREAL_API ELiberaRuntimeResult LiberaBindSoftLibraries(const ULiberaSpawnableAsset& asset, TConstArrayView<uint8> bytes,
-    const liberafx::SpawnablePackage& package, TArray<uint8>& bound, TArray<FSoftObjectPath>& load, FString& error);
+    const liberafx::SpawnablePackage& package, TArray<uint8>& bound, TArray<FSoftObjectPath>& load, FString& error,
+    bool bWithoutMissing = false);

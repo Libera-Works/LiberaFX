@@ -4,6 +4,7 @@
 // refused.
 #include "PackageBlockText.h"
 #include "../../Source/Package/LbPackageLibraries.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
@@ -16,6 +17,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -325,6 +327,26 @@ int main(int argc, char** argv)
         require(libs::bind(tangentEffect.data(), tangentEffect.size(), 0, frozen.data(), frozen.size(), bound, fit, &lacking) ==
                     liberafx::Result::InvalidArgument && fit == libs::Fit::Attribute && lacking.name == "Tangent" && lacking.width == 4);
         require(libs::bind(softFixture.data(), softFixture.size(), 0, frozen.data(), frozen.size(), bound, fit) == liberafx::Result::Ok);
+        // #581: a library that cannot be loaded: the slot reads an empty Point Set, nothing is registered, and the effect plays.
+        for (const auto& effect : {softFixture, tangentEffect}) {
+            auto refused = std::unique_ptr<liberafx::SpawnableHost>{};
+            auto unbound = liberafx::SpawnablePackage{};
+            require(liberafx::loadSpawnablePackage(effect.data(), effect.size(), unbound) == liberafx::Result::Ok);
+            require(liberafx::SpawnableHost::create(std::move(unbound), {}, refused) == liberafx::Result::NotReady);
+            require(libs::bind(effect.data(), effect.size(), 0, nullptr, 0, bound, fit) == liberafx::Result::Ok &&
+                    fit == libs::Fit::Ok && bound.size() == effect.size());
+            auto without = liberafx::SpawnablePackage{};
+            require(liberafx::loadSpawnablePackage(bound.data(), bound.size(), without) == liberafx::Result::Ok &&
+                    without.softLibraries[0].key == libs::emptyKey(0) && liberafx::missingLibraries(without) == 0);
+            auto playing = std::unique_ptr<liberafx::SpawnableHost>{};
+            require(liberafx::SpawnableHost::create(std::move(without), {}, playing) == liberafx::Result::Ok);
+            for (auto frame = 0; frame < 120; ++frame) require(playing->advance((frame + 1) / 60.0, 1.0 / 60.0) == liberafx::Result::Ok);
+            // The library can still be bound afterwards.
+            auto again = std::vector<std::uint8_t>{};
+            require(libs::bind(bound.data(), bound.size(), 0, small.data(), small.size(), again, fit) == liberafx::Result::Ok);
+        }
+        require(libs::emptyKey(0) != libs::emptyKey(1));
+        require(libs::bind(softFixture.data(), softFixture.size(), 1, nullptr, 0, bound, fit) == liberafx::Result::InvalidArgument);
         // The fixture bundle: the soft effect and the sphere for slot 0.
         const auto bundleFixture = read((directory + "/gpu-point-set-library-soft.lfxbundle").c_str());
         auto bundleFiles = std::vector<liberafx::BundleFile>{};

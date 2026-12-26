@@ -163,7 +163,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_bind_library(const uint8_t* byte
 {
     if (fit) *fit = LIBERA_LIBRARY_NOT_A_LIBRARY;
     if (column && column->structSize < sizeof(uint32_t)) return LIBERA_INVALID_ARGUMENT;
-    if (!bytes || !library || !out || byteCount > SIZE_MAX || libraryByteCount > SIZE_MAX || outCapacity < byteCount)
+    if (!bytes || (!library && libraryByteCount != 0) || !out || byteCount > SIZE_MAX || libraryByteCount > SIZE_MAX || outCapacity < byteCount)
         return LIBERA_INVALID_ARGUMENT;
     auto bound = std::vector<std::uint8_t>{};
     auto why = liberafx::package_libraries::Fit::NotALibrary;

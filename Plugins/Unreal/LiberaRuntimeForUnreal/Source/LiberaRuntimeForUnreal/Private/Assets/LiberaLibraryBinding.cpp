@@ -48,7 +48,8 @@ FString LiberaLibraryFitError(const liberafx::SpawnablePackageLibrarySlot& slot,
 }
 
 ELiberaRuntimeResult LiberaBindSoftLibraries(const ULiberaSpawnableAsset& asset, TConstArrayView<uint8> bytes,
-    const liberafx::SpawnablePackage& package, TArray<uint8>& bound, TArray<FSoftObjectPath>& load, FString& error)
+    const liberafx::SpawnablePackage& package, TArray<uint8>& bound, TArray<FSoftObjectPath>& load, FString& error,
+    bool bWithoutMissing)
 {
     load.Reset();
     error.Reset();
@@ -63,7 +64,7 @@ ELiberaRuntimeResult LiberaBindSoftLibraries(const ULiberaSpawnableAsset& asset,
                 *asset.GetName(), *LiberaLibrarySlotLabel(package.softLibraries[slot]), slot);
             return ELiberaRuntimeResult::NotReady;
         }
-        if (!entry.Get()) load.Add(entry.ToSoftObjectPath());
+        if (!entry.Get() && !bWithoutMissing) load.Add(entry.ToSoftObjectPath());
     }
     if (!load.IsEmpty()) return ELiberaRuntimeResult::NotReady;
     auto current = std::vector<std::uint8_t>(bytes.GetData(), bytes.GetData() + bytes.Num());
@@ -71,13 +72,20 @@ ELiberaRuntimeResult LiberaBindSoftLibraries(const ULiberaSpawnableAsset& asset,
     for (auto slot = 0; slot < count; ++slot)
     {
         const auto* library = asset.SoftLibraries[slot].Get();
-        const auto file = library->GetLibraryBytes();
+        const auto file = library ? library->GetLibraryBytes() : TConstArrayView<uint8>();
         auto fit = liberafx::LibraryFit::Ok;
+        if (!library)
+        {
+            if (!error.IsEmpty()) error += TEXT(" ");
+            error += FString::Printf(TEXT("%s: the soft Point Set library %s cannot be loaded, so the effect plays without its points. "
+                                          "Check Soft Libraries[%d] and that the build has it."),
+                *asset.GetName(), *asset.SoftLibraries[slot].ToString(), slot);
+        }
         if (liberafx::bindLibrary(current.data(), current.size(), static_cast<std::uint32_t>(slot), file.GetData(),
                 static_cast<std::size_t>(file.Num()), next, fit) != liberafx::Result::Ok)
         {
-            error = LiberaLibraryFitError(package.softLibraries[slot], *library);
-            if (error.IsEmpty()) error = FString::Printf(TEXT("%s: cannot bind %s."), *asset.GetName(), *library->GetName());
+            error = library ? LiberaLibraryFitError(package.softLibraries[slot], *library) : FString();
+            if (error.IsEmpty()) error = FString::Printf(TEXT("%s: cannot bind %s."), *asset.GetName(), *asset.SoftLibraries[slot].ToString());
             return ELiberaRuntimeResult::InvalidArgument;
         }
         current.swap(next);

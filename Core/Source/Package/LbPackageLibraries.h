@@ -40,6 +40,9 @@ auto expandGpu(const std::vector<Entry>& entries, std::vector<std::uint8_t>& gpu
 // source by key; the source is a package's hard entry (held while a package that carries it lives) or a soft library
 // the engine registered. Null when neither has it (the CPU world then refuses to start: NotReady).
 using Payload = std::shared_ptr<const std::vector<std::uint8_t>>;
+// #581: a slot bound to no library has a key of its own (emptyKey) and an empty source, so its Point Set has no points.
+constexpr std::uint8_t kLbEmptyPointSetSource = 18;
+auto emptyKey(std::uint32_t slot) -> std::array<std::uint8_t, 16>;
 auto find(const std::array<std::uint8_t, 16>& key) -> Payload;
 // Interns a hard entry's payload: the one already held for the key, or this one.
 auto hold(const std::array<std::uint8_t, 16>& key, std::vector<std::uint8_t> payload) -> Payload;
@@ -75,7 +78,7 @@ enum class Fit : std::uint8_t { Ok = 0, Output = 1, PointKind = 2, NotALibrary =
 auto compatibility(const SpawnablePackageLibrarySlot& slot, const Container& library, LibraryColumn* column = nullptr) -> Fit;
 // The package with the slot bound to the library file: every copy of the slot's key becomes the file's content key
 // (same length). InvalidArgument (fit says why) for a slot index past the package's slots, a file that is not a
-// library or one that does not fit.
+// library or one that does not fit. #581: library null and librarySize 0: the slot reads an empty Point Set.
 auto bind(const std::uint8_t* package, std::size_t size, std::uint32_t slot, const std::uint8_t* library, std::size_t librarySize,
     std::vector<std::uint8_t>& out, Fit& fit, LibraryColumn* column = nullptr) -> Result;
 

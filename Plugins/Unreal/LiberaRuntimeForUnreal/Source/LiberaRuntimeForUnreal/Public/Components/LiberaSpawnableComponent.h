@@ -900,6 +900,7 @@ private:
     // bound library assets when they are not loaded; NotReady with bLoading meanwhile, also while one is not bound.
     ELiberaRuntimeResult BindSoftLibraries(TConstArrayView<uint8> bytes, const liberafx::SpawnablePackage& package, TArray<uint8>& bound);
     TSharedPtr<FStreamableHandle> SoftLibraryLoad;
+    bool bWithoutMissingLibraries = false; // #581: that load is over; what it did not find cannot be loaded
     UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
     // #574 (docs/design/playback-object.md): Core has the play, its host and its events; this component draws it.

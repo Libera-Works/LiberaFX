@@ -285,7 +285,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibraryColumn {
    overlap bytes): the package then names the file's content key, so it plays once that file is registered. outFit (may be
    null) receives LIBERA_LIBRARY_*, and outColumn (may be null; structSize first) the slot's column for
    LIBERA_LIBRARY_OTHER_ATTRIBUTES; LIBERA_INVALID_ARGUMENT when the file does not fit, an index past the slots or a
-   capacity below byteCount. Binding is not searching: the engine passes the file the user (or a .lfxbundle) chose. */
+   capacity below byteCount. Binding is not searching: the engine passes the file the user (or a .lfxbundle) chose.
+   #581: library null and libraryByteCount 0 bind the slot to an empty Point Set: for a library that the engine cannot
+   load. The effect plays without those points; nothing has to be registered, and the engine warns. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_bind_library(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, const uint8_t* library, uint64_t libraryByteCount,
     uint8_t out[], uint64_t outCapacity, uint32_t* outFit, LiberaLibraryColumn* outColumn);

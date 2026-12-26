@@ -193,7 +193,7 @@ bool FLiberaPendingPlayCheck::Update()
     if ((!waiting->bIsPlaying || failing->GetState() == ELiberaEffectState::Loading) && State->FramesAfter == 0)
     {
         if (FPlatformTime::Seconds() < State->Deadline) return false;
-        Test->AddError(FString::Printf(TEXT("The effect that was not stopped never played (%s), or the missing library never failed (%s)"),
+        Test->AddError(FString::Printf(TEXT("The effect that was not stopped never played (%s), or the one without its library never played (%s)"),
             *waiting->LastError, *failing->LastError));
         return true;
     }
@@ -201,8 +201,9 @@ bool FLiberaPendingPlayCheck::Update()
     Test->TestFalse(TEXT("An effect stopped while loading does not play"), stopped->bIsPlaying);
     Test->TestTrue(TEXT("It is Idle"), stopped->GetState() == ELiberaEffectState::Idle);
     Test->TestNull(TEXT("It has no instance"), stopped->GetNativeHostForFields());
-    Test->TestTrue(FString::Printf(TEXT("A library that cannot be loaded: Failed, and it is named (%s)"), *failing->LastError),
-        failing->GetState() == ELiberaEffectState::Failed && failing->LastError.Contains(TEXT("/Game/LiberaMissing/Shapes")));
+    Test->TestTrue(FString::Printf(TEXT("A library that cannot be loaded: the effect plays without its points (%s)"), *failing->LastError),
+        failing->GetState() == ELiberaEffectState::Playing && failing->LastError.IsEmpty());
+    failing->Stop();
     waiting->Stop();
     stopped->Stop();
     return true;

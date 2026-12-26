@@ -428,7 +428,8 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
   still bind it; the effect starts once it is bound. So that nobody waits without knowing why, `LastError` names the
   library at once and one warning goes to the log. An effect that reads a skeletal mesh is Loading until
   its first advance, because the poses arrive with the frame. What can never load is Failed at once: a missing or broken
-  package, a bound library whose asset cannot be loaded, or one that lacks what the effect needs.
+  package, or a bound library that lacks what the effect needs. A bound library whose asset cannot be loaded does not stop
+  the effect (#581): it plays, that library's Point Set is empty, and one warning names it.
 - **A stopped or finished effect.** Finish and Pause do nothing, Stop only makes a finished one Idle (§2.3), and all return `Ok`: safe to repeat.
   Signals return `NotReady`. Properties are kept for the next Play.
 - **A destroyed object.** The engine's own rule: a null or invalid object in Unreal, Unity's destroyed object, a freed

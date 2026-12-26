@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace LiberaFx.Unity
@@ -19,10 +20,11 @@ namespace LiberaFx.Unity
 
         /// <summary>#244: the package bytes with every soft library slot bound to its SoftLibraries entry (loading lazy entries
         /// that are not loaded). Null, with error naming the slot's library, id and output, when a slot is unbound or its
-        /// library does not fit. A package without slots is returned as it is.</summary>
+        /// library does not fit. A package without slots is returned as it is. #581: a set library that cannot be loaded is an
+        /// empty Point Set, and the log says so once.</summary>
         public byte[] BindSoftLibraries(byte[] bytes, out string error) => BindSoftLibraries(bytes, out error, out _);
 
-        /// <summary>The same; unbound says that a slot has no library yet, not that a library cannot be loaded or does not fit.</summary>
+        /// <summary>The same; unbound says that a slot has no library yet, not that a library does not fit.</summary>
         internal byte[] BindSoftLibraries(byte[] bytes, out string error, out bool unbound)
         {
             error = "";
@@ -34,8 +36,10 @@ namespace LiberaFx.Unity
                 var library = set ? softLibraries[index].asset : null;
                 if (set && library == null)
                 {
-                    error = $"{name} reads the soft Point Set library {slots[index]}, but the asset that Soft Libraries {index} refers to cannot be loaded: it is missing, or the AssetBundle that holds it is not loaded yet.";
-                    return null;
+                    TellMissing($"LiberaFx: {name} plays without the points of the soft Point Set library {slots[index]}: the asset that Soft Libraries {index} refers to cannot be loaded. It is missing, or the AssetBundle that holds it is not loaded yet.");
+                    bytes = LiberaFxPackage.BindLibrary(bytes, index, null, out error);
+                    if (bytes == null) return null;
+                    continue;
                 }
                 if (library == null)
                 {
@@ -48,7 +52,15 @@ namespace LiberaFx.Unity
             }
             return bytes;
         }
-        /// <summary>Whether the first count slots are set; the start says when a library cannot be loaded.</summary>
+
+        [NonSerialized] private HashSet<string> toldMissing;
+
+        private void TellMissing(string message)
+        {
+            if ((toldMissing ??= new HashSet<string>(StringComparer.Ordinal)).Add(message)) Debug.LogWarning(message, this);
+        }
+
+        /// <summary>Whether the first count slots are set.</summary>
         internal bool HasSoftLibraries(uint count)
         {
             if (softLibraries.Length < count) return false;

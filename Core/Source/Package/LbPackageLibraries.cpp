@@ -210,8 +210,22 @@ auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> boo
     return true;
 }
 
+auto emptyKey(std::uint32_t slot) -> std::array<std::uint8_t, 16>
+{
+    // Not a digest: no content has it. The slot makes the keys of a package differ.
+    auto result = std::array<std::uint8_t, 16>{'L', 'F', 'X', ' ', 'n', 'o', ' ', 'p', 'o', 'i', 'n', 't'};
+    for (auto index = 0u; index < 4u; ++index) result[12 + index] = static_cast<std::uint8_t>(slot >> (8u * index));
+    return result;
+}
+
 auto find(const std::array<std::uint8_t, 16>& key) -> Payload
 {
+    const auto none = emptyKey(0);
+    if (std::equal(none.begin(), none.begin() + 12, key.begin()))
+    {
+        static const auto payload = std::make_shared<const std::vector<std::uint8_t>>(1, kLbEmptyPointSetSource);
+        return payload;
+    }
     auto& registry = detail::registry();
     const auto lock = std::lock_guard<std::mutex>{registry.mutex};
     if (const auto found = registry.soft.find(key); found != registry.soft.end()) return found->second.first;
@@ -301,9 +315,17 @@ auto bind(const std::uint8_t* package, std::size_t size, std::uint32_t slot, con
     if (const auto status = loadSpawnablePackage(package, size, loaded); status != Result::Ok) return status;
     if (slot >= loaded.softLibraries.size()) return Result::InvalidArgument;
     auto container = Container{};
-    if (!readContainer(library, librarySize, container)) return Result::InvalidArgument;
-    fit = compatibility(loaded.softLibraries[slot], container, column);
-    if (fit != Fit::Ok) return Result::InvalidArgument;
+    if (!library && librarySize == 0) // #581: go on without it
+    {
+        fit = Fit::Ok;
+        container.key = emptyKey(slot);
+    }
+    else
+    {
+        if (!readContainer(library, librarySize, container)) return Result::InvalidArgument;
+        fit = compatibility(loaded.softLibraries[slot], container, column);
+        if (fit != Fit::Ok) return Result::InvalidArgument;
+    }
     const auto from = loaded.softLibraries[slot].key;
     out.assign(package, package + size);
     if (from == container.key) return Result::Ok;

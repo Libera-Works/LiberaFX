@@ -65,11 +65,12 @@ namespace LiberaFx.Unity
             return slots;
         }
 
-        /// <summary>#244: the package with slot `slot` bound to the library file, or null with why when it does not fit.</summary>
+        /// <summary>#244: the package with slot `slot` bound to the library file, or null with why when it does not fit. #581: a
+        /// null library is an empty Point Set, for a library that cannot be loaded.</summary>
         public static unsafe byte[] BindLibrary(byte[] bytes, int slot, byte[] library, out string error)
         {
             error = "";
-            if (bytes == null || bytes.Length == 0 || library == null || library.Length == 0 || slot < 0)
+            if (bytes == null || bytes.Length == 0 || library != null && library.Length == 0 || slot < 0)
             {
                 error = "No package or library.";
                 return null;
@@ -79,7 +80,7 @@ namespace LiberaFx.Unity
             var column = new NativeLibraryColumn { structSize = (uint)sizeof(NativeLibraryColumn) };
             NativeResult result;
             fixed (byte* data = bytes) fixed (byte* file = library) fixed (byte* written = output)
-                result = LiberaNative.libera_package_bind_library(data, (ulong)bytes.LongLength, (uint)slot, file, (ulong)library.LongLength, written, (ulong)output.LongLength,
+                result = LiberaNative.libera_package_bind_library(data, (ulong)bytes.LongLength, (uint)slot, file, (ulong)(library?.LongLength ?? 0), written, (ulong)output.LongLength,
                     out fit, ref column);
             if (result == NativeResult.Ok) return output;
             var slots = ReadLibrarySlots(bytes);

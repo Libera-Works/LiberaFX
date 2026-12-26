@@ -134,8 +134,18 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto paths = TArray<FSoftObjectPath>{};
     auto error = FString{};
-    const auto result = LiberaBindSoftLibraries(*Package, bytes, package, bound, paths, error);
-    if (result == ELiberaRuntimeResult::Ok) return result;
+    const auto result = LiberaBindSoftLibraries(*Package, bytes, package, bound, paths, error, bWithoutMissingLibraries);
+    if (result == ELiberaRuntimeResult::Ok)
+    {
+        // #581: it plays without a library that cannot be loaded. One warning for an effect, not for each Play.
+        static auto told = TSet<FString>{};
+        if (!error.IsEmpty() && !told.Contains(error))
+        {
+            told.Add(error);
+            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *error);
+        }
+        return result;
+    }
     if (paths.IsEmpty())
     {
         // Not bound (NotReady: the game may still do it) or not fitting (InvalidArgument: it never will). The message names
@@ -147,27 +157,14 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
         AwaitedPackage = Package.Get();
         return result;
     }
-    const auto cannotLoad = [this](int32 slot)
-    {
-        bLoading = false;
-        LastError = FString::Printf(TEXT("%s: the soft Point Set library %s cannot be loaded. Check Soft Libraries[%d] and that the build has it, then play again."),
-            *Package->GetName(), *Package->SoftLibraries[slot].ToString(), slot);
-    };
     bLoading = true;
     AwaitedLibraries = Package->SoftLibraries;
     AwaitedPackage = Package.Get();
     LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
-    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this, cannotLoad]()
+    SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(this, [this]()
     {
         if (!Package || !bLoading) return;
-        const auto missing = Package->SoftLibraries.IndexOfByPredicate([](const auto& library) { return !library.IsNull() && !library.Get(); });
-        if (missing != INDEX_NONE && Package->SoftLibraries == AwaitedLibraries) // else the game bound another one meanwhile
-        {
-            cannotLoad(missing);
-            SoftLibraryLoad.Reset();
-            Fail(ELiberaRuntimeResult::InvalidArgument);
-            return;
-        }
+        bWithoutMissingLibraries = Package->SoftLibraries == AwaitedLibraries; // else the game bound another one meanwhile
         for (const auto& library : Package->SoftLibraries)
         {
             if (auto* loaded = library.Get()) LoadedLibraries.AddUnique(loaded);
@@ -176,8 +173,11 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
     }));
     if (!SoftLibraryLoad) // the streamable manager took none of the paths
     {
-        cannotLoad(Package->SoftLibraries.IndexOfByPredicate([](const auto& library) { return !library.IsNull() && !library.Get(); }));
-        return ELiberaRuntimeResult::InvalidArgument;
+        bLoading = false;
+        bWithoutMissingLibraries = true;
+        const auto without = BindSoftLibraries(bytes, package, bound);
+        bWithoutMissingLibraries = false;
+        return without;
     }
     return ELiberaRuntimeResult::NotReady;
 }
@@ -187,6 +187,7 @@ void ULiberaSpawnableComponent::FinishLoading()
     SoftLibraryLoad.Reset();
     if (Package != AwaitedPackage.Get()) ChooseSeed(); // the seed it waited with is the other effect's
     (void)StartHost(); // a pause since then holds: the player has it
+    bWithoutMissingLibraries = false;
 }
 
 auto ULiberaSpawnableComponent::Stop(FLiberaAnyName SignalName) -> ELiberaRuntimeResult

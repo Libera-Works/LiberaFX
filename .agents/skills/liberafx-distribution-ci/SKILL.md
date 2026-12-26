@@ -44,6 +44,7 @@ Scripts of step 5 for the next release: none. Projects saved with a preview vers
 Notes the next release must carry (#562, one Particle card, and #581; remove this list once released):
 - **CPU Particle and GPU Particle are one card, Particle** (#562), with *Runs on* for the CPU or the GPU. Older files change when they are opened.
 - **A wrong number never stops an effect** (#581). A division by 0, the root of a number below 0, a result that is too large, a Lifetime below 0 or 5.5 births stopped a CPU effect with an error. Now it goes on with 0 or the nearest value, the same on CPU and GPU, and the editor's status bar and the game's log name the node once. An effect that used to end by such an error goes on.
+- **A soft library that is bound but missing from the build no longer stops the effect** (#581, Unreal and Unity). It plays without those points, and one warning names the library. A slot without a library still waits.
 - **A GPU particle whose stored value is not finite gets 0 there** (#581), as a CPU particle does. Before, the particle ended.
 - **InverseLerp between two numbers that lie further apart than the largest float gives 0 on the CPU** (#395, #581), as on the GPU.
 

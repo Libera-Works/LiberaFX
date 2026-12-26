@@ -57,6 +57,8 @@ LIBERA_RUNTIME_CORE_API auto libraryFits(const SpawnablePackageLibrarySlot& slot
     LibraryColumn* column = nullptr) -> LibraryFit;
 // #244: the package bytes with soft slot `slot` bound to the library file (the package then names the file's content
 // key; same length as the package). InvalidArgument, with fit saying why, when the file does not fit.
+// #581: library null and librarySize 0 bind the slot to an empty Point Set: for a library that the engine cannot load. The
+// effect plays without those points, and the engine warns. Nothing has to be registered for it.
 LIBERA_RUNTIME_CORE_API auto bindLibrary(const std::uint8_t* package, std::size_t size, std::uint32_t slot,
     const std::uint8_t* library, std::size_t librarySize, std::vector<std::uint8_t>& out, LibraryFit& fit,
     LibraryColumn* column = nullptr) -> Result;
