@@ -801,6 +801,7 @@ auto PointSetLibrary::refreshReader(PointSetSource& source, double time) -> Resu
 auto PointSetLibrary::restart() -> Result {
     for (auto& source : sources) {
         source->eventTotal = 0;
+        source->eventsBefore = nullptr;
         source->captured.clear();
         if (source->constrained) source->constrained->restart(*source);
         if (source->topology) libera_ribbon_topology_reset(source->topology);
@@ -848,6 +849,7 @@ auto PointSetLibrary::captureEvents(PointSetSource& source, const std::vector<Ev
             if (source.holds(event)) column.insert(column.end(), {event.velocity[0], event.velocity[1], event.velocity[2], 0.0f});
         if (const auto status = storeVelocity(*set, source.velocityColumn, std::move(column)); status != Result::Ok) return status;
     }
+    source.eventsBefore = source.set;
     if (const auto status = source.adopt(std::move(set), textures()); status != Result::Ok) return status;
     ++revision;
     return Result::Ok;
@@ -1141,7 +1143,7 @@ void CpuParticleWorld::Impl::rebuildGpuData()
     reservations.clear();
     for (const auto& source : pointSets->sources)
     {
-        sets.push_back(source->set.get());
+        sets.push_back(source->eventsBefore ? source->eventsBefore.get() : source->set.get());
         auto& reservation = reservations.emplace_back();
         reservation.reserved = source->gpuSource != 0;
         reservation.lines = source->gpuSource == 2;

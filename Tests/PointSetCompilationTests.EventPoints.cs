@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 
 // #152 Event Points (docs/design/event-points.md) on the native CPU runtime: the samples spawn K particles per event at
@@ -24,10 +25,11 @@ internal static partial class PointSetCompilationTests
         var release = Export<Release>("libera_spawnable_host_release");
         var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
         var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+        var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
 
         // Runs `graph` frame by frame (1/30 s) up to `seconds`; returns each frame's particle count of `reader` and the
         // last frame's snapshots of it.
-        (List<uint> Counts, List<byte[]> Snapshots) Run(GraphSnapshot graph, string reader, double seconds, List<uint>? sourceCounts = null, string source = "Rockets")
+        (List<uint> Counts, List<byte[]> Snapshots) Run(GraphSnapshot graph, string reader, double seconds, List<uint>? sourceCounts = null, string source = "Rockets", Action<ulong>? each = null)
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             var id = graph.Nodes.Single(node => node.Name == reader).Id.ToByteArray(true);
@@ -44,6 +46,7 @@ internal static partial class PointSetCompilationTests
                     Check(advance(host, frame * delta, frame == 0 ? 0 : delta));
                     Check(count(host, id, out var alive));
                     counts.Add(alive);
+                    each?.Invoke(host);
                     if (sourceCounts is not null)
                     {
                         Check(count(host, sourceId, out var sourceAlive));
@@ -129,6 +132,26 @@ internal static partial class PointSetCompilationTests
         Require(first >= 2 && rockets[first - 2] == 5000 && rockets[first - 1] == 0 && cappedSparks[first] == 4096 && cappedSparks[^1] == 4096,
             $"At most 4096 events a system a frame, read one frame late: rockets {string.Join(",", rockets)}, sparks {string.Join(",", cappedSparks)}.");
 
+        // #562: births are counted from the events of the frame before, so the block GPU particles read holds those too: nothing in the
+        // frame the rockets die, all of them in the next one.
+        var read = new List<uint>();
+        var reader = ParticleSamples.Create(ParticleSamples.PointSetBandName).Nodes.Single(node => node.Name == "Dots");
+        var state = GpuParticleEditorService.ReadState(reader);
+        reader = GpuParticleEditorService.WithState(reader, state with { Program = state.Program with { Kernels = [.. state.Program.Kernels.Select(kernel => kernel with
+        {
+            Nodes = [.. kernel.Nodes.Select(node => node.Resource == "Band" ? node with { Resource = ParticleSamples.FireworksEventSet } : node)]
+        })] } });
+        rockets.Clear();
+        Run(capped with { Nodes = [.. capped.Nodes, reader] }, "Rockets", .3, rockets, "Rockets", host =>
+        {
+            Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+            var words = new uint[size];
+            Check(gpuData(host, new byte[16], 0, words, size, out _));
+            read.Add(words[words[26] + 1]);
+        });
+        Require(rockets[first - 1] == 0 && read[first - 1] == 0 && read[first] == 4096 && read[first + 1] == 0,
+            $"GPU particles read the events their births were counted from: {string.Join(",", read)}.");
+
         // Event Points name a CPU system of this effect.
         Reject(Map(fireworks, node => node.Kind.Value == PointSetTable.EventsKind ? With(node, "system", "Comets") : node),
             "not a particle system of this effect");
@@ -176,4 +199,5 @@ internal static partial class PointSetCompilationTests
         var element = JsonSerializer.SerializeToElement(value is int number && type == "float" ? (double)number : value);
         return node with { Parameters = [.. node.Parameters?.Where(parameter => parameter.Id != id) ?? [], new NodeParameterSnapshot(id, type, element)] };
     }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
 }

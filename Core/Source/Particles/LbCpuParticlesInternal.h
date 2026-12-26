@@ -346,6 +346,9 @@ struct PointSetSource final {
     }
     // The events this set has held so far (Point Set Count "Events so far": K × it spawns K particles per event).
     double eventTotal = 0;
+    // #562: the events of the advance before, for the GPU block. GPU particles are born from the count this advance began with
+    // (eventTotal), as CPU particles are, so they read the same events as those and not the ones that happened since.
+    std::shared_ptr<const point_set::PointSet> eventsBefore;
     // #193 Broken links (kLbEventBroken): the user columns of PointA and PointB, and for table kind 14 the constrained set
     // (its index) whose links are meant instead of a system's.
     std::uint32_t endColumns[2] = {};
