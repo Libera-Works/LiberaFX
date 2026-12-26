@@ -229,7 +229,6 @@ struct Model final {
     std::vector<MaterialSlot> materials;
     std::vector<Texture> textures;
     std::vector<Input> inputs; // material parameters, then the placement inputs position, rotation, scale, tint
-    bool billboard = false;
 };
 
 // #151 2b: one CustomData word range of a CPU sprite's GPU program. Per particle the engine writes, as float, the value

@@ -273,9 +273,6 @@ auto PackageRenderRenderer::readModel(const draw::Model& model, const draw::Id& 
     if (draw.assetIdentity.empty() || draw.assetIdentity.size() > 512) {
         return Result::InvalidBinary;
     }
-    if (model.billboard) {
-        return Result::UnsupportedBinary;
-    }
     const auto mesh = find(meshBindings, draw.assetIdentity);
     if (!mesh.is_valid()) {
         return Result::InvalidArgument;

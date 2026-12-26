@@ -421,7 +421,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
         (item->spriteAnimation ? LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION : 0u) |
         (item->proceduralMaterial ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL : 0u) |
         (item->proceduralTexture ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_TEXTURE : 0u) | (item->model ? LIBERA_GPU_RENDERER_HAS_MODEL : 0u) |
-        (item->model && item->model->billboard ? LIBERA_GPU_RENDERER_MODEL_BILLBOARD : 0u) |
         (item->bounds ? LIBERA_GPU_RENDERER_HAS_BOUNDS : 0u) |
         (item->proceduralModel ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MODEL : 0u);
     full.sizeScale = item->sizeScale;

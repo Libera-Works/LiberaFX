@@ -306,7 +306,7 @@ namespace LiberaFx.Unity.Editor
                 var nodeId = Guid.NewGuid().ToString("D");
                 // A list ribbon in a render configuration (cpuParticles[], #155): Core describes it and its adapter builds the strip.
                 var render = "{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{\"kind\":\"ribbon\",\"nodeId\":\"" + nodeId +
-                    "\",\"assetPath\":\"/verification/vertex-color\",\"materials\":[],\"textures\":[],\"billboard\":false," +
+                    "\",\"assetPath\":\"/verification/vertex-color\",\"materials\":[],\"textures\":[]," +
                     "\"inputs\":[" + InputJson("width", "[1]") + "," + InputJson("tint", "[1,1,1,1]") + "," +
                     InputJson("position0", "[-0.7,0,0]") + "," + InputJson("position1", "[0.7,0,0]") + "]," +
                     "\"ribbon\":{\"version\":1,\"sourceKind\":\"list\",\"sourceNodeId\":\"" + nodeId + "\",\"capacity\":0," +

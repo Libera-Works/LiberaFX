@@ -29,7 +29,7 @@ static auto config(const std::string& target, const std::string& drawLevels) -> 
     };
     const auto id = std::string{"11111111-1111-1111-1111-111111111111"};
     auto ribbon = "{\"kind\":\"ribbon\",\"nodeId\":\"" + id + "\",\"assetPath\":\"/Game/Ribbon\"," +
-        "\"materials\":[],\"textures\":[],\"billboard\":false,\"inputs\":[" + input("width", 1, "1") + "," +
+        "\"materials\":[],\"textures\":[],\"inputs\":[" + input("width", 1, "1") + "," +
         input("tint", 4, "1,1,1,1") + "," + input("position0", 3, "0,0,0") + "," + input("position1", 3, "1,0,0") + "]," +
         "\"ribbon\":{\"version\":1,\"sourceKind\":\"list\",\"sourceNodeId\":\"" + id + "\",\"capacity\":0,\"maxAge\":0," +
         "\"facing\":\"camera\",\"uvMode\":\"stretch\",\"up\":[0,1,0],\"repeatLength\":1,\"headLength\":0,\"tailLength\":0," +

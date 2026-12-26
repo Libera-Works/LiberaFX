@@ -30,7 +30,7 @@ def ribbon_node(camera_facing: bool) -> dict:
     def value(name: str, defaults: list[int]) -> dict:
         return {'id': name, 'width': len(defaults), 'sourceComponent': 0, 'defaults': defaults, 'sourceNodeId': None, 'materialParameter': None}
     return {
-        'nodeId': '0e438f2e-41c5-4321-9e03-29e7b895b93d', 'kind': 'ribbon', 'assetPath': '/Game/FX/T_Ribbon', 'billboard': False,
+        'nodeId': '0e438f2e-41c5-4321-9e03-29e7b895b93d', 'kind': 'ribbon', 'assetPath': '/Game/FX/T_Ribbon',
         'materials': [], 'textures': [],
         'ribbon': {
             'version': 1, 'capacity': 0, 'sourceKind': 'list', 'sourceNodeId': '81beac2d-d75a-43d2-8e02-4f032c2e83a6',

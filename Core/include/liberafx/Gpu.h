@@ -107,7 +107,7 @@ enum {
     LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL = 1u << 2,
     LIBERA_GPU_RENDERER_HAS_PROCEDURAL_TEXTURE = 1u << 3,
     LIBERA_GPU_RENDERER_HAS_MODEL = 1u << 4,
-    LIBERA_GPU_RENDERER_MODEL_BILLBOARD = 1u << 5,
+    /* 1u << 5 is free */
     LIBERA_GPU_RENDERER_HAS_BOUNDS = 1u << 6,
     LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MODEL = 1u << 7 /* #181: proceduralModel names the scope's Procedural Model */
 };

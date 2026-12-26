@@ -451,7 +451,7 @@ public static class RibbonRendererCompiler
             proceduralMaterial = proceduralMaterial is { } pixels && nodes.TryGetValue(pixels, out var pixelNode)
                 ? ParticleMaterialRenderCompilation.RibbonMaterial(node, pixelNode) : proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
-            billboard = false, renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds,
+            renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds,
             target = RenderTargets.Resolve(node), bounds = RendererBounds.Resolve(node, gpu: false),
             // #285 why the ribbon depends on the camera: its Render Graph's view inputs, and Camera facing.
             viewDependent = (uint)ViewDependenceRules.Of(renderGraphInputs,

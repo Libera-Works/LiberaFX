@@ -239,7 +239,7 @@ internal static class RenderGraphTests
         var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         var render = JsonNode.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration))!;
         var draw = render["cpuParticles"]!.AsArray().Single()!;
-        Require(draw["billboard"] is null, "The hidden fixed billboard flag no longer exists.");
+        Require(!render.ToJsonString().Contains("billboard", StringComparison.OrdinalIgnoreCase), "The billboard flag no longer exists.");
         var binary = Convert.FromBase64String(draw["renderGraph"]!.GetValue<string>());
         Require(BitConverter.ToUInt32(binary, 0) == RenderGraphCompilation.Magic, "Every CPU draw carries its compiled Render Graph.");
         // #127: Rotation and Orientation written by a stage take compiler-assigned channels.

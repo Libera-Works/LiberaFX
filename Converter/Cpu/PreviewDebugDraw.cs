@@ -105,7 +105,7 @@ public static class PreviewDebugDraw
             throw new InvalidDataException("Debug draw size must be finite and in (0, 10000].");
         return new { nodeId = node.Id, kind = node.Kind.Value == "DebugText" ? "debugText" : "debugModel",
             previewOnly = true, debugVersion = 1, text, assetPath = path, size,
-            inputs, materials = Array.Empty<object>(), textures = Array.Empty<object>(), billboard = false };
+            inputs, materials = Array.Empty<object>(), textures = Array.Empty<object>() };
     }
 
     internal static bool Enabled(GraphNodeSnapshot node) =>

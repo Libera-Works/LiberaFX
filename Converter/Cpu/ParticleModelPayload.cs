@@ -15,7 +15,7 @@ public static class ParticleModelPayload
     public static object Procedural(Guid rendererId) => new
     {
         nodeId = rendererId, kind = "model", assetPath = "", materials = Array.Empty<object>(),
-        inputs = Placement(), textures = Array.Empty<object>(), billboard = false
+        inputs = Placement(), textures = Array.Empty<object>()
     };
 
     /// <summary>#380: whether an Engine Material names a slot other than 0, the only one of a Procedural Model.</summary>
@@ -52,7 +52,7 @@ public static class ParticleModelPayload
             slots.Select(slot => slot.Slot).ToArray());
         if (!ownMaterials)
             return new { nodeId = rendererId ?? draw.Id, kind = "model", assetPath = path, materials = Array.Empty<object>(),
-                inputs = Placement(), textures = Array.Empty<object>(), billboard = false };
+                inputs = Placement(), textures = Array.Empty<object>() };
         var mapped = entries.ToDictionary(entry => entry.Id, entry =>
             resources?.ResolveParameter(draw.Id, entry.Id, entry.Slot, entry.Kind, scope));
         var textures = entries.Where(entry => entry.Kind == "texture").Select(entry => new
@@ -89,6 +89,6 @@ public static class ParticleModelPayload
                 slot = slot.Slot,
                 path = resources?.ResolvePath(draw.Id, $"material:{slot.Slot}", "material", slot.Path, scope) ?? slot.Path
             }).ToArray();
-        return new { nodeId = rendererId ?? draw.Id, kind = "model", assetPath = path, materials, inputs, textures, billboard = false };
+        return new { nodeId = rendererId ?? draw.Id, kind = "model", assetPath = path, materials, inputs, textures };
     }
 }

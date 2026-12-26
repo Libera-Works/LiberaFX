@@ -547,8 +547,6 @@ auto model(Reader& reader, const json::Value& item, const std::string& path, Dra
     auto result = Model{};
     result.assetPath = std::string(value["assetPath"].string());
     if (result.assetPath.empty() && !draw.proceduralModel) return reader.fail(modelPath, "no model asset");
-    if (value.has("billboard") && !value["billboard"].isBool()) return reader.fail(modelPath, "billboard must be a boolean");
-    result.billboard = value["billboard"].boolean();
     if (!reader.resources(value, modelPath, result.materials, result.textures, result.inputs)) return false;
     auto materials = std::vector<MaterialSlot>{};
     auto textures = std::vector<Texture>{};

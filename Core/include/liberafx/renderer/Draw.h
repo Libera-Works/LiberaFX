@@ -56,7 +56,7 @@ enum {
     LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL = 1u << 3,
     LIBERA_DRAW_HAS_PROCEDURAL_MODEL = 1u << 4,
     LIBERA_DRAW_FRAME_BLEND = 1u << 5,
-    LIBERA_DRAW_MODEL_BILLBOARD = 1u << 6,
+    /* 1u << 6 is free */
     LIBERA_DRAW_HAS_RENDER_GRAPH = 1u << 7
 };
 /* Strings of a draw (libera_render_description_draw_string). */

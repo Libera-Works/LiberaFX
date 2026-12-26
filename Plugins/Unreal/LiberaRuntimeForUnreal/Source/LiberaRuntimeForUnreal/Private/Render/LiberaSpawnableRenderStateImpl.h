@@ -298,7 +298,6 @@ struct FInput
 struct FDraw
 {
     FGuid Id;
-    bool bBillboard = false;
     TStrongObjectPtr<UStaticMesh> Mesh;
     TArray<TStrongObjectPtr<UMaterialInterface>> Materials;
     struct FTexture { int32 Slot; FMaterialParameterInfo Parameter; TStrongObjectPtr<UTexture> Texture; };

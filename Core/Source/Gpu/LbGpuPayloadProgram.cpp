@@ -278,8 +278,6 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
         if (!value.isObject()) return reader.fail(modelPath, "a model renderer needs its model");
         auto model = draw::Model{};
         model.assetPath = std::string(value["assetPath"].string());
-        if (value.has("billboard") && !value["billboard"].isBool()) return reader.fail(modelPath, "billboard must be a boolean");
-        model.billboard = value["billboard"].boolean();
         if (model.assetPath.size() > kLbMaxIdentityBytes ||
             !reader.resources(value, modelPath, model.materials, model.textures, model.inputs))
             return reader.fail(modelPath, "invalid model");

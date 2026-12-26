@@ -130,7 +130,6 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
         return reader.fail(path + ".materials", "an engine-material ribbon names exactly one material");
     if (draw.material == "builtin:procedural-material" && !draw.proceduralMaterial)
         return reader.fail(path + ".proceduralMaterial", "a procedural-material ribbon names its Procedural Material");
-    if (item["billboard"].boolean()) return reader.fail(path, "ribbons are not billboards");
 
     auto definition = ribbon_adapter::Definition{};
     const auto& plane = item["ribbon"];

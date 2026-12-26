@@ -118,7 +118,6 @@ namespace LiberaFx.Unity.Editor
             public RenderMaterial[] materials;
             public RenderInput[] inputs;
             public RenderTexture[] textures = Array.Empty<RenderTexture>();
-            public bool billboard;
             public string rotationConvention = "";
         }
 

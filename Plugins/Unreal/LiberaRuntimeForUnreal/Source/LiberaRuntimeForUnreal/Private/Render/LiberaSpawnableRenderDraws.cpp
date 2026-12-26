@@ -188,7 +188,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadModel(const liberafx::draw::Model& 
 {
     using EKind = ELiberaPackageResourceKind;
     draw.Id = id;
-    draw.bBillboard = model.billboard;
     const auto asset = Text(model.assetPath);
     draw.Mesh.Reset(Resolve<UStaticMesh>(asset, EKind::Model, true));
     if (!draw.Mesh.IsValid() || draw.Mesh->GetStaticMaterials().Num() < 1 ||
