@@ -334,7 +334,7 @@ GPU and CPU particles draw the same random numbers. A particle's **Seed** comes 
 * A CPU Random node's **Node Seed** (0 to 65535) picks the node's own sequence: two nodes that differ only in Node Seed draw different values. On the GPU, the same draw is `random(seed, sampleIndex, nodeSeed * 65536u)`.
 * `random(seed)`, `random(seed, sampleIndex)` and `random(seed, sampleIndex, stream)` take whole numbers (`uint`); a left-out input is 0. The value is between 0 and 1, never 1.
 * Emitter shapes, Point Set sampling and the particle's random value in a renderer (Render Particle **Seed**, Particle Points UV0.y) follow the same rule.
-* Values after the random number can differ by float rounding (the GPU computes in 32-bit floats, the CPU partly in 64-bit).
+* Values after the random number can differ by float rounding (the GPU computes in 32-bit floats, the CPU partly in 64-bit). Near the centre of an explosion, single particles may take another way on the CPU and the GPU. The whole looks the same.
 
 ### Matrices
 

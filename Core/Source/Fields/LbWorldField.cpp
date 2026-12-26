@@ -16,6 +16,17 @@
 
 namespace liberafx::world_field
 {
+
+namespace
+{
+
+// Whether a field pushes in a band alone. Decided here for the GPU as well: in float a growing reach can be equal to its shell where
+// it is a last bit more in double, and a point at the centre is pushed fully by the whole reach and hardly by the band.
+bool isShell(const Attractor &a) noexcept { return a.shell > 0 && a.shell < a.radius; }
+float packedShell(const Attractor &a) noexcept { return isShell(a) ? float(a.shell) : 0.0f; }
+
+} // namespace
+
 bool queryMatches(QueryMode mode, const TagList &query, const TagList &tags) noexcept
 {
     const auto has = [&](NameId tag) { return tags.under(tag); };
@@ -725,7 +736,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
                     float(a.axes[0][0]), float(a.axes[0][1]), float(a.axes[0][2]), float(a.strength),
                     float(a.axes[1][0]), float(a.axes[1][1]), float(a.axes[1][2]), float(static_cast<int>(a.shape)),
                     float(a.axes[2][0]), float(a.axes[2][1]), float(a.axes[2][2]), float(static_cast<int>(a.forceMode)),
-                    float(a.extent[0]), float(a.extent[1]), float(a.extent[2]), float(a.shell),
+                    float(a.extent[0]), float(a.extent[1]), float(a.extent[2]), packedShell(a),
                     float(a.direction[0]), float(a.direction[1]), float(a.direction[2]), 0.0f})
                     out.push_back(bits(value));
             out[base + 4] = static_cast<std::uint32_t>(binding.attractors.size());
@@ -801,7 +812,7 @@ void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine,
         const auto distance = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
         if (!(distance < a.radius)) continue;
         auto weight = 1.0 - distance / a.radius;
-        if (a.shell > 0 && a.shell < a.radius)
+        if (isShell(a))
         {
             // A shell: strongest halfway through the band [radius - shell, radius], 0 at its edges and inside it.
             const auto half = a.shell * 0.5;

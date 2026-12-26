@@ -392,6 +392,22 @@ void primitives()
     wf::pack(*view, words);
     const auto data = words[wf::kLbPackHeaderWords + 5];
     LIBERAFX_CHECK(near(asFloat(words[data + 3]), 5) && near(asFloat(words[data + 19]), 1));
+
+    // A growing reach that is thicker than its shell by a last bit of a double: a shell for the CPU, and so for the GPU, where both
+    // numbers are the same float. The other way round it is the whole reach on both. (A particle at the centre is pushed fully or hardly.)
+    for (const auto thicker : {true, false})
+    {
+        packed.growth = 0;
+        packed.shell = 1.5;
+        packed.radius = std::nextafter(1.5, thicker ? 2.0 : 1.0);
+        frame.clear();
+        frame.addAttractor(1, packed, wf::kLbIdentity, 0);
+        const double centre[3] = {0.02, 0, 0};
+        LIBERAFX_CHECK((frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, centre).influence < 0.1) == thicker);
+        wf::pack(*frame.bind(&frame, 2, definitions, wf::kLbIdentity), words);
+        const auto at = words[wf::kLbPackHeaderWords + 5];
+        LIBERAFX_CHECK(asFloat(words[at + 3]) == 1.5f && asFloat(words[at + 19]) == (thicker ? 1.5f : 0.0f));
+    }
 }
 
 } // namespace

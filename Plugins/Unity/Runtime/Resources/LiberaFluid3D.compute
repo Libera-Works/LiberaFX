@@ -1035,7 +1035,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
