@@ -1177,6 +1177,29 @@ public sealed record GraphInputPortDefinition(
     public NodeParameterCondition? EnabledWhen { get; init; }
     public string ToolTip { get => _toolTip ?? Name; init => _toolTip = value; }
     public bool HasGroupHeader => !string.IsNullOrEmpty(GroupHeader);
+
+    /// <summary>"Ring: bend" as the line "Ring" above the pin and the label "bend"; no line without a colon.</summary>
+    public (string? Prefix, string Label) SplitName()
+    {
+        var name = Name;
+        var colon = name.IndexOf(": ", StringComparison.Ordinal);
+        if (colon > 0) return (CleanDuplicateParenthesis(name[..colon]), name[(colon + 2)..]);
+        var fullColon = name.IndexOf('：');
+        if (fullColon > 0 && fullColon + 1 < name.Length)
+            return (CleanDuplicateParenthesis(name[..fullColon]), name[(fullColon + 1)..].TrimStart());
+        return (null, name);
+    }
+
+    private static string CleanDuplicateParenthesis(string prefix)
+    {
+        if (prefix.EndsWith(')') && prefix.LastIndexOf(" (", StringComparison.Ordinal) is var open and > 0)
+        {
+            var outer = prefix[..open];
+            var inner = prefix[(open + 2)..^1];
+            if (string.Equals(outer, inner, StringComparison.Ordinal)) return outer;
+        }
+        return prefix;
+    }
 }
 public sealed record GraphOutputPortDefinition(
     string Id, string Name, string? PortType = null, GraphPortCategory? Category = null)

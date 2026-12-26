@@ -488,7 +488,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             if (ports.Count == 0) return [];
             var split = new (string? Prefix, string Label)[ports.Count];
             for (var i = 0; i < ports.Count; i++)
-                split[i] = SplitCategory(ports[i].Name);
+                split[i] = ports[i].SplitName();
 
             var items = new GraphInputPortItem[ports.Count];
             var inExplicitGroup = false;
@@ -550,27 +550,6 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             };
         }
         return items;
-    }
-
-    private static (string? Prefix, string Label) SplitCategory(string name)
-    {
-        var colon = name.IndexOf(": ", StringComparison.Ordinal);
-        if (colon > 0) return (CleanDuplicateParenthesis(name[..colon]), name[(colon + 2)..]);
-        var fullColon = name.IndexOf('：');
-        if (fullColon > 0 && fullColon + 1 < name.Length)
-            return (CleanDuplicateParenthesis(name[..fullColon]), name[(fullColon + 1)..].TrimStart());
-        return (null, name);
-    }
-
-    private static string CleanDuplicateParenthesis(string prefix)
-    {
-        if (prefix.EndsWith(')') && prefix.LastIndexOf(" (", StringComparison.Ordinal) is var open and > 0)
-        {
-            var outer = prefix[..open];
-            var inner = prefix[(open + 2)..^1];
-            if (string.Equals(outer, inner, StringComparison.Ordinal)) return outer;
-        }
-        return prefix;
     }
 
     public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => OutputPorts.Where(port =>

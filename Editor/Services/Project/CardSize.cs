@@ -36,9 +36,17 @@ internal static class CardSize
         var y = top;
         var field = 0d;
         var fields = false;
+        string? heading = null;
         foreach (var port in inputs)
         {
             if (port.HasGroupHeader) y += Row;
+            // The pins of a group have the names the user gives: "Ring: bend" stands below a line "Ring", which following pins share.
+            if (node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup)
+            {
+                var (prefix, _) = port.SplitName();
+                if (prefix is not null && prefix != heading) y += Row;
+                heading = prefix;
+            }
             inputPins[port.Id] = y;
             y += Row;
             if (GroupBoundarySchema.IsInput(node.Kind) || parameters.FirstOrDefault(parameter => parameter.Id == port.Id) is not { } parameter) continue;
@@ -52,6 +60,9 @@ internal static class CardSize
         var outputPins = new Dictionary<string, double>();
         for (var i = 0; i < outputs.Length; i++) outputPins[outputs[i].Id] = top + i * Row;
         var (minWidth, extra) = Special(node.Kind.Value);
+        // A CPU particle is that wide and high because of its pins for a Material or a Model: each has the name of its renderer in a line above it.
+        // One that only draws lights, or nothing, has no such pin.
+        if (node.Kind.Value == "CpuParticle" && node.ChildGraph?.Nodes.Any(item => CpuParticleSchema.IsRendererInput(item.Kind)) != true) (minWidth, extra) = (0, 0);
         if (node.Kind.Value == "CpuParticle" && outputs.Length > 0) minWidth = 620; // the pins of its outputs get as much room as its long inputs
         // The rows of a particle's renderers are a little taller, those of its numbers are not: seen from the third one on.
         extra += 10 * Math.Max(0, inputs.Count(port => port.Id.StartsWith("cpu:", StringComparison.Ordinal) && port.PortType != "Float") - 2);
@@ -85,7 +96,7 @@ internal static class CardSize
     {
         "CpuParticle" => (443, 62), "GpuParticle" => (300, 48), "DirectDraw" => (296, 34), "SpawnableGroup" => (0, 46), "GraphGroup" => (0, 30),
         "CpuParticleAttributesOutput" => (0, 32), "RibbonPointList" => (0, 18), "RenderOutput" => (272, 22), "Sequence" => (0, 36), "Select" => (0, 18), "Delay" => (0, 42), "LifeTime" => (0, 38),
-        "CurrentCamera" => (406, 0), "e9778c40-209b-4ce8-918d-35c000000001" => (0, 6), "PointSetCurveFollow" => (0, 10), "ProceduralModel" => (320, 2), "ProceduralMaterial" => (0, 14), "Fluid3D" => (284, 2), "Fluid2D" => (306, 2), "CurlNoise" => (380, 0),
+        "CurrentCamera" => (406, 0), "e9778c40-209b-4ce8-918d-35c000000001" => (0, 6), "PointSetCurveFollow" => (0, 10), "ProceduralModel" => (320, 2), "ProceduralMaterial" => (0, 14), "Fluid3D" => (284, 2), "Fluid2D" => (306, 2), "CurlNoise" or "Fbm" or "GradientNoise" or "Turbulence" => (380, 0),
         "Ease" => (0, 84), "VertexAnimation" => (0, 108), "ImageResult" => (0, 100), "GeometryShape" or "GeometryCopyToPoints" or "GeometryPointSet" => (372, 108),
         "ImageDistanceToLines" => (362, 84), // the long names of its outputs
         _ when kind.StartsWith("Image", StringComparison.Ordinal) => (0, 84),

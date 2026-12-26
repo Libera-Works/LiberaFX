@@ -67,6 +67,7 @@ internal static class GraphFlowLayoutTests
         VerifyColumns();
         VerifyFrames();
         VerifyExposedPins();
+        VerifySpecialCards();
         VerifyCardSizes();
         VerifyManyCardsStayCheap();
         VerifyBundledLayout();
@@ -393,6 +394,47 @@ internal static class GraphFlowLayoutTests
             var reckoned = SnapshotLayout.Sizes([node], [])[node.Id].Width;
             Require(Math.Abs(real - reckoned) < 1, $"A material with an exposed value of image node {kind} is {real} wide, and the layout reckons with {reckoned}.");
         }
+    }
+
+    // #557: three cards that no sample had, each against its real card.
+    private static void VerifySpecialCards()
+    {
+        static GraphNodeSnapshot Card(string kind, string name, GraphSnapshot? child = null)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind && item.Namespace == "LiberaFx");
+            return new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory, ChildGraph: child);
+        }
+        static GraphNodeSnapshot Group(params string[] pins) => Card("GraphGroup", "Group", new([.. pins.Select(pin => Card("GroupInputFloat", pin)), Card("GroupOutputFloat", "Result")], []));
+        // A particle that draws nothing, or only lights, has no pin for a Material, whose line and long name make the others large.
+        var bare = Card("CpuParticle", "Nothing to draw", new([], []));
+        // Pins named "Ring: bend" and "Ring: throw" stand below one line "Ring"; another name begins another line, and a plain one has none.
+        var (headed, plain) = (Group("Ring: bend", "Ring: throw", "Any point: bend", "Turn"), Group("Ring, bend", "Ring, throw", "Any point, bend", "Turn"));
+        // The pins of a noise show longer names than its definition has.
+        var noise = Card("Fbm", "Noise");
+        var place = Card("FloatX3", "Place");
+        GraphNodeSnapshot[] nodes = [bare, headed, plain, noise with { X = 900 }, place];
+        GraphConnectionSnapshot[] wires = [new(place.Id, noise.Id, "position")];
+        var sizes = SnapshotLayout.Sizes(nodes, wires);
+        Require(sizes[headed.Id].Height - sizes[plain.Id].Height == 48, $"Two lines above pins are reckoned with {sizes[headed.Id].Height - sizes[plain.Id].Height}, not 48.");
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(new([.. nodes.Select((node, index) => node with { X = 800 * index })], wires));
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Width = 3600, Height = 1500, Content = view };
+        window.Show();
+        try
+        {
+            Pump(window);
+            view.FrameAll();
+            Pump(window);
+            foreach (var (name, node, tooHigh) in new[] { ("bare particle", bare, 12), ("group with lines above its pins", headed, 40), ("group with plain pins", plain, 40), ("noise", noise, 12) })
+            {
+                var real = view.GetVisualDescendants().OfType<GraphNodeView>().Single(card => card.DataContext is GraphNodeViewModel model && model.Id == node.Id).Bounds;
+                var size = sizes[node.Id];
+                Require(size.Width >= real.Width - 1 && size.Width <= real.Width + 10 && size.Height >= real.Height - 1 && size.Height <= real.Height + tooHigh,
+                    $"The {name} is {real.Width:0} x {real.Height:0}, and the layout reckons with {size.Width:0} x {size.Height:0}.");
+            }
+        }
+        finally { window.Close(); }
     }
 
     // The size a layout reckons with, against the real card: each kind of node in the samples, with each set of wired inputs.
