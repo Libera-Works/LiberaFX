@@ -360,6 +360,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             if (!state->stopped) impl_->bridge->restart(state->resources);
             state->stopped = true;
             state->started = false;
+            state->steppedFrames = 0;
             const auto cleared = impl_->spray(host, *state, unit, 0, detail);
             if (cleared != Result::Ok) return cleared;
             continue;

@@ -37,6 +37,11 @@ int main()
     spawn::prepare(huge, 1000000, spawn::kLbEventSpawnTakeEvents, 1u << 20);
     require(huge[spawn::kLbEventSpawnEvents] == spawn::kLbEventSpawnMaxEvents && huge[spawn::kLbEventSpawnCount] == (1u << 20),
         "events clamp at 65536 and children at the capacity");
+    auto seen = 0u;
+    require(spawn::droppedSince(seen, 208) == 208 && spawn::droppedSince(seen, 208) == 0 && spawn::droppedSince(seen, 210) == 2,
+        "the statistics count each dropped child once");
+    seen = 0xfffffffeu;
+    require(spawn::droppedSince(seen, 3) == 5, "also when the total wraps");
     std::puts("GPU event spawn: PrepareSpawn reference passed.");
     return 0;
 }

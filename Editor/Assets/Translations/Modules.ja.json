@@ -242,5 +242,10 @@
   "Modules.OneByOne.Description": "たくさんのものを順番に動かします。Amount は、自分の番の前は 0、終わると 1 で、その間は増えていきます。番は、前のものより Delay だけ遅れて始まります。Time に時間、Number に何番目かをつなぎます。",
   "Modules.Units.OneByOne": "Time、Delay、Duration は秒。Number は 0 から。Amount は 0〜1。",
   "Modules.Inputs.OneByOne": "Time、Number、Delay、Duration。",
-  "Modules.Outputs.OneByOne": "Amount（0〜1）。"
+  "Modules.Outputs.OneByOne": "Amount（0〜1）。",
+  "Modules.EndInWater.Name": "水に入ったら消す",
+  "Modules.EndInWater.Description": "Fluid 3D の水の中に入ると、Life を 0 にしてパーティクルを消します。パーティクルの Position で水を読む World Field の Density をつなぎます。しぶきは水面から生まれるので、生まれてから Not Before 秒までは消しません。",
+  "Modules.Units.EndInWater": "Water From は 0〜1（1 ですべて水）。Not Before は秒。",
+  "Modules.Inputs.EndInWater": "Density、Life、Water From、Not Before。",
+  "Modules.Outputs.EndInWater": "Life。"
 }

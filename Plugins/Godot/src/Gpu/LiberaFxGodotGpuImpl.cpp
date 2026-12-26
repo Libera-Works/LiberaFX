@@ -155,6 +155,8 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         {
             device->free_rid(emitter.spawnState);
             emitter.spawnState = RID{};
+            emitter.eventSpawnDrops.reset();
+            emitter.eventsTaken = false;
         }
         if (emitter.worldFields.is_valid())
         {

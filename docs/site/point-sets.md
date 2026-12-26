@@ -283,6 +283,10 @@ A link breaks once, so it is one event. The events of a frame are in the order o
 
 With Events **Spray of water**, the points are the places where the surface of a [Fluid 3D](fluid.md) with water meets water of another speed: where a jet hits a pool, or where a wave runs into still water. The jet itself throws nothing on its way down. As **Particle system**, pick the Fluid 3D. Calm water gives no points.
 
+![A jet falls into a pool and throws small drops around it](images/spray-of-water.jpg)
+
+The quick way: right-click the card of the Fluid 3D in its Local Field graph and choose **Add spray**. You get the Event Points here and a GPU Particle, **Spray drops**, in the Effect Graph: small round drops that fly up, fall, and end back in the water. They are ordinary nodes, so change their size, colour and number as you like. The sample `Fluid3DSpray` is made this way.
+
 This is **experimental, a first stage**.
 
 | Parameter | Meaning |
@@ -299,9 +303,12 @@ This is **experimental, a first stage**.
 | **UV1** | The difference of the speeds in m/s, and how far it is above From speed (0 to 1). |
 
 * **Only GPU particles can read it.** Spawn them as [above](#event-points): **Events so far** × K into the Emission's Requested total, and Point Set Sample with Index = Floor(**Spawn Index** ÷ K). Start them with Velocity = Normal × UV1.x, with some spread, and let them fall. The drops are born in the same frame.
-* The water does not hide a drop behind it. Drops also start in the hollow that a jet makes, so end or hide drops below the surface of the pool, or they show through the water.
+* **End the drops in the water** with the standard module **End in Water** in Update: wire the **Density** of the World Field that reads the water at the drop's Position. Without it the drops fall through the pool.
+* Many drops start in the hollow that a jet makes, below the surface of the pool. They [fade](fluid.md) by the depth of the water in front of them.
+* The Fluid 3D must stand outside Spawnable Groups.
 * Each block of 4 × 4 × 4 cells of the fluid's grid gives at most one point a frame, so a grid of 64 × 64 × 64 gives at most 4096.
-* It runs in Godot for now (Forward+ and Mobile). In Unity and Unreal the water plays without spray, and the log names it once. They follow.
+* It works in Unreal, Unity and Godot (Forward+ and Mobile), like every GPU particle.
+* The same seed gives the same first drops everywhere, and the same drops on each play with the same engine, graphics card and frame rate. Between engines or cards the drops part after a moment: tiny rounding differences grow in wild water. The amount and the look stay alike.
 
 ### GPU particles as the source {#gpu-event-points}
 
@@ -311,7 +318,7 @@ Name a GPU particle system in **System** and its events are recorded on the GPU:
 * Each particle slot keeps at most one Emit Event and one death a frame. A set holds at most the system's capacity (up to 65536) points; Emit Events come before deaths, each in slot order.
 * **GPU readers** (GPU Point Set Sample / Read Point Attributes / Point Set Info) see the previous frame's events, as with CPU sources.
 * **CPU readers** get the events through the GPU readback, 2–3 frames late. A frame whose readback is still busy is skipped, so a CPU reader can miss the events of some frames; use CPU particles as the source when every event must reach the CPU.
-* **K particles a GPU event, on the GPU.** When the reader is a **GPU** particle system, **Events so far** × K added into its Emission's Requested total spawns K particles per event without the CPU: the count, the spawn range and the children are all decided on the GPU, one frame after the events, as with a CPU source. Use it exactly as above (Point Set Sample with Index = Floor(**Spawn Index** ÷ K)); K is a whole number from 1 to 1024. The children of a step come first, in event order, then the system's own rate and bursts. A step spawns at most the system's capacity; the rest are dropped. It cannot be combined with GPU Constraints. It also works inside a Spawnable Group, when the system that makes the events and the one that counts them are in the same group. The system of Broken links and the water of Spray of water must stand outside of the groups. Sample: `GpuFireworks.lfxproj`.
+* **K particles a GPU event, on the GPU.** When the reader is a **GPU** particle system, **Events so far** × K added into its Emission's Requested total spawns K particles per event without the CPU: the count, the spawn range and the children are all decided on the GPU, one frame after the events, as with a CPU source. Use it exactly as above (Point Set Sample with Index = Floor(**Spawn Index** ÷ K)); K is a whole number from 1 to 1024. The children of a step come first, in event order, then the system's own rate and bursts. A step spawns at most the system's capacity; the rest are dropped and counted in the statistics as `gpuEventSpawns` ([Limits and costs](limits-and-costs.md#what-is-counted)). It cannot be combined with GPU Constraints. It also works inside a Spawnable Group, when the system that makes the events and the one that counts them are in the same group. The system of Broken links and the water of Spray of water must stand outside of the groups. Sample: `GpuFireworks.lfxproj`.
 * For a **CPU** reader, **Events so far** is not available for a GPU source: it would count on the CPU, which misses frames. Count **Points** (this frame's events) instead.
 
 An Event Points set works everywhere a Point Set does: GPU particles can sample it, tags on its Point Set Output publish it into the World Field, and a topology can be built from it.

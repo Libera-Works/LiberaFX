@@ -24,7 +24,8 @@ uint32 FLiberaGpuState::EventCopies() const
 void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBack,
     TArray<TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>>& leases)
 {
-    if (PointSetPublishes.IsEmpty() || PrivateSelection.load()) return;
+    // #399: a fluid makes its sets itself, after its steps.
+    if (PointSetPublishes.IsEmpty() || Volume || PrivateSelection.load()) return;
     // The particles as the last step left them; the topologies as the last step built them; #175 the Event Points copies
     // the last step recorded (the next step clears them).
     auto particles = FRDGBufferRef{};
@@ -68,7 +69,7 @@ void ULiberaGpuEffectRuntime::RecordPointSetSnapshots(TConstArrayView<ULiberaGpu
     auto states = TArray<TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>>{};
     for (const auto* runtime : runtimes)
         if (runtime && runtime->bIsPlaying && runtime->State && !runtime->State->PointSetPublishes.IsEmpty())
-            states.Add(runtime->State);
+            if (!runtime->Fluid3DConfiguration) states.Add(runtime->State);
     if (states.IsEmpty()) return;
     // One render command ahead of the frame's simulation commands: every reader sees its sources' previous frame.
     ENQUEUE_RENDER_COMMAND(LiberaGpuPointSetSnapshots)([states = MoveTemp(states)](FRHICommandListImmediate& commandList)

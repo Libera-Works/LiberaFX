@@ -449,11 +449,15 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         program.Settings = volume.settings;
         program.FieldSource = LiberaGpuFieldSourceFrom(volume.fieldSource);
         program.FluidField = LiberaGpuFluidFieldFrom(volume.field);
+        program.SurfaceEvents = LiberaGpuFluidSurfaceEventsFrom(volume.surfaceEvents);
         // Fluid3DCompiler.OwnedBytes: seven float4 grids, the two-float4 Published buffer, the nodes,
         // the light grid of a lit fluid, and the World Field cell table with its readback ring.
         auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::kLbFluid3DNodeVectors * 16 +
             liberafx::gpu::fluid3DLightBytes(program.Settings);
         if (program.FieldSource.IsSource()) volumeBytes += (16 + uint64(program.FieldSource.Slots) * 20) * 4;
+        for (const auto& events : program.SurfaceEvents) // #399: the records of the points and each set's snapshot
+            volumeBytes += uint64(events.Publish.Slots) * liberafx::gpu::kLbGpuParticleStrideBytes +
+                (uint64(events.Publish.RegionWords) + events.Publish.ScratchWords) * 4;
         if (volumeBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));
         definition.GpuBytes += volumeBytes;

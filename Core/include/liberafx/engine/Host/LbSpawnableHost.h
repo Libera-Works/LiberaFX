@@ -537,7 +537,7 @@ public:
     /// #128 the engine's numbers of the last frame (GPU capacity and bytes, GPU time, vertices, render bytes).
     /// Replaces the previous report.
     void reportEngineStatistics(const EngineStatistics& values) noexcept;
-    /// #128 adds to a counter only the engine can count (FluidDrops, VisibilitySkips, RendererMissing); InvalidArgument otherwise.
+    /// #128 adds to a counter only the engine can count (LbLimits: CounterEntry::engine); InvalidArgument otherwise.
     Result addEngineCount(StatisticsCounter counter, std::uint64_t count) noexcept;
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
     // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last
@@ -564,9 +564,6 @@ public:
     // Field is too large to linger, for the log of the engine: the next text, or false. One is given once, but it stays when it is longer than `most`. Read it after
     // each advance: without a text it costs one atomic load.
     bool nextPointSetMessage(std::string& text, std::size_t most = static_cast<std::size_t>(-1));
-    // #399 (docs/design/fluid-spray.md): the engine makes the spray of a Fluid 3D's water. Without this call the messages above say
-    // that the water throws none.
-    void makesFluidSpray() noexcept;
     // #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). pointSetTextureIdentities lists the
     // asset identities this package's Point Attributes read (every scope, first use order, no duplicates). The
     // engine sends each once with setPointSetTexture: width x height RGBA8 texels, row 0 at UV v = 0 of its own

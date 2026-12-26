@@ -1,4 +1,5 @@
 #include "LiberaGpuEffectRuntime.h"
+#include "Algo/AllOf.h"
 #include "Hash/CityHash.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuState.h"
@@ -446,6 +447,26 @@ bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
     return true;
 }
 
+bool ULiberaGpuEffectRuntime::SetFluidSurfaceEvents(const TArray<FLiberaGpuFluidSurfaceEvents>& events, uint32 seed)
+{
+    check(IsInGameThread());
+    const auto valid = [&](const FLiberaGpuFluidSurfaceEvents& item)
+    {
+        const auto& settings = Fluid3DConfiguration->Settings;
+        return liberafx::gpu::validFluid3DEvents(settings, {item.Publish.Set, item.Amount, item.FromSpeed}) &&
+            item.Publish.Slots == liberafx::gpu::fluid3DEventPoints(settings) && item.Publish.RegionWords != 0;
+    };
+    if (!Fluid3DConfiguration || State || !Algo::AllOf(events, valid))
+    {
+        LastError = TEXT("The spray of a Fluid 3D needs its configured water, before Play.");
+        return false;
+    }
+    Fluid3DConfiguration->SurfaceEvents = events;
+    Fluid3DConfiguration->Seed = seed;
+    LastError.Reset();
+    return true;
+}
+
 bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
     const liberafx::gpu::Fluid3DSceneLight* light)
 {
@@ -865,6 +886,13 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->Volume->DomainToEffect = configuration.DomainToEffect();
         state->Volume->bVisible = configuration.bVisible;
         state->Volume->Light.Scene = configuration.SceneLight;
+        state->Volume->SurfaceEvents.Seed = configuration.Seed;
+        for (const auto& events : configuration.SurfaceEvents)
+        {
+            const auto publish = MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(events.Publish);
+            state->PointSetPublishes.Add(publish);
+            state->Volume->SurfaceEvents.Sets.Add({{events.Publish.Set, events.Amount, events.FromSpeed}, publish});
+        }
         if (configuration.FieldSource.IsSource())
         {
             state->FieldReadback = MakeUnique<FLiberaGpuFieldReadback>();
@@ -1150,7 +1178,7 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
         // keeps its grids and textures too, for those that show it, and begins anew with its next step.
         if (bIsPlaying && State && (State->bFluid2D || State->Volume))
         {
-            ENQUEUE_RENDER_COMMAND(LiberaGpuRestartStoppedFluid)([state = State](FRHICommandListImmediate&) { state->RestartFluid(); });
+            ENQUEUE_RENDER_COMMAND(LiberaGpuRestartStoppedFluid)([state = State](FRHICommandListImmediate& commands) { state->RestartFluid(commands); });
         }
         else if (bIsPlaying && State)
         {
@@ -1276,6 +1304,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.QualityTier = QualityTier;
     frame.Finish = Finish;
     frame.EventSpawnEnded = bEventSpawnEnded;
+    frame.EventSpawnDrops = EventSpawnDrops;
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
     SpawnTotal += count;
     auto state = State;

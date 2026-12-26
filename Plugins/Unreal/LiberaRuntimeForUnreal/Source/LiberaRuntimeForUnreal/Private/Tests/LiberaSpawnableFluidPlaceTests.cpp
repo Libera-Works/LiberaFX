@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
@@ -23,6 +24,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
+#include "UObject/UnrealType.h"
 
 // Where the plane of a Fluid 2D stands and which way round, by the list place.txt (-LiberaFluidFixtures=<dir>,
 // Tests/Fluid2DPlaceFixtures.cs says what its lines mean). Unity and Godot check the same list.
@@ -74,6 +76,11 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
     view->ShowFlags.SetGrain(false);
     view->ShowFlags.SetVignette(false); // the engine's own darkening towards the corners is a tenth at the edges of the water
     LiberaTestCapture::UngradedColours(*view);
+    // This world has no player: without a camera of its own the effect's sprites would face nothing.
+    auto* camera = NewObject<UCameraComponent>(captureActor);
+    camera->SetupAttachment(captureActor->GetRootComponent());
+    camera->AspectRatio = 1;
+    camera->RegisterComponent();
     ADirectionalLight* sun = nullptr;
     auto* actor = world->SpawnActor<AActor>();
     auto* root = NewObject<USceneComponent>(actor);
@@ -137,6 +144,8 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
             captureActor->SetActorLocationAndRotation(eye, (point(4) - eye).Rotation());
             view->FOVAngle = float(number(7));
             view->ProjectionType = ECameraProjectionMode::Perspective;
+            camera->SetFieldOfView(view->FOVAngle);
+            camera->SetProjectionMode(view->ProjectionType);
         }
         else if (kind == TEXT("orthographic"))
         {
@@ -144,6 +153,8 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
             captureActor->SetActorLocationAndRotation(eye, (point(4) - eye).Rotation());
             view->OrthoWidth = float(number(7) * 100);
             view->ProjectionType = ECameraProjectionMode::Orthographic;
+            camera->SetOrthoWidth(view->OrthoWidth);
+            camera->SetProjectionMode(view->ProjectionType);
         }
         else if (kind == TEXT("play"))
         {
@@ -159,6 +170,11 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
             effect = NewObject<ULiberaEffectComponent>(actor);
             effect->bAutoPlay = false;
             effect->Package = package;
+            // As a Blueprint or the Details panel sets it.
+            const auto* property = FindFProperty<FObjectProperty>(ULiberaEffectComponent::StaticClass(), TEXT("EffectCameraOverride"));
+            if (!TestTrue(TEXT("Effect Camera Override can be edited, and set by a Blueprint"), property &&
+                    property->HasAllPropertyFlags(CPF_Edit | CPF_BlueprintVisible) && !property->HasAnyPropertyFlags(CPF_BlueprintReadOnly))) return false;
+            property->SetObjectPropertyValue_InContainer(effect, camera);
             actor->AddInstanceComponent(effect);
             effect->RegisterComponent();
             if (!TestEqual(FString::Printf(TEXT("Play %s: %s"), *words[1], *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;

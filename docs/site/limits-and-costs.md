@@ -158,6 +158,7 @@ it is.
 | `groupMemoryRejects` | spawns left out because the memory for the group's instances was used up | `group-memory` |
 | `signalPropertyDrops` | Output Signals that came without their Output Properties, because too many were unread | `signal-properties-per-effect` |
 | `rendererMissing` | draws left out because the project's renderer they name is not registered in the engine, once per effect or instance that starts; the log names the renderer | — |
+| `gpuEventSpawns` | GPU particles that spawn from GPU Event Points (the end of a particle, or the spray of water) and were not born, because one step asked for more than the Capacity of their system. Not counted: a particle that was not born because an older one still lives in its place. That happens when more particles live at once than the Capacity | `gpu-particle-capacity` |
 
 The first time an effect drops or truncates work, the engine logs one warning per counter with the limit, and the effect keeps running.
 

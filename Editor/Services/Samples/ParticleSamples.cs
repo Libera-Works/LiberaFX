@@ -15,7 +15,7 @@ public static partial class ParticleSamples
     public const string MeshSurfacePointSet = "Sphere";
     public static IReadOnlyList<string> Names { get; } =
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuPointSetTopology", PointSetRingsName, SharedChandelierName, SharedChainsName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "FieldTethers", "FieldExplosion", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldSmokeSwirl", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidShallowWater", "FluidFire", "Fireworks",
-            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", FireBreathName, LightningStrikeName, LightningStrikeToonName, LightningStrikeInkName, "CpuLogoMorph",
+            "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", SpraySampleName, "Fluid3DParticles", "Fluid3DWorldField", LitSmokeName, LitExplosionName, "CpuCurveSweep", "CpuPointAttributes", FireBreathName, LightningStrikeName, LightningStrikeToonName, LightningStrikeInkName, "CpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", ClothOnBallName, RubberBandName, WaterMagicName, "CpuMetaball", "GpuMetaball", "DirectMetaball", ToonSmokeName, "HitFlash", PointFileName,
             "DistortionShockwave", "DistortionTrailFade", CpuTrailLights, RibbonFacingName,
             PointSetFireworksName, "GpuFireworks",
@@ -112,6 +112,7 @@ public static partial class ParticleSamples
         if (name == "GpuFireworks") return GpuWillow(); // #212
         if (CollideNames.Contains(name, StringComparer.Ordinal)) return Collide(name);
         if (name is LitSmokeName or LitExplosionName) return LitFluid3D(name);
+        if (name == SpraySampleName) return SpraySample(); // #399
         if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);
         var root = new Builder();
         if (name is "CpuRadial" or "CpuFountain" or "CpuMeshSurface")

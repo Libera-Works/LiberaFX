@@ -686,6 +686,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 !recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
                     topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies, TopologyStage::Frame))
                 return fail(error, "Could not build the GPU ribbons between two steps", Result::NotReady);
+            if (!recordEventSpawnReadback(device, emitter, emitter.particleResources(), impl_->eventSpawnDrops)) // #399
+                return fail(error, "Could not read back the GPU spawn state", Result::NotReady);
             if (impl_->drawBoxes && drawnStep && !recordStripBoxes(device, *impl_->drawBoxes, emitter, error)) // #413
                 return fail(error, "Could not measure the GPU ribbons", Result::NotReady);
             // #135: not in view: the simulation ran; skip the Render Graph and instance writes (the last instances

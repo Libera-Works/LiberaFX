@@ -70,7 +70,7 @@ title: 標準ノード図鑑
   - [Procedural (93)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [標準 Group モジュール (46)](#standard-modules)
+- [標準 Group モジュール (47)](#standard-modules)
 
 <span id="category-control"></span>
 ## 実行フローと寿命
@@ -4471,7 +4471,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetevents"></span>
 #### イベントの点
 
-`PointSetEvents` — CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は Particle Points と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と Emit Event（Spawn または Update のイベントを発行ノード）。イベント名: その名前のイベントだけ、または（すべて）。切れたつながり: Constraint が切ったつながり（「切れる伸び率」が 1 より大きいとき）1 本につき 1 点です。元は CPU または GPU のパーティクルシステムか、Constrain Points のある Point Set です。Position = つながりの中央、Normal = 向き、UV0 =（伸びた割合、乱数）、UV1.x = 休止長、PointA と PointB = 両端（パーティクルは生成番号、点はその番号）。水のしぶき: Fluid 3D の水面が「速さの下限」より速く水の外へ動いている場所です。Position = 水面の上、Normal = 水が動く向き、UV1 =（速さ m/s、下限をどれだけ超えたか 0〜1）、Color = 水の色。「量」は、最大の強さ（下限の 2 倍の速さ）のとき 1 平方メートルから 1 秒に出る点の数です。読めるのは GPU パーティクルだけです。読み手には前のフレームのイベントが見えます。1 システムまたは 1 つの Point Set につき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。GPU パーティクルシステムの Emission で同じようにつなぐと、K 個を CPU を通さずに GPU で生みます（K は 1〜1024 の整数）。例: 打ち上げロケットの死亡を Event Points「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
+`PointSetEvents` — CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は Particle Points と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と Emit Event（Spawn または Update のイベントを発行ノード）。イベント名: その名前のイベントだけ、または（すべて）。切れたつながり: Constraint が切ったつながり（「切れる伸び率」が 1 より大きいとき）1 本につき 1 点です。元は CPU または GPU のパーティクルシステムか、Constrain Points のある Point Set です。Position = つながりの中央、Normal = 向き、UV0 =（伸びた割合、乱数）、UV1.x = 休止長、PointA と PointB = 両端（パーティクルは生成番号、点はその番号）。水のしぶき: Fluid 3D の水面のうち、すぐそばの水との速さの差が「速さの下限」より大きい場所です。Position = 水面の上、Normal = しずくが飛び出す向き（上向きで、少しだけ水から離れる向き）、UV1 =（速さの差 m/s、下限をどれだけ超えたか 0〜1）、Color = 水の色。「量」は、最大の強さ（下限の 2 倍の速さ）のとき 1 平方メートルから 1 秒に出る点の数です。読めるのは GPU パーティクルだけです。読み手には前のフレームのイベントが見えます（水のしぶきは同じフレーム）。1 システムまたは 1 つの Point Set につき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。GPU パーティクルシステムの Emission で同じようにつなぐと、K 個を CPU を通さずに GPU で生みます（K は 1〜1024 の整数）。例: 打ち上げロケットの死亡を Event Points「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
@@ -6744,5 +6744,16 @@ Render Graph のモジュールです。描く Position をカメラの方へ Of
 - **出力:** Amount（0〜1）。
 - **フェーズ:** どのグラフでも、GPU カーネルでも使用可
 - **単位:** Time、Delay、Duration は秒。Number は 0 から。Amount は 0〜1。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 水に入ったら消す
+
+Fluid 3D の水の中に入ると、Life を 0 にしてパーティクルを消します。パーティクルの Position で水を読む World Field の Density をつなぎます。しぶきは水面から生まれるので、生まれてから Not Before 秒までは消しません。
+
+- **入力:** Density、Life、Water From、Not Before。
+- **出力:** Life。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** Water From は 0〜1（1 ですべて水）。Not Before は秒。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。

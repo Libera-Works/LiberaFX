@@ -53,6 +53,9 @@ namespace LiberaFx.Unity
         // What the ray march samples: the simulation's volume textures unless an engine Texture3D stands in.
         LiberaFluid3DVolumeSource volumeSource;
         LiberaFluid3DLight light; // null: not lit
+        // #399: the Point Sets that the water fills, and the frames that stepped since the start.
+        readonly LiberaFluid3DSurfaceEvents[] surfaceEvents;
+        uint steppedFrames;
         LiberaGpuBillboardSubmission submission;
         Matrix4x4 domainToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
         double simulationTime;
@@ -70,6 +73,7 @@ namespace LiberaFx.Unity
         internal double SimulationTime => simulationTime;
         public ComputeBuffer Published => fields?[NativeFluid.FieldPublished];
         internal LiberaFluid3DSettings Settings => settings;
+        internal LiberaFluid3DSurfaceEvents[] SurfaceEvents => surfaceEvents;
         internal Matrix4x4 DomainToWorld => domainToWorld;
 
         internal static ComputeShader ValidateAssets()
@@ -87,7 +91,8 @@ namespace LiberaFx.Unity
             return compute;
         }
 
-        internal LiberaFluid3DInstance(Transform owner, LiberaFxPreparedFluid3DProgram prepared, LiberaFxRenderStatisticsCounter statistics)
+        internal LiberaFluid3DInstance(Transform owner, LiberaFxPreparedFluid3DProgram prepared, LiberaFxRenderStatisticsCounter statistics,
+            uint seed = 0)
         {
             this.owner = owner;
             NodeId = prepared.nodeId;
@@ -99,10 +104,12 @@ namespace LiberaFx.Unity
             NativeFluid.Require(NativeFluid.libera_fluid3d_validate(ref native), "libera_fluid3d_validate");
             plan = NativeFluid.Plan(native);
             memoryCounter = statistics;
+            surfaceEvents = new LiberaFluid3DSurfaceEvents[prepared.surfaceEvents.Length];
             try
             {
                 var cells = (int)settings.CellCount;
                 var bytes = (long)cells * 16 * (LiberaFluid3DSettings.FieldCount + 1) + LiberaFluid3DLight.Bytes(settings);
+                foreach (var events in prepared.surfaceEvents) bytes += LiberaFluid3DSurfaceEvents.Bytes(events.publish);
                 memoryCounter?.ReserveFluid(bytes);
                 reservedBytes = memoryCounter == null ? 0 : bytes;
                 compute = LiberaComputeClone.Of(ValidateAssets());
@@ -125,6 +132,8 @@ namespace LiberaFx.Unity
                 worldFieldStandIn.SetData(new uint[1]);
                 if (FieldSource != null) FieldReadback = new LiberaGpuFieldReadback(FieldSource, reduction: false);
                 if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
+                for (var index = 0; index < surfaceEvents.Length; ++index)
+                    surfaceEvents[index] = new LiberaFluid3DSurfaceEvents(prepared.surfaceEvents[index], seed);
                 light = LiberaFluid3DLight.Create(settings, owner);
                 material = new Material(Resources.Load<Shader>(light == null ? "LiberaFluid3DVolume" : "LiberaFluid3DVolumeLit")) { hideFlags = HideFlags.DontSave, renderQueue = settings.model == 2 ? WaterQueue : 3000 };
                 volumeSource = LiberaFluid3DVolumeSource.ForSimulation(settings.width, settings.height, settings.depth);
@@ -142,6 +151,7 @@ namespace LiberaFx.Unity
             if (started) return;
             started = true;
             simulationTime = 0;
+            steppedFrames = 0;
             var zero = new Vector4[settings.CellCount * 2];
             foreach (var field in fields) field.SetData(zero, 0, 0, field.count);
             Uniforms(0, 0);
@@ -160,8 +170,18 @@ namespace LiberaFx.Unity
                 LastSubsteps = 0;
                 FluidField?.Stop();
                 FieldReadback?.Stop();
+                ThrowSpray(0);
             }
             Stopped = stopped;
+        }
+
+        // #399: the points that the water throws in this frame; 0 clears what the last frame left.
+        void ThrowSpray(double seconds)
+        {
+            if (surfaceEvents.Length == 0) return;
+            var native = settings.Native();
+            foreach (var events in surfaceEvents) events.Throw(ref native, Published, domainToEffect, seconds, steppedFrames);
+            if (seconds > 0) ++steppedFrames;
         }
 
         internal bool Stopped { get; private set; }
@@ -176,7 +196,11 @@ namespace LiberaFx.Unity
             NativeFluid.Require(NativeFluid.libera_fluid3d_frame(ref native, delta, ref frame), "libera_fluid3d_frame");
             var stepDelta = frame.stepDelta;
             LastSubsteps = (int)frame.substeps;
-            if (LastSubsteps == 0) return;
+            if (LastSubsteps == 0)
+            {
+                ThrowSpray(0);
+                return;
+            }
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
             FluidField?.BeginStep();
             for (var substep = 0; substep < LastSubsteps; substep++)
@@ -187,6 +211,7 @@ namespace LiberaFx.Unity
             }
             volumeSource.CopyFrom(Published);
             light?.SmokeMoved();
+            ThrowSpray((double)stepDelta * LastSubsteps);
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), for its readers.
             if (FluidField != null && FluidField.ForCpu)
@@ -330,6 +355,7 @@ namespace LiberaFx.Unity
             light = null;
             volumeSource?.Dispose();
             volumeSource = null;
+            foreach (var events in surfaceEvents) events?.Dispose();
             var buffers = new System.Collections.Generic.List<ComputeBuffer>
                 { nodes, readStandIn, writeStandIn0, writeStandIn1, cellStandIn, worldFieldStandIn, worldFieldData };
             // Pooled grids go back to the pool after the GPU is done with them.

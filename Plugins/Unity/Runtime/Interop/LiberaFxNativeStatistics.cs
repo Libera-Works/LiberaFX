@@ -197,6 +197,7 @@ namespace LiberaFx.Unity
         public const uint VisibilitySkips = 6;
         public const uint RendererMissing = 12; // #302
         public const uint FluidDrops = 5;
+        public const uint GpuEventSpawns = 13; // #399
         public const uint MaxInstancesPerGroup = 4096; // Core's kLbMaxInstancesPerGroup
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

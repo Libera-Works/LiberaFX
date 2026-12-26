@@ -746,5 +746,19 @@
     "backendKey": "Modules.Backend.GenericPortable",
     "keywords": ["one by one", "one after another", "stagger", "delay", "sequence", "letters", "cascade", "順番", "順に", "ずらす", "遅れ", "文字"],
     "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-00000000002c",
+    "nameKey": "Modules.EndInWater.Name",
+    "descriptionKey": "Modules.EndInWater.Description",
+    "categoryKey": "Modules.Category.Lifetime",
+    "phaseKey": "Modules.Phase.UpdateStep",
+    "unitsKey": "Modules.Units.EndInWater",
+    "inputsKey": "Modules.Inputs.EndInWater",
+    "outputsKey": "Modules.Outputs.EndInWater",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["water", "fluid", "spray", "splash", "drop", "kill", "remove", "水", "しぶき", "水滴", "流体", "消す"],
+    "parameters": []
   }
 ]

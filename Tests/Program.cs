@@ -817,6 +817,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.FluidSprayTests.Run();
+            LiberaFx.Tests.WaterSprayTests.Run();
             return;
         }
         if (args is ["--gpu-point-set-sources"])

@@ -165,6 +165,13 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
                 auto settings = LiberaGpuFluid3DSettings{};
                 settings.structSize = sizeof(settings);
                 require(libera_gpu_payload_fluid3d_settings(handle, index, &settings) == LIBERA_OK && settings.width >= 8);
+                auto publish = LiberaGpuPointSetPublish{};
+                publish.structSize = sizeof(publish);
+                auto amount = 0.0f, fromSpeed = 0.0f;
+                for (auto event = 0u; event < fluid.surfaceEventCount; ++event) // #399
+                    require(libera_gpu_payload_fluid3d_events(handle, index, event, &publish, &amount, &fromSpeed) == LIBERA_OK &&
+                        publish.slots > 0 && publish.regionWords > 0 && publish.topology == 0xffffffffu && publish.events == 0 && fromSpeed > 0);
+                require(libera_gpu_payload_fluid3d_events(handle, index, fluid.surfaceEventCount, &publish, &amount, &fromSpeed) != LIBERA_OK);
                 for (auto tag = 0u; tag < fluid.fieldSourceTagCount; ++tag)
                     require(!text(handle, LIBERA_GPU_STRING_FLUID3D_SOURCE_TAG, 0, index, tag).empty());
             }

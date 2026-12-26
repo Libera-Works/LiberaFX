@@ -242,5 +242,10 @@
   "Modules.OneByOne.Description": "Many things that move one after the other: Amount is 0 before a thing's turn, 1 after it, and rises in between. Each turn starts Delay later than the one before it. Wire a clock into Time and the number of the thing into Number.",
   "Modules.Units.OneByOne": "Time, Delay and Duration in seconds; Number counts from 0; Amount 0 to 1.",
   "Modules.Inputs.OneByOne": "Time, Number, Delay, Duration.",
-  "Modules.Outputs.OneByOne": "Amount (0 to 1)."
+  "Modules.Outputs.OneByOne": "Amount (0 to 1).",
+  "Modules.EndInWater.Name": "End in Water",
+  "Modules.EndInWater.Description": "Sets Life to 0 (the particle is removed) when it is in the water of a Fluid 3D. Wire the Density of a World Field that reads the water at the particle's Position. For Not Before seconds after its birth a particle is left alone, because a drop of spray starts on the surface.",
+  "Modules.Units.EndInWater": "Water From 0 to 1 (1 = all water); Not Before in seconds.",
+  "Modules.Inputs.EndInWater": "Density, Life, Water From, Not Before.",
+  "Modules.Outputs.EndInWater": "Life."
 }

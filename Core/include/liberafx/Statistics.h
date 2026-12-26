@@ -58,7 +58,8 @@ enum {
     LIBERA_STATISTICS_GROUP_MEMORY_REJECTS = 10,      /* spawns left out: a Spawnable Group's instances use all the memory they may (#376) */
     LIBERA_STATISTICS_SIGNAL_PROPERTY_DROPS = 11,     /* Output Signals that came without Output Properties: too many were unread (#290) */
     LIBERA_STATISTICS_RENDERER_MISSING = 12,          /* engine: draws whose project renderer is not registered, once per scope instance (#302) */
-    LIBERA_STATISTICS_COUNTER_COUNT = 13,
+    LIBERA_STATISTICS_GPU_EVENT_SPAWNS = 13,          /* engine: children of GPU Event Points beyond the reader's capacity in one step (#399) */
+    LIBERA_STATISTICS_COUNTER_COUNT = 14,
     LIBERA_STATISTICS_COUNTER_SLOTS = 16              /* room in LiberaEffectStatistics.counters */
 };
 
@@ -249,7 +250,7 @@ LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_cpu_group_fallback_nam
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(
     LiberaSpawnableHostHandle host, const LiberaEngineStatistics* values);
 /* Adds to an engine-counted counter (LIBERA_STATISTICS_FLUID_DROPS, LIBERA_STATISTICS_VISIBILITY_SKIPS,
-   LIBERA_STATISTICS_RENDERER_MISSING). */
+   LIBERA_STATISTICS_RENDERER_MISSING, LIBERA_STATISTICS_GPU_EVENT_SPAWNS). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_engine_count(
     LiberaSpawnableHostHandle host, uint32_t counter, uint64_t count);
 

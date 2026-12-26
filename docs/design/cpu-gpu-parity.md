@@ -273,8 +273,8 @@ worth having, and the project format would have to change after the RC. So d sho
 | Renderer cards | 5 | 0 | 1 | 0 | 0 |
 | Settings, pins and Render Outputs of the cards that both have | 121 | 5 | 1 | 0 | 5 |
 | Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
-| Standard modules | 69 | 0 | 0 | 0 | 1 |
-| **Together** | 577 | 78 | 38 | 12 | 28 |
+| Standard modules | 70 | 0 | 0 | 0 | 1 |
+| **Together** | 578 | 78 | 38 | 12 | 28 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 

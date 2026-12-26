@@ -5,15 +5,19 @@
 bool FLiberaSpawnableRenderState::FImpl::PublishGpuPointSets(FInstance& instance)
 {
     auto runtimes = TArray<ULiberaGpuEffectRuntime*, TInlineAllocator<8>>{};
-    auto stopping = TArray<bool, TInlineAllocator<8>>{}; // #549: off since this frame, and empty from now on
+    auto publishers = TArray<ULiberaGpuEffectRuntime*, TInlineAllocator<8>>{}; // the runtimes, and the waters that throw spray (#399)
+    auto stopping = TArray<bool, TInlineAllocator<8>>{}; // #549, for each of runtimes: off since this frame, and empty from now on
     auto sources = 0;
     for (auto index = 0; index < instance.Gpu.Num(); ++index)
     {
-        if (!instance.GpuRuntimeIsFluid.IsValidIndex(index) || instance.GpuRuntimeIsFluid[index] || !instance.Gpu[index].IsValid())
-            continue;
-        runtimes.Add(instance.Gpu[index].Get());
-        stopping.Add(!runtimes.Last()->IsQualityStopped() && instance.GpuRuntimeNodeIds.IsValidIndex(index) &&
-            Owner.IsGpuSystemStopped(instance.Container, instance.GpuRuntimeNodeIds[index]));
+        if (!instance.GpuRuntimeIsFluid.IsValidIndex(index) || !instance.Gpu[index].IsValid()) continue;
+        publishers.Add(instance.Gpu[index].Get());
+        if (!instance.GpuRuntimeIsFluid[index])
+        {
+            runtimes.Add(instance.Gpu[index].Get());
+            stopping.Add(!runtimes.Last()->IsQualityStopped() && instance.GpuRuntimeNodeIds.IsValidIndex(index) &&
+                Owner.IsGpuSystemStopped(instance.Container, instance.GpuRuntimeNodeIds[index]));
+        }
         sources += instance.Gpu[index]->GetPointSetPublishCount();
     }
     if (sources == 0) return true;
@@ -22,7 +26,7 @@ bool FLiberaSpawnableRenderState::FImpl::PublishGpuPointSets(FInstance& instance
     for (auto system = 0; system < runtimes.Num(); ++system)
     {
         auto* runtime = runtimes[system];
-        runtime->SetPointSetScope(runtimes);
+        runtime->SetPointSetScope(publishers);
         for (auto index = 0; index < runtime->GetPointSetPublishCount(); ++index)
         {
             const auto set = runtime->GetPointSetPublish(index)->Set;

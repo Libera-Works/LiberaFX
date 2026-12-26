@@ -4,11 +4,25 @@
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"
 
+#include <atomic>
+#include <cstdint>
+#include <memory>
+
 namespace liberafx::godot_adapter::gpu_detail {
 
 struct Emitter;
 struct EmitterResources;
 struct EmitterTemplate;
+
+// #399: the children that were not born because one step asked for more than the capacity: SpawnState[5] comes back 2-3 frames
+// late, one download at a time and only after a step that took events, never waited for. `total` is the renderer's sum over all
+// systems, which outlives them; `seen` belongs to one SpawnState, so a new state gets a new reader.
+struct GpuEventSpawnDrops {
+    explicit GpuEventSpawnDrops(const std::shared_ptr<std::atomic<std::uint64_t>>& sum) : total(sum) {}
+    std::shared_ptr<std::atomic<std::uint64_t>> total;
+    std::atomic<bool> pending{false};
+    std::uint32_t seen = 0; // written by the download that is pending
+};
 
 struct GpuEventSpawnPipeline {
     godot::RID shader, pipeline;
@@ -32,5 +46,9 @@ auto createSpawnState(godot::RenderingDevice& device, const Emitter& emitter) ->
 auto recordPrepareSpawn(godot::RenderingDevice& device, std::int64_t list, const GpuEventSpawnPipeline& pipeline,
     Emitter& emitter, EmitterResources& resourceOwner, godot::PackedByteArray& parameters, std::uint32_t count,
     const godot::RID& interpreterPipeline) -> bool;
+
+// Render thread, outside a compute list: starts the download of the dropped children when a step took events. False: it failed.
+auto recordEventSpawnReadback(godot::RenderingDevice& device, const Emitter& emitter, EmitterResources& resourceOwner,
+    const std::shared_ptr<std::atomic<std::uint64_t>>& total) -> bool;
 
 } // namespace liberafx::godot_adapter::gpu_detail

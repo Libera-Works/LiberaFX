@@ -74,6 +74,7 @@ public sealed class McpHost
             .WithTools<GameTagsMcpTools>()
             .WithTools<PreviewRangeMcpTools>()
             .WithTools<PreviewMotionMcpTools>()
+            .WithTools<SprayMcpTools>()
             .WithTools<PreviewPicturesMcpTools>()
             .WithTools<WritePicturesMcpTools>()
             .WithTools<EffectNodeMcpTools>()

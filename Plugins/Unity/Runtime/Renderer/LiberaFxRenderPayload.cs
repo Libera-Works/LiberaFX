@@ -263,8 +263,21 @@ namespace LiberaFx.Unity
                         .Select(tag => payload.String(NativeDescriptions.StringFluid3DSourceTag, 0, index, (uint)tag)).ToArray(),
                     cell = info.fieldSourceCell
                 },
-                fluidField = FluidField(payload, info, NativeDescriptions.StringFluid3DFieldTag, index)
+                fluidField = FluidField(payload, info, NativeDescriptions.StringFluid3DFieldTag, index),
+                surfaceEvents = SurfaceEvents(payload, index, info.surfaceEventCount)
             };
+        }
+
+        private static LiberaFluid3DEventsPayload[] SurfaceEvents(NativeGpuPayload payload, uint fluid, uint count)
+        {
+            var events = new LiberaFluid3DEventsPayload[count];
+            for (var index = 0u; index < count; ++index)
+            {
+                var publish = payload.Fluid3DEvents(fluid, index, out var amount, out var fromSpeed);
+                events[index] = new LiberaFluid3DEventsPayload
+                    { publish = LiberaGpuPointSetPublishPayload.FromCore(publish, 0), amount = amount, fromSpeed = fromSpeed };
+            }
+            return events;
         }
 
         // A fluid's coarse grid for Collect Libera Fluids Fields (Core checked it against the fluid's settings); null:

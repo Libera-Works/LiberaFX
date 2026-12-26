@@ -100,6 +100,11 @@ internal static class Fluid2DPlaceFixtures
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(sample))));
             lines.Append($"camera {camera}\nplay {sample}.lfxp {frames}\npicture {sample}\n");
         }
+        // #399: where a jet hits a pool, with the drops that the water throws.
+        File.WriteAllBytes(Path.Combine(directory, "FluidSprayLook.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.FluidSprayLook())));
+        // Frame 36, just after the first impact: the same drops in every engine. Later the rounding of the water has grown.
+        lines.Append("camera 1 1.3 -3 1 0.8 1 22\nplay FluidSprayLook.lfxp 36\npicture FluidSprayFirst\nplay FluidSprayLook.lfxp 150\npicture FluidSprayLook\n");
         LitFluidFixtures.Write(directory, lines);
         File.WriteAllText(Path.Combine(directory, "place.txt"), lines.ToString());
 

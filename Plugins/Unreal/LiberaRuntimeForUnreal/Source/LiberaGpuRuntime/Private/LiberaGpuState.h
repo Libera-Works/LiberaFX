@@ -1,6 +1,7 @@
 // GPU particle runtime (private): per-program render-thread state (FLiberaGpuState), particle
 // resources and consumer leases. Shared by the runtime, its verification and the automation tests.
 #pragma once
+#include "LiberaGpuAsyncReadback.h"
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuSceneDepth.h"
 #include "LiberaGpuPointSetPublish.h"
@@ -26,6 +27,7 @@ struct FLiberaGpuFrame
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
+    TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops; // #399 where dropped children are counted; may be null
     bool EventSpawnEnded = false; // #290 after Finish the root takes no GPU events any more
     FVector3f Position = FVector3f::ZeroVector;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
@@ -237,6 +239,12 @@ struct FLiberaGpuParticleResources
     TRefCountPtr<FRDGPooledBuffer> Events;
     // #212: SpawnState (16 words, LbGpuEventSpawn.h) when the program spawns per GPU event.
     TRefCountPtr<FRDGPooledBuffer> SpawnState;
+    // #399: brings SpawnState's dropped children back, 2-3 frames late: one copy at a time and only after a step that took
+    // events (bEventsTaken), never waited for. EventSpawnDropsSeen: the last value read of this SpawnState.
+    FLiberaGpuAsyncBufferReadback EventSpawnReadback;
+    uint32 EventSpawnDropsSeen = 0;
+    bool bEventSpawnReading = false, bEventsTaken = false;
+    void ReadEventSpawnDrops(FRDGBuilder& graph, FRDGBufferRef spawnState, std::atomic<uint64>& drops);
     TRefCountPtr<FRDGPooledBuffer> IdentityIds, ExpectedBirths, ParticleReceipt, FrameSelector;
     // Shared immutable input refs, retained even if recording later aborts.
     TArray<TRefCountPtr<FRDGPooledBuffer>> RecordedPrograms;
@@ -479,7 +487,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // Top-down water lies flat, as in Unity and Godot: its y is the z of the effect, and its height the y.
     FMatrix44f FluidDomainToHost() const;
     // The next step of the fluid clears its grids and begins at time 0 (#391).
-    void RestartFluid();
+    void RestartFluid(FRHICommandListImmediate& commands);
     void DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
 
     void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);

@@ -29,8 +29,8 @@ internal static class FluidSprayTests
         Require((int)events["set"]! == index && (int)events["points"]! == 8 * 8 * 8 && (double)events["amount"]! == 5000 && (double)events["fromSpeed"]! == 1.25,
             "The water publishes one point for each block: " + events);
         Require(programs.ToJsonString().Contains($"\"eventSpawn\":{{\"set\":{index},\"perEvent\":2}}", StringComparison.Ordinal), "Two drops for each point.");
-        // An engine that makes no spray says so, with the name of the water.
-        Require(Load(SpawnableGroupPackageBinary.Serialize(package)).Contains("water of 'Water' throws no spray", StringComparison.Ordinal), "Core names the water that throws no spray.");
+        // Every engine makes it, so Core has nothing to say.
+        Require(Load(SpawnableGroupPackageBinary.Serialize(package)).Length == 0, "Spray needs no message.");
 
         Require(GpuPointSetSources.ScopeWaters(graph).Single().Name == ParticleSamples.FluidSprayWater, "The card finds the water in the Local Field graph.");
         // A water that nothing reads costs nothing and gives the package of before.
@@ -39,7 +39,7 @@ internal static class FluidSprayTests
         Require(JsonNode.Parse(SpawnableGroupPackage.Compile(alone).RootGpuPrograms)!["fluid3DPrograms"]![0]!["surfaceEvents"] is null, "No reader, no surface events.");
 
         // The effect for looking at it: drops that fall and end in the water, which they read as a field.
-        Require(Load(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.FluidSprayLook()))).Length > 0, "The look effect compiles, and Core loads it.");
+        Require(Load(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.FluidSprayLook()))).Length == 0, "The look effect compiles, and Core loads it.");
 
         // Core refuses numbers that do not belong to this water.
         Refuse(package, node => node["points"] = 511, "one point for each block");
@@ -70,14 +70,22 @@ internal static class FluidSprayTests
 
     public static void WriteFixture(string directory)
     {
-        foreach (var (name, pour) in new[] { ("fluid-spray", true), ("fluid-spray-still", false) })
+        foreach (var (name, graph) in new[]
         {
-            var graph = ParticleSamples.FluidSpray(pour);
+            ("fluid-spray", ParticleSamples.FluidSpray()), ("fluid-spray-still", ParticleSamples.FluidSpray(pour: false)),
+            ("fluid-spray-full", ParticleSamples.FluidSpray(capacity: 1)), // no room for the second drop of a point: the statistics say so
+            ("fluid-spray-stop", OffOnLow(ParticleSamples.FluidSpray()))
+        })
+        {
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             File.WriteAllLines(Path.Combine(directory, name + ".nodes.txt"),
                 graph.Nodes.Where(node => node.Name == ParticleSamples.FluidSprayDrops).Select(node => $"{node.Name} {node.Id:D}"));
         }
     }
+
+    // The water is off on Low, and its drops are not.
+    private static GraphSnapshot OffOnLow(GraphSnapshot graph) => DrawLevelsEdits.SetTierOn(graph,
+        DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Single(place => place.Row.Kind == DrawLevelsRowKind.Fluid).Row.Node.Id, 0, false);
 
     private static void Compile(GraphSnapshot graph) => SpawnableGroupPackage.Compile(graph);
 
@@ -102,7 +110,7 @@ internal static class FluidSprayTests
         Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath()), name));
 
     // What the host tells the engine's log after the load.
-    private static string Load(byte[] bytes)
+    internal static string Load(byte[] bytes)
     {
         var result = Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host);
         Require(result == 0, $"Core loads the effect: {result}.");

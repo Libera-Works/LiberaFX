@@ -79,7 +79,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto engine = liberafx::EngineStatistics{};
-    auto visibilitySkips = uint64{};
+    auto visibilitySkips = uint64{}, spawnDrops = uint64{};
     if (RenderState)
     {
         auto logical = 0, primitives = 0, opaque = 0, cpuBatches = 0, liveCpu = 0, allocated = 0;
@@ -93,12 +93,16 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
         auto skipping = 0;
         RenderState->GetDrawVisibility(built, skipped, skipping);
         visibilitySkips = uint64(FMath::Max<int64>(skipped, 0));
+        spawnDrops = RenderState->GpuEventSpawnDrops();
     }
     host.reportEngineStatistics(engine);
     // The render state counts since playback began; the host keeps the sum, so add only what is new.
     if (visibilitySkips < ReportedVisibilitySkips) ReportedVisibilitySkips = 0;
     static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::VisibilitySkips, visibilitySkips - ReportedVisibilitySkips));
     ReportedVisibilitySkips = visibilitySkips;
+    if (spawnDrops < ReportedSpawnDrops) ReportedSpawnDrops = 0;
+    static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::GpuEventSpawns, spawnDrops - ReportedSpawnDrops));
+    ReportedSpawnDrops = spawnDrops;
 
 #if WITH_EDITOR
     // #493: nothing is drawn with a material whose shaders are not there yet: say it. Four times a second is enough.

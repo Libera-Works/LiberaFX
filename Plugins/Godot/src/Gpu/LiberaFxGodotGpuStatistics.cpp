@@ -5,7 +5,8 @@
 
 namespace liberafx::godot_adapter {
 
-void PackageGpuRenderer::costs(std::uint64_t& capacity, std::uint64_t& bytes, std::uint64_t& fluidDrops) const noexcept
+void PackageGpuRenderer::costs(std::uint64_t& capacity, std::uint64_t& bytes, std::uint64_t& fluidDrops,
+    std::uint64_t& spawnDrops) const noexcept
 {
     for (const auto& emitter : impl_->emitters)
     {
@@ -13,6 +14,7 @@ void PackageGpuRenderer::costs(std::uint64_t& capacity, std::uint64_t& bytes, st
         bytes += static_cast<std::uint64_t>(emitter.capacity) *
             (static_cast<std::uint64_t>(kLbParticleStride) + static_cast<std::uint64_t>(emitter.customFloatStride) * 4u);
     }
+    spawnDrops += impl_->eventSpawnDrops->load();
     if (impl_->fluids) impl_->fluids->costs(bytes, fluidDrops);
     if (impl_->volumes) impl_->volumes->costs(bytes, fluidDrops);
 }

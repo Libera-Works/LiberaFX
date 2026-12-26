@@ -3,10 +3,13 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridPool.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstring>
 #include <new>
@@ -241,6 +244,23 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_constants(const LiberaFluid3DSet
         return LIBERA_INVALID_ARGUMENT;
     const auto constants = gpu::makeFluid3DConstants(s, stepDelta, time);
     std::memcpy(outConstants, &constants, sizeof(constants));
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_events(const LiberaFluid3DSettings* settings, uint32_t set, float amount,
+    float fromSpeed, const float domainToEffect[16], double seconds, uint32_t instanceSeed, uint32_t step,
+    LiberaFluid3DEventConstants* outConstants, uint32_t outBlocks[3])
+{
+    auto s = gpu::Fluid3DSettings{};
+    if (!domainToEffect || !outConstants || !outBlocks || !read(settings, s)) return LIBERA_INVALID_ARGUMENT;
+    auto matrix = std::array<float, 16>{};
+    std::copy_n(domainToEffect, matrix.size(), matrix.begin());
+    auto constants = gpu::Fluid3DEventConstants{};
+    if (!gpu::makeFluid3DEvents(s, {set, amount, fromSpeed}, matrix, seconds, instanceSeed, step, constants)) return LIBERA_INVALID_ARGUMENT;
+    static_assert(sizeof(*outConstants) == sizeof(constants));
+    std::memcpy(outConstants, &constants, sizeof(constants));
+    const auto blocks = gpu::fluid3DEventBlocks(s);
+    std::copy(blocks.begin(), blocks.end(), outBlocks);
     return LIBERA_OK;
 }
 

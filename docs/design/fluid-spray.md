@@ -1,6 +1,6 @@
 # Spray and foam on fluid water (#399)
 
-Status: step 1 of section 7 (spray by hand: Core, editor, Godot) works (2026-12-24). Unity and Unreal, *Add spray* and foam are not built. Section 8 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. It follows the lit smoke (#349).
+Status: steps 1 and 2 of section 7 work in every engine (2026-12-26): spray, *Add spray*, *End in water*, the sample. Foam is not built. Section 8 was decided by recommendation and in part shown to the user on 2026-12-23, no objection. It follows the lit smoke (#349).
 
 The water of a Fluid 3D lives in a grid, so nothing smaller than a cell leaves the surface. Spray and foam are ordinary GPU
 particles that are born where the surface moves strongly. The water itself does not change.
@@ -73,12 +73,23 @@ One new kernel in a shader module of its own (`Fluid3DSurfaceEvents`), so that t
    frame's steps. Which of its cells it is, is drawn by strength: taking the strongest one would pile the points up in one place. So
    the number does not depend on the frame rate as long as the chance is below 1. The random numbers come from the block, the
    frame of the fluid, the Point Set and the instance's seed (`shared-random.md`): the same run gives the same points.
+   Between engines they part. Tried with a jet at 64³ (2026-12-26): right after the first impact (frame 36) Godot and Unity throw the same
+   drops at the same places; at frame 60 most are at others. In Godot alone, a source that is a millionth faster does the same. So it is
+   the rounding of the water that grows, not the seed or the order.
 5. The blocks are written as particle records, and the publisher of today (`GpuPointSetParticles`: Count, Scan, Write) makes the
    Point Set from the live ones, as from the particles of a system. Its order is fixed, without atomics. It needed no change.
 
-**An engine that makes no spray says so.** The table row of the Point Set (kind 9, flag 4) carries the Fluid 3D's name. Core puts "The
-water of '...' throws no spray here" into the messages about empty Point Sets (`SpawnableHost::nextPointSetMessage`), which every
-engine logs once for each effect asset. Godot calls `SpawnableHost::makesFluidSpray` and gets no such message.
+**All three engines make it**, so no engine has to say that the water throws none. The table row of the Point Set (kind 9, flag 4) still
+carries the Fluid 3D's name, from the time when only Godot did; packages have it, and nothing reads it now.
+
+| Engine | Where |
+|---|---|
+| Godot | `LiberaFxGodotFluid3DEvents.cpp`; the sets go through `recordPointSetPublishes` of the same frame |
+| Unity | `LiberaFluid3DSurfaceEvents.cs`; the scope installs the sets into its GPU particles after `StepFluids`, before they step. The C ABI gives the sets (`libera_gpu_payload_fluid3d_events`) and the constants (`libera_fluid3d_events`) |
+| Unreal | `LiberaGpuFluid3DSurfaceEvents.cpp`; the fluid makes its sets in the graph of its own step, and the runtimes of fluids run before those of particles |
+
+A frame with several fixed steps (#147) has several steps of the fluid. In Unity and Unreal each of them makes points, and the particles
+of that step take them. A set that a system's spawn does not read must not make it take its own events again: Unity checks the set.
 
 The fluid steps before the particles of the same frame, so drops are born in the frame in which the water throws them, one
 frame earlier than the children of other Event Points. A frame without a step of the fluid clears the records.
@@ -88,8 +99,8 @@ frame earlier than the children of other Event Points. A frame without a step of
 - Points in a frame: one for each block: 4,096 at 64³, 32,768 at 128³. This stays below the cap of a GPU Point Set (65,536) for every
   grid that fits into the memory limit (1,864,135 cells, about 29,000 blocks).
 - More drops: K particles for each point, or a larger Amount until every block fires in every frame.
-- Particles: the particle's own capacity. What does not fit is counted by the event spawn already (`gpu-event-spawn.md`, word 5) but
-  only tests read it. The rule "never drop in silence" needs it in the statistics: part of step 2.
+- Particles: the particle's own capacity. What does not fit is counted by the event spawn (`gpu-event-spawn.md`, word 5), and every
+  engine brings that count into the statistics as `gpuEventSpawns` and warns once.
 
 ### Cost (from the number of reads, not measured)
 
@@ -112,10 +123,12 @@ Both are texts for the GPU kernels, as the standard modules are (`gpu-standard-m
   is below, by at most one cell in a step. It fades with its age. The points near the surface are half in the water; flat
   sprites that look at the camera hide that.
 
-**Drops in the hollow of a jet.** The volume of the water writes no depth, so particles behind its surface are drawn over it. In the steady
+**Drops in the hollow of a jet.** The volume of the water writes no depth, so particles behind its surface were drawn over it. In the steady
 state most points are born in the hollow that the jet keeps open, below the pool's surface. If those drops are not made at all, a
-steady jet throws nothing. So the drops used to judge the look (`ParticleSamples.FluidSprayLook`) are drawn only above the height of the
-pool, and end when they fall below it. That needs the height of the pool in the effect. *End in water* (step 2) needs a way without it.
+steady jet throws nothing. The first trial (`ParticleSamples.FluidSprayLook`) therefore drew drops only above the height of the pool. That
+number is not in an effect of the user, and it is no longer needed: a transparent particle fades by the depth of the water in front of it,
+and *End in water* ends the drops that fall into the walls of the hollow. The same jet without the height looks the same from the side and
+from above.
 
 A particle outside the box reads density 0: spray that flies out keeps falling and lives until its Life ends. Foam that leaves
 the box dies.
@@ -133,7 +146,9 @@ One limit of today stays: a GPU particle reads the fields of one Fluid 3D.
 
 1. **Spray in Core and Godot.** The kernel, a CPU reference beside it, the source in the package (`pointSetPublishes` of a fluid), the card.
    Check: still water gives no point; a falling column gives points only on its surface; the same run gives the same points.
-2. **Unity and Unreal**, the dropped children in the statistics, *Add spray*, the module *End in water*, the sample.
+2. **Unity and Unreal** (done), the dropped children in the statistics (done), *Add spray* (done; also the MCP tool `libera_add_spray`), the module *End in water*
+   (done; it takes the *Density* of the World Field as a pin, because a module cannot name a fluid), the sample `Fluid3DSpray` (done; it is
+   what *Add spray* makes).
 3. **Foam**: the second strength, the module *Stay on water*, *Add foam*, the sample with both.
 4. The times on the GPU, the limits page, docs EN and JA.
 
@@ -143,6 +158,10 @@ What the design only supposed, and what step 1 does:
 - Several steps in a frame: only the last one is looked at, with the time of all of them.
 - The points are in effect space, with the water's Draw Matrix in them, like the particles of a system. A Draw Matrix of the
   drops moves them away from the water, as it does for every reader of Event Points.
+- **Foam does not change the package.** A water's entry is `surfaceEvents: { set, points, amount, fromSpeed }`. Foam becomes one more
+  key of it (which strength; without it: spray), with its own Point Set, the same count of points and the same publisher. The kernel's
+  constants have two free numbers (`Rule.zw`), and the card has its Events value. So packages of today keep their meaning, and foam can
+  come after the release without a new format.
 - A fluid inside a Spawnable Group gives no spray yet: the Point Sets belong to the effect, and the water has to stand in the same scope.
   The compiler refuses it.
 

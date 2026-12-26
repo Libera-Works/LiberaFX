@@ -187,7 +187,7 @@
       "title": "GPU particle capacity",
       "value": "Capacity of each GPU Particle system (bytes and 32-bit addressing)",
       "behavior": "compileError",
-      "description": "A GPU Particle system allocates Capacity slots and spawns into them as a ring: when the ring is full, new particles reuse the oldest slots. A capacity whose buffer exceeds the byte or address limit does not compile.",
+      "description": "A GPU Particle system allocates Capacity slots and spawns into them as a ring: when the ring is full, new particles reuse the oldest slots. Particles that spawn from GPU Event Points are left out when one step asks for more than Capacity; the statistics count those. A capacity whose buffer exceeds the byte or address limit does not compile.",
       "diagnosticCodes": ["Capacity", "InitialBurst"],
       "fix": "Lower Capacity, or raise it when particles disappear early."
     },
@@ -414,6 +414,7 @@
     { "id": "groupInstanceRejects", "kind": "drop", "limit": "group-instances", "source": "runtime", "title": "Spawns left out (instances of a Spawnable Group)" },
     { "id": "groupMemoryRejects", "kind": "drop", "limit": "group-memory", "source": "runtime", "title": "Spawns left out (memory of a Spawnable Group)" },
     { "id": "signalPropertyDrops", "kind": "drop", "limit": "signal-properties-per-effect", "source": "runtime", "title": "Output Signals without their Output Properties (too many unread)" },
-    { "id": "rendererMissing", "kind": "skip", "limit": "", "source": "engine", "title": "Draws without a registered renderer" }
+    { "id": "rendererMissing", "kind": "skip", "limit": "", "source": "engine", "title": "Draws without a registered renderer" },
+    { "id": "gpuEventSpawns", "kind": "drop", "limit": "gpu-particle-capacity", "source": "engine", "title": "GPU particles of Event Points not born (capacity)" }
   ]
 }

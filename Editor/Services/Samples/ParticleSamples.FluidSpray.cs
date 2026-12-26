@@ -8,13 +8,14 @@ namespace LiberaFx.Services.Samples;
 
 // #399 spray (docs/design/fluid-spray.md), for the checks of Core and the engines: "Water" is a Fluid 3D of 32³ cells in a box
 // of 2 m whose source pours down into a pool; "Spray" are the points that its surface throws; "Drops" are GPU particles, two for
-// each point, that keep the place and the velocity of their birth. Without `pour` the pool stands still and throws nothing.
+// each point, that keep the place and the velocity of their birth. Without `pour` the pool stands still and throws
+// nothing. `capacity`: of the drops.
 public static partial class ParticleSamples
 {
     public const string FluidSprayWater = "Water", FluidSprayPoints = "Spray", FluidSprayDrops = "Drops";
     public const int FluidSprayPerPoint = 2;
 
-    public static GraphSnapshot FluidSpray(bool pour = true)
+    public static GraphSnapshot FluidSpray(bool pour = true, int capacity = 8192)
     {
         var fields = new Builder();
         var settings = Fluid3DPresets.Create(Fluid3DModel.Water, 32) with
@@ -26,7 +27,7 @@ public static partial class ParticleSamples
         var root = new Builder();
         var emission = ParticleEmission.Create(Guid.NewGuid(), 0, 0) with { ChildGraph = Emission(0, FluidSprayPoints, FluidSprayPerPoint) };
         root.AddChild("GpuParticle", FluidSprayDrops, new GraphSnapshot([emission], []),
-            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(GpuFireworksState("drops", 8192, 0, $$"""
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(GpuFireworksState("drops", capacity, 0, $$"""
                 let at = pointSetSample("{{FluidSprayPoints}}:vertex", floor(spawnIndex / {{FluidSprayPerPoint}}));
                 let speed = pointSetRead("UV1", at);
                 @Position = pointSetRead("Position", at);

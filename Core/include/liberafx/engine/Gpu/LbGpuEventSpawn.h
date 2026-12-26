@@ -65,4 +65,13 @@ inline void prepare(State& state, std::uint32_t installedEvents, std::uint32_t s
     state[kLbEventSpawnEvents] += events;
 }
 
+// #399 what the statistics add when SpawnState[5] was read back: `seen` is the last value read of the same state. The word
+// wraps as the kernel's does; a restart makes a new state, whose reader starts at 0.
+inline auto droppedSince(std::uint32_t& seen, std::uint32_t read) -> std::uint32_t
+{
+    const auto more = read - seen;
+    seen = read;
+    return more;
+}
+
 } // namespace liberafx::gpu::event_spawn

@@ -111,7 +111,8 @@ public:
     void drawVisibilityTotals(std::int64_t& built, std::int64_t& skipped, std::int64_t& skipping) const;
     // #128 (LiberaFxGodotGpuStatistics.cpp): GPU particle slots and buffer bytes of the live emitters and fluids
     // (added to capacity and bytes) and every fluid the pool cap dropped (added to fluidDrops).
-    void costs(std::uint64_t& capacity, std::uint64_t& bytes, std::uint64_t& fluidDrops) const noexcept;
+    // spawnDrops: the children of GPU Event Points that had no room (#399), read back 2-3 frames late.
+    void costs(std::uint64_t& capacity, std::uint64_t& bytes, std::uint64_t& fluidDrops, std::uint64_t& spawnDrops) const noexcept;
     // #413 (LiberaFxGodotGpuDrawBox.h): for an editor's preview only: measures from the next advance on where the sprites,
     // models and ribbons are drawn, into log; null: no longer.
     void measureDrawBoxes(const std::shared_ptr<gpu_detail::GpuDrawBoxLog>& log);

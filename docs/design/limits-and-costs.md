@@ -38,6 +38,7 @@ the JSON. The `--limits` test checks that the native registry (C ABI) matches th
 | 8 | signalValueRejects | Signal firings with a value past the limit per frame |
 | 9, 10 | groupInstanceRejects, groupMemoryRejects | spawns left out because the group ran as many instances as it may, or its memory was used up (#376); `instanceLimitReport` names the group that left out the most |
 | 12 | rendererMissing | engine glue: draws of a project's renderer that nothing registered, once per scope instance (#302) |
+| 13 | gpuEventSpawns | engine glue: `SpawnState[5]`, the children of GPU Event Points beyond the reader's capacity in one step (#399), read back without waiting, one read at a time, after a step that took events |
 
 The C struct has 16 counter slots; `counterCount` says how many are used. A new counter is appended to the JSON, the
 enum in `LbStatistics.h` (static_assert against the generated count) and the C enum.

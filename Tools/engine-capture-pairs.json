@@ -28,7 +28,7 @@
     },
     {
       "name": "fluid-2d-place",
-      "title": "The plane of a Fluid 2D under a matrix, and two samples: place.txt, 256 x 256, the same camera in every engine",
+      "title": "The plane of a Fluid 2D under a matrix, two samples and the spray of water: place.txt, 256 x 256, the same camera in every engine",
       "tests": {
         "unreal": "Libera.Runtime.Spawnable.Fluid2DPlace",
         "unity": "LiberaFluid2DPlaceVerification.Run",
@@ -60,7 +60,9 @@
         "lit-smoke-no-sun": "without a directional light",
         "lit-explosion-15": "#349: Fluid3DExplosion after a quarter of a second",
         "lit-explosion-30": "after half a second",
-        "lit-explosion-60": "after a second"
+        "lit-explosion-60": "after a second",
+        "FluidSprayFirst": "#399: the first drops of a jet that hits a pool: the same in every engine",
+        "FluidSprayLook": "#399: the same jet after 2.5 s: as many drops, but at other places, as rounding differences of the water have grown"
       }
     },
     {

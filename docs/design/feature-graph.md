@@ -1492,17 +1492,19 @@ Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Textu
 
 #### Spray of water (`fluid-spray`)
 
-Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast (#399, experimental, first stage, Godot only).
+Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast; Add spray makes them by a right click (#399, experimental).
 
 - Depends on: `fluid-3d`, `gpu-event-spawn`
 - Used by: nothing
-- Files: `Core/Shared/Shaders/Fluid3DSurfaceEvents/**`, `Core/Source/Fields/LbFluid3DEvents.cpp`, `Core/include/liberafx/engine/Fields/LbFluid3DEvents.h`, `Core/tests/Gpu/Fluid3DEventsTests.cpp`, `Editor/Services/Samples/ParticleSamples.FluidSpray.cs`, `Plugins/Godot/Tests/fluid_spray_smoke.gd`, `Plugins/Godot/src/Fields/LiberaFluid3DSurfaceEventsShader.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3DEvents.*`, `Plugins/Unity/Runtime/Resources/LiberaFluid3DSurfaceEvents.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3DSurfaceEvents.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealFluid3DEvents.cpp`, `Tests/FluidSprayTests.cs`, `docs/design/fluid-spray.md`
+- Files: `Core/Shared/Shaders/Fluid3DSurfaceEvents/**`, `Core/Source/Fields/LbFluid3DEvents.cpp`, `Core/include/liberafx/engine/Fields/LbFluid3DEvents.h`, `Core/tests/Gpu/Fluid3DEventsTests.cpp`, `Editor/Services/Samples/ParticleSamples.WaterSpray.cs`, `Editor/Services/Mcp/SprayMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Spray.cs`, `Editor/Views/Graph/SprayMenu.cs`, `Tests/WaterSprayTests.cs`, `Editor/Services/Samples/ParticleSamples.FluidSpray.cs`, `Plugins/Godot/Tests/fluid_spray_smoke.gd`, `Plugins/Godot/src/Fields/LiberaFluid3DSurfaceEventsShader.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3DEvents.*`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluidSprayVerification.cs`, `Plugins/Unity/Runtime/Fields/LiberaFluid3DSurfaceEvents.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3DSurfaceEvents.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3DSurfaceEvents.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3DSurfaceEvents.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealFluid3DEvents.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFluidSprayTests.cpp`, `Tests/FluidSprayTests.cs`, `docs/design/fluid-spray.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--fluid-spray` (smoke) |
+| UI | .NET | `--fluid-spray` (smoke) |
 | Native | ctest | `liberafx_fluid3d_events_tests` (smoke) |
+| Engine | Unreal | `Libera.Runtime.FluidSpray` (smoke) |
 | Engine | Godot | `fluid_spray_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluidSprayVerification.Run` (smoke) |
 
 #### Fluid grid pool and prewarm (`fluid-grid-pool`)
 

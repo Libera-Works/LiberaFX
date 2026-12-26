@@ -23,7 +23,7 @@ namespace liberafx::godot_adapter {
 void LiberaFxEffect::report_statistics(liberafx::SpawnableHost& host)
 {
     auto engine = EngineStatistics{};
-    auto visibilitySkips = std::uint64_t{}, fluidDrops = std::uint64_t{};
+    auto visibilitySkips = std::uint64_t{}, fluidDrops = std::uint64_t{}, spawnDrops = std::uint64_t{};
     if (playback_ && playback_->renderer)
     {
         auto vertices = std::uint64_t{}, records = std::uint64_t{}, skips = std::uint64_t{};
@@ -34,7 +34,7 @@ void LiberaFxEffect::report_statistics(liberafx::SpawnableHost& host)
     }
     if (playback_ && playback_->gpu)
     {
-        playback_->gpu->costs(engine.gpuCapacity, engine.gpuBytes, fluidDrops);
+        playback_->gpu->costs(engine.gpuCapacity, engine.gpuBytes, fluidDrops, spawnDrops);
         auto built = std::int64_t{}, skipped = std::int64_t{}, skipping = std::int64_t{};
         playback_->gpu->drawVisibilityTotals(built, skipped, skipping);
         visibilitySkips += skipped > 0 ? static_cast<std::uint64_t>(skipped) : 0u;
@@ -43,12 +43,14 @@ void LiberaFxEffect::report_statistics(liberafx::SpawnableHost& host)
     // The renderers count since this playback began; the host keeps the sum, so add only what is new.
     if (visibilitySkips < reportedVisibilitySkips_) reportedVisibilitySkips_ = 0;
     if (fluidDrops < reportedFluidDrops_) reportedFluidDrops_ = 0;
+    if (spawnDrops < reportedSpawnDrops_) reportedSpawnDrops_ = 0;
     static_cast<void>(host.addEngineCount(StatisticsCounter::VisibilitySkips, visibilitySkips - reportedVisibilitySkips_));
     static_cast<void>(host.addEngineCount(StatisticsCounter::FluidDrops, fluidDrops - reportedFluidDrops_));
+    static_cast<void>(host.addEngineCount(StatisticsCounter::GpuEventSpawns, spawnDrops - reportedSpawnDrops_));
     reportedVisibilitySkips_ = visibilitySkips;
     reportedFluidDrops_ = fluidDrops;
+    reportedSpawnDrops_ = spawnDrops;
 
-    if (playback_ && playback_->gpu) host.makesFluidSpray(); // #399
     // #192: why a Point Set is empty, once for each effect: a player that plays the same package does not tell it again.
     for (auto text = std::string{}; host.nextPointSetMessage(text);)
     {

@@ -3379,32 +3379,46 @@
       "id": "fluid-spray",
       "title": "Spray of water",
       "group": "fields",
-      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast (#399, experimental, first stage, Godot only).",
+      "summary": "Event Points from the surface of a Fluid 3D's water: GPU particles start where it moves fast; Add spray makes them by a right click (#399, experimental).",
       "paths": [
         "Core/Shared/Shaders/Fluid3DSurfaceEvents/**",
         "Core/Source/Fields/LbFluid3DEvents.cpp",
         "Core/include/liberafx/engine/Fields/LbFluid3DEvents.h",
         "Core/tests/Gpu/Fluid3DEventsTests.cpp",
+        "Editor/Services/Samples/ParticleSamples.WaterSpray.cs",
+        "Editor/Services/Mcp/SprayMcpTools.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Spray.cs",
+        "Editor/Views/Graph/SprayMenu.cs",
+        "Tests/WaterSprayTests.cs",
         "Editor/Services/Samples/ParticleSamples.FluidSpray.cs",
         "Plugins/Godot/Tests/fluid_spray_smoke.gd",
         "Plugins/Godot/src/Fields/LiberaFluid3DSurfaceEventsShader.*",
         "Plugins/Godot/src/Fields/LiberaFxGodotFluid3DEvents.*",
+        "Plugins/Unity/Editor/Tests/Fields/LiberaFluidSprayVerification.cs",
+        "Plugins/Unity/Runtime/Fields/LiberaFluid3DSurfaceEvents.cs",
         "Plugins/Unity/Runtime/Resources/LiberaFluid3DSurfaceEvents.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3DSurfaceEvents.usf",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3DSurfaceEvents.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealFluid3DEvents.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFluidSprayTests.cpp",
         "Tests/FluidSprayTests.cs",
         "docs/design/fluid-spray.md"
       ],
       "dependsOn": ["fluid-3d", "gpu-event-spawn"],
+      "ui": ["--fluid-spray"],
       "tests": {
         "dotnet": ["--fluid-spray"],
         "ctest": ["liberafx_fluid3d_events_tests"],
-        "godot": ["fluid_spray_smoke"]
+        "unreal": ["Libera.Runtime.FluidSpray"],
+        "godot": ["fluid_spray_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluidSprayVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--fluid-spray"],
         "ctest": ["liberafx_fluid3d_events_tests"],
-        "godot": ["fluid_spray_smoke"]
+        "unreal": ["Libera.Runtime.FluidSpray"],
+        "godot": ["fluid_spray_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluidSprayVerification.Run"]
       }
     },
     {

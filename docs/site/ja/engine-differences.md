@@ -22,7 +22,6 @@ title: エンジンごとの違い
 | AI アシスタント用の[プレビューの絵](mcp-guide.md)（`libera_preview_pictures`） | ✗\* | ✗\* | ✓ |
 | [View Place](view-place.md)：画面上の四角い場所に映すエフェクト（UI・2D ゲーム用） | ✗\* | ✗\* | ✓ |
 | [流体を絵に書き出す](mcp-guide.md)：流体カードの **絵に書き出す…**、`libera_write_pictures` | ✗\* | ✗\* | ✓ |
-| [水のしぶき](point-sets.md#spray-of-water)：Fluid 3D の水面から作るイベントの点（実験的、第 1 段階） | ✗\* | ✗\* | ✓ |
 | [Quality and LOD](quality-lod.md)：カメラごとに自分のLOD帯で描画 | △ | △ | △ |
 <!-- engine-table:end -->
 

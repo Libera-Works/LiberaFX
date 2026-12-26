@@ -266,6 +266,7 @@ struct FFluid3DProgram
     liberafx::gpu::Fluid3DSettings Settings;
     FLiberaGpuFieldSource FieldSource;
     FLiberaGpuFluidField FluidField;
+    TArray<FLiberaGpuFluidSurfaceEvents> SurfaceEvents; // #399
 };
 
 inline bool Finite(const FVector4& value)
@@ -892,6 +893,8 @@ struct FLiberaSpawnableRenderState::FImpl
     // VisibilityPreviousTime is the world time of the previous frame (what the renderer stamps on drawn primitives), VisibilitySeenTime
     // the time a primitive in view carries at least: earlier while the render thread is behind (#570).
     liberafx::visibility::DrawVisibilityTracker Visibility;
+    // #399: children of GPU Event Points that had no room, over all GPU systems since playback began.
+    TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops = MakeShared<std::atomic<uint64>, ESPMode::ThreadSafe>(uint64(0));
     double VisibilityPreviousTime = -1, VisibilityTime = -1, VisibilitySeenTime = -1;
     void BeginVisibilityFrame();
     static uint64 VisibilityKey(const FInstance& instance, const FGuid& renderer, uint32 kind);

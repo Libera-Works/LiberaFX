@@ -308,6 +308,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_frame(const L
     double delta, LiberaFluidFrame* outFrame);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_constants(const LiberaFluid3DSettings* settings,
     float stepDelta, double time, LiberaFluid3DConstants* outConstants);
+/* #399 Spray of water (docs/design/fluid-spray.md): the constants of the SDK module Fluid3DSurfaceEvents for one frame, 128 bytes, and
+   the threads of its kernel (blocks of the grid). domainToEffect: column-major, domain metres to effect space. seconds: the time of all
+   steps of the frame, 0 clears the records. step: counts the frames with a step since the fluid started. */
+typedef struct LiberaFluid3DEventConstants {
+    float domainToEffect[16];
+    uint32_t cells[4];
+    float domain[4], color[4], rule[4];
+} LiberaFluid3DEventConstants;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_events(const LiberaFluid3DSettings* settings, uint32_t set,
+    float amount, float fromSpeed, const float domainToEffect[16], double seconds, uint32_t instanceSeed, uint32_t step,
+    LiberaFluid3DEventConstants* outConstants, uint32_t outBlocks[3]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const LiberaFluid3DSettings* settings,
     LiberaFluid3DNodes* outNodes);
 

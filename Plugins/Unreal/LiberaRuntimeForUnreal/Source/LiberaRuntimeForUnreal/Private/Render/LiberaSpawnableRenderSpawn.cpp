@@ -144,6 +144,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         if (!gpu->SetFluid3D(volume.Settings, connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
                 volume.FieldSource.IsSource() ? &volume.FieldSource : nullptr) ||
             (volume.FluidField.IsSource() && !gpu->SetFluidField(volume.FluidField)) ||
+            (!volume.SurfaceEvents.IsEmpty() && !gpu->SetFluidSurfaceEvents(volume.SurfaceEvents, static_cast<uint32>(seed))) ||
             !gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
                 LiberaFluidSceneLight(Owner, volume.Settings).GetPtrOrNull()) || !gpu->Play())
             return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
@@ -236,6 +237,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             LiberaNodeIdBytes(instance->Definition->GpuNodeIds[gpuIndex], systemId);
             systemSeed = host->systemSeed(systemId, systemSeed); // #416: unless the system has a setting of its own, the same
         }
+        gpu->SetEventSpawnDrops(EventSpawnDrops); // #399
         if (!gpu->SetEffect(asset.Get()) ||
             !gpu->ConfigureEmitter(Owner.GpuSpawnPerSecond, static_cast<int32>(systemSeed), true))
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);

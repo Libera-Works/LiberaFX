@@ -46,6 +46,7 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
+struct GpuEventSpawnDrops;    // #399, LiberaFxGodotGpuEventSpawn.h
 struct GpuEventSpawnPipeline; // #212, LiberaFxGodotGpuEventSpawn.h
 
 using Textures = std::unordered_map<std::string, godot::Ref<godot::Texture2D>>;
@@ -327,6 +328,8 @@ struct EmitterResources {
         swap(eventCopies, other.eventCopies);
         swap(spawnState, other.spawnState);
         swap(prepareSpawnUniforms, other.prepareSpawnUniforms);
+        swap(eventSpawnDrops, other.eventSpawnDrops);
+        swap(eventsTaken, other.eventsTaken);
     }
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
@@ -365,6 +368,8 @@ struct EmitterResources {
     std::uint32_t eventCopies = 0;
     // #212 (binding 13): SpawnState, 16 words; a zeroed stand-in without an event spawn. PrepareSpawn's uniform set.
     godot::RID spawnState, prepareSpawnUniforms;
+    std::shared_ptr<GpuEventSpawnDrops> eventSpawnDrops; // #399 reads spawnState's dropped children back
+    bool eventsTaken = false; // a step took events since the last read
     // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on
     // the main thread and uploaded before simulation into a buffer that grows (rebinding the kernels).
     godot::RID worldFields;

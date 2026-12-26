@@ -276,7 +276,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         if (kind == 9 || kind == 10) {
             // #140 GPU Particle Points (9): u32 points; GPU Topology Points (10): u32 points, u32 segments; then u8 flags
             // (1: CPU readers, read back; 2, only on 9: broken links, #193, then u8 the user columns of PointA and PointB;
-            // 4, alone and only on 9: spray of water, #399, then the Fluid 3D's name: a u32 length and UTF-8, for a message);
+            // 4, alone and only on 9: spray of water, #399, then the Fluid 3D's name: a u32 length and UTF-8, which nothing reads now);
             // 9 without broken links and spray: the stored values (readValues).
             // The GPU fills a reserved region; `set` is the CPU copy the engine hands back.
             auto source = std::make_unique<PointSetSource>();
@@ -295,7 +295,6 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             {
                 auto length = std::uint32_t{};
                 if (!readU32(at, rest, length) || length == 0 || length > 1024 || length > rest) return Result::InvalidBinary;
-                source->sprayOf.assign(reinterpret_cast<const char*>(at), length);
                 at += length;
                 rest -= length;
             }

@@ -116,7 +116,9 @@ namespace LiberaFx.Unity
         {
             if (worldFieldWordCount == 0 || worldFieldData == null) return; // no World Field data: no Point Set block
             publish.Install(worldFieldData);
-            eventSpawnInstalled = true; // #212: the next step takes the installed events
+            // #212: the next step takes the installed events. The spray of water comes before each fixed step (#399), other sets once a
+            // frame: a set that the spawn does not read must not make it take the same events again.
+            if (publish.Set == eventSpawnSet) eventSpawnInstalled = true;
         }
 
         void ReleasePointSetPublishes()

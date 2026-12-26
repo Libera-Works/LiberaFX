@@ -658,6 +658,8 @@ public sealed partial class LayerFlowView : UserControl
             menu.Items.Add(tags);
         }
         if (graph.SelectedNodes.Count == 1)
+            foreach (var item in SprayMenu.Items(graph, graph.SelectedNodes[0].Id)) menu.Items.Add(item); // #399
+        if (graph.SelectedNodes.Count == 1)
             foreach (var item in Windows.WritePicturesWindow.MenuItems(this, graph, graph.SelectedNodes[0].Id)) menu.Items.Add(item);
         menu.Items.Add(delete);
         menu.Items.Add(copy);

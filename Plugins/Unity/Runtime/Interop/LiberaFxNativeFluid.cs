@@ -113,6 +113,15 @@ namespace LiberaFx.Unity
         public fixed float matrices[32];
     }
 
+    // #399: the constants of the SDK module Fluid3DSurfaceEvents (LiberaFluid3DEventConstants).
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeFluid3DEventConstants
+    {
+        public fixed float domainToEffect[16];
+        public fixed uint cells[4];
+        public fixed float domain[4], color[4], rule[4];
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeFluid3DNodes
     {
@@ -180,6 +189,9 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_fluid3d_constants(ref NativeFluid3DSettings settings, float stepDelta, double time,
             out NativeFluid3DConstants constants);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid3d_events(ref NativeFluid3DSettings settings, uint set, float amount, float fromSpeed,
+            float* domainToEffect, double seconds, uint instanceSeed, uint step, out NativeFluid3DEventConstants constants, uint* blocks);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid3d_nodes(ref NativeFluid3DSettings settings, out NativeFluid3DNodes nodes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid3d_light(ref NativeFluid3DSettings settings, ref NativeFluid3DSceneLight scene,
@@ -236,7 +248,7 @@ namespace LiberaFx.Unity
         static NativeFluid()
         {
             Check<NativeFluid2DSettings>(508); Check<NativeFluid3DSettings>(664); Check<NativeFluidDispatch>(20);
-            Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(608); Check<NativeFluid3DConstants>(272);
+            Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(608); Check<NativeFluid3DConstants>(272); Check<NativeFluid3DEventConstants>(128);
             Check<NativeFluid3DLight>(88); Check<NativeFluid3DSceneLight>(40); Check<NativeFluid3DLightPlan>(216);
             Check<NativeFluid3DNodes>(512); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);
         }

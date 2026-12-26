@@ -56,24 +56,6 @@ public:
         waiting_.push_back(std::move(text));
         any_.store(true, std::memory_order_release);
     }
-    // #399: a Fluid 3D whose water should throw spray. Only a host whose engine does not make it tells of it.
-    void addSpray(const std::string& fluid) {
-        auto text = "The water of '" + fluid + "' throws no spray here. Spray of water plays in Godot only (Forward+ and Mobile).";
-        const auto lock = std::lock_guard(mutex_);
-        if (makesSpray_.load(std::memory_order_acquire)) return;
-        if (std::find(spray_.begin(), spray_.end(), text) != spray_.end()) return; // every new instance of a group comes here again
-        spray_.push_back(text);
-        waiting_.push_back(std::move(text));
-        any_.store(true, std::memory_order_release);
-    }
-    void makesSpray() {
-        if (makesSpray_.exchange(true, std::memory_order_acq_rel)) return;
-        const auto lock = std::lock_guard(mutex_);
-        waiting_.erase(std::remove_if(waiting_.begin(), waiting_.end(), [&](const auto& text) {
-            return std::find(spray_.begin(), spray_.end(), text) != spray_.end(); }), waiting_.end());
-        spray_.clear();
-        any_.store(!waiting_.empty(), std::memory_order_release);
-    }
     // The next text; false when there is none. It stays when it is longer than `most`.
     auto next(std::string& text, std::size_t most = std::numeric_limits<std::size_t>::max()) -> bool {
         if (!any_.load(std::memory_order_acquire)) return false;
@@ -86,8 +68,7 @@ public:
     }
 private:
     std::mutex mutex_;
-    std::vector<std::string> waiting_, spray_; // spray_: the texts of addSpray, waiting or told
-    std::atomic<bool> makesSpray_{false};
+    std::vector<std::string> waiting_;
     std::atomic<bool> any_{false};
 };
 inline std::string pointSetCurveKey(const std::string& slot, std::uint32_t index)

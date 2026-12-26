@@ -60,6 +60,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::vector<Emitter> emitters;
     // #274: the template pools (render thread) and this frame's rounds.
     std::vector<GpuBatchRound> batchRounds;
+    // #399: children of GPU Event Points that had no room, over all systems since this playback began.
+    const std::shared_ptr<std::atomic<std::uint64_t>> eventSpawnDrops = std::make_shared<std::atomic<std::uint64_t>>(0);
     std::unique_ptr<GpuDrawBoxes> drawBoxes; // #413 only while an editor's preview measures
     std::vector<bool> batchedEmitters;
     GpuRenderTargetHandles renderTargetHandles; // #131: sprites under Render Texture targets (submitRenderTargets)

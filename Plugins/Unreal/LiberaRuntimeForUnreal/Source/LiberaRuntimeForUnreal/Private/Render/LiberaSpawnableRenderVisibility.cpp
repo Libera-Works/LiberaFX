@@ -83,6 +83,8 @@ void FLiberaSpawnableRenderState::GetDrawVisibility(int64& built, int64& skipped
     skippingDraws = int32(Impl->Visibility.skippingDraws());
 }
 
+uint64 FLiberaSpawnableRenderState::GpuEventSpawnDrops() const { return Impl->EventSpawnDrops->load(); }
+
 void FLiberaSpawnableRenderState::GpuCapacity(uint64& capacity) const
 {
     for (const auto& instance : Impl->Instances)

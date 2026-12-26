@@ -182,7 +182,7 @@ FMatrix44f FLiberaGpuState::FluidDomainToHost() const
     return matrix;
 }
 
-void FLiberaGpuState::RestartFluid()
+void FLiberaGpuState::RestartFluid(FRHICommandListImmediate& commands)
 {
     bFluidStarted = false;
     FluidSimulationTime = 0;
@@ -191,6 +191,7 @@ void FLiberaGpuState::RestartFluid()
     {
         Volume->Started = false;
         Volume->Time = 0;
+        Volume->SurfaceEvents.Stop(commands);
     }
     if (FluidField) FluidField->ForgetGrid();
     if (FieldReadback) FieldReadback->Forget(); // the points of a Fluid 3D

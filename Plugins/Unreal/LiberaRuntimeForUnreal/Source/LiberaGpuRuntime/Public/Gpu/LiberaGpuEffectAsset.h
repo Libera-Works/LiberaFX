@@ -235,6 +235,15 @@ struct FLiberaGpuPointSetPublishDesc
     UPROPERTY() uint32 Events = 0;
 };
 
+// #399: a Point Set that the water of a Fluid 3D fills (docs/design/fluid-spray.md): Amount points a second from a square metre at
+// full strength, FromSpeed m/s.
+struct FLiberaGpuFluidSurfaceEvents
+{
+    FLiberaGpuPointSetPublishDesc Publish;
+    float Amount = 0;
+    float FromSpeed = 0;
+};
+
 // #108, #193, #469: one Constraint of the program (metadata.constraints, docs/design/constraint-domain.md), in the order they
 // run. The runtime dispatches LiberaGpuConstraint.usf (LiberaGpuConstraints.h): Begin after Spawn, then for each Constraint its links
 // (Reset / Gather of each link topology draw that names it / Link) and Solve Substeps x Iterations times and Finish; the first
@@ -281,6 +290,7 @@ struct FLiberaGpuFluidField
     int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
 };
 // Core's fluid grid (liberafx::gpu_payload::FluidField: tags, then the grid when they are set) as the runtime keeps it.
+LIBERAGPURUNTIME_API TArray<FLiberaGpuFluidSurfaceEvents> LiberaGpuFluidSurfaceEventsFrom(const std::vector<liberafx::gpu_payload::SurfaceEvents>& events);
 LIBERAGPURUNTIME_API FLiberaGpuFluidField LiberaGpuFluidFieldFrom(const liberafx::gpu_payload::FluidField& field);
 // Core's Field source (GPU particles and Fluid 3D) as the runtime keeps it; absent: not a source.
 LIBERAGPURUNTIME_API FLiberaGpuFieldSource LiberaGpuFieldSourceFrom(const std::optional<liberafx::gpu_payload::FieldSource>& source);

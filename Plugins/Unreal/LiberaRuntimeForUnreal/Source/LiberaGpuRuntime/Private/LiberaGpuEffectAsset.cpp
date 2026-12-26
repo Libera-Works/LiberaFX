@@ -168,6 +168,27 @@ FLiberaGpuFieldSource LiberaGpuFieldSourceFrom(const std::optional<liberafx::gpu
     return output;
 }
 
+static FLiberaGpuPointSetPublishDesc PublishFrom(const lbgpu::PointSetPublish& publish)
+{
+    auto desc = FLiberaGpuPointSetPublishDesc{};
+    desc.Set = publish.set;
+    desc.Topology = publish.topology == lbgpu::kLbNoTopologyDraw ? -1 : static_cast<int32>(publish.topology);
+    desc.Points = publish.points;
+    desc.Primitives = publish.primitives;
+    desc.Slots = publish.slots;
+    desc.RegionWords = publish.regionWords;
+    desc.ScratchWords = publish.scratchWords;
+    desc.Events = publish.events;
+    return desc;
+}
+
+TArray<FLiberaGpuFluidSurfaceEvents> LiberaGpuFluidSurfaceEventsFrom(const std::vector<liberafx::gpu_payload::SurfaceEvents>& events)
+{
+    auto output = TArray<FLiberaGpuFluidSurfaceEvents>{};
+    for (const auto& item : events) output.Add({PublishFrom(item.publish), item.events.amount, item.events.fromSpeed});
+    return output;
+}
+
 FLiberaGpuFluidField LiberaGpuFluidFieldFrom(const liberafx::gpu_payload::FluidField& field)
 {
     auto output = FLiberaGpuFluidField{};
@@ -317,15 +338,7 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     auto newPointSetPublishes = TArray<FLiberaGpuPointSetPublishDesc>{};
     for (const auto& publish : program.pointSetPublishes)
     {
-        auto desc = FLiberaGpuPointSetPublishDesc{};
-        desc.Set = publish.set;
-        desc.Topology = publish.topology == lbgpu::kLbNoTopologyDraw ? -1 : static_cast<int32>(publish.topology);
-        desc.Points = publish.points;
-        desc.Primitives = publish.primitives;
-        desc.Slots = publish.slots;
-        desc.RegionWords = publish.regionWords;
-        desc.ScratchWords = publish.scratchWords;
-        desc.Events = publish.events;
+        const auto desc = PublishFrom(publish);
         const auto slots = desc.Topology < 0 ? program.capacity * liberafx::gpu_point_set::publishCopies(desc.Events)
             : newTopologyDraws.IsValidIndex(desc.Topology) && newTopologyDraws[desc.Topology].bPublishOnly
                 ? newTopologyDraws[desc.Topology].PointCapacity(static_cast<int32>(program.capacity)) : 0u;

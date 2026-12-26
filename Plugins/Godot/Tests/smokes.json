@@ -2384,6 +2384,10 @@
         {
           "from": "f2d/FluidShallowWater.lfxp",
           "to": "FluidShallowWater.lfxp"
+        },
+        {
+          "from": "f2d/FluidSprayLook.lfxp",
+          "to": "FluidSprayLook.lfxp"
         }
       ],
       "repoFiles": [],
@@ -3496,6 +3500,14 @@
         {
           "from": "point-set/fluid-spray-still.lfxp",
           "to": "fluid-spray-still.lfxp"
+        },
+        {
+          "from": "point-set/fluid-spray-full.lfxp",
+          "to": "fluid-spray-full.lfxp"
+        },
+        {
+          "from": "point-set/fluid-spray-stop.lfxp",
+          "to": "fluid-spray-stop.lfxp"
         }
       ],
       "repoFiles": [],

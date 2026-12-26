@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include <array>
+#include <atomic>
 #include <memory>
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
@@ -45,6 +46,7 @@ struct FLiberaGpuDrawBoxPlace;
 class FLiberaGpuPointSetPublish;
 struct FLiberaGpuFluid2DConfiguration;
 struct FLiberaGpuFluid3DConfiguration;
+struct FLiberaGpuFluidSurfaceEvents;
 struct FStreamableHandle;
 class FLiberaGpuViewExtension;
 class ISceneViewExtension;
@@ -184,6 +186,10 @@ public:
     // light: the scene's light, `towards` in host axes (fluid-3d-light.md); null: a lit fluid uses its own light.
     bool SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
         const liberafx::gpu::Fluid3DSceneLight* light = nullptr);
+    // #399: the Point Sets that the water fills (docs/design/fluid-spray.md); seed: the effect instance's. After SetFluid3D, before Play.
+    bool SetFluidSurfaceEvents(const TArray<FLiberaGpuFluidSurfaceEvents>& events, uint32 seed);
+    // #399: counts here the children of GPU Event Points that had no room in the system, 2-3 frames late (the render thread adds).
+    void SetEventSpawnDrops(TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> drops) { EventSpawnDrops = MoveTemp(drops); }
     bool IsFluid3D() const;
     const liberafx::gpu::Fluid3DSettings* GetFluid3DSettings() const; // null: this is no Fluid 3D
 
@@ -435,6 +441,7 @@ private:
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector;
     bool bEventSpawnEnded = false;
+    TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops;
     uint32 PendingBurst = 0;
     int32 LastFieldPointCount = 0;
     int32 FieldPointDeliveries = 0;

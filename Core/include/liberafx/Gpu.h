@@ -392,7 +392,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuFluidInfo {
     double fieldBoxMin[3], fieldBoxSize[3];
     double fieldSourceCell;
     double fieldGpuBoxMin[3], fieldGpuBoxSize[3];
-    uint32_t fieldGpuDims[3], reserved1;
+    uint32_t fieldGpuDims[3];
+    uint32_t surfaceEventCount; /* Fluid 3D: Point Sets that its water fills (libera_gpu_payload_fluid3d_events) */
 } LiberaGpuFluidInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuGeneratedDrawBinding {

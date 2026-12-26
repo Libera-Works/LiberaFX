@@ -31,12 +31,13 @@ void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double d
     }
     DiscardedDelta += frame.discardedDelta;
     FRDGBuilder graph(commandList);
-    AddPasses(graph, frame, plan, worldFieldWords, readback, fluidField);
+    AddPasses(graph, frame, plan, worldFieldWords, readback, profileName, fluidField);
     graph.Execute();
 }
 
 void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, const liberafx::gpu::Fluid3DPlan& plan,
-    const TArray<uint32>* worldFieldWords, FLiberaGpuFieldReadback* readback, FLiberaGpuFluidFieldReadback* fluidField)
+    const TArray<uint32>* worldFieldWords, FLiberaGpuFieldReadback* readback, const TCHAR* profileName,
+    FLiberaGpuFluidFieldReadback* fluidField)
 {
     using namespace liberafx::gpu;
     RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuFluid3D, "LiberaFluid3D");
@@ -133,6 +134,8 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         Time += frame.stepDelta;
         for (auto index = uint32{0}; index < plan.count; ++index) add(plan.passes[index], constants);
     }
+    SurfaceEvents.AddPasses(graph, Settings, DomainToEffect, fields[int32(Fluid3DField::Published)],
+        double(frame.stepDelta) * frame.substeps, profileName);
     // W6-3 for volumes: dense cells become World Field points while a Field takes the tags.
     if (readback && readback->Source.IsSource())
     {

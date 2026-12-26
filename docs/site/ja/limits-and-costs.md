@@ -147,6 +147,7 @@ Godot のゲームでは、compute シェーダーの分がプレイヤーの PC
 | `groupMemoryRejects` | グループのインスタンス用のメモリが尽きたため、作られなかった Spawn | `group-memory` |
 | `signalPropertyDrops` | 受け取っていないものが多すぎて、出力プロパティなしで届いた出力Signal | `signal-properties-per-effect` |
 | `rendererMissing` | プロジェクト独自のレンダラーがエンジンに登録されていないため、省いた描画（始まったエフェクトやインスタンスごとに 1 回。どのレンダラーかはログに出ます） | — |
+| `gpuEventSpawns` | GPU の Event Points（パーティクルの終わりや、水のしぶき）から生まれるはずだった GPU パーティクルのうち、1 ステップの数がシステムの Capacity を超えたため生まれなかったもの。同時に生きている数が Capacity を超え、前のパーティクルがまだ場所を使っていて生まれなかったものは数えません | `gpu-particle-capacity` |
 
 エフェクトが初めて処理を落としたり切り詰めたりすると、エンジンはカウンターごとに 1 回だけ制限付きの警告を出し、エフェクトはそのまま動き続けます。
 

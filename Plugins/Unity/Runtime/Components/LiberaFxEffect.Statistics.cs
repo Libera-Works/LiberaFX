@@ -13,6 +13,8 @@ namespace LiberaFx.Unity
         private static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("LiberaFX.Advance");
         private ushort reportedDrops;
         private ulong reportedVisibilitySkips;
+        /// <summary>#399: what the GPU systems of this effect read back since the last report.</summary>
+        internal readonly LiberaGpuEventSpawnDrops EventSpawnDrops = new LiberaGpuEventSpawnDrops();
 
         /// <summary>#88 (diagnostics and tests): the Ribbon renderers' generated vertices (position, UV, color as floats) and
         /// where their topologies were built (backend, updates on compute and on the CPU, last fallback reason).</summary>
@@ -36,6 +38,7 @@ namespace LiberaFx.Unity
             if (skipped < reportedVisibilitySkips) reportedVisibilitySkips = 0;
             current.AddEngineCount(StatisticsInterop.VisibilitySkips, skipped - reportedVisibilitySkips);
             reportedVisibilitySkips = skipped;
+            current.AddEngineCount(StatisticsInterop.GpuEventSpawns, EventSpawnDrops.Take());
             // #192: why a Point Set is empty, once for each effect asset until it is imported again.
             while (current.NextPointSetMessage(out var text))
                 if (playedPackage == null || playedPackage.TellOnce(text))

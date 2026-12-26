@@ -217,31 +217,10 @@ auto simulated() -> void
     LIBERAFX_CHECK(total > 25);
 }
 
-// An engine without spray hears of each water once, however many instances ask after it has read the message.
-auto messages() -> void
-{
-    auto text = std::string{};
-    auto told = PointSetMessages{};
-    LIBERAFX_CHECK(!told.next(text));
-    told.addSpray("Water");
-    told.addSpray("Water");
-    LIBERAFX_CHECK(told.next(text) && text.find("'Water' throws no spray") != std::string::npos);
-    told.addSpray("Water");
-    LIBERAFX_CHECK(!told.next(text));
-    told.addSpray("Lake");
-    LIBERAFX_CHECK(told.next(text) && text.find("'Lake'") != std::string::npos && !told.next(text));
-    // An engine that makes it hears nothing, whatever came first. Other messages stay.
-    auto makes = PointSetMessages{};
-    makes.addSpray("Water");
-    makes.makesSpray();
-    makes.addSpray("Water");
-    LIBERAFX_CHECK(!makes.next(text));
-}
 } // namespace fluid3d_events_tests
 
 int main()
 {
-    fluid3d_events_tests::messages();
     fluid3d_events_tests::rules();
     fluid3d_events_tests::surface();
     fluid3d_events_tests::simulated();

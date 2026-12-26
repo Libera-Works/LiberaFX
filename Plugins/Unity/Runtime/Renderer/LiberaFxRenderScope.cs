@@ -163,7 +163,7 @@ namespace LiberaFx.Unity
                 foreach (var material in scope.proceduralOrder)
                     material.ConnectFluids((producer, output) => scope.TryGetOwnGeneratedOutput(producer, output, out var picture) ? picture : null);
                 foreach (var volume in prepared.fluid3DPrograms ?? Array.Empty<LiberaFxPreparedFluid3DProgram>())
-                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics)); }
+                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics, unchecked((uint)seed))); }
                     catch (LiberaFluidGridDroppedException) { }
                 foreach (var node in prepared.renderNodes)
                 {
@@ -193,7 +193,8 @@ namespace LiberaFx.Unity
                     metaball.Earlier = metaballs.ToArray(); // #499
                     metaballs.Add(metaball);
                 }
-                var drawBoxes = prepared.gpuPrograms.Length == 0 ? null : renderParent.GetComponentInParent<LiberaFxEffect>(true)?.DrawBoxes;
+                var effect = prepared.gpuPrograms.Length == 0 ? null : renderParent.GetComponentInParent<LiberaFxEffect>(true);
+                var drawBoxes = effect ? effect.DrawBoxes : null;
                 foreach (var gpu in prepared.gpuPrograms)
                 {
                     var textures = new List<LiberaGpuTextureBinding>(gpu.textures);
@@ -227,6 +228,7 @@ namespace LiberaFx.Unity
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyMaterials, scope.proceduralResources, Resolve);
                     runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes); // #140, after its topologies
                     runtime.ConfigureEventSpawn(gpu.eventSpawnSet, gpu.eventSpawnPerEvent); // #212
+                    runtime.EventSpawnDrops = effect ? effect.EventSpawnDrops : null; // #399
                     runtime.ConfigureDrawSort(gpu.sort);
                     runtime.ConfigureRenderTarget(gpu.sort);
                     runtime.ConfigureFieldSource(gpu.fieldSource);

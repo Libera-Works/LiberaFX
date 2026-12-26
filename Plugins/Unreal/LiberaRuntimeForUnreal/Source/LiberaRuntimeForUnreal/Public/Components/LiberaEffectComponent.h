@@ -247,6 +247,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Placement")
     void ClearEffectOrigin();
 
+    /** The camera that the effect faces and measures from, in place of the player's. Needed in a world without a player
+        whose only view is a Scene Capture: give it a camera at the capture. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Libera FX|Playback")
     TObjectPtr<UCameraComponent> EffectCameraOverride;
 

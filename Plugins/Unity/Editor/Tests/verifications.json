@@ -716,6 +716,16 @@
       "draws": true,
       "timeoutSeconds": 1200
     },
+    "LiberaFx.Unity.Editor.LiberaFluidSprayVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#399: still water throws nothing; where a jet hits the pool the water throws points, two GPU drops each, none twice."
+    },
     "LiberaFx.Unity.Editor.LiberaFluidWaterAmountVerification.Run": {
       "group": true,
       "loop": true,

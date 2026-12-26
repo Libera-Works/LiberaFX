@@ -25,6 +25,16 @@ namespace LiberaFx.Unity
                 foreach (var volume in volumePrograms)
                     if (volume.StepOrder == step && !volume.Stopped) volume.Step(delta);
             }
+            InstallSpray();
+        }
+
+        // #399: what the water threw in this step, into every GPU particle system of the scope before it steps.
+        private void InstallSpray()
+        {
+            foreach (var volume in volumePrograms)
+                foreach (var events in volume.SurfaceEvents)
+                    foreach (var reader in gpuPrograms)
+                        if (reader) reader.InstallPointSet(events.Publish);
         }
 
         // #391: a fluid whose row is off at the quality tier or Feature Level is stopped, as a GPU particle that is set to Stop.

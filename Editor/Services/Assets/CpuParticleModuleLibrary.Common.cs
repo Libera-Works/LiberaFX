@@ -29,6 +29,7 @@ public static partial class CpuParticleModuleLibrary
     public static readonly Guid KillInBoxId = Guid.Parse("29000000-0000-4000-8000-000000000028");
     public static readonly Guid CameraOffsetId = Guid.Parse("29000000-0000-4000-8000-000000000029");
     public static readonly Guid OneByOneId = Guid.Parse("29000000-0000-4000-8000-00000000002b");
+    public static readonly Guid EndInWaterId = Guid.Parse("29000000-0000-4000-8000-00000000002c");
 
     /// <summary>Exposed curve items: Size over Life's scale curve and the alpha curves of Color / Alpha over Life.</summary>
     public static readonly Guid SizeCurveItemId = Guid.Parse("291bffff-0000-4000-8000-000000000001");
@@ -58,7 +59,8 @@ public static partial class CpuParticleModuleLibrary
         (KillInSphereId, "Kill in Sphere", CreateKillInSphere),
         (KillInBoxId, "Kill in Box", CreateKillInBox),
         (CameraOffsetId, "Camera Offset", CreateCameraOffset),
-        (OneByOneId, "One by One", CreateOneByOne)
+        (OneByOneId, "One by One", CreateOneByOne),
+        (EndInWaterId, "End in Water", CreateEndInWater)
     ];
 
     /// <summary>The #170 modules, in menu order.</summary>
@@ -582,6 +584,27 @@ public static partial class CpuParticleModuleLibrary
         }
         var inside = b.Binary("Multiply", b.Binary("Multiply", Axis("x"), Axis("y"), "Inside XY"), Axis("z"), "Inside");
         KillOutput(b, life, inside, invert);
+        return b.Build();
+    }
+
+    // #399 (docs/design/fluid-spray.md): a drop ends when it is back in the water. Density is what a World Field reads of the Fluid 3D
+    // at the drop: for water, how much of the cell is water. A drop starts on the surface, so its first moments do not count.
+    private static GraphSnapshot CreateEndInWater()
+    {
+        var b = new Builder("EndInWater");
+        var density = b.InputFloat("Density", 0d);
+        var life = b.InputFloat("Life", 1d);
+        var level = b.InputFloat("Water From", .5, setting: true);
+        var after = b.InputFloat("Not Before", .05, setting: true);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Attributes");
+        var old = b.Node("Step", "Old enough");
+        b.Connect(attrs, old, "a", "age");
+        b.Connect(after, old, "b");
+        var ended = b.Binary("Multiply", b.Binary("Step", density, level, "In the water"), old, "Ends");
+        var newLife = b.Node("Lerp", "Life or 0", ("b", "float", 0d));
+        b.Connect(life, newLife, "a");
+        b.Connect(ended, newLife, "c");
+        b.OutputFloat("Life", newLife);
         return b.Build();
     }
 

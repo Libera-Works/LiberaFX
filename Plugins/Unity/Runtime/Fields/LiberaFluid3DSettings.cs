@@ -124,5 +124,6 @@ namespace LiberaFx.Unity
         internal byte[][] drawMatrixRowNodeBytes;
         internal LiberaGpuFieldSourcePayload fieldSource;
         internal LiberaFluidFieldGrid fluidField;
+        internal LiberaFluid3DEventsPayload[] surfaceEvents = Array.Empty<LiberaFluid3DEventsPayload>(); // #399
     }
 }

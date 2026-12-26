@@ -183,7 +183,7 @@ namespace LiberaFx.Unity
         public double fieldSourceCell;
         public fixed double fieldGpuBoxMin[3], fieldGpuBoxSize[3];
         public fixed uint fieldGpuDims[3];
-        public uint reserved1;
+        public uint surfaceEventCount;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -381,6 +381,9 @@ namespace LiberaFx.Unity
         internal static extern int libera_gpu_payload_particle_field(IntPtr payload, uint program, uint index, ref NativeGpuParticleField field);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_point_set_publish(IntPtr payload, uint program, uint index, ref NativeGpuPointSetPublish publish);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_gpu_payload_fluid3d_events(IntPtr payload, uint fluid, uint index, ref NativeGpuPointSetPublish publish,
+            out float amount, out float fromSpeed);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_fluid(IntPtr payload, uint volume, uint fluid, ref NativeGpuFluidInfo info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -709,6 +712,15 @@ namespace LiberaFx.Unity
             var publish = new NativeGpuPointSetPublish { structSize = (uint)sizeof(NativeGpuPointSetPublish) };
             NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_point_set_publish(Handle, program, index, ref publish),
                 "libera_gpu_payload_point_set_publish");
+            return publish;
+        }
+
+        /// <summary>#399: a Point Set that the water of a Fluid 3D fills.</summary>
+        internal NativeGpuPointSetPublish Fluid3DEvents(uint fluid, uint index, out float amount, out float fromSpeed)
+        {
+            var publish = new NativeGpuPointSetPublish { structSize = (uint)sizeof(NativeGpuPointSetPublish) };
+            NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_fluid3d_events(Handle, fluid, index, ref publish, out amount, out fromSpeed),
+                "libera_gpu_payload_fluid3d_events");
             return publish;
         }
 

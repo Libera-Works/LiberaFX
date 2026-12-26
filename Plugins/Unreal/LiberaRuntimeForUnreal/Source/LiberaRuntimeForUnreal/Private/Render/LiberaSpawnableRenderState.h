@@ -91,6 +91,8 @@ public:
     int32 GpuCount() const;
     // #128 (LiberaSpawnableRenderVisibility.cpp): GPU particle slots of every GPU effect (added to capacity).
     void GpuCapacity(uint64& capacity) const;
+    // #399: children of GPU Event Points that were not born since playback began (more in one step than the capacity).
+    uint64 GpuEventSpawnDrops() const;
     void ClearPreviewDebugDraw();
 
 private:

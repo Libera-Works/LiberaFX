@@ -767,6 +767,10 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   directly, CPU readers (CPU particles, Point Set Count, tags, topologies from it)
   get a readback 2-3 frames late; at most 65536 points; no Point Set Weight or
   Point Attributes on a GPU source; source and readers in the same scope.
+- Spray of water (#399): `libera_add_spray` with the node id of a Fluid 3D with
+  water (outside Spawnable Groups) adds Event Points (`events` = spray) and a GPU
+  Particle whose drops end in the water by the module **End in Water**. Change
+  Amount and From speed on the Event Points; sample `Fluid3DSpray`.
 - Events as points (#152): **Event Points** (`PointSetEvents`, `system` = a CPU
   particle system's name, `events` death|emitted|all) holds the particles that
   died (Life ran out or set to 0) or passed an **Emit Event** node

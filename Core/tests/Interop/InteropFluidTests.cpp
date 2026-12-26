@@ -2,6 +2,7 @@
 // (liberafx/Fields.h, liberafx/Gpu.h), checked against the Core headers they wrap.
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
+#include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
@@ -105,6 +106,18 @@ void fluid3d()
     require(libera_fluid3d_constants(&settings, frame.stepDelta, 1, &constants) == LIBERA_OK);
     const auto coreConstants = gpu::makeFluid3DConstants(native, frame.stepDelta, 1);
     require(std::memcmp(&constants, &coreConstants, sizeof(constants)) == 0);
+    // #399: the constants of the spray, with one thread for each block of 4 cells.
+    auto events = LiberaFluid3DEventConstants{};
+    const float matrix[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1};
+    uint32_t blocks[3] = {};
+    require(libera_fluid3d_events(&settings, 2, 5000, 1.25f, matrix, 1.0 / 60, 7, 9, &events, blocks) == LIBERA_OK);
+    require(std::memcmp(events.domainToEffect, matrix, sizeof(matrix)) == 0 && events.rule[0] > 0);
+    require(events.cells[0] == native.width && events.cells[1] == native.height && events.cells[2] == native.depth);
+    const auto coreBlocks = gpu::fluid3DEventBlocks(native);
+    require(blocks[0] == coreBlocks[0] && blocks[1] == coreBlocks[1] && blocks[2] == coreBlocks[2] && blocks[0] > 0);
+    require(libera_fluid3d_events(&settings, 2, 5000, 1.25f, matrix, 0, 7, 9, &events, blocks) == LIBERA_OK && events.rule[0] == 0); // clears
+    require(libera_fluid3d_events(&settings, 2, 5000, 0, matrix, 1.0 / 60, 7, 9, &events, blocks) == LIBERA_INVALID_ARGUMENT); // From speed 0
+    require(libera_fluid3d_events(&settings, 2, 5000, 1.25f, nullptr, 0, 7, 9, &events, blocks) == LIBERA_INVALID_ARGUMENT);
     auto nodes = LiberaFluid3DNodes{};
     require(libera_fluid3d_nodes(&settings, &nodes) == LIBERA_OK);
     const auto coreNodes = gpu::makeFluid3DNodes(native);

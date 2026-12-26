@@ -8,6 +8,25 @@
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include <atomic>
 
+void FLiberaGpuParticleResources::ReadEventSpawnDrops(FRDGBuilder& graph, FRDGBufferRef spawnState, std::atomic<uint64>& drops)
+{
+    constexpr auto kLbBytes = uint32(liberafx::gpu::event_spawn::kLbEventSpawnStateWords * 4);
+    if (bEventSpawnReading)
+    {
+        if (!EventSpawnReadback.IsReady()) return;
+        bEventSpawnReading = false;
+        if (const auto* words = static_cast<const uint32*>(EventSpawnReadback.Get().Lock(kLbBytes)))
+        {
+            drops += liberafx::gpu::event_spawn::droppedSince(EventSpawnDropsSeen, words[liberafx::gpu::event_spawn::kLbEventSpawnDropped]);
+            EventSpawnReadback.Get().Unlock();
+        }
+    }
+    if (!bEventsTaken) return;
+    bEventsTaken = false;
+    bEventSpawnReading = true;
+    EventSpawnReadback.Enqueue(graph, spawnState, kLbBytes, TEXT("LiberaGpu.EventSpawnReadback"));
+}
+
 using liberafx::gpu::kLbGpuParticleStrideBytes;
 
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
@@ -335,10 +354,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
         else spawnState = graph.RegisterExternalBuffer(resourceOwner->SpawnState);
         for (const auto& publish : frame.PointSets)
-            if (publish && publish->Desc.Set == EventSpawnSet && liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 && publish->Snapshots != EventSpawnSeen)
+            // Core checked that the set is of Event Points; those of a water (#399) have no kinds.
+            if (publish && publish->Desc.Set == EventSpawnSet && publish->Snapshots != EventSpawnSeen)
             {
                 EventSpawnSeen = publish->Snapshots;
                 takeEvents = !frame.EventSpawnEnded;
+                resourceOwner->bEventsTaken |= takeEvents;
             }
     }
     else
@@ -478,6 +499,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         graph.SetBufferAccessFinal(frameSelector, ERHIAccess::SRVMask);
         graph.SetBufferAccessFinal(executionTrace, ERHIAccess::SRVMask);
     }
+    if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399
     if (!copySource)
     {
         TopologyTime = frame.Time;

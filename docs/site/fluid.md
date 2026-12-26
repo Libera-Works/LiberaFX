@@ -129,7 +129,7 @@ A Fluid 3D simulates a box of cells and draws it as a volume.
 
 Changing model loads its preset at the current grid; force nodes are kept. Set the grid (8 to 256 cells per side; 64³ by default) and the domain box in metres. Start with a small grid such as 64³; larger grids such as 128³ exceed the per-scope GPU memory limit. The source has a normalized position in the box, a radius in metres, an amount and a velocity. Without a Draw Matrix the box spans `[0, size]` on each axis from the world origin (Y up).
 
-Water is a grid simulation. Splashes are transported water fractions: no detached droplets or particle liquid. For top-down shallow water, a Fluid 2D is cheaper.
+Water is a grid simulation: it carries no drops smaller than a cell. For drops, right-click the fluid's card and choose **Add spray**; see [Spray of water](point-sets.md#spray-of-water). For top-down shallow water, a Fluid 2D is cheaper.
 
 The box is closed on all sides, and the amount of water only grows while the source pours. A source that never stops fills the box. Set **Source stops after** to keep the level where you want it.
 
@@ -146,6 +146,7 @@ These samples are not files in `Assets/Samples`: ask AI Chat or an [MCP client](
 | Fluid3DSmoke | Rising smoke |
 | Fluid3DFire | Burning fuel with temperature emission |
 | Fluid3DWater | A jet that falls into a pool of grid water for 8 seconds, then the pool calms down |
+| Fluid3DSpray | A jet that throws [spray](point-sets.md#spray-of-water) while it falls into a pool, for 6 seconds |
 | Fluid3DParticles | GPU particles carried by the volume velocity, glowing by density |
 | Fluid3DThickSmoke | A dense puff of smoke, lit by the scene's main light, that ends by itself |
 | Fluid3DExplosion | A burst of fire that lights its own smoke from inside, and ends by itself |

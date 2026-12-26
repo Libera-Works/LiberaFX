@@ -40,6 +40,8 @@ void registry()
     LIBERAFX_CHECK(std::strcmp(counterEntry(StatisticsCounter::ParticleFieldTruncations).limit, "particle-field-points") == 0);
     LIBERAFX_CHECK(counterEntry(StatisticsCounter::FluidDrops).engine && counterEntry(StatisticsCounter::VisibilitySkips).engine);
     LIBERAFX_CHECK(counterEntry(StatisticsCounter::RendererMissing).engine);
+    LIBERAFX_CHECK(counterEntry(StatisticsCounter::GpuEventSpawns).engine);
+    LIBERAFX_CHECK(std::strcmp(counterEntry(StatisticsCounter::GpuEventSpawns).limit, "gpu-particle-capacity") == 0);
     LIBERAFX_CHECK(!counterEntry(StatisticsCounter::CpuSpawns).engine);
 }
 

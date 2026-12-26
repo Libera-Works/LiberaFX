@@ -591,23 +591,41 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_particle_field(
     return copyOut(full, field);
 }
 
+namespace interop_gpu_payload_detail {
+auto copyPublish(const PointSetPublish& row, LiberaGpuPointSetPublish* publish) -> LiberaResult
+{
+    auto full = LiberaGpuPointSetPublish{};
+    full.structSize = sizeof(full);
+    full.set = row.set;
+    full.topology = row.topology;
+    full.points = row.points;
+    full.primitives = row.primitives;
+    full.slots = row.slots;
+    full.regionWords = row.regionWords;
+    full.scratchWords = row.scratchWords;
+    full.events = row.events;
+    return copyOut(full, publish);
+}
+} // namespace interop_gpu_payload_detail
+
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
     LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuPointSetPublish* publish)
 {
     const auto* item = program(payload, owner);
     const auto* row = item ? at(item->pointSetPublishes, index) : nullptr;
+    return row ? copyPublish(*row, publish) : missing(payload);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_events(
+    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuPointSetPublish* publish, float* amount, float* fromSpeed)
+{
+    const auto* fluid = payload ? at(payload->payload.fluids3D, owner) : nullptr;
+    const auto* row = fluid ? at(fluid->surfaceEvents, index) : nullptr;
     if (!row) return missing(payload);
-    auto full = LiberaGpuPointSetPublish{};
-    full.structSize = sizeof(full);
-    full.set = row->set;
-    full.topology = row->topology;
-    full.points = row->points;
-    full.primitives = row->primitives;
-    full.slots = row->slots;
-    full.regionWords = row->regionWords;
-    full.scratchWords = row->scratchWords;
-    full.events = row->events;
-    return copyOut(full, publish);
+    if (!amount || !fromSpeed) return LIBERA_INVALID_ARGUMENT;
+    *amount = row->events.amount;
+    *fromSpeed = row->events.fromSpeed;
+    return copyPublish(row->publish, publish);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid(
@@ -632,6 +650,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid(
     std::copy(std::begin(field.grid.boxMin), std::end(field.grid.boxMin), full.fieldBoxMin);
     std::copy(std::begin(field.grid.boxSize), std::end(field.grid.boxSize), full.fieldBoxSize);
     std::copy(std::begin(field.gpuGrid.dims), std::end(field.gpuGrid.dims), full.fieldGpuDims);
+    full.surfaceEventCount = box ? static_cast<std::uint32_t>(box->surfaceEvents.size()) : 0u;
     std::copy(std::begin(field.gpuGrid.boxMin), std::end(field.gpuGrid.boxMin), full.fieldGpuBoxMin);
     std::copy(std::begin(field.gpuGrid.boxSize), std::end(field.gpuGrid.boxSize), full.fieldGpuBoxSize);
     if (box && box->fieldSource)

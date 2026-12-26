@@ -232,6 +232,7 @@ public sealed class LocalFieldView : UserControl
             if (!flowMap)
             {
                 var menu = new MenuFlyout();
+                foreach (var item in SprayMenu.Items(graph, field.Node.Id)) menu.Items.Add(item); // #399
                 foreach (var item in Windows.WritePicturesWindow.MenuItems(this, graph, field.Node.Id)) menu.Items.Add(item);
                 card.ContextFlyout = menu;
             }
