@@ -97,12 +97,46 @@ enum {
 /* #300 four channels of every instance from `channel` (docs/design/shared-materials.md): the Render Graph's output row at
    offset, or value when offset is -1 or the row is not finite. Channels 24 and 28 with an offset are the world ports (#375,
    docs/design/material-axes.md): three numbers of the row, which the host turns from the effect's axes into its own, those
-   of channel 24 (World Offset) also from metres into its units. No other block is converted. */
+   of channel 24 (World Offset) also from metres into its units. No other block is converted. use says what the block is, so
+   a host never compares channels: LIBERA_MATERIAL_PARAMETER_ANIMATION is one number, the place in a Vertex Animation (0 to
+   1), for the third float; the others are 0. */
+enum {
+    LIBERA_MATERIAL_PARAMETER_VALUE = 0, LIBERA_MATERIAL_PARAMETER_WORLD_OFFSET = 1,
+    LIBERA_MATERIAL_PARAMETER_WORLD_DIRECTION = 2, LIBERA_MATERIAL_PARAMETER_ANIMATION = 3
+};
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaMaterialParameterBlock {
     uint32_t channel;
     int32_t offset;
     float value[4];
+    uint32_t use; /* LIBERA_MATERIAL_PARAMETER_* */
 } LiberaMaterialParameterBlock;
+
+/* #574 the constants of the shared kernel gpu-instance-parameters (Core/Shared/Shaders/GpuInstanceParameters), which writes
+   the blocks of every instance: 752 bytes, laid out as a constant buffer. A host uploads them and starts the kernel:
+   WriteWorld when a block's use is a world port, else Write; (particles * parts + 63) / 64 groups. */
+#define LIBERA_MATERIAL_PARAMETER_MAX_BLOCKS 36u
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaMaterialParameterConstants {
+    uint32_t capacity, outputStride, blocks, base;
+    uint32_t info[4];
+    uint32_t offsets[LIBERA_MATERIAL_PARAMETER_MAX_BLOCKS];
+    float values[LIBERA_MATERIAL_PARAMETER_MAX_BLOCKS][4];
+} LiberaMaterialParameterConstants;
+
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaMaterialParameterPass {
+    uint32_t structSize;
+    uint32_t particles;    /* rows of the Render Graph's output that the draw may show */
+    uint32_t outputStride; /* floats of one row */
+    uint32_t parts;        /* instances of a particle */
+    uint32_t partMajor;    /* 1: the instances lie part by part (CPU sprites), 0: particle by particle */
+    uint32_t ordered;      /* 1: a table names the drawn slots */
+    int32_t colorOffset;   /* 0 or more: one more block before the others, the four numbers there (a model's colour); else -1 */
+    /* For the world ports: how the host's x, y and z (rows) come from the effect's axes, times the host's units in a metre. */
+    float effectToHost[9];
+} LiberaMaterialParameterPass;
+/* blocks: the draw's list LIBERA_DRAW_LIST_MATERIAL_PARAMETERS or the GPU renderer's, unchanged. Reads nothing else. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_material_parameter_constants(
+    const LiberaMaterialParameterPass* pass, const LiberaMaterialParameterBlock* blocks, uint32_t blockCount,
+    LiberaMaterialParameterConstants* constants);
 
 /* #302 one parameter of a project's renderer, constant for the draw. */
 enum { LIBERA_RENDERER_VALUE_FLOAT = 0, LIBERA_RENDERER_VALUE_INT = 1, LIBERA_RENDERER_VALUE_BOOL = 2, LIBERA_RENDERER_VALUE_STRING = 3 };

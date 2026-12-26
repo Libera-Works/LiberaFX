@@ -126,6 +126,34 @@ struct MaterialParameterBlock final {
     std::int32_t offset = -1;
     float value[4]{};
 };
+// What the numbers at a block's offset are. The C ABI has the same numbers (LIBERA_MATERIAL_PARAMETER_*).
+enum class MaterialParameterUse : std::uint32_t { Value = 0, WorldOffset = 1, WorldDirection = 2, Animation = 3 };
+
+// The constants of the kernel gpu-instance-parameters, as it reads them: every number has its place in a constant buffer.
+struct MaterialParameterConstants final {
+    std::uint32_t capacity = 0, outputStride = 0, blocks = 0, base = 0;
+    std::uint32_t info[4]{}; // parts, part-major, ordered, 0
+    std::uint32_t offsets[kLbMaxMaterialParameterBlocks]{}; // kLbWorldPortBit, kLbVertexAnimationBit; ~0: the values below
+    float values[kLbMaxMaterialParameterBlocks][4]{};
+};
+static_assert(sizeof(MaterialParameterConstants) == 752);
+
+// One run of the kernel (#574): what an engine knows about its draw.
+struct MaterialParameterPass final {
+    const MaterialParameterBlock* blocks = nullptr;
+    std::uint32_t blockCount = 0, firstChannel = 0;
+    std::int32_t animation = -1;   // MaterialParameters::animation()
+    std::int32_t colorOffset = -1; // 0 or more: a block before the others with the four numbers there (a model's colour)
+    std::uint32_t capacity = 0, outputStride = 0, parts = 1;
+    bool partMajor = false; // a CPU sprite's instances: part by part
+    bool ordered = false;   // a table names the drawn slots
+    // For the world ports: three rows, effectToHostStride floats apart, that hold a basis (EffectToHost::code).
+    const float* effectToHost = nullptr;
+    std::size_t effectToHostStride = 4;
+};
+// Fills all of out. False, and out is not changed: no blocks, too many, or a world port without effectToHost.
+LIBERA_RUNTIME_CORE_API auto materialParameterConstants(const MaterialParameterPass& pass, MaterialParameterConstants& out) noexcept -> bool;
+
 struct MaterialParameters final {
     std::uint32_t firstChannel = 0;
     std::vector<MaterialParameterBlock> blocks;
@@ -140,6 +168,7 @@ struct MaterialParameters final {
     LIBERA_RUNTIME_CORE_API auto port(std::int64_t channel) const noexcept -> std::int32_t;
     // The block of a Vertex Animation (MaterialParameters of a draw with animationOffset), or -1.
     LIBERA_RUNTIME_CORE_API auto animation() const noexcept -> std::int32_t;
+    LIBERA_RUNTIME_CORE_API auto use(std::size_t block) const noexcept -> MaterialParameterUse;
     // Whether the draw passes a world port: the GPU then runs the kernel WriteWorld, else Write.
     auto world() const noexcept -> bool { return port(kLbWorldOffsetChannel) >= 0 || port(kLbWorldDirectionChannel) >= 0; }
     // The longest World Offset of count output rows, in metres (0 without the port): how much an automatic box grows.

@@ -28,6 +28,7 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 | C++20 build option | `Core/CMakeLists.txt` |
 | Core JSON reader (strict, escapes, depth 64) | `liberafx/engine/Package/LbJson.h` |
 | Render configuration → draw descriptions, C++ and C ABI | `LbDrawDescription.h`, `Renderer.h`; 313 fixture configurations pass |
+| The constants of the material parameter kernel, filled once (#574) | `materialParameterConstants` in `LbDrawDescription.h`, `libera_material_parameter_constants` in `Draw.h` |
 | Camera views, Owner Matrix, owner discontinuities, QueueRejected retry, emission window | `host/LbFrameInputs.h`, `GameIo.h` |
 | GPU program JSON (one scope: containers, manifest, render configuration) → checked payload, C++ and C ABI; Godot uses it | `gpu/LbGpuPayload.h`, `Gpu.h`; `Core/Source/LbGpuPayload*.cpp`; 316 fixture GPU scopes pass |
 

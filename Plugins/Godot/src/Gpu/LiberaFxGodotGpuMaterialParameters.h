@@ -25,8 +25,9 @@ namespace liberafx::godot_adapter::gpu_detail {
 
 struct GpuLiveResources;
 
-// #375: how the kernel turns World Offset (liberafx::EffectToHost::code); World Direction has the factor 1.
-using WorldAxes = std::array<float, 4>;
+// #375, for the world ports (liberafx::draw::MaterialParameterPass::effectToHost): how the host's x, y and z (three rows) come from
+// the effect's axes, times the units in a metre.
+using WorldAxes = std::array<float, 9>;
 auto worldAxes(const CoordinateBasis& basis) -> WorldAxes;
 auto worldAxes(const std::array<float, 12>& effectToHost) -> WorldAxes; // affine rows that hold a basis only
 

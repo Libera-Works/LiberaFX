@@ -268,10 +268,40 @@ void corpus(const std::filesystem::path& directory)
         descriptions, draws, cpuSpriteGpuPrograms, cpuModelGpuPrograms);
     require(descriptions > 0);
 }
+
+// #574: the constants of gpu-instance-parameters from a draw's own list. Their numbers are tested in MaterialParameterConstantsTests.
+void materialParameterConstants()
+{
+    LiberaMaterialParameterBlock blocks[3]{{20, 7, {9, 9, 9, 9}, LIBERA_MATERIAL_PARAMETER_ANIMATION},
+        {24, 4, {}, LIBERA_MATERIAL_PARAMETER_WORLD_OFFSET}, {28, -1, {1, 2, 3, 4}, LIBERA_MATERIAL_PARAMETER_VALUE}};
+    auto pass = LiberaMaterialParameterPass{};
+    pass.structSize = sizeof(pass);
+    pass.particles = 5;
+    pass.outputStride = 12;
+    pass.parts = 1;
+    pass.colorOffset = -1;
+    const float axes[9]{0, 0, 100, 100, 0, 0, 0, 100, 0};
+    std::copy_n(axes, 9, pass.effectToHost);
+    auto made = LiberaMaterialParameterConstants{};
+    require(libera_material_parameter_constants(&pass, blocks, 3, &made) == LIBERA_OK);
+    require(made.capacity == 5 && made.outputStride == 12 && made.blocks == 3 && made.offsets[0] == (7 | 0x80000000u) &&
+        made.offsets[1] == (4 | 0x40000000u) && made.offsets[2] == 0xffffffffu);
+    require(made.values[1][0] == 3 && made.values[1][1] == 1 && made.values[1][2] == 2 && made.values[1][3] == 100 && made.values[2][3] == 4);
+    pass.colorOffset = 2;
+    require(libera_material_parameter_constants(&pass, blocks, 3, &made) == LIBERA_OK && made.blocks == 4 && made.offsets[0] == 2);
+    require(libera_material_parameter_constants(&pass, nullptr, 0, &made) == LIBERA_OK && made.blocks == 1);
+    require(libera_material_parameter_constants(&pass, nullptr, 1, &made) == LIBERA_INVALID_ARGUMENT);
+    require(libera_material_parameter_constants(&pass, blocks, 37, &made) == LIBERA_INVALID_ARGUMENT);
+    blocks[2].channel = 32; // a gap
+    require(libera_material_parameter_constants(&pass, blocks, 3, &made) == LIBERA_INVALID_ARGUMENT);
+    pass.structSize = 4;
+    require(libera_material_parameter_constants(&pass, blocks, 2, &made) == LIBERA_INVALID_ARGUMENT);
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
+    materialParameterConstants();
     crafted();
     if (argc >= 2) corpus(argv[1]);
     return 0;

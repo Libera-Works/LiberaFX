@@ -190,6 +190,11 @@ This belongs to phase 2 of `draw-batching.md`; until then such draws share the s
 - Core reads it into `draw::MaterialParameters` (`Draw` and `gpu_payload::Renderer`): contiguous blocks of four channels from
   `firstChannel`. CPU rows: `MaterialParameters::write`. GPU: the kernel `gpu-instance-parameters` after the instance kernel,
   the same instance order. C ABI: `LIBERA_DRAW_LIST_MATERIAL_PARAMETERS`, `LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS`.
+- The constants of that kernel are filled once, in Core (#574): `draw::materialParameterConstants()` takes the blocks and what the
+  pass knows (the instance count, the origin and axes of the emitter, a movement of the vertices) and returns the 752 bytes that the
+  shader reads; a plugin uploads them as they are. Before, each plugin had its own table of built-in channels and its own copy of the
+  block. C ABI: `libera_material_parameter_constants` with `LiberaMaterialParameterPass` (its `structSize` first). For each block, `use`
+  tells which of LIBERA's own values its four channels carry, so a plugin does not compare channel numbers either.
 - A draw without parameters has no blocks: no dispatch, no buffer, no channel more than before.
 - Effects of one template merge as before: the blocks are the same for all, only the values differ. A merge key must include
   the blocks (a template with other parameters has other channels).

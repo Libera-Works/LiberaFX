@@ -12,6 +12,27 @@ namespace LiberaFx.Unity
         public uint channel;
         public int offset; // the first of its four floats in the Render Graph's output row; -1: value for every instance
         public fixed float value[4];
+        public uint use; // Use*
+        internal const uint UseWorldOffset = 1, UseWorldDirection = 2, UseAnimation = 3; // LIBERA_MATERIAL_PARAMETER_*
+    }
+
+    // LiberaMaterialParameterPass and LiberaMaterialParameterConstants (Draw.h): Core fills the kernel's constants (#574).
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeMaterialParameterPass
+    {
+        public uint structSize, particles, outputStride, parts, partMajor, ordered;
+        public int colorOffset;
+        public fixed float effectToHost[9];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeMaterialParameterConstants
+    {
+        public const int MaxBlocks = 36;
+        public uint capacity, outputStride, blocks, first;
+        public fixed uint info[4];
+        public fixed int offsets[MaxBlocks];
+        public fixed float values[MaxBlocks * 4];
     }
 
     // #300 stage 6 (docs/design/shared-materials.md §4.1): the material parameters a Sprite or Model Renderer gives every
@@ -26,12 +47,14 @@ namespace LiberaFx.Unity
         internal readonly int firstChannel;
         internal readonly int[] offsets;
         internal readonly Vector4[] values;
+        internal readonly NativeMaterialParameterBlock[] blocks; // as Core gave them
 
-        private LiberaFxMaterialParameters(int firstChannel, int count)
+        private LiberaFxMaterialParameters(NativeMaterialParameterBlock[] blocks)
         {
-            this.firstChannel = firstChannel;
-            offsets = new int[count];
-            values = new Vector4[count];
+            this.blocks = blocks;
+            firstChannel = (int)blocks[0].channel;
+            offsets = new int[blocks.Length];
+            values = new Vector4[blocks.Length];
         }
 
         internal static LiberaFxMaterialParameters Read(NativeRenderDescription description, uint draw) =>
@@ -45,7 +68,7 @@ namespace LiberaFx.Unity
         private static unsafe LiberaFxMaterialParameters Of(NativeMaterialParameterBlock[] blocks, Func<uint, string> name)
         {
             if (blocks.Length == 0) return null;
-            var result = new LiberaFxMaterialParameters((int)blocks[0].channel, blocks.Length);
+            var result = new LiberaFxMaterialParameters(blocks);
             for (var index = 0; index < blocks.Length; ++index)
             {
                 var block = blocks[index];
@@ -165,20 +188,21 @@ namespace LiberaFx.Unity
             OutputStrideId = Shader.PropertyToID("_OutputStride"), BlocksId = Shader.PropertyToID("_Blocks"),
             BaseId = Shader.PropertyToID("_Base"), InfoId = Shader.PropertyToID("_Info"), OffsetsId = Shader.PropertyToID("_Offsets"),
             ValuesId = Shader.PropertyToID("_Values");
-        private const int WorldPortBit = 0x40000000; // in a block's offset: its value says how the port turns (Core: kLbWorldPortBit)
-        private const int MaxBlocks = 36;
-        private const int AnimationBit = unchecked((int)0x80000000); // the same for AnimationBlock (Core: kLbVertexAnimationBit)
-        // #375 (docs/design/material-axes.md) the two world ports' channels (Core's kLbWorldOffsetChannel, kLbWorldDirectionChannel).
-        private const int WorldOffsetChannel = 24, WorldDirectionChannel = 28;
-        private const int AnimationChannel = 20, AnimationLane = 2; // #351: Core's kLbVertexAnimationChannel and -Lane
-        private readonly int offsetBlock = -1, directionBlock = -1;
+        private const int MaxBlocks = NativeMaterialParameterConstants.MaxBlocks;
+        private const int AnimationLane = 2; // #351: Core's kLbVertexAnimationLane
+        // What SetInts and SetVectorArray take; filled and handed over in one call of Write.
+        private static readonly int[] offsetConstants = new int[MaxBlocks];
+        private static readonly Vector4[] valueConstants = new Vector4[MaxBlocks];
+        private readonly NativeMaterialParameterBlock[] blocks;
+        private readonly int colorSlot;
+        private readonly int offsetBlock = -1, directionBlock = -1; // #375 (docs/design/material-axes.md) the two world ports
         private readonly Vector4[] axes = new Vector4[3];
-        private Vector4[] worldValues; // values, with the ports' turn
         private readonly int firstChannel, count;
         private readonly int[] offsets;
         private readonly Vector4[] values = new Vector4[MaxBlocks];
         private ComputeShader shader;
         private int kernel;
+        private bool written; // the shader has the offsets and values
         private ComputeBuffer buffer, noOrder;
         private Vector4[] rows = Array.Empty<Vector4>();
 
@@ -190,6 +214,8 @@ namespace LiberaFx.Unity
             var color = colorSlot >= 0 ? 1 : 0;
             count = (parameters?.offsets.Length ?? 0) + color;
             firstChannel = parameters?.firstChannel ?? 4;
+            blocks = parameters?.blocks ?? Array.Empty<NativeMaterialParameterBlock>();
+            this.colorSlot = colorSlot;
             if (count == 0 || count > MaxBlocks) throw new InvalidOperationException("Invalid material parameter block count.");
             offsets = new int[count];
             if (color == 1)
@@ -201,11 +227,10 @@ namespace LiberaFx.Unity
             {
                 offsets[index] = parameters.offsets[index - color];
                 values[index] = parameters.values[index - color];
-                var channel = firstChannel + 4 * (index - color);
-                if (offsets[index] < 0) continue; // it only fills the gap between two others
-                if (channel == WorldOffsetChannel) offsetBlock = index;
-                else if (channel == WorldDirectionChannel) directionBlock = index;
-                else if (channel == AnimationChannel) AnimationBlock = index;
+                var use = blocks[index - color].use;
+                if (use == NativeMaterialParameterBlock.UseWorldOffset) offsetBlock = index;
+                else if (use == NativeMaterialParameterBlock.UseWorldDirection) directionBlock = index;
+                else if (use == NativeMaterialParameterBlock.UseAnimation) AnimationBlock = index;
             }
         }
 
@@ -223,14 +248,22 @@ namespace LiberaFx.Unity
                 axes[row] = new Vector4(effectToWorld[row, 0] / units, effectToWorld[row, 1] / units, effectToWorld[row, 2] / units, units);
         }
 
-        // As Core's EffectToHost::code: for each of Unity's axes the effect's axis (1-3) with its sign, then the factor.
-        private Vector4 Code(float units)
+        private unsafe NativeMaterialParameterConstants Constants(int stride, bool ordered, int particles, int parts, bool partMajor,
+            Matrix4x4 effectToWorld)
         {
-            var code = new Vector4(0, 0, 0, units);
+            var pass = new NativeMaterialParameterPass
+            {
+                structSize = (uint)sizeof(NativeMaterialParameterPass), particles = (uint)particles, outputStride = (uint)stride,
+                parts = (uint)parts, partMajor = partMajor ? 1u : 0u, ordered = ordered ? 1u : 0u, colorOffset = colorSlot >= 0 ? colorSlot : -1
+            };
             for (var row = 0; row < 3; ++row)
-                for (var column = 0; column < 3; ++column)
-                    if (Mathf.Abs(axes[row][column]) > .5f) code[row] = (column + 1) * Mathf.Sign(axes[row][column]);
-            return code;
+                for (var column = 0; column < 3; ++column) pass.effectToHost[row * 3 + column] = effectToWorld[row, column];
+            NativeMaterialParameterConstants constants;
+            int result;
+            fixed (NativeMaterialParameterBlock* from = blocks)
+                result = NativeDescriptions.libera_material_parameter_constants(&pass, from, (uint)blocks.Length, &constants);
+            if (result != 0) throw new InvalidOperationException("Invalid material parameters (" + result + ").");
+            return constants;
         }
 
         private void Reserve(int instances)
@@ -242,7 +275,7 @@ namespace LiberaFx.Unity
 
         /// <summary>The kernel over particles output rows: parts instances each (part-major for CPU sprites); order names the drawn
         /// particles when it is not null. effectToWorld turns the world ports.</summary>
-        internal void Write(ComputeBuffer outputs, int stride, ComputeBuffer order, int particles, int parts, bool partMajor,
+        internal unsafe void Write(ComputeBuffer outputs, int stride, ComputeBuffer order, int particles, int parts, bool partMajor,
             Matrix4x4 effectToWorld)
         {
             if (!shader)
@@ -254,33 +287,32 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("The shader LiberaGpuInstanceParameters is missing from Resources.");
                 shader = LiberaComputeClone.Of(source);
                 kernel = shader.FindKernel(name);
-                // uint4[9]: four offsets each, 0xffffffff for a constant.
-                var packed = new int[36];
-                for (var index = 0; index < packed.Length; ++index) packed[index] = index < count ? offsets[index] : -1;
-                if (offsetBlock >= 0) packed[offsetBlock] |= WorldPortBit;
-                if (directionBlock >= 0) packed[directionBlock] |= WorldPortBit;
-                if (AnimationBlock >= 0) packed[AnimationBlock] |= AnimationBit;
-                shader.SetInts(OffsetsId, packed);
-                if (!world) shader.SetVectorArray(ValuesId, values);
-                shader.SetInt(BlocksId, count);
-                shader.SetInt(BaseId, 0);
+                written = false;
             }
-            if (offsetBlock >= 0 || directionBlock >= 0)
+            var constants = Constants(stride, order != null, particles, parts, partMajor, effectToWorld);
+            // Only the world ports change after the first frame.
+            if (!written || offsetBlock >= 0 || directionBlock >= 0)
             {
-                SetAxes(effectToWorld);
-                worldValues ??= (Vector4[])values.Clone();
-                if (offsetBlock >= 0) worldValues[offsetBlock] = Code(axes[0].w);
-                if (directionBlock >= 0) worldValues[directionBlock] = Code(1);
-                shader.SetVectorArray(ValuesId, worldValues);
+                for (var index = 0; index < MaxBlocks; ++index)
+                {
+                    offsetConstants[index] = constants.offsets[index];
+                    valueConstants[index] = new Vector4(constants.values[index * 4], constants.values[index * 4 + 1],
+                        constants.values[index * 4 + 2], constants.values[index * 4 + 3]);
+                }
+                shader.SetInts(OffsetsId, offsetConstants);
+                shader.SetVectorArray(ValuesId, valueConstants);
+                written = true;
             }
             Reserve(particles * parts);
             if (order == null) noOrder ??= new ComputeBuffer(1, 8);
             shader.SetBuffer(kernel, OutputsId, outputs);
             shader.SetBuffer(kernel, OrderId, order ?? noOrder);
             shader.SetBuffer(kernel, ChannelsId, buffer);
-            shader.SetInt(CapacityId, particles);
-            shader.SetInt(OutputStrideId, stride);
-            LiberaFxReusedArrays.SetFour(shader, InfoId, parts, partMajor ? 1 : 0, order != null ? 1 : 0, 0);
+            shader.SetInt(CapacityId, (int)constants.capacity);
+            shader.SetInt(OutputStrideId, (int)constants.outputStride);
+            shader.SetInt(BlocksId, (int)constants.blocks);
+            shader.SetInt(BaseId, (int)constants.first);
+            LiberaFxReusedArrays.SetFour(shader, InfoId, (int)constants.info[0], (int)constants.info[1], (int)constants.info[2], (int)constants.info[3]);
             shader.Dispatch(kernel, (particles * parts + 63) / 64, 1, 1);
         }
 

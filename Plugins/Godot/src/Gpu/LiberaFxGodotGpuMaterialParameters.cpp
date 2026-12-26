@@ -7,6 +7,7 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace liberafx::godot_adapter::gpu_detail {
 using namespace godot;
@@ -15,8 +16,7 @@ using namespace gpu_runtime_detail;
 namespace {
 
 using material_parameters::kLbTextureWidth;
-// gpu-instance-parameters' constants: Capacity, OutputStride, Blocks, Base; Info; Offsets; Values.
-constexpr auto kLbConstantOffsets = 32u, kLbConstantValues = 176u, kLbConstantBytes = 752u;
+constexpr auto kLbConstantBytes = static_cast<std::uint32_t>(sizeof(liberafx::draw::MaterialParameterConstants));
 
 // count rows of blocks texels each, from SourceStride apart to TargetStride apart.
 constexpr const char* kLbParameterCopySource = R"LFX(
@@ -141,14 +141,15 @@ auto sameSet(RenderingDevice& device, const RID& set) -> bool { return set.is_va
 auto worldAxes(const std::array<float, 12>& effectToHost) -> WorldAxes
 {
     auto axes = WorldAxes{};
-    EffectToHost::code(effectToHost.data(), 4, true, axes.data());
+    for (auto index = std::size_t{}; index < axes.size(); ++index) axes[index] = effectToHost[index / 3 * 4 + index % 3];
     return axes;
 }
 
 auto worldAxes(const CoordinateBasis& basis) -> WorldAxes
 {
     auto axes = WorldAxes{};
-    EffectToHost{basis}.code(true, axes.data());
+    const auto host = EffectToHost{basis};
+    for (auto index = std::size_t{}; index < axes.size(); ++index) axes[index] = host.axes[index / 3][index % 3] * host.unitsPerMetre;
     return axes;
 }
 
@@ -169,27 +170,23 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
         const auto flags = (draw.partMajor ? 1u : 0u) | (draw.ordered ? 2u : 0u) | 4u;
         if (pass.capacity != draw.capacity || pass.flags != flags || (world && pass.axes != draw.axes))
         {
+            auto from = liberafx::draw::MaterialParameterPass{};
+            from.blocks = layout.parameters.blocks.data();
+            from.blockCount = blocks;
+            from.firstChannel = layout.parameters.firstChannel;
+            from.animation = layout.parameters.animation();
+            from.capacity = draw.capacity;
+            from.outputStride = draw.outputStride;
+            from.parts = draw.parts;
+            from.partMajor = draw.partMajor;
+            from.ordered = draw.ordered;
+            from.effectToHost = draw.axes.data();
+            from.effectToHostStride = 3;
+            auto made = liberafx::draw::MaterialParameterConstants{};
+            if (!liberafx::draw::materialParameterConstants(from, made)) return false;
             auto constants = PackedByteArray{};
             constants.resize(kLbConstantBytes);
-            constants.fill(0);
-            auto* data = constants.ptrw();
-            putWord(data, draw.capacity);
-            putWord(data + 4, draw.outputStride);
-            putWord(data + 8, blocks);
-            putWord(data + 16, draw.parts);
-            putWord(data + 20, draw.partMajor ? 1u : 0u);
-            putWord(data + 24, draw.ordered ? 1u : 0u);
-            for (auto block = 0u; block < blocks; ++block)
-            {
-                const auto& from = layout.parameters.blocks[block];
-                const auto offset = static_cast<std::int64_t>(block) == layout.parameters.port(draw::kLbWorldOffsetChannel);
-                const auto port = offset || static_cast<std::int64_t>(block) == layout.parameters.port(draw::kLbWorldDirectionChannel);
-                const auto animation = from.offset >= 0 && static_cast<std::int64_t>(block) == layout.parameters.animation(); // #351
-                putWord(data + kLbConstantOffsets + block * 4, static_cast<std::uint32_t>(from.offset) |
-                    (port ? draw::kLbWorldPortBit : animation ? draw::kLbVertexAnimationBit : 0u)); // -1: the value below
-                for (auto lane = 0u; lane < 4; ++lane)
-                    putFloat(data + kLbConstantValues + (block * 4 + lane) * 4, !port ? from.value[lane] : lane == 3 && !offset ? 1.0f : draw.axes[lane]);
-            }
+            std::memcpy(constants.ptrw(), &made, sizeof(made));
             if (device.buffer_update(pass.constants, 0, kLbConstantBytes, constants) != OK) return false;
             pass.capacity = draw.capacity;
             pass.flags = flags;

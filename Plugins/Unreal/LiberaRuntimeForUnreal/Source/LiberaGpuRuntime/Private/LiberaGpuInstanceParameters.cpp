@@ -3,9 +3,9 @@
 #include "LiberaGpuStages.h"
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "RenderGraphUtils.h"
-#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
+#include <array>
 #include <atomic>
 
 class FLiberaGpuInstanceParametersCS : public FGlobalShader
@@ -87,6 +87,25 @@ FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGp
     const auto blocks = step.ParameterOffsets.Num();
     if (blocks == 0 || blocks > FLiberaGpuInstanceParametersCS::kLbValueVectors || step.ParameterValues.Num() != blocks * 4)
         return nullptr;
+    std::array<liberafx::draw::MaterialParameterBlock, liberafx::draw::kLbMaxMaterialParameterBlocks> copies;
+    for (auto block = 0; block < blocks; ++block)
+    {
+        copies[block].offset = step.ParameterOffsets[block];
+        FMemory::Memcpy(copies[block].value, &step.ParameterValues[block * 4], sizeof(copies[block].value));
+    }
+    auto from = liberafx::draw::MaterialParameterPass{};
+    from.blocks = copies.data();
+    from.blockCount = uint32(blocks);
+    from.firstChannel = uint32(step.ParameterFirstChannel);
+    from.animation = step.ParameterAnimationBlock;
+    from.capacity = uint32(count);
+    from.outputStride = uint32(step.RenderStride);
+    from.parts = uint32(parts);
+    from.partMajor = partMajor;
+    from.ordered = sorted;
+    from.effectToHost = &effectToHost.M[0][0];
+    auto constants = liberafx::draw::MaterialParameterConstants{};
+    if (!liberafx::draw::materialParameterConstants(from, constants)) return nullptr;
     const auto instanceCount = count * parts;
     const auto channels = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(instanceCount) * uint32(blocks)),
         TEXT("LiberaGpu.InstanceParameters"));
@@ -94,28 +113,13 @@ FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGp
     pass->LiberaGpuParametersOutputs = graph.CreateSRV(outputs);
     pass->LiberaGpuParametersOrder = order;
     pass->LiberaGpuParametersChannels = graph.CreateUAV(channels);
-    pass->LiberaGpuParametersCapacity = uint32(count);
-    pass->LiberaGpuParametersOutputStride = uint32(step.RenderStride);
-    pass->LiberaGpuParametersBlocks = uint32(blocks);
-    pass->LiberaGpuParametersBase = 0;
-    pass->LiberaGpuParametersInfo = FUintVector4(uint32(parts), partMajor ? 1u : 0u, sorted ? 1u : 0u, 0u);
-    for (auto block = 0; block < blocks; ++block)
-    {
-        // A negative offset becomes 0xffffffff: the block's constant.
-        pass->LiberaGpuParametersOffsets[block / 4][block % 4] = uint32(FMath::Max(step.ParameterOffsets[block], -1));
-        pass->LiberaGpuParametersValues[block] = FVector4f(step.ParameterValues[block * 4], step.ParameterValues[block * 4 + 1],
-            step.ParameterValues[block * 4 + 2], step.ParameterValues[block * 4 + 3]);
-    }
-    const auto offset = LiberaGpuStepPort(step, liberafx::draw::kLbWorldOffsetChannel);
-    const auto direction = LiberaGpuStepPort(step, liberafx::draw::kLbWorldDirectionChannel);
-    for (const auto block : {offset, direction})
-    {
-        if (block == INDEX_NONE) continue;
-        pass->LiberaGpuParametersOffsets[block / 4][block % 4] |= liberafx::draw::kLbWorldPortBit;
-        liberafx::EffectToHost::code(&effectToHost.M[0][0], 4, block == offset, &pass->LiberaGpuParametersValues[block].X);
-    }
-    if (const auto block = step.ParameterAnimationBlock; step.ParameterOffsets.IsValidIndex(block) && step.ParameterOffsets[block] >= 0)
-        pass->LiberaGpuParametersOffsets[block / 4][block % 4] |= liberafx::draw::kLbVertexAnimationBit;
+    pass->LiberaGpuParametersCapacity = constants.capacity;
+    pass->LiberaGpuParametersOutputStride = constants.outputStride;
+    pass->LiberaGpuParametersBlocks = constants.blocks;
+    pass->LiberaGpuParametersBase = constants.base;
+    FMemory::Memcpy(&pass->LiberaGpuParametersInfo, constants.info, sizeof(constants.info));
+    FMemory::Memcpy(&pass->LiberaGpuParametersOffsets[0], constants.offsets, sizeof(constants.offsets));
+    FMemory::Memcpy(&pass->LiberaGpuParametersValues[0], constants.values, sizeof(constants.values));
     const auto* shaders = GetGlobalShaderMap(GMaxRHIFeatureLevel);
     const auto dispatch = [&](const auto& shader)
     {
@@ -123,7 +127,9 @@ FRDGBufferRef AddLiberaGpuInstanceParameters(FRDGBuilder& graph, const FLiberaGp
             RDG_EVENT_NAME("LiberaGpu.InstanceParameters"), shader, pass,
             FIntVector(FMath::DivideAndRoundUp(instanceCount, 64), 1, 1));
     };
-    if (offset != INDEX_NONE || direction != INDEX_NONE) dispatch(TShaderMapRef<FLiberaGpuInstanceParametersWorldCS>(shaders));
+    const auto world = LiberaGpuStepPort(step, liberafx::draw::kLbWorldOffsetChannel) != INDEX_NONE ||
+        LiberaGpuStepPort(step, liberafx::draw::kLbWorldDirectionChannel) != INDEX_NONE;
+    if (world) dispatch(TShaderMapRef<FLiberaGpuInstanceParametersWorldCS>(shaders));
     else dispatch(TShaderMapRef<FLiberaGpuInstanceParametersCS>(shaders));
     GLiberaInstanceParameterDispatches.fetch_add(1, std::memory_order_relaxed);
     return channels;

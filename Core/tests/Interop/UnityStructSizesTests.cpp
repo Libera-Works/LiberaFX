@@ -35,6 +35,7 @@ const Struct kStructs[] = {
     SAME_NAME(GpuGeneratedDrawBinding), SAME_NAME(GpuAncestorProducer),
     SAME_NAME(RenderDescriptionInfo), SAME_NAME(DrawInfo), SAME_NAME(DrawInput), SAME_NAME(DrawResource), SAME_NAME(DrawRibbon),
     SAME_NAME(DrawCpuSpriteGpu), SAME_NAME(CpuSpriteGpuInput), SAME_NAME(CpuSpriteGpuBox), SAME_NAME(MaterialParameterBlock),
+    SAME_NAME(MaterialParameterPass), SAME_NAME(MaterialParameterConstants),
     SAME_NAME(Fluid2DSettings), SAME_NAME(Fluid3DSettings), SAME_NAME(FluidDispatch), SAME_NAME(FluidFrame),
     SAME_NAME(Fluid2DUniforms), SAME_NAME(Fluid3DConstants), SAME_NAME(Fluid3DNodes), SAME_NAME(FluidGridKey),
     SAME_NAME(Fluid3DLight), SAME_NAME(Fluid3DSceneLight), SAME_NAME(Fluid3DLightPlan),

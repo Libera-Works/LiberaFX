@@ -22,6 +22,7 @@ inline auto copyMaterialParameterBlocks(const MaterialParameters& parameters, vo
         const auto& block = parameters.blocks[index];
         rows[index].channel = parameters.firstChannel + static_cast<std::uint32_t>(index) * 4u;
         rows[index].offset = block.offset;
+        rows[index].use = static_cast<std::uint32_t>(parameters.use(index));
         std::memcpy(rows[index].value, block.value, sizeof(block.value));
     }
     return LIBERA_OK;

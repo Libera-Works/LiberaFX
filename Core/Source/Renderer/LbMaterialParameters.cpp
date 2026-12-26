@@ -88,6 +88,57 @@ auto MaterialParameters::animation() const noexcept -> std::int32_t
     return block >= 0 && names[static_cast<std::size_t>(block)].empty() ? block : -1;
 }
 
+// The one place that knows which channels are world ports.
+static auto useOf(std::int64_t channel, std::int32_t offset, bool animation) noexcept -> MaterialParameterUse
+{
+    if (offset < 0) return MaterialParameterUse::Value;
+    if (animation) return MaterialParameterUse::Animation;
+    return channel == kLbWorldOffsetChannel ? MaterialParameterUse::WorldOffset
+        : channel == kLbWorldDirectionChannel ? MaterialParameterUse::WorldDirection : MaterialParameterUse::Value;
+}
+
+auto MaterialParameters::use(std::size_t block) const noexcept -> MaterialParameterUse
+{
+    return useOf(firstChannel + static_cast<std::int64_t>(block) * 4, blocks[block].offset, static_cast<std::int64_t>(block) == animation());
+}
+
+auto materialParameterConstants(const MaterialParameterPass& pass, MaterialParameterConstants& out) noexcept -> bool
+{
+    const auto color = pass.colorOffset >= 0 ? 1u : 0u;
+    if ((pass.blockCount != 0 && !pass.blocks) || pass.blockCount > kLbMaxMaterialParameterBlocks - color || pass.blockCount + color == 0)
+        return false;
+    auto made = MaterialParameterConstants{};
+    made.capacity = pass.capacity;
+    made.outputStride = pass.outputStride;
+    made.blocks = pass.blockCount + color;
+    made.info[0] = pass.parts;
+    made.info[1] = pass.partMajor ? 1u : 0u;
+    made.info[2] = pass.ordered ? 1u : 0u;
+    if (color != 0)
+    {
+        made.offsets[0] = static_cast<std::uint32_t>(pass.colorOffset);
+        std::fill_n(made.values[0], 4, 1.0f);
+    }
+    for (auto index = 0u; index < pass.blockCount; ++index)
+    {
+        const auto& block = pass.blocks[index];
+        auto& offset = made.offsets[index + color];
+        auto* values = made.values[index + color];
+        offset = static_cast<std::uint32_t>(std::max(block.offset, -1));
+        std::copy_n(block.value, 4, values);
+        const auto use = useOf(pass.firstChannel + std::int64_t{index} * 4, block.offset, static_cast<std::int64_t>(index) == pass.animation);
+        if (use == MaterialParameterUse::Animation) offset |= kLbVertexAnimationBit;
+        else if (use != MaterialParameterUse::Value)
+        {
+            if (!pass.effectToHost) return false;
+            offset |= kLbWorldPortBit;
+            EffectToHost::code(pass.effectToHost, pass.effectToHostStride, use == MaterialParameterUse::WorldOffset, values);
+        }
+    }
+    out = made;
+    return true;
+}
+
 auto MaterialParameters::reach(const double* rows, std::size_t stride, std::size_t count) const noexcept -> double
 {
     const auto block = port(kLbWorldOffsetChannel);

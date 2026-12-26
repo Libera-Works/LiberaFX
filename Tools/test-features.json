@@ -5353,6 +5353,8 @@
         "Core/Shared/Shaders/GpuInstanceParameters/**",
         "Core/Source/Renderer/LbMaterialParameters.cpp",
         "Core/Source/Interop/LbInteropMaterialParameters.h",
+        "Core/tests/Renderer/MaterialParameterConstantsTests.cpp",
+        "Core/tests/cmake/material-parameters.cmake",
         "Editor/Services/Materials/MaterialParameterFiles*.cs",
         "Editor/Views/Controls/MaterialParametersView.cs",
         "Editor/Views/Windows/SettingsWindow.MaterialParameters.cs",
@@ -5401,7 +5403,7 @@
       "dependsOn": ["render-graph", "project-settings"],
       "tests": {
         "dotnet": ["--material-parameters", "--material-parameters-ui", "--project-settings"],
-        "ctest": ["liberafx_draw_description_tests"],
+        "ctest": ["liberafx_draw_description_tests", "liberafx_material_parameter_constants_tests", "liberafx_interop_draw_description_tests"],
         "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
         "godot": ["material_parameter_smoke", "engine_model_smoke", "vertex_texture_smoke", "shared_material_smoke", "test_pixels_smoke"],
         "unreal": ["Libera.Render.MaterialParameters", "Libera.GPU.CpuSprites.Parity"]
