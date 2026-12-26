@@ -48,6 +48,19 @@
     }
   },
   "suites": {
+    "shader-sdk": {
+      "tier": "L0",
+      "$comment": "First: a stale generated shader ends the run within seconds, not after all .NET tests.",
+      "title": "Shader SDK drift check (generated outputs up to date) and DXC compile of every HLSL kernel",
+      "steps": [
+        { "run": ["dotnet", "run", "--project", "Converter/Cli/LiberaFx.Converter.csproj", "-c", "Release", "--", "shaders", "--verify"] },
+        {
+          "run": ["dotnet", "run", "--project", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "--", "--shader-sdk"],
+          "env": { "LIBERAFX_DATA_ROOT": "{data}" },
+          "skipIfSelected": "dotnet-smoke"
+        }
+      ]
+    },
     "dotnet-smoke": {
       "tier": "L0",
       "title": "The .NET smoke switches of the changed features (every switch when a change is outside Tools/test-features.json), run in parallel; includes --shader-sdk",
@@ -57,18 +70,6 @@
           "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py", "{work}/dotnet-results", "{dotnetSwitches...}"],
           "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
           "passPattern": "^failures:\\s*\\r?\\nnone\\s*$"
-        }
-      ]
-    },
-    "shader-sdk": {
-      "tier": "L0",
-      "title": "Shader SDK drift check (generated outputs up to date) and DXC compile of every HLSL kernel",
-      "steps": [
-        { "run": ["dotnet", "run", "--project", "Converter/Cli/LiberaFx.Converter.csproj", "-c", "Release", "--", "shaders", "--verify"] },
-        {
-          "run": ["dotnet", "run", "--project", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "--", "--shader-sdk"],
-          "env": { "LIBERAFX_DATA_ROOT": "{data}" },
-          "skipIfSelected": "dotnet-smoke"
         }
       ]
     },
@@ -545,8 +546,9 @@
       "name": "Generated Shader SDK outputs inside an engine (drift check)",
       "globs": [
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Plugins/*/**/LiberaShaders.manifest.json*",
-        "Plugins/Unity/**/*.compute", "Plugins/Godot/src/Gpu/Shaders/**", "Plugins/Godot/src/**/*ShaderSource.h",
-        "Plugins/Godot/src/**/*ShaderSource.cpp"
+        "Plugins/Unity/**/*.compute", "Plugins/Unity/**/*.shader", "Plugins/Unity/**/*.hlsl",
+        "Plugins/Godot/shaders/**/*.gdshaderinc", "Plugins/Godot/src/Gpu/Shaders/**", "Plugins/Godot/src/**/Libera*Shad*.h",
+        "Plugins/Godot/src/**/Libera*Shad*.cpp", "Plugins/Godot/src/Fields/LiberaWaterFade.*"
       ],
       "suites": ["shader-sdk"]
     },
@@ -630,7 +632,7 @@
     },
     {
       "name": "Unity's written-in struct sizes, compared with the C structs by a native test",
-      "globs": ["Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs", "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxVertexAnimation.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs", "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs", "Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs", "Plugins/Unity/Tests/InteropContractTests.cs", "Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs"],
+      "globs": ["Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs", "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxVertexAnimation.cs", "Plugins/Unity/Runtime/Renderer/Light/*.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs", "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs", "Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs", "Plugins/Unity/Tests/InteropContractTests.cs", "Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs"],
       "suites": ["native-ctest"]
     },
     {
