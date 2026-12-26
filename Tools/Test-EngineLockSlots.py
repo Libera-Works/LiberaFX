@@ -15,8 +15,7 @@ A case starts small processes (holders) that take a lock, write a marker file on
 - keep: After its last give-back a measuring job keeps the lock until the machine is quiet: a job that arrives then waits,
   the measuring job measures once the running job ends.
 - release: A release frees the slot even when another process is reading the lock file at that moment.
-- order: Seven jobs wait and get the slot in the order in which they came, though each holder and one waiter are killed. Beside older
-  copies, which know no tickets, everybody gets a turn and those with a ticket keep their order.
+- order: Seven jobs wait and get the slot in the order in which they came, though each holder and one waiter are killed.
 - tickets: A ticket of a process that is gone is removed; one of a process that looks no more is passed; one of a living waiter
   keeps the slots that it counts, and no others.
 - compiling: A waiting engine run gets its slot while every compile slot is held; a third compile waits; a second Unreal build waits
@@ -26,11 +25,6 @@ A case starts small processes (holders) that take a lock, write a marker file on
 - first: The local CI has a compile slot that agents cannot take, and its Unreal build is the next one.
 - extra: An agent that counts three compile slots leaves the third to a CI job that waits, also to one of an old copy without a ticket.
 - step: A step of a job that already holds a build lock takes its engine slot while a measurement waits for that job.
-
-Old checkouts still take the same locks with the PowerShell module this code replaced (#315). So every case runs
-three times: all holders Python (new), and the holders alternately old and new, beginning with either (old-new,
-new-old). The old module is read from git history. Without PowerShell, or without that history (a shallow clone), the mixed
-runs are left out, and the test says so.
 
 Nothing is decided by elapsed time, so a busy machine makes the test slower, not wrong. In a holder the module's clock and
 sleep are replaced: every wait between two tries is counted and cut short, so "stays out" means the job was seen to try and
@@ -44,7 +38,6 @@ import argparse
 import concurrent.futures
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -54,9 +47,8 @@ from pathlib import Path
 
 from liberatools import engine_lock, files, memory_watch, paths, processes
 
-TOOLS = Path(__file__).resolve().parent
 BUILD = 'build-0123456789abcdef'
-MIXES = ('new', 'old-new', 'new-old')
+
 OPTIONS = argparse.Namespace()
 
 
@@ -128,49 +120,6 @@ class Holder:
             self.moment(0.5)
 
 
-# --- The same holder with the old module --------------------------------------------------------------------------
-OLD_HOLDER = r'''
-$ErrorActionPreference = 'Stop'
-$spec = Get-Content -LiteralPath $args[0] -Raw | ConvertFrom-Json
-$global:HolderFile = $spec.marker; $global:HolderTest = $spec.test; $global:HolderClockDelay = $spec.clockDelay
-[IO.File]::WriteAllText("$HolderFile.pid", "$PID")
-function global:Wait-Moment([int] $Milliseconds = 200) {
-    [Threading.Thread]::Sleep($Milliseconds)
-    if (-not (Get-Process -Id $HolderTest -ErrorAction SilentlyContinue)) { [Environment]::Exit(9) }
-}
-function global:Wait-File([string] $Suffix) { while (-not [IO.File]::Exists("$HolderFile$Suffix")) { Wait-Moment } }
-function global:Get-Date {
-    if ($HolderClockDelay) { [Threading.Thread]::Sleep($HolderClockDelay) }
-    $clock = [IO.FileInfo]::new("$HolderFile.clock")
-    [datetime]::Now.AddMinutes($(if ($clock.Exists) { $clock.Length } else { 0 }))
-}
-function global:Start-Sleep([double] $Seconds, [int] $Milliseconds) {
-    if ($Seconds -eq 777) { [IO.File]::WriteAllText("$HolderFile.paused", ''); Wait-File '.go'; return }
-    [IO.File]::AppendAllText("$HolderFile.polls", '.')
-    Wait-Moment
-    while ([IO.File]::Exists("$HolderFile.hold")) { [IO.File]::WriteAllText("$HolderFile.held", ''); Wait-Moment 50 }
-}
-Import-Module $spec.module
-if ($spec.race) { $env:LIBERAFX_ENGINE_LOCK_TEST_RACE_SECONDS = 777 }
-$options = @{ Engine = $spec.lock; Purpose = $spec.purpose }
-foreach ($option in $spec.options.PSObject.Properties) { $options[$option.Name -replace '_'] = $option.Value }
-Enter-EngineLock @options
-if ($spec.waitGo) { Wait-File '.go' }
-if ($spec.child) { Start-Process -FilePath $spec.child[0] -ArgumentList @($spec.child | Select-Object -Skip 1 | ForEach-Object { "`"$_`"" }) -WindowStyle Hidden }
-if ($spec.releases) { [IO.File]::WriteAllText("$HolderFile.releasing", ''); Exit-EngineLock -Engine $spec.lock }
-[IO.File]::WriteAllText($HolderFile, '')
-while ($true) { Wait-Moment 500 }
-'''
-
-def old_module() -> str:
-    """The PowerShell module as the last commit that had it; '' when it cannot be found."""
-    def git(*arguments: str) -> str:
-        return subprocess.run(['git', '-C', str(TOOLS.parent), *arguments], capture_output=True, encoding='utf-8').stdout
-    name = 'Tools/EngineLock.psm1'
-    removed = git('log', '-1', '--diff-filter=D', '--format=%H', '--', name).strip()
-    return git('show', f'HEAD:{name}') or (git('show', f'{removed}^:{name}') if removed else '')
-
-
 # --- The test's side ------------------------------------------------------------------------------------------------
 class Failed(Exception):
     pass
@@ -179,39 +128,29 @@ class Failed(Exception):
 class Case:
     """One case: its lock folder, its holders, and what it found wrong."""
 
-    def __init__(self, name: str, mix: str, folder: Path, module: Path):
-        self.name, self.mix, self.folder, self.module = name, mix, folder, module
-        self.label = name if mix == 'new' else f'{name}, {mix}'
+    def __init__(self, name: str, folder: Path):
+        self.name = self.label = name
+        self.folder = folder
         self.markers = folder / 'markers'
         self.markers.mkdir(parents=True)
         self.room(-1_000_000, 'unreal-build')
         self.room(1_000_000)   # no case depends on the memory of this machine
         self.failures: list[str] = []
         self.running: dict[str, subprocess.Popen] = {}
-        self.made = 0
 
     def room(self, gigabytes: int, lock: str = 'tests') -> None:
         # -1_000_000 is always enough: a running Unreal build takes its own need off the free memory of this machine, which can leave less than 0.
         (self.folder / f'{lock}.room').write_text(str(gigabytes))
 
     # --- Holders -----------------------------------------------------------------------------------------
-    def command(self, name: str, lock: str, kind: str = '', child: list[str] | None = None, wait_go: bool = False,
+    def command(self, name: str, lock: str, child: list[str] | None = None, wait_go: bool = False,
                 releases: bool = False, race: bool = False, **options) -> list[str]:
         """Writes down what the holder does (no command-line quoting) and returns how to start it."""
-        if not kind:
-            kind = 'new' if self.mix == 'new' else self.mix.split('-')[self.made % 2]
-            self.made += 1
         spec = self.markers / f'{name}.json'
         spec.write_text(json.dumps({
-            'marker': str(self.markers / name), 'lock': lock, 'purpose': f'test {name} ({kind})', 'kind': kind, 'options': options,
-            'child': child or [], 'waitGo': wait_go, 'releases': releases, 'race': race, 'test': os.getpid(), 'clockDelay': OPTIONS.clock_delay,
-            'module': str(self.module)}), encoding='utf-8')
-        if kind == 'new':
-            return [sys.executable, str(Path(__file__).resolve()), '--holder', str(spec)]
-        script = self.markers / f'{kind}.ps1'
-        if not script.exists():
-            script.write_text(OLD_HOLDER, encoding='utf-8')
-        return ['pwsh', '-NoProfile', '-File', str(script), str(spec)]
+            'marker': str(self.markers / name), 'lock': lock, 'purpose': f'test {name}', 'options': options,
+            'child': child or [], 'waitGo': wait_go, 'releases': releases, 'race': race, 'test': os.getpid(), 'clockDelay': OPTIONS.clock_delay}), encoding='utf-8')
+        return [sys.executable, str(Path(__file__).resolve()), '--holder', str(spec)]
 
     def start(self, name: str, lock: str, **what) -> None:
         command = self.command(name, lock, **what)
@@ -233,13 +172,19 @@ class Case:
         process = self.running.pop(name, None)
         if process:
             process.kill()
-        since = processes.start_time(self.pid(name))
-        if since and since <= (self.markers / f'{name}.pid').stat().st_mtime:   # else it has ended, and the id is somebody else's
-            processes.stop(self.pid(name), since)
+        pid = self.pid(name)
+        since = processes.start_time(pid)
+        # One that started after the holder wrote its id is somebody else's: the holder has ended. Windows gives ids away again within seconds.
+        ours = bool(since) and since <= (self.markers / f'{name}.pid').stat().st_mtime
+        if ours:
+            processes.stop(pid, since)
         if process:
             process.wait()
-        if not processes.wait_gone(self.pid(name), OPTIONS.timeout_seconds):
-            raise Failed(f'{name} could not be stopped.')
+        deadline = time.monotonic() + OPTIONS.timeout_seconds
+        while ours and processes.start_time(pid) == since:
+            if time.monotonic() > deadline:
+                raise Failed(f'{name} could not be stopped.')
+            time.sleep(0.05)
 
     # --- Looking -----------------------------------------------------------------------------------------
     def flag(self, name: str) -> None:
@@ -322,7 +267,7 @@ class Case:
         for spec in sorted(self.markers.glob('*.json')):
             name = spec.stem
             flags = ' '.join(flag for flag in ('hold', 'held', 'paused', 'go', 'releasing') if self.has(f'{name}.{flag}'))
-            lines.append(f"    {name} ({json.loads(spec.read_text(encoding='utf-8'))['kind']}): process {self.pid(name)} "
+            lines.append(f"    {name}: process {self.pid(name)} "
                          f"{'running' if processes.is_running(self.pid(name)) else 'ended'}, holds {self.has(name)}, "
                          f"waits {self.length(f'{name}.polls')}, clock +{self.length(f'{name}.clock')} min, flags: {flags}")
             lines += [f'      {stream}| {line}' for stream in ('out', 'err') for line in self.output(name, stream).splitlines()[-6:]]
@@ -483,7 +428,7 @@ def step(case: Case) -> None:
     case.wait_lock('measure', 'measureWaits', 'the measuring job to take its lock and drain')
     case.stays('measureWaits', 'The measuring job measured while a job held a build lock.')
     # It came earlier than the step and waits for the measurement, which waits for the step: the step must not wait for it.
-    case.start('godotEarlier', 'godot', kind='new')
+    case.start('godotEarlier', 'godot')
     case.wait_ticket('godot', 'godotEarlier')
     case.stays('godotEarlier', 'A new Godot job started while a measuring job waited for the running ones.')
     case.flag('buildJob.go')
@@ -500,25 +445,24 @@ def step(case: Case) -> None:
 
 
 def compiling(case: Case) -> None:
-    # The old module knows no compile slots, so the compiles are new in every mix; the engine runs and the measuring job are not.
     case.start('godotBefore', 'godot')
     case.wait_holds('godotBefore', 'a Godot run to hold its slot')
     case.start('godotWaits', 'godot')
     case.stays('godotWaits', 'A second Godot run did not wait for the first.')
-    case.start('compileA', 'compiling', kind='new')
-    case.start('unrealA', 'compiling-unreal', kind='new')
+    case.start('compileA', 'compiling')
+    case.start('unrealA', 'compiling-unreal')
     case.wait_for(lambda: case.has('compileA') and case.has('unrealA'), 'a Godot compile and an Unreal build to run beside a Godot run')
-    case.start('compileC', 'compiling', kind='new')
+    case.start('compileC', 'compiling')
     case.stays('compileC', 'A third compile ran while both slots were held.')
     case.stop('godotBefore')
     case.wait_holds('godotWaits', 'the waiting Godot run while every compile slot is held')
     # The second Unreal build waits for the first and leaves the free slot to others.
-    case.start('unrealB', 'compiling-unreal', kind='new')
+    case.start('unrealB', 'compiling-unreal')
     case.stays('unrealB', 'Two Unreal builds ran at once.')
     case.stop('compileA')
     case.wait_holds('compileC', 'the third compile, as the waiting Unreal build holds no compile slot')
     # unrealB is the next Unreal build and waits for a compile slot when the measurement begins. It holds nothing.
-    case.start('compileD', 'compiling', kind='new')
+    case.start('compileD', 'compiling')
     case.stays('compileD', 'A third compile ran while both slots were held.')
     case.suspend('unrealB')
     case.stop('unrealA')
@@ -531,7 +475,7 @@ def compiling(case: Case) -> None:
     case.start('measure', 'measure', drain_minutes=60)
     case.wait_lock('measure', 'measure', 'the measuring job to take its lock and drain')
     case.stays('measure', 'The measuring job measured while others compiled.')
-    case.start('compileNew', 'compiling', kind='new')
+    case.start('compileNew', 'compiling')
     case.stays('compileNew', 'A new compile started while a measuring job waited for the running ones.')
     case.stop('compileC')
     case.stays('unrealB', 'A waiting Unreal build started while a measuring job waited for the running compiles.')
@@ -549,17 +493,17 @@ def together(case: Case) -> None:
             if case.is_locked_by(lock, name):
                 case.failures.append(f'[{case.label}] {name} waits with {lock} in its hand.')
     for name in ('compileA', 'compileB'):
-        case.start(name, 'compiling', kind='new')
+        case.start(name, 'compiling')
         case.wait_holds(name, 'the first two compiles')
-    case.start('unreal1', 'compiling-unreal', kind='new')
+    case.start('unreal1', 'compiling-unreal')
     case.stays('unreal1', 'An Unreal build ran while both compile slots were held.')
     holds_nothing('unreal1')
     # 2026-12-23: the landing waited 15 minutes for an Unreal build that waited itself.
-    case.start('ciUnreal', 'compiling-unreal-first', kind='new')
+    case.start('ciUnreal', 'compiling-unreal-first')
     case.wait_holds('ciUnreal', 'the Unreal build of the CI while one of an agent waits for a compile slot')
-    case.start('unreal2', 'compiling-unreal', kind='new')
+    case.start('unreal2', 'compiling-unreal')
     case.stays('unreal2', 'Two Unreal builds ran at once.')
-    case.start('compileC', 'compiling', kind='new')
+    case.start('compileC', 'compiling')
     case.stays('compileC', 'A third compile of an agent ran.')
     case.stop('compileA')
     case.wait_holds('compileC', 'the compile behind two Unreal builds that cannot start')
@@ -567,7 +511,7 @@ def together(case: Case) -> None:
     holds_nothing('unreal1')
     # Now the Unreal builds could start, but for the compile slots: the first has its old place again, before a later compile.
     case.stop('ciUnreal')
-    case.start('compileD', 'compiling', kind='new')
+    case.start('compileD', 'compiling')
     case.wait_ticket('compile', 'compileD')
     case.stays('unreal1', 'An agent took the compile slot of the CI.')
     case.stop('compileB')
@@ -585,20 +529,20 @@ def together(case: Case) -> None:
 
 def first(case: Case) -> None:
     # The local CI compiles while agents hold every slot, and is the next in the queue of the Unreal builds.
-    case.start('agentUnreal', 'compiling-unreal', kind='new')
+    case.start('agentUnreal', 'compiling-unreal')
     case.wait_holds('agentUnreal', 'an Unreal build of an agent')
-    case.start('agentGodot', 'compiling', kind='new')
+    case.start('agentGodot', 'compiling')
     case.wait_holds('agentGodot', 'a compile of an agent')
-    case.start('agentNext', 'compiling-unreal', kind='new')
+    case.start('agentNext', 'compiling-unreal')
     case.stays('agentNext', 'Two Unreal builds ran at once.')
-    case.start('agentLast', 'compiling', kind='new')
+    case.start('agentLast', 'compiling')
     case.stays('agentLast', 'A third compile of an agent ran.')
-    case.start('ci', 'compiling-first', kind='new')
+    case.start('ci', 'compiling-first')
     case.wait_holds('ci', 'a compile of the CI while agents hold both slots')
     case.stays('agentLast', 'An agent took the slot of the CI.')
     case.stop('ci')
     case.stays('agentLast', 'An agent took the slot of the CI.')
-    case.start('ciUnreal', 'compiling-unreal-first', kind='new')
+    case.start('ciUnreal', 'compiling-unreal-first')
     case.wait_lock('unreal-build.wait', 'ciUnreal', 'the Unreal build of the CI to queue')
     case.stop('agentUnreal')
     case.wait_holds('ciUnreal', 'the Unreal build of the CI, before the agent that waited longer')
@@ -611,9 +555,9 @@ def first(case: Case) -> None:
 def extra(case: Case) -> None:
     # 2026-12-23: agents were allowed a third slot for short jobs, and passed the CI's build again and again.
     for name in ('agent1', 'agent2'):
-        case.start(name, 'compiling', kind='new')
+        case.start(name, 'compiling')
         case.wait_holds(name, 'the first two compiles')
-    case.start('extra1', 'compiling-extra', kind='new')
+    case.start('extra1', 'compiling-extra')
     case.wait_holds('extra1', 'a third compile while the CI does not wait')
     # The CI of a checkout from before the tickets: only its command line tells of it.
     waiter, runner = case.markers / 'Invoke-WithEngineLock.py', case.markers / 'LocalCi.py'
@@ -622,7 +566,7 @@ def extra(case: Case) -> None:
     old_ci = subprocess.Popen([sys.executable, str(runner), 'run'], **processes.hidden_window())
     try:
         case.wait_for(lambda: len(processes.tree(old_ci.pid)) > 1, 'the CI job of an old copy')
-        case.start('extra2', 'compiling-extra', kind='new')
+        case.start('extra2', 'compiling-extra')
         case.stays('extra2', 'A fourth compile ran.')
         case.stop('extra1')
         case.stays('extra2', 'An agent took the third slot while a CI job of an old copy waited.')
@@ -630,9 +574,9 @@ def extra(case: Case) -> None:
         processes.stop_tree(old_ci.pid)
         old_ci.wait()
     case.wait_holds('extra2', 'the third slot for an agent when the CI waits no more')
-    case.start('extra3', 'compiling-extra', kind='new')
+    case.start('extra3', 'compiling-extra')
     case.stays('extra3', 'A fourth compile ran.')
-    case.start('ci', 'compiling-first', kind='new')
+    case.start('ci', 'compiling-first')
     case.stays('ci', 'The CI compiled in a slot that is taken.')
     # The CI is between two tries when the slot gets free: only its ticket tells of it.
     case.suspend('ci')
@@ -655,22 +599,22 @@ def memory(case: Case) -> None:
     # An Unreal build waits for memory with nothing in its hand; that of the CI is the next one after some minutes.
     case.room(1_000_000, 'unreal-build')
     for name in ('agentA', 'agentB'):
-        case.start(name, 'compiling', kind='new')
+        case.start(name, 'compiling')
         case.wait_holds(name, 'two compiles')
-    case.start('ciUnreal', 'compiling-unreal-first', kind='new')
+    case.start('ciUnreal', 'compiling-unreal-first')
     case.stays('ciUnreal', 'The Unreal build started without memory for it.')
     if any(case.is_locked_by(lock, 'ciUnreal') for lock in ('compile.slot3', 'unreal-build', 'compile.wait')):
         case.failures.append(f'[{case.label}] The Unreal build of the CI holds something while it waits for memory.')
-    case.start('agentC', 'compiling', kind='new')
+    case.start('agentC', 'compiling')
     case.stays('agentC', 'A third compile ran.')
     case.stop('agentA')
     case.wait_holds('agentC', 'a compile of an agent in the first minutes')
     case.step_clock('ciUnreal', 6)
     case.wait_lock('compile.wait', 'ciUnreal', 'the Unreal build of the CI to become the next one')
-    case.start('agentD', 'compiling', kind='new')
+    case.start('agentD', 'compiling')
     case.stop('agentB')
     case.stays('agentD', 'An agent started to compile before the CI, which has waited for memory for minutes.')
-    case.start('ciGodot', 'compiling-first', kind='new')
+    case.start('ciGodot', 'compiling-first')
     case.wait_holds('ciGodot', 'another compile of the CI')
     case.stop('ciGodot')
     case.stays('ciUnreal', 'The Unreal build started without memory for it.')
@@ -681,11 +625,11 @@ def memory(case: Case) -> None:
     case.room(1_000_000, 'unreal-build')
     case.stop('ciUnreal')
     case.wait_holds('agentD', 'the compile of the agent that let the CI pass')
-    case.start('agentUnreal', 'compiling-unreal', kind='new')
+    case.start('agentUnreal', 'compiling-unreal')
     case.stop('agentC')
     case.stays('agentUnreal', 'The Unreal build of an agent started without memory for it.')
     case.step_clock('agentUnreal', 6)
-    case.start('agentE', 'compiling', kind='new')
+    case.start('agentE', 'compiling')
     case.wait_holds('agentE', 'a compile while the Unreal build of an agent waits for memory')
     case.stays('agentUnreal', 'The Unreal build of an agent started without memory for it.')
     case.stop('agentD')
@@ -697,12 +641,12 @@ def checking(case: Case) -> None:
     # Does it compile? Such a build runs beside the compiles, a second one while there is memory, and nobody waits for them.
     case.room(1_000_000, 'check')
     for name in ('agentA', 'agentB'):
-        case.start(name, 'compiling', kind='new')
+        case.start(name, 'compiling')
         case.wait_holds(name, 'two compiles')
-    case.start('check0', 'check', kind='new')
+    case.start('check0', 'check')
     case.wait_holds('check0', 'the first check beside two compiles')
     for name in ('check1', 'check2'):
-        case.start(name, 'check', kind='new')
+        case.start(name, 'check')
         case.wait_ticket('check', name)
     case.stays('check1', 'A second check ran without memory for it.')
     case.suspend('check1')
@@ -711,7 +655,7 @@ def checking(case: Case) -> None:
     case.resume('check1')
     case.wait_holds('check1', 'the second check with memory for it')
     case.stays('check2', 'Three checks at once.')
-    case.start('ci', 'compiling-unreal-first', kind='new')
+    case.start('ci', 'compiling-unreal-first')
     case.wait_holds('ci', 'the CI beside a check')
     case.stop('check1')
     case.wait_holds('check2', 'the third check')
@@ -721,7 +665,7 @@ def checking(case: Case) -> None:
     for name in ('agentA', 'agentB', 'ci'):
         case.stop(name)
     case.stays('measure', 'The machine was measured during a check.')
-    case.start('check3', 'check', kind='new')
+    case.start('check3', 'check')
     case.stop('check2')
     case.wait_holds('measure', 'the measurement after the check')
     case.stays('check3', 'A check started during a measurement.')
@@ -730,20 +674,20 @@ def checking(case: Case) -> None:
 def testing(case: Case) -> None:
     # Two jobs have built and go on with their tests: others compile, and the second one's tests wait for memory in the order of the tickets.
     for name in ('job1', 'job2'):
-        case.start(name, 'compiling', kind='new', child=case.command(f'{name}Tests', 'tests', kind='new'), wait_go=True)
+        case.start(name, 'compiling', child=case.command(f'{name}Tests', 'tests'), wait_go=True)
         case.wait_lock('compile' if name == 'job1' else 'compile.slot2', name, 'two compiles')
-    case.start('next1', 'compiling', kind='new')
+    case.start('next1', 'compiling')
     case.stays('next1', 'A third compile ran.')
     case.flag('job1.go')
     case.wait_holds('job1Tests', 'the tests of the first job')
     case.wait_holds('next1', 'the next compile while the tests run')
-    case.start('next2', 'compiling', kind='new')
+    case.start('next2', 'compiling')
     case.stays('next2', 'A third compile ran.')
     case.flag('job2.go')
     case.wait_ticket('tests', 'job2Tests')
     case.wait_holds('next2', 'the next compile while the tests of the second job only wait')
     case.stays('job2Tests', 'Two test runs without memory for the second.')
-    case.start('later', 'tests', kind='new')
+    case.start('later', 'tests')
     case.wait_ticket('tests', 'later')
     case.suspend('job2Tests')
     case.room(-1_000_000)
@@ -765,29 +709,25 @@ def testing(case: Case) -> None:
 
 
 def order(case: Case) -> None:
-    # Who waits longest is next. The waiters are new in every mix; in the mixed ones two older copies, which know no tickets, wait too.
+    # Who waits longest is next.
     case.start('running', 'godot')
     case.wait_holds('running', 'a Godot job to hold its slot')
     waiters = [f'waiter{number}' for number in range(1, 8)]
     for name in waiters:
-        case.start(name, 'godot', kind='new')
+        case.start(name, 'godot')
         case.wait_ticket('godot', name)
-    older = [] if case.mix == 'new' else ['older1', 'older2']
-    for name in older:
-        case.start(name, 'godot', kind='old')
-        case.wait_for(lambda: case.length(f'{name}.polls') > 0, f'{name} to wait')
     case.stays(waiters[-1], 'A Godot job did not wait.')
     # One waiter is killed: its ticket stays behind and must hold nobody up.
     case.stop(waiters.pop(2))
     killed = case.pid('waiter3')
     served, holder = [], 'running'
-    while len(served) < len(waiters) + len(older):
+    while len(served) < len(waiters):
         case.stop(holder)   # killed as well: its slot is stale
-        left = [name for name in waiters + older if name not in served]
+        left = [name for name in waiters if name not in served]
         case.wait_for(lambda: any(map(case.has, left)), 'a waiting job to take the freed slot')
         holder = next(filter(case.has, left))
         served.append(holder)
-    if [name for name in served if name not in older] != waiters:
+    if served != waiters:
         case.failures.append(f'[{case.label}] The jobs came as {waiters}, and got the slot as {served}.')
     if killed in case.tickets('godot') or case.tickets('godot'):
         case.failures.append(f'[{case.label}] Tickets were left: {list(case.tickets("godot").values())}')
@@ -800,7 +740,7 @@ def tickets(case: Case) -> None:
     for file in (gone, reused, silent):
         file.touch()
     os.utime(silent, (1, 1))
-    case.start('after', 'godot', kind='new')
+    case.start('after', 'godot')
     case.wait_holds('after', 'a Godot job behind three tickets that do not count')
     if gone.exists() or reused.exists() or not silent.exists():
         case.failures.append(f'[{case.label}] Not exactly the tickets of the ended processes were removed: {list(case.tickets("godot").values())}')
@@ -810,11 +750,11 @@ def tickets(case: Case) -> None:
     living = case.folder / f'unity.7.s1.{test}.{start}.ticket'
     living.touch()
     os.utime(living, (time.time() + 3600,) * 2)
-    case.start('second', 'unity', kind='new')
+    case.start('second', 'unity')
     case.wait_holds('second', 'a job that counts two slots to take the one that the job before it does not count')
-    case.start('third', 'unity', kind='new')
+    case.start('third', 'unity')
     case.stays('third', 'A job took the slot that an earlier one waits for.')
-    case.start('exclusive', 'unity', kind='new', exclusive=True)
+    case.start('exclusive', 'unity', exclusive=True)
     case.stays('exclusive', 'An exclusive job passed the earlier ones.')
     if case.lock_file('unity.wait').exists():
         case.failures.append(f'[{case.label}] An exclusive job closed the queue before its turn.')
@@ -829,7 +769,6 @@ CASES = {case.__name__: case for case in (order, tickets, compiling, together, f
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--case', choices=CASES, action='append')
-    parser.add_argument('--mix', choices=MIXES, action='append')
     parser.add_argument('--timeout-seconds', type=float, default=300)
     parser.add_argument('--parallel', type=int, default=4)
     parser.add_argument('--clock-delay', type=int, default=0, help='milliseconds')
@@ -840,13 +779,7 @@ def main() -> int:
     begin = time.monotonic()
     root = Path(tempfile.mkdtemp(prefix='liberafx-lock-slots-', dir=paths.scratch_root()))
     try:
-        powershell = bool(shutil.which('pwsh'))
-        module = root / 'EngineLock.psm1'
-        module.write_text(old_module() if powershell else '', encoding='utf-8')
-        has_old = module.stat().st_size > 0
-        cases = [Case(name, mix, root / f'{name}-{mix}', module)
-                 for mix in OPTIONS.mix or MIXES if mix == 'new' or has_old
-                 for name in OPTIONS.case or CASES]
+        cases = [Case(name, root / name) for name in OPTIONS.case or CASES]
         with concurrent.futures.ThreadPoolExecutor(OPTIONS.parallel) as pool:
             failures = [failure for result in pool.map(Case.run, cases) for failure in result]
     finally:
@@ -858,8 +791,6 @@ def main() -> int:
     print(f"OK ({'; '.join(case.label for case in cases)}) in {time.monotonic() - begin:.0f}s: Unity runs share two slots, an exclusive job "
           'waits for all of them, the measuring lock keeps the machine quiet and gives the lock back while a long job drains, then keeps '
           'it until quiet; steps of running jobs are not held back; who waits longest is next; no engine run waits for a compile.')
-    if not has_old:
-        print('NOT CHECKED: beside the old PowerShell module (no PowerShell here, or no git history).')
     return 0
 
 

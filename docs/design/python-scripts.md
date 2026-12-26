@@ -158,8 +158,8 @@ timing scripts end with 75 when an engine outside every lock kept them from meas
 exceptions. GitHub runs that command in `build.yml`, and the local CI on every candidate, where the request that brings such a file is refused before anything is built.
 
 - The steps in `build.yml` stay `shell: pwsh`: GitHub has it on all three systems, they set variables and call programs, and none calls a `.ps1` any more.
-- Left on purpose: `local_ci/build.py` still takes the installer's `.ps1` in a commit that has no `.py`, and `Test-EngineLockSlots.py` the old lock
-  module from git history; both can go when no commit and no checkout from before #315 is tested any more. `AppUpdateService` writes a small `.cmd`
+- Left on purpose: `local_ci/build.py` still takes the installer's `.ps1` in a commit that has no `.py`; it can go when no commit
+  from before #315 is tested any more. The old lock module is no longer tested (2026-12-26): no checkout is left that takes a lock with it. `AppUpdateService` writes a small `.cmd`
   when it updates the editor on Windows; that is the product's, not a file of the repository.
 - `docs/` shows commands in PowerShell notation where users type them; that is notation, not a script.
 

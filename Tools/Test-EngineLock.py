@@ -1,6 +1,6 @@
 """Checks what one process does with Tools/liberatools/engine_lock.py: names, slot counts, the record in the file, entering
-again, timeouts, what is left behind; and the command Tools/Invoke-WithEngineLock.py. Several processes against each other, the
-old PowerShell module included: Test-EngineLockSlots.py. Uses a private lock folder."""
+again, timeouts, what is left behind; and the command Tools/Invoke-WithEngineLock.py. Several processes against each
+other: Test-EngineLockSlots.py. Uses a private lock folder."""
 import json
 import os
 import subprocess
