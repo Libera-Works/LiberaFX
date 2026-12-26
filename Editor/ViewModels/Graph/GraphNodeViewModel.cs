@@ -167,7 +167,10 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     /// <summary>#117: a node whose definition is missing; kept whole, shown with its original type, cannot be exported.</summary>
     public bool IsUnknownNode => UnknownNodes.IsUnknown(BaseDefinition);
     public string UnknownNodeText => !IsUnknownNode ? string.Empty :
-        LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value);
+        !IsSealedNode ? LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value) :
+        LocalizationService.Shared.Get("Editor.SealedNode.Label", UnknownNodes.AboutSealed(_parameters).Version, UnknownNodes.AboutSealed(_parameters).Reason);
+    public string UnknownNodeHelp => !IsUnknownNode ? string.Empty : LocalizationService.Shared.Get(IsSealedNode ? "Editor.SealedNode.Help" : "Editor.UnknownNode.Help");
+    private bool IsSealedNode => UnknownNodes.IsSealed(BaseDefinition.Kind);
     public IBrush UnknownNodeBrush => ThemeSettingsService.EditorBrush("GraphSignal");
     public bool IsGpuParticle => GpuParticleEditorService.IsGpu(Definition.Kind);
     /// <summary>A Vertex Animation shows the middle of its movement (#351), in every graph.</summary>
@@ -249,7 +252,10 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     // An image node is already as high as its picture, so it repeats its type only when it was renamed.
     public bool ShowPortType => HasPorts && !IsAnyReroute && Definition.Kind != GraphNodeKind.GraphGroup &&
         (!HasPicture || DisplayName != OriginalNodeName);
-    public string OriginalNodeName => LocalizationService.Shared.GetNodeLabel(BaseDefinition.DisplayNameKey, BaseDefinition.Name);
+    /// <summary>What the node is, under the name that the author gave it. A sealed card says what it holds.</summary>
+    public string OriginalNodeName => !IsSealedNode ? KindLabel(BaseDefinition)
+        : UnknownNodes.AboutSealed(_parameters).Kind is var inside && GraphNodeDefinition.TryFind(inside, out var known) ? KindLabel(known!) : inside;
+    private static string KindLabel(GraphNodeDefinition definition) => LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name);
     public int InputColumnSpan => Definition.OutputPorts is not null && OutputPorts.Count == 0 ? 3 : 1;
     // These are authored sources. Keep old relay connections readable in saved projects,
     // but do not offer an input connector on new constant/event nodes.

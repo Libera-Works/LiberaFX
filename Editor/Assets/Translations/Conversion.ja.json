@@ -1,0 +1,9 @@
+{
+  "Conversion.Title": "以前の版から変換しました：{0}",
+  "Conversion.Intro": "このファイルは以前の版の LIBERA FX で作られています。今の形に変換して開きました。ディスク上のファイルは保存した時に変わり、元のファイルは末尾に ~ の付いた名前で隣に残ります。",
+  "Conversion.CouldNotConvert": "変換できないノード",
+  "Conversion.CouldNotConvert.Help": "元の内容をすべて持ったまま、閉じたカードで待っています。書き出す前に差し替えるか消してください。",
+  "Conversion.PleaseCheck": "確認してください",
+  "Conversion.PleaseCheck.Help": "変換しましたが、どこかが前と違うかもしれません。",
+  "Conversion.Changed": "自動で変わったもの"
+}

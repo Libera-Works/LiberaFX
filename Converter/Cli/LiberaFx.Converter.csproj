@@ -14,6 +14,7 @@
   <Import Project="..\..\Tools\Packaging\PublishedFiles.targets" />
   <ItemGroup>
     <ProjectReference Include="..\Gpu\LiberaFx.Converter.Gpu.csproj" />
+    <ProjectReference Include="..\..\Conversion\LiberaFx.Conversion\LiberaFx.Conversion.csproj" />
     <ProjectReference Include="..\..\SDK\LiberaFx.Shaders.Backends\LiberaFx.Shaders.Backends.csproj" />
     <Compile Include="..\..\Editor\Models\Commands\GraphChange.cs" Link="Models\Commands\GraphChange.cs" />
     <Compile Include="..\..\Editor\Models\Commands\GraphSharing.cs" Link="Models\Commands\GraphSharing.cs" />
@@ -259,6 +260,7 @@
     <Compile Include="..\..\Editor\Models\Project\LiberaFxProjectDocument.cs" Link="Models\LiberaFxProjectDocument.cs" />
     <Compile Include="..\..\Editor\Models\Project\ProjectDependencies.cs" Link="Models\ProjectDependencies.cs" />
     <Compile Include="..\..\Editor\Models\FormatVersions.cs" Link="Models\FormatVersions.cs" />
+    <Compile Include="..\..\Editor\Services\Project\FileConversion.cs" Link="Services\FileConversion.cs" />
     <Compile Include="..\..\Editor\Services\Project\ProjectDocumentReader.cs" Link="Services\ProjectDocumentReader.cs" />
     <Compile Include="..\..\Editor\Services\Project\CardSize.cs" Link="Services\CardSize.cs" />
     <Compile Include="..\..\Editor\Services\Project\GraphColumns.cs" Link="Services\GraphColumns.cs" />

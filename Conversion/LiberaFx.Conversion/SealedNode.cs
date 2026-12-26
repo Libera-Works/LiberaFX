@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -13,6 +14,12 @@ public static partial class SealedNode
     public const string ParameterId = "sealed";
 
     public static bool Is(string? kind) => kind is not null && kind.StartsWith(KindPrefix, StringComparison.Ordinal);
+
+    /// <summary>What the card says about itself: the version and the kind of the node inside, and why it could not be converted.</summary>
+    public static (int Version, string Reason, string Kind)? About(JsonElement content) =>
+        content.ValueKind == JsonValueKind.Object && content.TryGetProperty("version", out var version) && version.TryGetInt32(out var number) &&
+        content.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String
+            ? (number, reason.GetString()!, content.TryGetProperty("node", out var node) && node.ValueKind == JsonValueKind.Object && node.TryGetProperty("Kind", out var kind) ? kind.ToString() : "?") : null;
 
     internal static bool Is(JsonObject node) => Is(RawGraph.Text(node, "Kind"));
 

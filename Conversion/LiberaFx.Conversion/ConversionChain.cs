@@ -53,7 +53,15 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
         return new(changed, run.Notes);
     }
 
-    private void CheckVersion(int version)
+    /// <summary>False when no file can need this chain: then there is nothing to parse.</summary>
+    public bool HasSteps => numbered.Count + practice.Count > 0;
+
+    internal bool HasPractice => practice.Count > 0;
+
+    // A sealed card counts, too: it may open now.
+    internal bool IsPracticeForm(JsonObject node) => SealedNode.Is(node) || practice.Any(step => Run.IsOldForm(step, node));
+
+    internal void CheckVersion(int version)
     {
         if (version > CurrentVersion) throw new InvalidDataException($"The file was made with a newer version of LIBERA FX (format {version}; this one reads up to {CurrentVersion}).");
         if (version < 1) throw new InvalidDataException($"There is no format version {version}.");
@@ -87,6 +95,11 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
                 var before = isOld ? node.DeepClone().AsObject() : null; // with its inner graphs as they are now
                 var notes = Notes.Count;
                 if (node["ChildGraph"] is JsonObject child) changed |= Level(step, from, child, node, Path(path, node));
+                if (RawGraph.LibraryCopy(node) is { } library && Level(step, from, library, null, Path(path, node)))
+                {
+                    RawGraph.SetLibraryCopy(node, library);
+                    changed = true;
+                }
                 if (isOld) old.Add((id, before, notes));
             }
             if (old.Count == 0) return changed;
@@ -159,9 +172,17 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
                 // Looked for each time: a card that fails puts copies of all nodes in the graph, and one that opens may take another node in.
                 if (Find(graph, id) is not { } card) continue;
                 if (SealedNode.Is(card)) changed |= _cards.Contains(id) && TryCard(graph, owner, path, card);
-                else if (card["ChildGraph"] is JsonObject child) changed |= TryAgain(child, card, Path(path, card));
+                else changed |= TryInside(card, path);
             }
             return changed;
+        }
+
+        private bool TryInside(JsonObject node, string path)
+        {
+            var changed = node["ChildGraph"] is JsonObject child && TryAgain(child, node, Path(path, node));
+            if (RawGraph.LibraryCopy(node) is not { } library || !TryAgain(library, null, Path(path, node))) return changed;
+            RawGraph.SetLibraryCopy(node, library);
+            return true;
         }
 
         private bool TryCard(JsonObject graph, JsonObject? owner, string path, JsonObject card)
@@ -190,15 +211,14 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
                 Notes.Add(reason with { NodeId = id, Path = Path(path, card) });
                 return false;
             }
-            foreach (var node in RawGraph.Nodes(graph).Where(node => !others.Contains(RawGraph.Id(node))))
-                if (node["ChildGraph"] is JsonObject child) TryAgain(child, node, Path(path, node));
+            foreach (var node in RawGraph.Nodes(graph).Where(node => !others.Contains(RawGraph.Id(node)))) TryInside(node, path);
             if (Notes.Count == 0) Notes.Add(new(ConversionNoteKind.Changed, content.Step!, id, Path(path, content.Node), "This node could be opened again."));
             Notes.InsertRange(0, earlier);
             return true;
         }
 
         // A step that cannot even look at a node fails again in Convert, and the node becomes a card.
-        private static bool IsOldForm(IConversionStep step, JsonObject node)
+        public static bool IsOldForm(IConversionStep step, JsonObject node)
         {
             try { return step.IsOldForm(node); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { return true; }

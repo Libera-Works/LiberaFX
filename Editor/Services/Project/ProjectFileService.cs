@@ -41,7 +41,7 @@ public sealed class ProjectFileService
             var from = workspace.ProjectFilePath;
             snapshot = EffectNodeAssets.RebaseLinks(snapshot, from, targetPath);
             if (!EffectNodeAssets.SameFolder(from, targetPath))
-                history = history.Rewrite(state => EffectNodeAssets.RebaseLinks(state, from, targetPath));
+                history = history.Rewrite(state => EffectNodeAssets.RebaseLinks(state, from, targetPath), EffectNodeSchema.ParameterId);
         }
         GraphValidator.ValidateDocument(snapshot);
         if (snapshot.ResourceIdentities is { } resourceIdentities)

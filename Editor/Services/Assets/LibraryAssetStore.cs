@@ -142,7 +142,9 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
         TAsset asset;
         try
         {
-            asset = JsonSerializer.Deserialize<TAsset>(stream, Options) ?? throw new InvalidDataException("Library asset is empty.");
+            var bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            asset = JsonSerializer.Deserialize<TAsset>(Project.FileConversion.Convert(bytes).Bytes.Span, Options) ?? throw new InvalidDataException("Library asset is empty.");
         }
         catch (JsonException ex)
         {

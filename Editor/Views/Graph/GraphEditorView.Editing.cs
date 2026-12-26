@@ -8,10 +8,10 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
-using System.Text.Json;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -374,7 +374,7 @@ public partial class GraphEditorView : UserControl
                 ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Editor.ClipboardUnavailable"));
             var nodes = graph.SelectedNodes.ToArray();
             var revision = graph.History.CurrentNodeId;
-            var text = ClipboardPrefix + JsonSerializer.Serialize(graph.CreateClipboardSnapshot());
+            var text = GraphClipboard.Write(graph.CreateClipboardSnapshot());
             await clipboard.SetTextAsync(text);
             if (cut)
             {
@@ -405,18 +405,15 @@ public partial class GraphEditorView : UserControl
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard
                 ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Editor.ClipboardUnavailable"));
-            var text = await clipboard.TryGetTextAsync();
-            if (text is null || text.Length > 1_000_000 ||
-                !text.StartsWith(ClipboardPrefix, StringComparison.Ordinal))
+            if (GraphClipboard.Read(await clipboard.TryGetTextAsync(), out var toCheck) is not { } snapshot)
             {
                 graph.SetConnectionStatus("Editor.ClipboardNotNodes");
                 return;
             }
 
-            var snapshot = JsonSerializer.Deserialize<GraphSnapshot>(text[ClipboardPrefix.Length..])
-                ?? throw new InvalidDataException(LocalizationService.Shared.Get("Editor.ClipboardEmpty"));
             graph.PasteSnapshot(snapshot, _pastePosition.X, _pastePosition.Y);
             _pastePosition = new Point(_pastePosition.X + 24, _pastePosition.Y + 24);
+            if (toCheck.Count > 0) graph.SetConnectionStatus("Editor.PastedToCheck", toCheck.Count, toCheck[0].Path, toCheck[0].Text);
         }
         catch (Exception ex)
         {

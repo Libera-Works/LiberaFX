@@ -95,7 +95,7 @@ public sealed partial class GraphWorkspaceViewModel
             var after = EffectNodeAssets.RebaseLinks(before, previousProjectPath, current);
             if (!ReferenceEquals(before, after)) RestoreSnapshotForCommand(after);
         }
-        _history.RewriteStates(state => EffectNodeAssets.RebaseLinks(state, previousProjectPath, current));
+        _history.RewriteStates(state => EffectNodeAssets.RebaseLinks(state, previousProjectPath, current), EffectNodeSchema.ParameterId);
 
         static string? Folder(string? project) => project is null ? null : Path.GetDirectoryName(Path.GetFullPath(project));
     }

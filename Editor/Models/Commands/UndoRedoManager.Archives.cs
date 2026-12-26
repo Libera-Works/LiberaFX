@@ -30,13 +30,13 @@ public sealed partial class UndoRedoManager
 
     /// <summary>Passes every state of the history, the compressed ones too, through <paramref name="rewrite"/>. It is no
     /// edit: entries, branches and the current position stay (#353: the project moved to another folder).</summary>
-    public void RewriteStates(Func<GraphSnapshot, GraphSnapshot> rewrite)
+    public void RewriteStates(Func<GraphSnapshot, GraphSnapshot> rewrite, string mark)
     {
         ArgumentNullException.ThrowIfNull(rewrite);
         if (_disposed) return;
         CancelCompression(); // a block being compressed now holds the states from before
         var blocks = _nodesById.Values.Select(node => node.Archive).OfType<UndoHistoryArchive>()
-            .DistinctBy(block => block.Id).ToDictionary(block => block.Id, block => block.Rewrite(rewrite));
+            .DistinctBy(block => block.Id).ToDictionary(block => block.Id, block => block.Rewrite(rewrite, mark));
         foreach (var node in _nodesById.Values)
         {
             if (node.Archive is { } archive) node.Archive = blocks[archive.Id];
@@ -45,6 +45,20 @@ public sealed partial class UndoRedoManager
         foreach (var id in _expandedArchives.Where(blocks.ContainsKey)) blocks[id].SetExpanded(true);
         OnStateChanged();
         QueueColdCompression();
+    }
+
+    /// <summary>#564: converts the blocks of an earlier version that hold <paramref name="mark"/>, beside the work of the author, who can go on: a
+    /// block does not change, and the new one takes its place when it is ready.</summary>
+    public async Task ConvertOldBlocksAsync(string mark, IProgress<(int Done, int All)> progress)
+    {
+        var blocks = _nodesById.Values.Select(node => node.Archive).OfType<UndoHistoryArchive>().DistinctBy(block => block.Id)
+            .Where(block => block.Old?.Mentions(mark) == true).ToArray();
+        var (done, all) = (0, blocks.Sum(block => block.Count));
+        foreach (var block in blocks)
+        {
+            var renewed = await Task.Run(() => block.Renew(() => { if (++done % 10 == 0) progress.Report((done, all)); }));
+            foreach (var node in _nodesById.Values.Where(node => node.Archive?.Id == block.Id)) node.Archive = renewed;
+        }
     }
 
     private void QueueColdCompression()
@@ -467,8 +481,12 @@ public sealed partial class UndoRedoManager
         if (maximum > 1) keep.Add(snapshot.RootId);
         foreach (var entry in snapshot.Entries.Reverse())
             if (keep.Count < maximum) keep.Add(entry.Id);
-        // Old intermediate states and branches go. The blocks they shared with others are made anew.
+        // Old intermediate states and branches go. The blocks they shared with others are made anew, but not those of an earlier version (#564).
         var kept = snapshot.Keep(keep);
-        return kept with { Entries = kept.Entries.Select(entry => entry.In(null, 0, entry.State)).ToArray(), Archives = [] };
+        return kept with
+        {
+            Entries = kept.Entries.Select(entry => entry.Archive?.Old is not null ? entry : entry.In(null, 0, entry.State)).ToArray(),
+            Archives = kept.Archives.Where(block => block.Old is not null).ToArray()
+        };
     }
 }

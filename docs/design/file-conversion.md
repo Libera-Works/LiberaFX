@@ -1,6 +1,6 @@
 # Opening files of earlier versions: the chain of steps (#564)
 
-Status: decided 2026-12-26. Built: the frame (item 1 of the order of work) and the Undo history; no step and no caller yet. The interface is agreed with the author of the first step (#562).
+Status: decided 2026-12-26. Built: the frame and opening in the editor (items 1 and 2 of the order of work); no step yet. The interface is agreed with the author of the first step (#562).
 What a file holds and which numbers it has: [format-versions.md](format-versions.md).
 
 ## In one paragraph
@@ -50,7 +50,7 @@ For a GPU particle the step reaches the node, the program in its `gpuState` and 
 ## What the frame promises
 
 1. **Every graph is visited once, inner levels first:** the project, nested graphs, the states of the Undo history that
-   somebody goes back to (see below), the graph of a `.lfxgroup`, the graph text of a Point Set library, and the clipboard.
+   somebody goes back to (see below), the graph of a `.lfxgroup`, the copy of a Point Set library that a card holds as a text, and the clipboard.
 2. **Graphs that a step creates are not visited again** in the same step. The next step sees them.
 3. **"Could not convert" seals the whole node** as it was before the step, with its inner graphs. The rest of the file goes on.
 4. **Order is kept** (nodes, connections, kernels), and fields that nobody knows are kept.
@@ -110,7 +110,7 @@ tool's own is refused with "made with a newer version of LIBERA FX", and nothing
 - Saving writes the new form. The first time, the original is kept beside it as `<name>.v<N>.lfxproj~`; an existing one is never
   written over.
   - *Why `~` and not `.bak`:* Unity would import a `.bak` file and put a `.meta` file beside it; it skips names that end with `~`.
-    Unreal and Godot import only the extensions that they know, and this is none. Item 2 checks this in the three engines.
+    Unreal and Godot import only the extensions that they know, and this is none. Checked 2026-12-26: Unity 6.3 makes a `.meta` file for a `.lfxproj` and none for a `.lfxproj~`; Godot 4.8 makes nothing; the folder watcher of Unreal takes only the extensions of its factories, and there is none for this one (read in its source, not run).
   - No tool of ours takes it for a project: `upgrade`, `batch`, the catalogs and the file windows look for the extension `.lfxproj`
     exactly. A test for `upgrade` and `batch` covers it.
   - It does not belong in version control, which has the original anyway. The manual suggests the lines `*.lfxproj~` and `*.lfxgroup~`

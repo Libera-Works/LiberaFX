@@ -228,6 +228,7 @@ public static class PointSetLibrary
         var link = ReadLink(card)!;
         var fragment = EmbeddedGraph(card)
             ?? throw new InvalidDataException($"'{card.Name}': the Point Set library '{link.Name}' has no copy here. Choose the library again.");
+        UnknownNodes.RequireNone(fragment);
         ValidateGraph(fragment);
         var output = fragment.Nodes.FirstOrDefault(node => node.Kind.Value == PointSetTable.OutputKind && PointSetTable.OutputName(node) == link.Output)
             ?? throw new InvalidDataException($"'{card.Name}': the Point Set library '{link.Name}' has no Point Set '{link.Output}'.");

@@ -22,8 +22,11 @@ public static class ProjectDocumentReader
     public static async Task<LoadedLiberaFxProject> LoadAsync(Stream stream, bool withHistory = true)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        var document = await JsonSerializer.DeserializeAsync<LiberaFxProjectDocument>(stream, Options)
+        var file = FileConversion.Convert(await FileConversion.ReadAllAsync(stream));
+        var document = JsonSerializer.Deserialize<LiberaFxProjectDocument>(file.Bytes.Span, Options)
             ?? throw new InvalidDataException("The project file is empty.");
+        if (document.FormatVersion > CurrentFormatVersion)
+            throw new InvalidDataException($"It was made with a newer version of LIBERA FX (project format {document.FormatVersion}; this one reads up to {CurrentFormatVersion}).");
         if (document.FormatVersion != CurrentFormatVersion)
             throw new InvalidDataException($"Project format version {document.FormatVersion} is not supported.");
         if (document.Nodes is null || document.Connections is null)
@@ -85,13 +88,13 @@ public static class ProjectDocumentReader
         ValidateGraph(graph);
         if (history is null) return new LoadedLiberaFxProject(graph, null)
         {
-            Dependencies = document.Dependencies, HistoryInOldForm = oldSteps, LostHistoryEntries = oldSteps ? document.History!.Entries.Count : 0
+            Conversion = file, Dependencies = document.Dependencies, HistoryInOldForm = oldSteps, LostHistoryEntries = oldSteps ? document.History!.Entries.Count : 0
         };
         int lost;
         try { history = history.Open(graph, out lost); }
         catch (InvalidDataException) { (history, lost) = (null, Math.Max(1, document.History!.Entries.Count)); } // the graph opens in any case
         GC.KeepAlive(states);
-        return new LoadedLiberaFxProject(graph, history) { Dependencies = document.Dependencies, LostHistoryEntries = lost };
+        return new LoadedLiberaFxProject(graph, history) { Conversion = file, Dependencies = document.Dependencies, LostHistoryEntries = lost };
     }
 
     private static void ValidateGraph(GraphSnapshot snapshot)

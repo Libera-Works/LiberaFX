@@ -836,7 +836,8 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 
 - Depends on: `format-versions`, `project-files`
 - Used by: nothing
-- Files: `Conversion/**`, `Tests/ConversionChainTests.cs`, `Tests/ConversionHistoryTests.cs`, `Tests/Fixtures/ConversionPairs/**`, `docs/design/file-conversion.md`
+- Files: `Conversion/**`, `Tests/ConversionChainTests.cs`, `Tests/ConversionHistoryTests.cs`, `Tests/ConversionOpeningTests.cs`, `Editor/Services/Project/FileConversion.cs`, `Editor/Services/Project/GraphClipboard.cs`, `Editor/ViewModels/Main/MainViewModel.Conversion.cs`, `Editor/Views/Windows/ConversionReportWindow.cs`, `Editor/Assets/Translations/Conversion.*.json`, `Tests/Fixtures/ConversionPairs/**`, `docs/design/file-conversion.md`
+- Translations: `Conversion.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -2521,6 +2522,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Comments` | `graph-editor` |
 | `Connections` | `live-preview` |
 | `Constraint` | `constraints` |
+| `Conversion` | `file-conversion` |
 | `Conversions` | `graph-model` |
 | `CpuParticles` | `cpu-particles` |
 | `Crash` | `crash-reporting` |

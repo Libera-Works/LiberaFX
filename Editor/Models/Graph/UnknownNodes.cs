@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using LiberaFx.Conversion;
 using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Models.Graph;
@@ -16,6 +17,13 @@ public static class UnknownNodes
 
     public static bool IsUnknown(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.Namespace == Namespace;
     public static bool IsUnknown(GraphNodeDefinition definition) => definition.Namespace == Namespace;
+
+    /// <summary>#564: a node that could not be converted from an earlier version. It is an unknown node with the raw one inside.</summary>
+    public static bool IsSealed(GraphNodeKind kind) => SealedNode.Is(kind.Value);
+
+    /// <summary>The version and the kind of the node in a sealed card, and why it could not be converted.</summary>
+    public static (int Version, string Reason, string Kind) AboutSealed(IReadOnlyList<NodeParameterSnapshot>? parameters) =>
+        parameters?.FirstOrDefault(item => item.Id == SealedNode.ParameterId) is { } content && SealedNode.About(content.Value) is { } about ? about : (0, "?", "?");
 
     private const string EmitterShapes = "Emitter Sphere, Emitter Box and Emitter Circle are gone. Make the shape in the Attribute Graph and emit from it " +
         "with Emit from Shape. For a random direction use Random In Sphere.";
@@ -41,6 +49,11 @@ public static class UnknownNodes
     public static void RequireNone(GraphSnapshot graph)
     {
         var unknown = Find(graph).ToArray();
+        var closed = unknown.Where(node => IsSealed(node.Kind)).ToArray();
+        if (closed.Length > 0)
+            throw new InvalidDataException($"The effect contains {closed.Length} node(s) that could not be converted from an earlier version:" +
+                string.Concat(closed.Take(8).Select(node => $"\n'{node.Name}' (version {AboutSealed(node.Parameters).Version}): {AboutSealed(node.Parameters).Reason}")) +
+                (closed.Length > 8 ? "\n..." : "") + "\nReplace or delete these nodes before exporting.");
         // #320: the same for operators inside a GPU Particle whose node pack is not installed.
         var operators = Services.Gpu.GpuParticleEditorService.MissingOperators(graph).ToArray();
         if (operators.Length > 0)

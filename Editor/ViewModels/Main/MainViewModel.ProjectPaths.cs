@@ -48,6 +48,7 @@ public partial class MainViewModel
         await _projectPathGate.WaitAsync();
         try
         {
+            await ConvertHistoryForMoveAsync(document, path);
             if (!Documents.Contains(document))
                 throw new InvalidOperationException("The selected document has closed.");
             var key = new Uri(path).AbsoluteUri;
@@ -62,6 +63,7 @@ public partial class MainViewModel
             using var buffer = new MemoryStream();
             var previousPath = document.Workspace.ProjectFilePath;
             var saved = await _projectFiles.SaveAsync(buffer, document.Workspace, path);
+            KeepOriginal(document, path);
             await WriteLocalFileAtomicallyAsync(path, buffer.ToArray(), overwrite, CheckTarget);
             var oldKey = document.FileKey;
             document.MarkSaved(Path.GetFileName(path), key, saved.Graph, saved.History);
@@ -122,7 +124,7 @@ public partial class MainViewModel
                      catch (Exception ex) when (ex is IOException or InvalidDataException or KeyNotFoundException or UnauthorizedAccessException or InvalidOperationException) { return null; }
                  }))
             Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectDependencyIssue", name, issue));
-        var unknown = UnknownNodes.Find(project.Graph).Count();
+        var unknown = UnknownNodes.Find(project.Graph).Count(node => !UnknownNodes.IsSealed(node.Kind));
         if (unknown > 0) Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectUnknownNodes", name, unknown));
         var operators = GpuParticleEditorService.MissingOperators(project.Graph).Select(item => GpuOperatorNames.FullName(item.Node.Op)).ToArray();
         if (operators.Length > 0)
@@ -149,6 +151,7 @@ public partial class MainViewModel
             document.FileHoldsOldHistory = project.HistoryInOldForm;
             Log.Add("Project", document.HistoryNote);
         }
+        if (project.Conversion is { Result.Changed: true } conversion) TellConversion(document, conversion);
         return document;
     }
 }

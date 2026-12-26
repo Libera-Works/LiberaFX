@@ -107,6 +107,27 @@ Spawnable Groups. **Capture at spawn** keeps the value from when the instance
 was spawned; **Live** reads the parent's value before each update. Unconnected,
 it is the identity matrix.
 
+## Open a project from an earlier version
+
+A project from an earlier version of LIBERA FX opens in today's form. A window lists what changed, what you should check, and which
+nodes could not be converted. The file on disk stays as it was until you save.
+
+- **The original is kept.** The first save puts it beside the project as `<name>.v<version>.lfxproj~`. Unity, Unreal, Godot and the
+  LIBERA FX tools do not read a file with this name. Your version control has the original already, so add these lines to its ignore file:
+
+  ```text
+  *.lfxproj~
+  *.lfxgroup~
+  ```
+
+- **A node that could not be converted** becomes a closed card. It keeps its wires and everything inside, and says why. You can edit and
+  save the project, but not export it until you replace or delete the card. A later version tries it again when you open the project.
+- **The Undo history stays.** An old step is converted when you go back to it. **Save As** into another folder may convert many steps at
+  once when the project has Effect nodes; the status line counts them.
+- **Copied nodes** from an earlier version are converted when you paste them.
+
+A project from a newer version does not open. The message says so.
+
 ## Move from graph to engine
 
 Save source projects as `.lfxproj`. The editor's **File → Export VFX...** produces a

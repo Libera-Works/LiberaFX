@@ -3,7 +3,9 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using LiberaFx.Conversion;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Project;
 
 namespace LiberaFx.Models.Commands;
 
@@ -11,9 +13,12 @@ namespace LiberaFx.Models.Commands;
 /// <see cref="WholeEvery"/> states, and between them only what changed (<see cref="GraphChange"/>). Each state has a check value
 /// over its bytes and the check before it, so damage is seen, and it reaches no further than the next whole state.</summary>
 /// <param name="Recent">The block was only made to save the file: its states are open again after loading, not a closed block.</param>
+/// <param name="Version">The version of the graphs in it (#564), nothing for 1. A block of an earlier version stays as it is, in the file, too; each
+/// state is converted when somebody goes back to it (docs/design/file-conversion.md).</param>
 public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedBytes,
     [property: JsonConverter(typeof(UndoHistoryArchive.DataConverter))] byte[] Data,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Recent = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Recent = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Version = null)
 {
     public const int WholeEvery = 100;
     public const int MaximumStates = 200;
@@ -22,12 +27,13 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
     private const int HeaderBytes = 1 + sizeof(int) + CheckBytes; // whole or change, length, check value
     private WeakReference<GraphSnapshot?[]>? _cache;
     private GraphSnapshot?[]? _expanded;
+    private (HistoryStates? States, bool Known) _old;
     private long _expandedBytes;
     private readonly object _sync = new();
     private UndoHistoryArchive(UndoHistoryArchive original)
     {
         _sync = new();
-        Id = original.Id; Count = original.Count; UncompressedBytes = original.UncompressedBytes; Data = original.Data; Recent = original.Recent;
+        Id = original.Id; Count = original.Count; UncompressedBytes = original.UncompressedBytes; Data = original.Data; Recent = original.Recent; Version = original.Version;
         // A record 'with' may replace compressed bytes or metadata; never copy decoded caches.
     }
 
@@ -60,7 +66,7 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
             bytes = counted.Bytes;
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return new(Guid.NewGuid(), states.Count, bytes, memory.ToArray(), recent);
+        return new(Guid.NewGuid(), states.Count, bytes, memory.ToArray(), recent, FormatVersions.Project == 1 ? null : FormatVersions.Project);
     }
 
     /// <summary>One block of as many of these states as fit the size of a block.</summary>
@@ -83,16 +89,31 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
 
     /// <summary>This block with every state passed through <paramref name="rewrite"/>, under the same identity; the block
     /// itself when no state changes (the function then returns its argument).</summary>
-    internal UndoHistoryArchive Rewrite(Func<GraphSnapshot, GraphSnapshot> rewrite)
+    /// <param name="mark">A text that every state to change holds. A block of an earlier version without it stays as it is; one that has it is converted.</param>
+    internal UndoHistoryArchive Rewrite(Func<GraphSnapshot, GraphSnapshot> rewrite, string mark)
     {
-        var before = ReadAll();
+        if (Old is { } old && !old.Mentions(mark)) return this;
+        var before = Old is { } states ? states.ReadAll().Select(Typed).ToArray() : ReadAll();
         var after = before.Select(state => state is null ? null : rewrite(state)).ToArray();
         if (before.Zip(after).All(pair => ReferenceEquals(pair.First, pair.Second))) return this;
-        if (after.All(state => state is null)) return this;
+        return With(after);
+    }
+
+    /// <summary>#564: this block with all its states in today's form, under the same identity. It takes time.</summary>
+    /// <param name="converted">Called after each state, on the thread of the caller.</param>
+    internal UndoHistoryArchive Renew(Action? converted = null) => Old is not { } old ? this : With(old.ReadAll().Select(json =>
+    {
+        converted?.Invoke();
+        return Typed(json);
+    }).ToArray());
+
+    private UndoHistoryArchive With(GraphSnapshot?[] states)
+    {
+        if (states.All(state => state is null)) return this;
         // The place of a damaged state stays, so that the others keep theirs; no entry reads it.
-        var filler = after.First(state => state is not null)!;
-        var block = Compress(after.Select(state => state ?? filler).ToArray());
-        return this with { UncompressedBytes = block.UncompressedBytes, Data = block.Data };
+        var filler = states.First(state => state is not null)!;
+        var block = Compress(states.Select(state => state ?? filler).ToArray());
+        return this with { UncompressedBytes = block.UncompressedBytes, Data = block.Data, Version = block.Version };
     }
     internal long MemoryBytes
     {
@@ -107,15 +128,45 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
     public GraphSnapshot Read(int index)
     {
         if (index < 0 || index >= Count) throw new InvalidDataException("Invalid archived history index.");
+        if (Old is { } old) return Typed(old.Read(index)) ?? throw new InvalidDataException("This history entry is damaged.");
         return ReadAll()[index] ?? throw new InvalidDataException("This history entry is damaged.");
     }
 
     /// <summary>All states, null where the block is damaged. Hold the result while you go through them.</summary>
-    internal IReadOnlyList<GraphSnapshot?> States => IsUsable ? ReadAll() : [];
+    internal IReadOnlyList<GraphSnapshot?> States => IsUsable && Old is null ? ReadAll() : [];
+
+    /// <summary>The states when they are in the form of an earlier version. They are not converted all at once.</summary>
+    internal HistoryStates? Old
+    {
+        get
+        {
+            lock (_sync)
+            {
+                if (_old.Known) return _old.States;
+                try { _old = (IsUsable && Data is not null ? HistoryStates.OpenOld(FileConversion.Chain, Data, UncompressedBytes, Version ?? 1) : null, true); }
+                catch (InvalidDataException) { _old = (null, true); } // from a newer version; its file does not open at all
+                return _old.States;
+            }
+        }
+    }
+
+    // A sealed card has a kind of its own, so what the state holds is made known here and not when the file opens.
+    private static GraphSnapshot? Typed(byte[]? json)
+    {
+        if (json is null) return null;
+        try
+        {
+            var state = JsonSerializer.Deserialize<GraphSnapshot>(json, GraphSharing.Json)!;
+            UnknownNodes.Register([], [], [state]);
+            return state;
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException or NullReferenceException) { return null; }
+    }
     internal bool IsUsable => Id != Guid.Empty && Count is >= 1 and <= MaximumStates;
 
     internal void SetExpanded(bool expanded)
     {
+        if (Old is not null) return; // its states are read one by one
         lock (_sync)
         {
             _expanded = expanded ? ReadAll() : null;
@@ -311,9 +362,9 @@ public sealed record UndoRedoHistorySnapshot
 
     /// <summary>The history with every state, the compressed ones too, passed through <paramref name="rewrite"/>
     /// (#353: a saved project's Effect node paths follow its folder in the history as in the graph).</summary>
-    public UndoRedoHistorySnapshot Rewrite(Func<GraphSnapshot, GraphSnapshot> rewrite)
+    public UndoRedoHistorySnapshot Rewrite(Func<GraphSnapshot, GraphSnapshot> rewrite, string mark)
     {
-        var blocks = Archives.ToDictionary(block => block.Id, block => block.Rewrite(rewrite));
+        var blocks = Archives.ToDictionary(block => block.Id, block => block.Rewrite(rewrite, mark));
         return this with
         {
             Entries = Entries.Select(entry => entry.ArchiveId is { } id ? entry.In(blocks[id], entry.ArchiveIndex)
@@ -354,10 +405,16 @@ public sealed record UndoRedoHistorySnapshot
         var blocks = new Dictionary<Guid, (UndoHistoryArchive Block, IReadOnlyList<GraphSnapshot?> States)>();
         foreach (var block in Archives)
             if (block.IsUsable)
-                blocks.TryAdd(block.Id, (block, block.States));
+                blocks.TryAdd(block.Id, (block.Old is not null && block.Recent ? block with { Recent = false } : block, block.States));
         var entries = new List<UndoRedoHistoryEntry>(Entries.Count);
         foreach (var entry in Entries)
         {
+            if (entry.ArchiveId is { } oldId && blocks.TryGetValue(oldId, out var past) && past.Block.Old is { } old) // #564: not read here
+            {
+                if (entry.Id == CurrentNodeId) entries.Add(entry.In(null, 0, graph));
+                else if (entry.ArchiveIndex < past.Block.Count && old.Has(entry.ArchiveIndex)) entries.Add(entry.In(past.Block, entry.ArchiveIndex));
+                continue;
+            }
             var found = entry.ArchiveId is { } id && blocks.TryGetValue(id, out var block) &&
                 entry.ArchiveIndex >= 0 && entry.ArchiveIndex < block.States.Count ? block : default;
             var state = found.States?[entry.ArchiveIndex];

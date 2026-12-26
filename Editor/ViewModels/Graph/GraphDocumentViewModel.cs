@@ -52,6 +52,15 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
     /// <summary>#417: what opening said about undo steps that were left out; null once the document is saved.</summary>
     internal string? HistoryNote { get; set; }
 
+    /// <summary>#564: what opening converted from an earlier version; null when nothing, and once the document is saved. The file still
+    /// has the old form, so the document counts as changed.</summary>
+    internal LiberaFx.Conversion.ConvertedFile? Converted
+    {
+        get => _converted;
+        set { _converted = value; UpdateDirtyState(); }
+    }
+    private LiberaFx.Conversion.ConvertedFile? _converted;
+
     /// <summary>The file still holds undo steps of an earlier version, which the next save removes.</summary>
     internal bool FileHoldsOldHistory { get; set; }
 
@@ -67,6 +76,7 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
         FileKey = fileKey;
         Workspace.ProjectFileKey = fileKey;
         Workspace.SetDocumentName(_fileName);
+        _converted = null;
         _savedSnapshot = savedSnapshot;
         _savedHistoryRevisionId = savedHistory?.TimelineRevisionId;
         _savedHistoryNodeId = savedHistory?.CurrentNodeId;
@@ -125,7 +135,7 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
     private void UpdateDirtyState()
     {
         var current = Workspace.CreateSnapshot();
-        IsDirty =
+        IsDirty = _converted is not null ||
             !GraphSnapshotsEqual(_savedSnapshot, current) ||
             _savedSnapshot.AssetId != current.AssetId ||
             _savedHistoryRevisionId != Workspace.History.TimelineRevisionId ||

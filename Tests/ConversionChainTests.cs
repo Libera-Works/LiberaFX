@@ -88,6 +88,7 @@ internal static class ConversionChainTests
     public static void Run()
     {
         WalksEveryDepth();
+        LibraryCopies();
         RunsInOrder();
         Seals();
         TriesAgain();
@@ -148,6 +149,28 @@ internal static class ConversionChainTests
         // A module has its graph one level down.
         var module = new JsonObject { ["FormatVersion"] = 1, ["Id"] = Third.ToString("D"), ["Graph"] = Graph(Node(First, "Old", "Part")) };
         Require(Kind(Parse(Practice(new TestStep()).Convert(Bytes(module)).Bytes)["Graph"]!.AsObject(), 0) == "New", "a module was not converted.");
+    }
+
+    // A Point Set library's copy is a graph in a text: converted with the file, sealed inside, and opened again there.
+    private static void LibraryCopies()
+    {
+        JsonObject Card(JsonObject copy)
+        {
+            var card = Node(First, "Points", "Card");
+            card["Parameters"] = new JsonArray(new JsonObject { ["Id"] = "source", ["Type"] = "string", ["Value"] = "library" }, new JsonObject { ["Id"] = "libraryGraph", ["Type"] = "string", ["Value"] = copy.ToJsonString() });
+            return card;
+        }
+        JsonObject Copy(ReadOnlyMemory<byte> file) => JsonNode.Parse((string)Parse(file)["Nodes"]![0]!["Parameters"]![1]!["Value"]!)!.AsObject();
+        var library = Graph(Node(Second, "Old", "Good"), Node(Third, "Old", "Bad", trouble: "refuse"));
+        var made = Practice(new TestStep()).Convert(Bytes(Graph(Card(library))));
+        Require(Kind(Copy(made.Bytes), 0) == "New" && SealedNode.Is(Kind(Copy(made.Bytes), 1)) &&
+            made.Result.Notes.Select(note => note.Path).SequenceEqual(["Card / Good", "Card / Bad"]), "the copy of a library was not converted.");
+        var again = Practice(new TestStep()).Convert(made.Bytes);
+        Require(!again.Result.Changed && again.Bytes.Span.SequenceEqual(made.Bytes.Span), "the copy of a library is written again.");
+        Require(Kind(Copy(Practice(new TestStep(repaired: true)).Convert(made.Bytes).Bytes), 1) == "New", "a sealed card in the copy of a library does not open.");
+        var broken = Graph(Card(library));
+        broken["Nodes"]![0]!["Parameters"]![1]!["Value"] = "{ not a graph";
+        Require(!Practice(new TestStep()).Convert(Bytes(broken)).Result.Changed, "a damaged copy is the reader's business.");
     }
 
     private static void RunsInOrder()

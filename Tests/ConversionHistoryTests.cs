@@ -44,7 +44,8 @@ internal static class ConversionHistoryTests
         var block = UndoHistoryArchive.Compress(states);
         var chain = new ConversionChain([], [new RenameStep()]);
 
-        var made = new HistoryStates(chain, block.Data, block.UncompressedBytes, 1);
+        var made = HistoryStates.OpenOld(chain, block.Data, block.UncompressedBytes, 1)!;
+        Require(HistoryStates.OpenOld(new ConversionChain([], []), block.Data, block.UncompressedBytes, 1) is null, "a block in today's form counts as old.");
         Require(made.Count == states.Length, "states are missing.");
         foreach (var index in Enumerable.Range(0, states.Length).Where(index => index % 9 < 7).Append(states.Length - 1)) Same(chain, states[index], made.Read(index), index);
         Require(made.Read(-1) is null && made.Read(states.Length) is null, "there is a state outside the block.");
@@ -106,8 +107,8 @@ internal static class ConversionHistoryTests
         data[place + Header + 1] ^= 0x55;
         using var packed = new MemoryStream();
         using (var stream = new BrotliStream(packed, CompressionLevel.Fastest, leaveOpen: true)) stream.Write(data);
-        var made = new HistoryStates(chain, packed.ToArray(), data.Length, 1);
-        Require(made.Read(41) is null && made.Read(99) is null, "a damaged state was read.");
+        var made = HistoryStates.OpenOld(chain, packed.ToArray(), data.Length, 1)!;
+        Require(made.Read(41) is null && made.Read(99) is null && !made.Has(99) && made.Has(100), "a damaged state was read.");
         Same(chain, states[40], made.Read(40), 40);
         Same(chain, states[120], made.Read(120), 120);
     }

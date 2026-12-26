@@ -1,0 +1,9 @@
+{
+  "Conversion.Title": "Converted from an earlier version: {0}",
+  "Conversion.Intro": "This file was made with an earlier version of LIBERA FX. It is open in today's form. The file on disk changes when you save it; the original is then kept beside it, with a name that ends with ~.",
+  "Conversion.CouldNotConvert": "Could not be converted",
+  "Conversion.CouldNotConvert.Help": "These nodes wait in a closed card with everything they had. Replace or delete them before you export.",
+  "Conversion.PleaseCheck": "Please check",
+  "Conversion.PleaseCheck.Help": "These nodes were converted, and something about them may be different.",
+  "Conversion.Changed": "Changed by itself"
+}

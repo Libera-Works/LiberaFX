@@ -118,6 +118,7 @@
     ]
   },
   "translations": {
+    "Conversion": "file-conversion",
     "PlayError": "preview-report",
     "SentSignals": "preview-report",
     "Asset": "engine-resources",
@@ -6760,6 +6761,12 @@
         "Conversion/**",
         "Tests/ConversionChainTests.cs",
         "Tests/ConversionHistoryTests.cs",
+        "Tests/ConversionOpeningTests.cs",
+        "Editor/Services/Project/FileConversion.cs",
+        "Editor/Services/Project/GraphClipboard.cs",
+        "Editor/ViewModels/Main/MainViewModel.Conversion.cs",
+        "Editor/Views/Windows/ConversionReportWindow.cs",
+        "Editor/Assets/Translations/Conversion.*.json",
         "Tests/Fixtures/ConversionPairs/**",
         "docs/design/file-conversion.md"
       ],

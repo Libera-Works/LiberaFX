@@ -97,6 +97,9 @@ public sealed record LoadedLiberaFxProject(
     /// <summary>#117: the dependency list the project was saved with (null for a project saved before it existed).</summary>
     public ProjectDependencies? Dependencies { get; init; }
 
+    /// <summary>#564: what was converted when the file was opened, and from which version.</summary>
+    public LiberaFx.Conversion.ConvertedFile? Conversion { get; init; }
+
     /// <summary>#417: entries of the undo history that were damaged and left out.</summary>
     public int LostHistoryEntries { get; init; }
 

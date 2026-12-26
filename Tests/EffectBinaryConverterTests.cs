@@ -111,6 +111,7 @@ internal static class EffectBinaryConverterTests
         Directory.CreateDirectory(below);
         File.Copy(project, Path.Combine(source, "effect.lfxproj"));
         File.Copy(project, Path.Combine(below, "effect.lfxproj"));
+        File.WriteAllText(Path.Combine(source, "kept.v1.lfxproj~"), "the original of a converted project is no project (#564)");
         Invoke(executable, ["batch", source, output], expectedSuccess: true);
         RequireExport(output, effect, "A folder converts its own projects.");
         RequireExport(Path.Combine(output, "below", "deeper"), effect, "A folder converts the projects of the folders below it, into the same folders.");

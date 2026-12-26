@@ -334,7 +334,9 @@ public sealed partial class MainViewModel
             if (saveAs && document.FileKey is not null) document.RenewAssetId();
             await using var buffer = new MemoryStream();
             var previousPath = document.Workspace.ProjectFilePath;
+            await ConvertHistoryForMoveAsync(document, file.TryGetLocalPath());
             var savedProject = await _projectFiles.SaveAsync(buffer, document.Workspace, file.TryGetLocalPath());
+            KeepOriginal(document, file.TryGetLocalPath());
             await WriteStorageFileAtomicallyAsync(file, buffer.GetBuffer().AsMemory(0, checked((int)buffer.Length)));
 
             var fileKey = GetFileKey(file);

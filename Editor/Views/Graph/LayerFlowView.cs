@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
@@ -671,7 +672,7 @@ public sealed partial class LayerFlowView : UserControl
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard
                 ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Editor.ClipboardUnavailable"));
-            await clipboard.SetTextAsync(GraphEditorView.ClipboardPrefix + JsonSerializer.Serialize(graph.CreateClipboardSnapshot()));
+            await clipboard.SetTextAsync(GraphClipboard.Write(graph.CreateClipboardSnapshot()));
             graph.SetConnectionStatus("Editor.NodesCopied");
         }
         catch (Exception ex)
@@ -688,14 +689,11 @@ public sealed partial class LayerFlowView : UserControl
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard
                 ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Editor.ClipboardUnavailable"));
-            var text = await clipboard.TryGetTextAsync();
-            if (text is null || text.Length > 1_000_000 || !text.StartsWith(GraphEditorView.ClipboardPrefix, StringComparison.Ordinal))
+            if (GraphClipboard.Read(await clipboard.TryGetTextAsync(), out var toCheck) is not { } snapshot)
             {
                 graph.SetConnectionStatus("Editor.ClipboardNotNodes");
                 return;
             }
-            var snapshot = JsonSerializer.Deserialize<GraphSnapshot>(text[GraphEditorView.ClipboardPrefix.Length..])
-                ?? throw new InvalidDataException(LocalizationService.Shared.Get("Editor.ClipboardEmpty"));
             var layer = graph.CurrentLayer;
             if (snapshot.Nodes.Any(node => GraphNodeDefinition.Find(node.Kind) is not { } definition || !GraphLayers.Allows(definition, layer)))
             {
@@ -704,6 +702,7 @@ public sealed partial class LayerFlowView : UserControl
             }
             var x = graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240;
             graph.RunAuthoringAction(() => graph.PasteSnapshot(snapshot, x, at?.Y ?? 0));
+            if (toCheck.Count > 0) graph.SetConnectionStatus("Editor.PastedToCheck", toCheck.Count, toCheck[0].Path, toCheck[0].Text);
         }
         catch (Exception ex)
         {

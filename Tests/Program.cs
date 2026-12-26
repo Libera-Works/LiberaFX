@@ -785,10 +785,11 @@ internal static class Program
             LiberaFx.Tests.MorphColorTests.WriteFixtures(morphColorDirectory);
             return;
         }
-        if (args is ["--conversion-chain"])
+        if (args is ["--conversion-chain", .. { Length: < 2 } pictures]) // a folder for pictures of the report and of a sealed card
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.ConversionChainTests.Run();
+            LiberaFx.Tests.ConversionOpeningTests.Run(pictures.FirstOrDefault());
             LiberaFx.Tests.ConversionHistoryTests.Run(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"));
             return;
         }

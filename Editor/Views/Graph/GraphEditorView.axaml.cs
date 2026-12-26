@@ -54,7 +54,6 @@ public partial class GraphEditorView : UserControl
     private readonly CardGraphPictures _pictures = new();
     private readonly CardReferencePictures _references;
     internal CardReferencePictures ReferencePictures => _references;
-    internal const string ClipboardPrefix = "LIBERA-FX-GRAPH-1\n";
     public GraphEditorView()
     {
         InitializeComponent();

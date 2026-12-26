@@ -147,7 +147,9 @@ public sealed class GroupAssetLibrary
         GroupAsset asset;
         try
         {
-            asset = JsonSerializer.Deserialize<GroupAsset>(stream, Options)
+            var bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            asset = JsonSerializer.Deserialize<GroupAsset>(Project.FileConversion.Convert(bytes).Bytes.Span, Options)
                 ?? throw new InvalidDataException("Group asset is empty.");
         }
         catch (JsonException ex)

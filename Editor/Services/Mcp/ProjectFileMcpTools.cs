@@ -46,7 +46,7 @@ public sealed class ProjectFileMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_open_project", Destructive = false, OpenWorld = false)]
-    [Description("Open and activate an absolute local .lfxproj path without a file dialog. Preserves other open documents and their unsaved edits. Reopening an already open file activates it without discarding changes. Validates the project and restores its full history. Unavailable to graph-scoped chat requests.")]
+    [Description("Open and activate an absolute local .lfxproj path without a file dialog. Preserves other open documents and their unsaved edits. Reopening an already open file activates it without discarding changes. Validates the project and restores its full history. When the file was in the form of an earlier version, converted in the answer says what changed, what to check and which nodes could not be converted. Unavailable to graph-scoped chat requests.")]
     public static Task<string> Open(MainViewModel documents,
         [Description("Absolute local .lfxproj file path. Relative paths, network shares and URIs are rejected.")] string path) =>
         Execute(() => documents.OpenLocalProjectAsync(path));
@@ -82,6 +82,13 @@ public sealed class ProjectFileMcpTools
                     isDirty = document.IsDirty,
                     nodeCount = document.Workspace.CreateSnapshot().Nodes.Count,
                     historyNodeId = document.Workspace.History.CurrentNodeId,
+                    // #564: the file was in the form of an earlier version. It is converted here and stays as it is on disk until it is saved.
+                    converted = document.Converted is { } converted ? new
+                    {
+                        fromVersion = converted.FromVersion,
+                        changed = converted.Result.Notes.Count(note => note.Kind == LiberaFx.Conversion.ConversionNoteKind.Changed),
+                        lines = converted.Result.Notes.Where(note => note.Kind != LiberaFx.Conversion.ConversionNoteKind.Changed).Select(note => new { kind = note.Kind.ToString(), path = note.Path, nodeId = note.NodeId, text = note.Text })
+                    } : null,
                     historyNote = document.HistoryNote // undo steps that were left out when it was opened
                 });
             });

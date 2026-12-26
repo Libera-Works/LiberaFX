@@ -16,6 +16,14 @@ internal static class GraphDelta
         return next;
     }
 
+    /// <summary>All nodes of a whole state, or those that a change brings.</summary>
+    public static IEnumerable<JsonObject> NodesIn(JsonObject state, bool whole)
+    {
+        if (whole) return RawGraph.Nodes(state).SelectMany(RawGraph.AllNodes);
+        return (state["nodes"] as JsonArray)?.OfType<JsonObject>().SelectMany(step =>
+            (step["node"] is JsonObject node ? RawGraph.AllNodes(node) : []).Concat(step["child"] is JsonObject child ? NodesIn(child, false) : [])) ?? [];
+    }
+
     private static JsonNode?[] Taken(JsonObject graph, string name)
     {
         if (graph[name] is not JsonArray items) return [];

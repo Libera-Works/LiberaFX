@@ -219,6 +219,8 @@
   "Messages.ProjectHistoryDamaged": "{0}: {1} undo history entries were damaged and left out. The effect itself is complete; undo goes to the last good state.",
   "Messages.ProjectHistoryNotSaved": "{0} was saved without its undo history, as the settings say. Undo works until you close it.",
   "Messages.ProjectUnknownNodes": "{0}: {1} unknown node(s) whose definition is missing. They are kept; export is refused until they are installed or replaced.",
+  "Messages.ConvertingHistory": "Converting the Undo history of an earlier version: {0} of {1} steps...",
+  "Messages.ProjectConverted": "{0} was in the form of an earlier version and is converted here: {1} changed, {2} to check, {3} could not be converted. The file changes when you save it; the original is then kept beside it.",
   "Messages.ProjectMissingOperators": "{0}: {1} GPU node(s) use operators that no installed node pack has: {2}. They are kept; export is refused until the pack is installed or the nodes are replaced.",
   "Messages.ExportArchiveTitle": "Choose an empty folder for the archive",
   "Messages.ArchiveExported": "Archive written to {0}: {1} file(s); {2} item(s) could not be collected (see the log).",
