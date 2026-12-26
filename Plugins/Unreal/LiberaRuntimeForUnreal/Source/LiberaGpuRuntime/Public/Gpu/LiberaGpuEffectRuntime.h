@@ -362,6 +362,8 @@ public:
     void ReadStepCountsForTest(uint32& given, uint32& recorded);
     // #299 tests: whether a Field collects this fluid's grid (its readback runs) and the readbacks still in flight.
     void ReadFluidFieldStateForTest(uint32& readers, int32& grids, int32& pending);
+    // Tests: the seconds that this fluid has simulated, -1 without one.
+    double ReadFluidTimeForTest();
     // #455 tests: the next read-backs of all fluids come back empty.
     static void LoseFluidReadbacksForTest(int32 count);
     // #250 tests: the previous-step copy and the particles drawn (the blend of the copy and the live buffer while

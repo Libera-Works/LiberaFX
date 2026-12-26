@@ -408,6 +408,14 @@ Array LiberaFxEffect::_test_fluid_fields()
     return out;
 }
 
+// The seconds that each fluid has simulated: every Fluid 2D, then every Fluid 3D.
+Array LiberaFxEffect::_test_fluid_times()
+{
+    auto out = Array{};
+    if (Thread::is_main_thread() && playback_ && playback_->gpu) playback_->gpu->testFluidTimes(out);
+    return out;
+}
+
 // GPU particles that Fields read (#549): one {grids} per Particle Field that gathers them, one {points} per system World Fields collect.
 Array LiberaFxEffect::_test_particle_fields()
 {

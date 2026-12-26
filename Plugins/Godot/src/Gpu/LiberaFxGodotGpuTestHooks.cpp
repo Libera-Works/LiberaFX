@@ -481,6 +481,13 @@ void PackageGpuRenderer::testFluidFields(godot::Array& out) const
     if (impl_->volumes) impl_->volumes->testFluidFields(out);
 }
 
+void PackageGpuRenderer::testFluidTimes(godot::Array& out) const
+{
+    if (!impl_) return;
+    if (impl_->fluids) impl_->fluids->testFluidTimes(out);
+    if (impl_->volumes) impl_->volumes->testFluidTimes(out);
+}
+
 void PackageGpuRenderer::testParticleFields(godot::Array& out) const
 {
     if (!impl_) return;

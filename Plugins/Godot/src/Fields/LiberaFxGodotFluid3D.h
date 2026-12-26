@@ -93,6 +93,7 @@ public:
     auto testReadPublished(godot::Dictionary& out, godot::String& error) -> Result;
     // Each Fluid Field source: kind, first tag, grids received and the newest grid's fastest cell.
     void testFluidFields(godot::Array& out) const;
+    void testFluidTimes(godot::Array& out) const;
 #endif
 
 private:

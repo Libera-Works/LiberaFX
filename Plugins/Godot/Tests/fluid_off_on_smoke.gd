@@ -51,6 +51,10 @@ func run() -> void:
 				return
 		player.stop()
 		player.queue_free()
+	if not await paused(viewport, "fluid-stop-grid", "deliveries") or not await paused(viewport, "fluid-stop-points", "points"):
+		return
+	if not await late(viewport):
+		return
 	# The Crystal counts itself and the one point of the GPU particles; the reader of the Particle Field is inside them.
 	if not await seen(viewport, "particles-stop-points", 1.0) or not await seen(viewport, "particles-stop-grid", 0.0):
 		return
@@ -61,6 +65,50 @@ func run() -> void:
 	set_tier(-1)
 	print("PASS: a Godot fluid that is off and on again gives the CPU nothing old")
 	quit(0)
+
+
+# While no time passes, a fluid asks for nothing: only what was on its way arrives.
+func paused(viewport: Variant, name: String, what: String) -> bool:
+	player = load_player(viewport)
+	set_tier(2)
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % name)) == 0, "%s plays: %s" % [name, player.get_gpu_error()]):
+		return false
+	player.set_process_internal(false)
+	if not await step(2, 30) or not await step(2, 5, 0.0):
+		return false
+	var before := received(what)
+	if not await step(2, 10, 0.0):
+		return false
+	var after := received(what)
+	if not await step(2, 30):
+		return false
+	var again := received(what)
+	print("%s: %s received before, %s after a pause, %s later" % [name, before, after, again])
+	player.stop()
+	player.queue_free()
+	if not check(after == before and not before.is_empty(), "%s: nothing is read back while the effect is paused" % name):
+		return false
+	for index in range(again.size()):
+		if not check(again[index] > after[index], "%s: it goes on after the pause" % name):
+			return false
+	return true
+
+
+# A fluid that is born between two frames steps the rest of its first frame, not all of it.
+func late(viewport: Variant) -> bool:
+	player = load_player(viewport)
+	set_tier(2)
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://fluid-late.lfxp")) == 0, "fluid-late plays: %s" % player.get_gpu_error()):
+		return false
+	player.set_process_internal(false)
+	if not await step(2, 20):
+		return false
+	var times: Array = player._test_fluid_times()
+	print("fluid-late: the fluids have simulated %s s" % [times])
+	player.stop()
+	player.queue_free()
+	return check(times.size() == 2 and times.all(func(time: float) -> bool: return absf(time - (20.0 / 60.0 - 0.108)) < 0.001),
+		"fluid-late: they simulate from their birth on (%s)" % [times])
 
 
 # What a particle of the CPU reads: more than `without` while the GPU particles are on, `without` while they are off and after
@@ -128,10 +176,10 @@ func set_counts(name: String) -> String:
 	return "not read"
 
 
-func step(tier: int, frames: int) -> bool:
+func step(tier: int, frames: int, delta := 1.0 / 60.0) -> bool:
 	set_tier(tier)
 	for frame in range(frames):
-		if not check(player._advance(1.0 / 60.0) == 0, "Advances: " + str(player.get_gpu_error())):
+		if not check(player._advance(delta) == 0, "Advances: " + str(player.get_gpu_error())):
 			return false
 		await process_frame
 	return true

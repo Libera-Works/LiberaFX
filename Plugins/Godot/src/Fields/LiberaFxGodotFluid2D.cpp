@@ -769,6 +769,12 @@ auto PackageFluid2DRenderer::fluidFieldSources() const -> std::vector<gpu_detail
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+void PackageFluid2DRenderer::testFluidTimes(Array& out) const
+{
+    if (auto* server = RenderingServer::get_singleton()) server->force_sync();
+    for (const auto& state : impl_->active) out.append(*state->resources.simulationTime);
+}
+
 void PackageFluid2DRenderer::testFluidFields(Array& out) const
 {
     for (const auto& state : impl_->active)

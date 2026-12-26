@@ -115,6 +115,13 @@ void ULiberaGpuEffectRuntime::LoseFluidReadbacksForTest(int32 count)
     FLiberaGpuFluidFieldReadback::LoseNext = count;
 }
 
+double ULiberaGpuEffectRuntime::ReadFluidTimeForTest()
+{
+    if (!State || (!State->Volume && !FluidConfiguration)) return -1;
+    FlushRenderingCommands();
+    return State->Volume ? State->Volume->Time : State->FluidSimulationTime;
+}
+
 void ULiberaGpuEffectRuntime::ReadFluidFieldStateForTest(uint32& readers, int32& grids, int32& pending)
 {
     readers = 0;

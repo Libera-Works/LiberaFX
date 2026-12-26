@@ -115,6 +115,18 @@ internal static partial class WorldFieldTests
     // above; fluid-stop-points.lfxp: a Fluid 3D whose dense cells World Fields collect.
     private static void WriteStoppingFluids(string directory)
     {
+        // fluid-late.lfxp: a group with both fluids is born 0.108 s after On Start, between two frames.
+        var start = Node("OnStart");
+        var delay = Node("Delay", Parameter("seconds", "float", .108));
+        var late = Node("SpawnableGroup") with
+        {
+            Name = "Late",
+            ChildGraph = new GraphSnapshot([Node("LifeTime", Parameter("seconds", "float", 60d)),
+                LocalFieldTestGraphs.Container(GpuParticleEditorService.WithState(Node("Fluid2D"), new GpuEditorState { Fluid2D = new Fluid2DSettings { Width = 16, Height = 16 } }),
+                GpuParticleEditorService.WithState(Node("Fluid3D"), new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke, 16) }))], [])
+        };
+        File.WriteAllBytes(Path.Combine(directory, "fluid-late.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(
+            new GraphSnapshot([start, delay, late], [new(start.Id, delay.Id, "signal", "then"), new(delay.Id, late.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false }))));
         foreach (var (name, source) in new[] { ("grid", RibbonTestGraphs.Direct(FluidFieldFixture())), ("points", ParticleSamples.Create("Fluid3DWorldField")) })
         {
             var graph = source;

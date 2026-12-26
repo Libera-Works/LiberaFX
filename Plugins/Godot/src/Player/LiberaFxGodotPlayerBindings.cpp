@@ -354,6 +354,7 @@ void LiberaFxEffect::_bind_methods()
         &LiberaFxEffect::_test_read_fluid_fields);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_fluid_3d"), &LiberaFxEffect::_test_read_fluid_3d);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_fluid_fields"), &LiberaFxEffect::_test_fluid_fields);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_fluid_times"), &LiberaFxEffect::_test_fluid_times);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_particle_fields"), &LiberaFxEffect::_test_particle_fields);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_lose_fluid_readbacks", "count"), &LiberaFxEffect::_test_lose_fluid_readbacks);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_disable_fluid_source_and_zero_forces"),

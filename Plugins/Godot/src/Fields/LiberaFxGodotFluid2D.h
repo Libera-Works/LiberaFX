@@ -85,6 +85,7 @@ public:
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     // Each Fluid Field source: kind, first tag, grids received the newest grid's fastest cell and the texture of a Flow Map.
     void testFluidFields(godot::Array& out) const;
+    void testFluidTimes(godot::Array& out) const;
     auto testReadFields(godot::Dictionary& fields, godot::String& error) -> Result;
     auto testDisableSourceAndZeroForces(godot::String& error) -> Result;
     auto testSetPressureIterations(std::uint32_t iterations, godot::String& error) -> Result;

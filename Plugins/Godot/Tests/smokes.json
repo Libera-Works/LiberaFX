@@ -2685,6 +2685,10 @@
           "to": "fluid-stop-points.lfxp"
         },
         {
+          "from": "wf/fluid-late.lfxp",
+          "to": "fluid-late.lfxp"
+        },
+        {
           "from": "wf/particles-stop-points.lfxp",
           "to": "particles-stop-points.lfxp"
         },

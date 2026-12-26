@@ -407,6 +407,7 @@ public:
     Dictionary _test_read_fluid_fields();
     Dictionary _test_read_fluid_3d();
     Array _test_fluid_fields();
+    Array _test_fluid_times();
     Array _test_particle_fields();
     void _test_lose_fluid_readbacks(int count); // the next read-backs of fluids come back empty
 

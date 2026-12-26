@@ -185,6 +185,7 @@ namespace LiberaFx.Unity
         }
 
         internal bool Stopped { get; private set; }
+        internal double SimulationTime => simulationTime; // tests
 
         internal void Step(double delta)
         {

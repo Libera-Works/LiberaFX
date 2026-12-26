@@ -486,6 +486,12 @@ auto PackageFluid3DRenderer::fluidFieldSources() const -> std::vector<gpu_detail
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+void PackageFluid3DRenderer::testFluidTimes(Array& out) const
+{
+    impl_->bridge->sync();
+    for (const auto& state : impl_->active) out.append(*state->resources.time);
+}
+
 void PackageFluid3DRenderer::testFluidFields(Array& out) const
 {
     for (const auto& state : impl_->active)

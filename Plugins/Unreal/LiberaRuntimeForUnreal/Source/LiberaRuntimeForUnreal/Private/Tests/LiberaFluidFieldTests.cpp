@@ -377,13 +377,13 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
     UWorld* world = nullptr;
     AActor* actor = nullptr;
     ULiberaEffectComponent* component = nullptr;
-    const auto tick = [&](int32 tier, int32 frames)
+    const auto tick = [&](int32 tier, int32 frames, float delta = 1.f / 30.f)
     {
         SetLiberaQualityTier(tier);
         for (auto frame = 0; frame < frames; ++frame)
         {
-            component->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
-            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 30.f);
+            component->TickComponent(delta, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
             LiberaTestFrame::EndAndWaitForGpu();
         }
     };
@@ -459,6 +459,26 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
             return what == ERead::Points ? fluid->GetFieldPointDeliveries() : what == ERead::ParticleGrid ? fluid->GetParticleFieldDeliveries() :
                 fluid->GetFluidFieldDeliveries();
         };
+        // While no time passes, a fluid asks for nothing: only what was on its way arrives.
+        const auto all = [&]
+        {
+            auto numbers = TArray<int32>{};
+            for (const auto* fluid : fluids) numbers.Add(delivered(fluid));
+            return numbers;
+        };
+        if (what == ERead::FluidGrid || (what == ERead::Points && without < 0))
+        {
+            tick(2, 5, 0);
+            const auto paused = all();
+            tick(2, 10, 0);
+            const auto after = all();
+            for (auto index = 0; index < fluids.Num(); ++index)
+                TestEqual(FString::Printf(TEXT("%s, fluid %d: nothing is read back while the effect is paused"), name, index), after[index], paused[index]);
+            tick(2, 10);
+            const auto again = all();
+            for (auto index = 0; index < fluids.Num(); ++index)
+                TestTrue(FString::Printf(TEXT("%s, fluid %d: it goes on after the pause"), name, index), again[index] > after[index]);
+        }
         auto played = TArray<int32>{}, off = TArray<int32>{};
         for (const auto* fluid : fluids) played.Add(delivered(fluid));
         tick(0, 5);
@@ -488,6 +508,26 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
             if (what == ERead::Points && without >= 0) // only a read-back with points in it is counted, and none is born again
                 TestEqual(FString::Printf(TEXT("%s: no points after that"), name), delivered(fluids[index]), off[index]);
             else TestTrue(TEXT("Then it is read back again"), delivered(fluids[index]) > off[index]);
+        stop(name);
+    };
+    // A fluid that is born between two frames steps the rest of its first frame, not all of it.
+    const auto late = [&]
+    {
+        const auto* name = TEXT("fluid-late");
+        if (!start(name)) return;
+        tick(2, 20, 1.f / 60.f);
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects);
+        auto fluids = 0;
+        for (auto* object : objects)
+        {
+            auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
+            const auto seconds = runtime && runtime->HasRuntimeState() ? runtime->ReadFluidTimeForTest() : -1;
+            if (seconds < 0) continue;
+            ++fluids;
+            TestNearlyEqual(TEXT("A late fluid simulates from its birth on"), seconds, 20. / 60 - .108, .001);
+        }
+        TestEqual(TEXT("Both late fluids play"), fluids, 2);
         stop(name);
     };
     // The points, the lines and the events that GPU particles publish as Point Sets, as a particle of the CPU and one of the GPU count them: 16 of
@@ -531,6 +571,7 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
             }
         stop(name);
     };
+    late();
     play(TEXT("fluid-stop-grid"), ERead::FluidGrid);
     play(TEXT("fluid-stop-points"), ERead::Points);
     // #549: GPU particles. The Crystal counts itself and their one point; the other reads a Particle Field of them.

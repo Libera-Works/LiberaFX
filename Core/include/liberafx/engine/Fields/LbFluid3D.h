@@ -94,6 +94,8 @@ struct Fluid3DPlan {
 };
 
 struct Fluid3DFrame {
+    // 0: no time passes (a paused effect). A fluid that has started then runs no pass and asks for no read-back; one that is on its way
+    // still arrives, and the points of "Spray of water" are taken away.
     std::uint32_t substeps = 0;
     float stepDelta = 0;
     double discardedDelta = 0;

@@ -31,6 +31,9 @@ namespace LiberaFx.Unity.Editor
             {
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_WORLD_FIELD_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES.");
+                Paused(directory, "fluid-stop-grid", Grids);
+                Paused(directory, "fluid-stop-points", Points);
+                Late(directory);
                 Check(directory, "fluid-stop-grid", 2, Grids);
                 Check(directory, "fluid-stop-points", 1, Points);
                 Check(directory, "particles-stop-points", 1, ParticlePoints);
@@ -95,6 +98,44 @@ namespace LiberaFx.Unity.Editor
             UnityEngine.Object.DestroyImmediate(owner);
         }
 
+        // While no time passes, a fluid asks for nothing: only what was on its way arrives.
+        static void Paused(string directory, string name, Func<int[]> received)
+        {
+            var owner = Play(directory, name);
+            int[] After(int frames, double delta)
+            {
+                for (var frame = 0; frame < frames; ++frame)
+                {
+                    Step(2, delta);
+                    AsyncGPUReadback.WaitAllRequests();
+                }
+                return received();
+            }
+            After(10, 1 / 60d);
+            var paused = After(5, 0);
+            var after = After(10, 0);
+            var again = After(10, 1 / 60d);
+            Debug.Log($"{name}: received {Text(paused)} before, {Text(after)} after a pause, {Text(again)} later");
+            Require(paused.All(number => number > 0) && after.SequenceEqual(paused), $"{name}: nothing is read back while the effect is paused");
+            Require(again.Zip(after, (now, before) => now > before).All(more => more), $"{name}: it goes on after the pause");
+            effect.Stop();
+            UnityEngine.Object.DestroyImmediate(owner);
+        }
+
+        // A fluid that is born between two frames steps the rest of its first frame, not all of it.
+        static void Late(string directory)
+        {
+            var owner = Play(directory, "fluid-late");
+            for (var frame = 0; frame < 20; ++frame) Step(2);
+            var times = effect.GroupFluidsForDiagnostics().Select(fluid => fluid.SimulationTime)
+                .Concat(effect.GroupVolumesForDiagnostics().Select(volume => volume.SimulationTime)).ToArray();
+            Debug.Log($"fluid-late: the fluids have simulated {string.Join(", ", times)} s");
+            Require(times.Length == 2 && times.All(seconds => Math.Abs(seconds - (20 / 60d - .108)) < .001),
+                $"fluid-late: they simulate from their birth on: {string.Join(", ", times)}");
+            effect.Stop();
+            UnityEngine.Object.DestroyImmediate(owner);
+        }
+
         // What a particle of the CPU reads: the GPU particles while they are on, nothing of them while they are off and after that, as none is
         // born again.
         static void Seen(string directory, string name, Func<double, bool> with, Func<double, bool> without)
@@ -143,10 +184,10 @@ namespace LiberaFx.Unity.Editor
             return off[0].EndsWith("/ 0 0 0") && off.Skip(1).Concat(on).All(value => value == "0 0 0 / 0 0 0");
         }
 
-        static void Step(int tier)
+        static void Step(int tier, double delta = 1 / 60d)
         {
             LiberaFxQuality.Tier = tier;
-            Require(effect.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance: " + effect.LastError);
+            Require(effect.AdvancePreview(time += delta) == NativeResult.Ok, "Advance: " + effect.LastError);
         }
 
         static int[] Grids() => effect.RootFluidsForDiagnostics.Select(fluid => fluid.FluidField)
