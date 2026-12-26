@@ -88,6 +88,31 @@ void SpawnableHost::Impl::prepareLiveInputs(TemplateState &state) {
   state.liveSources.resize(state.data->liveInputs->size());
 }
 
+// #384: what the host writes into one instance and not into the others: what it is spawned with, its live inputs and its
+// Game I/O. All other constants are read by the instances of the group together.
+auto SpawnableHost::Impl::giveInputs(TemplateState &state) -> Result {
+  auto nodes = std::vector<std::array<std::uint8_t, 16>>{};
+  for (const auto &input : state.data->inputs) {
+    nodes.push_back(input.templateNodeId);
+  }
+  for (const auto *list : {&state.data->capturedInputs, &state.data->liveInputs}) {
+    for (auto at = std::size_t{}; *list && at < (*list)->size(); ++at) {
+      nodes.push_back((**list)[at].targetNodeId);
+    }
+  }
+  for (auto index = std::size_t{}; index < state.program.gameIoPortCount(); ++index) {
+    auto port = ProgramGameIoPort{};
+    if (!state.program.gameIoPort(index, port) ||
+        (port.kind != static_cast<std::uint8_t>(NamedIoKind::InputProperty) && !port.signalValue)) {
+      continue;
+    }
+    for (auto row = 0u; row < port.nodeCount; ++row) {
+      std::memcpy(nodes.emplace_back().data(), row ? port.additionalNodeIds[row - 1] : port.nodeId, 16);
+    }
+  }
+  return state.program.giveInputs(reinterpret_cast<const std::uint8_t(*)[16]>(nodes.data()), nodes.size());
+}
+
 // readCaptures for the live inputs of one instance, into state.liveCaptures: the same checks in the same order.
 auto SpawnableHost::Impl::readLiveInputs(TemplateState &state, std::uint64_t ownerTag) -> Result {
   auto owner = static_cast<TemplateState *>(nullptr);

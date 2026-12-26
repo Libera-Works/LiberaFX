@@ -20,6 +20,7 @@ namespace cpu_particle_detail { struct PointSetLibrary; }
 namespace vfx_runtime_detail {
 struct ProgramAccess;
 struct InstanceAccess;
+struct OwnInputs;
 // What a particle stage reads of the effect or Spawnable instance its system belongs to. #316: a phase (0 Start, 1 Loop,
 // 2 End) and how long it has run (negative seconds: the time is before its start). #389: time, the seconds it has run.
 struct OwnerPhase final { std::int32_t phase = 0; double seconds = 0, time = 0; };
@@ -211,6 +212,16 @@ struct LogicalQueuedSignal final {
 };
 static_assert(sizeof(LogicalQueuedSignal) == 8, "LogicalQueuedSignal ABI size must remain stable.");
 
+// #384: a component of an input that somebody set for all instances of a program.
+struct ProgramInputValue final {
+    std::array<std::uint8_t, 16> nodeId{};
+    std::uint32_t inputSlot = 0;
+    std::uint32_t component = 0;
+    bool isInt32 = false;
+    std::int32_t intValue = 0;
+    double floatValue = 0;
+};
+
 struct ProgramGameIoPort final {
     const char* name = nullptr;
     std::uint8_t nodeId[16]{};
@@ -326,6 +337,17 @@ public:
     // has its new value only at the next evaluation. For the creation of a host, not for a frame.
     Result followsInCall(const std::uint8_t (*sources)[16], std::size_t count, const std::uint8_t node[16],
                          bool& out) const;
+    // #384: for a group of instances. `nodes`: whose first input (slot 0) each instance has for itself, as what it catches when
+    // it starts. Instances initialized without defaults then take parameters: these inputs lie in their own work, and all
+    // others are read together, from the program or from takeConstants. An instance that is given one of the others gets a
+    // copy of all of them, once, until it ends. Call it before the first instance is made; it can change workBytes().
+    Result giveInputs(const std::uint8_t (*nodes)[16], std::size_t count) noexcept;
+    bool sharesConstants() const noexcept { return ownInputs_ != nullptr; }
+    // The program's constants with these inputs changed, to give to takeConstants. No inputs: null.
+    Result makeConstants(const ProgramInputValue* inputs, std::size_t count, std::shared_ptr<float[]>& out) const noexcept;
+    // What the instances of this program read together from now on; gives back what it was (null: the program's own). No
+    // instance may run. Tell each living one with Instance::followInput.
+    void takeConstants(std::shared_ptr<float[]>& constants) noexcept { groupConstants_.swap(constants); }
     // #445: the id of a node, then those of the nodes around it, nearest first: what stands for the same value, what reads
     // it, then what it reads. The converter makes nodes that the author never placed; the first id the author knows is the
     // place to look at. For an error, not for a frame. Returns how many were written.
@@ -384,6 +406,10 @@ private:
     // #297: in decoded_, the nodes to run while the instance's constants are unchanged (Instance::constantsChanged_).
     std::size_t steadyNodesAt_ = 0;
     std::uint32_t steadyNodeCount_ = 0;
+    // #384: see giveInputs. sharedConstants: groupConstants_, or the constants in the program's bytes.
+    auto sharedConstants() const noexcept -> const float*;
+    std::shared_ptr<const vfx_runtime_detail::OwnInputs> ownInputs_;
+    std::shared_ptr<float[]> groupConstants_;
 };
 
 class LIBERA_RUNTIME_CORE_API Instance final {
@@ -427,6 +453,9 @@ public:
     Result parameter(const ParameterHandle& handle, double& out) const noexcept;
     Result setParameter(const ParameterHandle& handle, double value) noexcept;
     Result setParameterInt32(const ParameterHandle& handle, std::int32_t value) noexcept;
+    // #384: Program::takeConstants changed this input for all instances. This one takes the value over where it has the input
+    // for itself, and evaluates everything again.
+    Result followInput(const ParameterHandle& handle, double value) noexcept;
     // #196: writes a node's evaluated value now, between evaluations (handle.componentCount finite float lanes), and
     // refreshes the pure nodes that read it, so signal work dispatched before the next evaluation reads it (a Game
     // I/O signal's value). Busy while running.
@@ -569,7 +598,9 @@ private:
     Result gatherInputs(std::uint32_t index, const std::uint32_t* sources, std::size_t count,
         const std::uint8_t* types, float* inputs, float* constants, CustomValueSlot* slots) const noexcept;
     const float* constantBase() const noexcept;
-    float* mutableConstants() const noexcept;
+    // #384: the words of a constant, wherever this instance has it.
+    auto constantWords(std::uint32_t offset) const noexcept -> const float*;
+    auto parameterWords(std::uint32_t offset) noexcept -> float*;
     float* values() const noexcept { return reinterpret_cast<float*>(work_); }
     Result updateBranchClocks(std::uint32_t guardId, bool& active) noexcept;
     bool isBranchActive(std::uint32_t guardId) const noexcept;
@@ -583,6 +614,7 @@ private:
     const Program* program_ = nullptr;
     double* work_ = nullptr;
     double* defaults_ = nullptr;
+    std::unique_ptr<double[]> privateConstants_; // #384: defaults_ then points here (parameterWords)
     const CurveOverrideView* curveOverrides_ = nullptr;
     std::size_t curveOverrideCount_ = 0;
     double time_ = 0;

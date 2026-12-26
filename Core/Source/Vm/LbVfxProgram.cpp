@@ -686,6 +686,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     }
 
     // Work layout: values | constant copy | states | logical queue | payloads | branch clocks | event masks | dirty.
+    // #384: one event mask per logical instruction, in the order of their records; the other nodes give no Signal.
     auto total = std::size_t{0};
     if (!alignUp(std::size_t{areas.valueWords} * 4, kLbCustomWorkAlignment, total)) return Result::InvalidBinary;
     out.valueBytes_ = total;
@@ -741,7 +742,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         total = out.branchClockOffset_ + std::size_t{out.branchGuardCount_} * 24;
     }
     if (!alignUp(total, alignof(std::uint64_t), out.logicalEventMaskOffset_)) return Result::InvalidBinary;
-    total = out.logicalEventMaskOffset_ + std::size_t{count} * sizeof(std::uint64_t);
+    total = out.logicalEventMaskOffset_ + std::size_t{out.logicalInstructionCount_} * sizeof(std::uint64_t);
     out.logicalDirtyOffset_ = total;
     total += count;
 

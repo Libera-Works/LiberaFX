@@ -192,6 +192,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
         }
         // #145: the last user's parameter and curve edits for children spawned later.
         state->parameterOverrides.clear();
+        if (auto none = std::shared_ptr<float[]>{}; state->program.sharesConstants()) state->program.takeConstants(none);
         state->curveOverrides.items.clear();
         state->curveOverrides.views.clear();
     }

@@ -63,6 +63,7 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
   {
     TemplateState *state = nullptr;
     std::vector<TemplateState::ParameterOverride> values;
+    std::shared_ptr<float[]> constants; // #384: what the group's instances read with these values
   };
   struct StagedCurves final
   {
@@ -207,7 +208,7 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
           [state](const auto &item) { return item.state == state; });
       if (stagedItem == staged.end())
       {
-        staged.push_back({state, state->parameterOverrides});
+        staged.push_back({state, state->parameterOverrides, {}});
         stagedItem = staged.end() - 1;
       }
       auto overrideValue = TemplateState::ParameterOverride{};
@@ -299,7 +300,11 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
       {
         if (rollback)
         {
-          return instance.setParameter(write.handle, write.previous);
+          return write.state ? instance.followInput(write.handle, write.previous) : instance.setParameter(write.handle, write.previous);
+        }
+        if (write.state && write.state->program.sharesConstants())
+        {
+          return instance.followInput(write.handle, write.isInt32 ? static_cast<double>(write.intValue) : write.floatValue);
         }
         return write.isInt32 ? instance.setParameterInt32(write.handle, write.intValue)
                              : instance.setParameter(write.handle, write.floatValue);
@@ -314,11 +319,29 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
             return (*static_cast<decltype(applyInstance) *>(context))(instance);
           }, &applyInstance);
     };
+    // #384: one edit of the constants for a whole group; its instances follow. Called again it takes the edit back.
+    const auto swapConstants = [&]() noexcept
+    {
+      for (auto &item : staged)
+      {
+        if (item.state->program.sharesConstants()) item.state->program.takeConstants(item.constants);
+      }
+    };
+    for (auto &item : staged)
+    {
+      if (!item.state->program.sharesConstants()) continue;
+      if (const auto made = item.state->program.makeConstants(item.values.data(), item.values.size(), item.constants); made != Result::Ok)
+      {
+        return made;
+      }
+    }
+    swapConstants();
     for (auto index = std::size_t{}; index < writes.size(); ++index)
     {
       auto result = apply(writes[index], false);
       if (result != Result::Ok)
       {
+        swapConstants();
         while (index != 0)
         {
           --index;
@@ -332,6 +355,7 @@ auto SpawnableHost::setNodeParameters(const host::ParameterDeltaUpdate *updates,
       auto result = applyCurve(curveWrites[index], false);
       if (result != Result::Ok)
       {
+        swapConstants();
         while (index != 0)
         {
           --index;

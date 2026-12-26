@@ -247,10 +247,10 @@ auto Instance::parameter(const ParameterHandle& handle, double& out) const noexc
     if (findParameter(handle.nodeIndex, handle.inputSlot, record) != Result::Ok) return Result::InvalidHandle;
     auto parameter = readParameter(program_->bytes_, program_->parametersOffset_, record);
     if (handle.component >= vmTypeWords(parameter.type)) return Result::InvalidHandle;
-    auto offset = std::size_t{parameter.offset} + handle.component;
-    auto word = defaults_ != nullptr        ? reinterpret_cast<const float*>(defaults_)[offset]
-                : constantCopy_ != nullptr ? constantCopy_[offset]
-                                           : loadFloat(program_->bytes_ + program_->constantsOffset_ + offset * 4);
+    const auto offset = parameter.offset + handle.component;
+    // Without work it is the probe of defaultParameter: the value in the program, whatever the instances read.
+    auto word = work_ != nullptr ? *constantWords(offset)
+                                 : loadFloat(program_->bytes_ + program_->constantsOffset_ + std::size_t{offset} * 4);
     out = wordToDouble(word, parameter.type);
     return Result::Ok;
 }
@@ -259,7 +259,7 @@ auto Instance::setParameter(const ParameterHandle& handle, double value) noexcep
 {
     auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter, handle.nodeIndex, profiling_.accessors);
     if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
-    if (program_ == nullptr || defaults_ == nullptr || handle.programIdentity != program_ ||
+    if (program_ == nullptr || (defaults_ == nullptr && !program_->sharesConstants()) || handle.programIdentity != program_ ||
         handle.generation != generation_ || handle.programGeneration != program_->generation_ ||
         handle.nodeIndex >= program_->nodeCount_)
         return Result::InvalidHandle;
@@ -268,13 +268,17 @@ auto Instance::setParameter(const ParameterHandle& handle, double value) noexcep
     if (findParameter(handle.nodeIndex, handle.inputSlot, record) != Result::Ok) return Result::InvalidHandle;
     auto parameter = readParameter(program_->bytes_, program_->parametersOffset_, record);
     if (handle.component >= vmTypeWords(parameter.type)) return Result::InvalidHandle;
-    auto target = reinterpret_cast<float*>(defaults_) + parameter.offset + handle.component;
+    const auto write = [&](float word) noexcept -> Result {
+        auto* target = parameterWords(parameter.offset + handle.component);
+        if (target == nullptr) return Result::InsufficientWork;
+        *target = word;
+        constantsChanged_ = true;
+        return Result::Ok;
+    };
     if (parameter.type == kLbTypeInt32)
     {
         if (!validInt32(value)) return Result::InvalidValueType;
-        *target = intToWord(static_cast<std::int32_t>(value));
-        constantsChanged_ = true;
-        return Result::Ok;
+        return write(intToWord(static_cast<std::int32_t>(value)));
     }
     // Only custom node colour inputs are range checked (as before #144): a Color node, such as a Render Graph's
     // particle colour input, takes any finite (HDR) value.
@@ -286,9 +290,7 @@ auto Instance::setParameter(const ParameterHandle& handle, double value) noexcep
         return Result::InvalidValueType;
     auto word = static_cast<float>(value);
     if (!std::isfinite(word)) return Result::NonFinite;
-    *target = word;
-    constantsChanged_ = true;
-    return Result::Ok;
+    return write(word);
 }
 
 auto Instance::setParameterInt32(const ParameterHandle& handle, std::int32_t value) noexcept -> Result
@@ -308,7 +310,7 @@ auto Instance::setParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlo
 {
     auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter, kLbNoProfileNode, profiling_.accessors);
     if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
-    if (program_ == nullptr || defaults_ == nullptr || nodeId == nullptr || inputSlot >= kLbCustomMaxInputs)
+    if (program_ == nullptr || (defaults_ == nullptr && !program_->sharesConstants()) || nodeId == nullptr || inputSlot >= kLbCustomMaxInputs)
         return Result::InvalidArgument;
     if (!std::isfinite(value)) return Result::NonFinite;
     auto handle = ParameterHandle{};

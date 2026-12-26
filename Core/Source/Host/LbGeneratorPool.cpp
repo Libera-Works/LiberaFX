@@ -50,7 +50,8 @@ auto GeneratorPool::createWithCaptureLimit(
         return Result::InvalidArgument;
     }
     auto work = program.workBytes();
-    auto defaultsCount = program.parameterValueCount();
+    // #384: instances that read their constants together keep none.
+    auto defaultsCount = program.sharesConstants() ? std::size_t{} : program.parameterValueCount();
     if (defaultsCount >
             std::numeric_limits<std::size_t>::max() / sizeof(double) ||
         work > std::numeric_limits<std::size_t>::max() - 7)
@@ -150,7 +151,7 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         auto result = slot->instance->initialize(
             impl_->program, slot->work,
             impl_->workBytes / sizeof(double),
-            slot->defaults,
+            impl_->program.sharesConstants() ? nullptr : slot->defaults,
             impl_->defaultBytes / sizeof(double));
         if (result == Result::Ok)
         {

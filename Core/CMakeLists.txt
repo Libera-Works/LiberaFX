@@ -35,6 +35,7 @@ add_library(liberafx_runtime STATIC
     Source/Vm/LbVfxInstanceSignals.cpp
     Source/Vm/LbVfxInstanceEvaluation.cpp
     Source/Vm/LbEvaluationFailure.cpp
+    Source/Vm/LbVfxProgramInputs.cpp
     Source/Vm/LbVfxInstanceParameters.cpp
     Source/Live/LbLivePreview.cpp
     Source/Package/LbJson.cpp

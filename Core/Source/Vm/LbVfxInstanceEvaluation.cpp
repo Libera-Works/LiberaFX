@@ -210,12 +210,7 @@ auto Instance::constantBase() const noexcept -> const float*
 {
     if (defaults_ != nullptr) return reinterpret_cast<const float*>(defaults_);
     if (constantCopy_ != nullptr) return constantCopy_;
-    return reinterpret_cast<const float*>(program_->bytes_ + program_->constantsOffset_);
-}
-
-auto Instance::mutableConstants() const noexcept -> float*
-{
-    return defaults_ != nullptr ? reinterpret_cast<float*>(defaults_) : nullptr;
+    return program_->sharedConstants();
 }
 
 auto Instance::isBranchActive(std::uint32_t guardId) const noexcept -> bool
@@ -337,7 +332,7 @@ void Instance::leaveForSelect(std::uint32_t index, std::uint16_t op, std::uint8_
 
 auto Instance::operandPointer(std::uint32_t operand) const noexcept -> const float*
 {
-    return (operand & kLbConstantBit) != 0 ? constantBase() + (operand & ~kLbConstantBit) : values() + operand;
+    return (operand & kLbConstantBit) != 0 ? constantWords(operand & ~kLbConstantBit) : values() + operand;
 }
 
 auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
@@ -354,7 +349,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
     {
         pendingEvaluationSerial_ = evaluationSerial_ + 1;
         std::memset(reinterpret_cast<std::uint8_t*>(work_) + program_->logicalEventMaskOffset_, 0,
-                    std::size_t{program_->nodeCount_} * sizeof(std::uint64_t));
+                    std::size_t{program_->logicalInstructionCount_} * sizeof(std::uint64_t));
     }
     const auto bytes = program_->bytes_;
     const auto code = bytes + program_->codeOffset_;

@@ -1,3 +1,4 @@
+#include "LbVfxProgramInputsInternal.h"
 #include "LbVfxRuntimeValueInternal.h"
 
 #include <new>
@@ -52,6 +53,7 @@ auto Instance::initialize(const Program &program, double *work,
                 std::size_t{program.constantWords_} * sizeof(float));
   }
   cleanupStates();
+  privateConstants_.reset();
   program_ = &program;
   work_ = work;
   defaults_ = defaults;
@@ -65,6 +67,11 @@ auto Instance::initialize(const Program &program, double *work,
                                               program.constantCopyOffset_);
     std::memcpy(constantCopy_, program.bytes_ + program.constantsOffset_,
                 std::size_t{program.constantWords_} * sizeof(float));
+  }
+  if (const auto *own = program.ownInputs_.get(); own != nullptr) {
+    for (const auto &run : own->runs) {
+      std::memcpy(values() + run.value, program.sharedConstants() + run.at, std::size_t{run.words} * sizeof(float));
+    }
   }
   constantsChanged_ = true;
   initializedStateCount_ = 0;
@@ -134,7 +141,7 @@ Instance::~Instance() { cleanupStates(); }
 auto Instance::deinitialize() noexcept -> Result {
   if (dispatching_ || phase_.load(std::memory_order_acquire)==Phase::Running) return Result::Busy;
   cleanupStates();
-  program_=nullptr; work_=defaults_=stateWork_=nullptr; constantCopy_=nullptr; generation_=0;
+  program_=nullptr; work_=defaults_=stateWork_=nullptr; privateConstants_.reset(); constantCopy_=nullptr; generation_=0;
   initializedStateCount_=0;
   signalObserver_=nullptr; signalObserverContext_=nullptr;
   curveOverrides_=nullptr; curveOverrideCount_=0;

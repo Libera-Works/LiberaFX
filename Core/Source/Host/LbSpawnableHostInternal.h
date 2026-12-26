@@ -398,14 +398,7 @@ struct SpawnableHost::Impl final {
     // that finds none idle makes kLbIdleWorldGrowth more, up to maxActivePerTemplate.
     std::size_t preparedCpuWorlds = 0;
     std::size_t madeCpuWorlds = 0; // #257: worlds made by spawns of a host that is not prepared (the bank holds them all)
-    struct ParameterOverride final {
-      std::array<std::uint8_t, 16> nodeId{};
-      std::uint32_t inputSlot = 0;
-      std::uint32_t component = 0;
-      bool isInt32 = false;
-      std::int32_t intValue = 0;
-      double floatValue = 0;
-    };
+    using ParameterOverride = ProgramInputValue;
     std::vector<ParameterOverride> parameterOverrides;
     spawnable_host_detail::CurveStore curveOverrides;
     // #231 (docs/design/quality-lod.md §8.1): bit t = the Spawnable Group is stopped at quality tier t; qualityStopped:
@@ -1162,6 +1155,7 @@ struct SpawnableHost::Impl final {
 
   auto initialize() -> Result;
   void gatherSharedPointReads();
+  static auto giveInputs(TemplateState &state) -> Result; // #384
   auto startRoot(double initialFrameDelta) -> Result;
   auto evaluateParent(double at) -> Result;
   auto enterRoot(double at, double delta) -> Result;

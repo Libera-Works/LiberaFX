@@ -337,6 +337,44 @@ void atomicChildParameterUpdates()
     auto fifth = next(*host).instanceId;
     LIBERAFX_CHECK(host->advance(1.5, .25) == Result::Ok);
     LIBERAFX_CHECK(host->childValue(id(42).data(), fifth, id(1).data(), value.data(), width) == Result::Ok && value[0] == 2);
+    // #384: the edit and a start in one frame, in both orders: the group's values are there before its instance is.
+    updates[0].reset = false;
+    updates[0].floatValue = 11;
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
+    auto before = next(*host).instanceId;
+    LIBERAFX_CHECK(host->setNodeParameters(updates.data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
+    auto after = next(*host).instanceId;
+    LIBERAFX_CHECK(host->advance(1.75, .25) == Result::Ok);
+    for (auto instance : {first, fifth, before, after})
+    {
+        LIBERAFX_CHECK(host->childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok && value[0] == 11);
+    }
+}
+
+// #384: the edit of a group is gone when the effect goes back to its pool; the next user has what the package says.
+void groupEditEndsWithTheUse()
+{
+    auto pool = std::unique_ptr<liberafx::SpawnableHostPool>{};
+    auto options = liberafx::SpawnableHostPoolOptions{};
+    options.capacity = 1;
+    LIBERAFX_CHECK(liberafx::SpawnableHostPool::create(package(), options, pool) == Result::Ok);
+    for (auto use = 0; use < 2; ++use)
+    {
+        auto lease = liberafx::SpawnableHostLease{};
+        auto *acquired = static_cast<liberafx::SpawnableHost *>(nullptr);
+        LIBERAFX_CHECK(pool->acquire(lease, acquired) == Result::Ok);
+        auto &host = *acquired;
+        LIBERAFX_CHECK(host.advance(0, 0) == Result::Ok);
+        const auto instance = next(host).instanceId;
+        auto value = std::array<double, 4>{};
+        auto width = std::uint8_t{};
+        LIBERAFX_CHECK(host.childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok && value[0] == 2);
+        LIBERAFX_CHECK(host.setNodeParameter(id(42).data(), id(1).data(), 0, 0, false, 0, 9) == Result::Ok);
+        LIBERAFX_CHECK(host.advance(.25, .25) == Result::Ok);
+        LIBERAFX_CHECK(host.childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok && value[0] == 9);
+        LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+    }
 }
 
 void atomicChildCurveUpdates()
@@ -889,6 +927,7 @@ int main()
     rootDestroySpawnsOnceBeforeFinish();
     autoEndKeepsEventOrder();
     atomicChildParameterUpdates();
+    groupEditEndsWithTheUse();
     atomicChildCurveUpdates();
     scopedHost();
     pendingContinuationAndSameTick();

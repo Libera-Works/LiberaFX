@@ -346,6 +346,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         return recycled == Result::Ok ? result : recycled;
       }
     }
+    // An edit wins over the value the instance was spawned with, also for an input of its own (#384).
     if (!state.parameterOverrides.empty()) {
       auto *overrides = &state.parameterOverrides;
       result = state.pool->withInstance(event.instanceId, [](void *context, Instance &instance) noexcept -> Result {
@@ -357,8 +358,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
           if (status != Result::Ok) {
             return status;
           }
-          status = item.isInt32 ? instance.setParameterInt32(handle, item.intValue)
-                                : instance.setParameter(handle, item.floatValue);
+          status = instance.followInput(handle, item.isInt32 ? static_cast<double>(item.intValue) : item.floatValue);
           if (status != Result::Ok) {
             return status;
           }

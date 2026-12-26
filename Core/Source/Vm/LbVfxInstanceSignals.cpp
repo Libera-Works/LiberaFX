@@ -331,7 +331,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
                     std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
       auto nodeIndex = read32(record);
       auto branches =
-          read64(eventMasks + std::size_t{nodeIndex} * sizeof(std::uint64_t));
+          read64(eventMasks + std::size_t{logicalIndex} * sizeof(std::uint64_t));
       for (auto branch = 0u; branch < record[31]; ++branch) {
         if ((branches & (std::uint64_t{1} << branch)) != 0) {
           auto routes =
@@ -353,7 +353,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
                     std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
       auto nodeIndex = read32(record);
       auto branches =
-          read64(eventMasks + std::size_t{nodeIndex} * sizeof(std::uint64_t));
+          read64(eventMasks + std::size_t{logicalIndex} * sizeof(std::uint64_t));
       for (auto branch = 0u; branch < record[31]; ++branch) {
         if ((branches & (std::uint64_t{1} << branch)) != 0) {
           auto enqueueStatus =
@@ -365,7 +365,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       }
     }
     std::memset(const_cast<std::uint8_t *>(eventMasks), 0,
-                std::size_t{program_->nodeCount_} * sizeof(std::uint64_t));
+                std::size_t{program_->logicalInstructionCount_} * sizeof(std::uint64_t));
     generatedQueueSeeded_ = true;
   }
 
@@ -868,7 +868,7 @@ void Instance::run(void *context) noexcept {
       auto eventMasks = reinterpret_cast<std::uint8_t *>(instance->work_) +
                         instance->program_->logicalEventMaskOffset_;
       std::memset(eventMasks, 0,
-                  std::size_t{instance->program_->nodeCount_} *
+                  std::size_t{instance->program_->logicalInstructionCount_} *
                       sizeof(std::uint64_t));
     }
   }

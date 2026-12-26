@@ -44,6 +44,11 @@ struct ProgramView final {
 };
 
 struct ProgramAccess final {
+    // The type record of a custom or Logical node, by where its code starts.
+    static auto typeOf(const Program& program, std::uint32_t code) noexcept -> TypeRecord
+    {
+        return readType(program.bytes_, program.typesOffset_, read32(program.bytes_ + program.codeOffset_ + code + 8));
+    }
     static auto view(const Program& program) noexcept -> ProgramView
     {
         auto out = ProgramView{};

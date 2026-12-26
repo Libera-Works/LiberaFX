@@ -40,8 +40,10 @@ auto Instance::debugOperands(std::uint32_t index, const std::uint32_t* sources, 
         auto& value = inputs[slot];
         value.slot = static_cast<std::uint8_t>(slot);
         captureDebugValue(value, operandPointer(sources[slot]), types[slot], flags ? flags[slot] : 0);
-        auto source = sourceNodeOf(sources[slot]);
-        value.connected = (sources[slot] & kLbConstantBit) == 0;
+        // #384: an input of the instance's own lies among its values and is still not connected.
+        const auto operand = program_->ownInputs_ != nullptr ? program_->ownInputs_->written(sources[slot]) : sources[slot];
+        auto source = sourceNodeOf(operand);
+        value.connected = (operand & kLbConstantBit) == 0;
         if (source != kLbNoInput) std::memcpy(value.sourceNodeId, program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{source} * 16, 16);
     }
     auto nodeId = program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{index} * 16;

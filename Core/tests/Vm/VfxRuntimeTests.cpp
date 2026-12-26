@@ -93,7 +93,7 @@ void verifyCurve(std::uint8_t interpolation, double time, double expected)
     auto program = liberafx::Program{};
     LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
     LIBERAFX_CHECK(program.version() == liberafx::formatVersions::kLbVfxProgram && program.nodeCount() == 1 &&
-           program.workBytes() >= 4 * sizeof(double) && program.workAlignment() == 16);
+           program.workBytes() >= sizeof(float) && program.workBytes() <= 24 + program.nodeCount() && program.workAlignment() == 16);
     alignas(16) auto work = std::array<double, 128>{};
     auto defaults = std::array<double, 16>{};
     auto instance = liberafx::Instance{};
@@ -251,6 +251,8 @@ void verify(const std::vector<std::uint8_t>& bytes)
     auto program = liberafx::Program{};
     LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
     LIBERAFX_CHECK(program.nodeCount() == 3 && program.workBytes() >= 3 * sizeof(float));
+    // #384: 24 bytes and one for each node; a program without signal nodes has no event masks.
+    LIBERAFX_CHECK(program.workBytes() <= 24 + program.nodeCount());
     alignas(16) auto work = std::array<double, 256>{};
     alignas(16) auto workOther = std::array<double, 256>{};
     auto instance = liberafx::Instance{};

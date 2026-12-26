@@ -25,7 +25,6 @@ auto Instance::gatherInputs(std::uint32_t index, const std::uint32_t* sources, s
     const std::uint8_t* types, float* inputs, float* constants, CustomValueSlot* slots) const noexcept -> Result
 {
     auto offset = std::uint32_t{0};
-    const auto constantWords = constantBase();
     for (auto input = std::size_t{0}; input < count; ++input)
     {
         auto words = vmTypeWords(types[input]);
@@ -35,7 +34,7 @@ auto Instance::gatherInputs(std::uint32_t index, const std::uint32_t* sources, s
         if (findParameter(index, static_cast<std::uint8_t>(input), record) == Result::Ok)
         {
             auto parameter = readParameter(program_->bytes_, program_->parametersOffset_, record);
-            std::memcpy(constants + offset, constantWords + parameter.offset,
+            std::memcpy(constants + offset, constantWords(parameter.offset),
                         std::min(words, vmTypeWords(parameter.type)) * sizeof(float));
         }
         else if ((sources[input] & kLbConstantBit) != 0)
@@ -137,7 +136,8 @@ auto Instance::callLogical(std::uint32_t index, const std::uint32_t* operands, s
         return mode == 1 ? Result::InvalidValueType : Result::UnknownCustomNode;
     if (mode == 2 && descriptor->commit == nullptr) return Result::Ok;
     auto record = static_cast<const std::uint8_t*>(nullptr);
-    for (auto logicalIndex = 0u; logicalIndex < program_->logicalInstructionCount_; ++logicalIndex)
+    auto logicalIndex = 0u;
+    for (; logicalIndex < program_->logicalInstructionCount_; ++logicalIndex)
     {
         auto candidate = program_->bytes_ + program_->logicalInstructionRecordsOffset_ +
                          std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
@@ -208,7 +208,7 @@ auto Instance::callLogical(std::uint32_t index, const std::uint32_t* operands, s
     emitted = invocation.emittedBranches;
     captured = invocation.captureSignalValue;
     if (mode == 0)
-        write64(reinterpret_cast<std::uint8_t*>(work_) + program_->logicalEventMaskOffset_ + std::size_t{index} * sizeof(std::uint64_t),
+        write64(reinterpret_cast<std::uint8_t*>(work_) + program_->logicalEventMaskOffset_ + std::size_t{logicalIndex} * sizeof(std::uint64_t),
                 emitted);
     return Result::Ok;
 }
