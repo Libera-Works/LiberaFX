@@ -43,4 +43,4 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     endif()
 endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
-liberafx_fixture_tests(liberafx_instance_game_io_tests liberafx_global_game_io_tests liberafx_global_game_io_reentry_tests)
+liberafx_fixture_tests(liberafx_instance_game_io_tests liberafx_deliveries_fixture_tests liberafx_global_game_io_tests liberafx_global_game_io_reentry_tests)
