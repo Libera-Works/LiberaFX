@@ -1037,13 +1037,15 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
     const auto backdrop = Surface(BLEND_Opaque, FLinearColor(0, 0, 0.5f), true);
     const auto late = Surface(BLEND_Additive, FLinearColor(0.25f, 0, 0), true);
     const auto green = FLinearColor(0, 0.5f, 0);
-    struct FKind { const TCHAR* Name; const TCHAR* Package; FVector Expected; TStrongObjectPtr<UMaterial> Closed, Open; };
+    // Closed: the material on models and metaballs, Open: on sprites and ribbons. Only: the one kind of renderers that a row is for.
+    enum class EOnly { All, Open, Model };
+    struct FKind { const TCHAR* Name; const TCHAR* Package; FVector Expected; TStrongObjectPtr<UMaterial> Closed, Open; EOnly Only = EOnly::All; };
     const FKind kinds[]{
         {TEXT("opaque"), TEXT(""), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false, false, true), Surface(BLEND_Opaque, green, true)},
-        {TEXT("opaque one-sided"), TEXT(""), {0, 0.5, 0}, {}, Surface(BLEND_Opaque, green, false)},
+        {TEXT("opaque one-sided"), TEXT(""), {0, 0.5, 0}, {}, Surface(BLEND_Opaque, green, false), EOnly::Open},
         {TEXT("masked"), TEXT(""), {0, 0.5, 0}, Surface(BLEND_Masked, green, false, true, true), Surface(BLEND_Masked, green, true, true)},
         {TEXT("alpha"), TEXT(""), {0.25, 0.25, 0.25}, Surface(BLEND_Translucent, green, false, false, true), Surface(BLEND_Translucent, green, true)},
-        {TEXT("alpha two-sided"), TEXT(""), {0.25, 0.375, 0.125}, Surface(BLEND_Translucent, green, true), {}},
+        {TEXT("alpha two-sided"), TEXT(""), {0.25, 0.375, 0.125}, Surface(BLEND_Translucent, green, true), {}, EOnly::Model},
         {TEXT("additive"), TEXT(""), {0.25, 0.5, 0.5}, Surface(BLEND_Additive, green, false, false, true), Surface(BLEND_Additive, green, true)},
         {TEXT("procedural alpha"), TEXT("-alpha"), {0.25, 0.25, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural additive"), TEXT("-additive"), {0.25, 0.25, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
@@ -1055,13 +1057,13 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
         {TEXT("procedural tint"), TEXT("-tint"), {0.25, 0.25, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #567: as alpha, from the colour of the Render Graph
         {TEXT("procedural tintover"), TEXT("-tintover"), {0.25, 0.75, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural tintunder"), TEXT("-tintunder"), {0.25, 0, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
-        {TEXT("no material, alpha 1.5"), TEXT("-plain"), {0.25, 0.75, 0}, {}, Surface(BLEND_Opaque, green, true)}, // M_LiberaSprite_Alpha, M_LiberaRibbon
-        {TEXT("no material, alpha -0.5"), TEXT("-plainunder"), {0.25, 0, 0.5}, {}, Surface(BLEND_Opaque, green, true)},
-        {TEXT("no material, additive"), TEXT("-plainadd"), {0.25, 0.25, 0.5}, {}, Surface(BLEND_Opaque, green, true)}, // M_LiberaSprite_Additive, alpha 0.5
-        {TEXT("no material, additive, alpha 1.5"), TEXT("-plainaddover"), {0.25, 0.75, 0.5}, {}, Surface(BLEND_Opaque, green, true)},
+        {TEXT("no material, alpha 1.5"), TEXT("-plain"), {0.25, 0.75, 0}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open}, // M_LiberaSprite_Alpha, M_LiberaRibbon
+        {TEXT("no material, alpha -0.5"), TEXT("-plainunder"), {0.25, 0, 0.5}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open},
+        {TEXT("no material, additive"), TEXT("-plainadd"), {0.25, 0.25, 0.5}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open}, // M_LiberaSprite_Additive, alpha 0.5
+        {TEXT("no material, additive, alpha 1.5"), TEXT("-plainaddover"), {0.25, 0.75, 0.5}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open},
         {TEXT("procedural opaque"), TEXT("-opaque"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #343
         {TEXT("procedural masked"), TEXT("-masked"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
-        {TEXT("procedural cut"), TEXT("-cut"), {0, 0.5, 0}, {}, Surface(BLEND_Opaque, green, true)}};
+        {TEXT("procedural cut"), TEXT("-cut"), {0, 0.5, 0}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open}};
     if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
     for (const auto* renderer : {TEXT("cpu-sprite"), TEXT("cpu-model"), TEXT("cpu-metaball"), TEXT("gpu-sprite"), TEXT("gpu-model"),
              TEXT("gpu-metaball"), TEXT("gpu-ribbon"), TEXT("direct-sprite"), TEXT("direct-model"), TEXT("direct-metaball"), TEXT("direct-ribbon")})
@@ -1069,8 +1071,7 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
         {
             const auto text = FString(renderer);
             const auto closed = text.EndsWith(TEXT("model")) || text.EndsWith(TEXT("metaball"));
-            if (!kind.Open && !text.EndsWith(TEXT("model"))) continue;
-            if (closed && !kind.Closed) continue;
+            if ((kind.Only == EOnly::Open && closed) || (kind.Only == EOnly::Model && !text.EndsWith(TEXT("model")))) continue;
             const auto cut = kind.Name == FString(TEXT("procedural cut"));
             if (cut && text.EndsWith(TEXT("ribbon"))) continue; // no fixture: masked covers them
             const auto package = FString(kind.Package);
@@ -1079,8 +1080,10 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
             if (package.StartsWith(TEXT("-plain")) && text != TEXT("direct-sprite") && (text != TEXT("direct-ribbon") || package.StartsWith(TEXT("-plainadd")))) continue;
             const auto width = text.StartsWith(TEXT("direct")) ? 100.0f : 40.0f; // a sprite's
             const auto name = text + TEXT(", ") + kind.Name;
+            auto* material = (closed ? kind.Closed : kind.Open).Get();
+            if (!TestNotNull(*(name + TEXT(": the row names its material")), material)) continue; // never a silent skip
             auto shown = FShown{};
-            if (!Show(*this, FPaths::Combine(directory, TEXT("surface-") + text + kind.Package + TEXT(".lfxp")), (closed ? kind.Closed : kind.Open).Get(),
+            if (!Show(*this, FPaths::Combine(directory, TEXT("surface-") + text + kind.Package + TEXT(".lfxp")), material,
                     *name, shown, [&](UWorld* world) { AddPlane(world, 400, backdrop.Get(), 0); AddPlane(world, 300, late.Get(), 10000); })) continue;
             auto drawn = 0, wrong = 0;
             auto first = FString{};
