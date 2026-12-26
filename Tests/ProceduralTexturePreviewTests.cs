@@ -232,8 +232,9 @@ internal static class ProceduralTexturePreviewTests
         if (values.ValueRange is not (> .02f and <= .0301f) || left > 60 || right < 195 || centre is < 126 or > 129 || values.Pixels[3] != 255)
             throw new InvalidOperationException("A material without alpha must show its values: black left, grey in the middle, white right.");
         var input = ProceduralTexturePreview.Render(ring, 0, CancellationToken.None, 64, asInput: true);
-        if (input.ValueRange is not null || input.Pixels.Any(value => value != 0))
-            throw new InvalidOperationException("Pixels that a material samples must stay colours.");
+        // Red is the offset to the right as it is, 0.03 at most and nothing to the left; alpha stays 0, and does not take the colour away.
+        if (input.ValueRange is not null || input.Pixels[(32 * 64 + 11) * 4 + 2] != 0 || input.Pixels[(32 * 64 + 52) * 4 + 2] is < 5 or > 8 || input.Pixels.Where((_, at) => at % 4 == 3).Any(alpha => alpha != 0))
+            throw new InvalidOperationException("A material must sample the values themselves, also where the texture has no alpha.");
 
     }
 }

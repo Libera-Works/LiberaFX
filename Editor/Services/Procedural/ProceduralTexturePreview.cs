@@ -18,7 +18,8 @@ internal static class ProceduralTexturePreview
     public static ProceduralTexturePreviewFrame Render(GraphNodeSnapshot node, double time,
         CancellationToken cancellation, int size = 128, IReadOnlyList<ProceduralTexturePreviewFrame?>? textures = null, bool asInput = false, bool partial = false)
     {
-        // asInput: the pixels are sampled by a material, so they stay colours. partial: the picture of one node (PictureKey).
+        // asInput: the frame is one of the `textures` of a material. As in the engines, its colours are not multiplied by alpha, so
+        // three values without alpha (Compose with three inputs) can be read. It is not a picture to show. partial: the picture of one node (PictureKey).
         if (size is < 16 or > ProceduralPictureFile.MaximumSize || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
@@ -41,10 +42,9 @@ internal static class ProceduralTexturePreview
                     var py = Math.Clamp((int)(fv * tex.Height), 0, tex.Height - 1);
                     var idx = (py * tex.Width + px) * 4;
                     a = tex.Pixels[idx + 3] / 255f;
-                    var invA = a > 1e-4f ? 1f / a : 0f;
-                    b = tex.Pixels[idx] / 255f * invA;
-                    g = tex.Pixels[idx + 1] / 255f * invA;
-                    r = tex.Pixels[idx + 2] / 255f * invA;
+                    b = tex.Pixels[idx] / 255f;
+                    g = tex.Pixels[idx + 1] / 255f;
+                    r = tex.Pixels[idx + 2] / 255f;
                 }
                 Marshal.Copy(new[] { r, g, b, a }, 0, rgbaPtr, 4);
                 return 0;
@@ -72,9 +72,10 @@ internal static class ProceduralTexturePreview
                     visible |= alpha > 0;
                     for (var c = 0; c < 3; c++) if (float.IsFinite(rgba[c])) range = Math.Max(range, Math.Abs(rgba[c]));
                     // Avalonia consumes premultiplied BGRA pixels.
-                    pixels[offset] = Channel(rgba[2] * alpha);
-                    pixels[offset + 1] = Channel(rgba[1] * alpha);
-                    pixels[offset + 2] = Channel(rgba[0] * alpha);
+                    var by = asInput ? 1 : alpha;
+                    pixels[offset] = Channel(rgba[2] * by);
+                    pixels[offset + 1] = Channel(rgba[1] * by);
+                    pixels[offset + 2] = Channel(rgba[0] * by);
                     pixels[offset + 3] = Channel(alpha);
                 }
             }
