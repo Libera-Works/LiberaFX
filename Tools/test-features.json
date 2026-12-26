@@ -5684,6 +5684,26 @@
       }
     },
     {
+      "id": "view-boxes",
+      "title": "Boxes against views",
+      "group": "render",
+      "summary": "#571 which draws a view may show, once for all engines (docs/design/culling-in-core.md): the box of every draw against every view as a pure function over plain arrays, errors only to the side of drawing, one list for each group of views that may draw the same.",
+      "paths": [
+        "Core/tests/cmake/view-boxes.cmake",
+        "Core/include/liberafx/engine/Renderer/LbViewBoxes.h",
+        "Core/Source/Renderer/LbViewBoxes.cpp",
+        "Core/tests/Renderer/ViewBoxesTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealViewBoxes.cpp"
+      ],
+      "dependsOn": ["bounds"],
+      "tests": {
+        "ctest": ["liberafx_view_boxes_tests"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_view_boxes_tests"]
+      }
+    },
+    {
       "id": "bounds",
       "title": "Renderer Bounds",
       "group": "render",

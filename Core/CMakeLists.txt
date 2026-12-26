@@ -148,6 +148,7 @@ target_sources(liberafx_runtime PRIVATE Source/Vm/LbPhasePrimitives.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/Metaball/LbMetaballMesher.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Live/LbPreviewConnectionInvitation.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbDrawVisibility.cpp)
+target_sources(liberafx_runtime PRIVATE Source/Renderer/LbViewBoxes.cpp) # #571
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbRenderViews.cpp)
 target_compile_definitions(liberafx_runtime PUBLIC LIBERA_RIBBON_STATIC=1)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Particles/CpuParticles.cmake")

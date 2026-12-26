@@ -139,6 +139,7 @@ flowchart LR
     draw_order["Draw Order"]
     render_views["Per-View Drawing"]
     visibility_skip["Visibility Skip"]
+    view_boxes["Boxes against views"]
     bounds["Renderer Bounds"]
     particle_sort["Sort particles"]
     camera_weather["Camera Weather and Owner Discontinuity"]
@@ -389,6 +390,7 @@ flowchart LR
   draw_order --> render_targets
   render_views --> draw_order
   visibility_skip --> draw_order
+  view_boxes --> bounds
   bounds --> render_targets
   bounds --> draw_order
   particle_sort --> render_graph
@@ -2093,12 +2095,24 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 | Engine | Godot | `visibility_skip_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run` |
 
+#### Boxes against views (`view-boxes`)
+
+#571 which draws a view may show, once for all engines (docs/design/culling-in-core.md): the box of every draw against every view as a pure function over plain arrays, errors only to the side of drawing, one list for each group of views that may draw the same.
+
+- Depends on: `bounds`
+- Used by: nothing
+- Files: `Core/tests/cmake/view-boxes.cmake`, `Core/include/liberafx/engine/Renderer/LbViewBoxes.h`, `Core/Source/Renderer/LbViewBoxes.cpp`, `Core/tests/Renderer/ViewBoxesTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealViewBoxes.cpp`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Native | ctest | `liberafx_view_boxes_tests` (smoke) |
+
 #### Renderer Bounds (`bounds`)
 
 Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsExtent on every renderer card (CPU and Direct Auto, GPU Fixed only), the package's bounds next to target in every renderer entry and its compile errors, and Godot and Unity culling each draw with it (instance custom AABBs in the instance space at the sort anchor).
 
 - Depends on: `render-targets`, `draw-order`
-- Used by: `camera-weather`, `past-assets`
+- Used by: `camera-weather`, `past-assets`, `view-boxes`
 - Files: `Editor/Models/Graph/RendererBounds.cs`, `Editor/Models/Graph/RendererParameters.cs`, `Editor/Models/Graph/RendererBoxCheck.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawnBoxes.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Bounds.cs`, `Editor/Views/Gpu/RendererBoxNote.cs`, `Core/include/liberafx/engine/Renderer/LbDrawnBox.h`, `Core/Shared/Shaders/GpuDrawBox/**`, `Core/Shared/Shaders/GpuStripBox/**`, `Tests/BoundsTests.cs`, `Tests/RendererBoxTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*`, `Plugins/Godot/Tests/bounds_smoke.gd`, `Plugins/Godot/Tests/draw_box_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuDrawBoxes.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuDrawBoxes.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDrawBox*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBoxes.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuDrawBoxTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDrawOrderVerification.cs`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuDrawBoxVerification.cs`
 - Translations: `Bounds.*`
 
