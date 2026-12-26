@@ -134,7 +134,8 @@ int32 CountOutsideTheView(FIntRect part, int32 size)
     target->InitCustomFormat(size, size, PF_FloatRGBA, true);
     target->UpdateResourceImmediate();
     auto* resource = target->GameThread_GetRenderTargetResource();
-    FSceneViewFamilyContext family(FSceneViewFamily::ConstructionValues(resource, nullptr, FEngineShowFlags(ESFIM_Game)));
+    FSceneViewFamilyContext family(FSceneViewFamily::ConstructionValues(resource, nullptr, FEngineShowFlags(ESFIM_Game))
+        .SetTime(FGameTime::CreateUndilated(0, 0)));
     FSceneViewInitOptions init;
     init.ViewFamily = &family;
     init.SetViewRectangle(FIntRect(0, 0, size, size));
