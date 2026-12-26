@@ -221,9 +221,9 @@ void ReduceMain(uvec3 id)
         if (previous == 0u) atomicAdd(_Cells[0u],1u);
         if (previous == 0u || previous == key + 1u)
         {
+            atomicAdd(_Cells[base + 1u],1u);
 )LFX"
-R"LFX(            atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;

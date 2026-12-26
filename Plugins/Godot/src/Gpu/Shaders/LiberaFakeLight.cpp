@@ -313,9 +313,9 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -597,9 +597,9 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
-        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
@@ -953,9 +953,9 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -1236,10 +1236,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
-)LFX"
-R"LFX(        vec2 part = at - first;
+        vec2 part = at - first;
         vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
-        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+)LFX"
+R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
@@ -1595,9 +1595,9 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -1879,9 +1879,9 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
-        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
@@ -2235,9 +2235,9 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -2518,10 +2518,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
-)LFX"
-R"LFX(        vec2 part = at - first;
+        vec2 part = at - first;
         vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
-        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+)LFX"
+R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
@@ -2877,9 +2877,9 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -3161,9 +3161,9 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
-        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
@@ -3517,9 +3517,9 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -3800,10 +3800,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
-)LFX"
-R"LFX(        vec2 part = at - first;
+        vec2 part = at - first;
         vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
-        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+)LFX"
+R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
@@ -4159,9 +4159,9 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -4443,9 +4443,9 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
-        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
@@ -4799,9 +4799,9 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
-        r * (8.369419230e-03 + r * 1.381313600e-03))));
+R"LFX(        r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
 float LiberaMathExp(float x)
@@ -5082,10 +5082,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
-)LFX"
-R"LFX(        vec2 part = at - first;
+        vec2 part = at - first;
         vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
-        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+)LFX"
+R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;

@@ -205,9 +205,9 @@ float LiberaMathScale(float value, int n)
 // same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
+    float y = x;
 )LFX"
-R"LFX(    float y = x;
-    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+R"LFX(    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
         float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
         y = (y - m * 6.283203125) - m * -1.7817598e-05;
@@ -511,9 +511,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 )LFX"
-R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
-uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+R"LFX(uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
@@ -818,10 +818,10 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
 }
 #endif
 
-)LFX"
-R"LFX(#ifndef LIBERA_IMPORT_GRADIENTNOISE
+#ifndef LIBERA_IMPORT_GRADIENTNOISE
 #define LIBERA_IMPORT_GRADIENTNOISE
-// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
+)LFX"
+R"LFX(// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -3708,9 +3708,9 @@ float LiberaMathScale(float value, int n)
 // same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
+    float y = x;
 )LFX"
-R"LFX(    float y = x;
-    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+R"LFX(    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
         float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
         y = (y - m * 6.283203125) - m * -1.7817598e-05;
@@ -4014,9 +4014,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 )LFX"
-R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
-uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+R"LFX(uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
@@ -4321,10 +4321,10 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
 }
 #endif
 
-)LFX"
-R"LFX(#ifndef LIBERA_IMPORT_GRADIENTNOISE
+#ifndef LIBERA_IMPORT_GRADIENTNOISE
 #define LIBERA_IMPORT_GRADIENTNOISE
-// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
+)LFX"
+R"LFX(// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -7211,9 +7211,9 @@ float LiberaMathScale(float value, int n)
 // same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
 float LiberaMathWrapTwoPi(float x)
 {
+    float y = x;
 )LFX"
-R"LFX(    float y = x;
-    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+R"LFX(    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
         float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
         y = (y - m * 6.283203125) - m * -1.7817598e-05;
@@ -7517,9 +7517,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 )LFX"
-R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
-uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+R"LFX(uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
@@ -7824,10 +7824,10 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
 }
 #endif
 
-)LFX"
-R"LFX(#ifndef LIBERA_IMPORT_GRADIENTNOISE
+#ifndef LIBERA_IMPORT_GRADIENTNOISE
 #define LIBERA_IMPORT_GRADIENTNOISE
-// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
+)LFX"
+R"LFX(// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.

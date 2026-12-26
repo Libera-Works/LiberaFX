@@ -222,9 +222,9 @@ vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link
 // along it they cross exactly. The surface's own normal for plane 1, and where the strip runs along the reference.
 vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
 {
+    vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
 )LFX"
-R"LFX(    vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
-    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+R"LFX(    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
 }
 
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.

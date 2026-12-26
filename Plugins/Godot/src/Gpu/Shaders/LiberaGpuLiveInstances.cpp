@@ -238,10 +238,10 @@ void FinishMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint words = LiberaGpuLiveWords();
-)LFX"
-R"LFX(    uint blocks = (words + 127u) / 128u;
+    uint blocks = (words + 127u) / 128u;
     uint live = 0u;
-    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
+)LFX"
+R"LFX(    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
     else
     {
         for (uint block = 0u; block < blocks; ++block) live += _Live[words + block];
@@ -529,10 +529,10 @@ void FinishMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint words = LiberaGpuLiveWords();
-)LFX"
-R"LFX(    uint blocks = (words + 127u) / 128u;
+    uint blocks = (words + 127u) / 128u;
     uint live = 0u;
-    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
+)LFX"
+R"LFX(    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
     else
     {
         for (uint block = 0u; block < blocks; ++block) live += _Live[words + block];
@@ -820,10 +820,10 @@ void FinishMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint words = LiberaGpuLiveWords();
-)LFX"
-R"LFX(    uint blocks = (words + 127u) / 128u;
+    uint blocks = (words + 127u) / 128u;
     uint live = 0u;
-    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
+)LFX"
+R"LFX(    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
     else
     {
         for (uint block = 0u; block < blocks; ++block) live += _Live[words + block];
@@ -1111,10 +1111,10 @@ void FinishMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint words = LiberaGpuLiveWords();
-)LFX"
-R"LFX(    uint blocks = (words + 127u) / 128u;
+    uint blocks = (words + 127u) / 128u;
     uint live = 0u;
-    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
+)LFX"
+R"LFX(    if (blocks <= 1u) live = LiberaGpuLiveSum(0u, words);
     else
     {
         for (uint block = 0u; block < blocks; ++block) live += _Live[words + block];

@@ -302,9 +302,9 @@ float LiberaMathExpKernel(float x)
 float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
 )LFX"
-R"LFX(    if (x > 88.7228394) return LiberaMathInfinity();
-    if (x < -103.972084) return 0.0;
+R"LFX(    if (x < -103.972084) return 0.0;
     return LiberaMathExpKernel(x);
 }
 float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
@@ -559,9 +559,9 @@ vec4 LiberaFluid3DVolumeWater(vec3 origin, vec3 direction, vec2 span, float step
                 // The ground behind is lit through the water above it.
                 vec3 ground = origin + direction * t;
                 if (under)
+                {
 )LFX"
-R"LFX(                {
-                    float rise = 0.25 * (pc.Domain.y - ground.y);
+R"LFX(                    float rise = 0.25 * (pc.Domain.y - ground.y);
                     thickness += 0.5 * rise * (saturate(LiberaFluid3DVolumeSampleHeat(ground + vec3(0.0, 0.5 * rise, 0.0)).z) +
                         saturate(LiberaFluid3DVolumeSampleHeat(ground + vec3(0.0, 1.5 * rise, 0.0)).z));
                 }
@@ -1023,9 +1023,9 @@ float LiberaMathExpKernel(float x)
 float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
 )LFX"
-R"LFX(    if (x > 88.7228394) return LiberaMathInfinity();
-    if (x < -103.972084) return 0.0;
+R"LFX(    if (x < -103.972084) return 0.0;
     return LiberaMathExpKernel(x);
 }
 float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
@@ -1280,9 +1280,9 @@ vec4 LiberaFluid3DVolumeWater(vec3 origin, vec3 direction, vec2 span, float step
                 // The ground behind is lit through the water above it.
                 vec3 ground = origin + direction * t;
                 if (under)
+                {
 )LFX"
-R"LFX(                {
-                    float rise = 0.25 * (pc.Domain.y - ground.y);
+R"LFX(                    float rise = 0.25 * (pc.Domain.y - ground.y);
                     thickness += 0.5 * rise * (saturate(LiberaFluid3DVolumeSampleHeat(ground + vec3(0.0, 0.5 * rise, 0.0)).z) +
                         saturate(LiberaFluid3DVolumeSampleHeat(ground + vec3(0.0, 1.5 * rise, 0.0)).z));
                 }

@@ -223,9 +223,9 @@ float LiberaMathFSin(float x)
 float LiberaMathFCos(float x)
 {
     if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
 )LFX"
-R"LFX(    vec2 reduced = LiberaMathFReduce(x);
-    return LiberaMathFKernelCos(reduced.x) * reduced.y;
+R"LFX(    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
@@ -1983,9 +1983,9 @@ float LiberaMathFSin(float x)
 float LiberaMathFCos(float x)
 {
     if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
 )LFX"
-R"LFX(    vec2 reduced = LiberaMathFReduce(x);
-    return LiberaMathFKernelCos(reduced.x) * reduced.y;
+R"LFX(    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {
@@ -3743,9 +3743,9 @@ float LiberaMathFSin(float x)
 float LiberaMathFCos(float x)
 {
     if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
 )LFX"
-R"LFX(    vec2 reduced = LiberaMathFReduce(x);
-    return LiberaMathFKernelCos(reduced.x) * reduced.y;
+R"LFX(    return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
 {

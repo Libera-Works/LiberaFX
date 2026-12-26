@@ -244,9 +244,9 @@ vec2 LiberaMathSplit(float x)
         value = value * 8388608.0;
         bias = -23;
     }
+    uint word = asuint(value);
 )LFX"
-R"LFX(    uint word = asuint(value);
-    int exponent = int(word >> 23u) - 127 + bias;
+R"LFX(    int exponent = int(word >> 23u) - 127 + bias;
     float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
     if (mantissa > 1.41421356)
     {
@@ -2471,9 +2471,9 @@ vec2 LiberaMathSplit(float x)
         value = value * 8388608.0;
         bias = -23;
     }
+    uint word = asuint(value);
 )LFX"
-R"LFX(    uint word = asuint(value);
-    int exponent = int(word >> 23u) - 127 + bias;
+R"LFX(    int exponent = int(word >> 23u) - 127 + bias;
     float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
     if (mantissa > 1.41421356)
     {

@@ -260,9 +260,9 @@ float LiberaMathFAtanUnit(float t)
 
 // ---- Accurate ----------------------------------------------------------------------------------------------------
 
+// pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
 )LFX"
-R"LFX(// pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
-vec2 LiberaMathReduce(float x)
+R"LFX(vec2 LiberaMathReduce(float x)
 {
     float y = x;
     y = LiberaMathWrapTwoPi(y);
@@ -548,12 +548,12 @@ float LiberaGpuCeil(float x)
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaSmoothstep(float x, float low, float high)
+float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
-    return t * t * (3.0 - 2.0 * t);
+)LFX"
+R"LFX(    return t * t * (3.0 - 2.0 * t);
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
@@ -822,10 +822,10 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 #define LIBERA_IMPORT_EXPOSURE
 // Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
 // exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
-)LFX"
-R"LFX(// at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
+// at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
+)LFX"
+R"LFX(vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
 {
     float cancel = exposure > 0.0 ? 1.0 / exposure : 1.0;
     return light * (1.0 + (cancel - 1.0) * clamp(compensation, 0.0, 1.0));
@@ -1092,13 +1092,13 @@ float LiberaTileRadius(uint kind, vec2 repeat)
     if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
     if (kind == 2u) return 1.0 / (repeat.y + 2.0 * length(vec2(repeat.x, repeat.y * 0.5)));
     if (kind == 3u) return 0.5 / length(repeat);
-)LFX"
-R"LFX(    return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
+    return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
 }
 // Whole rows with an odd number are shifted by `shift` tiles.
 float LiberaTileShift(float row, float shift) { return row - floor(row * 0.5) * 2.0 >= 0.5 ? shift : 0.0; }
 
-// (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
+)LFX"
+R"LFX(// (distance to the edge: 0 at the edge, 1 in the middle; the tile's random value; its middle in UV, not wrapped).
 // shift: how far every second row of bricks is moved, in bricks. turned: the rows run upwards.
 vec4 LiberaTiles(vec2 uv, uint kind, vec2 repeat, uint seed, float shift, bool turned)
 {
@@ -1308,12 +1308,12 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
     float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
-)LFX"
-R"LFX(    if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
+    if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
     float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
     if (low) middleV = 1.0 - middleV;
     middleU = middleU - floor(middleU - uv.x + 0.5);
-    return vec4(saturate(edge), value, middleU, middleV);
+)LFX"
+R"LFX(    return vec4(saturate(edge), value, middleU, middleV);
 }
 
 // What LiberaPolar is on a plane, along the surface of the sphere: (angle around the middle; distance from it, where 1 is the
@@ -1545,13 +1545,13 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 8u) return LiberaFormulaCos(a);
     if (op == 22u) return LiberaFormulaRound(a);
     if (op == 24u) return b == 0.0 ? 0.0 : LiberaFormulaMod(a, b);
-)LFX"
-R"LFX(    if (op == 25u) return LiberaFormulaSign(a);
+    if (op == 25u) return LiberaFormulaSign(a);
     if (op == 26u) return LiberaFormulaPow(a, b);
     if (op == 27u) return a > 0.0 ? LiberaFormulaSqrt(a) : 0.0;
     if (op == 28u) return LiberaFormulaExp(a);
     if (op == 29u) return LiberaFormulaLog(a);
-    if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
+)LFX"
+R"LFX(    if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
 }
@@ -1820,12 +1820,12 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
                 if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
-)LFX"
-R"LFX(                    vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
+                    vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
                     vec2 nearest = PixelLineNear(p, a, b);
                     float fall = side == 2u ? how.x : side == 3u ? how.y : mix(how.x, how.y, nearest.y);
                     inner = min(inner, nearest.x);
-                    outer = min(outer, nearest.x * fall * fall);
+)LFX"
+R"LFX(                    outer = min(outer, nearest.x * fall * fall);
                 }
             }
             bool odd = PixelLineCrosses(p, left.xy, left.zw) != PixelLineCrosses(p, right.xy, right.zw);
@@ -2054,15 +2054,15 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 // material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
 // Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
-)LFX"
-R"LFX(// What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
+// What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
 float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }
 #endif
 
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
-// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
+)LFX"
+R"LFX(// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
 // segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 

@@ -289,9 +289,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -532,9 +532,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -787,10 +787,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -1053,10 +1053,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -1294,10 +1294,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -1540,10 +1540,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -1816,11 +1816,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -2052,10 +2052,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -2591,9 +2591,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -2834,9 +2834,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -3089,10 +3089,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -3355,10 +3355,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -3596,10 +3596,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -3842,10 +3842,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -4118,11 +4118,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -4354,10 +4354,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -4893,9 +4893,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -5136,9 +5136,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -5391,10 +5391,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -5657,10 +5657,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -5898,10 +5898,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -6144,10 +6144,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -6420,11 +6420,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -6656,10 +6656,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -7195,9 +7195,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -7438,9 +7438,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -7693,10 +7693,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -7959,10 +7959,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -8200,10 +8200,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -8446,10 +8446,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -8722,11 +8722,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -8958,10 +8958,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -9497,9 +9497,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -9740,9 +9740,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -9995,10 +9995,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -10261,10 +10261,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -10502,10 +10502,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -10748,10 +10748,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -11024,11 +11024,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -11260,10 +11260,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -11799,9 +11799,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -12042,9 +12042,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -12297,10 +12297,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -12563,10 +12563,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -12804,10 +12804,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -13050,10 +13050,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -13326,11 +13326,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -13562,10 +13562,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -14101,9 +14101,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -14344,9 +14344,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -14599,10 +14599,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -14865,10 +14865,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -15106,10 +15106,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -15352,10 +15352,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -15628,11 +15628,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -15864,10 +15864,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -16403,9 +16403,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -16646,9 +16646,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -16901,10 +16901,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -17167,10 +17167,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -17408,10 +17408,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -17654,10 +17654,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -17930,11 +17930,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -18166,10 +18166,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -18705,9 +18705,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -18948,9 +18948,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -19203,10 +19203,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -19469,10 +19469,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -19710,10 +19710,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -19956,10 +19956,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -20232,11 +20232,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -20468,10 +20468,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -21007,9 +21007,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -21250,9 +21250,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -21505,10 +21505,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -21771,10 +21771,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -22012,10 +22012,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -22258,10 +22258,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -22534,11 +22534,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -22770,10 +22770,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -23309,9 +23309,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -23552,9 +23552,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -23807,10 +23807,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -24073,10 +24073,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -24314,10 +24314,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -24560,10 +24560,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -24836,11 +24836,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -25072,10 +25072,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -25611,9 +25611,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -25854,9 +25854,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -26109,10 +26109,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -26375,10 +26375,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -26616,10 +26616,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -26862,10 +26862,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -27138,11 +27138,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -27374,10 +27374,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -27913,9 +27913,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -28156,9 +28156,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -28411,10 +28411,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -28677,10 +28677,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -28918,10 +28918,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -29164,10 +29164,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -29440,11 +29440,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -29676,10 +29676,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -30215,9 +30215,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -30458,9 +30458,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -30713,10 +30713,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -30979,10 +30979,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -31220,10 +31220,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -31466,10 +31466,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -31742,11 +31742,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -31978,10 +31978,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -32517,9 +32517,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -32760,9 +32760,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -33015,10 +33015,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -33281,10 +33281,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -33522,10 +33522,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -33768,10 +33768,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -34044,11 +34044,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -34280,10 +34280,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -34819,9 +34819,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -35062,9 +35062,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -35317,10 +35317,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -35583,10 +35583,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -35824,10 +35824,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -36070,10 +36070,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -36346,11 +36346,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -36582,10 +36582,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
@@ -37121,9 +37121,9 @@ float LiberaMathCos(float x)
     vec2 reduced = LiberaMathReduce(x);
     uint q = uint(reduced.y);
     if (q == 0u) return LiberaMathKernelCos(reduced.x);
+    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
 )LFX"
-R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
-    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+R"LFX(    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
     return LiberaMathKernelSin(reduced.x);
 }
 float LiberaMathTan(float x)
@@ -37364,9 +37364,9 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
     float weight = 0.0;
     for (int octave = 0; octave < octaves; octave++)
     {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
 )LFX"
-R"LFX(        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
-        weight += amplitude;
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -37619,10 +37619,10 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
         heat += state.y * weight;
     }
     temperature += heat;
-)LFX"
-R"LFX(    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
@@ -37885,10 +37885,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     }
     else if (kind == 2u || kind == 3u)
     {
-)LFX"
-R"LFX(        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
-        {
+)LFX"
+R"LFX(        {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
@@ -38126,10 +38126,10 @@ R"LFX(        // Published Fields (24 floats each): core distance, nearest core 
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-)LFX"
-R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
-        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+)LFX"
+R"LFX(        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
@@ -38372,10 +38372,10 @@ ivec3 LiberaFluid3DSize()
 
 bool LiberaFluid3DInside(ivec3 cell)
 {
-)LFX"
-R"LFX(    ivec3 n = LiberaFluid3DSize();
+    ivec3 n = LiberaFluid3DSize();
     return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
-}
+)LFX"
+R"LFX(}
 
 uint LiberaFluid3DIndex(ivec3 cell)
 {
@@ -38648,11 +38648,11 @@ vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
         (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
 }
 
-)LFX"
-R"LFX(// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
 float LiberaFluid3DWaterSide(ivec3 cell, int axis)
 {
-    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+)LFX"
+R"LFX(    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
     vec3 v = LiberaFluid3DLoad1(cell).xyz;
     return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
@@ -38884,10 +38884,10 @@ void ProjectVelocityMain(uvec3 id)
     }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
-)LFX"
-R"LFX(    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
     if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
-    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+)LFX"
+R"LFX(    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 

@@ -208,8 +208,13 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         return ($"#version 450\nlayout(local_size_x={kernel.Threads[0]},local_size_y={kernel.Threads[1]},local_size_z={kernel.Threads[2]}) in;\n{assembled.Body}", assembled.Bindings);
     }
 
-    private static void Raw(StringBuilder text, string constant, string content)
+    /// <summary>
+    /// The definition of one shader text. The same text gives the same bytes from a checkout with LF and from one with CRLF: the
+    /// raw literals of this generator's own source have the line ends of the checkout, and they would move the cuts.
+    /// </summary>
+    public static void Raw(StringBuilder text, string constant, string content)
     {
+        content = content.Replace("\r\n", "\n");
         if (content.Contains(")LFX\"", StringComparison.Ordinal)) throw new InvalidDataException("Shader text contains the raw-string delimiter.");
         // MSVC limits one string literal to 16380 bytes (C2026): emit adjacent raw literals,
         // each ending after a newline, which the compiler concatenates into the same text.

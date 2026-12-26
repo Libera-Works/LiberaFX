@@ -223,9 +223,9 @@ void LiberaGpuFieldGatherScatter(vec3 g, vec3 value, bool hasValue)
         int cz = bz + int(hz);
         if (cx < 0 || cy < 0 || cz < 0 || cx >= int(dims.x) || cy >= int(dims.y) || cz >= int(dims.z)) continue;
         float wx = hx == 1u ? f.x : 1.0 - f.x;
+        float wy = hy == 1u ? f.y : 1.0 - f.y;
 )LFX"
-R"LFX(        float wy = hy == 1u ? f.y : 1.0 - f.y;
-        float wz = hz == 1u ? f.z : 1.0 - f.z;
+R"LFX(        float wz = hz == 1u ? f.z : 1.0 - f.z;
         float w = wx * wy * wz;
         uint weight = uint(floor(w * 32768.0 + 0.5));
         if (weight == 0u) continue;
@@ -505,9 +505,9 @@ void LiberaGpuFieldGatherScatter(vec3 g, vec3 value, bool hasValue)
         int cz = bz + int(hz);
         if (cx < 0 || cy < 0 || cz < 0 || cx >= int(dims.x) || cy >= int(dims.y) || cz >= int(dims.z)) continue;
         float wx = hx == 1u ? f.x : 1.0 - f.x;
+        float wy = hy == 1u ? f.y : 1.0 - f.y;
 )LFX"
-R"LFX(        float wy = hy == 1u ? f.y : 1.0 - f.y;
-        float wz = hz == 1u ? f.z : 1.0 - f.z;
+R"LFX(        float wz = hz == 1u ? f.z : 1.0 - f.z;
         float w = wx * wy * wz;
         uint weight = uint(floor(w * 32768.0 + 0.5));
         if (weight == 0u) continue;

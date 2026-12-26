@@ -302,9 +302,9 @@ vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y)
 float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
 )LFX"
-R"LFX(    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
@@ -558,9 +558,9 @@ vec4 LiberaFluid3DVolumeWater(vec3 origin, vec3 direction, vec2 span, float step
     vec3 colour = vec3(0.0, 0.0, 0.0);
     vec3 left = vec3(1.0, 1.0, 1.0);
     bool wet = false;
+    float lit = 0.4;
 )LFX"
-R"LFX(    float lit = 0.4;
-    // The ray stays straight, so that it meets what is behind; the way to the same depth is as short as that of light bent by level water.
+R"LFX(    // The ray stays straight, so that it meets what is behind; the way to the same depth is as short as that of light bent by level water.
     float bent = max(abs(direction.y) / sqrt(1.0 - 0.5625 * (1.0 - direction.y * direction.y)), 0.35);
     float thickness = 0.0;
     float t = span.x;
@@ -1074,9 +1074,9 @@ vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y)
 float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
 )LFX"
-R"LFX(    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
@@ -1330,9 +1330,9 @@ vec4 LiberaFluid3DVolumeWater(vec3 origin, vec3 direction, vec2 span, float step
     vec3 colour = vec3(0.0, 0.0, 0.0);
     vec3 left = vec3(1.0, 1.0, 1.0);
     bool wet = false;
+    float lit = 0.4;
 )LFX"
-R"LFX(    float lit = 0.4;
-    // The ray stays straight, so that it meets what is behind; the way to the same depth is as short as that of light bent by level water.
+R"LFX(    // The ray stays straight, so that it meets what is behind; the way to the same depth is as short as that of light bent by level water.
     float bent = max(abs(direction.y) / sqrt(1.0 - 0.5625 * (1.0 - direction.y * direction.y)), 0.35);
     float thickness = 0.0;
     float t = span.x;

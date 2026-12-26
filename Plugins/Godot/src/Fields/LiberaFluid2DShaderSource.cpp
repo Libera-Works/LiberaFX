@@ -291,10 +291,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -532,10 +532,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -785,9 +785,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -1052,10 +1052,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -1290,10 +1290,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -1544,10 +1544,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -2550,10 +2550,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -2791,10 +2791,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -3044,9 +3044,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -3311,10 +3311,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -3549,10 +3549,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -3803,10 +3803,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -4809,10 +4809,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -5050,10 +5050,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -5303,9 +5303,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -5570,10 +5570,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -5808,10 +5808,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -6062,10 +6062,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -7068,10 +7068,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -7309,10 +7309,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -7562,9 +7562,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -7829,10 +7829,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -8067,10 +8067,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -8321,10 +8321,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -9327,10 +9327,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -9568,10 +9568,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -9821,9 +9821,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -10088,10 +10088,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -10326,10 +10326,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -10580,10 +10580,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -11586,10 +11586,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -11827,10 +11827,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -12080,9 +12080,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -12347,10 +12347,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -12585,10 +12585,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -12839,10 +12839,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -13845,10 +13845,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -14086,10 +14086,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -14339,9 +14339,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -14606,10 +14606,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -14844,10 +14844,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -15098,10 +15098,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -16104,10 +16104,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -16345,10 +16345,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -16598,9 +16598,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -16865,10 +16865,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -17103,10 +17103,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -17357,10 +17357,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -18363,10 +18363,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -18604,10 +18604,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -18857,9 +18857,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -19124,10 +19124,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -19362,10 +19362,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -19616,10 +19616,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -20622,10 +20622,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -20863,10 +20863,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -21116,9 +21116,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -21383,10 +21383,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -21621,10 +21621,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -21875,10 +21875,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -22881,10 +22881,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -23122,10 +23122,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -23375,9 +23375,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -23642,10 +23642,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -23880,10 +23880,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -24134,10 +24134,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -25140,10 +25140,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -25381,10 +25381,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -25634,9 +25634,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -25901,10 +25901,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -26139,10 +26139,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -26393,10 +26393,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -27399,10 +27399,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -27640,10 +27640,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -27893,9 +27893,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -28160,10 +28160,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -28398,10 +28398,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -28652,10 +28652,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -29658,10 +29658,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -29899,10 +29899,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -30152,9 +30152,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -30419,10 +30419,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -30657,10 +30657,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -30911,10 +30911,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -31917,10 +31917,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -32158,10 +32158,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -32411,9 +32411,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -32678,10 +32678,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -32916,10 +32916,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -33170,10 +33170,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -34176,10 +34176,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -34417,10 +34417,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -34670,9 +34670,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -34937,10 +34937,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -35175,10 +35175,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -35429,10 +35429,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -36435,10 +36435,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -36676,10 +36676,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -36929,9 +36929,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -37196,10 +37196,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -37434,10 +37434,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -37688,10 +37688,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -38694,10 +38694,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -38935,10 +38935,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -39188,9 +39188,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -39455,10 +39455,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -39693,10 +39693,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -39947,10 +39947,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -40953,10 +40953,10 @@ float LiberaMathTan(float x)
     vec2 reduced = LiberaMathReduce(x);
     float s = LiberaMathKernelSin(reduced.x);
     float c = LiberaMathKernelCos(reduced.x);
-)LFX"
-R"LFX(    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
 }
-vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+)LFX"
+R"LFX(vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
 vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
 vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
 vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
@@ -41194,10 +41194,10 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-)LFX"
-R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
-    uint direction = h % 6u;
+)LFX"
+R"LFX(    uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
@@ -41447,9 +41447,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 )LFX"
-R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -41714,10 +41714,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-)LFX"
-R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+)LFX"
+R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -41952,10 +41952,10 @@ R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-)LFX"
-R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -42206,10 +42206,10 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-)LFX"
-R"LFX(    ivec2 lower = ivec2(floor(p));
+    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+)LFX"
+R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)

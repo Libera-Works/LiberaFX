@@ -240,10 +240,10 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
         _Outputs[row + slot + 2u], _Outputs[row + slot + 3u]);
 }
 
-)LFX"
-R"LFX(bool LiberaMetaballFinite3(vec3 v)
+bool LiberaMetaballFinite3(vec3 v)
 {
-    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+)LFX"
+R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -574,9 +574,9 @@ void MarchMain(uvec3 id)
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
+    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
 )LFX"
-R"LFX(    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-    uint reserved = _DrawArgs[0u];
+R"LFX(    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -824,10 +824,10 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
         _Outputs[row + slot + 2u], _Outputs[row + slot + 3u]);
 }
 
-)LFX"
-R"LFX(bool LiberaMetaballFinite3(vec3 v)
+bool LiberaMetaballFinite3(vec3 v)
 {
-    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+)LFX"
+R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -1158,9 +1158,9 @@ void MarchMain(uvec3 id)
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
+    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
 )LFX"
-R"LFX(    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-    uint reserved = _DrawArgs[0u];
+R"LFX(    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -1408,10 +1408,10 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
         _Outputs[row + slot + 2u], _Outputs[row + slot + 3u]);
 }
 
-)LFX"
-R"LFX(bool LiberaMetaballFinite3(vec3 v)
+bool LiberaMetaballFinite3(vec3 v)
 {
-    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+)LFX"
+R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -1742,9 +1742,9 @@ void MarchMain(uvec3 id)
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
+    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
 )LFX"
-R"LFX(    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-    uint reserved = _DrawArgs[0u];
+R"LFX(    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -1992,10 +1992,10 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
         _Outputs[row + slot + 2u], _Outputs[row + slot + 3u]);
 }
 
-)LFX"
-R"LFX(bool LiberaMetaballFinite3(vec3 v)
+bool LiberaMetaballFinite3(vec3 v)
 {
-    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+)LFX"
+R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -2326,9 +2326,9 @@ void MarchMain(uvec3 id)
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
+    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
 )LFX"
-R"LFX(    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-    uint reserved = _DrawArgs[0u];
+R"LFX(    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -2576,10 +2576,10 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
         _Outputs[row + slot + 2u], _Outputs[row + slot + 3u]);
 }
 
-)LFX"
-R"LFX(bool LiberaMetaballFinite3(vec3 v)
+bool LiberaMetaballFinite3(vec3 v)
 {
-    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+)LFX"
+R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -2910,9 +2910,9 @@ void MarchMain(uvec3 id)
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
+    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
 )LFX"
-R"LFX(    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-    uint reserved = _DrawArgs[0u];
+R"LFX(    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -3160,10 +3160,10 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
         _Outputs[row + slot + 2u], _Outputs[row + slot + 3u]);
 }
 
-)LFX"
-R"LFX(bool LiberaMetaballFinite3(vec3 v)
+bool LiberaMetaballFinite3(vec3 v)
 {
-    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+)LFX"
+R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -3494,9 +3494,9 @@ void MarchMain(uvec3 id)
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
+    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
 )LFX"
-R"LFX(    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-    uint reserved = _DrawArgs[0u];
+R"LFX(    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()
@@ -3744,10 +3744,10 @@ vec4 LiberaMetaballOutput4(uint row, uint slot)
         _Outputs[row + slot + 2u], _Outputs[row + slot + 3u]);
 }
 
-)LFX"
-R"LFX(bool LiberaMetaballFinite3(vec3 v)
+bool LiberaMetaballFinite3(vec3 v)
 {
-    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+)LFX"
+R"LFX(    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
 bool LiberaMetaballFinite4(vec4 v)
@@ -4078,9 +4078,9 @@ void MarchMain(uvec3 id)
 void FinalizeDrawMain(uvec3 id)
 {
     if (id.x != 0u) return;
+    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
 )LFX"
-R"LFX(    uint written = pc.MaxVertices - pc.MaxVertices % 3u;
-    uint reserved = _DrawArgs[0u];
+R"LFX(    uint reserved = _DrawArgs[0u];
     _DrawArgs[0u]=min(reserved, written);
 }
 void main()

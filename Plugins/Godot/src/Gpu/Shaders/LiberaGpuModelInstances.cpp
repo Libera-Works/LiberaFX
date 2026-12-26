@@ -214,9 +214,9 @@ vec4 LiberaInstanceRow(uint r, vec3 position, vec3 c0, vec3 c1, vec3 c2)
 
 bool LiberaInstanceFinite(vec4 v)
 {
+    return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
 )LFX"
-R"LFX(    return (asuint(v.x) & 0x7f800000u) != 0x7f800000u && (asuint(v.y) & 0x7f800000u) != 0x7f800000u &&
-        (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
+R"LFX(        (asuint(v.z) & 0x7f800000u) != 0x7f800000u && (asuint(v.w) & 0x7f800000u) != 0x7f800000u;
 }
 #endif
 

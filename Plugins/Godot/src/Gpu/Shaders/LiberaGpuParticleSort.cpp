@@ -212,9 +212,9 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
 )LFX"
-R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-    if (_Plan[0u] == 1u)
+R"LFX(    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -570,9 +570,9 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
 )LFX"
-R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-    if (_Plan[0u] == 1u)
+R"LFX(    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -928,9 +928,9 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
 )LFX"
-R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-    if (_Plan[0u] == 1u)
+R"LFX(    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -1286,9 +1286,9 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
 )LFX"
-R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-    if (_Plan[0u] == 1u)
+R"LFX(    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -1644,9 +1644,9 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
 )LFX"
-R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-    if (_Plan[0u] == 1u)
+R"LFX(    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -2002,9 +2002,9 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
 )LFX"
-R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-    if (_Plan[0u] == 1u)
+R"LFX(    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));
@@ -2360,9 +2360,9 @@ uint LiberaGpuSortDigit(uint slot)
     if (!LiberaParticleGetAlive(p)) return digits;
     uvec4 info = pc.Info;
     uint row = slot * info.x + info.y;
+    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
 )LFX"
-R"LFX(    vec3 position = vec3(_Outputs[row], _Outputs[row + 1u], _Outputs[row + 2u]);
-    if (_Plan[0u] == 1u)
+R"LFX(    if (_Plan[0u] == 1u)
     {
         uint n = _Plan[2u];
         vec3 boxMin = vec3(asfloat(_Plan[4u]), asfloat(_Plan[5u]), asfloat(_Plan[6u]));

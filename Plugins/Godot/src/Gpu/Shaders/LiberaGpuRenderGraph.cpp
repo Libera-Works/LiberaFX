@@ -228,9 +228,9 @@ float LiberaMathFExpKernel(float x)
 {
     int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
     float n = float(k);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
 )LFX"
-R"LFX(    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
     return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
@@ -510,11 +510,11 @@ float LiberaGpuAbs(float x)
 float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0 : 0.0); }
 float LiberaGpuSign(float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
+    return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
 }
 
-float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
+)LFX"
+R"LFX(float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
 float LiberaGpuFloor(float x)
 {
     float size = 1.0;
@@ -819,10 +819,10 @@ vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float value = 0.0;
     vec3 gradient = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    for (int corner = 0; corner < 8; corner++)
+    for (int corner = 0; corner < 8; corner++)
     {
-        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+)LFX"
+R"LFX(        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
         vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         vec3 g = LiberaGpuLatticeGradient(cell + offset, seed);
@@ -1030,9 +1030,9 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float largest = max(max(max(abs(c0.x), abs(c0.y)), max(abs(c0.z), abs(c1.x))),
         max(max(abs(c1.y), abs(c1.z)), max(max(abs(c2.x), abs(c2.y)), abs(c2.z))));
     uint bits = (asuint(largest) >> 23u) & 0xffu;
+    if (bits == 0u) return failure;
 )LFX"
-R"LFX(    if (bits == 0u) return failure;
-    // largest = m * 2^exponent with m in [0.5, 1) (frexp); scaling by powers of two is exact.
+R"LFX(    // largest = m * 2^exponent with m in [0.5, 1) (frexp); scaling by powers of two is exact.
     int exponent = int(bits) - 126;
     float down = asfloat(uint(clamp(127 - exponent, 1, 254)) << 23u);
     float up = asfloat(uint(clamp(127 + exponent, 1, 254)) << 23u);
@@ -1254,9 +1254,9 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
         if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
     uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+        LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
 )LFX"
-R"LFX(        LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
-    return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
+R"LFX(    return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
 }
 // END CurveLut
 

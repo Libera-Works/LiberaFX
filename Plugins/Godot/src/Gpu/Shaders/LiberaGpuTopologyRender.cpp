@@ -216,9 +216,9 @@ float LiberaMathFSin(float x)
 }
 float LiberaMathFCos(float x)
 {
+    if (!(x - x == 0.0)) return LiberaMathNaN();
 )LFX"
-R"LFX(    if (!(x - x == 0.0)) return LiberaMathNaN();
-    vec2 reduced = LiberaMathFReduce(x);
+R"LFX(    vec2 reduced = LiberaMathFReduce(x);
     return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
@@ -500,9 +500,9 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
 )LFX"
-R"LFX(bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
-bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
+R"LFX(bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
@@ -810,9 +810,9 @@ vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
     return vec3(0.0, 0.0, signValue);
 }
 // NaN fails every comparison, and infinity is beyond the bound.
+bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
 )LFX"
-R"LFX(bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
-vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
+R"LFX(vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
 {
     if (!LiberaGpuNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
     vec3 baseCell = floor(p);
@@ -1024,9 +1024,9 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
 vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
     vec4 failure = selector == 4u ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
 )LFX"
-R"LFX(    if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
-        row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
+R"LFX(        row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
     vec3 c0 = vec3(row0.x, row1.x, row2.x);
     vec3 c1 = vec3(row0.y, row1.y, row2.y);
     vec3 c2 = vec3(row0.z, row1.z, row2.z);
@@ -1245,11 +1245,11 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
     q = q >= 0.0 ? q : 0.0;
-)LFX"
-R"LFX(    float last = float((samples - 1u) * 256u);
+    float last = float((samples - 1u) * 256u);
     q = q < last ? q : last;
     uint steps = uint(q);
-    uint index = min(steps / 256u, samples - 2u);
+)LFX"
+R"LFX(    uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
@@ -1495,10 +1495,10 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, out uint segment, out
 }
 
 // #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
-)LFX"
-R"LFX(// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
+// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
 // colour and Normal) with U at the loop length, so its last segment closes the loop.
-uint LiberaTopologyStripFirst(vec4 strip)
+)LFX"
+R"LFX(uint LiberaTopologyStripFirst(vec4 strip)
 {
     return asuint(strip.z) & 2147483647u;
 }
@@ -1731,12 +1731,12 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
-)LFX"
-R"LFX(// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
 uint LiberaTopologyStripPackWidth(vec3 direction)
 {
     uint bits = LiberaTopologyStripPackNormal(direction);
-    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+)LFX"
+R"LFX(    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
 }
 
 vec3 LiberaTopologyStripUnpackWidth(uint bits)
@@ -1997,13 +1997,13 @@ void EvaluateMain(uvec3 id)
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetAlive(p, true);
     LiberaParticleSetSeed(p, self);
-)LFX"
-R"LFX(    LiberaParticleSetPosition(p, head.xyz);
+    LiberaParticleSetPosition(p, head.xyz);
     LiberaParticleSetAge(p, age);
     LiberaParticleSetLifetime(p, life);
     LiberaParticleSetColor(p, _Points[self * 3u + 1u]);
     LiberaParticleSetSize(p, vec2(head.w, head.w));
-    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+)LFX"
+R"LFX(    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first4 = _Instructions[4u + n * 2u];
         uvec4 second = _Instructions[5u + n * 2u];
@@ -2321,9 +2321,9 @@ float LiberaMathFSin(float x)
 }
 float LiberaMathFCos(float x)
 {
+    if (!(x - x == 0.0)) return LiberaMathNaN();
 )LFX"
-R"LFX(    if (!(x - x == 0.0)) return LiberaMathNaN();
-    vec2 reduced = LiberaMathFReduce(x);
+R"LFX(    vec2 reduced = LiberaMathFReduce(x);
     return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
@@ -2605,9 +2605,9 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
 )LFX"
-R"LFX(bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
-bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
+R"LFX(bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
@@ -2915,9 +2915,9 @@ vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
     return vec3(0.0, 0.0, signValue);
 }
 // NaN fails every comparison, and infinity is beyond the bound.
+bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
 )LFX"
-R"LFX(bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
-vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
+R"LFX(vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
 {
     if (!LiberaGpuNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
     vec3 baseCell = floor(p);
@@ -3129,9 +3129,9 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
 vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
     vec4 failure = selector == 4u ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
 )LFX"
-R"LFX(    if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
-        row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
+R"LFX(        row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
     vec3 c0 = vec3(row0.x, row1.x, row2.x);
     vec3 c1 = vec3(row0.y, row1.y, row2.y);
     vec3 c2 = vec3(row0.z, row1.z, row2.z);
@@ -3350,11 +3350,11 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
     q = q >= 0.0 ? q : 0.0;
-)LFX"
-R"LFX(    float last = float((samples - 1u) * 256u);
+    float last = float((samples - 1u) * 256u);
     q = q < last ? q : last;
     uint steps = uint(q);
-    uint index = min(steps / 256u, samples - 2u);
+)LFX"
+R"LFX(    uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
@@ -3600,10 +3600,10 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, out uint segment, out
 }
 
 // #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
-)LFX"
-R"LFX(// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
+// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
 // colour and Normal) with U at the loop length, so its last segment closes the loop.
-uint LiberaTopologyStripFirst(vec4 strip)
+)LFX"
+R"LFX(uint LiberaTopologyStripFirst(vec4 strip)
 {
     return asuint(strip.z) & 2147483647u;
 }
@@ -3836,12 +3836,12 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
-)LFX"
-R"LFX(// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
 uint LiberaTopologyStripPackWidth(vec3 direction)
 {
     uint bits = LiberaTopologyStripPackNormal(direction);
-    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+)LFX"
+R"LFX(    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
 }
 
 vec3 LiberaTopologyStripUnpackWidth(uint bits)
@@ -4102,13 +4102,13 @@ void EvaluateMain(uvec3 id)
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetAlive(p, true);
     LiberaParticleSetSeed(p, self);
-)LFX"
-R"LFX(    LiberaParticleSetPosition(p, head.xyz);
+    LiberaParticleSetPosition(p, head.xyz);
     LiberaParticleSetAge(p, age);
     LiberaParticleSetLifetime(p, life);
     LiberaParticleSetColor(p, _Points[self * 3u + 1u]);
     LiberaParticleSetSize(p, vec2(head.w, head.w));
-    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+)LFX"
+R"LFX(    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first4 = _Instructions[4u + n * 2u];
         uvec4 second = _Instructions[5u + n * 2u];
@@ -4426,9 +4426,9 @@ float LiberaMathFSin(float x)
 }
 float LiberaMathFCos(float x)
 {
+    if (!(x - x == 0.0)) return LiberaMathNaN();
 )LFX"
-R"LFX(    if (!(x - x == 0.0)) return LiberaMathNaN();
-    vec2 reduced = LiberaMathFReduce(x);
+R"LFX(    vec2 reduced = LiberaMathFReduce(x);
     return LiberaMathFKernelCos(reduced.x) * reduced.y;
 }
 float LiberaMathFTan(float x)
@@ -4710,9 +4710,9 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
 )LFX"
-R"LFX(bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
-bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
+R"LFX(bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
@@ -5020,9 +5020,9 @@ vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
     return vec3(0.0, 0.0, signValue);
 }
 // NaN fails every comparison, and infinity is beyond the bound.
+bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
 )LFX"
-R"LFX(bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
-vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
+R"LFX(vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
 {
     if (!LiberaGpuNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
     vec3 baseCell = floor(p);
@@ -5234,9 +5234,9 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
 vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
     vec4 failure = selector == 4u ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0, 0.0, 0.0, 0.0);
+    if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
 )LFX"
-R"LFX(    if (!LiberaGpuIsFinite(row0) || !LiberaGpuIsFinite(row1) || !LiberaGpuIsFinite(row2) ||
-        row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
+R"LFX(        row3.x != 0.0 || row3.y != 0.0 || row3.z != 0.0 || row3.w != 1.0) return failure;
     vec3 c0 = vec3(row0.x, row1.x, row2.x);
     vec3 c1 = vec3(row0.y, row1.y, row2.y);
     vec3 c2 = vec3(row0.z, row1.z, row2.z);
@@ -5455,11 +5455,11 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
     uint bits = (flags >> 16u) & 0xffu;
     float q = (time - header.x) * header.y;
     q = q >= 0.0 ? q : 0.0;
-)LFX"
-R"LFX(    float last = float((samples - 1u) * 256u);
+    float last = float((samples - 1u) * 256u);
     q = q < last ? q : last;
     uint steps = uint(q);
-    uint index = min(steps / 256u, samples - 2u);
+)LFX"
+R"LFX(    uint index = min(steps / 256u, samples - 2u);
     uint fraction = steps - index * 256u;
     if ((flags >> 24u) != 0u && fraction < 256u)
     {
@@ -5705,10 +5705,10 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, out uint segment, out
 }
 
 // #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
-)LFX"
-R"LFX(// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
+// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
 // colour and Normal) with U at the loop length, so its last segment closes the loop.
-uint LiberaTopologyStripFirst(vec4 strip)
+)LFX"
+R"LFX(uint LiberaTopologyStripFirst(vec4 strip)
 {
     return asuint(strip.z) & 2147483647u;
 }
@@ -5941,12 +5941,12 @@ vec3 LiberaTopologyStripUnpackNormal(uint bits)
     return LiberaTopologyStripUnpackDirection(bits);
 }
 
-)LFX"
-R"LFX(// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
+// #494: a point with a Render Graph Width Direction holds it in the same lanes as a float in [0.5, 1).
 uint LiberaTopologyStripPackWidth(vec3 direction)
 {
     uint bits = LiberaTopologyStripPackNormal(direction);
-    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
+)LFX"
+R"LFX(    return bits == 0u ? 0u : (1056964608u | (bits & 8388607u));
 }
 
 vec3 LiberaTopologyStripUnpackWidth(uint bits)
@@ -6207,13 +6207,13 @@ void EvaluateMain(uvec3 id)
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetAlive(p, true);
     LiberaParticleSetSeed(p, self);
-)LFX"
-R"LFX(    LiberaParticleSetPosition(p, head.xyz);
+    LiberaParticleSetPosition(p, head.xyz);
     LiberaParticleSetAge(p, age);
     LiberaParticleSetLifetime(p, life);
     LiberaParticleSetColor(p, _Points[self * 3u + 1u]);
     LiberaParticleSetSize(p, vec2(head.w, head.w));
-    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+)LFX"
+R"LFX(    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first4 = _Instructions[4u + n * 2u];
         uvec4 second = _Instructions[5u + n * 2u];

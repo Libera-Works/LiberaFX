@@ -204,9 +204,9 @@ vec2 LiberaMathFReduce(float x)
     float y = LiberaMathWrapTwoPi(x);
     int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
     float n = float(k);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
 )LFX"
-R"LFX(    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
-    return vec2(r, float(1 - ((k & 1) << 1)));
+R"LFX(    return vec2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)

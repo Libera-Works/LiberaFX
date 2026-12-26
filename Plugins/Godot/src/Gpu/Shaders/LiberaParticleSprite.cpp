@@ -294,10 +294,10 @@ float LiberaMathLog(float x)
     if (x != x || x < 0.0) return LiberaMathNaN();
     if (x == 0.0) return -LiberaMathInfinity();
     if (!LiberaMathFinite(x)) return x;
-)LFX"
-R"LFX(    return LiberaMathLogPrecise(x, 1.0);
+    return LiberaMathLogPrecise(x, 1.0);
 }
-float LiberaMathLog2(float x) { return LiberaMathLog(x) * 1.44269504; }
+)LFX"
+R"LFX(float LiberaMathLog2(float x) { return LiberaMathLog(x) * 1.44269504; }
 float LiberaMathAtanUnit(float t)
 {
     float u = t;

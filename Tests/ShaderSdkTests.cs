@@ -132,9 +132,42 @@ internal static partial class ShaderSdkTests
         var stale = ShaderGenerator.Write(root, shaders, verify: true);
         Require(stale.Count == 0, "Committed shaders match the modules. Run: LiberaFxConverter shaders\n" + string.Join("\n", stale));
 
+        LineEnds(root);
         var raster = Raster(root);
         CompileHlsl(shaders.Concat(raster).ToArray());
         Console.WriteLine("Shader SDK tests passed.");
+    }
+
+    // A checkout has LF or CRLF; the generated files may not depend on it. What reaches a generated file is a module's own files and the
+    // raw literals of the generator, which the shader text of a Godot output has when it is cut into pieces.
+    private static void LineEnds(string root)
+    {
+        var line = "float value = 1.0; // a line of an ordinary length\n";
+        var unix = string.Concat(Enumerable.Repeat(line, 1000));
+        string Cut(string content)
+        {
+            var text = new System.Text.StringBuilder();
+            GodotShaderBackend.Raw(text, "kLbLong", content);
+            return text.ToString();
+        }
+        var cut = Cut(unix);
+        Require(Regex.Matches(cut, "R\"LFX\\(").Count > 3, "The text is long enough to be cut.");
+        Require(cut == Cut(unix.Replace("\n", "\r\n")), "The cuts of a long shader text do not depend on its line ends.");
+
+        var folder = Directory.CreateTempSubdirectory("libera-line-ends-");
+        try
+        {
+            string From(string name, string end)
+            {
+                var copy = Directory.CreateDirectory(Path.Combine(folder.FullName, name)).FullName;
+                foreach (var file in Directory.GetFiles(Path.Combine(root, "Tests/Fixtures/ShaderSdk/Raster")))
+                    File.WriteAllText(Path.Combine(copy, Path.GetFileName(file)), File.ReadAllText(file).Replace("\r\n", "\n").Replace("\n", end));
+                var shaders = ShaderGenerator.Generate([ShaderModule.Load(Path.Combine(copy, "Raster.shader.json"))], BuiltInShaderBackends.CreateRegistry());
+                return string.Concat(shaders.Select(item => item.AllText()));
+            }
+            Require(From("lf", "\n") == From("crlf", "\r\n"), "A module gives the same files from LF and from CRLF.");
+        }
+        finally { folder.Delete(true); }
     }
 
     private static IReadOnlyList<GeneratedShader> Raster(string root)
