@@ -1982,7 +1982,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** TR Matrix `value`: `Matrix3x4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 
 <span id="node-matrixaxes"></span>
 #### Matrix Axes
@@ -2026,7 +2026,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** Inverse (zero on failure) `value`: `Matrix`, Valid (1=success, 0=failure) `valid`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 
 <span id="node-matrixmultiply"></span>
 #### Matrix Multiply (Parent x Local)
@@ -2071,7 +2071,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Parent `parent`: `Matrix3x4`
 - **Outputs:** Matrix `value`: `Matrix3x4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Attribute, Local Field, particle's Constraint, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Attribute, Local Field, particle's Constraint, Motion graph of the preview
 - **Also found by:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
@@ -2152,7 +2152,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Axis `axis`: `FloatX3`, Angle (degrees) `angle`: `Float`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Axis `axis` (`vector3`): `[0, 0, 1]`
   - Angle (degrees) `angle` (`float`): `0`
@@ -2164,7 +2164,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - X `x` (`float`): `0`
   - Y `y` (`float`): `0`
@@ -2178,7 +2178,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -2200,7 +2200,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Roll Pitch Yaw (degrees) `euler`: `FloatX3`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Roll X / Pitch Y / Yaw Z (degrees) `euler` (`vector3`): `[0, 0, 0]`
 
@@ -2211,7 +2211,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 
 <span id="node-quaternioninverse"></span>
 #### Quaternion Inverse
@@ -2220,7 +2220,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -2231,7 +2231,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A (applied second) `a`: `FloatX4`, B (applied first) `b`: `FloatX4`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - A (applied second) `a` (`vector4`): `[0, 0, 0, 1]`
   - B (applied first) `b` (`vector4`): `[0, 0, 0, 1]`
@@ -2243,7 +2243,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -2254,7 +2254,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`, Vector `vector`: `FloatX3`
 - **Outputs:** Rotated Vector `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
   - Vector `vector` (`vector3`): `[1, 0, 0]`
@@ -2266,7 +2266,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** From XYZW `a`: `FloatX4`, To XYZW `b`: `FloatX4`, T (0..1) `t`: `Float`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - From (XYZW) `a` (`vector4`): `[0, 0, 0, 1]`
   - To (XYZW) `b` (`vector4`): `[0, 0, 0, 1]`
@@ -2279,7 +2279,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Roll Pitch Yaw (degrees) `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 

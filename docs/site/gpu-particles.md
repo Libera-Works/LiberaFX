@@ -276,7 +276,7 @@ The [standard modules](cpu-particles.md#standard-modules) of CPU particles also 
 
 | Kernel | Modules |
 | --- | --- |
-| Spawn | **Initialize Particle**, **Sphere Location** (Inner Radius Ratio 0 = inside, 1 = surface), **Box Location**, **Torus Location** (Minor Radius 0 = a circle), **Add Velocity**, **Add Velocity from Point**, **Inherit Velocity** |
+| Spawn | **Initialize Particle**, **Sphere Location** (Inner Radius Ratio 0 = inside, 1 = surface), **Box Location**, **Torus Location** (Minor Radius 0 = a circle), **Add Velocity**, **Add Velocity from Point**, **Inherit Velocity**, **Transform Spawn** |
 | Update | **Size / Color / Alpha / Velocity / Rotation over Life**, **Rotation Rate**, **Size by Speed**, **Color by Speed**, **Limit Velocity**, **Point Attraction Force**, **Noise Force**, **Kill in Sphere**, **Kill in Box** |
 
 * The results are the same as on a CPU particle, random ones included: a GPU particle draws the same random numbers as the CPU particle born in the same order with the same Seed (see [Random numbers](#random)).

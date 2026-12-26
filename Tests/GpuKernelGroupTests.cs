@@ -100,6 +100,45 @@ internal static class GpuKernelGroupTests
             GraphConnectionSnapshot[] wires = [new(from.Node.Id, place.Id, "x", from.Port), new(place.Id, node.Id, "position", Port(place))];
             return kind == "CurlNoise" ? (nodes, [.. wires, new(node.Id, split.Id, "a", Port(node))], split, "y") : (nodes, wires, node, Port(node));
         });
+        // A key that holds its value: its table (#270) has the steps as extra words.
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Stepped() => Group(input =>
+        {
+            var node = Node("FloatFCurve", ("lut", "string", "on")) with { Curve = new([new(Guid.NewGuid(), 0, 1, 0, 0, CurveInterpolation.Constant), new(Guid.NewGuid(), 0.31, 4, 0, 0, CurveInterpolation.Linear), new(Guid.NewGuid(), 0.7, 2, 0, 0, CurveInterpolation.Linear)]) };
+            return ([node], [new(input.Id, node.Id, "time")], node, Port(node));
+        });
+        // Quaternions and matrices: a turn that grows with the age, then one lane of the result.
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Turned(string kind, string pin, string lane, double scale = 900, double offset = -200) => Line(scale, offset, from =>
+        {
+            var (degrees, turn, node) = (Node("ComposeVector3", ("y", "float", 35d), ("z", "float", -70d)), Node("QuaternionFromEuler"), Node(kind));
+            var split = Node(GraphNodeDefinition.Find(node.Kind)!.PortType == "FloatX3" ? "BreakVector3" : "BreakVector4");
+            return ([degrees, turn, node, split], [new(from.Node.Id, degrees.Id, "x", from.Port), new(degrees.Id, turn.Id, "euler", Port(degrees)), new(turn.Id, node.Id, pin, Port(turn)), new(node.Id, split.Id, "a", Port(node))], split, lane);
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Axis(string lane, double[] axis) => Line(2500, -300, from =>
+        {
+            var (node, split) = (Node("QuaternionAxisAngle", ("axis", "vector3", axis)), Node("BreakVector4"));
+            return ([node, split], [new(from.Node.Id, node.Id, "angle", from.Port), new(node.Id, split.Id, "a", Port(node))], split, lane);
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Between(string lane, double[] a, double[] b) => Line(2, -0.2, from =>
+        {
+            var (node, split) = (Node("QuaternionSlerp", ("a", "vector4", a), ("b", "vector4", b)), Node("BreakVector4"));
+            return ([node, split], [new(from.Node.Id, node.Id, "t", from.Port), new(node.Id, split.Id, "a", Port(node))], split, lane);
+        });
+        // A point through Transform and then through the node; "Point" is Transform alone.
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Placed(string kind, int order, string lane, double scale = 900) => Line(scale, -200, from =>
+        {
+            var (degrees, matrix) = (Node("ComposeVector3", ("x", "float", 20d), ("z", "float", -70d)), Node("Transform", ("position", "vector3", new[] { 3d, -40, 5 }), ("scale", "vector3", new[] { 0.02, 1.5, 3 }),
+                ("order", "enum:b0af61d2-29f6-4cc9-a71e-000000000201", order)));
+            var (point, split) = (Node("TransformPoint", ("point", "vector3", new[] { 1d, 2, -3 })), Node("BreakVector3"));
+            GraphConnectionSnapshot[] wires = [new(from.Node.Id, degrees.Id, "y", from.Port), new(degrees.Id, matrix.Id, "rotation", Port(degrees)), new(point.Id, split.Id, "a", "value")];
+            if (kind == "Point") return ([degrees, matrix, point, split], [.. wires, new(matrix.Id, point.Id, "matrix", "value")], split, lane);
+            if (kind == "ToMatrix4x4")
+            {
+                var (whole, back) = (Node(kind), Node("MatrixInverse"));
+                return ([degrees, matrix, whole, back, point, split], [.. wires, new(matrix.Id, whole.Id, "matrix", "value"), new(whole.Id, back.Id, "matrix", "value"), new(back.Id, point.Id, "matrix", "value")], split, lane);
+            }
+            var node = Node(kind);
+            return ([degrees, matrix, node, point, split], [.. wires, new(matrix.Id, node.Id, "matrix", "value"), new(node.Id, point.Id, "matrix", "value")], split, lane);
+        });
         var cases = new List<(string Label, (GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) Case, bool Wired)>
         {
             ("Add", One("Add", "a", ("b", "float", 2d)), true), ("Multiply without a wire", One("Multiply", "a", ("b", "float", 3d)), false),
@@ -108,7 +147,7 @@ internal static class GpuKernelGroupTests
             ("Random Float from 0 to 1", One("RandomFloat", null, ("min", "float", 0d), ("max", "float", 1d), ("nodeSeed", "float", 7d)), false),
             ("Random Vector", Lane("RandomVector3", "y"), false), ("Random Unit Sphere x", Lane("RandomUnitSphere", "x"), false),
             ("Random Unit Sphere y", Lane("RandomUnitSphere", "y"), false), ("Random In Sphere z", Lane("RandomInSphere", "z"), false),
-            ("F-Curve over a wire", One("FloatFCurve", "time", ("lut", "string", "off")), true), ("F-Curve over the time", One("FloatFCurve", null, ("lut", "string", "off")), false),
+            ("F-Curve over a wire", One("FloatFCurve", "time", ("lut", "string", "off")), true), ("F-Curve with a step", Stepped(), true), ("F-Curve over the time", One("FloatFCurve", null, ("lut", "string", "off")), false),
             // #562: Particle Age runs from 0 to 0.65 here; the first Multiply gives numbers on both sides of 0 and of a half turn.
             ("ATan", Scaled("ATan", 9, -3), true), ("NormalizeDeg", Scaled("NormalizeDeg", 2400, -700), true), ("NormalizeRad", Scaled("NormalizeRad", 40, -13), true),
             ("Mask", Masked("wx", "MaskVector2", "BreakVector2", "y"), true), ("Mask of four", Masked("wzyx", "MaskVector4", "BreakVector4", "z"), true),
@@ -116,6 +155,12 @@ internal static class GpuKernelGroupTests
             ("Whole numbers, quotient", Whole("Int32Divide", 3), true), ("Whole numbers, quotient below 0", Whole("Int32Divide", -4), true),
             ("Gradient Noise", Noise("GradientNoise"), true), ("Fbm", Noise("Fbm", ("octaves", "float", 5d), ("gain", "float", 0.6)), true),
             ("Turbulence", Noise("Turbulence", ("octaves", "float", 2d), ("gain", "float", 0.4)), true), ("Curl Noise", Noise("CurlNoise"), true),
+            ("Quaternion Rotate Vector", Turned("QuaternionRotateVector", "q", "y"), true), ("Quaternion Multiply", Turned("QuaternionMultiply", "a", "z"), true),
+            ("Quaternion Conjugate", Turned("QuaternionConjugate", "q", "x"), true), ("Quaternion Inverse", Turned("QuaternionInverse", "q", "x"), true), ("Quaternion Normalize", Turned("QuaternionNormalize", "q", "w"), true),
+            ("Quaternion To Euler x", Turned("QuaternionToEuler", "q", "x"), true), ("Quaternion To Euler y", Turned("QuaternionToEuler", "q", "y"), true), ("Quaternion To Euler z", Turned("QuaternionToEuler", "q", "z"), true),
+            ("Quaternion Axis Angle", Axis("y", [1, -2, 0.5]), true), ("Quaternion Axis Angle w", Axis("w", [1, -2, 0.5]), true),
+            ("Quaternion Slerp", Between("y", [0, 1, 0, 1], [0.3, -0.5, 2, 0.7]), true), ("Quaternion Slerp the short way", Between("w", [0, 1, 0, 1], [0.3, -0.5, -2, -0.7]), true),
+            ("Quaternion Slerp, near", Between("x", [0, 0, 0, 1], [0.001, 0, 0, 1]), true),
             // A group in a group, and a default that is a card (part C).
             ("Nested", Group(input =>
             {
@@ -128,6 +173,8 @@ internal static class GpuKernelGroupTests
                 return ([age, twice], [new(age.Id, input.Id, "value", Port(age)), new(input.Id, twice.Id, "a")], twice, Port(twice));
             }), false),
         };
+        cases.AddRange(Enumerable.Range(0, 6).SelectMany(order => new[] { "x", "y", "z" }.Select(lane => ($"Transform, order {order} {lane}", Placed("Point", order, lane), true))));
+        cases.AddRange(new[] { "x", "y", "z" }.SelectMany(lane => new[] { "MatrixInverse", "ToMatrix4x4", "ExtractTRMatrix" }.Select(kind => ($"{kind} {lane}", Placed(kind, 0, lane), true))));
         using var native = new GroupInputDefaultTests.NativeLibraryScope();
         foreach (var (label, item, wired) in cases)
         {
@@ -236,6 +283,7 @@ internal static class GpuKernelGroupTests
                     break;
                 case GpuOp.ReadAttribute: words = Four(attributes[node.Attribute!].Select(BitConverter.SingleToUInt32Bits)); break;
                 case GpuOp.ReadUniform: words = Four(uniforms[node.Uniform!].Select(BitConverter.SingleToUInt32Bits)); break;
+                case GpuOp.FCurve when node.CurveTable is { } table: words = Four([Bits(table.Lookup(BitConverter.UInt32BitsToSingle(inputs[0].Words[0])))]); break;
                 case GpuOp.Random: words = Four([Bits(CoreValues.RandomUnit(inputs[0].Words[0], inputs[1].Words[0], inputs.Length > 2 ? inputs[2].Words[0] : 0))]); break;
                 default:
                     uint[] instruction = [(uint)node.Op | type << 16, 0, ~0u, ~0u, ~0u, ~0u, (uint)(node.ComponentIndex ?? 0), 0], operands = new uint[16];

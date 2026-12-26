@@ -159,6 +159,27 @@ public static class GraphMatrixLowering
                             [("value", "vector4", Enumerable.Range(0, 4).Select(column => row == column ? 1d : 0d).ToArray())])).ToArray();
                     }
 
+                    // A 3x3 or a 3x4 has the last row (0, 0, 0, 1); a 4x4 has any.
+                    bool Affine(Guid id, string? port)
+                    {
+                        var source = original[id];
+                        bool From(string input) => incoming[id].FirstOrDefault(edge => edge.TargetPortId == input) is not { } edge || Affine(edge.SourceNodeId, edge.SourcePortId);
+                        return Definition(source).GetOutputPortType(port) switch
+                        {
+                            GraphMatrixTypes.Matrix3x3 or GraphMatrixTypes.Matrix3x4 => true,
+                            GraphMatrixTypes.Matrix4x4 => false,
+                            _ => source.Kind.Value switch
+                            {
+                                "MatrixCompose" => source.Parameters?.FirstOrDefault(item => item.Id == "type")?.Value is not { ValueKind: JsonValueKind.Number } type || type.GetDouble() != 2,
+                                "MatrixMultiply" => From("parent") && From("local"),
+                                "MatrixInverse" => From("matrix"),
+                                SelectSchema.RuntimeMatrixKind => From("below") && From("reached"),
+                                "RenderContext" or "OwnerMatrix" => true,
+                                _ => false
+                            }
+                        };
+                    }
+
                     GraphRuntimeOutput Lane(GraphRuntimeOutput source, int lane, string key)
                     {
                         var split = Emit("BreakVector4", key, inputs: [("a", source)]);
@@ -360,7 +381,10 @@ public static class GraphMatrixLowering
                             }
                         case "MatrixInverse":
                             {
-                                var inputs = RowInputs(Matrix("matrix"));
+                                var rows = Matrix("matrix");
+                                if (incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == "matrix") is { } from && Affine(from.SourceNodeId, from.SourcePortId))
+                                    rows = [rows[0], rows[1], rows[2], AffineRow("affine-row3")];
+                                var inputs = RowInputs(rows);
                                 Output("value", Enumerable.Range(0, 4).Select(row =>
                                     Emit($"MatrixRuntimeInverseRow{row}", $"row{row}", inputs: inputs)).ToArray());
                                 Output("valid", Emit("MatrixRuntimeInverseValid", "valid", inputs: inputs));

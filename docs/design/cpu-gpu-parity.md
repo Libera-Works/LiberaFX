@@ -52,7 +52,7 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | Item | What | Size | Shader | Package |
 | --- | --- | --- | --- | --- |
 | 1 | Nodes that only miss a row in the translation; noise in modules; F-Curve in the Render Graph | **done** 2026-12-26 | no | no |
-| 2 | Quaternion and matrix nodes, made of the operators that are there | M | no | no |
+| 2 | Quaternion and matrix nodes, made of the operators that are there | **done** 2026-12-26 | no | no |
 | 3 | Inputs from the Effect Graph; Rate, ages and phase on the same way (#561, section 3) | L | yes | yes |
 | 4 | Collision, Compare, variables, Point Sets, World Field and named attributes in modules | M | no | no |
 | 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | M | yes | yes |
@@ -65,6 +65,10 @@ Emit from Shape is in 141 of the 354 CPU particles, so its part of item 9 comes 
 row and goes with item 4. #361 as it is planned takes no line of the group "another name" away; section 4 does.
 
 Whole numbers are Floats on the GPU (item 1): there is no operator that makes an Int of a Float, and a new one would be a shader change. They are exact up to 16,777,216.
+
+Rotations are made of operators too (item 2): sines and arc tangents are those of the GPU, so results agree within 2e-5 and a quarter turn is not
+exact to the last bit. A 3x3 or 3x4 matrix is inverted by its nine numbers, a 4x4 by all sixteen, with the limits of the CPU. Quaternion Axis Angle
+with an axis of 0 stops a CPU effect with an error; a GPU particle takes no rotation.
 
 ## 3. Inputs of a GPU particle (#561)
 
@@ -198,9 +202,9 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 122 | 27 | 29 | 11 | 12 |
+| Nodes in Spawn and Update | 136 | 27 | 15 | 11 | 12 |
 | Operators of a kernel | 55 | 25 | 1 | 0 | 0 |
-| Nodes in a Render Graph | 121 | 0 | 27 | 0 | 4 |
+| Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
 | Attributes of a particle | 8 | 14 | 1 | 0 | 0 |
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 0 |
@@ -208,18 +212,8 @@ worth having, and the project format would have to change after the RC. So d sho
 | Renderer cards | 5 | 0 | 1 | 0 | 0 |
 | Settings, pins and Render Outputs of the cards that both have | 121 | 5 | 1 | 0 | 5 |
 | Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
-| Standard modules | 60 | 0 | 5 | 0 | 5 |
-| **Together** | 524 | 95 | 70 | 12 | 31 |
-
-### Item 2: Quaternion and matrix nodes
-
-| Where | What | Only on | Why |
-| --- | --- | --- | --- |
-| stage | `ExtractTRMatrix`, `MatrixInverse`, `Transform` | CPU | Can be made of the operators that are there. |
-| stage | `QuaternionAxisAngle`, `QuaternionCompose`, `QuaternionConjugate`, `QuaternionFromEuler`, `QuaternionIdentity`, `QuaternionInverse`, `QuaternionMultiply`, `QuaternionNormalize`, `QuaternionRotateVector`, `QuaternionSlerp`, `QuaternionToEuler` | CPU | Can be made of the operators that are there; To Matrix already is. |
-| render | `ExtractTRMatrix`, `MatrixInverse`, `QuaternionAxisAngle`, `QuaternionCompose`, `QuaternionConjugate`, `QuaternionFromEuler`, `QuaternionIdentity`, `QuaternionInverse`, `QuaternionMultiply`, `QuaternionNormalize`, `QuaternionRotateVector`, `QuaternionSlerp`, `QuaternionToEuler`, `Transform` | CPU | The same rule as in the stages. |
-| module | `Transform Spawn` | CPU | Uses Extract TR Matrix. |
-| module | `Billboard (Render Graph)`, `Spherical Billboard (Render Graph)`, `Tree Billboard (Render Graph)`, `World Look At (Render Graph)` | CPU | Uses matrix or quaternion nodes that a Render Graph on the GPU has not. |
+| Standard modules | 69 | 0 | 0 | 0 | 1 |
+| **Together** | 561 | 95 | 37 | 12 | 27 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -361,6 +355,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | particle | `particle.fieldCell` | GPU | The cell size of a particle that writes a Field on the GPU; the CPU needs none. |
 | particle | `particle.gpuState` | GPU | The kernels and settings of the GPU particle card. |
 | particle | `particle.liberafxCpuSpriteTopology` | CPU | Kept for the picture of the editor. |
-| module | `Billboard`, `Sphere Glow Texture`, `Spherical Billboard`, `Tree Billboard`, `World Look At` | CPU | Not made for a stage. |
+| module | `Sphere Glow Texture` | CPU | Not made for a stage. |
 
 <!-- particle-parity:end -->

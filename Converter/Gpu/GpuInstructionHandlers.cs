@@ -69,7 +69,7 @@ internal static class GpuInstructionHandlers
             {
                 // #270: a table baked by the editor (a CPU sprite's F-Curve).
                 if (n.Curve is not null || !GpuCurveTable.ValidBits(curveTable.Bits) || curveTable.Samples is < GpuCurveTable.MinSamples or > GpuCurveTable.MaxSamples ||
-                    curveTable.Words.Length != GpuCurveTable.WordCount(curveTable.Samples, curveTable.Bits) ||
+                    curveTable.Words.Length != GpuCurveTable.WordCount(curveTable.Samples, curveTable.Bits, curveTable.Steps) ||
                     !float.IsFinite(curveTable.TimeMin) || !float.IsFinite(curveTable.StepsPerSecond) || !float.IsFinite(curveTable.Unit) || !float.IsFinite(curveTable.Bias))
                     check.Error(n, "Curve", "Invalid F-Curve table.", "curve");
             }

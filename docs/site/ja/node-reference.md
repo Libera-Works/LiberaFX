@@ -1982,7 +1982,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** TR Matrix `value`: `Matrix3x4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 
 <span id="node-matrixaxes"></span>
 #### 行列の軸
@@ -2026,7 +2026,7 @@ title: 標準ノード図鑑
 
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** Inverse (zero on failure) `value`: `Matrix`, Valid (1=success, 0=failure) `valid`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 
 <span id="node-matrixmultiply"></span>
 #### 行列の積 (親 × ローカル)
@@ -2071,7 +2071,7 @@ title: 標準ノード図鑑
 
 - **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix3x4`
 - **出力:** Matrix `value`: `Matrix3x4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、Attribute、Local Field、パーティクルの Constraint、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Attribute、Local Field、パーティクルの Constraint、プレビューの動きのグラフ
 - **検索でも見つかる語:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
@@ -2152,7 +2152,7 @@ title: 標準ノード図鑑
 
 - **入力:** Axis `axis`: `FloatX3`, Angle (degrees) `angle`: `Float`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 回転軸 `axis` (`vector3`): `[0, 0, 1]`
   - 角度（度） `angle` (`float`): `0`
@@ -2164,7 +2164,7 @@ title: 標準ノード図鑑
 
 - **入力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - X `x` (`float`): `0`
   - Y `y` (`float`): `0`
@@ -2178,7 +2178,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -2200,7 +2200,7 @@ title: 標準ノード図鑑
 
 - **入力:** Roll Pitch Yaw (degrees) `euler`: `FloatX3`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - ロール X / ピッチ Y / ヨー Z（度） `euler` (`vector3`): `[0, 0, 0]`
 
@@ -2211,7 +2211,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 
 <span id="node-quaternioninverse"></span>
 #### 逆クォータニオン
@@ -2220,7 +2220,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -2231,7 +2231,7 @@ title: 標準ノード図鑑
 
 - **入力:** A (applied second) `a`: `FloatX4`, B (applied first) `b`: `FloatX4`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - A（後に適用） `a` (`vector4`): `[0, 0, 0, 1]`
   - B（先に適用） `b` (`vector4`): `[0, 0, 0, 1]`
@@ -2243,7 +2243,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -2254,7 +2254,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`, Vector `vector`: `FloatX3`
 - **出力:** Rotated Vector `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
   - ベクトル `vector` (`vector3`): `[1, 0, 0]`
@@ -2266,7 +2266,7 @@ title: 標準ノード図鑑
 
 - **入力:** From XYZW `a`: `FloatX4`, To XYZW `b`: `FloatX4`, T (0..1) `t`: `Float`
 - **出力:** Quaternion XYZW `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 開始 (XYZW) `a` (`vector4`): `[0, 0, 0, 1]`
   - 終了 (XYZW) `b` (`vector4`): `[0, 0, 0, 1]`
@@ -2279,7 +2279,7 @@ title: 標準ノード図鑑
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Roll Pitch Yaw (degrees) `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 

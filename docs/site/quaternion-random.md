@@ -6,7 +6,7 @@ title: Quaternion and seeded random nodes
 
 Use Quaternion nodes to rotate a direction or interpolate orientation. Use seeded Random nodes to vary particle positions and directions while keeping results repeatable.
 
-These are portable CPU parameter nodes. They are separate from GPU shader nodes and engine-specific quaternion types. **Quaternion** and **Quaternion To Matrix** also work in GPU Render Graphs (they become ordinary vector math there); GPU particle programs do not carry quaternions.
+These nodes are separate from engine-specific quaternion types. The quaternion nodes also work in GPU Render Graphs and in the Graph Groups of a GPU particle, where they become ordinary vector math: the results agree with the CPU to about five digits. There, **Quaternion Axis Angle** with an axis of 0 gives no rotation; on the CPU it is an error.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>

@@ -10,6 +10,7 @@
   "groupNameKey": "Matrix.Group",
   "portType": "Matrix",
   "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [
     { "id": "matrix", "name": "Matrix", "portType": "Matrix", "category": "Parameter" }
   ],

@@ -253,7 +253,7 @@ CPU パーティクルの[標準モジュール](cpu-particles.md#standard-modul
 
 | カーネル | モジュール |
 | --- | --- |
-| Spawn | **パーティクルの初期化**（Initialize Particle）、**Sphere Location**（Inner Radius Ratio が 0 なら内側、1 なら表面）、**Box Location**、**Torus Location**（Minor Radius を 0 にすると円）、**速度を足す**（Add Velocity）、**点から速度を足す**（Add Velocity from Point）、**速度の継承**（Inherit Velocity） |
+| Spawn | **パーティクルの初期化**（Initialize Particle）、**Sphere Location**（Inner Radius Ratio が 0 なら内側、1 なら表面）、**Box Location**、**Torus Location**（Minor Radius を 0 にすると円）、**速度を足す**（Add Velocity）、**点から速度を足す**（Add Velocity from Point）、**速度の継承**（Inherit Velocity）、**スポーン座標変換**（Transform Spawn） |
 | Update | **Size / Color / Alpha / Velocity / Rotation over Life**、**回転の速さ**（Rotation Rate）、**速さでサイズ**（Size by Speed）、**速さで色**（Color by Speed）、**速度の制限**（Limit Velocity）、**点への引力**（Point Attraction Force）、**Noise Force**、**球の中で消す**（Kill in Sphere）、**箱の中で消す**（Kill in Box） |
 
 * 結果は、乱数を使うものも含めて、CPU パーティクルと同じです。同じ Seed で同じ順番に生まれた CPU のパーティクルと、同じ乱数を引くからです（[乱数](#random)を参照）。
