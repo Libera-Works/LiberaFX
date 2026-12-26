@@ -55,7 +55,7 @@ The Fluid Flow of a Fluid 2D shows five cards from top to bottom: **Grid and dom
 
 Changing model loads that preset's settings and clears its previous force nodes. Source coordinates are normalized; radius and depth use simulation-domain distance units. Leave **Output plane: Auto / On / Off** at Auto to use the dedicated renderer.
 
-Free-surface water is a grid simulation: splashes are transported water fractions. It does not create detached droplet geometry or a particle liquid solver. The box is closed and no water gets lost, so a source that stays on fills the box after a while. Shallow water represents one depth per horizontal cell; it cannot represent overturning waves. Fire emission is visualization, distinct from fuel consumption and temperature evolution.
+Free-surface water is a grid simulation: splashes are transported water fractions. It does not create detached droplet geometry or a particle liquid solver. The box is closed and no water gets lost, so a source that stays on fills the box after a while. The surface is drawn where a cell is half full. Water that fills no cell to the half, such as a thin film or a very small drop, is still there but is not drawn; the same is true for the water of a Fluid 3D. Use more cells to see finer water. Shallow water represents one depth per horizontal cell; it cannot represent overturning waves. Fire emission is visualization, distinct from fuel consumption and temperature evolution.
 
 ### In the engine
 

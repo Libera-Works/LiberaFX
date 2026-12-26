@@ -20,7 +20,11 @@ float3 LiberaFluid2DLight()
 // lightDirection are unit vectors in one space (view points from the surface to the camera).
 float4 LiberaFluid2DShade(float4 dye, float4 field, uint model, float ignition, float3 normal, float3 view, float3 lightDirection)
 {
+    float spread = fwidth(field.z);
     if (model == 0u) return dye;
+    // Water from the side ends where a cell is half full. The fraction itself, blended from cell to cell, fades over one cell where the
+    // surface fills a cell and over two where it does not: a level surface would show a step at every such place.
+    if (model == 1u) dye *= saturate((field.z - 0.5) / max(spread, 0.35) + 0.5) / max(field.z, 0.0001);
     if (model == 3u)
     {
         float heat = max(field.w - ignition, 0.0);
@@ -31,7 +35,8 @@ float4 LiberaFluid2DShade(float4 dye, float4 field, uint model, float ignition, 
     float3 tint = dye.xyz / max(dye.w, 0.000001);
     float light = 0.45 + 0.55 * saturate(dot(normal, lightDirection));
     float3 water = lerp(tint * light, float3(0.45, 0.65, 0.85), fresnel);
-    float edge = model == 1u ? saturate(fwidth(field.z) * 4.0) : saturate(length(ddx(normal)) + length(ddy(normal)));
+    // The foam of the edge ends where the water is full: a line that stops at the side of a cell would show the cells.
+    float edge = model == 1u ? saturate(spread * 4.0) * saturate(2.0 - 2.0 * field.z) : saturate(length(ddx(normal)) + length(ddy(normal)));
     float foam = saturate(edge * (0.3 + length(field.xy) * 0.2));
     water = lerp(water, float3(0.9, 0.96, 1.0), foam);
     float3 halfVector = normalize(view + lightDirection);
