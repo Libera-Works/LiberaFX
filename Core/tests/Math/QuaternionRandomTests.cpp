@@ -68,7 +68,7 @@ void runQuaternionTests()
     auto product = math::multiplyQuaternion({1, 2, 3, 4}, outputs);
     LIBERAFX_CHECK(close(product[0], 0) && close(product[1], 0) && close(product[2], 0) && close(product[3], 1));
     inputs = {};
-    for (auto id : {3u, 5u, 8u, 9u, 10u, 11u})
+    for (auto id : {3u, 5u, 8u, 10u, 11u})
     {
         outputs.fill(123);
         LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
@@ -77,6 +77,9 @@ void runQuaternionTests()
             LIBERAFX_CHECK(outputs[lane] == 0);
         }
     }
+    // An axis of 0 is no rotation, as on the GPU: an effect in a running game does not stop for it (#562).
+    inputs[4] = 90;
+    LIBERAFX_CHECK(evaluate(9, inputs, outputs) == Result::Ok && outputs == Outputs({0, 0, 0, 1}));
     inputs = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), 0, 0}; // Inputs are binary32.
     LIBERAFX_CHECK(evaluate(3, inputs, outputs) == Result::Ok && close(outputs[0], std::sqrt(0.5)));
     inputs = {std::numeric_limits<float>::denorm_min(), 0, 0, 0};
@@ -106,7 +109,8 @@ void runQuaternionTests()
         auto roundtrip = math::makeTransform({}, restored, {1, 1, 1});
         for (auto lane = 0u; lane < 16; ++lane)
         {
-            LIBERAFX_CHECK(close(matrix[lane], roundtrip[lane], 2e-8));
+            // So close to straight up, only roll and yaw together are known (the limit in Core/Shared/Vm/Rotations.lsl).
+            LIBERAFX_CHECK(close(matrix[lane], roundtrip[lane], degrees[1] == 89.99999 ? 2e-7 : 2e-8));
         }
     }
     auto rotated = math::LbVector{};

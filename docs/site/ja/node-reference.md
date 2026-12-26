@@ -2148,7 +2148,7 @@ title: 標準ノード図鑑
 <span id="node-quaternionaxisangle"></span>
 #### 軸角からクォータニオン
 
-`QuaternionAxisAngle` — 軸を正規化し、右手系の正方向に指定角度（度）だけ回転します。角度0でもゼロ軸はエラーです。オイラー角の X/Y とは符号が逆です。
+`QuaternionAxisAngle` — 軸を正規化し、右手系の正方向に指定角度（度）だけ回転します。軸が 0 のときは回転なしになります。オイラー角の X/Y とは符号が逆です。
 
 - **入力:** Axis `axis`: `FloatX3`, Angle (degrees) `angle`: `Float`
 - **出力:** Quaternion XYZW `value`: `FloatX4`

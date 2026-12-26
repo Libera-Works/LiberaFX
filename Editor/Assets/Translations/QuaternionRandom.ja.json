@@ -1,4 +1,5 @@
 {
+  "QuaternionRandom.AxisOfZero": "軸が 0 なので、このノードは回転なしになります。(0, 0, 1) のように軸を入れてください。",
   "QuaternionRandom.Group.Quaternion": "クォータニオン",
   "QuaternionRandom.Group.Random": "乱数",
   "QuaternionRandom.Quaternion": "クォータニオン (XYZW)",
@@ -45,7 +46,7 @@
   "QuaternionRandom.Help.QuaternionMultiply": "ハミルトン積 A*B。B を先に、A を後に適用します。自動正規化や暗黙のベクトル回転はしません。",
   "QuaternionRandom.Help.QuaternionFromEuler": "単位は度。LIBERA の行列と同じ Rz(ヨー)*Ry(-ピッチ)*Rx(-ロール) です。出力 XYZW はオイラー角の成分ではありません。",
   "QuaternionRandom.Help.QuaternionToEuler": "XYZW を正規化し、行列と同じロール/ピッチ/ヨー（度）を返します。ジンバルロック時はロールを0にします。ゼロはエラーです。",
-  "QuaternionRandom.Help.QuaternionAxisAngle": "軸を正規化し、右手系の正方向に指定角度（度）だけ回転します。角度0でもゼロ軸はエラーです。オイラー角の X/Y とは符号が逆です。",
+  "QuaternionRandom.Help.QuaternionAxisAngle": "軸を正規化し、右手系の正方向に指定角度（度）だけ回転します。軸が 0 のときは回転なしになります。オイラー角の X/Y とは符号が逆です。",
   "QuaternionRandom.Help.QuaternionSlerp": "両端を正規化し最短回転を補間します。T を0..1に制限し、q/-q やほぼ同じ向きにも対応します。ゼロの端点はエラーです。",
   "QuaternionRandom.Help.QuaternionRotateVector": "正規化した XYZW で明示的にベクトルを回転します。移動・拡縮はしません。ゼロはエラーです。",
   "QuaternionRandom.Help.QuaternionConstant": "XYZW で表す固定の回転です（既定は回転なしの (0, 0, 0, 1)）。エフェクトのコンパイル時に正規化します。ゼロはコンパイルエラーです。",

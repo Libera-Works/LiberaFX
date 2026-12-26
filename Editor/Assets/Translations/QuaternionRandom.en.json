@@ -1,4 +1,5 @@
 {
+  "QuaternionRandom.AxisOfZero": "The axis is 0, so this node gives no rotation. Set an axis, for example (0, 0, 1).",
   "QuaternionRandom.Group.Quaternion": "Quaternion",
   "QuaternionRandom.Group.Random": "Random",
   "QuaternionRandom.Quaternion": "Quaternion (XYZW)",
@@ -45,7 +46,7 @@
   "QuaternionRandom.Help.QuaternionMultiply": "Hamilton product A*B: apply B first, then A. No automatic normalization or vector rotation.",
   "QuaternionRandom.Help.QuaternionFromEuler": "Degrees, matching LIBERA matrices: Rz(Yaw)*Ry(-Pitch)*Rx(-Roll). Produces XYZW, not Euler vector components.",
   "QuaternionRandom.Help.QuaternionToEuler": "Normalize XYZW and return matrix-compatible Roll/Pitch/Yaw degrees. At gimbal lock Roll is zero; zero quaternion fails.",
-  "QuaternionRandom.Help.QuaternionAxisAngle": "Normalize Axis and rotate right-handed by Angle in degrees. Zero axis fails, even for zero angle. Euler X/Y use the opposite angle sign.",
+  "QuaternionRandom.Help.QuaternionAxisAngle": "Normalize Axis and rotate right-handed by Angle in degrees. An axis of 0 gives no rotation. Euler X/Y use the opposite angle sign.",
   "QuaternionRandom.Help.QuaternionSlerp": "Normalize both endpoints and use the shortest rotation arc. Clamp T to 0..1; handle q/-q and nearly identical endpoints. Zero endpoints fail.",
   "QuaternionRandom.Help.QuaternionRotateVector": "Explicitly rotate a vector by normalized XYZW, without translation or scale. Zero quaternion fails.",
   "QuaternionRandom.Help.QuaternionConstant": "A fixed rotation as XYZW (default (0, 0, 0, 1), no rotation). The value is normalized when the effect compiles; a zero value is a compile error.",

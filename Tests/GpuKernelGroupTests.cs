@@ -158,7 +158,7 @@ internal static class GpuKernelGroupTests
             ("Quaternion Rotate Vector", Turned("QuaternionRotateVector", "q", "y"), true), ("Quaternion Multiply", Turned("QuaternionMultiply", "a", "z"), true),
             ("Quaternion Conjugate", Turned("QuaternionConjugate", "q", "x"), true), ("Quaternion Inverse", Turned("QuaternionInverse", "q", "x"), true), ("Quaternion Normalize", Turned("QuaternionNormalize", "q", "w"), true),
             ("Quaternion To Euler x", Turned("QuaternionToEuler", "q", "x"), true), ("Quaternion To Euler y", Turned("QuaternionToEuler", "q", "y"), true), ("Quaternion To Euler z", Turned("QuaternionToEuler", "q", "z"), true),
-            ("Quaternion Axis Angle", Axis("y", [1, -2, 0.5]), true), ("Quaternion Axis Angle w", Axis("w", [1, -2, 0.5]), true),
+            ("Quaternion Axis Angle", Axis("y", [1, -2, 0.5]), true), ("Quaternion Axis Angle w", Axis("w", [1, -2, 0.5]), true), ("Quaternion Axis Angle without an axis", Axis("w", [0, 0, 0]), true),
             ("Quaternion Slerp", Between("y", [0, 1, 0, 1], [0.3, -0.5, 2, 0.7]), true), ("Quaternion Slerp the short way", Between("w", [0, 1, 0, 1], [0.3, -0.5, -2, -0.7]), true),
             ("Quaternion Slerp, near", Between("x", [0, 0, 0, 1], [0.001, 0, 0, 1]), true),
             // A group in a group, and a default that is a card (part C).

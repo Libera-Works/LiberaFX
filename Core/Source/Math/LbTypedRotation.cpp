@@ -1,5 +1,6 @@
 #include "LbFloatPolicy.h"
 #include "LbDeterministicMath.h"
+#include "LbRotations.generated.h"
 #include "LbTypedMath.h"
 #include "LbTypedMathInternal.h"
 
@@ -7,7 +8,7 @@
 
 // #144 rotations in float: Transform (TRS and the other orders), Decompose and the quaternion operations. Sines and
 // cosines come from deterministic::sinCosDegrees, so the results are the same bits everywhere and multiples of 90
-// degrees are exact.
+// degrees are exact. The formulas of the rotations are in Core/Shared/Vm/Rotations.lsl, for CPU and GPU particles (#562).
 namespace liberafx::math::typed
 {
 namespace typed_rotation_detail
@@ -22,22 +23,26 @@ struct Rotation final
 // Rz(yaw) * Ry(-pitch) * Rx(-roll), the convention of LbMatrixMath.h.
 auto rotationMatrix(const LbFloat3& degrees) noexcept -> Rotation
 {
-    auto sr = 0.0f, cr = 0.0f, sp = 0.0f, cp = 0.0f, sy = 0.0f, cy = 0.0f;
-    deterministic::sinCosDegrees(degrees[0], sr, cr);
-    deterministic::sinCosDegrees(degrees[1], sp, cp);
-    deterministic::sinCosDegrees(degrees[2], sy, cy);
-    auto rotation = Rotation{};
-    rotation.m[0] = cy * cp;
-    rotation.m[1] = (cy * sp) * sr - sy * cr;
-    rotation.m[2] = (-cy * sp) * cr - sy * sr;
-    rotation.m[3] = sy * cp;
-    rotation.m[4] = (sy * sp) * sr + cy * cr;
-    rotation.m[5] = (-sy * sp) * cr + cy * sr;
-    rotation.m[6] = sp;
-    rotation.m[7] = -cp * sr;
-    rotation.m[8] = cp * cr;
-    return rotation;
+    auto sine = rotations::Real3<float>{}, cosine = rotations::Real3<float>{};
+    deterministic::sinCosDegrees(degrees[0], sine.x, cosine.x);
+    deterministic::sinCosDegrees(degrees[1], sine.y, cosine.y);
+    deterministic::sinCosDegrees(degrees[2], sine.z, cosine.z);
+    const auto a = rotations::LiberaRotationRow0(sine, cosine);
+    const auto b = rotations::LiberaRotationRow1(sine, cosine);
+    const auto c = rotations::LiberaRotationRow2(sine, cosine);
+    return {{a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z}};
 }
+
+auto from(const LbFloat4& q) noexcept -> rotations::Real4<double> { return {q[0], q[1], q[2], q[3]}; }
+auto from(const LbFloat3& v) noexcept -> rotations::Real3<double> { return {v[0], v[1], v[2]}; }
+auto single(const LbFloat4& q) noexcept -> rotations::Real4<float> { return {q[0], q[1], q[2], q[3]}; }
+auto to(const rotations::Real4<float>& q) noexcept -> LbFloat4 { return {q.x, q.y, q.z, q.w}; }
+auto to(const rotations::Real4<double>& q) noexcept -> LbFloat4
+{
+    return {static_cast<float>(q.x), static_cast<float>(q.y), static_cast<float>(q.z), static_cast<float>(q.w)};
+}
+auto to(const rotations::Real3<double>& v) noexcept -> LbFloat3 { return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)}; }
+auto isTurn(const LbFloat4& q) noexcept -> bool { return typed_math_detail::finite(q) && rotations::largest(from(q)) > 0; }
 
 auto wrapDegrees(double radians) noexcept -> float
 {
@@ -74,8 +79,12 @@ using typed_math_detail::finite;
 using typed_math_detail::powerOfTwoScale;
 using typed_math_detail::scaleValues;
 using typed_rotation_detail::eulerFromRotation;
+using typed_rotation_detail::from;
+using typed_rotation_detail::isTurn;
 using typed_rotation_detail::lengthSquared;
 using typed_rotation_detail::rotationMatrix;
+using typed_rotation_detail::single;
+using typed_rotation_detail::to;
 
 auto makeTransform(const LbFloat3& position, const LbFloat3& rotationDegrees, const LbFloat3& scale,
                    TransformOrder order) noexcept -> LbMatrix3x4
@@ -203,34 +212,20 @@ auto quaternionConjugate(const LbFloat4& value) noexcept -> LbFloat4
 
 auto quaternionInverse(const LbFloat4& value, LbFloat4& result) noexcept -> bool
 {
-    result = kLbIdentityQuaternion;
-    auto exponent = 0;
-    if (!finite(value) || !powerOfTwoScale(value, exponent)) return false;
-    const auto factor = std::ldexp(1.0f, -exponent);
-    const auto scaled = scaleValues(value, factor);
-    const auto squared = lengthSquared(scaled);
-    auto candidate = quaternionConjugate(scaled);
-    for (auto& component : candidate) component = (component / squared) * factor;
-    if (!finite(candidate)) return false;
-    result = candidate;
-    return true;
+    const auto candidate = to(rotations::LiberaRotationInverse(from(value)));
+    const auto valid = isTurn(value) && finite(candidate);
+    result = valid ? candidate : kLbIdentityQuaternion;
+    return valid;
 }
 
 auto quaternionMultiply(const LbFloat4& a, const LbFloat4& b) noexcept -> LbFloat4
 {
-    return {((a[3] * b[0] + a[0] * b[3]) + a[1] * b[2]) - a[2] * b[1],
-            ((a[3] * b[1] - a[0] * b[2]) + a[1] * b[3]) + a[2] * b[0],
-            ((a[3] * b[2] + a[0] * b[1]) - a[1] * b[0]) + a[2] * b[3],
-            ((a[3] * b[3] - a[0] * b[0]) - a[1] * b[1]) - a[2] * b[2]};
+    return to(rotations::LiberaRotationMultiply(single(a), single(b)));
 }
 
 auto quaternionFromEuler(const LbFloat3& degrees) noexcept -> LbFloat4
 {
-    auto sx = 0.0f, cx = 0.0f, sy = 0.0f, cy = 0.0f, sz = 0.0f, cz = 0.0f;
-    deterministic::sinCosDegrees(-degrees[0] * 0.5f, sx, cx);
-    deterministic::sinCosDegrees(-degrees[1] * 0.5f, sy, cy);
-    deterministic::sinCosDegrees(degrees[2] * 0.5f, sz, cz);
-    return quaternionMultiply({0, 0, sz, cz}, quaternionMultiply({0, sy, 0, cy}, {sx, 0, 0, cx}));
+    return to(rotations::LiberaRotationFromEuler(rotations::Real3<float>{degrees[0], degrees[1], degrees[2]}));
 }
 
 auto quaternionToMatrix(const LbFloat4& value, LbMatrix3x3& result) noexcept -> bool
@@ -246,62 +241,29 @@ auto quaternionToMatrix(const LbFloat4& value, LbMatrix3x3& result) noexcept -> 
 
 auto quaternionToEuler(const LbFloat4& value, LbFloat3& degrees) noexcept -> bool
 {
-    degrees = {};
-    auto rotation = LbMatrix3x3{};
-    if (!quaternionToMatrix(value, rotation)) return false;
-    degrees = eulerFromRotation(rotation.data());
-    return true;
+    const auto valid = isTurn(value);
+    degrees = valid ? to(rotations::LiberaRotationToEuler(from(value))) : LbFloat3{};
+    return valid;
 }
 
 auto quaternionFromAxisAngle(const LbFloat3& axis, float degrees, LbFloat4& result) noexcept -> bool
 {
-    auto unit = LbFloat4{};
-    if (!std::isfinite(degrees) || !quaternionNormalize({axis[0], axis[1], axis[2], 0.0f}, unit))
-    {
-        result = kLbIdentityQuaternion;
-        return false;
-    }
-    auto sine = 0.0f, cosine = 0.0f;
-    deterministic::sinCosDegrees(degrees * 0.5f, sine, cosine);
-    result = {unit[0] * sine, unit[1] * sine, unit[2] * sine, cosine};
-    return true;
+    const auto valid = finite(axis) && std::isfinite(degrees);
+    result = valid ? to(rotations::LiberaRotationAxisAngle(from(axis), static_cast<double>(degrees))) : kLbIdentityQuaternion;
+    return valid;
 }
 
 auto quaternionSlerp(const LbFloat4& a, const LbFloat4& b, float t, LbFloat4& result) noexcept -> bool
 {
-    result = kLbIdentityQuaternion;
-    auto first = LbFloat4{}, second = LbFloat4{};
-    if (!std::isfinite(t) || !quaternionNormalize(a, first) || !quaternionNormalize(b, second)) return false;
-    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-    auto dot = ((first[0] * second[0] + first[1] * second[1]) + first[2] * second[2]) + first[3] * second[3];
-    if (dot < 0)
-    {
-        dot = -dot;
-        for (auto& component : second) component = -component;
-    }
-    if (dot > 1.0f) dot = 1.0f;
-    auto firstWeight = 1.0f - t, secondWeight = t;
-    if (dot < kLbSlerpLinearDot)
-    {
-        const auto angle = deterministic::acosRadians(dot);
-        const auto sine = deterministic::sinRadians(angle);
-        firstWeight = deterministic::toFloat(deterministic::sinRadians((1.0 - t) * angle) / sine);
-        secondWeight = deterministic::toFloat(deterministic::sinRadians(static_cast<double>(t) * angle) / sine);
-    }
-    auto blended = LbFloat4{};
-    for (auto lane = 0u; lane < 4; ++lane) blended[lane] = firstWeight * first[lane] + secondWeight * second[lane];
-    return quaternionNormalize(blended, result);
+    const auto valid = std::isfinite(t) && isTurn(a) && isTurn(b);
+    result = valid ? to(rotations::LiberaRotationSlerp(from(a), from(b), static_cast<double>(t))) : kLbIdentityQuaternion;
+    return valid;
 }
 
 auto quaternionRotate(const LbFloat4& value, const LbFloat3& vector, LbFloat3& result) noexcept -> bool
 {
-    auto rotation = LbMatrix3x3{};
-    if (!quaternionToMatrix(value, rotation))
-    {
-        result = vector;
-        return false;
-    }
-    result = transform(rotation, vector);
-    return true;
+    const auto valid = isTurn(value);
+    result = valid ? to(rotations::LiberaRotationRotate(from(value), from(vector))) : vector;
+    return valid;
 }
 } // namespace liberafx::math::typed

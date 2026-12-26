@@ -5,7 +5,7 @@
 
 namespace liberafx::math
 {
-// XYZW Hamilton quaternion. Rotation APIs normalize inputs and reject zero.
+// XYZW Hamilton quaternion. Rotation APIs normalize inputs and reject zero; an axis of zero is no rotation.
 using LbQuaternion = std::array<double, 4>;
 auto normalizeQuaternion(const LbQuaternion& value, LbQuaternion& result) noexcept -> bool;
 auto conjugateQuaternion(const LbQuaternion& value) noexcept -> LbQuaternion;

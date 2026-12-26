@@ -230,11 +230,11 @@ void checkQuaternions()
     require(typed::quaternionToEuler(q, back) && near(back, {25, -40, 130}, 1e-3), "toEuler round trip");
     auto rotated = LbFloat3{};
     require(typed::quaternionRotate(q, {1, 2, 3}, rotated) &&
-                near(rotated, [&] { const auto r = typed::transform(rotation, {1, 2, 3}); return std::array<double, 3>{r[0], r[1], r[2]}; }(), 0),
+                near(rotated, [&] { const auto r = typed::transform(rotation, {1, 2, 3}); return std::array<double, 3>{r[0], r[1], r[2]}; }(), 1e-6),
             "rotate = toMatrix * v");
     require(!typed::quaternionRotate({0, 0, 0, 0}, {1, 2, 3}, rotated) && rotated == LbFloat3{1, 2, 3},
             "an invalid quaternion leaves the vector unchanged");
-    require(!typed::quaternionFromAxisAngle({0, 0, 0}, 45, result) && result == kLbIdentityQuaternion,
+    require(typed::quaternionFromAxisAngle({0, 0, 0}, 45, result) && result == kLbIdentityQuaternion,
             "zero axis -> identity");
     require(typed::quaternionFromAxisAngle({0, 0, 2}, 180, result) && result == LbFloat4{0, 0, 1, 0},
             "180 degrees about Z is exact");

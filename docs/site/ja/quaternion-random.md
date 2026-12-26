@@ -6,7 +6,7 @@ title: クォータニオンとシード付き乱数
 
 方向を回したり、姿勢を補間したりするときは Quaternion、パーティクルの初期位置や方向に再現可能なばらつきを加えるときはシード付き Random を使います。
 
-ここで説明するノードは、エンジン固有のクォータニオン型とは別です。クォータニオンのノードは、GPU の Render Graph と、GPU パーティクルの Graph Group の中でも使えます。そこでは通常のベクトル計算になり、結果は CPU と約 5 桁まで一致します。軸が 0 の **Quaternion Axis Angle** は、GPU では回転なしになり、CPU ではエラーになります。
+ここで説明するノードは、エンジン固有のクォータニオン型とは別です。クォータニオンのノードは、GPU の Render Graph と、GPU パーティクルの Graph Group の中でも使えます。そこでは通常のベクトル計算になり、結果は CPU と約 5 桁まで一致します。軸が 0 の **Quaternion Axis Angle** は回転なしになります。自分で軸を 0 にしたときは、カードにそう表示されます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -59,8 +59,8 @@ vector3→vector4 変換で回転を作らないでください。
 純粋な回転の行列を使ってください。
 
 Normalize・Inverse・To Euler・Slerp・Rotate Vector にゼロクォータニオンを
-渡すとエラーになります。Axis Angle のゼロ軸も、
-**角度0の場合を含めて**エラーです。Compose・Conjugate・Multiply は生の代数演算で、
+CPU で渡すとエラーになります。Axis Angle は、軸が 0 なら回転なしになります。
+Compose・Conjugate・Multiply は生の代数演算で、
 ゼロを生成できますが、それが有効な回転になるわけではありません。
 共役が逆クォータニオンと一致するのは単位長の場合だけです。
 ジンバルロック時は Decompose Transform と同様に Roll = 0 とし、等価な Yaw を求めます。

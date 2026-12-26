@@ -2148,7 +2148,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 <span id="node-quaternionaxisangle"></span>
 #### Quaternion Axis Angle
 
-`QuaternionAxisAngle` — Normalize Axis and rotate right-handed by Angle in degrees. Zero axis fails, even for zero angle. Euler X/Y use the opposite angle sign.
+`QuaternionAxisAngle` — Normalize Axis and rotate right-handed by Angle in degrees. An axis of 0 gives no rotation. Euler X/Y use the opposite angle sign.
 
 - **Inputs:** Axis `axis`: `FloatX3`, Angle (degrees) `angle`: `Float`
 - **Outputs:** Quaternion XYZW `value`: `FloatX4`

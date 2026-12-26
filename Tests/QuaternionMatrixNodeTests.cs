@@ -19,6 +19,17 @@ internal static class QuaternionMatrixNodeTests
         TypedQuaternionToMatrix();
         RowFormMatchesRotation();
         GpuRenderGraphCompiles();
+        AxisOfZero();
+    }
+
+    // #562: an axis of 0 gives no rotation. Set by hand it is a mistake, so the card says so; a wire may give anything.
+    private static void AxisOfZero()
+    {
+        var (set, usual, wired, source) = (Node("QuaternionAxisAngle", ("axis", "vector3", new double[3])), Node("QuaternionAxisAngle"), Node("QuaternionAxisAngle", ("axis", "vector3", new double[3])), Node("FloatX3"));
+        var workspace = new ViewModels.Graph.GraphWorkspaceViewModel(new Models.Commands.UndoRedoManager());
+        workspace.InitializeFromSnapshot(new GraphSnapshot([set, usual, wired, source], [new(source.Id, wired.Id, "axis")]));
+        bool Noted(GraphNodeSnapshot node) => workspace.Nodes.Single(item => item.Id == node.Id).HasCardNote;
+        Require(Noted(set) && !Noted(usual) && !Noted(wired), "Only the card with an axis of 0 and no wire has a note.");
     }
 
     private static void ConstantLowering()

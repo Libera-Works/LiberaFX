@@ -31,7 +31,7 @@ Read in the code, not tried in an engine.
 | Render Particle ID | An error, though the kernels know it | `GpuRenderGraph.cs:479` | S, shader | 5 |
 | Particle Stage Input in a module | Orientation, Target, Home and the like are errors | `GpuRenderGraph.Kernels.cs:78` | S | 4 |
 | Emit from Shape | A setting of the Spawn step, without Normal and Location | `Model.cs`, `GpuSpawnShapeSettings` | M | 9 |
-| Vertex Animation on a model | An error | `GpuProgramDelivery.cs:870` | with #351 | #351 |
+| Vertex Animation on a model | An error | `GpuProgramDelivery.cs:870` | planned in `docs/design/vat-model.md`, section 3 (work of #351) | #351 |
 | Matrix pin of a Constraint Shape | An error | `CpuParticleCompilation.Constraints.cs:168` | M | later |
 | Topology | Neighbour rules and Custom Topology up to 8192 particles; 2 million trail points | `TopologyLayer.cs:520` | L, shader | later |
 | Particles as a Point Set | No Weight, Point Attributes, Sort or Merge Distance | `GpuPointSetSources.cs:136` | L | later |
@@ -45,9 +45,35 @@ Read in the code, not tried in an engine.
 The same on both: rate, burst, Spawn per Unit Distance and the Emission graph, births spread over the step, Quality and LOD, Finish State, seeds, sort modes,
 soft particles, When life ends, time scale and fixed steps.
 
+### Where a CPU particle stops the effect and a GPU particle goes on
+
+A list only (coordinator, 2026-12-26): nothing of it is changed yet. A CPU node that finds a value it does not allow ends the step with an error, and
+the effect stops. A GPU particle takes the value in the last column. Read in the code; the first row is settled.
+
+| Node | What stops the CPU | GPU |
+| --- | --- | --- |
+| Quaternion Axis Angle | (was: an axis of 0) **now no rotation on both**, and the card says so when the axis is set to 0 by hand | no rotation |
+| Quaternion Normalize, To Euler, Rotate Vector, Slerp | a quaternion of 0 | no rotation |
+| Quaternion Inverse | a quaternion of 0, or one so small that the inverse is too large | no rotation; the second is not finite |
+| Int Add, Subtract, Multiply; Float to Int | a result outside of 32 bits | goes on, rounded above 16,777,216 |
+| Int Divide | a divisor of 0 | 0, the rule of a division |
+| Divide, Mod, Floor with a step, Inverse Lerp, Remap | a divisor, a step or a range of 0 | 0 |
+| Smoothstep | both edges the same | 0 |
+| Square Root; Log, Log10 | a number below 0; 0 or below | 0 |
+| Every node of numbers, the fast ones too | a result that is not finite | 0 |
+| Noise | a Seed that is not a whole number from 0 to 4,294,967,295 | a Seed has to be a number there, not a computed value |
+| Random Int | a limit that is not a whole number of 32 bits | no such node yet (item 9) |
+| Set Life | below 0 | the particle ends |
+| Set Age | below 0 | 0 |
+| Set Size | below 0 | stays as it is |
+| Normalized Age | a life of 0 | the particle ended before |
+| Emit from Shape: Sphere, Box, Circle | a radius or an extent below 0 | goes on: the shape is mirrored |
+| Find Neighbours | a radius that is not above 0, a limit that is not a whole number | other node (Neighbour rules) |
+| Point Set Sample | a stream or a duration that is not allowed | checked when the effect is made |
+
 ## 2. The plan
 
-S: under about 150 lines, M: under about 600, L: more. All nine before the RC (agreed 2026-12-26), and Vertex Animation with #351.
+S: under about 150 lines, M: under about 600, L: more. All nine before the RC (agreed 2026-12-26). Vertex Animation is work of #351.
 
 | Item | What | Size | Shader | Package |
 | --- | --- | --- | --- | --- |
@@ -67,8 +93,25 @@ row and goes with item 4. #361 as it is planned takes no line of the group "anot
 Whole numbers are Floats on the GPU (item 1): there is no operator that makes an Int of a Float, and a new one would be a shader change. They are exact up to 16,777,216.
 
 Rotations are made of operators too (item 2): sines and arc tangents are those of the GPU, so results agree within 2e-5 and a quarter turn is not
-exact to the last bit. A 3x3 or 3x4 matrix is inverted by its nine numbers, a 4x4 by all sixteen, with the limits of the CPU. Quaternion Axis Angle
-with an axis of 0 stops a CPU effect with an error; a GPU particle takes no rotation.
+exact to the last bit. A 3x3 or 3x4 matrix is inverted by its nine numbers, a 4x4 by all sixteen, with the limits of the CPU.
+
+**One source for the rotations** (coordinator, 2026-12-26). `Core/Shared/Vm/Rotations.lsl` has the formulas of the quaternion nodes, of the rotation in
+Transform and of the inverse of a 4x4 matrix. `Tools/Write-Rotations.py` (about 180 lines) makes the CPU's C++ of it and, for the GPU, the list of operators that the
+converter puts into a program; so there is no new operator, and shaders and packages stay as they are. The quaternions stood in three places before, and two of
+them had other limits. Now there is one of each:
+
+| Limit | Value | Before |
+| --- | --- | --- |
+| Slerp blends in a straight line above this dot product | 0.9995 | 0.9995 in the nodes, 1 - 2^-12 in `LbTypedRotation.cpp` |
+| To Euler: below this cosine of the pitch, roll is 0 and yaw has the whole turn | 2^-12, as Decompose Transform | 1e-10 in the nodes, 2^-12 in `LbTypedRotation.cpp` |
+
+Compared with the C++ before, 200,000 random inputs for each formula: the nodes give equal numbers but for To Euler near the limit (14), Axis Angle at
+an exact quarter turn (0 instead of 1e-16) and the sign of a zero in Transform, From Euler and the inverse of a 4x4 matrix. Five operations of the VM table
+(Inverse, To Euler, Axis Angle, Slerp, Rotate Vector) differ in the last bits, at most 1.4e-5 of the value; no converter writes them into an effect. The
+recorded digest of the operations (`LbMathDeterminism.cpp`) is new for that reason.
+
+Not in it: Decompose Transform, which is an operator of the GPU, so one text for both would change shaders; and Quaternion To Matrix in a Render Graph,
+which `GraphMatrixLowering` makes of vector nodes (#156). `--kernel-groups` compares every node of both kinds with the CPU's value.
 
 ## 3. Inputs of a GPU particle (#561)
 
