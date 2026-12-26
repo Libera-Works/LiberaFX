@@ -38,9 +38,6 @@ uint64 Key(const FSceneView& view);
 void Note(const UWorld* world, const FSceneView& view);
 /// An owner starts building its render data (game thread, with LiberaLodViews::BeginBuild).
 void BeginBuild();
-/// Counts the rounds of views (builds followed by views), which age views and LOD Fades: not engine frames, an
-/// automation test renders many times inside one.
-uint64 Round();
 /// The views that draw a scope (its Render View token) and, with LOD, the entry at their band; with their cameras as of
 /// now. Empty when one view or none does: the draw then builds once, for the scope's camera. In a stable order.
 TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,

@@ -8,22 +8,6 @@
 
 namespace liberafx::levels {
 
-namespace detail {
-
-auto bandsHash(const std::vector<double>& bands) noexcept -> std::uint32_t
-{
-    auto hash = 2166136261u;
-    for (const auto band : bands)
-    {
-        auto bits = std::uint64_t{};
-        std::memcpy(&bits, &band, sizeof bits);
-        for (auto byte = 0; byte < 8; ++byte) hash = (hash ^ static_cast<std::uint32_t>((bits >> (byte * 8)) & 0xff)) * 16777619u;
-    }
-    return hash ^ static_cast<std::uint32_t>(bands.size());
-}
-
-} // namespace detail
-
 auto parse(const json::Value& value, DrawLevels& out, std::string& message, std::uint32_t featureLevel) -> Result
 {
     out = {};
@@ -211,47 +195,6 @@ auto transition(const DrawLevels& levels, std::int32_t entry, std::uint32_t tier
     result.direction = now ? 1.0 : -1.0;
     result.fade = now ? result.progress : 1.0 - result.progress;
     return result;
-}
-
-auto ViewBandTracker::band(std::uint64_t instance, std::uint64_t view, const std::vector<double>& bands,
-    double distance, double hysteresis, std::uint64_t frame, double seconds, double window) -> std::int32_t
-{
-    auto& entry = entries_[{instance, view}];
-    const auto table = detail::bandsHash(bands);
-    if (entry.view.band == kLbNoPreviousBand || entry.tierBands != table) entry.view = LodViewState{};
-    // Asked again at the same clock (another draw, or a frame counter that does not move), no time passes.
-    const auto delta = std::isfinite(seconds - entry.seconds) ? std::max(0.0, seconds - entry.seconds) : 0.0;
-    stepView(entry.view, bands.data(), bands.size(), distance, hysteresis, delta, window);
-    entry.tierBands = table;
-    entry.lastFrame = frame;
-    entry.seconds = seconds;
-    return entry.view.band;
-}
-
-auto ViewBandTracker::lastBand(std::uint64_t instance, std::uint64_t view) const noexcept -> std::int32_t
-{
-    const auto found = entries_.find({instance, view});
-    return found == entries_.end() ? kLbNoPreviousBand : found->second.view.band;
-}
-
-auto ViewBandTracker::state(std::uint64_t instance, std::uint64_t view) const noexcept -> LodViewState
-{
-    const auto found = entries_.find({instance, view});
-    return found == entries_.end() ? LodViewState{} : found->second.view;
-}
-
-void ViewBandTracker::endFrame(std::uint64_t frame)
-{
-    for (auto it = entries_.begin(); it != entries_.end();)
-        if (frame > it->second.lastFrame && frame - it->second.lastFrame > kLbForgetViewFrames) it = entries_.erase(it);
-        else ++it;
-}
-
-void ViewBandTracker::forgetInstance(std::uint64_t instance)
-{
-    for (auto it = entries_.begin(); it != entries_.end();)
-        if (it->first.first == instance) it = entries_.erase(it);
-        else ++it;
 }
 
 auto LodFadeVariants::add(std::uint64_t view, const double fade[3]) -> std::uint32_t

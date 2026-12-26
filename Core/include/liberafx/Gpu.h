@@ -449,7 +449,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, LiberaGpuTopologyInfo* info);
 /* #146/#185 the quality / LOD entry a GPU renderer (kind 0) or topology draw (kind 1) names in its target (the scope's
-   drawLevels, read with libera_render_description_level on the scope's render description); LIBERA_LOD_NO_LEVELS
+   drawLevels, asked with libera_lod_* of renderer/Draw.h); LIBERA_LOD_NO_LEVELS
    (-1) = every tier and band. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_draw_levels_entry(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t kind, uint32_t index, int32_t* outEntry);

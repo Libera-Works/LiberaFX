@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -14,8 +15,8 @@ namespace LiberaFx.Unity.Editor
     /// --draw-order-fixtures DIR (DrawOrderTests.QualityLod.cs); LIBERAFX_DRAW_ORDER_FIXTURES=DIR. quality-lod.lfxp has three
     /// 1 m sprites: red "All" (every tier and distance), green "High" (Medium and up), blue "Near" (High and up, band 0,
     /// nearer than 20 m). Two cameras look at the owner from 5 m and 30 m in one scene, one shared simulation. At High the
-    /// near camera shows red, green and blue and the far one red and green; at Low both show red only. Also checks the
-    /// band rule (Core's libera_lod_band_for with hysteresis). #236: at Low green and blue are "off (quality/LOD)" and
+    /// near camera shows red, green and blue and the far one red and green; at Low both show red only. #571: the same at 100
+    /// units per metre; the bands of another tier begin anew; what is not drawn per camera (decals) follows the cameras. #236: at Low green and blue are "off (quality/LOD)" and
     /// build nothing. #231: quality-stop-gpu.lfxp (a GPU Particle set to Stop, off on Low) has no particle alive on Low and
     /// resumes empty on High. #249/#285: quality-lod-fade.lfxp and quality-lod-fade-gpu.lfxp (a CPU and a GPU sprite whose
     /// Procedural Material reads LOD Fade) seen by two cameras: the one that moves out fades it (yellow) while the near one
@@ -40,17 +41,8 @@ namespace LiberaFx.Unity.Editor
             LiberaVerification.End(failure == null ? 0 : 1);
         }
 
-        static int BandFor(double[] bands, double distance, int previous, double hysteresis) =>
-            LiberaFxLodViews.BandFor(bands, distance, previous, hysteresis);
-
         static void Verify()
         {
-            // Core's band rule as Unity calls it: first decision without hysteresis, then a margin around each border.
-            var borders = new[] { 20.0 };
-            Check(BandFor(borders, 5, -2, 0.1) == 0 && BandFor(borders, 30, -2, 0.1) == -1, "Bands: 5 m is band 0, 30 m beyond.");
-            Check(BandFor(borders, 21, 0, 0.1) == 0 && BandFor(borders, 23, 0, 0.1) == -1, "Hysteresis: farther only past 22 m.");
-            Check(BandFor(borders, 19, -1, 0.1) == -1 && BandFor(borders, 17, -1, 0.1) == 0, "Hysteresis: nearer only below 18 m.");
-
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES");
             Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply LIBERAFX_DRAW_ORDER_FIXTURES.");
             var path = Path.Combine(directory, "quality-lod.lfxp");
@@ -136,6 +128,8 @@ namespace LiberaFx.Unity.Editor
             finally { LiberaFxLodViews.DistanceOverride = -1; }
             copy.Stop();
             Object.DestroyImmediate(copy.gameObject);
+            Units(File.ReadAllBytes(path), near, far);
+            BandsOfTiers(near, far);
             CheckSubGraph();
             CheckSharedMaterials();
             // #249/#285 (§8.2.9) the Procedural Material reads each camera's LOD Fade: CPU and GPU sprites
@@ -150,6 +144,86 @@ namespace LiberaFx.Unity.Editor
             FluidStop(directory, near, "quality-stop-fluid-2d.lfxp");
             FluidStop(directory, near, "quality-stop-fluid-3d.lfxp");
             FeatureLevels(directory, near);
+        }
+
+        // #571 The distances of the bands are metres: in a project with 100 units per metre the camera at 500 units is 5 m away.
+        static void Units(byte[] package, Camera near, Camera far)
+        {
+            LiberaFxQuality.Tier = 2;
+            LiberaFxLodViews.Reset();
+            var basis = CoordinateBasis.Unity;
+            basis.unitsPerMetre = 100;
+            void Scale(Camera camera, float scale)
+            {
+                camera.transform.position *= scale;
+                camera.farClipPlane *= scale;
+            }
+            Scale(near, 100); // before the effect plays: a camera decides its band once a frame
+            Scale(far, 100);
+            var copy = Play("Quality LOD, 100 units per metre", package, null, basis);
+            try
+            {
+                Require(copy.AdvancePreview(5 / 60d) == NativeResult.Ok, "Advance failed: " + copy.LastError);
+                var nearImage = Capture(near);
+                var farImage = Capture(far);
+                var (red, green, blue) = Count(nearImage);
+                var (farRed, farGreen, farBlue) = Count(farImage);
+                Object.DestroyImmediate(nearImage);
+                Object.DestroyImmediate(farImage);
+                Check(red > MinimumPixels && green > MinimumPixels && blue > MinimumPixels,
+                    $"100 units per metre, 5 m: red, green and blue draw (red {red} green {green} blue {blue}).");
+                Check(farRed > MinimumPixels && farGreen > MinimumPixels && farBlue == 0,
+                    $"100 units per metre, 30 m: red and green draw, blue does not (red {farRed} green {farGreen} blue {farBlue}).");
+            }
+            finally
+            {
+                Scale(near, 0.01f);
+                Scale(far, 0.01f);
+                copy.Stop();
+                Object.DestroyImmediate(copy.gameObject);
+            }
+        }
+
+        // #571 One card in band 0 of a tier with one border: 20 m at Low, 40 m at High.
+        static void BandsOfTiers(Camera near, Camera far)
+        {
+            const string json = "{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[],\"drawLevels\":{\"hysteresis\":0.1," +
+                "\"tiers\":[[20],[],[40],[],[]],\"entries\":[[[0],true,[0],true,true]]}}";
+            var owner = new GameObject("LOD owner").transform;
+            var places = (near.transform.position, far.transform.position);
+            try
+            {
+                using var description = NativeRenderDescription.Describe(System.Text.Encoding.UTF8.GetBytes(json), false);
+                var sort = new LiberaFxDrawSort(true, 0, 0, 0, LiberaFxBoundsMode.Auto, 0, Vector3.zero, Vector3.zero).WithLevels(description.Levels(), 0);
+                bool Draws(int tier, float distance)
+                {
+                    LiberaFxQuality.Tier = tier;
+                    LiberaFxLodViews.Redecide();
+                    near.transform.position = new Vector3(0, 0, -distance);
+                    return LiberaFxLodViews.Draws(near, sort, owner);
+                }
+                LiberaFxLodViews.Reset();
+                Check(Draws(2, 21), "High, 21 m of 40 m: draws.");
+                Check(!Draws(0, 21), "Then Low, 21 m of 20 m: does not draw; the hysteresis belongs to the bands of High.");
+                Check(!Draws(0, 19) && Draws(0, 17) && Draws(0, 21) && !Draws(0, 23), "Low: nearer only below 18 m, farther only past 22 m.");
+
+                // A decal is no draw of a camera: whether some camera is near enough is asked once for all.
+                LiberaFxQuality.Tier = 2;
+                bool Anywhere(float distance)
+                {
+                    near.transform.position = far.transform.position = new Vector3(0, 0, -distance);
+                    LiberaFxLodViews.Reset();
+                    return LiberaFxLodViews.DrawnAnywhere(sort, owner);
+                }
+                Check(Anywhere(5), "A decal is there while a camera is near.");
+                Check(!Anywhere(60), "A decal is not there while every camera is past its last band, also when nothing else of the effect asks.");
+            }
+            finally
+            {
+                (near.transform.position, far.transform.position) = places;
+                LiberaFxLodViews.Reset();
+                Object.DestroyImmediate(owner.gameObject);
+            }
         }
 
         // #391 feature-levels-unity*.lfxp: at level 1 red and blue, at level 3 red, green and magenta (a GPU sprite with a Procedural
@@ -387,13 +461,15 @@ namespace LiberaFx.Unity.Editor
             return bindings;
         }
 
-        static LiberaFxEffect Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings = null)
+        static LiberaFxEffect Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings = null, CoordinateBasis? basis = null)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(package);
             var gameObject = new GameObject(name);
             gameObject.SetActive(false);
             var component = gameObject.AddComponent<LiberaFxEffect>();
+            if (basis != null)
+                typeof(LiberaFxEffect).GetField("coordinateBasis", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(component, basis.Value);
             Require(component.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configuration failed: " + component.LastError);
             gameObject.SetActive(true);
             Require(component.Play() == NativeResult.Ok, name + " does not play: " + component.LastError);

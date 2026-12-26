@@ -1,5 +1,5 @@
 // #146/#185 quality and LOD of draws (docs/design/quality-lod.md §3, §4): parsing, band selection with hysteresis,
-// membership per tier, per-view state and the C ABI.
+// membership per tier, one view's state, and the C ABI with that of the views (LodViewsTests.cpp has their rules).
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Renderer/LbDrawLevels.h"
 #include "liberafx/LiberaFX.h"
@@ -87,17 +87,6 @@ int main()
     LIBERAFX_CHECK(bandFor(high.data(), high.size(), -3, kLbNoPreviousBand, 0.1) == 0);
     LIBERAFX_CHECK(bandFor(nullptr, 0, 5, kLbNoPreviousBand, 0.1) == kLbBeyondBands);
 
-    // Per view: two views at different distances keep their own band and hysteresis.
-    auto tracker = ViewBandTracker{};
-    LIBERAFX_CHECK(tracker.band(7, 1, high, 5, 0.1, 1) == 0 && tracker.band(7, 2, high, 30, 0.1, 1) == 1);
-    LIBERAFX_CHECK(tracker.band(7, 1, high, 21, 0.1, 2) == 0 && tracker.band(7, 2, high, 19, 0.1, 2) == 1);
-    LIBERAFX_CHECK(tracker.size() == 2 && tracker.lastBand(7, 2) == 1 && tracker.lastBand(7, 3) == kLbNoPreviousBand);
-    tracker.endFrame(2 + kLbForgetViewFrames + 1);
-    LIBERAFX_CHECK(tracker.size() == 0);
-    LIBERAFX_CHECK(tracker.band(7, 1, high, 21, 0.1, 100) == 1); // forgotten: no hysteresis
-    tracker.forgetInstance(7);
-    LIBERAFX_CHECK(tracker.size() == 0);
-
     // #249 (quality-lod.md §8.2): the transition window. C draws in band 0 at High; entry b at every distance.
     LIBERAFX_CHECK(levels.transition == kLbDefaultLodTransition);
     {
@@ -128,13 +117,6 @@ int main()
         stepView(view, high.data(), high.size(), 30, 0.1, 0, 0.5);
         stepView(view, high.data(), high.size(), 30, 0.1, 0.6, 0.5);
         LIBERAFX_CHECK(!transition(levels, c, 2, view, 0.5).drawn);
-        // Through the tracker: time comes from the engine clock; the same clock again lets no time pass.
-        auto timed = ViewBandTracker{};
-        LIBERAFX_CHECK(timed.band(1, 1, high, 5, 0.1, 1, 10.0, 0.5) == 0);
-        LIBERAFX_CHECK(timed.band(1, 1, high, 30, 0.1, 2, 10.1, 0.5) == 1 && timed.state(1, 1).elapsed == 0);
-        LIBERAFX_CHECK(timed.band(1, 1, high, 30, 0.1, 3, 10.3, 0.5) == 1 && timed.state(1, 1).elapsed > 0.19 &&
-            timed.state(1, 1).elapsed < 0.21);
-        LIBERAFX_CHECK(timed.band(1, 1, high, 30, 0.1, 3, 10.3, 0.5) == 1 && timed.state(1, 1).elapsed < 0.21);
         auto parsedTransition = DrawLevels{};
         LIBERAFX_CHECK(parseText(R"({"drawLevels":{"transition":0}})", parsedTransition, message) == Result::Ok &&
             parsedTransition.transition == 0);
@@ -197,9 +179,19 @@ int main()
             LIBERAFX_CHECK(result == (level > 3 ? LIBERA_INVALID_ARGUMENT : LIBERA_OK));
             if (result != LIBERA_OK) continue;
             LIBERAFX_CHECK(libera_render_description_info(handle, &info) == LIBERA_OK && info.drawCount == (level == 1 ? 0u : 1u));
-            auto mask = 9u;
-            LIBERAFX_CHECK(libera_render_description_level_off_at(handle, 0, &mask) == LIBERA_OK && mask == 1);
-            LIBERAFX_CHECK(libera_render_description_level_off_at(handle, 1, &mask) == LIBERA_OK && mask == 0);
+            // Read without a level, the table still knows what is off, and the engine names the level when it draws.
+            auto table = LiberaLodLevelsHandle{};
+            LIBERAFX_CHECK(libera_lod_levels_create(handle, &table) == LIBERA_OK && table);
+            const auto reach = [&](std::int32_t entry, std::uint32_t at) {
+                const auto draw = LiberaLodDraw{table, 1, entry, 2, at, 0};
+                auto result = 9u;
+                LIBERAFX_CHECK(libera_lod_reach(&draw, &result) == LIBERA_OK);
+                return result;
+            };
+            LIBERAFX_CHECK(reach(0, 1) == LIBERA_LOD_REACH_NEVER);
+            for (const auto other : {0u, 2u, 3u}) LIBERAFX_CHECK((reach(0, other) == LIBERA_LOD_REACH_NEVER) == (level == 1));
+            LIBERAFX_CHECK(reach(1, 1) == reach(1, 0));
+            libera_lod_levels_destroy(table);
             libera_render_description_destroy(handle);
         }
     }
@@ -221,31 +213,36 @@ int main()
     LIBERAFX_CHECK(libera_render_description_lod_default_tier(handle, nullptr) == LIBERA_INVALID_ARGUMENT);
     auto entry = std::int32_t{};
     LIBERAFX_CHECK(libera_render_description_draw_levels_entry(handle, 0, &entry) == LIBERA_OK && entry == 1);
-    auto enabledFlag = std::uint8_t{}, limitedFlag = std::uint8_t{};
-    LIBERAFX_CHECK(libera_render_description_level(handle, entry, 2, 1, &enabledFlag, &limitedFlag) == LIBERA_OK &&
-        enabledFlag == 0 && limitedFlag == 1);
-    LIBERAFX_CHECK(libera_render_description_level(handle, entry, 2, 0, &enabledFlag, &limitedFlag) == LIBERA_OK &&
-        enabledFlag == 1);
-    LIBERAFX_CHECK(libera_render_description_level(handle, LIBERA_LOD_NO_LEVELS, 0, 5, &enabledFlag, &limitedFlag) ==
-        LIBERA_OK && enabledFlag == 1 && limitedFlag == 0);
-    auto band = std::int32_t{};
-    LIBERAFX_CHECK(libera_lod_band_for(bands, 2, 21, 0, 0.1, &band) == LIBERA_OK && band == 0);
-    LIBERAFX_CHECK(libera_lod_band_for(bands, 2, 30, LIBERA_LOD_NO_PREVIOUS_BAND, 0.1, &band) == LIBERA_OK && band == 1);
-    // #249 through the C ABI.
-    auto seconds = 0.0;
-    LIBERAFX_CHECK(libera_render_description_lod_transition(handle, &seconds) == LIBERA_OK && seconds == 0.5);
-    auto viewState = LiberaLodViewState{LIBERA_LOD_NO_PREVIOUS_BAND, LIBERA_LOD_NO_PREVIOUS_BAND, 0};
-    LIBERAFX_CHECK(libera_lod_view_step(bands, 2, 5, 0.1, 0, 0.5, &viewState, &band) == LIBERA_OK && band == 0);
-    LIBERAFX_CHECK(libera_lod_view_step(bands, 2, 30, 0.1, 0.1, 0.5, &viewState, nullptr) == LIBERA_OK &&
-        viewState.band == 1 && viewState.fromBand == 0 && viewState.elapsed == 0);
-    LIBERAFX_CHECK(libera_lod_view_step(bands, 2, 30, 0.1, 0.25, 0.5, &viewState, nullptr) == LIBERA_OK);
-    auto drawn = std::uint8_t{};
+    // #571 the views through the C ABI: the entry draws in band 0 at High, nearer than 20 m.
+    auto table = LiberaLodLevelsHandle{};
+    auto views = LiberaLodViewsHandle{};
+    LIBERAFX_CHECK(libera_lod_levels_create(handle, &table) == LIBERA_OK && table && libera_lod_views_create(&views) == LIBERA_OK && views);
+    libera_render_description_destroy(handle); // the table lives on
+    auto draw = LiberaLodDraw{table, 5, entry, 2, 0, 1};
+    auto drawn = 9u;
     double fade[4]{};
-    LIBERAFX_CHECK(libera_render_description_level_transition(handle, entry, 2, &viewState, 0.5, &drawn, fade) ==
-        LIBERA_OK && drawn == 1 && fade[0] == 0.5 && fade[1] == 0.5 && fade[2] == -1 && fade[3] == 0);
-    LIBERAFX_CHECK(libera_render_description_level_transition(handle, entry, 9, &viewState, 0.5, &drawn, fade) ==
-        LIBERA_INVALID_ARGUMENT);
-    libera_render_description_destroy(handle);
+    LIBERAFX_CHECK(libera_lod_reach(&draw, &drawn) == LIBERA_OK && drawn == LIBERA_LOD_REACH_BY_DISTANCE);
+    LIBERAFX_CHECK(libera_lod_seen(views, &draw, 1, &drawn) == LIBERA_OK && drawn == 1);
+    LIBERAFX_CHECK(libera_lod_look(views, &draw, 1, 500, 100, 1, 0, 0) == LIBERA_OK && libera_lod_look(views, &draw, 2, 500, 100, 1, 0, 0) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_lod_look(views, &draw, 1, 3000, 100, 2, 1, 0) == LIBERA_OK && libera_lod_look(views, &draw, 1, 3000, 100, 3, 1.25, 0) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_lod_sees(views, &draw, 1, &drawn, fade) == LIBERA_OK && drawn == 1 && fade[0] == 0.5 && fade[1] == 0.5 && fade[2] == -1 && fade[3] == 0);
+    std::uint64_t keys[2]{};
+    std::uint32_t groups[2]{}, viewCount = 0, groupCount = 0;
+    double values[LIBERA_LOD_MAX_FADE_VARIANTS * 3]{};
+    LIBERAFX_CHECK(libera_lod_groups(views, &draw, 0, keys, groups, 2, &viewCount, values, &groupCount) == LIBERA_OK && viewCount == 2 && groupCount == 2 &&
+        keys[0] == 1 && keys[1] == 2 && groups[1] == 1 && values[0] == 0.5 && values[3] == 1);
+    LIBERAFX_CHECK(libera_lod_groups(views, &draw, 0, nullptr, nullptr, 2, &viewCount, values, &groupCount) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_lod_look(views, &draw, 1, 5, 0, 4, 2, 0) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_lod_preview_distance(views, 30) == LIBERA_OK && libera_lod_look(views, &draw, 3, 5, 1, 4, 2, 0) == LIBERA_OK &&
+        libera_lod_sees(views, &draw, 3, &drawn, nullptr) == LIBERA_OK && drawn == 0);
+    draw.tier = 9;
+    LIBERAFX_CHECK(libera_lod_sees(views, &draw, 1, &drawn, fade) == LIBERA_INVALID_ARGUMENT);
+    draw = LiberaLodDraw{nullptr, 5, LIBERA_LOD_NO_LEVELS, 0, 0, 0};
+    LIBERAFX_CHECK(libera_lod_sees(views, &draw, 1, &drawn, fade) == LIBERA_OK && drawn == 1 && fade[0] == 1);
+    LIBERAFX_CHECK(libera_lod_decide_again(views) == LIBERA_OK && libera_lod_end_frame(views, 9) == LIBERA_OK && libera_lod_forget(views, 0) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_lod_look(nullptr, &draw, 1, 5, 1, 1, 0, 0) == LIBERA_INVALID_HANDLE);
+    libera_lod_views_destroy(views);
+    libera_lod_levels_destroy(table);
     for (const auto& broken : {config(R"({"order":0})", R"({"tiers":[[5,1],[],[],[],[]]})"),
              config(R"({"order":0,"levels":0})", ""), config(R"({"order":0,"levels":3})", levelsJson)})
         LIBERAFX_CHECK(libera_render_describe(reinterpret_cast<const std::uint8_t*>(broken.data()), broken.size(), 0, 0, &handle,
@@ -266,12 +263,6 @@ int main()
         LIBERAFX_CHECK(variants.count() == 4 && variants.add(15, near) == 1 && variants.count() == 4);
         variants.clear();
         LIBERAFX_CHECK(variants.count() == 0 && variants.variantOf(10) == 0);
-        const double views[9]{1, 1, 0, 0.25, 0.75, 1, 1, 1, 0};
-        std::uint32_t groups[3]{}, groupCount = 0;
-        double groupValues[LIBERA_LOD_MAX_FADE_VARIANTS * 3]{};
-        LIBERAFX_CHECK(libera_lod_fade_group(views, 3, groups, groupValues, &groupCount) == LIBERA_OK && groupCount == 2 &&
-            groups[0] == 0 && groups[1] == 1 && groups[2] == 0 && groupValues[3] == 0.25 && groupValues[5] == 1);
-        LIBERAFX_CHECK(libera_lod_fade_group(views, 3, nullptr, groupValues, &groupCount) == LIBERA_INVALID_ARGUMENT);
     }
     std::printf("draw levels: ok\n");
     return 0;

@@ -50,8 +50,10 @@ bits. The loops, the trackers and Unity's own copy of the transition rule go in 
 - A new table of bands starts without hysteresis, also when it has as many bands as the old one. Unity compares only the number today.
 - Distances are metres in every engine. Unity compares its own units today, so its LOD borders move in a project whose unit is not a metre. Both
   are named in the release notes, each with a test that is red before.
-- **Feature Level:** Core keeps the draws that are off at a level and marks them; the engine says when it draws which level it has. The same in all
-  three, since a pipeline can change while an effect plays. Today Core leaves such draws out when it reads the package for Unreal and Godot.
+- **Feature Level:** the rule is in Core once, and the engine chooses when it asks (coordinator, 2026-12-26). Unreal and Godot hand their level to
+  Core's readers (`describeRender`, `readGpuPayload`), which leave out what is off, so that no texture and no GPU program is loaded that the renderer
+  may not even run. Unity makes everything and asks at each draw (`reach`), since the game may change its pipeline while an effect plays. In Unreal only the
+  editor's preview of another renderer changes the level, and the effect begins again then. Godot's renderer cannot change while it runs.
 
 **The order in a frame.** Each engine: the simulation, then A, then the views, then B where it is used, then the drawing.
 
@@ -109,4 +111,4 @@ effects ([draw-batching.md](draw-batching.md)).
 3. Unity hands over only what is on the list; Godot's and Unity's visibility skip ask B.
 4. The CPU boxes that plugins still measure move into the worker. After Tuesday 29 December: it touches every CPU draw and is only speed. How soon after
    that depends on what #394 measures for it on the game thread.
-5. The LOD state moves into A, and the old code of the three plugins goes with it.
+5. The LOD state moves into Core, and the old code of the three plugins goes with it. Written: `LbLodViews.h`.

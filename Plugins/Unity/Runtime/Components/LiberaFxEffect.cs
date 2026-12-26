@@ -89,9 +89,14 @@ namespace LiberaFx.Unity
         private void ApplyFeatureLevel(NativeSpawnableHost current)
         {
             var level = current.FeatureLevel;
-            if (rootDefinition?.levels != null) rootDefinition.levels.featureLevel = level;
-            foreach (var definition in templateDefinitions.Values)
-                if (definition.levels != null) definition.levels.featureLevel = level;
+            void Apply(LiberaFxLodLevels levels)
+            {
+                if (levels == null) return;
+                levels.featureLevel = level;
+                levels.unitsPerMetre = current.CoordinateBasis.unitsPerMetre;
+            }
+            Apply(rootDefinition?.levels);
+            foreach (var definition in templateDefinitions.Values) Apply(definition.levels);
         }
 
         private NativeSpawnableHost host;

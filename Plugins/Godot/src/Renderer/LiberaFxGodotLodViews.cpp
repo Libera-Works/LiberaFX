@@ -45,7 +45,7 @@ struct OwnPlace final {
     std::uint64_t camera = 0, frame = 0;
 };
 std::unordered_map<std::uint64_t, OwnPlace> ownPlaces; // per draw key, for a call outside its effect's drawing
-levels::ViewBandTracker tracker;
+levels::LodViews lodViews; // what every camera saw (Core); here are Godot's cameras and their layers
 // #249: the draws (instance keys) whose material reads LOD Fade, and per draw this frame the cameras that draw it
 // grouped by the LOD Fade they see (§8.2.8) with each group's layer bits.
 struct FadeValue final {
@@ -193,7 +193,7 @@ void collect()
     const auto previous = std::make_pair(firstBit, layerCount);
     readRange();
     if (previous != std::make_pair(firstBit, layerCount)) slots = {}; // a changed range reassigns every camera
-    tracker.endFrame(frame);
+    lodViews.endFrame(frame);
     // #249: a draw not asked about for a while (destroyed, or no longer limited) is forgotten.
     for (auto it = fades.begin(); it != fades.end();)
         if (frame > it->second.frame && frame - it->second.frame > levels::kLbForgetViewFrames)
@@ -241,37 +241,31 @@ auto layerMask(const Levels& levels, std::uint64_t instanceKey, const godot::Vec
 {
     if (!levels.table || levels.entry < 0) return base;
     const auto chosen = static_cast<std::uint32_t>(tier < 0 ? 2 : tier);
-    if (!levels::limited(*levels.table, levels.entry, chosen)) return base;
+    auto draw = levels::LodDraw{instanceKey, levels.table.get(), levels.entry, chosen};
+    if (levels::reach(draw) == levels::LodReach::Always) return base;
     const auto guard = std::lock_guard(lock);
     collect();
-    const auto& bands = levels.table->bands[chosen];
-    const auto metres = unitsPerMetre > 0 ? unitsPerMetre : 1.0;
     const auto frame = godot::Engine::get_singleton()->get_process_frames();
     // #249: the window runs on the real clock; only a draw whose material reads LOD Fade keeps drawing through it.
     const auto seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    const auto window = fading.count(instanceKey) != 0 ? levels.table->transition : 0.0;
+    draw.fades = fading.count(instanceKey) != 0;
+    lodViews.setPreviewDistance(lodDistanceOverride()); // #146/#185 editor LOD preview, else each camera's own distance
     auto& fade = fades[instanceKey];
     if (fade.frame != frame) fade = FadeValue{frame};
     fade.limited = true;
     fade.drawn = 0;
-    const auto windowed = window > 0;
     auto mask = 0u;
     forCameras(instanceKey, viewLayer, [&](const Slot& slot, int index, std::uint32_t bit) {
-        const auto preview = lodDistanceOverride(); // #146/#185 editor LOD preview, else the camera's own distance
-        const auto distance = preview >= 0 ? preview : static_cast<double>(slot.position.distance_to(anchor)) / metres;
-        tracker.band(instanceKey, slot.camera, bands, distance, levels.table->hysteresis, frame, seconds,
-            levels.table->transition);
-        const auto transition = levels::transition(*levels.table, levels.entry, chosen,
-            tracker.state(instanceKey, slot.camera), window);
-        if (!transition.drawn) return;
+        lodViews.look(instanceKey, *levels.table, chosen, slot.camera,
+            {static_cast<double>(slot.position.distance_to(anchor)), unitsPerMetre, frame, seconds});
+        const auto now = lodViews.sees(draw, slot.camera);
+        if (!now.drawn) return;
         mask |= bit;
         fade.drawn |= 1u << index;
-        fade.cameraFade[static_cast<std::size_t>(index)] = windowed
-            ? std::array<double, 4>{transition.fade, transition.progress, transition.direction, 0.0}
-            : std::array<double, 4>{1.0, 1.0, 0.0, 0.0};
-        if (!windowed) return;
-        const double value[3]{transition.fade, transition.progress, transition.direction};
+        fade.cameraFade[static_cast<std::size_t>(index)] = {now.fade, now.progress, now.direction, 0.0};
+        if (!draw.fades) return;
+        const double value[3]{now.fade, now.progress, now.direction};
         fade.masks[fade.variants.add(slot.camera, value)] |= bit;
     });
     // §8.2.8: while cameras see different LOD Fades this draw shows only to group 0's; the others get render data of
@@ -284,7 +278,7 @@ auto drawnAnywhere(const Levels& levels, std::uint64_t instanceKey, const godot:
 {
     if (!levels.table || levels.entry < 0) return true;
     const auto chosen = static_cast<std::uint32_t>(tier < 0 ? 2 : tier);
-    if (!levels::limited(*levels.table, levels.entry, chosen)) return true;
+    if (levels::reach(levels::LodDraw{instanceKey, levels.table.get(), levels.entry, chosen}) == levels::LodReach::Always) return true;
     auto inPlace = false; // #125: a View Place's camera counts only for the view it shows
     if (viewLayer != 0)
     {
@@ -376,7 +370,7 @@ void forget(std::uint64_t instanceKey)
     fades.erase(instanceKey);
     cameraSplits.erase(instanceKey);
     ownPlaces.erase(instanceKey);
-    tracker.forgetInstance(instanceKey);
+    lodViews.forget(instanceKey);
 }
 
 void cameraGroups(std::uint64_t instanceKey, std::uint32_t viewLayer, std::vector<CameraGroup>& out)
@@ -438,7 +432,7 @@ auto camerasWithoutLayer() -> int
 auto lastBand(std::uint64_t instanceKey, std::uint64_t cameraId) -> std::int32_t
 {
     const auto guard = std::lock_guard(lock);
-    return tracker.lastBand(instanceKey, cameraId);
+    return lodViews.state(instanceKey, cameraId).band;
 }
 
 } // namespace liberafx::godot_adapter::lod_views

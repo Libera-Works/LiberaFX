@@ -150,8 +150,6 @@ void BeginBuild()
     Registry::bBuilt = true;
 }
 
-uint64 Round() { return Registry::Round; }
-
 TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry)
 {

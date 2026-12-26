@@ -41,6 +41,7 @@ add_library(liberafx_runtime STATIC
     Source/Package/LbJson.cpp
     Source/Renderer/LbDrawDescription.cpp
     Source/Renderer/LbDrawLevels.cpp
+    Source/Renderer/LbLodViews.cpp
     Source/Particles/LbParticleSort.cpp
     Source/Renderer/LbDrawDescriptionRibbon.cpp
     Source/Renderer/LbDrawDescriptionProcedural.cpp
@@ -228,6 +229,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGameTags.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGlobalGameIo.cpp Source/Interop/LbInteropStateSignals.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropDrawVisibility.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropLodViews.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropStatistics.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropPostProcess.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropParticleFields.cpp)

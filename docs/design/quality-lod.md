@@ -123,7 +123,7 @@ which draw nodes are *submitted to which view* differs.
 | Engine | Mechanism | Engine objects |
 |---|---|---|
 | Unreal | Per-view hiding tokens, like the Render View tokens (#128): each definition with `drawLevels` gets one token per entry (`LiberaLodViews::Register`). The view extension's `SetupView` computes the band of the view's distance to the owner anchor at the current tier (hysteresis per (scope, view key)) and adds the tokens of disabled entries to `FSceneView::HiddenPrimitives`; the proxies (`GetViewRelevance`) and the GPU ribbon passes check their token as they check the Render View token. Scene captures and split-screen views are just views. | Decals and render-target slot submits draw while some view drew the entry in the last two frames (`DrawnAnywhere`) |
-| Unity | Draws are already submitted per camera. `LiberaFxLodViews.Draws(camera, sort, owner)` runs in the per-camera visibility check of CPU submissions (`LiberaFxRenderSubmission.IsVisibleTo`), the GPU billboard draw and each GPU topology draw: band of the camera's distance to the scope owner (Core's `libera_lod_band_for`, hysteresis keyed by (owner, scope, camera)). Draws whose entry is not limited at the current tier skip the check. | Decals: placed while some camera's band drew them in the last two frames (`DrawnAnywhere`) |
+| Unity | Draws are already submitted per camera. `LiberaFxLodViews.Draws(camera, sort, owner)` runs in the per-camera visibility check of CPU submissions (`LiberaFxRenderSubmission.IsVisibleTo`), the GPU billboard draw and each GPU topology draw: band of the camera's distance to the scope owner (asked of Core, `libera_lod_look` and `libera_lod_sees`, keyed by (owner, scope, camera)). Draws whose entry is not limited at the current tier skip the check. | Decals: placed while some rendering camera's band draws them, or drew them in the last two frames (`DrawnAnywhere`) |
 | Godot | Render layers. LIBERA reserves a range of visual layers (project settings `libera_fx/lod/first_view_layer`, default 13, and `libera_fx/lod/view_layer_count`, default 8: layers 13–20; the range must stay in layers 1–20 because LIBERA's render-target layers (21–28) and Render View layers (29–32) use the rest of the 32 bits). Once per process frame the current 3D camera of the root viewport and of every other viewport that draws (`LiberaFxGodotViewports.h`) gets one bit of the range; its cull mask keeps only that bit of the range. A Framebuffer draw limited at the current tier gets as layer mask the bits of the cameras whose band includes it (a non-Game Render View draw: only cameras that draw that view); other draws keep their layers. A camera beyond the range's size sees no limited draw (logged once). | CPU sprites/models/metaballs, CPU ribbons, CPU and GPU decals and GPU nodes update their mask every frame (decals are per camera here, since Godot culls them by layer). Render Texture draws: a layered slot draw sits on the slot's layer while any camera's band draws it, else on no layer; sprite slot submits are skipped then (`lod_renderers_smoke`) |
 
 The engine's rendered cameras are the views (Unreal: all scene views; Unity: every camera that renders the scope's
@@ -167,12 +167,16 @@ and every renderer's `target` payload (CPU, Ribbon, Direct and GPU renderer bind
 
 - `liberafx/engine/Renderer/LbDrawLevels.h` (`liberafx::levels`): `DrawLevels` (parsed into `RenderDescription::levels`; each
   `Draw::target.levels` is its entry), `bandFor(bands, distance, previousBand, hysteresis)`, `enabled(levels, entry,
-  tier, band)`, `limited(levels, entry, tier)` (only limited draws need a band per view) and `ViewBandTracker` (the
-  hysteresis state per (instance key, view key); views not asked about for 60 frames are forgotten).
-- `LiberaDrawInfo` is not changed. C calls: `libera_render_description_lod_bands` (a tier's bands and the
-  hysteresis), `libera_render_description_draw_levels_entry` (a described draw's entry),
-  `libera_render_description_level` (enabled / limited for an entry, tier and band) and `libera_lod_band_for`
-  (the band with hysteresis; the C host keeps the previous band per view) — the same rule for #139 custom engines.
+  tier, band)` and `limited(levels, entry, tier)` (only limited draws need a band per view).
+- `liberafx/engine/Renderer/LbLodViews.h` (#571): `LodViews` keeps what every view saw, once for all engines. A view looks at an
+  instance once a frame (`look`: distance, units per metre, frame, clock); then `sees(draw, view)` says whether and how a draw is
+  drawn there, `seen(draw, frame)` whether some view drew it in this frame or the two before, `groups(...)` which views see the same
+  LOD Fade. `reach(draw)` says what tier and Feature Level alone decide. Another table of bands begins without hysteresis; views that
+  did not look for 60 frames are forgotten.
+- C calls (`renderer/Draw.h`), the same for #139 custom engines and Unity: `libera_lod_levels_create` (a scope's table),
+  `libera_lod_views_create`, `libera_lod_look`, `libera_lod_sees`, `libera_lod_seen`, `libera_lod_groups`, `libera_lod_reach`,
+  `libera_lod_end_frame`, `libera_lod_forget`; `libera_render_description_draw_levels_entry` gives a described draw's entry and
+  `libera_render_description_lod_bands` a tier's bands. `LiberaDrawInfo` is not changed.
 - The engines apply it per view (§3.5). A draw disabled in a view **draws nothing in that view** — unlike the unseen
   skip, which keeps stale data visible. A draw disabled in every view is not built.
 - The simulation, events, signals, Fields and readbacks are untouched: a disabled draw still has its particles.
@@ -395,14 +399,12 @@ the switch has gone, so an artist can fade one, the other, both or neither. It r
 ### 8.2.2 Core and C ABI
 
 - `liberafx::levels::LodViewState { band, fromBand, elapsed }` and `stepView(state, bands, distance, hysteresis, dt,
-  window)`: the band with hysteresis (`bandFor`), plus the window bookkeeping above. `ViewBandTracker` keeps a state per
-  (instance, view) and gains `step(...)`.
+  window)`: the band with hysteresis (`bandFor`), plus the window bookkeeping above. `LodViews` keeps a state per
+  (instance, view).
 - `transition(levels, entry, tier, state, window) -> LodTransition { drawn, fade, progress, direction }`: drawn = on in
   the current band, or going out inside the window; fade/progress/direction as in §8.2.1.
 - `LbDrawLevels` JSON: `"transition": 0.5` (seconds; absent = 0.5; 0..10).
-- C: `libera_render_description_lod_transition` (the scope's window), `libera_lod_view_step` (the struct
-  `LiberaLodViewState`), `libera_render_description_level_transition` (entry, tier, state → drawn + Float4 fade,
-  progress, direction, 0) — the same rule for #139 custom engines.
+- C: `libera_lod_look` steps a view's window, `libera_lod_sees` gives drawn and a double4 (fade, progress, direction, 0).
 
 ### 8.2.3 Editor and MCP
 
@@ -421,7 +423,7 @@ the switch has gone, so an artist can fade one, the other, both or neither. It r
 ### 8.2.8 Views that see different values
 
 - Core `levels::LodFadeVariants` groups the views that draw an entry by the LOD Fade they see (`kLbMaxLodFadeVariants`
-  = 4; a fifth value joins the nearest by Fade); C ABI `libera_lod_fade_group`. While the views agree nothing extra is built.
+  = 4; a fifth value joins the nearest by Fade); C ABI `libera_lod_groups`. While the views agree nothing extra is built.
 - While they disagree:
   - **Unity:** `_LiberaLodFade` is in the property block of each camera's submission; nothing is built twice.
   - **Unreal:** Custom Primitive Data belongs to a primitive, so each further group gets one (`BeginBuild` snapshots the

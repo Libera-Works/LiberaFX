@@ -46,7 +46,7 @@ Every Spawnable Group instance has its own transform, its **Instance Matrix**. D
 The anchor of a Spawnable instance scope is `effectToWorld × (translation of its Instance Matrix)`; the effect root
 keeps the owner's position. Each engine computes the anchor in one place and uses it for:
 
-- the LOD distance per (instance, view) — `ViewBandTracker` keys already exist per instance where the engine keeps
+- the LOD distance per (instance, view) — `LodViews` keys already exist per instance where the engine keeps
   instance scopes; Unreal moves its LOD scope from the template definition to the instance;
 - the sort point (`sort-order.md`: draws sit at the anchor with their geometry shifted);
 - the bounds centre (`Anchored(anchor, box)`); a Fixed box sits at the anchor with the owner's rotation and scale.

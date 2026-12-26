@@ -102,12 +102,6 @@ void Save(const TArray<FFloat16Color>& pixels, const FString& name)
 bool FLiberaLodViewTest::RunTest(const FString&)
 {
     using namespace LiberaLodViewTest;
-    // Core's rule (the engine applies it per view): bands [20] with hysteresis 0.1.
-    const auto bands = std::vector<double>{20};
-    auto tracker = liberafx::levels::ViewBandTracker{};
-    TestEqual(TEXT("5 m is band 0"), tracker.band(1, 1, bands, 5, 0.1, 1), 0);
-    TestEqual(TEXT("30 m is past the last band"), tracker.band(1, 2, bands, 30, 0.1, 1), liberafx::levels::kLbBeyondBands);
-
     FString directory;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory))
     {

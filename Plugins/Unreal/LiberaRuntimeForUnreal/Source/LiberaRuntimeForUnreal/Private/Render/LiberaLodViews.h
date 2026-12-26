@@ -1,14 +1,13 @@
 // #146/#185 LOD per view (docs/design/quality-lod.md §3.4, §3.5). Each scope definition whose render configuration has
 // drawLevels registers one token per entry: a primitive id no primitive uses, like the Render View tokens
-// (LiberaRenderViewTokens.h). Before a view renders (game thread, SetupView) LiberaLodViews::Apply computes, per
-// registered scope, the band of the view's distance to the scope owner (hysteresis per view) at the current quality
-// tier and adds to FSceneView::HiddenPrimitives the token of every entry not drawn at that band. Proxies and GPU passes
+// (LiberaRenderViewTokens.h). Before a view renders (game thread, SetupView) LiberaLodViews::Apply tells Core, per
+// registered scope, how far the view is from the scope owner (LbLodViews.h: bands, hysteresis, transition window) and adds to FSceneView::HiddenPrimitives the token of every entry that it does not draw. Proxies and GPU passes
 // whose placement carries such a token then skip the view, as they skip a Render View they do not draw.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "PrimitiveComponentId.h"
-#include "liberafx/engine/Renderer/LbDrawLevels.h"
+#include "liberafx/engine/Renderer/LbLodViews.h"
 #include "LiberaDrawPlacement.h"
 
 #include <memory>
@@ -29,29 +28,19 @@ struct FScope
     double UnitsPerMetre = 100;
     std::shared_ptr<const liberafx::levels::DrawLevels> Levels;
     TArray<FPrimitiveComponentId> Tokens; // by entry
-    // The last frame some view drew each entry, and the last frame Apply decided for the scope (0 = never).
-    TArray<uint64> DrawnFrame;
     // #236: Builds said no for the entry when it last decided; Apply hides it even where the band draws it until Builds
     // says yes again, so render data that was not built is never shown. (Not a frame number: an automation test runs
     // many updates inside one engine frame.)
     TArray<bool> Off;
     // #249 (quality-lod.md §8.2): an entry some draw whose material reads LOD Fade has (it takes part in transition
-    // windows; the others switch at once). Per entry (§8.2.9) the LOD Fade each view that drew it saw last (ViewFades,
-    // forgotten after kLbForgetViewFrames rounds of views without it, LiberaDrawViews::Round), Built the groups of views the current render data
-    // was built for (taken at the first build of an update, BuiltSerial = BeginBuild's serial), and per group a token (VariantTokens[entry * kLbMaxLodFadeVariants + group]): a view hides
-    // every group's token but its own, so each view draws the render data built with its own LOD Fade.
+    // windows; the others switch at once). Per entry (§8.2.9) Built holds the groups of views the current render data was
+    // built for (taken at the first build of an update, BuiltSerial = BeginBuild's serial), and per group there is a token
+    // (VariantTokens[entry * kLbMaxLodFadeVariants + group]): a view hides every group's token but its own, so each view
+    // draws the render data built with its own LOD Fade.
     TArray<bool> Fades;
-    struct FViewFade
-    {
-        uint64 View = 0;
-        double Fade[3]{1, 1, 0};
-        uint64 Serial = 0;
-    };
-    TArray<TArray<FViewFade>> ViewFades;
     TArray<liberafx::levels::LodFadeVariants> Built;
     TArray<uint64> BuiltSerial;
     TArray<FPrimitiveComponentId> VariantTokens;
-    uint64 AppliedFrame = 0;
     uint64 Key = 0;
 };
 

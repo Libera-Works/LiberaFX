@@ -271,48 +271,56 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_le
    the same "levels" in their target, read by the adapter. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_levels_entry(
     LiberaRenderDescriptionHandle description, uint32_t index, int32_t* outEntry);
-/* Whether a draw with this levels entry draws at tier 0..4 and band (LIBERA_LOD_BEYOND_BANDS past the last band), and
-   whether it is limited at that tier at all (0 = draws at every distance, so no per-view work is needed). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level(
-    LiberaRenderDescriptionHandle description, int32_t entry, uint32_t tier, int32_t band, uint8_t* outEnabled,
-    uint8_t* outLimited);
-/* #391: the Feature Levels that the entry is off at: bit l - 1 for level l; 0 for an entry out of range. For an engine whose
-   renderer can change while an effect plays: it describes the draws with featureLevel 0 and leaves them out itself. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_off_at(
-    LiberaRenderDescriptionHandle description, int32_t entry, uint32_t* outFeatureLevels);
-enum { LIBERA_LOD_NO_LEVELS = -1, LIBERA_LOD_BEYOND_BANDS = -1, LIBERA_LOD_NO_PREVIOUS_BAND = -2 };
-/* The band of a distance with hysteresis: previous = the view's band last frame (LIBERA_LOD_NO_PREVIOUS_BAND for a new
-   view). Engines keep previous per (instance, view). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_band_for(const double* bands, uint32_t count,
-    double distance, int32_t previous, double hysteresis, int32_t* outBand);
+enum { LIBERA_LOD_NO_LEVELS = -1 };
 
-/* #249 LOD transition window (docs/design/quality-lod.md §8.2). One (instance, view)'s band and window; a new view starts
-   with band = fromBand = LIBERA_LOD_NO_PREVIOUS_BAND (the first step takes the band without hysteresis or window). */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLodViewState {
-    int32_t band;
-    int32_t fromBand;
-    double elapsed; /* seconds since the band changed; 1e30 while no window runs */
-} LiberaLodViewState;
-/* The scope's window in seconds (0 = instant; 0.5 without drawLevels). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_transition(
-    LiberaRenderDescriptionHandle description, double* outSeconds);
-/* Steps a view's state by deltaSeconds: the band with hysteresis, and a window from the band it left (a change back
-   inside the window reverses it). *outBand (may be NULL) = the new band. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_view_step(const double* bands, uint32_t count,
-    double distance, double hysteresis, double deltaSeconds, double window, LiberaLodViewState* state, int32_t* outBand);
-/* What a draw with this entry does in that view: *outDrawn (on in the band, or going out inside the window) and
-   outFade = fade (1 = fully shown), progress 0..1, direction (+1 in, -1 out, 0), 0 — the values
-   the engine gives the draw's material (quality-lod.md §8.2.9). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_level_transition(
-    LiberaRenderDescriptionHandle description, int32_t entry, uint32_t tier, const LiberaLodViewState* state,
-    double window, uint8_t* outDrawn, double outFade[4]);
-/* #249 per-view LOD Fade: groups the views that draw one draw by the LOD Fade they see (fades = count × (fade,
-   progress, direction), in view order). outVariants[count] = each view's group; outValues = up to
-   LIBERA_LOD_MAX_FADE_VARIANTS × 3 group values; *outCount = groups (0 for no views). Each group needs a submission
-   of its own; they share the render data. */
+/* #571 which draws of an effect a view draws now (docs/design/quality-lod.md §3.4, §8.2; liberafx/engine/Renderer/LbLodViews.h): the bands, their
+   hysteresis, the LOD transition window and LOD Fade, once for every engine. The table outlives its description. */
+typedef struct LiberaLodLevels* LiberaLodLevelsHandle;
+typedef struct LiberaLodViewsState* LiberaLodViewsHandle;
+/* *outLevels stays NULL when no draw of the description is limited. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_levels_create(
+    LiberaRenderDescriptionHandle description, LiberaLodLevelsHandle* outLevels);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_lod_levels_destroy(LiberaLodLevelsHandle levels);
+/* What the views of a process saw. Not thread safe. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_views_create(LiberaLodViewsHandle* outViews);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_lod_views_destroy(LiberaLodViewsHandle views);
+
+/* One draw as the engine knows it in this frame. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLodDraw {
+    LiberaLodLevelsHandle levels; /* NULL: draws everywhere */
+    uint64_t instance;            /* what is measured from one place: an effect's scope, or one draw */
+    int32_t entry;                /* LIBERA_LOD_NO_LEVELS: draws everywhere */
+    uint32_t tier;                /* 0..4 */
+    uint32_t featureLevel;        /* of the renderer that draws now; 0: not known, nothing is off */
+    uint32_t fades;               /* not 0: its material reads LOD Fade, so it draws through a transition window */
+} LiberaLodDraw;
+enum { LIBERA_LOD_REACH_ALWAYS = 0, LIBERA_LOD_REACH_BY_DISTANCE = 1, LIBERA_LOD_REACH_NEVER = 2 };
+/* What tier and Feature Level say: only a draw BY_DISTANCE needs looks. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_reach(const LiberaLodDraw* draw, uint32_t* outReach);
+/* A view looks at draw->instance: distance in the engine's units; seconds is the engine's real clock (only differences count).
+   oncePerFrame not 0: the band decided first in a frame stays for that frame. draw->entry and draw->fades are ignored. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_look(LiberaLodViewsHandle views, const LiberaLodDraw* draw, uint64_t view,
+    double distance, double unitsPerMetre, uint64_t frame, double seconds, uint32_t oncePerFrame);
+/* What the draw does in the view, as of its last look: *outDrawn, and outFade = fade (1 = fully shown), progress 0..1, direction (+1 in,
+   -1 out, 0), 0: the values for the draw's material (quality-lod.md §8.2.9). Either may be NULL. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_sees(LiberaLodViewsHandle views, const LiberaLodDraw* draw, uint64_t view,
+    uint32_t* outDrawn, double outFade[4]);
+/* Whether some view drew it in this frame or the two before; 1 until a view has looked at the instance. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_seen(LiberaLodViewsHandle views, const LiberaLodDraw* draw, uint64_t frame,
+    uint32_t* outSeen);
+/* The views that draw it, of the looks since a frame, grouped by the LOD Fade they see: *outViews views with their keys and groups (at most
+   capacity are written), and up to LIBERA_LOD_MAX_FADE_VARIANTS x 3 values. Each group needs render data or a submission of its own. */
 #define LIBERA_LOD_MAX_FADE_VARIANTS 4u
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_fade_group(const double* fades, uint32_t count,
-    uint32_t* outVariants, double* outValues, uint32_t* outCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_groups(LiberaLodViewsHandle views, const LiberaLodDraw* draw, uint64_t since,
+    uint64_t* outKeys, uint32_t* outGroups, uint32_t capacity, uint32_t* outViews, double* outValues, uint32_t* outCount);
+/* The editor's preview: a distance in metres that every view uses instead of its own (negative: its own). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_preview_distance(LiberaLodViewsHandle views, double metres);
+/* Views decide again, also within a frame that has its bands. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_decide_again(LiberaLodViewsHandle views);
+/* Once a frame: forgets views that did not look for 60 frames. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_end_frame(LiberaLodViewsHandle views, uint64_t frame);
+/* instance 0 forgets everything. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_forget(LiberaLodViewsHandle views, uint64_t instance);
 
 /* The scope an adapter reads: kind 0 the root (container and instance ignored), 1 a child instance. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaAdapterScope {

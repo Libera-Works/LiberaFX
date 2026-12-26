@@ -1,6 +1,6 @@
 #pragma once
 
-#include "liberafx/engine/Renderer/LbDrawLevels.h"
+#include "liberafx/engine/Renderer/LbLodViews.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 
 #include <godot_cpp/classes/node.hpp>

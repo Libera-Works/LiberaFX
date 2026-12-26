@@ -2536,6 +2536,11 @@
         "Core/include/liberafx/engine/Renderer/LbDrawLevels.h",
         "Core/Source/Renderer/LbDrawLevels.cpp",
         "Core/tests/Renderer/DrawLevelsTests.cpp",
+        "Core/include/liberafx/engine/Renderer/LbLodViews.h",
+        "Core/Source/Renderer/LbLodViews.cpp",
+        "Core/Source/Interop/LbInteropLodViews.cpp",
+        "Core/tests/Renderer/LodViewsTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealLodViews.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawLevels.cpp",
         "Plugins/Godot/src/Host/LiberaFxGodotQuality.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaQualityLibrary.cpp",
@@ -2547,6 +2552,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLodViewTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaFeatureLevelTests.cpp",
         "Plugins/Unity/Runtime/Renderer/LiberaFxLodViews.cs",
+        "Plugins/Unity/Runtime/Renderer/LiberaFxLodLevels.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaLodViewVerification.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotLodViews.*",
         "Plugins/Godot/src/Renderer/LiberaFxGodotViewports.*",
@@ -2581,7 +2587,7 @@
       "ui": ["--quality-lod"],
       "tests": {
         "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--quality-stop", "--draw-order", "--preview-protocol"],
-        "ctest": ["liberafx_draw_levels_tests", "liberafx_draw_description_tests", "liberafx_host_signal_context_tests", "liberafx_draw_visibility_tests"],
+        "ctest": ["liberafx_draw_levels_tests", "liberafx_lod_views_tests", "liberafx_draw_description_tests", "liberafx_host_signal_context_tests", "liberafx_draw_visibility_tests"],
         "godot": ["package_preview_smoke", "lod_view_smoke", "lod_renderers_smoke", "quality_branch_smoke"],
         "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.LodViews", "Libera.Runtime.LodFadeMaterial"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"]
