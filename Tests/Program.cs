@@ -2389,6 +2389,16 @@ internal static class Program
             if (args.Length == 2) GpuKernelGroupTests.Capture(args[1]); else GpuKernelGroupTests.Run();
             return;
         }
+        if (args.Length is 2 or 3 && args[0] == "--stage-trial-fixtures")
+        {
+            LiberaFx.Tests.StageTrialTests.WriteFixtures(args[1], args.Length == 3 ? args[2] : null);
+            return;
+        }
+        if (args.Length is 1 or 2 && args[0] == "--stage-trial")
+        {
+            LiberaFx.Tests.StageTrialTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--wave"])
         {
             WaveGroupTests.Run();

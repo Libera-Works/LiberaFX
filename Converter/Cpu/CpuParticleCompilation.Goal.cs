@@ -13,7 +13,7 @@ public static partial class CpuParticleCompilation
 {
     // Goal attributes: Stage Input / Output pin, width in custom channels.
     internal const int GoalTarget = 0, GoalTargetColor = 1, GoalHome = 2, GoalSourceColor = 3;
-    private static readonly string[] GoalPorts = ["target", "targetColor", "home", "sourceColor"];
+    internal static readonly string[] GoalPorts = ["target", "targetColor", "home", "sourceColor"];
     private static readonly int[] GoalWidths = [3, 4, 3, 4];
     private static bool IsColorGoal(int goal) => goal is GoalTargetColor or GoalSourceColor;
     // Compile-time placeholders (no node definition); AssignGoalSlots replaces them before the VM compiles.
@@ -33,8 +33,8 @@ public static partial class CpuParticleCompilation
             write ? GraphPortCategory.Signal : GraphPortCategory.Parameter,
             Parameters: [new NodeParameterSnapshot("goal", "int", JsonSerializer.SerializeToElement(goal))]);
 
-    private static bool IsGoalPlaceholder(GraphNodeSnapshot node) => node.Kind.Value is GoalReadKind or GoalWriteKind;
-    private static int GoalOf(GraphNodeSnapshot node) => node.Parameters!.Single(parameter => parameter.Id == "goal").Value.GetInt32();
+    internal static bool IsGoalPlaceholder(GraphNodeSnapshot node) => node.Kind.Value is GoalReadKind or GoalWriteKind;
+    internal static int GoalOf(GraphNodeSnapshot node) => node.Parameters!.Single(parameter => parameter.Id == "goal").Value.GetInt32();
 
     /// <summary>Adds lowered nodes beside one authored node; ids derive from the authored node and a role.</summary>
     private sealed class GoalBuilder(GraphNodeSnapshot near, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges)
@@ -142,7 +142,7 @@ public static partial class CpuParticleCompilation
     }
 
     /// <summary>Spring and Arrive become math nodes; unconnected pins read the particle (and its goals).</summary>
-    private static GraphSnapshot LowerGoalNodes(GraphSnapshot graph)
+    internal static GraphSnapshot LowerGoalNodes(GraphSnapshot graph)
     {
         var goals = graph.Nodes.Where(IsGoalNode).ToArray();
         if (goals.Length == 0) return graph;

@@ -11,7 +11,7 @@ public static partial class CpuParticleCompilation
         CpuParticleSchema.Name(node.Kind) is "CollidePlane" or "CollideSphere" or "CollideBox" or "CollideSceneDepth" &&
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "radiusFromSize")?.Value.ValueKind == System.Text.Json.JsonValueKind.True;
 
-    private static GraphSnapshot LowerCollideRadius(GraphSnapshot graph)
+    internal static GraphSnapshot LowerCollideRadius(GraphSnapshot graph)
     {
         var collides = graph.Nodes.Where(HasSizeRadius).ToArray();
         if (collides.Length == 0) return graph;

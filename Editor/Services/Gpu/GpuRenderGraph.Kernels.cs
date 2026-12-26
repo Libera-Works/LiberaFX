@@ -51,6 +51,7 @@ public static partial class GpuRenderGraph
             Add("DeltaTime", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "deltaTime"), "value"));
             Add("CpuParticleAttributesInput", StageInput);
             AddParticleNodes(Add);
+            AddStageNodes(Add);
             foreach (var (name, op, type) in new[] { ("GradientNoise", GpuOp.GradientNoise3D, GpuType.Float), ("Fbm", GpuOp.Fbm, GpuType.Float), ("Turbulence", GpuOp.Turbulence, GpuType.Float), ("CurlNoise", GpuOp.CurlNoise, GpuType.Float3) })
                 Add(name, t => t.Output(t.Emit(type, op, t.Noise(op != GpuOp.GradientNoise3D))));
             Add("RandomFloat", t => t.Output(t.Range("min", "max", GpuType.Float, t.Random(0)), "value"));
@@ -85,6 +86,7 @@ public static partial class GpuRenderGraph
         private static void StageInput(Translation t)
         {
             foreach (var port in t.ReadPorts)
+                if (t.Builder._stage && StageValue(t, port) is { } value) t.Output(value, port); else
                 if (StageAttributes.FirstOrDefault(item => item.Port == port) is { Port: not null } known) t.Output(t.Builder.Attribute(known.Attribute, known.Type), port);
                 else if (ParticleAttributeSchema.Read(t.Node.Parameters).FirstOrDefault(item => ParticleAttributeSchema.PinId(item.Name) == port) is { } own) t.Output(t.Builder.Named(own.Name, own.Type, t.Node), port);
                 else if (port is "stepDelta" or "id") t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: port == "id" ? GpuBirthNumber.Uniform : "deltaTime"), port);
