@@ -29,6 +29,20 @@ def is_running(pid: int) -> bool:
     return start_time(pid) is not None
 
 
+def is_ending(pid: int) -> bool:
+    """On Windows: the process was ended, but a thread that hangs in a driver keeps it. Nobody can end it, only a restart of the machine."""
+    if not WINDOWS or not is_running(pid):
+        return False
+    api, code = _kernel32(), ctypes.c_ulong()
+    handle = api.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return False
+    try:
+        return bool(api.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value != 259   # STILL_ACTIVE
+    finally:
+        api.CloseHandle(handle)
+
+
 def started_at(pid: int) -> datetime.datetime | None:
     seconds = start_time(pid)
     return datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc) if seconds else None
@@ -212,6 +226,7 @@ def _kernel32():
     api.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     api.GetProcessId.argtypes = api.CloseHandle.argtypes = [wintypes.HANDLE]
     api.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    api.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
     api.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
     api.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     api.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]

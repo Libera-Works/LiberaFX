@@ -50,7 +50,8 @@ def _program(name: str) -> str:
 
 def strays(holders: Iterable[int], seconds: float = 1.0) -> list[Stray]:
     """Engines, and compilers at work, that no process in holders started. A process that has ended but is still listed, because
-    somebody holds a handle of it, does not count."""
+    somebody holds a handle of it, does not count, nor one that hangs
+    while it ends: only a restart of the machine clears it, and what it uses is in the load that every timing reports."""
     engines, compilers = ENGINES, COMPILERS
     if only := os.environ.get('LIBERAFX_MEASURE_PROGRAMS'):   # the tests: other people's engines must not disturb them
         engines, compilers = only, r'(?!)'
@@ -68,7 +69,8 @@ def strays(holders: Iterable[int], seconds: float = 1.0) -> list[Stray]:
                 return False
             pid = parent
         return False
-    running = [pid for pid, name in names.items() if re.fullmatch(f'{engines}|{compilers}', _program(name)) and processes.is_running(pid) and not held(pid)]
+    running = [pid for pid, name in names.items() if re.fullmatch(f'{engines}|{compilers}', _program(name)) and processes.is_running(pid)
+               and not processes.is_ending(pid) and not held(pid)]
     idle = {pid: processes.cpu_seconds(pid) for pid in running if not re.fullmatch(engines, _program(names[pid]))}
     if idle:
         time.sleep(seconds)
