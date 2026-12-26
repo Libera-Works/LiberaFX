@@ -8,6 +8,9 @@ namespace LiberaFx.Converter.Gpu;
 /// </summary>
 public static class GpuLifetimeBound
 {
+    /// <summary>#562: the seconds a particle lives when no kernel writes its Lifetime, on the CPU and the GPU.</summary>
+    public const float DefaultLifetime = 2;
+
     /// <summary>No upper bound is known: particles may live forever.</summary>
     public const double Unknown = double.PositiveInfinity;
 
@@ -75,7 +78,8 @@ public static class GpuLifetimeBound
         switch (attribute.Id)
         {
             case "Position": Array.Fill(lanes, Range.Any); break;
-            case "Color" or "Size" or "Lifetime" or "Alive": Array.Fill(lanes, new(1, 1)); break;
+            case "Color" or "Size" or "Alive": Array.Fill(lanes, new(1, 1)); break;
+            case "Lifetime": Array.Fill(lanes, new(DefaultLifetime, DefaultLifetime)); break;
             case "Seed": Array.Fill(lanes, new(0, uint.MaxValue)); break;
         }
         return lanes;

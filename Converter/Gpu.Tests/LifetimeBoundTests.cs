@@ -15,7 +15,13 @@ internal static partial class Program
         void None(double actual, string what) => Check(double.IsPositiveInfinity(actual), $"{what} has no longest lifetime, got {actual} s.");
 
         Seconds(2.5, Bound("@Lifetime = 2.5;"), "A constant Lifetime");
-        Seconds(1, Bound("@Velocity = float3(0, 1, 0);"), "No Lifetime write is the default 1 s");
+        Seconds(GpuLifetimeBound.DefaultLifetime, Bound("@Velocity = float3(0, 1, 0);"), "No Lifetime write is the default 2 s");
+        var sources = AppContext.BaseDirectory;
+        while (sources is not null && !File.Exists(Path.Combine(sources, "Core/Shared/Shaders/GpuParticle/GpuParticle.lsl"))) sources = Path.GetDirectoryName(sources);
+        if (sources is not null)
+            Check(File.ReadAllText(Path.Combine(sources, "Core/Shared/Shaders/GpuParticle/GpuParticle.lsl")).Contains($"LiberaParticleSetLifetime(p, {GpuLifetimeBound.DefaultLifetime:0.0});") &&
+                File.ReadAllText(Path.Combine(sources, "Core/Source/Particles/LbCpuParticlesInternal.h")).Contains($"visit(life, {GpuLifetimeBound.DefaultLifetime:0.0}f);"),
+                "The shader and the CPU runtime have the same default Lifetime.");
         Seconds(3, Bound("@Lifetime = 1 + random(@Seed) * 2;"), "A random range");
         Seconds(4, Bound("@Lifetime = lerp(1, 4, random(@Seed));"), "lerp over random");
         Seconds(5, Bound("@Lifetime = clamp(time * 3, 1, 5);"), "clamp bounds a value that has none");

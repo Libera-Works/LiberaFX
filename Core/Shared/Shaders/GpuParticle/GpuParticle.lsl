@@ -383,7 +383,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetPosition(p, sim.emitterPosition.xyz);
-        LiberaParticleSetLifetime(p, 1.0);
+        // #562: 2 seconds, as on the CPU (GpuLifetimeBound.DefaultLifetime).
+        LiberaParticleSetLifetime(p, 2.0);
         LiberaParticleSetColor(p, float4(1.0, 1.0, 1.0, 1.0));
         LiberaParticleSetSize(p, float2(1.0, 1.0));
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based

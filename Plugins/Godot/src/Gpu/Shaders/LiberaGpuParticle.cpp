@@ -3277,7 +3277,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetPosition(p, sim.emitterPosition.xyz);
-        LiberaParticleSetLifetime(p, 1.0);
+        // #562: 2 seconds, as on the CPU (GpuLifetimeBound.DefaultLifetime).
+        LiberaParticleSetLifetime(p, 2.0);
         LiberaParticleSetColor(p, vec4(1.0, 1.0, 1.0, 1.0));
         LiberaParticleSetSize(p, vec2(1.0, 1.0));
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
@@ -3301,10 +3302,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         }
         // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
         if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
-                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
-        {
 )LFX"
-R"LFX(            bornNow = false;
+R"LFX(                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+        {
+            bornNow = false;
             part = -1.0;
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
@@ -6748,7 +6749,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetPosition(p, sim.emitterPosition.xyz);
-        LiberaParticleSetLifetime(p, 1.0);
+        // #562: 2 seconds, as on the CPU (GpuLifetimeBound.DefaultLifetime).
+        LiberaParticleSetLifetime(p, 2.0);
         LiberaParticleSetColor(p, vec4(1.0, 1.0, 1.0, 1.0));
         LiberaParticleSetSize(p, vec2(1.0, 1.0));
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
@@ -6772,10 +6774,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         }
         // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
         if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
-                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
-        {
 )LFX"
-R"LFX(            bornNow = false;
+R"LFX(                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+        {
+            bornNow = false;
             part = -1.0;
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
@@ -10219,7 +10221,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetPosition(p, sim.emitterPosition.xyz);
-        LiberaParticleSetLifetime(p, 1.0);
+        // #562: 2 seconds, as on the CPU (GpuLifetimeBound.DefaultLifetime).
+        LiberaParticleSetLifetime(p, 2.0);
         LiberaParticleSetColor(p, vec4(1.0, 1.0, 1.0, 1.0));
         LiberaParticleSetSize(p, vec2(1.0, 1.0));
         // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
@@ -10243,10 +10246,10 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         }
         // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
         if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
-                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
-        {
 )LFX"
-R"LFX(            bornNow = false;
+R"LFX(                LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
+        {
+            bornNow = false;
             part = -1.0;
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
