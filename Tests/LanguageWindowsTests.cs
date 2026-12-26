@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LiberaFx.Conversion;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Crash;
@@ -181,6 +182,9 @@ internal static class LanguageWindowsTests
         Show("viewer of points", new PointSetViewerWindow("Mesh", mesh));
         Show("viewer of a curve", new PointSetViewerWindow("Wave", curve, setKnots: _ => { }));
         Show("crash reports", new CrashReportsWindow(drafts, () => []));
+        // One line of each kind, so that every heading and its help is there.
+        Show("report of a converted file", new ConversionReportWindow("Fire.lfxproj", new(default, 1, new(true,
+            [.. Enum.GetValues<ConversionNoteKind>().Select(kind => new ConversionNote(kind, "step", Guid.Empty, "Sparks", "Size"))]))));
         Show("first start", new StartupSetupWindow(main, new StartupSetupState(), drafts));
         Show("settings", new SettingsWindow { DataContext = main });
         var forgotten = typeof(MainWindow).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(Window)) && !opened.Contains(type.Name)).ToArray();
@@ -215,7 +219,8 @@ internal static class LanguageWindowsTests
         var words = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var control in window.GetSelfAndVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible))
         {
-            Add((control as TextBlock)?.Text);
+            // The node list makes only the rows in sight, and how many are follows the height of the texts above. The name has the language of the nodes.
+            if (control is not TextBlock { DataContext: NodeCatalogEntryViewModel entry } shown || shown.Text != entry.Name) Add((control as TextBlock)?.Text);
             Add((control as TextBox)?.PlaceholderText);
             Add((control as ContentControl)?.Content as string);
             Add((control as Window)?.Title);
