@@ -164,8 +164,11 @@ namespace LiberaFx.Unity
                     case NativeDescriptions.DrawDebugModel: nodes.Add(DebugNode(description, draw)); break;
                     // #302: nothing registers a project's renderer in Unity yet, so its draw is left out, counted and named.
                     case NativeDescriptions.DrawProject: missing.Add(description.DrawString(index, NativeDescriptions.DrawStringRenderer)); break;
-                    // #150: Unity makes no lights for the Light Renderer yet: left out, counted and named the same way.
-                    case NativeDescriptions.DrawLight: missing.Add("Light Renderer"); break;
+                    // #150: Unity makes no engine lights yet: a card that asks for them is left out, counted and named the same way.
+                    case NativeDescriptions.DrawLight:
+                        if (LiberaFxFakeLights.Supported(draw.info.lightType)) particles.Add(CpuLight(draw, bytes));
+                        else missing.Add("Light Renderer");
+                        break;
                     default: throw new NotSupportedException("Unknown renderer kind " + draw.info.kind + "."); // #302: never drawn as another kind
                 }
             }
@@ -268,6 +271,21 @@ namespace LiberaFx.Unity
                 viewDependent = info.viewDependent,
                 metaballMaterial = draw.materials.Length == 0 ? null : ResolveMetaballMaterial(draw.nodeId, null,
                     draw.materials, draw.textures, draw.inputs, generated, "CPU Decal Renderer " + draw.nodeId)
+            };
+        }
+
+        // #150: Core reads the particles itself, from the draw's place in the configuration.
+        private static unsafe LiberaFxPreparedCpuParticleRenderer CpuLight(DescribedDraw draw, byte[] configuration)
+        {
+            var info = draw.info;
+            return new LiberaFxPreparedCpuParticleRenderer
+            {
+                nodeId = draw.nodeId,
+                nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                systemId = NativeDescriptions.Guid(info.systemNodeId),
+                systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
+                drawScale = 1f, sort = draw.sort, viewDependent = info.viewDependent,
+                lightConfiguration = configuration, lightDraw = draw.index
             };
         }
 

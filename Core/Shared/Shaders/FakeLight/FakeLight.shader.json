@@ -7,6 +7,9 @@
   //   Light    one ball per light, 240 vertices each, blended by adding into the sum. Draw the faces that look away from the
   //            camera, so it also works with the camera inside. No depth test.
   //   Resolve  the sum times the guessed colour of the surface, blended by adding onto the picture.
+  //   ResolveNear, ResolveFar   instead of Resolve, for a picture with several samples a pixel whose depth cannot be read per
+  //            sample: where two surfaces meet, the depth test gives each sample the light of its own one. The second draws edges only.
+  // Light and Resolve write alpha 0, so premultiplied blending adds the colour and keeps the alpha that is there.
   // Space: the camera's, x right, y up, z forward, in host units: the same in every engine.
   //   Lights: 2 float4 per light: place and radius; colour (what a white matte surface at one HOST UNIT returns) and 0.
   // Not declared here: a multisampled depth. The Godot glue rewrites the declaration and the reads of SceneDepth for it.
@@ -46,14 +49,21 @@
     { "name": "Normals", "varyings": [ { "name": "uv", "type": "float2" } ],
       "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" } },
     { "name": "Light", "varyings": [ { "name": "which", "type": "uint" } ],
-      "state": { "blend": "additive", "cull": "front", "depthWrite": false, "depthTest": "always" } },
+      "state": { "blend": "premultiplied", "cull": "front", "depthWrite": false, "depthTest": "always" } },
     { "name": "Resolve", "varyings": [ { "name": "uv", "type": "float2" } ],
-      "state": { "blend": "additive", "cull": "off", "depthWrite": false, "depthTest": "always" } }
+      "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "always" } },
+    { "name": "ResolveNear", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity" ],
+      "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "greaterEqual", "depthCompare": true } },
+    { "name": "ResolveFar", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity" ],
+      "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "less", "depthCompare": true } }
   ],
   "profiles": {
     "raster": {
+      "inserts": { "manySamples": "snippets/one-sample.lsl" },
+      "backends": { "unity": { "inserts": { "manySamples": "snippets/many-samples.lsl" } } },
       "outputs": {
-        "godot": { "path": "src/Gpu/Shaders/LiberaFakeLight.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fakeLight" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaFakeLight.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fakeLight" },
+        "unity": { "path": "Runtime/Resources/LiberaFakeLight.shader", "shaderName": "Hidden/LiberaFx/FakeLight" }
       }
     }
   }

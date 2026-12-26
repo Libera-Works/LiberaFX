@@ -154,8 +154,12 @@ internal static partial class ShaderSdkTests
             unity.Contains("#pragma vertex RibbonVS", StringComparison.Ordinal) &&
             unity.Contains("mul(_ViewProjection,float4(vertex.xyz,1.0))", StringComparison.Ordinal),
             "Unity: ShaderLab pass with state and a column-vector transform.");
+        Require(unity.Contains("Cull Off ZWrite Off ZTest GEqual", StringComparison.Ordinal) &&
+            new[] { unity, unreal }.All(text => text.Contains("float4 BesidePS(BesideVaryings input, out float depth : SV_Depth) : SV_Target0", StringComparison.Ordinal) &&
+                text.Contains("depth = BesidePixelDepth(input);", StringComparison.Ordinal)),
+            "depthCompare: the pass writes colour and gives the depth test its own depth.");
         var godot = GodotSources(Of("godot"));
-        Require(godot.Keys.Order(StringComparer.Ordinal).SequenceEqual(["kLbRasterRibbonFragment", "kLbRasterRibbonVertex"]), "Godot: one vertex and one fragment source per pass.");
+        Require(godot.Keys.Order(StringComparer.Ordinal).SequenceEqual(["kLbRasterRibbonFragment", "kLbRasterRibbonVertex"]), "Godot: one vertex and one fragment source per pass that is for it.");
         Require(!Regex.IsMatch(godot["kLbRasterRibbonVertex"], @"\bdiscard\b") && godot["kLbRasterRibbonFragment"].Contains("discard;", StringComparison.Ordinal) &&
             godot["kLbRasterRibbonVertex"].Contains("layout(location=2) flat out uint libera_valid;", StringComparison.Ordinal) &&
             godot["kLbRasterRibbonVertex"].Contains("uint(_Vertices.length())", StringComparison.Ordinal) &&
@@ -578,11 +582,12 @@ ParticleMaterialValues MakeParticle()
                 if (shader.Profile == ShaderProfiles.Raster)
                 {
                     // Unity: the HLSLPROGRAM block of each ShaderLab pass, without its pragmas.
-                    var body = shader.Backend.Id == "unity"
-                        ? Regex.Replace(Regex.Match(text, @"HLSLPROGRAM\n(.*?)ENDHLSL", RegexOptions.Singleline).Groups[1].Value, @"(?m)^\s*#pragma.*\n", "")
-                        : text;
+                    var blocks = Regex.Matches(text, @"HLSLPROGRAM\n(.*?)ENDHLSL", RegexOptions.Singleline).Select(match => match.Groups[1].Value).ToArray();
                     foreach (var pass in shader.Module.Passes)
                     {
+                        var body = shader.Backend.Id == "unity"
+                            ? Regex.Replace(blocks.Single(block => Regex.IsMatch(block, $@"#pragma vertex {pass.Name}VS\s")), @"(?m)^\s*#pragma.*\n", "")
+                            : text;
                         variants.Add(($"raster-{pass.Name}-vs", body, pass.Name + "VS", "vs_6_0"));
                         variants.Add(($"raster-{pass.Name}-ps", body, pass.Name + "PS", "ps_6_0"));
                         // Unity's render target sprites: the GPU particle keyword variant too.

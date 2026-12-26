@@ -30,6 +30,7 @@
   "EngineWhy.fakeLightIsEngineLight": "Fake Light もエンジンのライトになります。",
   "EngineWhy.fakeLightMsaa": "MSAA がオンの間は、Fake Light もエンジンのライトになります。",
   "EngineWhy.lightsNotYet": "まだ作っていません。",
+  "EngineWhy.onlyFakeLights": "Fake Light だけです。エンジンのライトはまだ作っていないので、そのカードは光りません。",
   "EngineWhy.targetUnlitOrTranslucent": "ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。",
   "EngineWhy.targetNeedsForwardPlus": "負の値と深度テストには Forward+ が必要です。",
   "EngineWhy.needsShaderModel5": "Shader Model 5 が必要です。",

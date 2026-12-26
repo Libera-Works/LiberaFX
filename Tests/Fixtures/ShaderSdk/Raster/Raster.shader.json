@@ -18,6 +18,12 @@
       "name": "Ribbon",
       "varyings": [ { "name": "color", "type": "float4" }, { "name": "uv", "type": "float2" }, { "name": "valid", "type": "uint" } ],
       "state": { "blend": "alpha", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      "name": "Beside",
+      "varyings": [ { "name": "uv", "type": "float2" } ],
+      "backends": [ "unreal", "unity" ],
+      "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "greaterEqual", "depthCompare": true }
     }
   ],
   "profiles": {

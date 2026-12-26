@@ -96,6 +96,8 @@
   - `state` を使うのは、シェーダーファイルに状態を書くエンジン（Unity）だけ。Unreal と Godot は、つなぎのコードがパイプラインの状態を作る。
   - `blend` は `opaque` / `alpha` / `additive` / `premultiplied` / `dynamic`。`dynamic` は描画ごとにブレンドを選ぶ（レンダーターゲットのスロットのブレンドとレンダラーの上書き）。Unity ではマテリアルのプロパティ `_LiberaBlendOp`・`_LiberaSrcBlend`・`_LiberaDstBlend`・`_LiberaSrcBlendAlpha`・`_LiberaDstBlendAlpha` になる。
   - `depthOutput: true`（`depthWrite: true` が必要）のパスは色を書かず、ピクセル関数の結果の x を深度として書く（HLSL は `SV_Depth`、GLSL は `gl_FragDepth`、Unity は `ColorMask 0`）。例：`RenderTargetDepth`（Unity のスロット用深度バッファをカメラの深度で埋める。#132）。
+  - `depthCompare: true` のパスは色を書き、深度テストには `float RibbonPixelDepth(RibbonVaryings varyings)` の値を使う（`depthOutput` とは併用できない）。`depthTest` は `always` / `lessEqual` / `less` / `greaterEqual` で、Unity の ZTest と同じく「greater は奥」を意味する（深度が逆向きのエンジンでも同じ）。例：`FakeLight` の `ResolveNear` と `ResolveFar`（#150。MSAA のサンプルごとに手前か奥の光を選ぶ）。
+  - パスの `backends`（例：`[ "unity" ]`）は、そのパスを書き出すエンジンを限る。省くと全エンジン。
 
 ### 3.2 ポータブルなソース（`.lsl`）
 

@@ -100,6 +100,8 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
         $"{pass.VaryingsType} {pass.Name}VS(uint vertexId : SV_VertexID)\n{{\n    return {pass.Name}VertexMain(vertexId);\n}}\n" +
         (pass.State?.DepthOutput == true
             ? $"float {pass.Name}PS({pass.VaryingsType} input) : SV_Depth\n{{\n    return {pass.Name}PixelMain(input).x;\n}}\n"
+            : pass.State?.DepthCompare == true
+            ? $"float4 {pass.Name}PS({pass.VaryingsType} input, out float depth : SV_Depth) : SV_Target0\n{{\n    depth = {pass.Name}PixelDepth(input);\n    return {pass.Name}PixelMain(input);\n}}\n"
             : $"float4 {pass.Name}PS({pass.VaryingsType} input) : SV_Target0\n{{\n    return {pass.Name}PixelMain(input);\n}}\n");
 }
 
@@ -339,6 +341,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
         var depth = pass.State?.DepthOutput == true;
         text.Append($"{(depth ? "" : "layout(location=0) out vec4 libera_target;\n")}void main()\n{{\n    {pass.VaryingsType} i;\n    i.position=gl_FragCoord;\n");
         foreach (var varying in pass.Varyings) text.Append($"    i.{varying.Name}=libera_{varying.Name};\n");
-        return text.Append(depth ? $"    gl_FragDepth={pass.Name}PixelMain(i).x;\n}}\n" : $"    libera_target={pass.Name}PixelMain(i);\n}}\n").ToString();
+        return text.Append(depth ? $"    gl_FragDepth={pass.Name}PixelMain(i).x;\n}}\n" : (pass.State?.DepthCompare == true ? $"    gl_FragDepth={pass.Name}PixelDepth(i);\n" : "") +
+            $"    libera_target={pass.Name}PixelMain(i);\n}}\n").ToString();
     }
 }

@@ -42,9 +42,10 @@ public sealed record ShaderVarying(string Name, string Type, bool Flat = false)
 /// Blend "dynamic": the engine glue picks the blend per draw (Unity: the material properties _LiberaBlendOp,
 /// _LiberaSrcBlend, _LiberaDstBlend, _LiberaSrcBlendAlpha and _LiberaDstBlendAlpha; additive by default).
 /// DepthOutput: the pixel main's x is written as the fragment depth and no colour is written (needs DepthWrite).
+/// DepthCompare: the pass writes colour, and its depth test takes "float &lt;Name&gt;PixelDepth(&lt;Name&gt;Varyings varyings)" as the depth of the pixel.
 /// </summary>
 public sealed record ShaderRasterState(string Blend = "alpha", string Cull = "off", bool DepthWrite = false, string DepthTest = "always",
-    bool DepthOutput = false);
+    bool DepthOutput = false, bool DepthCompare = false);
 
 /// <summary>
 /// A vertex + pixel pass. The source defines
@@ -52,8 +53,10 @@ public sealed record ShaderRasterState(string Blend = "alpha", string Cull = "of
 /// "float4 &lt;Name&gt;PixelMain(&lt;Name&gt;Varyings input)"; backends declare the
 /// &lt;Name&gt;Varyings struct (position first, then Varyings) and the entry points.
 /// </summary>
-public sealed record ShaderPass(string Name, List<ShaderVarying> Varyings, ShaderRasterState? State = null)
+public sealed record ShaderPass(string Name, List<ShaderVarying> Varyings, ShaderRasterState? State = null, List<string>? Backends = null)
 {
+    /// <summary>Whether a backend writes this pass; without "backends" every one does.</summary>
+    public bool IsFor(string backend) => Backends is null || Backends.Contains(backend, StringComparer.Ordinal);
     public string VaryingsType => Name + "Varyings";
 }
 
@@ -286,8 +289,8 @@ public sealed record ShaderModule
                 if (!Identifier(varying.Name) || !varyings.Add(varying.Name) || !Identifier(varying.Type))
                     throw new InvalidDataException($"{path}: pass '{pass.Name}' varying '{varying.Name}' must be a unique identifier with a type.");
             if (pass.State is { } state && (state.Blend is not ("alpha" or "additive" or "premultiplied" or "opaque" or "dynamic") ||
-                state.Cull is not ("off" or "back" or "front") || state.DepthTest is not ("always" or "lessEqual") ||
-                state.DepthOutput && !state.DepthWrite))
+                state.Cull is not ("off" or "back" or "front") || state.DepthTest is not ("always" or "lessEqual" or "less" or "greaterEqual") ||
+                state.DepthOutput && (!state.DepthWrite || state.DepthCompare)))
                 throw new InvalidDataException($"{path}: pass '{pass.Name}' has unknown raster state.");
         }
         foreach (var profile in Profiles.Keys)

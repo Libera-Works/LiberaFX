@@ -40,6 +40,16 @@ struct ResolveVaryings
     vec4 position;
     vec2 uv;
 };
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -303,12 +313,12 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+)LFX"
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
-)LFX"
-R"LFX(float LiberaMathExp(float x)
+float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
     if (x > 88.7228394) return LiberaMathInfinity();
@@ -568,13 +578,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = vec2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = vec2(result.position.x, result.position.y * pc.Options.z) * 0.5 + vec2(0.5, 0.5);
     return result;
 }
 
-vec4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+vec4 LiberaFakeLightAdded(ivec2 pixel)
 {
-    ivec2 pixel = ivec2(varyings.position.xy);
     vec4 small = pc.Small;
     vec3 light = vec3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
@@ -586,11 +597,11 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+)LFX"
+R"LFX(        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
         float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
-)LFX"
-R"LFX(        bool crease = alike < 0.95;
+        bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
@@ -614,6 +625,13 @@ R"LFX(        bool crease = alike < 0.95;
     float stored = pc.Options.y;
     return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
+
+vec4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(ivec2(varyings.uv * pc.Screen.xy));
+}
+
+// ResolveNear and ResolveFar are not written for this engine.
 layout(location=0) out vec2 libera_uv;
 void main()
 {
@@ -658,6 +676,16 @@ struct LightVaryings
     uint which;
 };
 struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
 {
     vec4 position;
     vec2 uv;
@@ -925,12 +953,12 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+)LFX"
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
-)LFX"
-R"LFX(float LiberaMathExp(float x)
+float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
     if (x > 88.7228394) return LiberaMathInfinity();
@@ -1190,13 +1218,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = vec2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = vec2(result.position.x, result.position.y * pc.Options.z) * 0.5 + vec2(0.5, 0.5);
     return result;
 }
 
-vec4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+vec4 LiberaFakeLightAdded(ivec2 pixel)
 {
-    ivec2 pixel = ivec2(varyings.position.xy);
     vec4 small = pc.Small;
     vec3 light = vec3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
@@ -1207,11 +1236,11 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
-        vec2 part = at - first;
+)LFX"
+R"LFX(        vec2 part = at - first;
         vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
         float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-)LFX"
-R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -1236,6 +1265,13 @@ R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(f
     float stored = pc.Options.y;
     return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
+
+vec4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(ivec2(varyings.uv * pc.Screen.xy));
+}
+
+// ResolveNear and ResolveFar are not written for this engine.
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;
 void main()
@@ -1286,6 +1322,16 @@ struct ResolveVaryings
     vec4 position;
     vec2 uv;
 };
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -1549,12 +1595,12 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+)LFX"
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
-)LFX"
-R"LFX(float LiberaMathExp(float x)
+float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
     if (x > 88.7228394) return LiberaMathInfinity();
@@ -1814,13 +1860,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = vec2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = vec2(result.position.x, result.position.y * pc.Options.z) * 0.5 + vec2(0.5, 0.5);
     return result;
 }
 
-vec4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+vec4 LiberaFakeLightAdded(ivec2 pixel)
 {
-    ivec2 pixel = ivec2(varyings.position.xy);
     vec4 small = pc.Small;
     vec3 light = vec3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
@@ -1832,11 +1879,11 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+)LFX"
+R"LFX(        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
         float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
-)LFX"
-R"LFX(        bool crease = alike < 0.95;
+        bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
@@ -1860,6 +1907,13 @@ R"LFX(        bool crease = alike < 0.95;
     float stored = pc.Options.y;
     return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
+
+vec4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(ivec2(varyings.uv * pc.Screen.xy));
+}
+
+// ResolveNear and ResolveFar are not written for this engine.
 layout(location=0) out vec2 libera_uv;
 void main()
 {
@@ -1904,6 +1958,16 @@ struct LightVaryings
     uint which;
 };
 struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
 {
     vec4 position;
     vec2 uv;
@@ -2171,12 +2235,12 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+)LFX"
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
-)LFX"
-R"LFX(float LiberaMathExp(float x)
+float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
     if (x > 88.7228394) return LiberaMathInfinity();
@@ -2436,13 +2500,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = vec2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = vec2(result.position.x, result.position.y * pc.Options.z) * 0.5 + vec2(0.5, 0.5);
     return result;
 }
 
-vec4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+vec4 LiberaFakeLightAdded(ivec2 pixel)
 {
-    ivec2 pixel = ivec2(varyings.position.xy);
     vec4 small = pc.Small;
     vec3 light = vec3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
@@ -2453,11 +2518,11 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
-        vec2 part = at - first;
+)LFX"
+R"LFX(        vec2 part = at - first;
         vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
         float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-)LFX"
-R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -2482,6 +2547,13 @@ R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(f
     float stored = pc.Options.y;
     return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
+
+vec4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(ivec2(varyings.uv * pc.Screen.xy));
+}
+
+// ResolveNear and ResolveFar are not written for this engine.
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;
 void main()
@@ -2532,6 +2604,16 @@ struct ResolveVaryings
     vec4 position;
     vec2 uv;
 };
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -2795,12 +2877,12 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+)LFX"
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
-)LFX"
-R"LFX(float LiberaMathExp(float x)
+float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
     if (x > 88.7228394) return LiberaMathInfinity();
@@ -3060,13 +3142,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = vec2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = vec2(result.position.x, result.position.y * pc.Options.z) * 0.5 + vec2(0.5, 0.5);
     return result;
 }
 
-vec4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+vec4 LiberaFakeLightAdded(ivec2 pixel)
 {
-    ivec2 pixel = ivec2(varyings.position.xy);
     vec4 small = pc.Small;
     vec3 light = vec3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
@@ -3078,11 +3161,11 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+)LFX"
+R"LFX(        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
         float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
-)LFX"
-R"LFX(        bool crease = alike < 0.95;
+        bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
@@ -3106,6 +3189,13 @@ R"LFX(        bool crease = alike < 0.95;
     float stored = pc.Options.y;
     return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
+
+vec4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(ivec2(varyings.uv * pc.Screen.xy));
+}
+
+// ResolveNear and ResolveFar are not written for this engine.
 layout(location=0) flat out uint libera_which;
 void main()
 {
@@ -3150,6 +3240,16 @@ struct LightVaryings
     uint which;
 };
 struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
 {
     vec4 position;
     vec2 uv;
@@ -3417,12 +3517,12 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+)LFX"
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
-)LFX"
-R"LFX(float LiberaMathExp(float x)
+float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
     if (x > 88.7228394) return LiberaMathInfinity();
@@ -3682,13 +3782,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = vec2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = vec2(result.position.x, result.position.y * pc.Options.z) * 0.5 + vec2(0.5, 0.5);
     return result;
 }
 
-vec4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+vec4 LiberaFakeLightAdded(ivec2 pixel)
 {
-    ivec2 pixel = ivec2(varyings.position.xy);
     vec4 small = pc.Small;
     vec3 light = vec3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
@@ -3699,11 +3800,11 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
-        vec2 part = at - first;
+)LFX"
+R"LFX(        vec2 part = at - first;
         vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
         float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-)LFX"
-R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -3728,6 +3829,13 @@ R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(f
     float stored = pc.Options.y;
     return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
+
+vec4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(ivec2(varyings.uv * pc.Screen.xy));
+}
+
+// ResolveNear and ResolveFar are not written for this engine.
 layout(location=0) flat in uint libera_which;
 layout(location=0) out vec4 libera_target;
 void main()
@@ -3778,6 +3886,16 @@ struct ResolveVaryings
     vec4 position;
     vec2 uv;
 };
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -4041,12 +4159,12 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+)LFX"
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
-)LFX"
-R"LFX(float LiberaMathExp(float x)
+float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
     if (x > 88.7228394) return LiberaMathInfinity();
@@ -4306,13 +4424,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = vec2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = vec2(result.position.x, result.position.y * pc.Options.z) * 0.5 + vec2(0.5, 0.5);
     return result;
 }
 
-vec4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+vec4 LiberaFakeLightAdded(ivec2 pixel)
 {
-    ivec2 pixel = ivec2(varyings.position.xy);
     vec4 small = pc.Small;
     vec3 light = vec3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
@@ -4324,11 +4443,11 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+)LFX"
+R"LFX(        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
         float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
             min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
-)LFX"
-R"LFX(        bool crease = alike < 0.95;
+        bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
@@ -4352,6 +4471,13 @@ R"LFX(        bool crease = alike < 0.95;
     float stored = pc.Options.y;
     return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
+
+vec4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(ivec2(varyings.uv * pc.Screen.xy));
+}
+
+// ResolveNear and ResolveFar are not written for this engine.
 layout(location=0) out vec2 libera_uv;
 void main()
 {
@@ -4396,6 +4522,16 @@ struct LightVaryings
     uint which;
 };
 struct ResolveVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveNearVaryings
+{
+    vec4 position;
+    vec2 uv;
+};
+struct ResolveFarVaryings
 {
     vec4 position;
     vec2 uv;
@@ -4663,12 +4799,12 @@ float LiberaMathExpKernel(float x)
 {
     float n = floor(x * 1.44269504 + 0.5);
     float r = (x - n * 0.693359375) - n * -2.12194440e-4;
-    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+)LFX"
+R"LFX(    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
         r * (8.369419230e-03 + r * 1.381313600e-03))));
     return LiberaMathScale(p, int(n));
 }
-)LFX"
-R"LFX(float LiberaMathExp(float x)
+float LiberaMathExp(float x)
 {
     if (x != x) return LiberaMathNaN();
     if (x > 88.7228394) return LiberaMathInfinity();
@@ -4928,13 +5064,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = vec2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = vec2(result.position.x, result.position.y * pc.Options.z) * 0.5 + vec2(0.5, 0.5);
     return result;
 }
 
-vec4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+vec4 LiberaFakeLightAdded(ivec2 pixel)
 {
-    ivec2 pixel = ivec2(varyings.position.xy);
     vec4 small = pc.Small;
     vec3 light = vec3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
@@ -4945,11 +5082,11 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
-        vec2 part = at - first;
+)LFX"
+R"LFX(        vec2 part = at - first;
         vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
         float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-)LFX"
-R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -4974,6 +5111,13 @@ R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(f
     float stored = pc.Options.y;
     return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
+
+vec4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(ivec2(varyings.uv * pc.Screen.xy));
+}
+
+// ResolveNear and ResolveFar are not written for this engine.
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;
 void main()

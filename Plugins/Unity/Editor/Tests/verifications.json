@@ -1535,6 +1535,34 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunBuiltin": {
+      "pipelines": ["builtin"],
+      "env": {
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#150 the fake lights of a Light Renderer on a grey floor against the formula: every size of the sum, two cameras, inside a light, MSAA; no pass without a light. The Built-in pipeline, forward and deferred."
+    },
+    "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.MeasureUrp": {
+      "pipelines": ["urp"],
+      "manual": true,
+      "env": {
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#150 timing: the last pass of the fake lights with MSAA 4 at 1920 x 1080 as one draw and as the two that tell the surfaces of an edge apart, ms on the card in fake-lights-verification.txt (timings only under the measure lock)."
+    },
+    "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunUrp": {
+      "pipelines": ["urp"],
+      "env": {
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#150 the fake lights of a Light Renderer on a grey floor against the formula: every size of the sum, two cameras, inside a light, MSAA; no pass without a light. Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run": {
       "env": {
         "LIBERAFX_POST_PROCESS_FIXTURE_DIR": "{fixtures}/pp",

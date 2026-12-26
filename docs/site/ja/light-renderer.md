@@ -13,7 +13,7 @@ title: Light
 * CPU パーティクルの **CPU Light Renderer**：生きているパーティクルが、それぞれ近くの物を照らします。パーティクル自身を描くカードと並べて置きます。[CPU Particle](cpu-particles.md)を参照してください。
 * [Direct Draw](direct-draw.md) の **Direct Light Renderer**：光を 1 つ置きます。爆発の閃光などに使います。
 
-> **今できること：** Godot で光ります。Unreal Engine と Unity では、このカードだけを描かずに飛ばします。エフェクトの残りは再生され、ログに 1 回だけ出て、エフェクトの統計で数えられます。
+> **今できること：** Godot ではどのライトも光ります。Unity では偽ライトが光ります（URP と Built-in）。Unreal Engine と、Unity のエンジンのライトはまだ作っていないので、このカードだけを描かずに飛ばします。エフェクトの残りは再生され、ログに 1 回だけ出て、エフェクトの統計で数えられます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -85,6 +85,8 @@ Render Graph（[Light の契約](render-graph.md#light-contract)）で、パー�
 小さくしすぎると、明るい壁の前にある細い物と、とても小さい光から先に崩れます。
 
 Godot では `LiberaFxQuality.set_fake_light_resolution(0.5)` を呼びます。始めの値は、プロジェクト設定の **Libera Fx › Quality › Fake Light Resolution** です。カメラが今使っている大きさは `LiberaFxQuality.get_used_fake_light_resolution(camera)` で分かります。
+
+Unity では `LiberaFxQuality.FakeLightResolution = 0.5` と書きます。カメラが今使っている大きさは `LiberaFxQuality.UsedFakeLightResolution(camera)` で分かります。偽ライトのために設定するものはありません。偽ライトが見えるカメラに、描画の処理と深度テクスチャが自動で付きます。Built-in では、その間カメラはテクスチャへ描きます（`forceIntoRenderTexture`）。
 
 <a id="limits-of-the-engine"></a>
 

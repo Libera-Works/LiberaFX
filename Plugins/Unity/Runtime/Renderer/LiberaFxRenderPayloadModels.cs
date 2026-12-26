@@ -233,6 +233,9 @@ namespace LiberaFx.Unity
         // #171 a CPU Decal Renderer (its Engine Material is metaballMaterial.engineMaterial) and its Max angle.
         public bool decal;
         public double decalMaxAngle = 180;
+        // #150 a Light Renderer of fake lights: the scope's render configuration and the draw's index in it (null: not one).
+        public byte[] lightConfiguration;
+        public uint lightDraw;
         // Draw order and bounds (#130, #133).
         public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
     }

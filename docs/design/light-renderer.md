@@ -390,6 +390,30 @@ every camera its list on the main thread, `LiberaFxGodotFakeLightPass.cpp` draws
 - Mobile with MSAA makes engine lights, as Compatibility does.
 - The camera of Godot's own editor is not served yet (the open point on previews above).
 
+**Built in Unity, URP (stage 4, first part).** `LiberaFxFakeLights.cs` has the lists and records the four shared passes, `LiberaFxFakeLightPass.cs` puts them into URP before transparent objects.
+`LiberaFakeLightsVerification.RunUrp` compares the floor of Godot's smoke with the formula.
+
+- No renderer feature is needed: the pass adds itself to a camera that sees a light and asks for the depth texture. A camera without a light records no pass; the test counts them.
+- The copy of the picture has the picture's own format. A linear copy of an 8-bit picture (HDR off) lost the hue of dark places, and the light made that strong: green and red patches.
+- The normals always come from the depth, also where URP has normals. XR in one pass for both eyes is not handled and not tried.
+
+**Built in Unity, Built-in pipeline.** `LiberaFxFakeLightBuiltin.cs` puts the same passes into a command buffer at `BeforeForwardAlpha`, only at a camera that sees a light. `LiberaFakeLightsVerification.RunBuiltin` runs the same checks, and the deferred path.
+
+- The light reads the picture and changes it, so the camera draws into a texture meanwhile (`forceIntoRenderTexture`), and its depth texture is asked for. In the deferred path the depth has another name (`ResolvedDepth`).
+- Cameras that share a target texture draw into parts of it: the copy takes the camera's part, and the last pass counts its pixels from there. Two cameras side by side in one target (split screen) are tested in both pipelines, with and without MSAA. Not tried: such a camera with an image effect, and split screen drawn to the screen itself instead of a target texture.
+
+**Unreal and MSAA: read in the engine sources on 2026-12-26 (5.8, 5.9, URP 17), not run.** This holds until a test has shown it.
+
+| Question | Read |
+| --- | --- |
+| A public place in Unreal | `IRendererModule::RegisterPostOpaqueRenderDelegate`, one hook for every renderer. Deferred, Forward, and Mobile Deferred in several passes: before translucent objects |
+| Unreal Mobile Forward, and Mobile Deferred in one pass | The same hook comes **after** translucent objects, so the light also brightens glowing sprites. Drawn there anyway and called `limited`; the picture of the portal decides |
+| Unreal Forward with MSAA | The hook gives the multisampled colour and depth, and the colour is resolved again later: one light per sample looks possible |
+| Unreal Mobile with MSAA | On a phone the multisampled depth cannot be read, on a PC it can |
+| Unity with MSAA, URP and Built-in | **Run** (6000.3, D3D, 4×, a bar 6 to 14 pixels wide before a wall, lit bar and lit wall): see below |
+
+**MSAA in Unity without reading the depth per sample.** The depth texture has one depth a pixel, so one light a pixel left the steps of an edge in a picture that is smooth without the light. The last pass is now two. Four neighbours in the depth show where two surfaces meet; the first pass writes the light of the nearer one, the second that of the farther one, each with a depth halfway between, and the depth test, which looks at each sample, picks. The second discards every pixel that is not at an edge. Bar test: no pixel brighter or darker than both neighbours, and as many pixels between the two colours as without the light (526 of 486, 492 of 492; before 399 and 347). The cost on the card is not measured yet. Only where the camera has several samples; the test counts the passes.
+
 ### 7.7 A "Light" target for every renderer?
 
 Asked by the user (2026-12-23): is the fake light a card, or could anything hang below a target "Light", as below "Distortion", and become light? The sum of §7.4 is such a target.

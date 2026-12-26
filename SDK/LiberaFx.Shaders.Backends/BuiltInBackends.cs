@@ -78,7 +78,7 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
         text.Append($"Shader \"{name}\"\n{{\n");
         // An alpha pass blends SrcAlpha onto [_LiberaDstBlend]: OneMinusSrcAlpha (10) by default, One (1) for additive.
         // A dynamic pass blends by properties the glue sets per draw (BlendOp, colour and alpha factors; One One Add by default).
-        var blends = module.Passes.Select(pass => (pass.State ?? new ShaderRasterState()).Blend).ToHashSet();
+        var blends = module.Passes.Where(pass => pass.IsFor(Id)).Select(pass => (pass.State ?? new ShaderRasterState()).Blend).ToHashSet();
         if (blends.Contains("alpha") || blends.Contains("dynamic"))
         {
             text.Append("    Properties\n    {\n");
@@ -91,13 +91,13 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
         }
         text.Append("    SubShader\n    {\n");
         var bindings = new List<ShaderBinding>();
-        foreach (var pass in module.Passes)
+        foreach (var pass in module.Passes.Where(pass => pass.IsFor(Id)))
         {
             var assembled = ModuleAssembler.Assemble(module, ShaderProfiles.Raster, Id, Dialect, onlyPass: pass);
             ModuleAssembler.MergeBindings(module, bindings, assembled.Bindings, "pass " + pass.Name);
             var state = pass.State ?? new ShaderRasterState();
             text.Append("        Pass\n        {\n");
-            text.Append($"            Cull {Capitalize(state.Cull)} ZWrite {(state.DepthWrite ? "On" : "Off")} ZTest {(state.DepthTest == "always" ? "Always" : "LEqual")}\n");
+            text.Append($"            Cull {Capitalize(state.Cull)} ZWrite {(state.DepthWrite ? "On" : "Off")} ZTest {DepthTest(state.DepthTest)}\n");
             var blend = state.Blend switch
             {
                 "alpha" => "Blend SrcAlpha [_LiberaDstBlend]",
@@ -114,6 +114,14 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
         text.Append("    }\n}\n");
         return new(output.Path, text.ToString(), bindings);
     }
+
+    private static string DepthTest(string value) => value switch
+    {
+        "always" => "Always",
+        "less" => "Less",
+        "greaterEqual" => "GEqual",
+        _ => "LEqual"
+    };
 
     private static string Capitalize(string value) => char.ToUpperInvariant(value[0]) + value[1..];
 }
@@ -158,7 +166,7 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         }
         else if (profile == ShaderProfiles.Raster)
         {
-            foreach (var pass in module.Passes)
+            foreach (var pass in module.Passes.Where(pass => pass.IsFor(Id)))
             {
                 foreach (var (stage, suffix) in new[] { (ShaderStage.Vertex, "Vertex"), (ShaderStage.Pixel, "Fragment") })
                 {

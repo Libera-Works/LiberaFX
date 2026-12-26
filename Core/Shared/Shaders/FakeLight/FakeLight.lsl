@@ -133,13 +133,14 @@ ResolveVaryings ResolveVertexMain(uint vertexId)
 {
     ResolveVaryings result;
     result.position = LiberaFakeLightCorner(vertexId);
-    result.uv = float2(0.0, 0.0);
+    // Of the picture, not of the target: a camera may draw into a part of it.
+    result.uv = float2(result.position.x, result.position.y * LIBERA_CONST(Options).z) * 0.5 + float2(0.5, 0.5);
     return result;
 }
 
-float4 ResolvePixelMain(ResolveVaryings varyings)
+// What the lights add to a pixel of the picture.
+float4 LiberaFakeLightAdded(int2 pixel)
 {
-    int2 pixel = int2(varyings.position.xy);
     float4 small = LIBERA_CONST(Small);
     float3 light = float3(0.0, 0.0, 0.0);
     if (small.x < 1.5) light = LIBERA_LOAD(Sum, pixel).xyz;
@@ -178,3 +179,10 @@ float4 ResolvePixelMain(ResolveVaryings varyings)
     float stored = LIBERA_CONST(Options).y;
     return float4(light * LiberaFakeLightSurface(LIBERA_LOAD(Picture, pixel).xyz / stored) * stored, 0.0);
 }
+
+float4 ResolvePixelMain(ResolveVaryings varyings)
+{
+    return LiberaFakeLightAdded(int2(varyings.uv * LIBERA_CONST(Screen).xy));
+}
+
+LIBERA_INSERT(manySamples)

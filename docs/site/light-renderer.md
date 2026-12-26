@@ -13,7 +13,7 @@ A **Light renderer** makes each particle a light. It is a renderer card, like Sp
 * **CPU Light Renderer** in a CPU particle: each live particle lights what is near it. Put it beside the card that draws the particle itself. See [CPU particles](cpu-particles.md).
 * **Direct Light Renderer** in a [Direct Draw](direct-draw.md): one light, for example the flash of an explosion.
 
-> **Today:** the lights work in Godot. Unreal Engine and Unity leave the card out: the rest of the effect plays, the log says so once, and the effect's statistics count it.
+> **Today:** all lights work in Godot, and fake lights in Unity (URP and Built-in). Unreal Engine and engine lights in Unity are not made yet: there the card is left out, the rest of the effect plays, the log says so once, and the effect's statistics count it.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -75,6 +75,8 @@ The game sets its size, for example in its graphics options, and can change it a
 Too small a value shows first at thin objects in front of a lit wall and at very small lights.
 
 In Godot, call `LiberaFxQuality.set_fake_light_resolution(0.5)`. The value at the start is the project setting **Libera Fx › Quality › Fake Light Resolution**. `LiberaFxQuality.get_used_fake_light_resolution(camera)` tells what a camera uses now.
+
+In Unity, set `LiberaFxQuality.FakeLightResolution = 0.5`. `LiberaFxQuality.UsedFakeLightResolution(camera)` tells what a camera uses now. Fake lights need no setting there: a camera that sees one gets the pass and its depth texture by itself. In the Built-in pipeline that camera also draws into a texture meanwhile (`forceIntoRenderTexture`).
 
 ## Limits of the engine
 

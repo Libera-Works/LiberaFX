@@ -20,3 +20,11 @@ float4 RibbonPixelMain(RibbonVaryings varyings)
     if(varyings.valid!=1u) LIBERA_DISCARD;
     return varyings.color*LIBERA_SAMPLE_LEVEL(Ramp,varyings.uv,0);
 }
+BesideVaryings BesideVertexMain(uint vertexId)
+{
+    BesideVaryings o;
+    o.position=float4(0,0,0,1); o.uv=float2(0,0);
+    return o;
+}
+float BesidePixelDepth(BesideVaryings varyings) { return varyings.uv.x; }
+float4 BesidePixelMain(BesideVaryings varyings) { return LIBERA_CONST(Tint); }

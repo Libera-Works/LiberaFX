@@ -35,6 +35,11 @@ LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_lights_destroy(LiberaLightsHa
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_update(LiberaLightsHandle lights,
     LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaRendererView* view,
     const LiberaLight** outLights, uint32_t* count);
+/* The same for an engine that draws fake lights itself: every particle that gives light, not chosen and not faded (of more
+   than 4096 the strongest). A slot is then only the place in the list. A card may change between the two calls. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_update_all(LiberaLightsHandle lights,
+    LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaRendererView* view,
+    const LiberaLight** outLights, uint32_t* count);
 /* Nothing may be seen (hidden, or its LOD band is off). The next update starts with its lights fully on. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_clear(LiberaLightsHandle lights);
 /* How much arrives at distance (metres) of a light with radius: (1 - (d / r)^4)^2 / max(d, minimum)^2. Match it. */
