@@ -720,9 +720,6 @@ private:
     // #139: camera views, the Owner Matrix and owner discontinuities are decided by Core (liberafx/engine/Host/LbFrameInputs.h)
     // from what updateCurrentCamera samples. One frame per step of the shared world, or per advance().
     mutable host::FrameInputs frameInputs_;
-    // #257: updateCurrentCamera's camera views, read once per package (cameraViewsPackage_).
-    mutable std::vector<std::string> cameraViews_cache_;
-    mutable const SpawnablePackage* cameraViewsPackage_ = nullptr;
     void resetDiscontinuity();
     // The host quality before every advance, shared or not (Godot has no single built-in tier: quality_tier_override).
     Result publishHostQuality(SpawnableHost& host) const;

@@ -794,17 +794,10 @@ Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
     frameInputs_.settings.teleportDistance = teleportDistance_;
     frameInputs_.settings.detectReattach = detectReattach_;
     frameInputs_.settings.cameraCutDiscontinuity = detectCameraCut_;
-    auto* camera = gameCamera();
-    // #257: the views come from the package's ports: read them once per package, not every frame.
-    if (cameraViewsPackage_ != &host.package()) {
-        auto result = host::FrameInputs::cameraViews(host, cameraViews_cache_);
-        if (result != Result::Ok) return result;
-        cameraViewsPackage_ = &host.package();
-    }
-    const auto& views = cameraViews_cache_;
-    auto result = Result::Ok;
-    frameInputs_.setCamera(host::kLbGameView, cameraSample(camera));
-    for (const auto& view : views) {
+    const auto& ports = host.frameInputPorts(); // #394: most effects read no camera
+    if (ports.camerasResult != Result::Ok) return ports.camerasResult;
+    if (host::FrameInputs::needsGameCamera(host)) frameInputs_.setCamera(host::kLbGameView, cameraSample(gameCamera()));
+    for (const auto& view : ports.views) {
         if (view == host::kLbGameView) continue;
         auto* viewCamera = static_cast<Camera3D*>(nullptr);
         if (const auto found = cameraViews_.find(view); found != cameraViews_.end()) {
@@ -818,7 +811,7 @@ Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
         render_views::map(String::utf8(view.c_str()), godot::Object::cast_to<Camera3D>(get_node_or_null(path)));
     followBones();
     frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());
-    result = frameInputs_.publish(host);
+    auto result = frameInputs_.publish(host);
     if (result == Result::Ok) result = publishHostQuality(host);
     return result == Result::Ok ? publishPointSetPoses(host) : result;
 }

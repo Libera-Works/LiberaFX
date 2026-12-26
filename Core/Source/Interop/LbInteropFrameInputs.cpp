@@ -163,6 +163,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_camera_views(
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_needs_game_camera(LiberaSpawnableHostHandle host, uint32_t* needed)
+{
+    if (!needed) return LIBERA_INVALID_ARGUMENT;
+    *needed = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        auto* native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        *needed = liberafx::host::FrameInputs::needsGameCamera(*native) ? 1u : 0u;
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHandle inputs, const uint8_t* view,
     uint64_t viewLength, uint32_t* cut, uint32_t* discontinuity, int32_t* discontinuityKind)
 {

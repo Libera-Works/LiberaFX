@@ -123,6 +123,7 @@ auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
 
 void ULiberaEffectComponent::SyncSettings()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_SyncSettings);
     if (!PackagePlayback) return;
     PackagePlayback->TimeScale = TimeScale;
     PackagePlayback->bKeepsPreviewReport = bKeepsPreviewReport;
@@ -152,6 +153,7 @@ void ULiberaEffectComponent::ReportOwnerJump(int32 Kind)
 
 void ULiberaEffectComponent::SyncPackageState()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_SyncState);
     if (!PackagePlayback) return;
     LastResult = PackagePlayback->LastResult;
     LastError = PackagePlayback->LastError;

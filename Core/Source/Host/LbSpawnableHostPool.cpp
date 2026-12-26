@@ -35,6 +35,7 @@ bool SpawnableHost::supportsSharedExecution() const noexcept
     {
         return false;
     }
+    if (!impl_->instanceDebugAttached) return true; // #394: asked for each effect in every frame
     for (const auto &state : impl_->templates)
     {
         for (const auto &instance : state->instances)
@@ -223,7 +224,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     host.time=-1; host.rootScope={}; host.frameDelta=0;
     host.realElapsed=host.effectElapsed=host.realFrameDelta=0; host.realTicks=host.effectTicks=0; host.timeScale=host.tickScale=1; host.scaledRealTicks=host.scaledEffectTicks=0; host.fixedInputTicks=host.fixedPendingTicks=host.fixedDroppedTicks=0; host.fixedInputDelta=0; host.fixedStepsLast=0; host.fixedStarted=false; host.warmedTicks=0; host.fixedStepValues.clear(); host.fixedStepTimes.clear();
     host.renderInterpolation=kLbRenderInterpolationDefault; // #250: the next user starts from the default
-    host.coordinateBasis={}; host.quality={}; host.retiredDrops={}; host.resetStatistics();
+    host.coordinateBasis={}; host.quality={}; host.qualityPublished=false; host.retiredDrops={}; host.resetStatistics();
     host.nextToken=host.nextScopeTag=1; host.currentOwnerTag=0;
     host.activeCpuParticles=nullptr;
     host.started=host.pendingPump=false;

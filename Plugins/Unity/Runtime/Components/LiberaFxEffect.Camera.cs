@@ -18,6 +18,8 @@ namespace LiberaFx.Unity
         private NativeFrameInputs frameInputs;
         private string[] frameInputViews = Array.Empty<string>();
         private int frameInputsFrame = -1;
+        // #394: the Game view's camera is looked for only when the package or a Camera bounds box (TryGetGameViewPosition) needs it.
+        private bool gameCameraNeeded, gameViewAsked;
         private Camera[] viewCameras = Array.Empty<Camera>();
 
         [field: SerializeField]
@@ -41,6 +43,7 @@ namespace LiberaFx.Unity
         /// </summary>
         internal bool TryGetGameViewPosition(out Vector3 position)
         {
+            gameViewAsked = true;
             if (lastViewPositions.TryGetValue("Game", out position)) return true;
             var camera = ResolveEffectCamera();
             position = camera != null ? camera.transform.position : default;
@@ -57,6 +60,7 @@ namespace LiberaFx.Unity
             lastViewPositions.Clear();
             lastViewCameras.Clear();
             NativeInstance.Check(NativeFrameInputs.CameraViews(current, out frameInputViews));
+            NativeInstance.Check(NativeFrameInputs.NeedsGameCamera(current, out gameCameraNeeded));
         }
 
         /// <summary>#128: every camera this effect maps to a view (SetCameraView), which draws it.</summary>
@@ -137,7 +141,7 @@ namespace LiberaFx.Unity
                 frameInputsFrame = frame;
                 var result = frameInputs.Configure(CameraCutDistance, teleportDistance, detectReattach, detectCameraCut);
                 if (result == NativeResult.Ok) result = frameInputs.BeginFrame();
-                if (result == NativeResult.Ok) result = SampleView("Game");
+                if (result == NativeResult.Ok && (gameCameraNeeded || gameViewAsked)) result = SampleView("Game");
                 foreach (var view in frameInputViews)
                     if (result == NativeResult.Ok && view != "Game") result = SampleView(view);
                 if (result == NativeResult.Ok) result = SampleOwner();

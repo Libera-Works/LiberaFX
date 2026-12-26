@@ -2,14 +2,21 @@
 // and owner discontinuities, e.g. samples/CameraSnowFollow.lfxp) publishing them into a real host.
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Host/LbNamedIo.h"
 #include "liberafx/engine/Renderer/LbDrawPlacement.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <memory>
+#include <string>
 #include <vector>
 
 #define require(condition) \
@@ -122,6 +129,7 @@ void rules(SpawnableHost& host)
     require(inputs.publish(host) == Result::Ok && !inputs.cut(kLbGameView));
     frame(500, 20, 8);
     require(!inputs.cut(kLbGameView));
+    require(FrameInputs::needsGameCamera(host));
     // reset() forgets the last frame.
     inputs.reset();
     require(inputs.settings.teleportDistance == 5);
@@ -134,17 +142,180 @@ void rules(SpawnableHost& host)
     // One frame: publish, advance, then one drain for the frame's events.
     require(advanceFrame(host, inputs, 1.0 / 60, 1.0 / 60, [&] { ++drains; return true; }) == Result::Ok && drains == 1);
 }
+
+// #394: every value that a run of frames writes into the reserved ports, bit for bit, and the owner's origin. The names of the
+// ports are left out.
+struct Playing final {
+    std::shared_ptr<const SpawnablePackage> package;
+    std::unique_ptr<SpawnableHost> host;
+
+    void load()
+    {
+        host.reset();
+        require(SpawnableHost::create(package, SpawnableHostOptions{}, nullptr, 0, host) == Result::Ok);
+    }
+};
+
+auto values(const SpawnableHost& host) -> std::string
+{
+    auto text = std::string{};
+    for (const auto& port : host.package().gameIoPorts)
+    {
+        if (port.name.rfind("__LFX_CAMERA", 0) != 0 && port.name.rfind("__LFX_DISCONTINUITY", 0) != 0) continue;
+        auto lanes = std::array<double, 16>{};
+        auto width = std::uint8_t{};
+        require(host.gameProperty(port.name.c_str(), lanes.data(), width) == Result::Ok);
+        for (auto lane = 0u; lane < width; ++lane)
+        {
+            auto bits = std::uint64_t{};
+            std::memcpy(&bits, &lanes[lane], sizeof bits);
+            char hex[20];
+            std::snprintf(hex, sizeof hex, "%s%llx", lane ? " " : "", static_cast<unsigned long long>(bits));
+            text += hex;
+        }
+        text += '\n';
+    }
+    double origin[3]{};
+    require(host.origin(origin) == Result::Ok);
+    char place[96];
+    std::snprintf(place, sizeof place, "origin %.6f %.6f %.6f\n", origin[0], origin[1], origin[2]);
+    return text + place;
+}
+
+auto record(Playing playing) -> std::string
+{
+    playing.load();
+    auto inputs = FrameInputs{};
+    inputs.settings.teleportDistance = 5;
+    auto text = std::string{};
+    auto step = 0;
+    auto frame = [&](const char* name, const CameraSample* sample, const HostTransform& owner, std::uint64_t parent) {
+        inputs.beginFrame();
+        if (sample) inputs.setCamera(kLbGameView, *sample);
+        inputs.setOwner(owner, parent);
+        require(advanceFrame(*playing.host, inputs, step / 60.0, step ? 1.0 / 60 : 0, [] { return true; }) == Result::Ok);
+        ++step;
+        text += std::string(name) + '\n' + values(*playing.host);
+    };
+    auto sample = camera(0.3);
+    auto owner = HostTransform{0.6, -0.8, 0, 1.1, 0.8, 0.6, 0, 2.3, 0, 0, 1, -0.7, 0, 0, 0, 1};
+    frame("first", &sample, owner, 7);
+    frame("still", &sample, owner, 7);
+    owner[3] = 1.4;
+    sample.transform[3] = 0.9;
+    frame("moved", &sample, owner, 7);
+    owner[3] = 40.7;
+    frame("jump of the owner", &sample, owner, 7);
+    frame("after the jump", &sample, owner, 7);
+    sample.transform[3] = 70.1;
+    frame("cut", &sample, owner, 7);
+    sample.projection = {1, 6.5, 1.25, 0.2};
+    frame("orthographic", &sample, owner, 7);
+    frame("no camera", nullptr, owner, 7);
+    frame("other parent", &sample, owner, 9);
+    inputs.reportDiscontinuity(4);
+    frame("the game's report", &sample, owner, 9);
+    // A hot reload: a new host of the same package, whose first frame only primes.
+    playing.load();
+    inputs.reset();
+    step = 0;
+    frame("first after a reload", &sample, owner, 9);
+    frame("second after a reload", &sample, owner, 9);
+    return text;
+}
+
+void recorded(const SpawnablePackage& package)
+{
+    const auto text = record({std::make_shared<const SpawnablePackage>(package), nullptr});
+    auto file = std::ifstream(LIBERAFX_FRAME_INPUTS_EXPECTED, std::ios::binary);
+    auto expected = std::string{std::istreambuf_iterator<char>(file), {}};
+    expected.erase(std::remove(expected.begin(), expected.end(), '\r'), expected.end());
+    if (text != expected) std::fprintf(stderr, "the frames wrote:\n%s", text.c_str());
+    require(text == expected);
+}
+
+// What a package's reserved ports are, also after a reload in which a view has another name: the views, Game first, and for
+// each camera port its view and its value.
+void ports()
+{
+    using Value = FrameInputPorts::CameraValue;
+    auto package = SpawnablePackage{};
+    auto add = [&](const char* name, std::uint32_t width, NamedIoKind kind = NamedIoKind::InputProperty) {
+        auto port = SpawnablePackageGameIoPort{};
+        port.name = name;
+        port.kind = static_cast<std::uint8_t>(kind);
+        port.width = width;
+        package.gameIoPorts.push_back(port);
+    };
+    auto found = FrameInputPorts::of(package);
+    require(found.result == Result::Ok && found.views.empty() && found.cameras.empty() && !found.owner && !found.flag);
+    add("Speed", 1);
+    add("__LFX_CAMERA_CUT.Minimap", 1);
+    add("__LFX_CAMERA", 16);
+    add("__LFX_CAMERA_PROJECTION.Minimap", 4);
+    add("__LFX_CAMERA_VALID", 1);
+    add("__LFX_DISCONTINUITY", 1);
+    add("__LFX_DISCONTINUITY_NEXT", 16);
+    require(!FrameInputPorts::of(package).owner);
+    add("Owner", 16, NamedIoKind::OwnerMatrix);
+    auto check = [&](const std::string& second) {
+        found = FrameInputPorts::of(package);
+        require(found.result == Result::Ok && found.camerasResult == Result::Ok && found.owner);
+        require((found.views == std::vector<std::string>{kLbGameView, second}));
+        require(found.cameras.size() == 4);
+        require(found.cameras[0].view == 1 && found.cameras[0].value == Value::Cut);
+        require(found.cameras[1].view == 0 && found.cameras[1].value == Value::Matrix);
+        require(found.cameras[2].view == 1 && found.cameras[2].value == Value::Projection);
+        require(found.cameras[3].view == 0 && found.cameras[3].value == Value::Valid);
+        require(found.cameras[0].name == package.gameIoPorts[1].name.c_str());
+        require(found.flag && found.next && !found.kind && !found.previous);
+    };
+    check("Minimap");
+    for (auto& port : package.gameIoPorts)
+        if (const auto dot = port.name.find('.'); dot != std::string::npos) port.name.replace(dot + 1, std::string::npos, "Map2");
+    check("Map2");
+    // A reserved name of the wrong width is refused; one of the discontinuity leaves the views readable.
+    add("__LFX_DISCONTINUITY_KIND", 3);
+    found = FrameInputPorts::of(package);
+    require(found.result == Result::InvalidBinary && found.camerasResult == Result::Ok);
+    add("__LFX_CAMERA_ODD", 1);
+    require(FrameInputPorts::of(package).camerasResult == Result::InvalidBinary);
+}
+
+// A package that reads its owner: the first owner before the start gives the origin, and a second host of the package too.
+void owners(const char* path)
+{
+    auto file = std::ifstream(path, std::ios::binary);
+    const auto bytes = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
+    auto package = SpawnablePackage{};
+    require(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    for (const auto x : {12.5, -3.0})
+    {
+        auto host = std::unique_ptr<SpawnableHost>{};
+        require(SpawnableHost::create(SpawnablePackage{package}, SpawnableHostOptions{}, host) == Result::Ok);
+        require(FrameInputs::needsOwner(*host) && !FrameInputs::needsGameCamera(*host));
+        auto inputs = FrameInputs{};
+        inputs.beginFrame();
+        inputs.setOwner(at(x, 2, 0), 1);
+        double origin[3]{};
+        require(inputs.publish(*host) == Result::Ok && host->origin(origin) == Result::Ok);
+        require(origin[0] == x && origin[1] == 2 && origin[2] == 0);
+    }
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
     emission();
     placement();
+    ports();
     if (argc < 2) return 0;
+    if (argc > 2) owners(argv[2]);
     auto file = std::ifstream(argv[1], std::ios::binary);
     const auto bytes = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
     auto package = SpawnablePackage{};
     require(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    recorded(package);
     auto host = std::unique_ptr<SpawnableHost>{};
     require(SpawnableHost::create(std::move(package), SpawnableHostOptions{}, host) == Result::Ok);
     auto views = std::vector<std::string>{};

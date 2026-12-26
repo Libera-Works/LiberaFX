@@ -35,6 +35,10 @@ int main(int argc, char** argv)
     char views[64]{};
     require(libera_frame_inputs_camera_views(host, reinterpret_cast<uint8_t*>(views), sizeof(views), &size) == LIBERA_OK &&
         size >= 4 && std::strncmp(views, "Game", 4) == 0);
+    auto needed = uint32_t{};
+    require(libera_frame_inputs_needs_game_camera(host, &needed) == LIBERA_OK && needed == 1);
+    require(libera_frame_inputs_needs_game_camera(host, nullptr) == LIBERA_INVALID_ARGUMENT);
+    require(libera_frame_inputs_needs_game_camera(0, &needed) != LIBERA_OK && needed == 0);
     const double owner[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto frame = [&](double cameraX) {
         auto sample = LiberaCameraSample{};

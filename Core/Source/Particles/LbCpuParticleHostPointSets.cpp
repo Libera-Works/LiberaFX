@@ -179,9 +179,12 @@ auto SpawnableHost::setPointSetMesh(const char* identity, const LiberaProcedural
 }
 
 // #105 Engine Splines and External Points: published like meshes, under pointSetCurveKey / pointSetPointsKey.
-std::vector<PointSetCurveSlot> SpawnableHost::pointSetCurveSlots() const
+const std::vector<PointSetCurveSlot>& SpawnableHost::pointSetCurveSlots() const noexcept { return impl_->pointSetCurveSlots; }
+
+// Once, in create: the package names them, and an adapter asks in every frame (#394).
+void SpawnableHost::Impl::findPointSetCurveSlots()
 {
-    auto slots = std::vector<PointSetCurveSlot>{};
+    auto& slots = pointSetCurveSlots;
     auto add = [&](const CpuParticleWorld* world) {
         if (!world) return;
         for (auto& slot : world->pointSetCurveSlots())
@@ -191,9 +194,8 @@ std::vector<PointSetCurveSlot> SpawnableHost::pointSetCurveSlots() const
             else found->count = std::max(found->count, slot.count);
         }
     };
-    add(impl_->cpuParticles.get());
-    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
-    return slots;
+    add(cpuParticles.get());
+    for (const auto& state : templates) add(state->cpuDescriptorWorld.get());
 }
 
 std::vector<bone_points::Read> SpawnableHost::pointSetBoneReads() const

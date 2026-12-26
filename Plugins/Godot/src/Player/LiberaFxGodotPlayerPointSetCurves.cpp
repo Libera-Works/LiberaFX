@@ -81,7 +81,7 @@ void LiberaFxEffect::set_point_set_points(const String& slot, const godot::Packe
 
 Result LiberaFxEffect::publishPointSetCurves(SpawnableHost& host) const
 {
-    const auto slots = host.pointSetCurveSlots();
+    const auto& slots = host.pointSetCurveSlots();
     if (!slots.empty()) {
         const auto toOwner = ownerTransform(*this).affine_inverse();
         auto defaults = std::vector<const godot::Path3D*>{};

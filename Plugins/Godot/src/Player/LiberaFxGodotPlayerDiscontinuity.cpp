@@ -35,7 +35,6 @@ std::uint64_t LiberaFxEffect::ownerParentIdentity() const
 void LiberaFxEffect::resetDiscontinuity()
 {
     frameInputs_.reset();
-    cameraViewsPackage_ = nullptr; // a new playback reads its package's views again
 }
 
 void LiberaFxEffect::report_owner_discontinuity(const godot::Transform3D& previous, const godot::Transform3D& next,

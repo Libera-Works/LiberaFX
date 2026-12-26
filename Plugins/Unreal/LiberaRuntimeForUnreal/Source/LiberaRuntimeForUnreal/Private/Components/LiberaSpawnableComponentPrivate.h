@@ -165,7 +165,11 @@ inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawn
     -> liberafx::Result
 {
     if (const auto result = effect.PublishFrameInputs(host); result != liberafx::Result::Ok) return result;
-    if (const auto result = effect.PublishPointSetPoses(host); result != liberafx::Result::Ok) return result;
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Advance_Poses);
+        if (const auto result = effect.PublishPointSetPoses(host); result != liberafx::Result::Ok) return result;
+    }
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Advance_Quality);
     return PublishLiberaQuality(host);
 }
 

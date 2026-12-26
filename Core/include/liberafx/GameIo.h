@@ -211,6 +211,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_advance(
    none. Copy rules as elsewhere: destination NULL / capacity 0 queries the size. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_camera_views(
     LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+/* *needed = 1 when the Game view's camera changes something in host's package: it reads the camera, or its cuts through an
+   owner discontinuity. 0: libera_frame_inputs_set_camera need not be called for it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_needs_game_camera(
+    LiberaSpawnableHostHandle host, uint32_t* needed);
 /* What this frame decided: *cut for view, and whether a discontinuity (and which kind) was published. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHandle inputs,
     const uint8_t* view, uint64_t viewLength, uint32_t* cut, uint32_t* discontinuity, int32_t* discontinuityKind);

@@ -48,11 +48,36 @@ struct FrameInputSettings final {
     bool cameraCutDiscontinuity = true; // a Game view cut is also an owner discontinuity (-3)
 };
 
+// #394: the reserved ports of a package, found once when its host is made: most effects read none of them, and the
+// others need no look at every name in every frame. The names are those of the host's package.
+struct FrameInputPorts final {
+    enum class CameraValue : std::uint8_t { Matrix, Projection, Valid, Cut };
+    struct CameraPort final {
+        const char* name = nullptr;
+        std::uint32_t view = 0; // in views
+        CameraValue value = CameraValue::Matrix;
+    };
+    Result camerasResult = Result::Ok; // InvalidBinary: a reserved port has the wrong kind or width
+    Result result = Result::Ok;        // the same with the discontinuity ports
+    std::vector<std::string> views;    // Game first
+    std::vector<CameraPort> cameras;
+    const char* flag = nullptr;
+    const char* kind = nullptr;
+    const char* previous = nullptr;
+    const char* next = nullptr;
+    bool owner = false; // an Owner Matrix port, or post process values measured from the owner
+
+    LIBERA_RUNTIME_CORE_API static auto of(const SpawnablePackage& package) -> FrameInputPorts;
+};
+
 class LIBERA_RUNTIME_CORE_API FrameInputs final {
 public:
     // The views whose cameras the package reads (Game first when read), from its __LFX_CAMERA* ports. Empty: the
     // adapter need not sample cameras. InvalidBinary when a reserved port has the wrong kind or width.
     static auto cameraViews(const SpawnableHost& host, std::vector<std::string>& views) -> Result;
+    // The Game view's camera changes something: the package reads it, or its cuts through an owner discontinuity. False: the
+    // adapter need not look for the camera (#394).
+    static auto needsGameCamera(const SpawnableHost& host) -> bool;
     // The package reads the owner transform (an Owner Matrix port, or post process values measured from it).
     static auto needsOwner(const SpawnableHost& host) -> bool;
 
@@ -63,8 +88,8 @@ public:
     // Start a new frame. Publishing twice in one frame (for example after a shared queue refused it) writes the same
     // values both times, cuts and discontinuities included.
     void beginFrame();
-    // Give the Game view every frame you have a camera, even when cameraViews does not list it: its cuts are owner
-    // discontinuities. A view not set this frame reads as no camera.
+    // Give the Game view in every frame in which needsGameCamera says so, even when cameraViews does not list it: its cuts are
+    // owner discontinuities. A view not set this frame reads as no camera.
     void setCamera(std::string_view view, const CameraSample& sample);
     // The owner's world transform (scale kept) and the identity of what it is attached to (0: nothing).
     void setOwner(const HostTransform& transform, std::uint64_t parentIdentity);

@@ -68,7 +68,7 @@
       "Core/tests/Vm/LegacyProgramTranslator.h",
       "Core/tests/Vm/CustomInvocationFixture.h",
       "Core/tests/Renderer/DrawDescriptionTests.cpp",
-      "Core/tests/Host/FrameInputsTests.cpp",
+      "Core/tests/Host/FrameInputsTests.cpp", "Core/tests/Host/FrameInputs.expected.txt",
       "Core/tests/Interop/InteropCustomNodesTests.cpp",
       "Core/tests/Interop/InteropDrawDescriptionTests.cpp",
       "Core/tests/Interop/InteropDrawRulesTests.cpp",

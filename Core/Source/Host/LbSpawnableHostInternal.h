@@ -8,6 +8,7 @@
 #include "../Particles/LbBirthSpread.h"
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "LbRunningList.h"
 #include "LbPlayState.h"
@@ -518,9 +519,13 @@ struct SpawnableHost::Impl final {
   // #153: one immutable package shared by every host of a prepared pool (a copy per host cost its full size).
   std::shared_ptr<const SpawnablePackage> sharedPackage;
   const SpawnablePackage &packageData;
+  host::FrameInputPorts frameInputPorts; // #394
+  std::vector<PointSetCurveSlot> pointSetCurveSlots; // #394: of every scope of the package
+  void findPointSetCurveSlots();
   SpawnableHostOptions options;
   std::vector<CustomNodeDescriptor> projectDescriptors;
   bool executionDebugAttached = false;
+  bool instanceDebugAttached = false; // an instance had a debugger once: only then supportsSharedExecution looks at each
   bool callbackReuseSafe = true, callbackWorkerSafe = true, callbackPreparationSafe = true;
   void configureExecutionSafety() noexcept;
   Result recycleCpuWorld(TemplateState &state, InstanceInfo &instance) noexcept;
@@ -820,6 +825,7 @@ struct SpawnableHost::Impl final {
     return timeScale > 0 ? std::max(0.0, realElapsed - (effectElapsed - effectAt) / timeScale) : realElapsed;
   }
   HostQualitySnapshot quality{};
+  bool qualityPublished = false; // the root and every instance have it (setHostQuality)
   // #146: the project's default tier baked into the root render configuration ("defaultQualityTier"); used while the
   // game provides no tier (else High, compareHostQuality / Scalability).
   std::optional<HostQualityTier> packageDefaultTier;

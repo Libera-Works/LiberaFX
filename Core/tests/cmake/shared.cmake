@@ -68,10 +68,13 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
 endif()
 add_executable(liberafx_frame_inputs_tests tests/Host/FrameInputsTests.cpp)
 target_link_libraries(liberafx_frame_inputs_tests PRIVATE liberafx_runtime)
+target_compile_definitions(liberafx_frame_inputs_tests PRIVATE
+    LIBERAFX_FRAME_INPUTS_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/tests/Host/FrameInputs.expected.txt")
 add_test(NAME liberafx_frame_inputs_tests COMMAND liberafx_frame_inputs_tests)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_frame_inputs_fixture_tests
-        COMMAND liberafx_frame_inputs_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CameraSnowFollow.lfxp")
+        COMMAND liberafx_frame_inputs_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CameraSnowFollow.lfxp"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp")
 endif()
 add_executable(liberafx_json_tests tests/Package/JsonTests.cpp)
 target_link_libraries(liberafx_json_tests PRIVATE liberafx_runtime)

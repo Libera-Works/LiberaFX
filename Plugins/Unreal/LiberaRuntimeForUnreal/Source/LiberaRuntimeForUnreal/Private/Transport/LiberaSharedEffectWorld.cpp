@@ -279,6 +279,7 @@ class FWorlds
     // Gathers the queued frames into Frames (game thread): the effects still current, the scene depth, the budget.
     std::size_t Gather(UWorld *world, FState &state)
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_World_Gather);
         state.GatherStart = FPlatformTime::Seconds();
         Swap(state.Pending, state.Ready);
         auto count = std::size_t{};
@@ -339,6 +340,7 @@ class FWorlds
     {
         auto &state = *lifetime;
         if (state.bInFlight || state.Pending.IsEmpty() || !state.Executor) return;
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_World_Start);
         // An effect whose callbacks must run on the owner thread (not worker safe) keeps the frame on the game thread.
         for (const auto &next : state.Pending)
             if (auto *component = next.Component.Get(); component &&

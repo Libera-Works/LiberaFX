@@ -93,20 +93,27 @@ liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::Spawnab
     inputs.settings.detectReattach = bDetectReattach;
     inputs.settings.cameraCutDiscontinuity = bDetectCameraCut;
     inputs.beginFrame();
-    auto views = std::vector<std::string>{};
-    if (const auto result = liberafx::host::FrameInputs::cameraViews(host, views); result != liberafx::Result::Ok)
-        return result;
-    inputs.setCamera(liberafx::host::kLbGameView, ToCoreCameraSample(SampleLiberaGameView(*this)));
-    for (const auto& name : views)
     {
-        if (name == liberafx::host::kLbGameView) continue;
-        const auto view = FString(UTF8_TO_TCHAR(name.c_str()));
-        auto sample = FLiberaCameraViewSample{};
-        if (const auto* named = CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
-        inputs.setCamera(name, ToCoreCameraSample(sample));
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Advance_Camera);
+        const auto& ports = host.frameInputPorts(); // #394: most effects read no camera
+        if (ports.camerasResult != liberafx::Result::Ok) return ports.camerasResult;
+        if (liberafx::host::FrameInputs::needsGameCamera(host))
+            inputs.setCamera(liberafx::host::kLbGameView, ToCoreCameraSample(SampleLiberaGameView(*this)));
+        for (const auto& name : ports.views)
+        {
+            if (name == liberafx::host::kLbGameView) continue;
+            const auto view = FString(UTF8_TO_TCHAR(name.c_str()));
+            auto sample = FLiberaCameraViewSample{};
+            if (const auto* named = CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
+            inputs.setCamera(name, ToCoreCameraSample(sample));
+        }
     }
     // Owner Matrix: the owning actor's transform (#92). It is the only way an effect follows its actor; nothing
     // applies the actor transform implicitly. Core writes it only when the package reads it.
-    if (GetOwner()) inputs.setOwner(LiberaMatrixLanes(CurrentOwnerTransform().ToMatrixWithScale()), CurrentOwnerParentIdentity());
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Advance_Owner);
+        if (GetOwner()) inputs.setOwner(LiberaMatrixLanes(CurrentOwnerTransform().ToMatrixWithScale()), CurrentOwnerParentIdentity());
+    }
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Advance_Publish);
     return inputs.publish(host);
 }

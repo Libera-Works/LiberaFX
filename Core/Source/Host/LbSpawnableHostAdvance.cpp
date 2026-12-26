@@ -567,6 +567,14 @@ auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
   }
   auto next = snapshot;
   next.finish = impl_->quality.finish; // #290: the host's own
+  // #394: every engine gives the quality before every step, and it seldom changes: then no instance is visited. An instance
+  // made since then started with impl_->quality. A finishing effect gives its progress on this way in every frame.
+  if (impl_->qualityPublished && !next.finish.requested && next.availability == impl_->quality.availability && next.tier == impl_->quality.tier &&
+      next.source == impl_->quality.source) {
+    impl_->quality.frameSerial = next.frameSerial;
+    return Result::Ok;
+  }
+  impl_->qualityPublished = false; // until every instance has it
   auto result = impl_->rootInstance->setHostQuality(next);
   if (result != Result::Ok) {
     return result;
@@ -580,6 +588,7 @@ auto SpawnableHost::setHostQualityImpl(const HostQualitySnapshot &snapshot)
     }
   }
   impl_->quality = next;
+  impl_->qualityPublished = true;
   return Result::Ok;
 }
 

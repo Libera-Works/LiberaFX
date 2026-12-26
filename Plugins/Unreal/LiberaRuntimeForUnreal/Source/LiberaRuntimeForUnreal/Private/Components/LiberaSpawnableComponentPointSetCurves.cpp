@@ -74,7 +74,7 @@ void ULiberaSpawnableComponent::SetPointSetPoints(const FString& Slot, const TAr
 liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::SpawnableHost& host) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    const auto slots = host.pointSetCurveSlots();
+    const auto& slots = host.pointSetCurveSlots();
     if (!slots.empty())
     {
         const auto owner = SplineOwnerTransform(*this);

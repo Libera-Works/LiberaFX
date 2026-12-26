@@ -503,6 +503,7 @@ auto SpawnableHost::setDebugHooks(const SpawnableDebugTarget &target,
   if (result == Result::Ok)
   {
       impl_->findInstance(*state, target.scope.instanceId)->executionDebugAttached = hooks.beforeNode != nullptr;
+      impl_->instanceDebugAttached = impl_->instanceDebugAttached || hooks.beforeNode != nullptr;
   }
   return result;
 }
@@ -654,6 +655,8 @@ auto SpawnableHost::package() const noexcept -> const SpawnablePackage & {
   return impl_->packageData;
 }
 
+auto SpawnableHost::frameInputPorts() const noexcept -> const host::FrameInputPorts & { return impl_->frameInputPorts; }
+
 SpawnableHost::SpawnableHost(std::unique_ptr<Impl> impl) noexcept
     : impl_(std::move(impl)) {}
 SpawnableHost::~SpawnableHost()
@@ -708,6 +711,8 @@ auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
       return result;
     }
     impl->configureExecutionSafety();
+    impl->frameInputPorts = host::FrameInputPorts::of(impl->packageData);
+    impl->findPointSetCurveSlots();
     // #283: the Draw Matrix rows that follow the owner, from every scope's render configuration; and whether it draws.
     result = impl->loadOwnerDrawRows(impl->packageData.rootRenderConfiguration, impl->rootDraws, impl->rootGpuBirths);
     for (const auto &state : impl->templates)

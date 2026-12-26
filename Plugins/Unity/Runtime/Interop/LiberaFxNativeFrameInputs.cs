@@ -58,6 +58,8 @@ namespace LiberaFx.Unity
         private static extern NativeResult libera_frame_inputs_camera_views(ulong host, byte* destination, ulong capacity,
             out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern NativeResult libera_frame_inputs_needs_game_camera(ulong host, out uint needed);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern NativeResult libera_spawnable_host_emission_window(ulong host, uint scopeKind, byte* containerId,
             ulong instanceId, double stepStart, double scopeStart, double now, out uint open, out double seconds);
 
@@ -149,6 +151,14 @@ namespace LiberaFx.Unity
             var bytes = new byte[count];
             fixed (byte* data = bytes) result = libera_frame_inputs_camera_views(host.RuntimeHandle, data, count, out count);
             if (result == NativeResult.Ok) views = Encoding.UTF8.GetString(bytes, 0, (int)count).Split('\n');
+            return result;
+        }
+
+        /// <summary>The Game view's camera changes something in the package (#394): else it need not be given.</summary>
+        public static NativeResult NeedsGameCamera(NativeInstance.NativeSpawnableHostBase host, out bool needed)
+        {
+            var result = libera_frame_inputs_needs_game_camera(host.RuntimeHandle, out var value);
+            needed = value != 0;
             return result;
         }
 

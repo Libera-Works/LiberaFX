@@ -43,7 +43,7 @@ struct SpawnableCostTiming
 };
 namespace world_field { class Frame; class LingerGrid; }
 
-namespace host { struct ParameterDeltaUpdate; }
+namespace host { struct ParameterDeltaUpdate; struct FrameInputPorts; }
 
 // SpawnableHost::finish without a time limit.
 inline constexpr double kLbFinishWithoutTime = -1;
@@ -494,6 +494,8 @@ public:
     bool rootFinished() const noexcept;
     bool stopped() const noexcept; // #289: stopped (Stop, or a game-tag Stop that killed it): engines release it
     const SpawnablePackage& package() const noexcept;
+    // #394: the reserved ports of the package that FrameInputs writes (LbFrameInputs.h), found once in create.
+    const host::FrameInputPorts& frameInputPorts() const noexcept;
     Result cpuParticleCount(const std::uint8_t systemId[16], std::size_t& out) const noexcept;
     /// #109 counted drops of CPU particles (spawns beyond capacity, full event and signal queues) since the host started.
     CpuParticleWorld::Drops cpuParticleDrops() const noexcept;
@@ -587,7 +589,7 @@ public:
     // the most splines it holds. setPointSetCurve supplies spline `index` of a slot: `count` knots of 16 floats
     // (position 3, arrive 3, leave 3 as offsets from the knot, up 3, roll, scale 3) in host space; type 0 Bezier,
     // 1 Catmull-Rom. Call it again whenever the spline changes; count 0 clears it.
-    std::vector<PointSetCurveSlot> pointSetCurveSlots() const;
+    const std::vector<PointSetCurveSlot>& pointSetCurveSlots() const noexcept;
     Result setPointSetCurve(const char* slot, std::uint32_t index, std::uint32_t type, bool closed, const float* knots,
         std::uint32_t count) noexcept;
     // #105 External Points: any point list of the game (enemies, hits), vertices in host space, no triangles.

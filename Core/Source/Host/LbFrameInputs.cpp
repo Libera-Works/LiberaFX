@@ -61,30 +61,59 @@ auto effectLanes(const SpawnableHost& host, const HostTransform& transform, std:
 } // namespace frame_inputs_detail
 using namespace frame_inputs_detail;
 
-auto FrameInputs::cameraViews(const SpawnableHost& host, std::vector<std::string>& views) -> Result
+auto FrameInputPorts::of(const SpawnablePackage& package) -> FrameInputPorts
 {
-    views.clear();
+    auto found = FrameInputPorts{};
     auto base = std::string{}, view = std::string{};
-    for (const auto& port : host.package().gameIoPorts)
+    auto portViews = std::vector<std::string>{};
+    for (const auto& port : package.gameIoPorts)
     {
+        const auto* name = port.name.c_str();
+        found.owner = found.owner || port.kind == static_cast<std::uint8_t>(NamedIoKind::OwnerMatrix) ||
+            post_process::propertyIndex(name) >= 0;
+        const auto single = port.name == flagPort || port.name == kindPort;
+        if (single || port.name == previousPort || port.name == nextPort)
+        {
+            if (!inputProperty(port, single ? 1 : 16)) found.result = Result::InvalidBinary;
+            (port.name == flagPort ? found.flag : port.name == kindPort ? found.kind
+                : port.name == previousPort ? found.previous : found.next) = name;
+            continue;
+        }
         if (!splitCameraPort(port.name, base, view)) continue;
         const auto width = cameraPortWidth(base);
-        if (width == 0 || !inputProperty(port, width)) return Result::InvalidBinary;
-        if (std::find(views.begin(), views.end(), view) == views.end()) views.push_back(view);
+        if (width == 0 || !inputProperty(port, width))
+        {
+            found.camerasResult = found.result = Result::InvalidBinary;
+            continue;
+        }
+        if (std::find(found.views.begin(), found.views.end(), view) == found.views.end()) found.views.push_back(view);
+        portViews.push_back(view);
+        found.cameras.push_back({name, 0, width == 16 ? CameraValue::Matrix : width == 4 ? CameraValue::Projection
+            : base == cameraPrefix + "_VALID" ? CameraValue::Valid : CameraValue::Cut});
     }
-    const auto game = std::find(views.begin(), views.end(), kLbGameView);
-    if (game != views.end()) std::rotate(views.begin(), game, game + 1);
-    return Result::Ok;
+    const auto game = std::find(found.views.begin(), found.views.end(), kLbGameView);
+    if (game != found.views.end()) std::rotate(found.views.begin(), game, game + 1);
+    for (auto index = std::size_t{}; index < found.cameras.size(); ++index)
+        found.cameras[index].view = static_cast<std::uint32_t>(
+            std::find(found.views.begin(), found.views.end(), portViews[index]) - found.views.begin());
+    return found;
 }
 
-auto FrameInputs::needsOwner(const SpawnableHost& host) -> bool
+auto FrameInputs::cameraViews(const SpawnableHost& host, std::vector<std::string>& views) -> Result
 {
-    const auto& ports = host.package().gameIoPorts;
-    return std::any_of(ports.begin(), ports.end(), [](const SpawnablePackageGameIoPort& port) {
-        return port.kind == static_cast<std::uint8_t>(NamedIoKind::OwnerMatrix) ||
-            post_process::propertyIndex(port.name.c_str()) >= 0;
-    });
+    const auto& ports = host.frameInputPorts();
+    views.clear();
+    if (ports.camerasResult == Result::Ok) views = ports.views;
+    return ports.camerasResult;
 }
+
+auto FrameInputs::needsGameCamera(const SpawnableHost& host) -> bool
+{
+    const auto& ports = host.frameInputPorts();
+    return (!ports.views.empty() && ports.views.front() == kLbGameView) || ports.flag || ports.kind || ports.previous || ports.next;
+}
+
+auto FrameInputs::needsOwner(const SpawnableHost& host) -> bool { return host.frameInputPorts().owner; }
 
 void FrameInputs::reset()
 {
@@ -201,40 +230,22 @@ auto FrameInputs::publish(SpawnableHost& host) -> Result
 {
     const auto units = unitsPerMetre(host);
     decide(units);
-    auto base = std::string{}, viewName = std::string{};
-    const char* flag = nullptr;
-    const char* kind = nullptr;
-    const char* previous = nullptr;
-    const char* next = nullptr;
-    for (const auto& port : host.package().gameIoPorts)
+    const auto& ports = host.frameInputPorts();
+    if (ports.result != Result::Ok) return ports.result;
+    for (const auto& port : ports.cameras)
     {
-        if (port.name == flagPort || port.name == kindPort)
-        {
-            if (!inputProperty(port, 1)) return Result::InvalidBinary;
-            (port.name == flagPort ? flag : kind) = port.name.c_str();
-            continue;
-        }
-        if (port.name == previousPort || port.name == nextPort)
-        {
-            if (!inputProperty(port, 16)) return Result::InvalidBinary;
-            (port.name == previousPort ? previous : next) = port.name.c_str();
-            continue;
-        }
-        if (!splitCameraPort(port.name, base, viewName)) continue;
-        const auto width = cameraPortWidth(base);
-        if (width == 0 || !inputProperty(port, width)) return Result::InvalidBinary;
         const View* entry = nullptr;
         for (const auto& candidate : views_)
-            if (candidate.name == viewName && candidate.sampled) entry = &candidate;
+            if (candidate.sampled && candidate.name == ports.views[port.view]) entry = &candidate;
         const auto valid = entry && entry->sample.valid;
         auto result = Result::Ok;
-        if (width == 16)
+        if (port.value == FrameInputPorts::CameraValue::Matrix)
         {
             auto lanes = std::array<double, 16>{};
             if (valid && (result = effectLanes(host, entry->sample.transform, lanes)) != Result::Ok) return result;
-            result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
+            result = host.setGameProperty(port.name, lanes.data(), lanes.size());
         }
-        else if (width == 4)
+        else if (port.value == FrameInputPorts::CameraValue::Projection)
         {
             // #124: lengths in metres; mode 1 (orthographic) carries a height, mode 0 a vertical angle.
             auto values = std::array<double, 4>{};
@@ -243,19 +254,19 @@ auto FrameInputs::publish(SpawnableHost& host) -> Result
                 const auto& lens = entry->sample.projection;
                 values = {lens[0], lens[0] == 1 ? lens[1] / units : lens[1], lens[2], lens[3] / units};
             }
-            result = host.setGameProperty(port.name.c_str(), values.data(), values.size());
+            result = host.setGameProperty(port.name, values.data(), values.size());
         }
         else
         {
-            const auto value = (base == cameraPrefix + "_VALID" ? valid : valid && entry->cut) ? 1.0 : 0.0;
-            result = host.setGameProperty(port.name.c_str(), &value, 1);
+            const auto value = (port.value == FrameInputPorts::CameraValue::Valid ? valid : valid && entry->cut) ? 1.0 : 0.0;
+            result = host.setGameProperty(port.name, &value, 1);
         }
         if (result != Result::Ok) return result;
     }
 
     // #165: for the bones that give their velocity. An owner that is no transform moves nobody.
     if (hasOwner_) (void)host.setBoneOwner(owner_.data(), ownerJumped_);
-    if (hasOwner_ && needsOwner(host))
+    if (hasOwner_ && ports.owner)
     {
         const auto result = host.setOwnerMatrix(owner_.data(), owner_.size());
         // A forced root no longer reads inputs; without an Owner Matrix port the host still keeps the owner for the
@@ -267,15 +278,15 @@ auto FrameInputs::publish(SpawnableHost& host) -> Result
     {
         auto lanes = std::array<double, 16>{};
         const auto kindValue = static_cast<double>(report_.kind);
-        auto result = kind ? host.setGameProperty(kind, &kindValue, 1) : Result::Ok;
-        if (result == Result::Ok && previous && (result = effectLanes(host, report_.previous, lanes)) == Result::Ok)
-            result = host.setGameProperty(previous, lanes.data(), lanes.size());
-        if (result == Result::Ok && next && (result = effectLanes(host, report_.next, lanes)) == Result::Ok)
-            result = host.setGameProperty(next, lanes.data(), lanes.size());
+        auto result = ports.kind ? host.setGameProperty(ports.kind, &kindValue, 1) : Result::Ok;
+        if (result == Result::Ok && ports.previous && (result = effectLanes(host, report_.previous, lanes)) == Result::Ok)
+            result = host.setGameProperty(ports.previous, lanes.data(), lanes.size());
+        if (result == Result::Ok && ports.next && (result = effectLanes(host, report_.next, lanes)) == Result::Ok)
+            result = host.setGameProperty(ports.next, lanes.data(), lanes.size());
         if (result != Result::Ok) return result;
     }
     const auto flagValue = frameDiscontinuity_ ? 1.0 : 0.0;
-    return flag ? host.setGameProperty(flag, &flagValue, 1) : Result::Ok;
+    return ports.flag ? host.setGameProperty(ports.flag, &flagValue, 1) : Result::Ok;
 }
 
 auto emissionWindow(double stepStart, double scopeStart, double now, double end) noexcept -> EmissionWindow
