@@ -1,0 +1,8 @@
+{
+  "Nodes": [
+    { "Id": "10000000-0000-4000-8000-000000000001", "Kind": "Old", "Name": "Outer", "X": 1, "Y": 2, "extra": "kept",
+      "ChildGraph": { "Nodes": [{ "Id": "10000000-0000-4000-8000-000000000002", "Kind": "Old", "Name": "Inner", "X": 0, "Y": 0 }], "Connections": [] } },
+    { "Id": "10000000-0000-4000-8000-000000000003", "Kind": "Float", "Name": "Value", "X": 0, "Y": 0 }
+  ],
+  "Connections": [{ "SourceNodeId": "10000000-0000-4000-8000-000000000003", "TargetNodeId": "10000000-0000-4000-8000-000000000001", "TargetPortId": "in" }]
+}

@@ -20,7 +20,7 @@
   "layers": {
     "ui": ["Editor/Views/**", "**/*.axaml", "Editor/Assets/Translations/**"],
     "editor": ["Editor/ViewModels/**"],
-    "compiler": ["Converter/Cpu/**", "Editor/Services/Dependencies/**", "Editor/Models/Dependencies/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**", "Editor/Services/Preview/**", "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**", "Converter/**", "SDK/*.json", "Converter/Cli/**"],
+    "compiler": ["Conversion/**", "Converter/Cpu/**", "Editor/Services/Dependencies/**", "Editor/Models/Dependencies/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**", "Editor/Services/Preview/**", "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**", "Converter/**", "SDK/*.json", "Converter/Cli/**"],
     "runtime": ["Core/**", "Plugins/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**"]
   },
   "sharedStyles": {
@@ -28,7 +28,7 @@
     "tests": ["--window-layout", "--settings-fonts", "--gpu-editor", "--graph-ux"]
   },
   "ownership": {
-    "required": ["Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/**", "Editor/Services/**", "Editor/Assets/Translations/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Tags/**", "Editor/Assets/Polymorphism/**", "Editor/App.axaml", "Editor/App.axaml.cs", "Core/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**", "Converter/**", "SDK/*.json"],
+    "required": ["Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/**", "Editor/Services/**", "Editor/Assets/Translations/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Tags/**", "Editor/Assets/Polymorphism/**", "Editor/App.axaml", "Editor/App.axaml.cs", "Core/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**", "Conversion/**", "Converter/**", "SDK/*.json"],
     "everything": [
       "Core/CMakeLists.txt",
       "Core/tests/cmake/shared.cmake",
@@ -6695,6 +6695,25 @@
         "unreal": ["Libera.Runtime.ReferenceEffects"],
         "godot": ["reference_effects_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaReferenceEffectsVerification.Run"]
+      }
+    },
+    {
+      "id": "file-conversion",
+      "title": "File Conversion",
+      "group": "core",
+      "summary": "Opens files of earlier versions: one step for each version on the raw JSON, run in order through every graph; a node that cannot be converted waits in a sealed card (#564).",
+      "paths": [
+        "Conversion/**",
+        "Tests/ConversionChainTests.cs",
+        "Tests/Fixtures/ConversionPairs/**",
+        "docs/design/file-conversion.md"
+      ],
+      "dependsOn": ["format-versions", "project-files"],
+      "tests": {
+        "dotnet": ["--conversion-chain"]
+      },
+      "smoke": {
+        "dotnet": ["--conversion-chain"]
       }
     },
     {

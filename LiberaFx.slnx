@@ -11,6 +11,10 @@
     <Project Path="Converter/Gpu/LiberaFx.Converter.Gpu.csproj" />
     <Project Path="Converter/UnrealExport/LiberaGpu.UnrealExport.csproj" />
   </Folder>
+  <Folder Name="/Conversion/">
+    <Project Path="Conversion/LiberaFx.Conversion/LiberaFx.Conversion.csproj" />
+    <Project Path="Conversion/LiberaFx.Conversion.Contracts/LiberaFx.Conversion.Contracts.csproj" />
+  </Folder>
   <Folder Name="/SDK/">
     <Project Path="SDK/LiberaFx.Extensions.Abstractions/LiberaFx.Extensions.Abstractions.csproj" />
     <Project Path="SDK/LiberaFx.Inspector.Abstractions/LiberaFx.Inspector.Abstractions.csproj" />

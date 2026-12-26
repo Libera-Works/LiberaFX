@@ -1,6 +1,6 @@
 # Opening files of earlier versions: the chain of steps (#564)
 
-Status: decided 2026-12-26, not built yet. The interface is agreed with the author of the first step (#562).
+Status: decided 2026-12-26. Built: the frame (item 1 of the order of work); no step and no caller yet. The interface is agreed with the author of the first step (#562).
 What a file holds and which numbers it has: [format-versions.md](format-versions.md).
 
 ## In one paragraph
@@ -14,8 +14,9 @@ the command line to convert a folder.
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Frame | `Conversion/LiberaFx.Conversion` | finds the steps to run, walks through the file, collects the report |
-| Step | `Conversion/Steps/<Name>/`, one project and one DLL each | converts one graph level |
+| Contracts | `Conversion/LiberaFx.Conversion.Contracts` | what a step is built against |
+| Frame | `Conversion/LiberaFx.Conversion` | has the list of the steps (`ConversionSteps`), finds the steps to run, walks through the file, collects the report |
+| Step | `Conversion/Steps/<Name>/`, one project and one DLL each, `LiberaFx.Conversion.<Name>` | converts one node at a time, in its graph |
 | Callers | `ProjectDocumentReader`, `GroupAssetLibrary`, the Point Set library, paste, the command line, MCP | give bytes, get bytes and a report |
 
 The frame and the steps reference neither the editor nor the converter, and no step references another one. A test checks the
@@ -28,19 +29,21 @@ public interface IConversionStep
 {
     string Id { get; }                 // "gpu-kernels-to-nodes"
     string Title { get; }              // one line for the report
-    bool IsOldForm(JsonObject node);   // only for steps without a version number, see below
-    void Convert(GraphLevel level);
+    bool IsOldForm(JsonObject node);   // the nodes that this step converts
+    void Convert(GraphLevel level, JsonObject node);
 }
 ```
 
 `GraphLevel` is one graph at any depth:
 
-- `Nodes` and `Connections` as `JsonArray`, free to change. `Old` lists the nodes that this step has to convert: all of them, or
-  only one when a sealed card is tried again (see below); its neighbours are then already in a newer form.
-  `Owner` is the node that holds this graph, or null at the top.
+- `Nodes` and `Connections` as `JsonArray`, free to change; `Owner` is the node that holds this graph, or null at the top.
+- A step gets its nodes one by one, so that one that fails does not take the others with it. When a sealed card is tried again (see
+  below), the nodes around it are already in a newer form.
 - `NewId(oldId, role)` makes the id of a new node. The same input always gives the same id, so the states of the Undo history and
   the copies of a linked module still agree with each other.
-- `Report(node, kind, text)` with the kinds *changed*, *please check* and *could not convert*. The frame adds the path of names.
+- `Report(node, kind, text)` with the kinds *changed* and *please check*. The frame adds the path of names, and writes a line with the
+  title of the step when the step says nothing.
+- `throw new CouldNotConvertException(reason)` when a node cannot be converted. Any other exception does the same.
 
 For a GPU particle the step reaches the node, the program in its `gpuState` and its child graph, and may replace all three.
 
@@ -51,8 +54,8 @@ For a GPU particle the step reaches the node, the program in its `gpuState` and 
 2. **Graphs that a step creates are not visited again** in the same step. The next step sees them.
 3. **"Could not convert" seals the whole node** as it was before the step, with its inner graphs. The rest of the file goes on.
 4. **Order is kept** (nodes, connections, kernels), and fields that nobody knows are kept.
-5. **Ids of nodes and of pins that can be seen from outside stay.** The frame compares them before and after a step and fails if one
-   is gone without a report line.
+5. **Ids of nodes and of pins that can be seen from outside stay.** The frame compares them before and after, and
+   treats a node as not converted if one is gone without a report line.
 6. A node that cannot be converted is a sealed card in an Undo state, too. Only a state that cannot be read at all is left out, and
    the report says how many. The project opens in any case.
 
@@ -75,10 +78,10 @@ no step would look at it again. So the frame puts a sealed card in its place:
 - **It cannot run and stops the export.** Leaving it out is the author's choice: delete or replace the card. There is no option that
   exports without it.
 - **Each opening tries it again.** The frame puts the raw node back, with the name, position and id that the card has now, and runs the
-  steps from the version of the card up to today, on this node only (`Old`). If the id is another one because the card was copied, the
+  steps from the version of the card up to today, on this node only. If the id is another one because the card was copied, the
   ids inside are made new with `NewId`. If it works, the report says so, and the project is marked as changed. If not, the card stays
   exactly as it was, and the project is not marked as changed.
-- **Steps leave sealed cards alone.** A step never gets one in `Old`, and a step that moves nodes moves the card as a whole.
+- **Steps leave sealed cards alone.** A step never gets one to convert, and a step that moves nodes moves the card as a whole.
 - **A step can be repaired after its release.** Its old pairs of test files stay, new ones are added.
 
 ## Which steps run

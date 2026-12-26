@@ -15,7 +15,7 @@ the layer of each changed file:
 Tests have layers too: **ui** (the .NET switches that drive the feature's views), **logic** (the other
 .NET switches), **native** (ctest) and **engine** (Unreal, Godot, Unity).
 
-Every tracked file under `Editor/Views/**`, `Editor/ViewModels/**`, `Editor/Models/**`, `Editor/Services/**`, `Editor/Assets/Translations/**`, `Editor/Assets/Nodes/**`, `Editor/Assets/Enums/**`, `Editor/Assets/Tags/**`, `Editor/Assets/Polymorphism/**`, `Editor/App.axaml`, `Editor/App.axaml.cs`, `Core/**`, `SDK/LiberaFx.Shaders.Abstractions/**`, `SDK/LiberaFx.Shaders.Backends/**`, `Converter/**`, `SDK/*.json` must belong to a feature (`Select-Tests.py --check` fails otherwise). Files shared by every feature, such as the C ABI,
+Every tracked file under `Editor/Views/**`, `Editor/ViewModels/**`, `Editor/Models/**`, `Editor/Services/**`, `Editor/Assets/Translations/**`, `Editor/Assets/Nodes/**`, `Editor/Assets/Enums/**`, `Editor/Assets/Tags/**`, `Editor/Assets/Polymorphism/**`, `Editor/App.axaml`, `Editor/App.axaml.cs`, `Core/**`, `SDK/LiberaFx.Shaders.Abstractions/**`, `SDK/LiberaFx.Shaders.Backends/**`, `Conversion/**`, `Converter/**`, `SDK/*.json` must belong to a feature (`Select-Tests.py --check` fails otherwise). Files shared by every feature, such as the C ABI,
 the draw description, frame inputs, JSON and the engine plugin manifests, are listed instead under
 `ownership.everything` and run every test (84 entries).
 
@@ -48,6 +48,7 @@ flowchart LR
     game_api_signals["Hear one Signal by name"]
     global_game_io["Global Game I/O"]
     unity_struct_sizes["Unity Struct Sizes"]
+    file_conversion["File Conversion"]
   end
   subgraph authoring_group ["Editor and authoring"]
     effect_node["Effect node"]
@@ -452,6 +453,8 @@ flowchart LR
   reference_effects --> samples
   reference_effects --> cpu_particles
   reference_effects --> direct_draw
+  file_conversion --> format_versions
+  file_conversion --> project_files
   past_assets --> project_files
   past_assets --> samples
   past_assets --> spawnable_package
@@ -487,7 +490,7 @@ flowchart LR
 Version constants and compatibility contract shared by the editor, the package writer and every runtime reader.
 
 - Depends on: nothing
-- Used by: `spawnable-package`, `vfx-program`
+- Used by: `file-conversion`, `spawnable-package`, `vfx-program`
 - Files: `Core/tests/cmake/format-versions.cmake`, `Editor/Models/FormatVersions.cs`, `Core/include/liberafx/engine/Package/LbFormatVersions.h`, `SDK/*.json`, `Tests/FormatVersionContractTests.cs`, `Core/tests/Package/SpawnablePackageVersionTests.cpp`
 
 | Layer | Kind | Tests |
@@ -825,6 +828,18 @@ The sizes that Unity's C# copies of the C structs are checked with are written b
 | --- | --- | --- |
 | Native | ctest | `liberafx_unity_struct_sizes_tests` (smoke) |
 
+#### File Conversion (`file-conversion`)
+
+Opens files of earlier versions: one step for each version on the raw JSON, run in order through every graph; a node that cannot be converted waits in a sealed card (#564).
+
+- Depends on: `format-versions`, `project-files`
+- Used by: nothing
+- Files: `Conversion/**`, `Tests/ConversionChainTests.cs`, `Tests/Fixtures/ConversionPairs/**`, `docs/design/file-conversion.md`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--conversion-chain` (smoke) |
+
 ### Editor and authoring
 
 #### Effect node (`effect-node`)
@@ -931,7 +946,7 @@ Application shell: main window, docking and layout presets, settings, themes, fo
 Project documents, archives and dependencies, graph revision diff and file comparison against version control.
 
 - Depends on: `graph-model`
-- Used by: `mcp`, `past-assets`
+- Used by: `file-conversion`, `mcp`, `past-assets`
 - Files: `Editor/Models/Project/**`, `Editor/Services/Project/GraphComparisonFile.cs`, `Editor/Services/Project/GraphConversionPresentation.cs`, `Editor/Services/Project/GraphRevisionDiff.cs`, `Editor/Services/Project/ProjectArchive.cs`, `Editor/Views/Windows/ExportArchiveWindow*`, `Editor/Services/Project/ProjectAssetRoot.cs`, `Editor/Services/Project/ProjectDependencyCollector.cs`, `Editor/Services/Project/ProjectDocumentReader.cs`, `Editor/Services/Project/ProjectFileService.cs`, `Editor/Views/Windows/GraphFileComparisonWindow.cs`, `Editor/Views/Graph/GraphComparisonView.cs`, `Editor/Views/Panels/RevisionHistoryWindow.cs`, `Tests/GraphRevisionDiffTests.cs`, `Tests/ProjectArchiveTests.cs`
 - Translations: `RevisionScopes.*`, `Vcs.*`
 

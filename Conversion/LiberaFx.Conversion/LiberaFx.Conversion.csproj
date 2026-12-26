@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- #564: opens files of earlier versions through a chain of steps (docs/design/file-conversion.md). It references the
+       contracts and the steps (Conversion/Steps), never the editor or the converter. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LiberaFx.Conversion.Contracts\LiberaFx.Conversion.Contracts.csproj" />
+  </ItemGroup>
+</Project>

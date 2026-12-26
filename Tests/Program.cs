@@ -771,6 +771,12 @@ internal static class Program
             LiberaFx.Tests.MorphColorTests.WriteFixtures(morphColorDirectory);
             return;
         }
+        if (args is ["--conversion-chain"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ConversionChainTests.Run();
+            return;
+        }
         if (args is ["--math-precision"])
         {
             InitializeIsolatedUi();
