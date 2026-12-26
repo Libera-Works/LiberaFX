@@ -87,7 +87,7 @@ A curve through points that you place. Particles start on it or run along it.
 | **Pick** | What you see |
 | --- | --- |
 | **Curve sweep (over time)** | One flame runs along the curve |
-| **Curve uniform (per spawn)** | Particles at equal distances on the whole curve |
+| **Curve uniform (for bursts)** | Particles at equal distances on the whole curve |
 | **Surface (by area)** | Particles at random places on the whole curve |
 
 With few **Sweep seconds** the flame runs fast and leaves gaps between the particles. With many it creeps, and the particles look like one line.

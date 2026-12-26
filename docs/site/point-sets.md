@@ -340,7 +340,7 @@ The source card says which case applies: **GPU · readers see the previous frame
 1. Open `Assets/Samples/CpuCurveSweep.lfxproj` and play the preview. Sparks are born from a point that runs round a loop every 2 seconds.
 2. Open the **Attribute Graph** card. **Loop curve** (a Procedural Spline, Closed) feeds the **Point Set Output** named `Loop`.
 3. Double-click the Point Set Output. Drag a knot in the 3D view and watch the sparks follow the new shape.
-4. Back in the particle's Spawn stage, select **Place on the surface** (Point Set Sample). **Pick** is **Curve sweep (over time)** and **Sweep seconds** is 2. Try **Curve uniform (per spawn)** or **Surface (by area)**.
+4. Back in the particle's Spawn stage, select **Place on the surface** (Point Set Sample). **Pick** is **Curve sweep (over time)** and **Sweep seconds** is 2. Try **Curve uniform (for bursts)** or **Surface (by area)**.
 
 Two more samples use such a loop:
 
@@ -372,7 +372,7 @@ CPU and GPU particles read a curve the same way. On other Point Sets, **Binormal
 | --- | --- |
 | **Curve (at u)** | at the global u given by **Index**: 0 is the start, 1 the end, by length (closed curves wrap) |
 | **Curve sweep (over time)** | at u = effect time ÷ **Sweep seconds**, so the emitter runs along the curve like a fuse |
-| **Curve uniform (per spawn)** | the particles spawned in one step spread evenly along the curve: a burst of 64 on a closed curve lands at u = 0, 1/64, 2/64 … It is for bursts. With a rate only a few are born in each step, always at the same places: 120 a second at 60 frames a second come from two points of the curve. Take **Surface** (anywhere on the curve) or **Curve sweep** for a rate |
+| **Curve uniform (for bursts)** | the particles spawned in one step spread evenly along the curve: a burst of 64 on a closed curve lands at u = 0, 1/64, 2/64 … It is for bursts. With a rate only a few are born in each step, always at the same places: 120 a second at 60 frames a second come from two points of the curve. Take **Surface** (anywhere on the curve) or **Curve sweep** for a rate. The card and **Window → Graph problems** tell you when the two come together |
 
 **Surface (by area)** still picks a random place, by length. Store the Location with **Particle Stage Output ▸ Location** to keep the particle's u for later stages.
 

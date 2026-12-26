@@ -93,7 +93,7 @@
           },
           {
             "value": "uniform",
-            "name": "Curve uniform (per spawn)",
+            "name": "Curve uniform (for bursts)",
             "displayNameKey": "PointSet.Domain.Uniform"
           }
         ]
