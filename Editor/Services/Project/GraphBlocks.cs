@@ -28,6 +28,63 @@ internal sealed class GraphBlocks(Func<string, Guid>? ids = null)
 
     public void Take(Guid node) { if (_current is { } title) _block[node] = title; }
 
+    /// <summary>The same blocks as Graph Groups: each is one card with its values as pins. <paramref name="alone"/> names the nodes that stay beside the
+    /// groups, such as what a stage gives and gets.</summary>
+    public GraphSnapshot BuildGroups(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> wires, Func<GraphNodeSnapshot, bool> alone)
+    {
+        var byId = all.ToDictionary(node => node.Id);
+        string? Of(Guid id) => alone(byId[id]) ? null : _block.GetValueOrDefault(id, _blocks[^1].Title);
+        var groups = _blocks.Where(block => all.Any(node => Of(node.Id) == block.Title)).ToDictionary(block => block.Title, block => (Id: NewId("group " + block.Title), block.Text,
+            Nodes: all.Where(node => Of(node.Id) == block.Title).ToList(), Edges: new List<GraphConnectionSnapshot>()));
+        var edges = new List<GraphConnectionSnapshot>();
+        var outputs = new Dictionary<(Guid, string?), Guid>();
+        var inputs = new Dictionary<(Guid, string?, string), Guid>();
+        Guid Boundary(string title, string direction, GraphNodeSnapshot source, string? port)
+        {
+            var definition = GraphNodeDefinition.Find(source.Kind)!;
+            var type = (definition.OutputPorts?.FirstOrDefault(item => item.Id == port)?.PortType ?? definition.PortType).ToString();
+            var kind = GraphNodeDefinition.All.Single(item => item.TypeName == direction + type switch { "FloatX2" => "Vector2", "FloatX3" => "Vector3", "FloatX4" => "Vector4", _ => type });
+            var name = alone(source) && port is not null && definition.OutputPorts is { Count: > 1 } ? char.ToUpperInvariant(port[0]) + port[1..] : source.Name;
+            var node = new GraphNodeSnapshot(NewId($"{direction} {source.Name}.{port} of {title}"), kind.Kind, name, 0, 0, kind.PortType, kind.PortCategory);
+            groups[title].Nodes.Add(node);
+            return node.Id;
+        }
+        foreach (var wire in wires)
+        {
+            var (from, to) = (Of(wire.SourceNodeId), Of(wire.TargetNodeId));
+            if (from == to) { (from is null ? edges : groups[from].Edges).Add(wire); continue; }
+            var (source, port) = (wire.SourceNodeId, wire.SourcePortId);
+            var key = (source, port);
+            if (from is not null)
+            {
+                if (!outputs.TryGetValue(key, out var output))
+                {
+                    outputs[key] = output = Boundary(from, "GroupOutput", byId[source], port);
+                    groups[from].Edges.Add(new(source, output, null, port));
+                }
+                (source, port) = (groups[from].Id, GroupBoundarySchema.OutputPortId(output));
+            }
+            if (to is null) { edges.Add(new(source, wire.TargetNodeId, wire.TargetPortId, port)); continue; }
+            if (!inputs.TryGetValue((key.Item1, key.Item2, to), out var input))
+            {
+                inputs[(key.Item1, key.Item2, to)] = input = Boundary(to, "GroupInput", byId[key.Item1], key.Item2);
+                edges.Add(new(source, groups[to].Id, GroupBoundarySchema.InputPortId(input), port));
+            }
+            groups[to].Edges.Add(new(input, wire.TargetNodeId, wire.TargetPortId));
+        }
+        var card = GraphNodeDefinition.All.Single(item => item.TypeName == "GraphGroup");
+        var comment = GraphNodeDefinition.Find(GraphNodeKind.Comment)!;
+        var nodes = all.Where(node => Of(node.Id) is null).ToList();
+        foreach (var (title, group) in groups)
+        {
+            var frame = new GraphNodeSnapshot(NewId("text of " + title), comment.Kind, title, 0, 0, comment.PortType, comment.PortCategory,
+                Parameters: [new("text", "string", JsonSerializer.SerializeToElement(group.Text))]);
+            var inside = SnapshotLayout.Arrange([.. group.Nodes, frame], group.Edges, group.Nodes.ToDictionary(node => node.Id, _ => frame.Id));
+            nodes.Add(new(group.Id, card.Kind, title, 0, 0, card.PortType, card.PortCategory, ChildGraph: new(inside, [.. group.Edges])));
+        }
+        return new(SnapshotLayout.Arrange(nodes, edges), edges.ToArray());
+    }
+
     public GraphSnapshot Build(IReadOnlyList<GraphNodeSnapshot> all, IReadOnlyList<GraphConnectionSnapshot> wires)
     {
         if (_blocks.Count == 0) return new(SnapshotLayout.Arrange(all, wires), wires.ToArray());

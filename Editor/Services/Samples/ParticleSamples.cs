@@ -456,6 +456,9 @@ public static partial class ParticleSamples
         private readonly List<GraphConnectionSnapshot> _edges = [];
         private readonly GraphBlocks _blocks = new();
         public GraphSnapshot Graph => _blocks.Build(_nodes, _edges);
+        // The blocks of a particle's stage as Graph Groups; what only a stage can hold stands beside them.
+        public GraphSnapshot StageInGroups => _blocks.BuildGroups(_nodes, _edges, node => node.Kind.Value is "CpuParticleStageEvent" or "CpuParticleEmitterInput" or "CpuParticleAttributesInput" or "CpuParticleAttributesOutput" or "CpuParticleSpawnIndex" ||
+            CpuParticleSchema.IsBoundary(node.Kind) || node.GroupAsset is not null);
         // From here on, new nodes belong to this block (#358). A name used before goes on with that block.
         public void Block(string title, string text = "") => _blocks.Begin(title, text);
         // The picture of the current block, in the corner of its frame.
