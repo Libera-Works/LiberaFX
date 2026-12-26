@@ -7,5 +7,5 @@ public static class ConversionSteps
     public static IReadOnlyList<IConversionStep> Numbered { get; } = [];
 
     /// <summary>Until the RC every file says version 1: these find the old form by the content of a node. Deleted at the RC.</summary>
-    public static IReadOnlyList<IConversionStep> Practice { get; } = [];
+    public static IReadOnlyList<IConversionStep> Practice { get; } = [new GpuKernelsToNodesStep()];
 }
