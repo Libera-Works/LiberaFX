@@ -375,7 +375,7 @@ range is kept in seconds, so changing **FPS** keeps it. The MCP tool
 
 #### Preview motion: move the effect while you watch {#preview-motion}
 
-**Preview motion** (above the transport) moves the effect's owner in the
+**Preview motion** (the button at the left of the playback tools; its panel stays open until you click the button again or press Escape) moves the effect's owner in the
 connected engine previews, so you can check what depends on movement: **Spawn
 per Unit Distance**, **Inherit Velocity**, trails and ribbons. The owner reaches
 the effect through its **Owner Matrix**, as in a game; an effect without an Owner

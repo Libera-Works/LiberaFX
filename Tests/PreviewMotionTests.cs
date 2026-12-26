@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -19,6 +18,7 @@ internal static class PreviewMotionTests
         Instances();
         Playback();
         Persistence();
+        if (Environment.GetEnvironmentVariable("LIBERAFX_PROCEDURAL_UI_PROOF") is { Length: > 0 }) Picture();
         Pad();
         PreviewMotionGraphTests.Run();
         Console.WriteLine("Preview motion (orbit, drag by hand, path; saved in the project) passed.");
@@ -267,22 +267,63 @@ internal static class PreviewMotionTests
             window.UpdateLayout();
             Require(playback.MotionSettings.PathPoints.Count == 2, "The pad shows the path.");
 
-            var transport = new PlaybackTransport { DataContext = playback };
+            var transport = new PlaybackTransport { DataContext = playback, ShowFrameTools = true };
             window.Content = transport;
-            window.UpdateLayout();
-            var expander = transport.GetLogicalDescendants().OfType<Expander>().First();
-            expander.IsExpanded = true;
-            window.UpdateLayout();
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
+            window.Width = 1400;
+            void Pump() { window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            Pump();
+            // The groups of the bar: each has the same height, and the panel of the motion does not move them.
+            Rect[] Groups() => [.. ((Panel)transport.Content!).Children.Where(child => child.IsVisible && child.Bounds.Height > 0).Select(child => child.Bounds)];
+            var closed = Groups();
+            Require(closed.Length == 4 && closed.All(group => Math.Abs(group.Height - closed[1].Height) <= 2 && (group.Y >= closed[1].Bottom || Math.Abs(group.Center.Y - closed[1].Center.Y) <= 1)),
+                "The button of the motion is as tall as the tools beside it: " + string.Join("; ", closed));
+            var button = transport.FindControl<Avalonia.Controls.Primitives.ToggleButton>("MotionButton")!;
+            InProcessInput.Click(button, window);
+            Pump();
+            Require(Groups().SequenceEqual(closed), "The open panel leaves the bar as it was: " + string.Join("; ", Groups()) + ", before " + string.Join("; ", closed));
+            var popup = transport.FindControl<Avalonia.Controls.Primitives.Popup>("MotionPopup")!;
+            CardGraphTests.Proof(transport.FindControl<Border>("MotionPanel")!, "motion-panel.png");
+            Require(popup is { IsOpen: true, IsLightDismissEnabled: false }, "A click elsewhere, as in the engine, does not close the pad.");
             var shown = transport.FindControl<PreviewMotionPad>("MotionPad");
             var add = transport.FindControl<Button>("AddPathPoint");
             Require(shown is { IsEffectivelyVisible: true } && add is { IsEffectivelyVisible: true },
                 "The Preview motion panel shows the pad and Add point for a path.");
-            InProcessInput.Click(add!, window);
+            add!.Command!.Execute(null);
             Require(playback.MotionSettings.PathPoints.Count == 3, "Add point adds the pad's place.");
+            // What was typed counts when the button closes the panel.
+            var points = transport.FindControl<TextBox>("PathPoints")!;
+            points.Focus();
+            points.Text = "0, 0, 0\n7, 0, 0";
+            InProcessInput.Click(button, window);
+            Pump();
+            Require(!popup.IsOpen && playback.MotionSettings.PathPoints is [_, { X: 7 }], "The button closes the panel, and the last number typed is kept.");
         }
         finally { window.Close(); }
+    }
+
+    private static void Picture()
+    {
+        var localization = LiberaFx.Services.Settings.LocalizationService.Shared;
+        var language = localization.SelectedLanguage;
+        localization.SelectedLanguage = localization.Languages.Single(item => item.Id == "ja");
+        _ = new LiberaFx.Services.Settings.ThemeSettingsService();
+        using var playback = new EditorPlayback();
+        var bar = new Border { Padding = new(10), Child = new PlaybackTransport { DataContext = playback, ShowFrameTools = true } };
+        bar.Bind(Border.BackgroundProperty, bar.GetResourceObservable("EffectSurfaceBrush"));
+        var window = new Window { Width = 1700, SizeToContent = SizeToContent.Height, Content = bar, ShowActivated = false };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            CardGraphTests.Proof(bar, "playback-bar.png");
+        }
+        finally
+        {
+            window.Close();
+            localization.SelectedLanguage = language;
+        }
     }
 
     private static double Distance(double[] a, double[] b) =>

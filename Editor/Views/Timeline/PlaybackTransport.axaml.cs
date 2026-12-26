@@ -24,5 +24,12 @@ public partial class PlaybackTransport : UserControl
         ComboBoxTexts.KeepChoice(MotionRelease, () => playback()?.DragRelease);
         ComboBoxTexts.KeepChoice(MotionPathEnd, () => playback()?.PathEnd);
         ComboBoxTexts.KeepChoice(QualityBox, () => playback()?.Quality);
+        MotionPanel.KeyDown += (_, e) =>
+        {
+            if (e.Key != Avalonia.Input.Key.Escape) return;
+            MotionPopup.IsOpen = false;
+            MotionButton.Focus();
+            e.Handled = true;
+        };
     }
 }

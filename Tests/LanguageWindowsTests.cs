@@ -225,7 +225,8 @@ internal static class LanguageWindowsTests
             if (control is ComboBox { SelectedIndex: < 0, ItemCount: > 0 }) Add(Empty + Place(control));
             if (control is ComboBox box) foreach (var item in box.Items) Add(item is ContentControl choice ? choice.Content as string : item as string);
 
-            void Add(string? word) { if (!string.IsNullOrWhiteSpace(word)) words.TryAdd(word, Place(control)); }
+            // A figure has no language: the bar has another height in each, and with it the zoom at which a graph opens is another.
+            void Add(string? word) { if (word is not null && word.Any(char.IsLetter)) words.TryAdd(word, Place(control)); }
         }
         return words;
     }

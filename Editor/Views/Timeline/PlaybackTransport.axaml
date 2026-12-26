@@ -7,73 +7,91 @@
              x:DataType="servicesPreview:EditorPlayback"
              x:Name="Transport">
     <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="4" VerticalAlignment="Center">
-        <Expander Header="{DynamicResource Text.Timeline.Motion}" ExpandDirection="Down">
-            <StackPanel Spacing="4" Margin="6" MaxWidth="260">
-                <ComboBox x:Name="MotionKind" ItemsSource="{Binding MotionOptions}" SelectedIndex="{Binding Motion}" MinWidth="100"
-                          AutomationProperties.Name="{DynamicResource Text.Timeline.Motion}" />
-                <StackPanel Spacing="4" IsVisible="{Binding IsOrbitMotion}">
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionRadius}" />
-                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Text="{Binding MotionRadiusText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionSpeed}" />
-                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="100" Text="{Binding MotionSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
-                </StackPanel>
-                <StackPanel Spacing="4" IsVisible="{Binding IsGraphMotion}">
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionGraphHelp}" TextWrapping="Wrap" Opacity="0.75" />
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
-                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" x:Name="GraphCopies" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
-                    <Button x:Name="EditMotionGraph" Content="{DynamicResource Text.Timeline.MotionEditGraph}" Command="{Binding EditMotionGraphCommand}" />
-                    <TextBlock x:Name="MotionProblem" Text="{Binding MotionProblem}" IsVisible="{Binding HasMotionProblem}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource EffectErrorBrush}" />
-                    <Button x:Name="ShowMotionProblem" Content="{DynamicResource Text.Timeline.MotionShowNode}" Command="{Binding ShowMotionProblemCommand}"
-                            IsVisible="{Binding HasMotionProblemNode}" />
-                </StackPanel>
-                <StackPanel Spacing="4" IsVisible="{Binding ShowMotionPad}">
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPadHelp}" TextWrapping="Wrap" Opacity="0.75" />
-                    <viewsTimeline:PreviewMotionPad x:Name="MotionPad" Extent="{Binding MotionPadExtent}" HorizontalAlignment="Left" />
-                    <Grid ColumnDefinitions="Auto,64" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
-                        <TextBlock Text="{DynamicResource Text.Timeline.MotionHeight}" VerticalAlignment="Center" />
-                        <TextBox viewsControls:NumberDrag.Kind="Real" Grid.Column="1" x:Name="MotionHeight" Text="{Binding DragHeightText, UpdateSourceTrigger=LostFocus}" />
-                        <TextBlock Grid.Row="1" Text="{DynamicResource Text.Timeline.MotionPadExtent}" VerticalAlignment="Center" />
-                        <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0.01" Grid.Row="1" Grid.Column="1" Text="{Binding MotionPadExtentText, UpdateSourceTrigger=LostFocus}" />
-                    </Grid>
-                </StackPanel>
-                <StackPanel Spacing="4" IsVisible="{Binding IsDragMotion}">
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionRelease}" />
-                    <ComboBox x:Name="MotionRelease" ItemsSource="{Binding DragReleaseOptions}" SelectedIndex="{Binding DragRelease}" MinWidth="100" />
-                </StackPanel>
-                <StackPanel Spacing="4" IsVisible="{Binding IsPathMotion}">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <Button x:Name="AddPathPoint" Content="{DynamicResource Text.Timeline.MotionAddPoint}" Command="{Binding AddPathPointCommand}"
-                                ToolTip.Tip="{DynamicResource Text.Timeline.MotionAddPointHelp}" />
-                        <Button Content="{DynamicResource Text.Timeline.MotionClearPath}" Command="{Binding ClearPathCommand}" />
+        <Border x:Name="MotionGroup" Classes="editor-toolbar-group" Padding="4,3">
+            <Panel>
+                <ToggleButton x:Name="MotionButton" Classes="editor-tool" Padding="7,0" IsChecked="{Binding #MotionPopup.IsOpen, Mode=TwoWay}"
+                              AutomationProperties.Name="{DynamicResource Text.Timeline.Motion}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{DynamicResource Text.Timeline.Motion}" VerticalAlignment="Center" />
+                        <Path Data="M 0,4 L 4,0 L 8,4" Stroke="{DynamicResource EffectForegroundBrush}" StrokeThickness="1.5" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPathPoints}" />
-                    <TextBox x:Name="PathPoints" Text="{Binding PathPointsText, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True"
-                             MinHeight="60" MaxHeight="140" />
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="{DynamicResource Text.Timeline.MotionPathLength}" Opacity="0.75" />
-                        <TextBlock Text="{Binding PathLengthText}" Opacity="0.75" />
-                    </StackPanel>
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPathSpeed}" />
-                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="1000" Text="{Binding PathSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPathEnd}" />
-                    <ComboBox x:Name="MotionPathEnd" ItemsSource="{Binding PathEndOptions}" SelectedIndex="{Binding PathEnd}" MinWidth="100" />
-                    <CheckBox Content="{DynamicResource Text.Timeline.MotionPathOrient}" IsChecked="{Binding PathOrient}" />
-                </StackPanel>
-                <StackPanel Spacing="4" IsVisible="{Binding IsScatterMotion}">
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterHelp}" TextWrapping="Wrap" Opacity="0.75" />
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
-                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" x:Name="ScatterCount" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSize}" />
-                    <TextBox Text="{Binding ScatterSizeText, UpdateSourceTrigger=LostFocus}" Width="140" HorizontalAlignment="Left" />
-                    <CheckBox Content="{DynamicResource Text.Timeline.MotionScatterYaw}" IsChecked="{Binding ScatterRandomYaw}" />
-                    <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSeed}" />
-                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Step="1" Text="{Binding ScatterSeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
-                </StackPanel>
-                <Button x:Name="EditAsGraph" Content="{DynamicResource Text.Timeline.MotionEditAsGraph}" Command="{Binding EditMotionGraphCommand}"
-                        IsVisible="{Binding IsReadyMadeMotion}" ToolTip.Tip="{DynamicResource Text.Timeline.MotionEditAsGraphHelp}" />
-            </StackPanel>
-        </Expander>
+                </ToggleButton>
+                <!-- Over the bar, not in it, so the tools keep their places. It stays until the button or Escape closes it: the author drags
+                     on the pad and works in the engine's window in turn. -->
+                <Popup x:Name="MotionPopup" PlacementTarget="{Binding #MotionGroup}" Placement="TopEdgeAlignedLeft" VerticalOffset="-4" IsLightDismissEnabled="False">
+                    <Border x:Name="MotionPanel" Classes="editor-card" BorderThickness="1" BorderBrush="{DynamicResource EditorChromeDividerBrush}"
+                            Background="{DynamicResource EffectSurfaceBrush}">
+                        <ScrollViewer MaxHeight="620">
+                        <StackPanel Spacing="4" Width="260">
+                            <ComboBox x:Name="MotionKind" ItemsSource="{Binding MotionOptions}" SelectedIndex="{Binding Motion}" HorizontalAlignment="Stretch"
+                                      AutomationProperties.Name="{DynamicResource Text.Timeline.Motion}" />
+                            <StackPanel Spacing="4" IsVisible="{Binding IsOrbitMotion}">
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionRadius}" />
+                                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" Text="{Binding MotionRadiusText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionSpeed}" />
+                                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="100" Text="{Binding MotionSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" IsVisible="{Binding IsGraphMotion}">
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionGraphHelp}" TextWrapping="Wrap" Opacity="0.75" />
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
+                                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" x:Name="GraphCopies" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                                <Button x:Name="EditMotionGraph" Content="{DynamicResource Text.Timeline.MotionEditGraph}" Command="{Binding EditMotionGraphCommand}" />
+                                <TextBlock x:Name="MotionProblem" Text="{Binding MotionProblem}" IsVisible="{Binding HasMotionProblem}" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource EffectErrorBrush}" />
+                                <Button x:Name="ShowMotionProblem" Content="{DynamicResource Text.Timeline.MotionShowNode}" Command="{Binding ShowMotionProblemCommand}"
+                                        IsVisible="{Binding HasMotionProblemNode}" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" IsVisible="{Binding ShowMotionPad}">
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionPadHelp}" TextWrapping="Wrap" Opacity="0.75" />
+                                <viewsTimeline:PreviewMotionPad x:Name="MotionPad" Extent="{Binding MotionPadExtent}" HorizontalAlignment="Left" />
+                                <Grid ColumnDefinitions="Auto,64" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="4">
+                                    <TextBlock Text="{DynamicResource Text.Timeline.MotionHeight}" VerticalAlignment="Center" />
+                                    <TextBox viewsControls:NumberDrag.Kind="Real" Grid.Column="1" x:Name="MotionHeight" Text="{Binding DragHeightText, UpdateSourceTrigger=LostFocus}" />
+                                    <TextBlock Grid.Row="1" Text="{DynamicResource Text.Timeline.MotionPadExtent}" VerticalAlignment="Center" />
+                                    <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0.01" Grid.Row="1" Grid.Column="1" Text="{Binding MotionPadExtentText, UpdateSourceTrigger=LostFocus}" />
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Spacing="4" IsVisible="{Binding IsDragMotion}">
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionRelease}" />
+                                <ComboBox x:Name="MotionRelease" ItemsSource="{Binding DragReleaseOptions}" SelectedIndex="{Binding DragRelease}" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" IsVisible="{Binding IsPathMotion}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Button x:Name="AddPathPoint" Content="{DynamicResource Text.Timeline.MotionAddPoint}" Command="{Binding AddPathPointCommand}"
+                                            ToolTip.Tip="{DynamicResource Text.Timeline.MotionAddPointHelp}" />
+                                    <Button Content="{DynamicResource Text.Timeline.MotionClearPath}" Command="{Binding ClearPathCommand}" />
+                                </StackPanel>
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionPathPoints}" />
+                                <TextBox x:Name="PathPoints" Text="{Binding PathPointsText, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True"
+                                         MinHeight="60" MaxHeight="140" />
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock Text="{DynamicResource Text.Timeline.MotionPathLength}" Opacity="0.75" />
+                                    <TextBlock Text="{Binding PathLengthText}" Opacity="0.75" />
+                                </StackPanel>
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionPathSpeed}" />
+                                <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="1000" Text="{Binding PathSpeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionPathEnd}" />
+                                <ComboBox x:Name="MotionPathEnd" ItemsSource="{Binding PathEndOptions}" SelectedIndex="{Binding PathEnd}" HorizontalAlignment="Stretch" />
+                                <CheckBox Content="{DynamicResource Text.Timeline.MotionPathOrient}" IsChecked="{Binding PathOrient}" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" IsVisible="{Binding IsScatterMotion}">
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterHelp}" TextWrapping="Wrap" Opacity="0.75" />
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
+                                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" x:Name="ScatterCount" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSize}" />
+                                <TextBox Text="{Binding ScatterSizeText, UpdateSourceTrigger=LostFocus}" Width="140" HorizontalAlignment="Left" />
+                                <CheckBox Content="{DynamicResource Text.Timeline.MotionScatterYaw}" IsChecked="{Binding ScatterRandomYaw}" />
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSeed}" />
+                                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Step="1" Text="{Binding ScatterSeedText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
+                            </StackPanel>
+                            <Button x:Name="EditAsGraph" Content="{DynamicResource Text.Timeline.MotionEditAsGraph}" Command="{Binding EditMotionGraphCommand}"
+                                    IsVisible="{Binding IsReadyMadeMotion}" ToolTip.Tip="{DynamicResource Text.Timeline.MotionEditAsGraphHelp}" />
+                        </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Popup>
+            </Panel>
+        </Border>
         <Border Classes="editor-toolbar-group" Padding="4,2">
             <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                 <viewsControls:IconButton Classes="editor-tool" Icon="StepBack" Command="{Binding StepBackCommand}"
@@ -149,7 +167,7 @@
                          AutomationProperties.Name="{DynamicResource Text.Timeline.PreviewFrameRate}" />
                 <Border Classes="editor-toolbar-divider" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Timeline.Quality}" />
-                <ComboBox x:Name="QualityBox" Classes="editor-field" MinWidth="96" ItemsSource="{Binding QualityOptions}"
+                <ComboBox x:Name="QualityBox" Classes="editor-field" MinWidth="96" VerticalAlignment="Stretch" ItemsSource="{Binding QualityOptions}"
                           SelectedIndex="{Binding Quality, Mode=TwoWay}"
                           ToolTip.Tip="{DynamicResource Text.Timeline.QualityHelp}"
                           AutomationProperties.Name="{DynamicResource Text.Timeline.Quality}" />
