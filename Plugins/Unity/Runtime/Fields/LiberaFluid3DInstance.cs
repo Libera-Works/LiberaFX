@@ -214,10 +214,10 @@ namespace LiberaFx.Unity
             ThrowSpray((double)stepDelta * LastSubsteps);
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), for its readers.
-            if (FluidField != null && FluidField.ForCpu)
+            if (FluidField != null && FluidField.ForCpu(domainToEffect))
             {
                 Reduce(NativeFluid.Pass3DFieldGrid, FluidField.Grid);
-                FluidField.Download(fields[NativeFluid.FieldDivergence], domainToEffect);
+                FluidField.Download(fields[NativeFluid.FieldDivergence]);
             }
             if (FluidField != null && FluidField.ForGpu)
             {

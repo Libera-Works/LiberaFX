@@ -133,7 +133,7 @@ void ULiberaGpuEffectRuntime::ReadFluidFieldStateForTest(uint32& readers, int32&
     {
         readers = state->FluidField->Readers.load();
         grids = state->FluidField->GridsMade.load();
-        for (const auto inFlight : state->FluidField->bPending) pending += inFlight ? 1 : 0;
+        pending = int32(state->FluidField->Copies.counts().pending);
     });
     FlushRenderingCommands();
 }

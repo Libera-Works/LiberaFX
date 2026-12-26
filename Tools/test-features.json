@@ -3470,6 +3470,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldFluids.cpp",
         "Core/include/liberafx/engine/Fields/LbFluidField.h",
         "Core/include/liberafx/engine/Fields/LbFluidGridShare.h",
+        "Core/include/liberafx/engine/Fields/LbFluidReadback.h",
         "Core/Shared/Shaders/FluidGridCopy/**",
         "Plugins/Unity/Runtime/Resources/LiberaFluidGridCopy.compute",
         "Editor/Services/Gpu/GpuFluidField.cs",

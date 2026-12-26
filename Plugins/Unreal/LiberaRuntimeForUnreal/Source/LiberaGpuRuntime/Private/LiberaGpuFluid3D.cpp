@@ -152,9 +152,9 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     }
     // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, for its readers.
     // That of the CPU first: its copy is queued before the GPU's is written over it.
-    const auto free = fluidField ? fluidField->BeginStep() : -1;
-    if (fluidField && (free >= 0 || fluidField->ReadByGpu()))
+    if (fluidField)
     {
+        fluidField->TakeArrived();
         const auto constants = makeFluid3DConstants(Settings, 0, Time);
         const auto cells = fields[int32(Fluid3DField::Divergence)];
         // One thread for each cell of the coarse grid, not of the fluid's.
@@ -166,11 +166,11 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         auto matrix = std::array<double, 16>{};
         for (auto row = 0; row < 4; ++row)
             for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = DomainToEffect.M[row][column];
-        if (free >= 0)
+        if (const auto slot = fluidField->Copies.begin(fluidField->Readers.load(), matrix); slot >= 0)
         {
             AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parametersFor(kLbFluid3DFieldGridDispatch, constants),
                 groupsOf(grid.Dims.X, grid.Dims.Y, grid.Dims.Z), TEXT("FieldGrid"));
-            fluidField->Enqueue(graph, free, cells, matrix);
+            fluidField->Enqueue(graph, slot, cells);
         }
         if (fluidField->ReadByGpu())
         {

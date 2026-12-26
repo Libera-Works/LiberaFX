@@ -217,11 +217,11 @@ namespace LiberaFx.Unity
             // scratch (rewritten by the next step's Divergence pass), for its readers.
             if (FluidField == null) return;
             var whole = SourceMapIsWhole();
-            if (FluidField.ForCpu)
+            if (FluidField.ForCpu(domainToEffect))
             {
                 if (whole) served |= NativeInstance.NativeSpawnableHostBase.FluidReadByCpu;
                 Reduce(NativeFluid.Pass2DFieldGrid, FluidField.Grid);
-                FluidField.Download(buffers[NativeFluid.FieldDivergence], domainToEffect);
+                FluidField.Download(buffers[NativeFluid.FieldDivergence]);
             }
             if (FluidField.ForGpu)
             {

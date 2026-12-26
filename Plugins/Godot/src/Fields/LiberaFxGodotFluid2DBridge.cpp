@@ -623,7 +623,7 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
     }
     // A Flow Map stands still: it is made once for each of its readers.
     const auto readers = resources.fluidField ? resources.fluidField->readers.load() : 0u;
-    liberafx::gpu::updateFluidServed(readers, resources.fluidField && resources.fluidField->lost.exchange(false), *resources.served);
+    liberafx::gpu::updateFluidServed(readers, resources.fluidField && resources.fluidField->copies.takeLost(), *resources.served);
     if (liberafx::gpu::fluid2DStandsStill(settings, readers, *resources.served)) return;
     const auto uploadWords = static_cast<std::uint32_t>(worldFields.size() / 4);
     const auto worldWords = static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(

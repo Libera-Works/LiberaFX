@@ -218,6 +218,24 @@ namespace LiberaFx.Unity
             ref NativeFluid3DDraw draw);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid_readback_create(uint cells, out IntPtr readback);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void libera_fluid_readback_destroy(IntPtr readback);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid_readback_begin(IntPtr readback, uint readers, double* domainToEffect, out int slot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid_readback_arrived(IntPtr readback, int slot, float* values, uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid_readback_forget(IntPtr readback);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid_readback_consume(IntPtr readback, float* cells, uint count, double* domainToEffect,
+            out uint fresh);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid_readback_take_lost(IntPtr readback, out uint lost);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_fluid_readback_counts(IntPtr readback, out uint deliveries, out float fastest);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         static extern NativeResult libera_effect_memory_refusal(byte* effect, uint effectLength, ulong held, ulong wanted, byte* text,
             uint capacity, out uint bytes);
 

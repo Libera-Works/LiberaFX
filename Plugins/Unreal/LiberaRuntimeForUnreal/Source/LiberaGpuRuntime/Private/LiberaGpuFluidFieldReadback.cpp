@@ -55,9 +55,7 @@ void FLiberaGpuFluidFieldReadback::RemoveGrid()
 void FLiberaGpuFluidFieldReadback::ForgetGrid()
 {
     LiberaFluidGridTable().remove(GridId.load());
-    for (int32 index = 0; index < Ring; ++index) bForgotten[index] = bPending[index];
-    FScopeLock scope(&Lock);
-    bFresh = false;
+    Copies.forget();
 }
 
 FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bLate,
@@ -86,60 +84,32 @@ FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint3
     return buffer;
 }
 
-int32 FLiberaGpuFluidFieldReadback::BeginStep()
+void FLiberaGpuFluidFieldReadback::TakeArrived()
 {
-    ++Step;
-    for (int32 index = 0; index < Ring; ++index)
+    for (int32 slot = 0; slot < UE_ARRAY_COUNT(Readbacks); ++slot)
     {
-        if (!bPending[index] || !Readbacks[index]->IsReady()) continue;
-        if (bForgotten[index])
-        {
-            bPending[index] = bForgotten[index] = false;
-            continue;
-        }
-        const auto* data = static_cast<const float*>(Readbacks[index]->Lock(Bytes()));
+        if (!Copies.isPending(slot) || !Readbacks[slot]->IsReady()) continue;
+        const auto* data = static_cast<const float*>(Readbacks[slot]->Lock(Bytes()));
         if (LoseNext.load() > 0)
         {
             --LoseNext;
             data = nullptr;
         }
-        if (data)
-        {
-            FScopeLock scope(&Lock);
-            Cells.SetNumUninitialized(Source.CellCount() * 4);
-            FMemory::Memcpy(Cells.GetData(), data, Bytes());
-            DomainToEffect = Matrices[index];
-            LatencySteps = int32(Step - Enqueued[index]);
-            bFresh = true;
-        }
-        else bLost = true;
-        Readbacks[index]->Unlock();
-        bPending[index] = false;
+        Copies.arrived(slot, data, Bytes() / sizeof(float));
+        Readbacks[slot]->Unlock();
     }
-    if ((Readers.load() & liberafx::gpu::kLbFluidReadByCpu) == 0 || !Source.IsSource()) return -1;
-    auto free = -1;
-    for (int32 index = 0; index < Ring && free < 0; ++index)
-        if (!bPending[index]) free = index;
-    if (free < 0) return -1; // never wait
-    if (!Readbacks[free]) Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.FluidFieldReadback"));
-    return free;
 }
 
-void FLiberaGpuFluidFieldReadback::Enqueue(FRDGBuilder& graph, int32 free, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect)
+void FLiberaGpuFluidFieldReadback::Enqueue(FRDGBuilder& graph, int32 slot, FRDGBufferRef grid)
 {
-    AddEnqueueCopyPass(graph, Readbacks[free].Get(), grid, Bytes());
-    Matrices[free] = domainToEffect;
-    Enqueued[free] = Step;
-    bPending[free] = true;
+    if (!Readbacks[slot]) Readbacks[slot] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.FluidFieldReadback"));
+    AddEnqueueCopyPass(graph, Readbacks[slot].Get(), grid, Bytes());
 }
 
 bool FLiberaGpuFluidFieldReadback::Consume(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latency)
 {
-    FScopeLock scope(&Lock);
-    if (!bFresh) return false;
-    cells = Cells;
-    domainToEffect = DomainToEffect;
-    latency = LatencySteps;
-    bFresh = false;
+    auto newest = std::vector<float>{};
+    if (!Copies.consume(newest, domainToEffect, latency)) return false;
+    cells = TArray<float>(newest.data(), int32(newest.size()));
     return true;
 }

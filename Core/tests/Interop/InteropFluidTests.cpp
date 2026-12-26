@@ -272,6 +272,59 @@ void gridPool()
     require(engine.alive.empty());
 }
 
+void readback()
+{
+    auto handle = LiberaFluidReadbackHandle{};
+    require(libera_fluid_readback_create(0, &handle) == LIBERA_INVALID_ARGUMENT && !handle);
+    require(libera_fluid_readback_create(2, &handle) == LIBERA_OK && handle);
+    double placed[16]{};
+    float cells[8]{}, out[8]{};
+    double matrix[16]{};
+    auto slot = std::int32_t{};
+    auto fresh = 0u, lost = 0u, deliveries = 0u;
+    auto fastest = 0.0f;
+    const auto begin = [&](double mark, std::uint32_t readers = LIBERA_FLUID_READ_BY_CPU) {
+        placed[3] = mark;
+        require(libera_fluid_readback_begin(handle, readers, placed, &slot) == LIBERA_OK);
+        return slot;
+    };
+    const auto arrived = [&](std::int32_t which, float mark) {
+        cells[0] = mark;
+        cells[5] = 2 * mark;
+        require(libera_fluid_readback_arrived(handle, which, cells, 8) == LIBERA_OK);
+    };
+    const auto consume = [&] {
+        require(libera_fluid_readback_consume(handle, out, 2, matrix, &fresh) == LIBERA_OK);
+        return fresh != 0;
+    };
+    require(libera_fluid_readback_consume(handle, out, 1, matrix, &fresh) == LIBERA_INVALID_ARGUMENT);
+    require(begin(1, LIBERA_FLUID_READ_BY_GPU) == -1); // nothing on the CPU reads it
+    // Three are on their way at most, and the placement of a frame travels with its grid.
+    require(begin(1) == 0 && begin(2) == 1 && begin(3) == 2 && begin(4) == -1 && !consume());
+    arrived(1, 5);
+    require(consume() && out[0] == 5 && out[5] == 10 && matrix[3] == 2 && !consume());
+    require(libera_fluid_readback_counts(handle, &deliveries, &fastest) == LIBERA_OK && deliveries == 1 && fastest == 10);
+    arrived(1, 6); // nothing was asked for
+    require(!consume());
+    require(begin(5) == 1);
+    // The fluid begins anew: those on their way are dropped, and their slots are free after that.
+    arrived(0, 7);
+    require(libera_fluid_readback_forget(handle) == LIBERA_OK && !consume());
+    require(begin(6) == 0);
+    arrived(1, 8);
+    arrived(2, 9);
+    require(!consume() && begin(7) == 1);
+    arrived(0, 10);
+    require(consume() && out[0] == 10 && matrix[3] == 6);
+    // One that is lost is told once.
+    require(libera_fluid_readback_take_lost(handle, &lost) == LIBERA_OK && lost == 0);
+    require(libera_fluid_readback_arrived(handle, 1, nullptr, 0) == LIBERA_OK && !consume());
+    require(libera_fluid_readback_take_lost(handle, &lost) == LIBERA_OK && lost == 1);
+    require(libera_fluid_readback_take_lost(handle, &lost) == LIBERA_OK && lost == 0);
+    require(libera_fluid_readback_arrived(handle, 99, cells, 8) == LIBERA_OK && !consume());
+    libera_fluid_readback_destroy(handle);
+}
+
 void particleField()
 {
     const double half[3]{1, 1, 0.25};
@@ -321,6 +374,7 @@ int main()
     fluid3dDraw();
     effectMemory();
     gridPool();
+    readback();
     particleField();
     layout();
     std::puts("interop fluid: ok");

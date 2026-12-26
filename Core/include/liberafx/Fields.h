@@ -363,6 +363,31 @@ typedef struct LiberaFluid3DDraw {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_draw(const LiberaFluid3DSettings* settings,
     const LiberaFluid3DDrawView* view, LiberaFluid3DDraw* outDraw);
 
+/* ---- The way of a fluid's coarse grid to its readers on the CPU (LbFluidReadback.h) ---- */
+
+typedef struct LiberaFluidReadback* LiberaFluidReadbackHandle;
+
+/* cells: of the coarse grid (LiberaFluidFieldGrid). Any thread may call the others. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_create(uint32_t cells, LiberaFluidReadbackHandle* outReadback);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_fluid_readback_destroy(LiberaFluidReadbackHandle readback);
+/* Once a frame after the steps. readers: LIBERA_FLUID_READ_BY_* of the last advance; domainToEffect: 16 values, row-major. *slot: what to
+   fill with a copy of this frame's grid, or -1 for nothing. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_begin(LiberaFluidReadbackHandle readback, uint32_t readers,
+    const double* domainToEffect, int32_t* slot);
+/* The copy of a slot is there: count floats, four a cell. values null or too few: it was lost. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_arrived(LiberaFluidReadbackHandle readback, int32_t slot,
+    const float* values, uint32_t count);
+/* The fluid begins anew: nothing of what it was before arrives any more. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_forget(LiberaFluidReadbackHandle readback);
+/* The newest grid (four floats a cell; count: the room in cells) and its placement (16 values), once: *fresh = 1. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_consume(LiberaFluidReadbackHandle readback, float* cells,
+    uint32_t count, double* domainToEffect, uint32_t* fresh);
+/* Whether one was lost since the last call. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_take_lost(LiberaFluidReadbackHandle readback, uint32_t* lost);
+/* The grids that arrived, and the speed of the newest one's fastest cell. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_counts(LiberaFluidReadbackHandle readback, uint32_t* deliveries,
+    float* fastest);
+
 /* ---- The graphics memory of one effect (LbEffectMemory.h) ---- */
 
 /* Whether an effect that holds `held` bytes may take `wanted` more: *bytes = 0. Otherwise *bytes is the length of the message for the log

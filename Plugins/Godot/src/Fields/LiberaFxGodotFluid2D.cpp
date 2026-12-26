@@ -782,12 +782,12 @@ void PackageFluid2DRenderer::testFluidFields(Array& out) const
         const auto& field = state->resources.fluidField;
         if (!field) continue;
         auto item = Dictionary{};
-        std::lock_guard<std::mutex> guard(field->lock);
+        const auto counts = field->copies.counts();
         item["kind"] = "Fluid 2D";
         item["tag"] = String::utf8(field->config.tags.front().c_str());
-        item["deliveries"] = field->deliveries;
+        item["deliveries"] = static_cast<int>(counts.deliveries);
         item["grids"] = field->grids.load();
-        item["max_speed"] = field->lastMaxSpeed;
+        item["max_speed"] = counts.fastest;
         item["map"] = static_cast<std::int64_t>(state->resources.sourceMap.get_id());
         out.append(item);
     }

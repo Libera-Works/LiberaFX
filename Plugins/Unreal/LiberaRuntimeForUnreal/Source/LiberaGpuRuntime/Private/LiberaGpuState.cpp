@@ -204,11 +204,10 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
 
     if (!makeFluid2DFrame(FluidSettings, gpuFrame.Delta, frame)) return;
     const auto readers = FluidField ? FluidField->Readers.load() : 0u;
-    updateFluidServed(readers, FluidField && FluidField->bLost, FluidServed);
-    if (FluidField) FluidField->bLost = false;
+    updateFluidServed(readers, FluidField && FluidField->Copies.takeLost(), FluidServed);
     if (fluid2DStandsStill(FluidSettings, readers, FluidServed))
     {
-        if (FluidField) FluidField->BeginStep(); // takes the read-back when it is there
+        if (FluidField) FluidField->TakeArrived();
         return;
     }
     FluidDiscardedDelta += frame.discardedDelta;
@@ -387,21 +386,21 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     }
     // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, for its readers.
     // That of the CPU first: its copy is queued before the GPU's is written over it.
-    const auto free = FluidField ? FluidField->BeginStep() : -1;
-    if (FluidField && (free >= 0 || FluidField->ReadByGpu()))
+    if (FluidField)
     {
+        FluidField->TakeArrived();
         auto uniforms = makeFluid2DUniforms(FluidSettings, 0, FluidSimulationTime);
         placeDomain(uniforms);
         auto matrix = std::array<double, 16>{};
         for (auto row = 0; row < 4; ++row)
             for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = domainToEffect.M[row][column];
         const auto cells = fields[int32(Fluid2DField::Divergence)];
-        if (free >= 0)
+        if (const auto slot = FluidField->Copies.begin(FluidField->Readers.load(), matrix); slot >= 0)
         {
             TShaderMapRef<FLiberaFluidFieldGridCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
             AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridDispatch, uniforms, fields, output,
                 FluidField->Source.Dims.X, FluidField->Source.Dims.Y, TEXT("LiberaFluid.FieldGrid"), worldFields);
-            FluidField->Enqueue(graph, free, cells, matrix);
+            FluidField->Enqueue(graph, slot, cells);
             if (bFluidTextureWhole.load() && frame.substeps != 0) FluidServed |= kLbFluidReadByCpu;
         }
         if (FluidField->ReadByGpu())

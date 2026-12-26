@@ -900,8 +900,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         }
         if (configuration.FluidField.IsSource())
         {
-            state->FluidField = MakeUnique<FLiberaGpuFluidFieldReadback>();
-            state->FluidField->Source = configuration.FluidField;
+            state->FluidField = MakeUnique<FLiberaGpuFluidFieldReadback>(configuration.FluidField);
         }
         // Allocate, fill the initial water and publish before any consumer samples the volume.
         ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid3D)([state](FRHICommandListImmediate& commands)
@@ -932,8 +931,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->bFluidVisible = FluidConfiguration->bVisible && FluidConfiguration->bAutomaticPlane;
         if (FluidConfiguration->FluidField.IsSource())
         {
-            state->FluidField = MakeUnique<FLiberaGpuFluidFieldReadback>();
-            state->FluidField->Source = FluidConfiguration->FluidField;
+            state->FluidField = MakeUnique<FLiberaGpuFluidFieldReadback>(FluidConfiguration->FluidField);
         }
         // Allocate and publish before borrowed engine textures are initialized.
         // A zero-duration dispatch establishes water's initial state without injection.

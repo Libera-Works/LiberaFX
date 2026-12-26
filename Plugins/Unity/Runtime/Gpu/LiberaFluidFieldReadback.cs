@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -26,24 +27,23 @@ namespace LiberaFx.Unity
     /// A fluid as a Fluid Field source (docs/design/field-kinds.md §7.1), as Unreal's FLiberaGpuFluidFieldReadback:
     /// while a Collect Libera Fluids Field takes its tags, the FieldGrid kernel reduces velocity and density into a
     /// coarse grid (in the Divergence scratch) once per frame after the steps. GPU readers copy it on the GPU
-    /// (LiberaFluidGrids, #455). For readers on the CPU an AsyncGPUReadback brings it back 2-3 frames late; at most
-    /// three are in flight; a frame with none free is skipped, never awaited.
+    /// (LiberaFluidGrids, #455). For readers on the CPU an AsyncGPUReadback brings it back; Core counts those on their way and
+    /// keeps the newest (LbFluidReadback.h).
     /// </summary>
-    internal sealed class LiberaFluidFieldReadback : IDisposable
+    internal sealed unsafe class LiberaFluidFieldReadback : IDisposable
     {
-        internal const int Ring = 3;
         static readonly double[] Identity = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
 
-        int pending;
-        int run; // counts the stops: a read-back that was asked for before the last one is dropped
-        float[] cells = Array.Empty<float>();
-        double[] matrix = Identity;
-        bool fresh, lost, disposed;
+        IntPtr readback;
+        int slot = -1; // to fill in this frame
+        readonly double[] matrix = new double[16];
+        float[] cells;
 
         internal LiberaFluidFieldReadback(LiberaFluidFieldGrid grid)
         {
             if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("Fluid Field sources need AsyncGPUReadback.");
             Grid = grid;
+            NativeFluid.Require(NativeFluid.libera_fluid_readback_create((uint)grid.CellCount, out readback), "libera_fluid_readback_create");
         }
 
         internal LiberaFluidFieldGrid Grid { get; }
@@ -55,8 +55,16 @@ namespace LiberaFx.Unity
         internal int GridsMade { get; private set; }
         /// <summary>The fluid's current domain -> effect (row-major), for a still grid.</summary>
         internal double[] Placement { get; private set; } = Identity;
-        internal int Deliveries { get; private set; }
-        internal float LastMaxSpeed { get; private set; }
+        /// <summary>The grids that arrived, and the speed of the newest one's fastest cell (tests).</summary>
+        internal int Deliveries => Counts(out _);
+        internal float LastMaxSpeed { get { Counts(out var fastest); return fastest; } }
+
+        int Counts(out float fastest)
+        {
+            fastest = 0;
+            return readback != IntPtr.Zero && NativeFluid.libera_fluid_readback_counts(readback, out var deliveries, out fastest) == NativeResult.Ok
+                ? (int)deliveries : 0;
+        }
 
         internal void Place(Matrix4x4 domainToEffect) => Placement = RowMajor(domainToEffect);
 
@@ -65,8 +73,14 @@ namespace LiberaFx.Unity
 
         /// <summary>Once per frame after the steps: whether to make the grid of the CPU (FieldGrid, then Download) and that
         /// of the GPU (FieldGridGpu, then Made). Both go into the same scratch, so the CPU's is first.</summary>
-        internal bool ForCpu => !disposed && (Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByCpu) != 0 && pending < Ring;
-        internal bool ForGpu => !disposed && (Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByGpu) != 0;
+        internal bool ForCpu(Matrix4x4 domainToEffect)
+        {
+            if (readback == IntPtr.Zero) return false;
+            fixed (double* placed = RowMajor(domainToEffect))
+                NativeFluid.Require(NativeFluid.libera_fluid_readback_begin(readback, Readers, placed, out slot), "libera_fluid_readback_begin");
+            return slot >= 0;
+        }
+        internal bool ForGpu => readback != IntPtr.Zero && (Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByGpu) != 0;
 
         internal void Made(ComputeBuffer grid, Matrix4x4 domainToEffect)
         {
@@ -74,35 +88,20 @@ namespace LiberaFx.Unity
             ++GridsMade;
         }
 
-        internal void Download(ComputeBuffer grid, Matrix4x4 domainToEffect)
+        internal void Download(ComputeBuffer grid)
         {
-            var placed = RowMajor(domainToEffect);
-            var asked = run;
-            ++pending;
-            AsyncGPUReadback.Request(grid, Grid.CellCount * 16, 0, request => Received(request, placed, asked));
+            var asked = slot;
+            AsyncGPUReadback.Request(grid, Grid.CellCount * 16, 0, request => Received(request, asked));
         }
 
-        void Received(AsyncGPUReadbackRequest request, double[] placed, int asked)
+        void Received(AsyncGPUReadbackRequest request, int asked)
         {
-            --pending;
-            if (disposed || asked != run) return;
-            if (request.hasError || LoseNext > 0)
-            {
-                if (LoseNext > 0) --LoseNext;
-                lost = true;
-                return;
-            }
-            var data = request.GetData<float>();
-            if (data.Length < Grid.CellCount * 4) return;
-            cells = new float[Grid.CellCount * 4];
-            data.GetSubArray(0, cells.Length).CopyTo(cells);
-            matrix = placed;
-            fresh = true;
-            ++Deliveries;
-            var fastest = 0f;
-            for (var index = 0; index + 3 < cells.Length; index += 4)
-                fastest = Math.Max(fastest, new Vector3(cells[index], cells[index + 1], cells[index + 2]).magnitude);
-            LastMaxSpeed = fastest;
+            if (readback == IntPtr.Zero) return;
+            var failed = request.hasError || LoseNext > 0;
+            if (LoseNext > 0) --LoseNext;
+            var data = failed ? default : request.GetData<float>();
+            NativeFluid.Require(NativeFluid.libera_fluid_readback_arrived(readback, asked,
+                failed ? null : (float*)data.GetUnsafeReadOnlyPtr(), failed ? 0 : (uint)data.Length), "libera_fluid_readback_arrived");
         }
 
         /// <summary>Tests: how many of the next read-backs fail.</summary>
@@ -111,19 +110,23 @@ namespace LiberaFx.Unity
         /// <summary>Whether a read-back failed since the last call: a Flow Map, which stands still, is then made again.</summary>
         internal bool TakeLost()
         {
-            var taken = lost;
-            lost = false;
-            return taken;
+            return readback != IntPtr.Zero && NativeFluid.libera_fluid_readback_take_lost(readback, out var lost) == NativeResult.Ok && lost != 0;
         }
 
         /// <summary>The newest grid and its row-major domain -> effect, once.</summary>
         internal bool Consume(out float[] newest, out double[] domainToEffect)
         {
+            cells ??= new float[Grid.CellCount * 4];
             newest = cells;
             domainToEffect = matrix;
-            if (!fresh) return false;
-            fresh = false;
-            return true;
+            if (readback == IntPtr.Zero) return false;
+            fixed (float* to = cells)
+            fixed (double* placed = matrix)
+            {
+                NativeFluid.Require(NativeFluid.libera_fluid_readback_consume(readback, to, (uint)Grid.CellCount, placed, out var fresh),
+                    "libera_fluid_readback_consume");
+                return fresh != 0;
+            }
         }
 
         internal static double[] RowMajor(Matrix4x4 m)
@@ -138,14 +141,14 @@ namespace LiberaFx.Unity
         internal void Stop()
         {
             LiberaFluidGrids.Remove(GridId);
-            ++run;
-            fresh = false;
+            if (readback != IntPtr.Zero) NativeFluid.Require(NativeFluid.libera_fluid_readback_forget(readback), "libera_fluid_readback_forget");
         }
 
         public void Dispose()
         {
-            disposed = true;
             LiberaFluidGrids.Remove(GridId);
+            if (readback != IntPtr.Zero) NativeFluid.libera_fluid_readback_destroy(readback);
+            readback = IntPtr.Zero;
         }
     }
 }

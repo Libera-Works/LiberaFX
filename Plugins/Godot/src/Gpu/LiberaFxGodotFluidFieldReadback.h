@@ -2,14 +2,15 @@
 // while a Collect Libera Fluids Field takes a tagged Fluid 2D / 3D, the fluid's FieldGrid kernel reduces
 // its velocity and density into a coarse grid (in the Divergence scratch) once per frame after its steps.
 // GPU readers copy it on the GPU (#455, FluidGridShare). For readers on the CPU an asynchronous download
-// (RenderingDevice::buffer_get_data_async) brings it back 2-3 frames late: at most three are in flight; a
-// frame with none free is skipped, never awaited. The main thread hands the newest grid to the native host
+// (RenderingDevice::buffer_get_data_async) brings it back; Core counts those on their way and keeps the newest
+// (LbFluidReadback.h). The main thread hands the newest grid to the native host
 // (SpawnableHost::setFluidFieldSource).
 #pragma once
 
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridShare.h"
+#include "liberafx/engine/Fields/LbFluidReadback.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -35,33 +36,16 @@ struct FluidFieldConfig {
 };
 
 struct FluidFieldReadbackState {
-    static constexpr std::uint32_t Ring = 3;
+    explicit FluidFieldReadbackState(const FluidFieldConfig& source) : config(source), copies(source.grid.cellCount()) {}
 
-    FluidFieldConfig config;
+    const FluidFieldConfig config;
+    liberafx::gpu::FluidReadback copies;
     // Main thread: who read this fluid in the last advance (gpu::kLbFluidReadBy...), and the name of its grid on the GPU.
     std::atomic<std::uint32_t> readers{0}, gridId{0};
     std::atomic<std::uint64_t> frame{0}; // main thread: the frame of the step (fluidGridFrame)
     // Main thread: the fluid's current row-major domain -> effect, for a still grid.
     std::array<double, 16> placement{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    // Render thread (record) and download callbacks, under lock.
-    std::mutex lock;
-    std::array<bool, Ring> pending{};
-    std::array<bool, Ring> forgotten{}; // in flight, and of a fluid that has begun anew since
-    std::array<std::uint32_t, Ring> enqueued{};
-    std::array<std::array<double, 16>, Ring> matrices{}; // row-major domain -> effect when recorded
-    std::uint32_t step = 0;
-    std::vector<float> cells; // 4 floats a coarse cell: domain-axis velocity, density
-    std::array<double, 16> domainToEffect{};
-    int latencySteps = 0;
-    bool fresh = false;
-    std::atomic<bool> lost{false}; // a download came back empty: a Flow Map, which stands still, is made again
-    int deliveries = 0;      // test hooks: grids received
-    std::atomic<int> grids{0}; // and grids made on the GPU
-    float lastMaxSpeed = 0;  // and the newest grid's fastest cell
-
-    void received(std::uint32_t slot, const float* values, std::size_t count);
-    // Main thread: the newest grid and its placement, once.
-    auto consume(std::vector<float>& outCells, std::array<double, 16>& outMatrix, int& latency) -> bool;
+    std::atomic<int> grids{0}; // test hooks: grids made on the GPU
 };
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
@@ -86,13 +70,9 @@ void removeFluidGrid(godot::RenderingDevice& device, FluidFieldReadbackState& st
 auto uploadWorldFieldWords(godot::RenderingDevice& device, const godot::RID& buffer, godot::PackedByteArray& words, std::uint32_t count,
     std::uint32_t upload, std::uint64_t frame, bool late) -> bool;
 
-// Render thread, once per frame after the steps: the free ring slot to fill, or -1 (nobody on the CPU reads, or all in
-// flight). domainToEffect: row-major domain metres -> effect space as the grid is reduced.
-auto beginFluidFieldReadback(FluidFieldReadbackState& state, const std::array<double, 16>& domainToEffect) -> int;
-// Render thread, after FieldGrid wrote the grid into `grid`: queue its download into the slot (frees it on failure).
+// Render thread, after FieldGrid wrote the grid into `grid`: queue its download into a slot of copies.begin (frees it on failure).
 auto queueFluidFieldReadback(godot::RenderingDevice& device, const std::shared_ptr<FluidFieldReadbackState>& state,
     const godot::RID& grid, int slot) -> bool;
-void abandonFluidFieldReadback(FluidFieldReadbackState& state, int slot);
 
 // Render thread, once per frame after the steps: the grids that somebody reads. forCpu and forGpu dispatch the fluid's
 // FieldGrid and FieldGridGpu for a grid and say whether they could; both write `cells`, so the CPU's download is queued
@@ -102,13 +82,13 @@ auto reduceFluidField(godot::RenderingDevice& device, const std::shared_ptr<Flui
     const std::array<double, 16>& domainToEffect, ForCpu forCpu, ForGpu forGpu) -> std::uint32_t
 {
     auto served = 0u;
-    if (const auto slot = beginFluidFieldReadback(*state, domainToEffect); slot >= 0)
+    if (const auto slot = state->copies.begin(state->readers.load(), domainToEffect); slot >= 0)
     {
         if (forCpu(state->config.grid))
         {
             if (queueFluidFieldReadback(device, state, cells, slot)) served |= liberafx::gpu::kLbFluidReadByCpu;
         }
-        else abandonFluidFieldReadback(*state, slot);
+        else state->copies.abandon(slot);
     }
     if ((state->readers.load() & liberafx::gpu::kLbFluidReadByGpu) != 0 && forGpu(state->config.gpuGrid))
     {

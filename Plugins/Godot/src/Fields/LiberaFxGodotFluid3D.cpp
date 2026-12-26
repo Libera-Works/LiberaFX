@@ -511,11 +511,11 @@ void PackageFluid3DRenderer::testFluidFields(Array& out) const
             out.append(item);
             continue;
         }
-        std::lock_guard<std::mutex> guard(field->lock);
+        const auto counts = field->copies.counts();
         item["tag"] = String::utf8(field->config.tags.front().c_str());
-        item["deliveries"] = field->deliveries;
+        item["deliveries"] = static_cast<int>(counts.deliveries);
         item["grids"] = field->grids.load();
-        item["max_speed"] = field->lastMaxSpeed;
+        item["max_speed"] = counts.fastest;
         out.append(item);
     }
 }
