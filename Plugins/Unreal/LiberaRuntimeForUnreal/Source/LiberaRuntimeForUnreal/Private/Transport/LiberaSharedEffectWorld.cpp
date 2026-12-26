@@ -437,12 +437,15 @@ void PrepareRender(FState& state, std::size_t count)
     const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Prepare);
     state.Prepares.Reset();
     if (CVarLiberaPrepareRender.GetValueOnGameThread() == 0) return;
-    for (auto i = 0; i < state.Ready.Num(); ++i)
     {
-        const auto& next = state.Ready[i];
-        auto* component = next.Component.Get();
-        if (state.Indices[i] < count && component && component->SharedFrameIsCurrent(next.Host, next.Generation))
-            component->CollectSharedRender(next.Host, next.Generation, state.Prepares);
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Prepare_Collect);
+        for (auto i = 0; i < state.Ready.Num(); ++i)
+        {
+            const auto& next = state.Ready[i];
+            auto* component = next.Component.Get();
+            if (state.Indices[i] < count && component && component->SharedFrameIsCurrent(next.Host, next.Generation))
+                component->CollectSharedRender(next.Host, next.Generation, state.Prepares);
+        }
     }
     state.Preparer.prepare(FLiberaTaskScheduler::GetGameThreads(), state.Prepares.Draws.GetData(),
         static_cast<std::size_t>(state.Prepares.Draws.Num()));

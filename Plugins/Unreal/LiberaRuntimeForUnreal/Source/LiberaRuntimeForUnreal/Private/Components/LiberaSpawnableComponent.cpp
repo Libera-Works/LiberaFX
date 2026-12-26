@@ -647,9 +647,11 @@ bool ULiberaSpawnableComponent::UsesPreparedStorage() const
 void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* current,uint64 generation,double deltaTime,uint8 status,int32 batchSize)
 {
     if (!SharedFrameIsCurrent(current,generation)) { return; }
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CompleteEffect); // #394: the parts below have their own rows
     // The public component mirrors this frame's clock and state, not the previous frame's.
     ON_SCOPE_EXIT
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_Broadcast);
         const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Broadcast);
         OnSharedFrameCompleted.Broadcast();
     };
@@ -660,12 +662,14 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     RealTimeSeconds = current->timeSnapshot().realTime;
     TimeSeconds = current->timeSnapshot().effectTime;
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_Events);
         const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Events);
         DrainEvents();
     }
     if (HostGeneration != generation) return;
     if (bForceTerminated) return;
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_Statistics);
         const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Statistics);
         ReportStatistics(*current);
     } // #128: engine costs, counted drops and the LiberaFX stat group

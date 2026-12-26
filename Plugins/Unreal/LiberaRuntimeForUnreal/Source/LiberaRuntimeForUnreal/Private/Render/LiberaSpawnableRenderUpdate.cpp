@@ -7,6 +7,7 @@
 bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryOnly)
 {
     check(IsInGameThread());
+    TRACE_CPUPROFILER_EVENT_SCOPE(Libera_StageDraws);
     LiberaLodViews::BeginBuild(); // #249: the views drawn since the last update decide this build's LOD Fade groups
     if (bGpuFrameStaged)
     {
@@ -95,6 +96,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     {
         if (instance->Procedural)
         {
+            TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Procedural_Update);
             auto error = FString{};
             if (!instance->Procedural->Update([this, &instance](const liberafx::ribbon_adapter::Id& id,
                 double* output, uint8& width) -> LiberaResult

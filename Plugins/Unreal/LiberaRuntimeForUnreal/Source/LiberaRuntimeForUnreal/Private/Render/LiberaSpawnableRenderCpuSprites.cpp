@@ -208,6 +208,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         return Fail(TEXT("An owned CPU Sprite batch lost its actor, material or evaluator."));
     if (instance.Procedural && !system.ProceduralMaterial.IsEmpty())
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_BindMaterial);
         if (!instance.Procedural->BindMaterial(system.ProceduralMaterial, batch.Material.Get(),
                 CVarLiberaTimePerParticle.GetValueOnGameThread() != 0)) // #300
             return Fail(TEXT("Cannot bind CPU Sprite procedural material."));
@@ -246,9 +247,12 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         return Fail(TEXT("Invalid CPU Sprite Draw Matrix."));
     auto view = std::array<double, 16>{};
     auto projection = std::array<double, 4>{};
-    if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
-        evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
-        return Fail(TEXT("Invalid CPU Sprite Render View."));
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_View);
+        if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
+            evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
+            return Fail(TEXT("Invalid CPU Sprite Render View."));
+    }
     if (SetLiberaRenderGraphQuality(evaluator, Owner, instance.Container, instance.Id) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
     // #151 fix 2b, #285 stage 1: on the GPU sprite chain wherever there is compute, under a Render Texture target too.
@@ -798,7 +802,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         auto effectToWorld = FMatrix::Identity;
         if (!LiberaDrawPlacement::AnchorFrame(&Owner, placement.Anchor.Get(), member.Anchor, effectToWorld)) member.Anchor = frame->HostOrigin;
         member.Frame = frame;
-        member.Key = LiberaCpuSpriteBatches::Key(member);
+        {
+            TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_BatchKey);
+            member.Key = LiberaCpuSpriteBatches::Key(member);
+        }
         LiberaCpuSpriteBatches::Submit(batch.BatchMember.ToSharedRef());
         batch.GpuSpritePrimitive.Reset();
         batch.GpuSpriteCapacity = 0;
