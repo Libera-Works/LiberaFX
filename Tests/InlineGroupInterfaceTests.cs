@@ -43,6 +43,10 @@ internal static class InlineGroupInterfaceTests
                 control.IsEffectivelyVisible && AutomationProperties.GetName(control) == resizeName);
             var initialWidth = root.GetNode(groupId).InlineWidth;
             var initialHeight = root.GetNode(groupId).InlineHeight;
+            // The graph opens with the group in the middle of the view, so the opened group reaches below its edge: scroll to the grip.
+            var scroller = editor.FindControl<ScrollViewer>("GraphScrollViewer")!;
+            scroller.Offset += grip.TranslatePoint(default, scroller)!.Value - new Rect(scroller.Bounds.Size).Center;
+            Pump(window);
             Drag(grip, window, new Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), new Vector(88, 52));
             Require(root.GetNode(groupId).InlineWidth > initialWidth &&
                 root.GetNode(groupId).InlineHeight > initialHeight, "The visible resize grip did not resize the group.");

@@ -31,7 +31,20 @@ internal static class ProjectFileMcpTests
             var original = File.ReadAllBytes(path);
             Reject(() => ProjectFileMcpTools.Save(first, path));
             Require(original.SequenceEqual(File.ReadAllBytes(path)), "Refused overwrite changed the destination.");
+            // An Untitled that nobody touched gives its place to the opened file; one with work in it stays.
+            var replacing = new MainViewModel();
+            try
+            {
+                var placeholder = replacing.ActiveDocument!;
+                Complete(Task.Run(() => ProjectFileMcpTools.Open(replacing, path)));
+                Require(replacing.Documents.Single() == replacing.ActiveDocument && replacing.ActiveDocument != placeholder &&
+                    GraphSnapshot.ContentEquals(expected, replacing.ActiveDocument!.Workspace.CreateSnapshot()) && replacing.ActiveDocument.Workspace.History.CanRedo,
+                    "A file must take the place of the untouched Untitled, with its graph and history.");
+            }
+            finally { replacing.DisposeStorageFiles(); }
             var initial = second.ActiveDocument!;
+            initial.Workspace.CreateNode(GraphNodeKind.Float);
+            Require(initial.IsDirty, "Fixture must have work in the first document.");
             var count = second.Documents.Count;
             Complete(Task.Run(() => ProjectFileMcpTools.Open(second, path)));
             var opened = second.ActiveDocument!;
