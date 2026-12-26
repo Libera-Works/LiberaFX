@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Numerics;
 using LiberaFx.Services.Files;
 
@@ -34,7 +33,6 @@ internal static class FinishedAnimation
     /// <summary>A mean change of an edge's length up to this is a movement; more is a torn mesh.</summary>
     private const float Whole = 0.15f;
     private const int MostEdges = 400, MostFrames = 12;
-    private static readonly TimeSpan MostTime = TimeSpan.FromSeconds(5);
 
     /// <param name="second">Pieces: the rotations. Vertices: the normals, or null.</param>
     public static FinishedAnimationResult Read(FinishedMesh mesh, ExrFile places, ExrFile? second, FinishedAnimationAnswers answers, CancellationToken cancellation = default)
@@ -149,6 +147,8 @@ internal static class FinishedAnimation
     }
 
     // ---- finding the layout ----
+    // No clock ends the search: a slow computer has to find what a fast one finds. The number of layouts is fixed, and each trial looks
+    // at a limited number of edges, triangles, parts and frames, however large the model is.
 
     // A trial with its two measures: how much the lengths of the edges change over the frames, and how far the edges are from their
     // resting ones in the frame that is nearest to them. Directions count only in the second.
@@ -160,7 +160,6 @@ internal static class FinishedAnimation
     private static (FinishedAnimationLayout, bool Sure) FindVertices(Source source, CancellationToken cancellation)
     {
         var edges = SomeEdges(source.Mesh);
-        var watch = Stopwatch.StartNew();
         // Places before offsets: read as offsets in a tiny unit they would seem to fit, too. For the same reason the largest unit that keeps the
         // mesh whole wins: every movement looks harmless when it is made small enough. With one row a frame both ends of the picture fit
         // alike, and .glb counts from above; with more, the wrong end mixes up the vertices of a frame.
@@ -173,7 +172,6 @@ internal static class FinishedAnimation
                     foreach (var axes in FinishedAnimationLayout.AllAxes)
                     {
                         cancellation.ThrowIfCancellationRequested();
-                        if (watch.Elapsed > MostTime) return (nearest?.Layout ?? new(offsets, fromBelow, axes, unit), false);
                         trials.Add(Try(source, edges, new(offsets, fromBelow, axes, unit)));
                     }
                 var best = trials.MinBy(trial => trial.Fault)!; // the first of equals: the axes of the usual tools
@@ -393,7 +391,6 @@ internal static class FinishedAnimation
     private static (FinishedAnimationLayout, bool Sure) FindPieces(Source source, CancellationToken cancellation)
     {
         var (_, first, middle) = Parts(source);
-        var watch = Stopwatch.StartNew();
         (FinishedAnimationLayout Layout, float Off)? best = null;
         var others = new List<(FinishedAnimationLayout Layout, float Off)>();
         // At rest the pivots lie as the middles of the parts do. Offsets are all 0 there, so nothing tells their axes.
@@ -405,7 +402,6 @@ internal static class FinishedAnimation
                 foreach (var axes in FinishedAnimationLayout.AllAxes)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    if (watch.Elapsed > MostTime) return (best?.Layout ?? new(false, fromBelow, axes, unit, rest.WFirst), false);
                     var layout = new FinishedAnimationLayout(false, fromBelow, axes, unit, rest.WFirst);
                     var map = layout.Map();
                     double off = 0;

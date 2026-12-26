@@ -44,7 +44,7 @@ internal static class FinishedAnimationTests
 
     // ---- the pictures ----
 
-    private sealed record Way(int Compression = 0, bool Half = false, bool Alpha = true, bool Backwards = false, string Layer = "", int Top = 0, bool Extra = false);
+    private sealed record Way(int Compression = 0, bool Half = false, bool Alpha = true, bool Backwards = false, string Layer = "", int Top = 0, int Extra = 0);
 
     private static byte[] Exr(int width, int height, Func<int, int, Vector4> pixel, Way way)
     {
@@ -56,7 +56,7 @@ internal static class FinishedAnimationTests
         // The channels stand in the order of their names.
         List<(string Name, int Type, int Lane)> channels = [(way.Layer + "B", 0, 2), (way.Layer + "G", 0, 1), (way.Layer + "R", 0, 0)];
         if (way.Alpha) channels.Insert(0, (way.Layer + "A", 0, 3));
-        if (way.Extra) channels.Add((way.Layer + "Z", 1, -1));
+        for (var extra = 0; extra < way.Extra; extra++) channels.Add(($"{way.Layer}Z{extra:00}", 1, -1));
         Whole(20000630);
         Whole(2);
         var list = new MemoryStream();
@@ -130,7 +130,7 @@ internal static class FinishedAnimationTests
             foreach (var half in (bool[])[false, true])
                 foreach (var alpha in (bool[])[false, true])
                 {
-                    var way = new Way(compression, half, alpha, Backwards: compression % 2 == 1, Layer: alpha ? "" : "Beauty.", Top: half ? -4 : 0, Extra: alpha);
+                    var way = new Way(compression, half, alpha, Backwards: compression % 2 == 1, Layer: alpha ? "" : "Beauty.", Top: half ? -4 : 0, Extra: alpha ? 1 : 0);
                     var picture = ExrFile.Read(Exr(37, 35, Wave, way));
                     Require(picture is { Width: 37, Height: 35 } && picture.HasAlpha == alpha, $"{way}: the size");
                     for (var y = 0; y < 35; y++)
@@ -211,14 +211,25 @@ internal static class FinishedAnimationTests
             Try(bad);
             if (at % 16 == 0) Try(piz[..at]);
         }
+        // A header alone cannot ask for gigabytes: 8 M pixels with 64 channels, in a small file and in one that is long enough for them.
+        foreach (var compression in (int[])[0, 1, 2, 3, 4])
+        {
+            var wide = Exr(8, 1, Wave, new(compression, Extra: 60));
+            var window = wide.AsSpan().IndexOf("dataWindow\0box2i\0"u8) + 17 + 4;
+            BinaryPrimitives.WriteInt32LittleEndian(wide.AsSpan(window + 8), 3 + ExrFile.MaxPixels - 1);
+            Refuses("cut off", () => Try(wide, tell: true));
+            Refuses("too many channels", () => Try([.. wide, .. new byte[3 << 20]], tell: true));
+        }
+        // As small as a picture gets: the limit does not refuse it.
+        Require(ExrFile.Read(Exr(1024, 512, (_, _) => Vector4.Zero, new(3))) is { Width: 1024, Height: 512 }, "a picture of zeros");
         Require(watch.Elapsed < TimeSpan.FromSeconds(60), $"damaged pictures take {watch.Elapsed.TotalSeconds:0} s");
 
-        static void Try(byte[] bytes)
+        static void Try(byte[] bytes, bool tell = false)
         {
             var before = GC.GetAllocatedBytesForCurrentThread();
             try { ExrFile.Read(bytes); }
-            catch (InvalidDataException) { }
-            Require(GC.GetAllocatedBytesForCurrentThread() - before < 200L << 20, "a damaged picture takes much memory");
+            catch (InvalidDataException) when (!tell) { }
+            finally { Require(GC.GetAllocatedBytesForCurrentThread() - before < 200L << 20, "a damaged picture takes much memory"); }
         }
     }
 

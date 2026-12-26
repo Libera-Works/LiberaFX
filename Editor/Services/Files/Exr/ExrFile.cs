@@ -16,6 +16,10 @@ public sealed record ExrFile(int Width, int Height, float[] Pixels, bool HasAlph
     public const int MaxPixels = 1 << 23;
     public const long MaxBytes = 256L << 20;
     private const int MaxHeaderBytes = 1 << 20, MaxChannels = 64;
+    /// <summary>The unpacked lines of one block: the widest picture with four channels of 32 bits.</summary>
+    private const long MaxBlockBytes = MaxPixels * 16L;
+    /// <summary>Of the packings that are read ZIP makes the most out of a byte: 1,032.</summary>
+    private const long MostUnpacked = 1032;
     private static readonly string[] Compressions = ["none", "RLE", "ZIPS", "ZIP", "PIZ", "PXR24", "B44", "B44A", "DWAA", "DWAB"];
 
     private sealed record Channel(string Name, int Type, int Lane)
@@ -110,13 +114,17 @@ public sealed record ExrFile(int Width, int Height, float[] Pixels, bool HasAlph
     {
         var linesPerBlock = compression switch { 3 => 16, 4 => 32, _ => 1 };
         var blocks = (height + linesPerBlock - 1) / linesPerBlock;
-        var lineBytes = checked(channels.Sum(channel => channel.Bytes) * width);
+        var wide = (long)channels.Sum(channel => channel.Bytes) * width;
+        if (wide * height > bytes.Length * MostUnpacked) throw new InvalidDataException("The .exr file is damaged or cut off.");
+        var most = wide * Math.Min(linesPerBlock, height);
+        if (most > MaxBlockBytes) throw new InvalidDataException("The .exr file has too many channels for its width. Write only R, G, B and A.");
+        var lineBytes = (int)wide;
         // Each block has a place of 8 bytes in the table and a head of 8 bytes.
         if (table + blocks * 16L > bytes.Length) throw new InvalidDataException("The .exr file is damaged or cut off.");
         var pixels = new float[width * height * 4];
         if (channels.All(channel => channel.Lane != 3))
             for (var alpha = 3; alpha < pixels.Length; alpha += 4) pixels[alpha] = 1;
-        var raw = new byte[checked(lineBytes * linesPerBlock)];
+        var raw = new byte[most];
         var work = new byte[raw.Length];
         var seen = new bool[blocks];
         int[] parts = [.. channels.Select(channel => channel.Bytes / 2)];
