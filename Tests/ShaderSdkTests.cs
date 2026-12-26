@@ -36,6 +36,10 @@ internal static partial class ShaderSdkTests
         Require(PortableSource.Check("uint point = 0u;").Count != 0, "HLSL reserved words are rejected as names.");
         // Imports: the GPU particle interpreters share GpuSupport/GpuInterpreterCore (and World Field) on every engine,
         // once a shader: Godot writes one GLSL text a kernel (gpu-particle: Simulate and ClearEvents, #175).
+        // FXC compiles a function again for each place that calls it: the large column read has one (#577).
+        Require(shaders.Where(item => item.Module.Id == "gpu-particle" && item.Backend.Id != "godot").All(item =>
+                Regex.Matches(item.AllText(), @"= LiberaPointSetReadColumn\(").Count == 1 && Regex.Matches(item.AllText(), @"\bLiberaPointSetReadColumn\(").Count == 2),
+            "The GPU particle shader reads the columns of a Point Set from one place.");
         foreach (var id in new[] { "gpu-particle", "gpu-render-graph" })
         {
             var outputs = shaders.Where(item => item.Module.Id == id).ToArray();

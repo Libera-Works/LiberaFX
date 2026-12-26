@@ -2777,13 +2777,13 @@ R"LFX(            uint strips = LiberaPointSetStrips(block, header);
     return LiberaPointSetCurveLocation(set, curve, at);
 }
 
-// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
+// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color; on a segment of a curve 6 Binormal, 7 Scale too). Triangles
 // blend their corners; normals are renormalised, falling back to the geometric normal (triangles)
 // or +Y (points). Zero for a Location outside the set.
 vec4 LiberaPointSetReadColumn(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 5u) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
@@ -2797,7 +2797,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
     uint b = index;
     uint c = index;
     if (domain == 0u) value = LiberaPointSetCorner(block, header, column, index, width);
-    else if (column <= 4u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
+    else if (column != 5u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
         return LiberaPointSetCurveRead(block, header, index, location.z, column);
     else
     {
@@ -2893,41 +2893,56 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
 {
-    if (column <= 5u) return LiberaPointSetReadColumn(location, column);
     if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column);
     if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
-    uint packed = uint(location.x);
-    uint domain = packed % 4u;
-    uint block = LiberaPointSetBlock(0u);
-    uint header = LiberaPointSetHeader(block, packed / 4u);
-    if (header == 0u || domain > 1u) return zero;
-    uint index = uint(location.y);
-    if (index >= LiberaPointSetWord(header + domain)) return zero;
-    if ((LiberaPointSetWord(header + 11u) & 8u) != 0u)
+    uint first = column;
+    uint count = 1u;
+    if (column > 5u)
     {
-        uint segment = index;
-        float u = location.z;
-        if (domain == 0u)
+        if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
+        uint packed = uint(location.x);
+        uint domain = packed % 4u;
+        uint block = LiberaPointSetBlock(0u);
+        uint header = LiberaPointSetHeader(block, packed / 4u);
+        if (header == 0u || domain > 1u) return zero;
+        uint index = uint(location.y);
+        if (index >= LiberaPointSetWord(header + domain)) return zero;
+        if ((LiberaPointSetWord(header + 11u) & 8u) != 0u)
         {
-            // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
-            uint strips = LiberaPointSetStrips(block, header);
-            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
-            segment = part.y + (index - part.x);
-            u = 0.0;
-            if (segment >= part.y + part.w)
+            if (domain == 0u)
             {
-                segment = part.y + part.w - 1u;
-                u = 1.0;
+                // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
+                uint strips = LiberaPointSetStrips(block, header);
+                uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
+                uint segment = part.y + (index - part.x);
+                float u = 0.0;
+                if (segment >= part.y + part.w)
+                {
+                    segment = part.y + part.w - 1u;
+                    u = 1.0;
+                }
+                location = vec4(float(packed + 1u), float(segment), u, 0.0);
             }
         }
-        return LiberaPointSetCurveRead(block, header, segment, u, column);
+        else if (column == 7u) return vec4(1.0, 1.0, 1.0, 0.0);
+        else
+        {
+            first = 1u;
+            count = 2u;
+        }
     }
-    if (column == 7u) return vec4(1.0, 1.0, 1.0, 0.0);
-    vec3 normal = LiberaPointSetReadColumn(location, 1u).xyz;
-    vec4 tangent = LiberaPointSetReadColumn(location, 2u);
-    return vec4(cross(normal, tangent.xyz) * tangent.w, 0.0);
+    // One call for the one or two columns: FXC compiles a function again for each place that calls it (#577).
+    vec4 one = zero;
+    vec4 two = zero;
+    for (uint turn = 0u; turn < count; ++turn)
+    {
+        vec4 value = LiberaPointSetReadColumn(location, first + turn);
+        if (turn == 0u) one = value;
+        else two = value;
+    }
+    if (count == 1u) return one;
+    return vec4(cross(one.xyz, two.xyz) * two.w, 0.0);
 }
 #endif
 
@@ -3025,7 +3040,8 @@ vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
 {
     vec2 size = 1.0 / texel;
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
-    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
+)LFX"
+R"LFX(    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
     return vec3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
 }
@@ -3037,8 +3053,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     hit.normal = vec3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
-)LFX"
-R"LFX(    uint row = mapBase + aux * 4u;
+    uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
@@ -3277,14 +3292,14 @@ vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
     LiberaGpuStep from = sim;
     LiberaGpuPlaceBirth(from, part);
     vec3 start = vec3(from.emitterRow0.w, from.emitterRow1.w, from.emitterRow2.w);
-    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
+)LFX"
+R"LFX(    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
     if (row == 3u) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 x = vec3(from.emitterRow0.x, from.emitterRow1.x, from.emitterRow2.x);
     vec3 y = vec3(from.emitterRow0.y, from.emitterRow1.y, from.emitterRow2.y);
     vec3 z = vec3(from.emitterRow0.z, from.emitterRow1.z, from.emitterRow2.z);
     float volume = dot(x, cross(y, z));
-)LFX"
-R"LFX(    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
+    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
     vec4 end = row == 0u ? sim.emitterRow0 : row == 1u ? sim.emitterRow1 : sim.emitterRow2;
     vec3 left = (cross(y, z) * end.x + cross(z, x) * end.y + cross(x, y) * end.z) / volume;
     return vec4(left, end.w - dot(left, start));
@@ -3461,7 +3476,8 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     bool tracing = pc.TraceCount != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
     uint i = !tracing && pc.TracePass == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
@@ -3470,8 +3486,7 @@ void SimulateMain(uvec3 id)
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
 }
 
-)LFX"
-R"LFX(// #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).
+// #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).
 // SpawnCount = the host's own count c, with bit 31 set on the first step after the scope installed this frame's
 // Event Points: only that step takes the events n (word 4 counts those steps).
 void PrepareSpawnMain(uvec3 id)
@@ -6285,13 +6300,13 @@ R"LFX(            uint strips = LiberaPointSetStrips(block, header);
     return LiberaPointSetCurveLocation(set, curve, at);
 }
 
-// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
+// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color; on a segment of a curve 6 Binormal, 7 Scale too). Triangles
 // blend their corners; normals are renormalised, falling back to the geometric normal (triangles)
 // or +Y (points). Zero for a Location outside the set.
 vec4 LiberaPointSetReadColumn(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 5u) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
@@ -6305,7 +6320,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
     uint b = index;
     uint c = index;
     if (domain == 0u) value = LiberaPointSetCorner(block, header, column, index, width);
-    else if (column <= 4u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
+    else if (column != 5u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
         return LiberaPointSetCurveRead(block, header, index, location.z, column);
     else
     {
@@ -6401,41 +6416,56 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
 {
-    if (column <= 5u) return LiberaPointSetReadColumn(location, column);
     if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column);
     if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
-    uint packed = uint(location.x);
-    uint domain = packed % 4u;
-    uint block = LiberaPointSetBlock(0u);
-    uint header = LiberaPointSetHeader(block, packed / 4u);
-    if (header == 0u || domain > 1u) return zero;
-    uint index = uint(location.y);
-    if (index >= LiberaPointSetWord(header + domain)) return zero;
-    if ((LiberaPointSetWord(header + 11u) & 8u) != 0u)
+    uint first = column;
+    uint count = 1u;
+    if (column > 5u)
     {
-        uint segment = index;
-        float u = location.z;
-        if (domain == 0u)
+        if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
+        uint packed = uint(location.x);
+        uint domain = packed % 4u;
+        uint block = LiberaPointSetBlock(0u);
+        uint header = LiberaPointSetHeader(block, packed / 4u);
+        if (header == 0u || domain > 1u) return zero;
+        uint index = uint(location.y);
+        if (index >= LiberaPointSetWord(header + domain)) return zero;
+        if ((LiberaPointSetWord(header + 11u) & 8u) != 0u)
         {
-            // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
-            uint strips = LiberaPointSetStrips(block, header);
-            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
-            segment = part.y + (index - part.x);
-            u = 0.0;
-            if (segment >= part.y + part.w)
+            if (domain == 0u)
             {
-                segment = part.y + part.w - 1u;
-                u = 1.0;
+                // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
+                uint strips = LiberaPointSetStrips(block, header);
+                uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
+                uint segment = part.y + (index - part.x);
+                float u = 0.0;
+                if (segment >= part.y + part.w)
+                {
+                    segment = part.y + part.w - 1u;
+                    u = 1.0;
+                }
+                location = vec4(float(packed + 1u), float(segment), u, 0.0);
             }
         }
-        return LiberaPointSetCurveRead(block, header, segment, u, column);
+        else if (column == 7u) return vec4(1.0, 1.0, 1.0, 0.0);
+        else
+        {
+            first = 1u;
+            count = 2u;
+        }
     }
-    if (column == 7u) return vec4(1.0, 1.0, 1.0, 0.0);
-    vec3 normal = LiberaPointSetReadColumn(location, 1u).xyz;
-    vec4 tangent = LiberaPointSetReadColumn(location, 2u);
-    return vec4(cross(normal, tangent.xyz) * tangent.w, 0.0);
+    // One call for the one or two columns: FXC compiles a function again for each place that calls it (#577).
+    vec4 one = zero;
+    vec4 two = zero;
+    for (uint turn = 0u; turn < count; ++turn)
+    {
+        vec4 value = LiberaPointSetReadColumn(location, first + turn);
+        if (turn == 0u) one = value;
+        else two = value;
+    }
+    if (count == 1u) return one;
+    return vec4(cross(one.xyz, two.xyz) * two.w, 0.0);
 }
 #endif
 
@@ -6533,7 +6563,8 @@ vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
 {
     vec2 size = 1.0 / texel;
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
-    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
+)LFX"
+R"LFX(    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
     return vec3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
 }
@@ -6545,8 +6576,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     hit.normal = vec3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
-)LFX"
-R"LFX(    uint row = mapBase + aux * 4u;
+    uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
@@ -6785,14 +6815,14 @@ vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
     LiberaGpuStep from = sim;
     LiberaGpuPlaceBirth(from, part);
     vec3 start = vec3(from.emitterRow0.w, from.emitterRow1.w, from.emitterRow2.w);
-    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
+)LFX"
+R"LFX(    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
     if (row == 3u) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 x = vec3(from.emitterRow0.x, from.emitterRow1.x, from.emitterRow2.x);
     vec3 y = vec3(from.emitterRow0.y, from.emitterRow1.y, from.emitterRow2.y);
     vec3 z = vec3(from.emitterRow0.z, from.emitterRow1.z, from.emitterRow2.z);
     float volume = dot(x, cross(y, z));
-)LFX"
-R"LFX(    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
+    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
     vec4 end = row == 0u ? sim.emitterRow0 : row == 1u ? sim.emitterRow1 : sim.emitterRow2;
     vec3 left = (cross(y, z) * end.x + cross(z, x) * end.y + cross(x, y) * end.z) / volume;
     return vec4(left, end.w - dot(left, start));
@@ -6969,7 +6999,8 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     bool tracing = pc.TraceCount != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
     uint i = !tracing && pc.TracePass == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
@@ -6978,8 +7009,7 @@ void SimulateMain(uvec3 id)
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
 }
 
-)LFX"
-R"LFX(// #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).
+// #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).
 // SpawnCount = the host's own count c, with bit 31 set on the first step after the scope installed this frame's
 // Event Points: only that step takes the events n (word 4 counts those steps).
 void PrepareSpawnMain(uvec3 id)
@@ -9793,13 +9823,13 @@ R"LFX(            uint strips = LiberaPointSetStrips(block, header);
     return LiberaPointSetCurveLocation(set, curve, at);
 }
 
-// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
+// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color; on a segment of a curve 6 Binormal, 7 Scale too). Triangles
 // blend their corners; normals are renormalised, falling back to the geometric normal (triangles)
 // or +Y (points). Zero for a Location outside the set.
 vec4 LiberaPointSetReadColumn(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 5u) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
@@ -9813,7 +9843,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
     uint b = index;
     uint c = index;
     if (domain == 0u) value = LiberaPointSetCorner(block, header, column, index, width);
-    else if (column <= 4u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
+    else if (column != 5u && (LiberaPointSetWord(header + 11u) & 8u) != 0u)
         return LiberaPointSetCurveRead(block, header, index, location.z, column);
     else
     {
@@ -9909,41 +9939,56 @@ vec4 LiberaPointSetReadBones(vec4 location, uint column)
 
 vec4 LiberaPointSetRead(vec4 location, uint column)
 {
-    if (column <= 5u) return LiberaPointSetReadColumn(location, column);
     if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column);
     if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
-    uint packed = uint(location.x);
-    uint domain = packed % 4u;
-    uint block = LiberaPointSetBlock(0u);
-    uint header = LiberaPointSetHeader(block, packed / 4u);
-    if (header == 0u || domain > 1u) return zero;
-    uint index = uint(location.y);
-    if (index >= LiberaPointSetWord(header + domain)) return zero;
-    if ((LiberaPointSetWord(header + 11u) & 8u) != 0u)
+    uint first = column;
+    uint count = 1u;
+    if (column > 5u)
     {
-        uint segment = index;
-        float u = location.z;
-        if (domain == 0u)
+        if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
+        uint packed = uint(location.x);
+        uint domain = packed % 4u;
+        uint block = LiberaPointSetBlock(0u);
+        uint header = LiberaPointSetHeader(block, packed / 4u);
+        if (header == 0u || domain > 1u) return zero;
+        uint index = uint(location.y);
+        if (index >= LiberaPointSetWord(header + domain)) return zero;
+        if ((LiberaPointSetWord(header + 11u) & 8u) != 0u)
         {
-            // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
-            uint strips = LiberaPointSetStrips(block, header);
-            uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
-            segment = part.y + (index - part.x);
-            u = 0.0;
-            if (segment >= part.y + part.w)
+            if (domain == 0u)
             {
-                segment = part.y + part.w - 1u;
-                u = 1.0;
+                // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
+                uint strips = LiberaPointSetStrips(block, header);
+                uvec4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u));
+                uint segment = part.y + (index - part.x);
+                float u = 0.0;
+                if (segment >= part.y + part.w)
+                {
+                    segment = part.y + part.w - 1u;
+                    u = 1.0;
+                }
+                location = vec4(float(packed + 1u), float(segment), u, 0.0);
             }
         }
-        return LiberaPointSetCurveRead(block, header, segment, u, column);
+        else if (column == 7u) return vec4(1.0, 1.0, 1.0, 0.0);
+        else
+        {
+            first = 1u;
+            count = 2u;
+        }
     }
-    if (column == 7u) return vec4(1.0, 1.0, 1.0, 0.0);
-    vec3 normal = LiberaPointSetReadColumn(location, 1u).xyz;
-    vec4 tangent = LiberaPointSetReadColumn(location, 2u);
-    return vec4(cross(normal, tangent.xyz) * tangent.w, 0.0);
+    // One call for the one or two columns: FXC compiles a function again for each place that calls it (#577).
+    vec4 one = zero;
+    vec4 two = zero;
+    for (uint turn = 0u; turn < count; ++turn)
+    {
+        vec4 value = LiberaPointSetReadColumn(location, first + turn);
+        if (turn == 0u) one = value;
+        else two = value;
+    }
+    if (count == 1u) return one;
+    return vec4(cross(one.xyz, two.xyz) * two.w, 0.0);
 }
 #endif
 
@@ -10041,7 +10086,8 @@ vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
 {
     vec2 size = 1.0 / texel;
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
-    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
+)LFX"
+R"LFX(    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
     return vec3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
 }
@@ -10053,8 +10099,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     hit.normal = vec3(0.0, 0.0, 0.0);
     hit.distance = 1e6;
     hit.valid = false;
-)LFX"
-R"LFX(    uint row = mapBase + aux * 4u;
+    uint row = mapBase + aux * 4u;
     vec4 position = vec4(effectPosition, 1.0);
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
@@ -10293,14 +10338,14 @@ vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
     LiberaGpuStep from = sim;
     LiberaGpuPlaceBirth(from, part);
     vec3 start = vec3(from.emitterRow0.w, from.emitterRow1.w, from.emitterRow2.w);
-    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
+)LFX"
+R"LFX(    if (row == 4u) return vec4(sim.emitterRow0.w - start.x, sim.emitterRow1.w - start.y, sim.emitterRow2.w - start.z, 0.0);
     if (row == 3u) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 x = vec3(from.emitterRow0.x, from.emitterRow1.x, from.emitterRow2.x);
     vec3 y = vec3(from.emitterRow0.y, from.emitterRow1.y, from.emitterRow2.y);
     vec3 z = vec3(from.emitterRow0.z, from.emitterRow1.z, from.emitterRow2.z);
     float volume = dot(x, cross(y, z));
-)LFX"
-R"LFX(    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
+    if (volume == 0.0) return vec4(row == 0u ? 1.0 : 0.0, row == 1u ? 1.0 : 0.0, row == 2u ? 1.0 : 0.0, 0.0);
     vec4 end = row == 0u ? sim.emitterRow0 : row == 1u ? sim.emitterRow1 : sim.emitterRow2;
     vec3 left = (cross(y, z) * end.x + cross(z, x) * end.y + cross(x, y) * end.z) / volume;
     return vec4(left, end.w - dot(left, start));
@@ -10477,7 +10522,8 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     bool tracing = pc.TraceCount != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
     uint i = !tracing && pc.TracePass == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
@@ -10486,8 +10532,7 @@ void SimulateMain(uvec3 id)
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
 }
 
-)LFX"
-R"LFX(// #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).
+// #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).
 // SpawnCount = the host's own count c, with bit 31 set on the first step after the scope installed this frame's
 // Event Points: only that step takes the events n (word 4 counts those steps).
 void PrepareSpawnMain(uvec3 id)

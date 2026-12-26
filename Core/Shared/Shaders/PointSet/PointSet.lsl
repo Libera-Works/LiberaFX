@@ -365,13 +365,13 @@ float4 LiberaPointSetCurvePick(uint set, uint mode, float curve, float u, float 
     return LiberaPointSetCurveLocation(set, curve, at LIBERA_CONTEXT_ARGS);
 }
 
-// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color). Triangles
+// An attribute column at a Location (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color; on a segment of a curve 6 Binormal, 7 Scale too). Triangles
 // blend their corners; normals are renormalised, falling back to the geometric normal (triangles)
 // or +Y (points). Zero for a Location outside the set.
 float4 LiberaPointSetReadColumn(float4 location, uint column LIBERA_CONTEXT_PARAMS)
 {
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 5u) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
@@ -385,7 +385,7 @@ float4 LiberaPointSetReadColumn(float4 location, uint column LIBERA_CONTEXT_PARA
     uint b = index;
     uint c = index;
     if (domain == 0u) value = LiberaPointSetCorner(block, header, column, index, width LIBERA_CONTEXT_ARGS);
-    else if (column <= 4u && (LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) != 0u)
+    else if (column != 5u && (LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) != 0u)
         return LiberaPointSetCurveRead(block, header, index, location.z, column LIBERA_CONTEXT_ARGS);
     else
     {
@@ -481,39 +481,54 @@ float4 LiberaPointSetReadBones(float4 location, uint column LIBERA_CONTEXT_PARAM
 
 float4 LiberaPointSetRead(float4 location, uint column LIBERA_CONTEXT_PARAMS)
 {
-    if (column <= 5u) return LiberaPointSetReadColumn(location, column LIBERA_CONTEXT_ARGS);
     if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column LIBERA_CONTEXT_ARGS);
     if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u LIBERA_CONTEXT_ARGS);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
-    if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
-    uint packed = uint(location.x);
-    uint domain = packed % 4u;
-    uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
-    uint header = LiberaPointSetHeader(block, packed / 4u LIBERA_CONTEXT_ARGS);
-    if (header == 0u || domain > 1u) return zero;
-    uint index = uint(location.y);
-    if (index >= LiberaPointSetWord(header + domain LIBERA_CONTEXT_ARGS)) return zero;
-    if ((LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) != 0u)
+    uint first = column;
+    uint count = 1u;
+    if (column > 5u)
     {
-        uint segment = index;
-        float u = location.z;
-        if (domain == 0u)
+        if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
+        uint packed = uint(location.x);
+        uint domain = packed % 4u;
+        uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
+        uint header = LiberaPointSetHeader(block, packed / 4u LIBERA_CONTEXT_ARGS);
+        if (header == 0u || domain > 1u) return zero;
+        uint index = uint(location.y);
+        if (index >= LiberaPointSetWord(header + domain LIBERA_CONTEXT_ARGS)) return zero;
+        if ((LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 8u) != 0u)
         {
-            // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
-            uint strips = LiberaPointSetStrips(block, header LIBERA_CONTEXT_ARGS);
-            uint4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u LIBERA_CONTEXT_ARGS) LIBERA_CONTEXT_ARGS);
-            segment = part.y + (index - part.x);
-            u = 0.0;
-            if (segment >= part.y + part.w)
+            if (domain == 0u)
             {
-                segment = part.y + part.w - 1u;
-                u = 1.0;
+                // A knot is the start of its segment; the last one of an open curve is the end of the segment before.
+                uint strips = LiberaPointSetStrips(block, header LIBERA_CONTEXT_ARGS);
+                uint4 part = LiberaPointSetStripPart(header, strips, LiberaPointSetStripOf(strips, index, 0u LIBERA_CONTEXT_ARGS) LIBERA_CONTEXT_ARGS);
+                uint segment = part.y + (index - part.x);
+                float u = 0.0;
+                if (segment >= part.y + part.w)
+                {
+                    segment = part.y + part.w - 1u;
+                    u = 1.0;
+                }
+                location = float4(float(packed + 1u), float(segment), u, 0.0);
             }
         }
-        return LiberaPointSetCurveRead(block, header, segment, u, column LIBERA_CONTEXT_ARGS);
+        else if (column == 7u) return float4(1.0, 1.0, 1.0, 0.0);
+        else
+        {
+            first = 1u;
+            count = 2u;
+        }
     }
-    if (column == 7u) return float4(1.0, 1.0, 1.0, 0.0);
-    float3 normal = LiberaPointSetReadColumn(location, 1u LIBERA_CONTEXT_ARGS).xyz;
-    float4 tangent = LiberaPointSetReadColumn(location, 2u LIBERA_CONTEXT_ARGS);
-    return float4(cross(normal, tangent.xyz) * tangent.w, 0.0);
+    // One call for the one or two columns: FXC compiles a function again for each place that calls it (#577).
+    float4 one = zero;
+    float4 two = zero;
+    LIBERA_LOOP for (uint turn = 0u; turn < count; ++turn)
+    {
+        float4 value = LiberaPointSetReadColumn(location, first + turn LIBERA_CONTEXT_ARGS);
+        if (turn == 0u) one = value;
+        else two = value;
+    }
+    if (count == 1u) return one;
+    return float4(cross(one.xyz, two.xyz) * two.w, 0.0);
 }
