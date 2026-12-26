@@ -127,8 +127,8 @@ struct InstanceAccess final {
     // overrides, and no pending time context (an update consumes it, so only its first lane would see it).
     static auto plain(const Instance& instance) noexcept -> bool
     {
-        return instance.debugging_.beforeNode == nullptr &&
-               instance.curveOverrideCount_ == 0 && !instance.pendingTimeContext_;
+        return instance.extras().debugging.beforeNode == nullptr &&
+               instance.extras().curveOverrideCount == 0 && !instance.pendingTimeContext_;
     }
     // The context fields Instance::callCustom sets, as updateAsync(time) would leave them.
     static void invocationContext(const Instance& instance, double time, CustomNodeInvocation& out) noexcept

@@ -209,7 +209,8 @@ using namespace vfx_evaluation_detail;
 auto Instance::constantBase() const noexcept -> const float*
 {
     if (defaults_ != nullptr) return reinterpret_cast<const float*>(defaults_);
-    if (constantCopy_ != nullptr) return constantCopy_;
+    if (program_->constantsInWork_)
+        return reinterpret_cast<const float*>(reinterpret_cast<const std::uint8_t*>(work_) + program_->constantCopyOffset_);
     return program_->sharedConstants();
 }
 
@@ -337,7 +338,8 @@ auto Instance::operandPointer(std::uint32_t operand) const noexcept -> const flo
 
 auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::Evaluate);
+    const auto& extra = extras();
+    auto profileScope = ProfileScope(extra.profiling, ProfileEvent::Evaluate);
     if (pureRefresh && dirty == nullptr) return Result::InvalidArgument;
     if (!pureRefresh && ++updateSerial_ == 0)
     {
@@ -361,7 +363,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
     // #297: nodes that only read constants keep their values until a parameter is written. A debugger and a node
     // profiler see every node.
     const auto steady = !pureRefresh && decoded != nullptr && !constantsChanged_ &&
-                                debugging_.beforeNode == nullptr && !profiling_.nodes
+                                extra.debugging.beforeNode == nullptr && !extra.profiling.nodes
                             ? decoded + program_->steadyNodesAt_
                             : nullptr;
     const auto stepCount = steady != nullptr ? program_->steadyNodeCount_ : program_->nodeCount_;
@@ -416,12 +418,12 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         }
         const auto operands = node.operands;
         if (node.kind != NodeKind::CustomParameter && node.kind != NodeKind::Logical &&
-            node.kind != NodeKind::EnumSelect && debugging_.beforeNode != nullptr)
+            node.kind != NodeKind::EnumSelect && extra.debugging.beforeNode != nullptr)
         {
             auto debugStatus = beforeDebugNode(index);
             if (debugStatus != Result::Ok) return debugStatus;
         }
-        auto nodeScope = ProfileScope(profiling_, ProfileEvent::Node, index, profiling_.nodes);
+        auto nodeScope = ProfileScope(extra.profiling, ProfileEvent::Node, index, extra.profiling.nodes);
         auto status = Result::Ok;
         if (node.forSelect && !readsFinite(index, node.op, static_cast<std::uint8_t>(node.kind), operands))
         {
@@ -469,9 +471,9 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
                                                      static_cast<float>(sampleTime)))
                 : evaluateCurve(bytes + program_->curvesOffset_ + std::size_t{operands[3]} * kLbCurveKeySize,
                                 operands[4], sampleTime);
-            for (auto overrideIndex = std::size_t{}; overrideIndex < curveOverrideCount_; ++overrideIndex)
+            for (auto overrideIndex = std::size_t{}; overrideIndex < extra.curveOverrideCount; ++overrideIndex)
             {
-                const auto& overrideValue = curveOverrides_[overrideIndex];
+                const auto& overrideValue = extra.curveOverrides[overrideIndex];
                 if (overrideValue.nodeIndex == index)
                 {
                     value = evaluateCurve(overrideValue.keys, overrideValue.count, sampleTime);
@@ -581,7 +583,7 @@ auto Instance::evaluateEnumSelect(std::uint32_t index, std::uint32_t target) noe
                                                       : static_cast<float>(component);
         }
     }
-    if (debugging_.beforeNode != nullptr)
+    if (extras().debugging.beforeNode != nullptr)
     {
         auto status = debugEnumSelect(index, selector, sourceIndex, result, value.type, value.flags);
         if (status != Result::Ok) return status;

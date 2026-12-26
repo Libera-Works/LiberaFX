@@ -88,7 +88,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_quality(LiberaRenderGra
 LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_finish_state(LiberaRenderGraphHandle graph, const double values[3])
 {
     if (!graph || !values) return LIBERA_INVALID_ARGUMENT;
-    return toLiberaResult(graph->evaluator->setFinishState({values[0] != 0, values[1], values[2]}));
+    return toLiberaResult(graph->evaluator->setFinishState({values[1], values[2], values[0] != 0}));
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_render_graph_reads_time(LiberaRenderGraphHandle graph, uint32_t* outReadsTime)

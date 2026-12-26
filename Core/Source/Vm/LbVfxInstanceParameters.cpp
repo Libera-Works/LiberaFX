@@ -30,7 +30,7 @@ using namespace vfx_parameters_detail;
 
 auto Instance::bindValue(const std::uint8_t nodeId[16], ValueHandle& out) const noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind, kLbNoProfileNode, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::Bind, kLbNoProfileNode, extras().profiling.accessors);
     if (program_ == nullptr || nodeId == nullptr) return Result::InvalidArgument;
     auto index = std::uint32_t{};
     if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
@@ -46,7 +46,7 @@ auto Instance::bindValue(const std::uint8_t nodeId[16], ValueHandle& out) const 
 auto Instance::bindParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot, std::uint8_t component,
                              ParameterHandle& out) const noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind, kLbNoProfileNode, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::Bind, kLbNoProfileNode, extras().profiling.accessors);
     if (program_ == nullptr || nodeId == nullptr) return Result::InvalidArgument;
     auto index = std::uint32_t{};
     if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
@@ -96,7 +96,7 @@ auto Instance::defaultParameter(const Program& program, const std::uint8_t nodeI
 
 auto Instance::bindSignal(const std::uint8_t nodeId[16], SignalHandle& out) const noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind, kLbNoProfileNode, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::Bind, kLbNoProfileNode, extras().profiling.accessors);
     if (program_ == nullptr || nodeId == nullptr) return Result::InvalidArgument;
     auto index = std::uint32_t{};
     if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
@@ -109,7 +109,7 @@ auto Instance::bindSignal(const std::uint8_t nodeId[16], SignalHandle& out) cons
 
 auto Instance::value(const ValueHandle& handle, double out[4]) const noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue, handle.nodeIndex, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::ReadValue, handle.nodeIndex, extras().profiling.accessors);
     if (out == nullptr) return Result::InvalidArgument;
     if (program_ == nullptr || handle.programIdentity != program_ || handle.generation != generation_ ||
         handle.programGeneration != program_->generation_ || handle.nodeIndex >= program_->nodeCount_ ||
@@ -238,7 +238,7 @@ auto Instance::valueInt32(const ValueHandle& handle, std::int32_t& out) const no
 
 auto Instance::parameter(const ParameterHandle& handle, double& out) const noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadParameter, handle.nodeIndex, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::ReadParameter, handle.nodeIndex, extras().profiling.accessors);
     if (phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
     if (program_ == nullptr || handle.programIdentity != program_ || handle.generation != generation_ ||
         handle.programGeneration != program_->generation_ || handle.nodeIndex >= program_->nodeCount_)
@@ -257,7 +257,7 @@ auto Instance::parameter(const ParameterHandle& handle, double& out) const noexc
 
 auto Instance::setParameter(const ParameterHandle& handle, double value) noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter, handle.nodeIndex, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::WriteParameter, handle.nodeIndex, extras().profiling.accessors);
     if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
     if (program_ == nullptr || (defaults_ == nullptr && !program_->sharesConstants()) || handle.programIdentity != program_ ||
         handle.generation != generation_ || handle.programGeneration != program_->generation_ ||
@@ -308,7 +308,7 @@ auto Instance::setParameterInt32(const ParameterHandle& handle, std::int32_t val
 auto Instance::setParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot, std::uint8_t component,
                             double value) noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter, kLbNoProfileNode, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::WriteParameter, kLbNoProfileNode, extras().profiling.accessors);
     if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
     if (program_ == nullptr || (defaults_ == nullptr && !program_->sharesConstants()) || nodeId == nullptr || inputSlot >= kLbCustomMaxInputs)
         return Result::InvalidArgument;
@@ -343,7 +343,7 @@ auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4], std
 auto Instance::valueComponents(const std::uint8_t nodeId[16], std::uint8_t port, ValueSource& source, double out[4],
                                std::uint8_t& componentCount) const noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue, kLbNoProfileNode, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::ReadValue, kLbNoProfileNode, extras().profiling.accessors);
     if (nodeId == nullptr) return Result::InvalidArgument;
     if (const auto status = result(); status != Result::Ok) return status;
     if (source.programGeneration != program_->generation_)
@@ -370,7 +370,7 @@ auto Instance::findValue(const std::uint8_t nodeId[16], std::uint8_t port, Value
 auto Instance::valueWords(const std::uint8_t nodeId[16], std::uint8_t port, std::uint8_t& vmType, float out[16],
                           std::uint8_t& wordCount) const noexcept -> Result
 {
-    auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue, kLbNoProfileNode, profiling_.accessors);
+    auto profileScope = ProfileScope(extras().profiling, ProfileEvent::ReadValue, kLbNoProfileNode, extras().profiling.accessors);
     if (nodeId == nullptr || out == nullptr) return Result::InvalidArgument;
     auto status = result();
     if (status != Result::Ok) return status;

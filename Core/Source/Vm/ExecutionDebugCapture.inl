@@ -32,7 +32,7 @@ inline void captureDebugValue(DebugInputValue& value, const float* words, std::u
 auto Instance::debugOperands(std::uint32_t index, const std::uint32_t* sources, const std::uint8_t* types,
     const std::uint8_t* flags, std::size_t count, const std::uint8_t* signalSource) noexcept -> Result
 {
-    if (!debugging_.beforeNode) return Result::Ok;
+    if (!extras().debugging.beforeNode) return Result::Ok;
     auto inputs = std::array<DebugInputValue, kLbCustomMaxInputs>{};
     count = std::min(count, inputs.size());
     for (auto slot = std::size_t{}; slot < count; ++slot)
@@ -47,12 +47,12 @@ auto Instance::debugOperands(std::uint32_t index, const std::uint32_t* sources, 
         if (source != kLbNoInput) std::memcpy(value.sourceNodeId, program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{source} * 16, 16);
     }
     auto nodeId = program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{index} * 16;
-    return debugging_.beforeNode(debugging_.context, {nodeId, inputs.data(), count, time_, signalSource});
+    return extras().debugging.beforeNode(extras().debugging.context, {nodeId, inputs.data(), count, time_, signalSource});
 }
 
 auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result
 {
-    if (debugging_.beforeNode == nullptr) return Result::Ok;
+    if (extras().debugging.beforeNode == nullptr) return Result::Ok;
     auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
     auto instruction = program_->bytes_ + program_->codeOffset_ + node.code;
     auto header = readInstruction(instruction);
@@ -81,7 +81,7 @@ auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result
 auto Instance::debugEnumSelect(std::uint32_t index, std::uint32_t selector, std::uint32_t selectedSource,
     const float* selected, std::uint8_t type, std::uint8_t flags) noexcept -> Result
 {
-    if (!debugging_.beforeNode) return Result::Ok;
+    if (!extras().debugging.beforeNode) return Result::Ok;
     auto nodeIds = program_->bytes_ + program_->nodeIdsOffset_;
     auto values = std::array<DebugInputValue, 2>{};
     values[0].width = 1;
@@ -93,5 +93,5 @@ auto Instance::debugEnumSelect(std::uint32_t index, std::uint32_t selector, std:
     captureDebugValue(values[1], selected, type, flags);
     values[1].connected = selectedSource != kLbNoInput;
     if (values[1].connected) std::memcpy(values[1].sourceNodeId, nodeIds + std::size_t{selectedSource} * 16, 16);
-    return debugging_.beforeNode(debugging_.context, {nodeIds + std::size_t{index} * 16, values.data(), values.size(), time_});
+    return extras().debugging.beforeNode(extras().debugging.context, {nodeIds + std::size_t{index} * 16, values.data(), values.size(), time_});
 }

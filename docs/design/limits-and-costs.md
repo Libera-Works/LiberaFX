@@ -107,10 +107,19 @@ cost per instance flat: a list closes a gap from its nearer end (`LbRunningList.
 an owner is found by its tag, which only grows. Still over all instances: a Signal of the root or of the game looks once
 for instances that are over, and each different time at which a Delay runs out looks for the next one (at most 128 a frame).
 
-Groups of the samples need 1.7 to 12 KiB an instance (median 1.8), so 4 MiB hold 2,340 instances of the median group and
-346 of the largest. In the sum over them: values 26 %, defaults 29 %, event masks 17 %, node states 7 %, the Signal queue
-3 %; the rest is the slot itself (648 bytes). Of the values, 39 % are only passed on inside one evaluation, 29 % come from
-constants and never change, and 32 % must stay.
+What one instance of a group takes in the pool, measured over the 122 groups of the samples and of the compiler's fixtures (2026-12-26,
+#384, bytes; `SlotLayout`):
+
+| | Before | Constants once per group, event masks for Signal nodes only | And what hardly any instance has lies apart |
+| --- | --- | --- | --- |
+| Median of all groups | 1,472 | 1,152 | 1,024 |
+| Nine of ten groups at most | 2,688 | 1,792 | 1,664 |
+| Largest | 8,832 | 4,800 | 4,672 |
+| Median of the samples' groups | 2,432 | 1,664 | 1,536 |
+
+So small groups need about 1 KB, and the groups of the samples about 1.5 KB: those do not reach 1 KB. Half of what is left is the
+slot itself (552 bytes), the other half are values, node states and event masks. Values share no memory: two of them in one place would
+make the debugger and the "unchanged" tests of #297 read the wrong one. 4 MiB hold 2,730 instances of the samples' median group.
 
 **Not in the group's memory limit:** its CPU particles (next section). Their size follows the particles that live, so an
 effect would lose instances in the middle of playing, depending on how many particles there are; a slot has the same size

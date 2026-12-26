@@ -15,13 +15,13 @@ auto Instance::initialize(const Program &program, double *work,
 auto Instance::initialize(const Program &program, double *work,
                           std::size_t workCount, double *defaults,
                           std::size_t defaultsCount) noexcept -> Result {
-  if (dispatching_ || debugging_.beforeNode != nullptr) {
+  if (dispatching_ || extras().debugging.beforeNode != nullptr) {
     return Result::Busy;
   }
   if (phase_.load(std::memory_order_acquire) == Phase::Running) {
     return Result::Busy;
   }
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::Initialize);
+  auto profileScope = ProfileScope(extras().profiling, ProfileEvent::Initialize);
   auto workBytes = program.workBytes();
   auto workRequiredCount =
       workBytes / sizeof(double) + (workBytes % sizeof(double) == 0 ? 0 : 1);
@@ -53,19 +53,19 @@ auto Instance::initialize(const Program &program, double *work,
                 std::size_t{program.constantWords_} * sizeof(float));
   }
   cleanupStates();
-  privateConstants_.reset();
+  if (extras_ != nullptr) {
+    extras_->constants.reset();
+    extras_->curveOverrides = nullptr;
+    extras_->curveOverrideCount = 0;
+  }
   program_ = &program;
   work_ = work;
   defaults_ = defaults;
-  stateWork_ = work;
   if (work != nullptr && program.workBytes_ != 0) {
     std::memset(work, 0, program.workBytes_);
   }
-  constantCopy_ = nullptr;
   if (program.constantsInWork_ && defaults == nullptr) {
-    constantCopy_ = reinterpret_cast<float *>(reinterpret_cast<std::uint8_t *>(work) +
-                                              program.constantCopyOffset_);
-    std::memcpy(constantCopy_, program.bytes_ + program.constantsOffset_,
+    std::memcpy(reinterpret_cast<std::uint8_t *>(work) + program.constantCopyOffset_, program.bytes_ + program.constantsOffset_,
                 std::size_t{program.constantWords_} * sizeof(float));
   }
   if (const auto *own = program.ownInputs_.get(); own != nullptr) {
@@ -98,8 +98,6 @@ auto Instance::initialize(const Program &program, double *work,
           program_ = nullptr;
           work_ = nullptr;
           defaults_ = nullptr;
-          stateWork_ = nullptr;
-          constantCopy_ = nullptr;
           result_ = Result::NotReady;
           phase_.store(Phase::Idle, std::memory_order_release);
           return status;
@@ -109,8 +107,6 @@ auto Instance::initialize(const Program &program, double *work,
     }
   }
   generation_ = nextInstanceGeneration.fetch_add(1, std::memory_order_relaxed);
-  curveOverrides_ = nullptr;
-  curveOverrideCount_ = 0;
   setDeferredCount(0);
   deferredPending_ = nullptr;
   deferredSignals_ = nullptr;
@@ -138,19 +134,30 @@ auto Instance::initialize(const Program &program, double *work,
 
 Instance::~Instance() { cleanupStates(); }
 
+auto Instance::extras() const noexcept -> const Extras & {
+  static const auto none = Extras{};
+  return extras_ != nullptr ? *extras_ : none;
+}
+
+auto Instance::makeExtras() noexcept -> Extras * {
+  if (extras_ == nullptr) {
+    extras_.reset(new (std::nothrow) Extras{});
+  }
+  return extras_.get();
+}
+
 auto Instance::deinitialize() noexcept -> Result {
   if (dispatching_ || phase_.load(std::memory_order_acquire)==Phase::Running) return Result::Busy;
   cleanupStates();
-  program_=nullptr; work_=defaults_=stateWork_=nullptr; privateConstants_.reset(); constantCopy_=nullptr; generation_=0;
+  program_=nullptr; work_=defaults_=nullptr; generation_=0;
   initializedStateCount_=0;
   signalObserver_=nullptr; signalObserverContext_=nullptr;
-  curveOverrides_=nullptr; curveOverrideCount_=0;
   pointSetCounts_=nullptr; pointSetEventTotals_=nullptr; pointSetCountSize_=pointSetEventTotalSize_=0; pointSets_=nullptr;
   setDeferredCount(0); deferredPending_=nullptr; deferredSignals_=nullptr; deferredCapacity_=0; deferredStore_=nullptr;
   logicalQueueHead_=logicalQueueCount_=0;
   generatedQueueSeeded_=generatedSignalsPending_=false;
   setForceScope(0); forceRequestsEnabled_=false; forcePending_=nullptr;
-  profiling_={}; debugging_={}; result_=Result::NotReady;
+  extras_.reset(); result_=Result::NotReady;
   failedResult_=Result::Ok; failedNode_=kLbNoFailedNode;
   phase_.store(Phase::Idle,std::memory_order_release);
   return Result::Ok;
@@ -218,8 +225,12 @@ auto Instance::setCurveOverrides(const CurveOverrideView *overrides,
       return validation;
     }
   }
-  curveOverrides_ = overrides;
-  curveOverrideCount_ = count;
+  if (auto *extra = count != 0 ? makeExtras() : extras_.get(); extra != nullptr) {
+    extra->curveOverrides = overrides;
+    extra->curveOverrideCount = count;
+  } else if (count != 0) {
+    return Result::InsufficientWork;
+  }
   return Result::Ok;
 }
 
@@ -232,7 +243,11 @@ auto Instance::setProfiling(const ProfilingHooks &profiling) noexcept
   if (!profiling.valid()) {
     return Result::InvalidArgument;
   }
-  profiling_ = profiling;
+  if (auto *extra = profiling.begin != nullptr ? makeExtras() : extras_.get(); extra != nullptr) {
+    extra->profiling = profiling;
+  } else if (profiling.begin != nullptr) {
+    return Result::InsufficientWork;
+  }
   return Result::Ok;
 }
 
@@ -245,7 +260,11 @@ auto Instance::setDebugHooks(const ExecutionDebugHooks &hooks) noexcept
   if (hooks.beforeNode != nullptr && program_ == nullptr) {
     return Result::NotReady;
   }
-  debugging_ = hooks;
+  if (auto *extra = hooks.beforeNode != nullptr ? makeExtras() : extras_.get(); extra != nullptr) {
+    extra->debugging = hooks;
+  } else if (hooks.beforeNode != nullptr) {
+    return Result::InsufficientWork;
+  }
   return Result::Ok;
 }
 
@@ -256,7 +275,7 @@ void Instance::cleanupStates() noexcept {
   if (program_ == nullptr || work_ == nullptr) {
     return;
   }
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::Cleanup);
+  auto profileScope = ProfileScope(extras().profiling, ProfileEvent::Cleanup);
   for (auto index = initializedStateCount_; index > 0; --index) {
     auto nodeIndex = index - 1;
     auto descriptor = program_->bindings_[nodeIndex].descriptor;
@@ -362,7 +381,7 @@ auto Instance::updateAsync(double time, Enqueue enqueue,
   if (generatedSignalsPending_) {
     return Result::Busy;
   }
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::Schedule);
+  auto profileScope = ProfileScope(extras().profiling, ProfileEvent::Schedule);
   auto phase = phase_.load(std::memory_order_acquire);
   for (;;) {
     if (phase == Phase::Running) {

@@ -185,10 +185,12 @@ auto Instance::parameterWords(std::uint32_t offset) noexcept -> float*
     if (const auto value = own->valueOf(offset); value != kLbNoInput) return values() + value;
     if (defaults_ == nullptr)
     {
-        privateConstants_.reset(new (std::nothrow) double[program_->parameterValueCount()]);
-        if (privateConstants_ == nullptr) return nullptr;
-        std::memcpy(privateConstants_.get(), program_->sharedConstants(), std::size_t{program_->constantWords_} * sizeof(float));
-        defaults_ = privateConstants_.get();
+        auto* extra = makeExtras();
+        if (extra == nullptr) return nullptr;
+        extra->constants.reset(new (std::nothrow) double[program_->parameterValueCount()]);
+        if (extra->constants == nullptr) return nullptr;
+        std::memcpy(extra->constants.get(), program_->sharedConstants(), std::size_t{program_->constantWords_} * sizeof(float));
+        defaults_ = extra->constants.get();
     }
     return reinterpret_cast<float*>(defaults_) + offset;
 }

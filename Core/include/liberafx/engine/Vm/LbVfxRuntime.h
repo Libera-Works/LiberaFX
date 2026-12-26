@@ -614,9 +614,18 @@ private:
     const Program* program_ = nullptr;
     double* work_ = nullptr;
     double* defaults_ = nullptr;
-    std::unique_ptr<double[]> privateConstants_; // #384: defaults_ then points here (parameterWords)
-    const CurveOverrideView* curveOverrides_ = nullptr;
-    std::size_t curveOverrideCount_ = 0;
+    // #384: what hardly any instance has, made when something sets it and kept until the instance goes. Each instance has its
+    // own, so a debugger that is attached to one does not reach the others.
+    struct Extras final {
+        ProfilingHooks profiling;
+        ExecutionDebugHooks debugging;
+        const CurveOverrideView* curveOverrides = nullptr;
+        std::size_t curveOverrideCount = 0;
+        std::unique_ptr<double[]> constants; // defaults_ then points here (parameterWords)
+    };
+    std::unique_ptr<Extras> extras_;
+    auto extras() const noexcept -> const Extras&;
+    auto makeExtras() noexcept -> Extras*; // null: no memory
     double time_ = 0;
     // #368: what a Time node adds to time_ (InstanceAccess::setTimeNode): a Render Graph updates at time 0, so only its
     // Time nodes see the time of the effect it draws.
@@ -627,34 +636,38 @@ private:
     double pendingEffectTime_ = 0, pendingFrameDelta_ = 0;
     double realEffectTime_ = 0, realInstanceAge_ = 0, realFrameDelta_ = 0;
     double pendingRealEffectTime_ = 0, pendingRealInstanceAge_ = 0, pendingRealFrameDelta_ = 0;
-    bool pendingTimeContext_ = false, evaluatedTimeContext_ = false;
     std::uint64_t generation_ = 0;
-    double* stateWork_ = nullptr;
-    float* constantCopy_ = nullptr;
     std::size_t initializedStateCount_ = 0;
+    // The small ones lie together.
+    bool pendingTimeContext_ = false, evaluatedTimeContext_ = false;
     bool dispatching_ = false;
     // #297: a parameter or value was written since the last complete evaluation, so the next one runs every node,
     // also the ones that only read constants (Program::steadyNodesAt_).
     bool constantsChanged_ = true;
     bool forceRequestsEnabled_ = false;
     std::uint8_t forceScope_ = 0;
+    std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
+    bool hasInstanceSeed_ = false;
+    bool generatedQueueSeeded_ = false;
+    bool generatedSignalsPending_ = false;
+    std::atomic<Phase> phase_{Phase::Idle};
+    Result result_ = Result::NotReady;
+    Result failedResult_ = Result::Ok; // #445
+    std::uint32_t failedNode_ = kLbNoFailedNode;
+    std::uint32_t instanceSeed_ = 0;
+    std::uint32_t trulyRandomSeed_ = 0;
+    std::uint32_t pointSetCountSize_ = 0, pointSetEventTotalSize_ = 0;
     std::atomic<std::uint32_t>* forcePending_ = nullptr;
     std::atomic<std::uint32_t>* deferredPending_ = nullptr;
     void setDeferredCount(std::size_t count) noexcept;
     void setForceScope(std::uint8_t scope) noexcept;
-    std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
     double phaseStartTime_ = 0, pendingPhaseTime_ = 0;
     // #316: set in a particle stage's VM (InstanceAccess::setOwnerPhase): Current Phase, Phase Time and
     // what reads the time (nodeTime) take it from there.
     const vfx_runtime_detail::OwnerPhase* ownerPhase_ = nullptr;
     HostQualitySnapshot quality_{};
-    std::uint32_t instanceSeed_ = 0;
-    std::uint32_t trulyRandomSeed_ = 0;
-    bool hasInstanceSeed_ = false;
     const std::uint32_t* pointSetCounts_ = nullptr;
-    std::uint32_t pointSetCountSize_ = 0;
     const double* pointSetEventTotals_ = nullptr;
-    std::uint32_t pointSetEventTotalSize_ = 0;
     const cpu_particle_detail::PointSetLibrary* pointSets_ = nullptr;
     DeferredSignal* deferredSignals_ = nullptr;
     std::size_t deferredCapacity_ = 0;
@@ -666,17 +679,9 @@ private:
     std::size_t logicalQueueCount_ = 0;
     std::uint64_t evaluationSerial_ = 0;
     std::uint64_t pendingEvaluationSerial_ = 0;
-    bool generatedQueueSeeded_ = false;
-    bool generatedSignalsPending_ = false;
     SignalObserver signalObserver_ = nullptr;
     void* signalObserverContext_ = nullptr;
-    Result result_ = Result::NotReady;
-    Result failedResult_ = Result::Ok; // #445
-    std::uint32_t failedNode_ = kLbNoFailedNode;
     std::uint64_t updateSerial_ = 0;
-    ProfilingHooks profiling_;
-    ExecutionDebugHooks debugging_;
-    std::atomic<Phase> phase_{Phase::Idle};
 };
 
 }
