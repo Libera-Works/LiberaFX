@@ -134,7 +134,7 @@ void AddLiberaGpuSurfaceWritePasses(FRDGBuilder& graph, FLiberaGpuMetaballSurfac
     const auto positions = retained(target.Positions.Pooled, vertexDesc(maxVertices * 3u), TEXT("LiberaGpu.SurfacePositions"));
     const auto tangents = retained(target.Tangents.Pooled, vertexDesc(maxVertices * 2u), TEXT("LiberaGpu.SurfaceTangents"));
     const auto texCoords = retained(target.TexCoords.Pooled, vertexDesc(maxVertices * 2u * target.UvChannels), TEXT("LiberaGpu.SurfaceTexCoords"));
-    const auto colors = retained(target.Colors.Pooled, vertexDesc(maxVertices), TEXT("LiberaGpu.SurfaceColors"));
+    const auto colors = retained(target.Colors.Pooled, vertexDesc(maxVertices * (target.bHalfColors ? 2u : 1u)), TEXT("LiberaGpu.SurfaceColors"));
     const auto newArgs = !target.Args.IsValid();
     const auto args = retained(target.Args,
         FRDGBufferDesc::CreateIndirectDesc<FRHIDrawIndexedIndirectParameters>(1), TEXT("LiberaGpu.SurfaceArgs"));
@@ -152,6 +152,7 @@ void AddLiberaGpuSurfaceWritePasses(FRDGBuilder& graph, FLiberaGpuMetaballSurfac
         write->LiberaMetaballIndirectArgs = graph.CreateUAV(args, PF_R32_UINT);
         write->LiberaMetaballMaxVertices = maxVertices;
         write->LiberaMetaballUvChannels = target.UvChannels;
+        write->LiberaMetaballHalfColors = target.bHalfColors ? 1u : 0u;
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.%s.WriteVertices", name),
             TShaderMapRef<FLiberaGpuMetaballVertexWriterCS>(shaderMap), write,
             FIntVector(int32(FMath::DivideAndRoundUp(maxVertices, 64u)), 1, 1));

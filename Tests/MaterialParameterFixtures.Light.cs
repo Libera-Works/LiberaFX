@@ -38,23 +38,25 @@ internal static partial class MaterialParameterFixtures
     private static GraphSnapshot Colored(GraphSnapshot graph, float[] color, GraphNodeSnapshot? material, double alpha = 1)
     {
         var old = graph.Nodes.Single(node => node.Kind == Definition("EngineMaterial").Kind);
-        GraphNodeSnapshot Card(GraphNodeSnapshot card)
-        {
-            if (alpha is >= 0 and <= 1) return Constant(card, "color", Node("Color", Parameter("value", "color", new double[] { color[0], color[1], color[2], alpha })));
-            // A Color node takes no alpha outside 0 to 1; a calculated colour can have one (#548).
-            var (lanes, made) = (Node("FloatX4", Parameter("value", "vector4", new double[] { color[0], color[1], color[2], alpha })), Node("Vector4ToColor"));
-            card = Constant(card, "color", made);
-            return card with { ChildGraph = card.ChildGraph! with
-            {
-                Nodes = [.. card.ChildGraph.Nodes, lanes], Connections = [.. card.ChildGraph.Connections, new(lanes.Id, made.Id, "a")]
-            } };
-        }
         return graph with
         {
             Nodes = [.. graph.Nodes.Where(node => node.Id != old.Id || material is not null).Select(node => node.Id == old.Id ? material! with { Id = old.Id }
                 : node.Kind != Definition("DirectDraw").Kind ? node
-                : Changed(node, kind => CpuParticleSchema.IsRenderer(kind) || RibbonRendererSchema.Is(kind), Card))],
+                : Changed(node, kind => CpuParticleSchema.IsRenderer(kind) || RibbonRendererSchema.Is(kind), card => Painted(card, color, alpha)))],
             Connections = [.. graph.Connections.Where(edge => edge.SourceNodeId != old.Id || material is not null)]
         };
+    }
+
+    // The renderer card with a constant colour in its Render Graph.
+    private static GraphNodeSnapshot Painted(GraphNodeSnapshot card, float[] color, double alpha)
+    {
+        if (alpha is >= 0 and <= 1) return Constant(card, "color", Node("Color", Parameter("value", "color", new double[] { color[0], color[1], color[2], alpha })));
+        // A Color node takes no alpha outside 0 to 1; a calculated colour can have one (#548).
+        var (lanes, made) = (Node("FloatX4", Parameter("value", "vector4", new double[] { color[0], color[1], color[2], alpha })), Node("Vector4ToColor"));
+        card = Constant(card, "color", made);
+        return card with { ChildGraph = card.ChildGraph! with
+        {
+            Nodes = [.. card.ChildGraph.Nodes, lanes], Connections = [.. card.ChildGraph.Connections, new(lanes.Id, made.Id, "a")]
+        } };
     }
 }

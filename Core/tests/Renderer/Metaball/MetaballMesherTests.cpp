@@ -2,6 +2,7 @@
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include "../../TestCheck.h"
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -53,6 +54,23 @@ void TestSingleSphereOutwardNormalsAndColor() {
         LIBERAFX_CHECK(std::abs(v.color[1] - 0.8f) < 0.02f);
         LIBERAFX_CHECK(std::abs(v.color[2] - 0.4f) < 0.02f);
     }
+}
+
+// #567: light above 1 and an alpha outside 0 to 1 stay as they are, also where two balls blend.
+void TestColorsOutsideZeroToOne() {
+    const liberafx::metaball::Sphere spheres[2]{
+        {{-0.2f, 0.0f, 0.0f}, 0.5f, 1.0f, {4.0f, 0.5f, -1.0f, 1.5f}},
+        {{0.2f, 0.0f, 0.0f}, 0.5f, 1.0f, {4.0f, 0.5f, -1.0f, -0.5f}}
+    };
+    float lowest = 1.0f, highest = 0.0f;
+    const auto mesh = liberafx::metaball::BuildMesh(spheres, 2, {0.5f, 0.08f, 48});
+    LIBERAFX_CHECK(!mesh.vertices.empty());
+    for (const auto& v : mesh.vertices) {
+        LIBERAFX_CHECK(std::abs(v.color[0] - 4.0f) < 0.001f && std::abs(v.color[1] - 0.5f) < 0.001f && std::abs(v.color[2] + 1.0f) < 0.001f);
+        lowest = std::min(lowest, v.color[3]);
+        highest = std::max(highest, v.color[3]);
+    }
+    LIBERAFX_CHECK(std::abs(lowest + 0.5f) < 0.001f && std::abs(highest - 1.5f) < 0.001f);
 }
 
 void TestTwoSpheresBlendColors() {
@@ -188,6 +206,7 @@ int main(int argc, char** argv) {
     TestLevelNotAboveZero();
     TestSingleSphereOutwardNormalsAndColor();
     TestTwoSpheresBlendColors();
+    TestColorsOutsideZeroToOne();
     TestGridClamping();
     TestNonFiniteSpheresAreSkipped();
     std::printf("MetaballMesherTests passed.\n");

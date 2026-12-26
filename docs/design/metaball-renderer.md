@@ -38,6 +38,7 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 - Total field: $F(p) = \sum_i f_i(p)$.
 - Blended vertex color:
   $$C(p) = \frac{\sum_i f_i(p) \, C_i}{\sum_i f_i(p)}$$
+  All weights are positive, so a blended colour lies between the colours of its spheres. Nothing clamps it (#567): light above 1 and an alpha outside 0 to 1 reach the material, as on the other renderers.
 - Surface normal at vertex $p$: central-difference gradient of $F$ on the voxel grid (or analytical gradient $-\sum_i \nabla f_i(p)$), normalized. Using central differences on the evaluated scalar grid keeps CPU and GPU Marching Cubes identical and requires only 6 grid reads per edge/vertex.
 
 ## 4. Architecture Across Layers
@@ -74,7 +75,7 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 
 ### 4.4 Shader SDK (GPU Metaball)
 - `Core/Shared/Shaders/GpuMetaball/GpuMetaball.shader.json` + `GpuMetaball.lsl`.
-- Density and colour accumulate as fixed-point `uint` (scaled by `4096.0`) with `LIBERA_ATOMIC_ADD`; the bounds use `LIBERA_ATOMIC_MIN` / `LIBERA_ATOMIC_MAX` on order-preserving float encodings (single hardware atomics, no compare-exchange retry loop).
+- Density and colour accumulate as fixed-point `uint` (scaled by `4096.0`; colours signed, in two's complement) with `LIBERA_ATOMIC_ADD`; the bounds use `LIBERA_ATOMIC_MIN` / `LIBERA_ATOMIC_MAX` on order-preserving float encodings (single hardware atomics, no compare-exchange retry loop).
 - A sphere takes part only when its position, radius, weight and colour are finite and radius and weight are positive (the same rule as Core's mesher).
 - Kernels, in dispatch order:
   1. `Clear` [1]: resets `Bounds` (min sentinels) and `DrawArgs` (`vertexCount = 0`, `instanceCount = 1`).
@@ -90,11 +91,12 @@ For each active particle $i$ with center $c_i$, radius $r_i > 0$, weight $w_i > 
 ### 4.5 Engine Glue (Unreal → Godot → Unity)
 Every engine: the CPU renderer evaluates the Render Graph with the Draw Matrix and the Render View, builds the mesh with Core (`BuildMesh`, or `libera_metaball_memory_build` from C#) and draws it with the Material pin: an Engine Material (textures, inputs and Fluid generated textures), a Procedural Material, or the built-in surface. The GPU renderer runs its Render Graph, the seven SDK kernels and a small engine glue pass, then draws indirectly with no readback.
 - **Unreal**:
-  - CPU: `FLiberaNativeRibbonPrimitive` dynamic mesh (host space). Engine Materials need no instanced-mesh usage flag. The batch's upload arrays and fence are declared before the primitive so the primitive is removed first.
+  - Vertex colour: linear light in four half floats (8 bytes instead of the 4 of `FColor`), read through the view of the local vertex factory's manual vertex fetch. Its declaration takes `VET_Color` only, so where the platform has no manual fetch (mobile renderer, some Metal) both renderers write 8-bit colours from 0 to 1. Before #567 the bytes were sRGB-encoded and the material read them as they were: too bright. A GPU ribbon's surface has the same buffers.
+  - CPU: `FLiberaCpuMetaballSurface` (host space; position 12, tangents 8, UV 8, colour 8: 36 bytes a vertex), drawn by `FLiberaNativeRibbonPrimitive`. The buffers stay until the surface is built again; before #567 each view uploaded 56 bytes a vertex in every frame. Engine Materials need no instanced-mesh usage flag. The batch's upload arrays and fence are declared before the primitive so the primitive is removed first.
   - GPU: `ULiberaGpuEffectRuntime::WriteMetaballSurface` (one render command a frame after the simulation) → `LiberaGpuMetaballVertexWriter.usf` copies the SDK vertices into `FLocalVertexFactory` buffers and writes `FRHIDrawIndexedIndirectParameters`; `FLiberaGpuMetaballSurface::Draw` submits an indirect mesh batch over an identity index buffer. World-size bounds (the extent is only known on the GPU).
   - Built-in surface: the procedural master (unlit vertex colour).
 - **Godot**:
-  - CPU: `ArrayMesh` in effect space under the draw transform (the basis is applied once); visibility follows the CPU scope.
+  - CPU: `ArrayMesh` in effect space under the draw transform (the basis is applied once); visibility follows the CPU scope. `COLOR` of a Godot mesh has 8 bits, so the exact colour is in `CUSTOM0` as half floats (8 bytes a vertex more); the built-in shaders and `LIBERA_METABALL_VERTEX` read that one.
   - GPU: one compute list (Render Graph, the seven kernels, a publish kernel into an RGBA32F texture with the vertex count in its last row); a `MultiMeshInstance3D` of index-only chunks whose vertex shader fetches by vertex index.
   - Built-in surface: lit, vertex colour. Godot cannot write a mesh's vertices from the GPU, so a GPU surface's Engine Material must fetch them: a `ShaderMaterial` whose shader includes `shaders/libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX` first in `vertex()` (the built-in GPU shaders embed the same include; the runtime turns `libera_metaball_gpu` on only for the GPU surface, so the material also draws CPU meshes). Any other material falls back to the built-in surface with one warning.
 - **Unity**:

@@ -1,8 +1,8 @@
 // CPU Metaball Renderer (docs/design/metaball-renderer.md): evaluates the metaball Render Graph
 // (position, radius, weight, color) for the render camera, builds a fused Marching Cubes mesh with
-// Core's LbMetaballMesher and uploads it to a dynamic mesh primitive (FLiberaNativeRibbonPrimitive).
+// Core's LbMetaballMesher and uploads it to its buffers (FLiberaCpuMetaballSurface, FLiberaNativeRibbonPrimitive).
 // The surface draws with its Material pin: an Engine Material (textures, inputs and Fluid generated
-// textures), a Procedural Material, or the built-in vertex-colour surface. A dynamic mesh uses the
+// textures), a Procedural Material, or the built-in vertex-colour surface. It uses the
 // local vertex factory, so the material needs no instanced-mesh usage flag.
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSharedMaterials.h"
@@ -191,7 +191,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     {
         batch.MetaballPrimitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
         batch.MetaballPrimitive->Placement = InstancePlacement(system.Placement, instance);
-        if (!batch.MetaballPrimitive->Create(Owner, batch.MetaballMaterial.Get(), FTransform::Identity))
+        if (!batch.MetaballPrimitive->Create(Owner, batch.MetaballMaterial.Get(), FTransform::Identity, nullptr, {}, nullptr,
+                MakeShared<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe>(actor->GetWorld()->GetFeatureLevel())))
             return Fail(TEXT("Could not create CPU metaball primitive."));
     }
 
@@ -249,10 +250,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     }
     const auto& mesh = LastMetaball;
 
-    // The proxy swapped its previous arrays into these with the last upload; reuse them once it ran.
+    // The last upload reads these arrays; reuse them once it ran.
     batch.MetaballFence.Wait();
-    batch.MetaballVertices.Reset(static_cast<int32>(mesh.vertices.size()));
-    batch.MetaballIndices.Reset(static_cast<int32>(mesh.indices.size()));
+    auto& vertices = batch.MetaballVertices;
+    vertices.Reset(static_cast<int32>(mesh.vertices.size()), static_cast<int32>(mesh.indices.size()));
 
     FBox box(ForceInit);
     for (const auto& v : mesh.vertices)
@@ -262,17 +263,16 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         const FVector3f tangentX = (FMath::Abs(hostNormal.Z) < 0.9f
             ? FVector3f::CrossProduct(FVector3f(0.0f, 0.0f, 1.0f), hostNormal)
             : FVector3f::CrossProduct(FVector3f(1.0f, 0.0f, 0.0f), hostNormal)).GetSafeNormal();
-        const FColor vertColor = FLinearColor(v.color[0], v.color[1], v.color[2], v.color[3]).ToFColor(true);
-        batch.MetaballVertices.Add(FDynamicMeshVertex(hostPos, tangentX, hostNormal, FVector2f(v.uv[0], v.uv[1]), vertColor));
+        vertices.Add(hostPos, tangentX, hostNormal, FVector2f(v.uv[0], v.uv[1]), FLinearColor(v.color[0], v.color[1], v.color[2], v.color[3]));
         box += FVector(hostPos);
     }
-    batch.MetaballIndices.Append(reinterpret_cast<const uint32*>(mesh.indices.data()), static_cast<int32>(mesh.indices.size()));
+    vertices.Indices.Append(reinterpret_cast<const uint32*>(mesh.indices.data()), static_cast<int32>(mesh.indices.size()));
 
-    batch.bMetaballSurface = batch.MetaballIndices.Num() > 0;
+    batch.bMetaballSurface = vertices.Indices.Num() > 0;
     if (batch.bMetaballSurface)
     {
         batch.MetaballPrimitive->SetLocalBounds(FBoxSphereBounds(box));
-        if (batch.MetaballPrimitive->SetGeometry(batch.MetaballVertices, batch.MetaballIndices, batch.MetaballFence, origin))
+        if (batch.MetaballPrimitive->SetSurface(vertices, batch.MetaballFence, origin))
             batch.MetaballMemory.built();
     }
     else

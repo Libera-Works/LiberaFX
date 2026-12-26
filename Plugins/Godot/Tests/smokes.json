@@ -4100,6 +4100,30 @@
           "to": "surface-direct-ribbon-masked.lfxp"
         },
         {
+          "from": "material-parameters/surface-cpu-metaball-tint.lfxp",
+          "to": "surface-cpu-metaball-tint.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-metaball-tintover.lfxp",
+          "to": "surface-cpu-metaball-tintover.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-cpu-metaball-tintunder.lfxp",
+          "to": "surface-cpu-metaball-tintunder.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-metaball-tint.lfxp",
+          "to": "surface-gpu-metaball-tint.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-metaball-tintover.lfxp",
+          "to": "surface-gpu-metaball-tintover.lfxp"
+        },
+        {
+          "from": "material-parameters/surface-gpu-metaball-tintunder.lfxp",
+          "to": "surface-gpu-metaball-tintunder.lfxp"
+        },
+        {
           "from": "material-parameters/surface-cpu-metaball-over.lfxp",
           "to": "surface-cpu-metaball-over.lfxp"
         },

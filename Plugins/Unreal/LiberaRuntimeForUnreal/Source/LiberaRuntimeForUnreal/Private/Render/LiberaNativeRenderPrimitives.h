@@ -9,6 +9,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LiberaFX.h"
 #include "LiberaCompiledMaterialRefresh.h"
+#include "LiberaCpuMetaballSurface.h"
 #include "LiberaDrawPlacement.h"
 // Complete type: the primitives own a TUniquePtr<FLiberaRenderTargetHandle>, and their implicit constructors need its
 // destructor in every translation unit that builds one (unity builds group files differently).
@@ -126,8 +127,12 @@ public:
         TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry = nullptr,
         std::shared_ptr<std::atomic<bool>> exactMaterialFailure = {},
         // A GPU Metaball surface: drawn from the buffers its compute writes instead of CPU geometry.
-        TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface = nullptr);
+        TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface = nullptr,
+        // A CPU Metaball surface: SetSurface fills it.
+        TSharedPtr<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe> cpuSurface = nullptr);
     void SetLocalBounds(const FBoxSphereBounds& bounds);
+    /// SetGeometry of a CPU Metaball surface, whose bounds are SetLocalBounds.
+    bool SetSurface(const FLiberaCpuMetaballSurface::FVertices& vertices, FRenderCommandFence& uploadFence, const FTransform& worldTransform);
     // Success means the CPU array swap was enqueued, not that it ran or that
     // any draw completed. Arrays remain owned by the caller through the fence;
     // an already-busy upload fence is rejected without waiting.

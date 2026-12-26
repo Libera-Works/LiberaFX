@@ -101,6 +101,7 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
         out.drawMaterial = sprites::makeMaterial(draw.material, draw.sort.viewLayer);
         if (out.drawMaterial.is_null()) return Result::InvalidArgument;
         auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr());
+        if (metaball_shaders::declares(out.drawMaterial, "libera_metaball_cpu")) shaderMaterial->set_shader_parameter("libera_metaball_cpu", true);
         for (const auto& binding : draw.generatedTextures)
         {
             const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
@@ -318,18 +319,21 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     auto positions = godot::PackedVector3Array{};
     auto normals = godot::PackedVector3Array{};
     auto uvs = godot::PackedVector2Array{};
-    auto colors = godot::PackedColorArray{};
+    auto colors = godot::PackedColorArray{}; // Godot makes 8 bits from 0 to 1 of it, for materials without a shader
+    auto exact = godot::PackedByteArray{};   // #567: the colour as half floats, which shaders read as CUSTOM0
     auto indices = godot::PackedInt32Array{};
     positions.resize(vertexCount);
     normals.resize(vertexCount);
     uvs.resize(vertexCount);
     colors.resize(vertexCount);
+    exact.resize(vertexCount * 8);
     indices.resize(static_cast<std::int64_t>(mesh.indices.size()));
     // #486: one engine call an array and update. PackedArray::set and operator[] are one for each element.
     auto* positionData = positions.ptrw();
     auto* normalData = normals.ptrw();
     auto* uvData = uvs.ptrw();
     auto* colorData = colors.ptrw();
+    auto* exactData = reinterpret_cast<std::uint16_t*>(exact.ptrw());
     auto* indexData = indices.ptrw();
     for (auto index = std::int64_t{}; index < vertexCount; ++index)
     {
@@ -338,6 +342,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         normalData[index] = godot::Vector3(vertex.normal[0], vertex.normal[1], vertex.normal[2]);
         uvData[index] = godot::Vector2(vertex.uv[0], vertex.uv[1]);
         colorData[index] = godot::Color(vertex.color[0], vertex.color[1], vertex.color[2], vertex.color[3]);
+        for (auto lane = 0; lane < 4; ++lane) exactData[index * 4 + lane] = godot::Math::make_half_float(std::clamp(vertex.color[lane], -65504.0f, 65504.0f));
     }
     // Godot's front faces are clockwise: a triangle whose (b - a) x (c - a) agrees with its outward
     // vertex normals is reversed. Godot itself reverses culling for a mirrored instance transform.
@@ -357,8 +362,10 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     arrays[godot::Mesh::ARRAY_NORMAL] = normals;
     arrays[godot::Mesh::ARRAY_TEX_UV] = uvs;
     arrays[godot::Mesh::ARRAY_COLOR] = colors;
+    arrays[godot::Mesh::ARRAY_CUSTOM0] = exact;
     arrays[godot::Mesh::ARRAY_INDEX] = indices;
-    renderable.metaballMesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays);
+    renderable.metaballMesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays, {}, godot::Dictionary{},
+        static_cast<std::int64_t>(godot::Mesh::ARRAY_CUSTOM_RGBA_HALF) << godot::Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT);
     renderable.metaballMemory.built();
     return boundSurface();
 }

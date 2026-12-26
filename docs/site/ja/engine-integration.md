@@ -635,6 +635,8 @@ spatial シェーダーで `res://addons/liberafx/shaders/libera_metaball.gdshad
 `vertex()` の最初で `LIBERA_METABALL_VERTEX` を呼ぶ `ShaderMaterial` にしてください。
 この呼び出しが面の位置・法線・色・UV を読み出します。それ以外の Godot のマテリアルでは組み込みの面で描き、
 Godot が 1 回警告を出します。CPU と Direct の Metaball Renderer は、どのマテリアルでも描けます。
+Godot はメッシュの色を 0〜1 に収めるので、1 より大きい色が必要なシェーダーでは、ここでも `LIBERA_METABALL_VERTEX` を呼んでください。
+同じシェーダーで CPU と GPU のメタボールを描けます。Unreal の **Vertex Color** ノードは、1 より大きい色もリニアの光のまま渡します。
 
 **モデル**は、モデル自身のマテリアルスロットか、レンダラーにつないだマテリアルで描きます。
 パーティクル 1 つごとに、Render Graph の色（4 つの値）がモデルに渡ります。

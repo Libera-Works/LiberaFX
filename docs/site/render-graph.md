@@ -203,7 +203,9 @@ Used by **CPU Metaball Renderer**, **Direct Metaball Renderer** and **GPU Metaba
 
 Active particles (`Radius > 0`, `Weight > 0`) are surfaced as a fused Marching Cubes
 triangle mesh. Colors from contributing particles blend smoothly onto the surface
-as vertex colors.
+as vertex colors. A color above 1 glows, and an alpha can go above 1 or below 0; a **Saturate** or **Clamp** in the Render Graph
+keeps them from 0 to 1. The vertex colors are linear light. Two cases take 0 to 1 only: Unreal's mobile renderer, and in Godot a material
+that does not call `LIBERA_METABALL_VERTEX` ([Engine materials](engine-integration.md#engine-materials)).
 
 ## Decal contract
 

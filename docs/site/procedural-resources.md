@@ -424,7 +424,6 @@ The particle's alpha comes after the material: if it can leave 0 to 1, put a **S
   Unity without HDR, in Godot Mobile and Compatibility, and in a Render Texture with 8 bits.
 - **Unreal** keeps the opacity of a translucent material from 0 to 1 itself. LIBERA FX puts the part above 1 into the colour, so the colour is as bright
   as in the other engines. But nothing is subtracted from what is behind, and an opacity below 0 draws nothing.
-- **Metaballs** keep the particle's color and alpha from 0 to 1 in every engine. The opacity of their material can go above 1 and below 0.
 - An **Engine Material** follows its own shader.
 - **Masked** compares the opacity from 0 to 1 with the Cutoff, and **Opaque** does not use it.
 

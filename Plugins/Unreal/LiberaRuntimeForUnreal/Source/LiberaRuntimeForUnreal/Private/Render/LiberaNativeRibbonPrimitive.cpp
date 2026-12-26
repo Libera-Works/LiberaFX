@@ -6,6 +6,7 @@
 #include "LiberaNativeRenderTargets.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "LiberaProceduralGeometry.h"
+#include "LiberaCpuMetaballSurface.h"
 #include "LiberaGpuMetaballSurface.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "LiberaDrawViews.h"
@@ -40,12 +41,12 @@ public:
     FLiberaRibbonSceneProxy(const FPrimitiveSceneProxyDesc& description,
         UMaterialInterface& material, TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
         std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
-        TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface = nullptr)
+        TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface, TSharedPtr<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe> cpuSurface)
         : FPrimitiveSceneProxy(description), ProceduralGeometry(MoveTemp(proceduralGeometry)),
-          ExactMaterialFailure(std::move(exactMaterialFailure)), GpuSurface(MoveTemp(gpuSurface))
+          ExactMaterialFailure(std::move(exactMaterialFailure)), GpuSurface(MoveTemp(gpuSurface)), CpuSurface(MoveTemp(cpuSurface))
     {
         // A CPU ribbon's FDynamicMeshBuilder::GetMeshElement records on the render thread's command list.
-        bSupportsParallelGDME = ProceduralGeometry.IsValid() || GpuSurface.IsValid();
+        bSupportsParallelGDME = ProceduralGeometry.IsValid() || GpuSurface.IsValid() || CpuSurface.IsValid();
         MaterialProxy = material.GetRenderProxy();
 #if UE_VERSION_OLDER_THAN(5, 7, 0)
         MaterialRelevance = material.GetRelevance_Concurrent(GetScene().GetFeatureLevel());
@@ -91,6 +92,10 @@ public:
             else if (GpuSurface)
             {
                 GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector, bTurned);
+            }
+            else if (CpuSurface)
+            {
+                CpuSurface->Draw(*this, MaterialProxy, viewIndex, collector);
             }
             else if (!Vertices.IsEmpty())
             {
@@ -145,6 +150,11 @@ public:
             for (auto index = 0; index + 2 < Indices.Num(); index += 3) Swap(Indices[index + 1], Indices[index + 2]);
     }
 
+    void SetSurface(FRHICommandListBase& commandList, const FLiberaCpuMetaballSurface::FVertices& vertices)
+    {
+        CpuSurface->Upload(commandList, vertices, bTurned);
+    }
+
     // #342: Core winds a surface's triangles the other way round from Unreal, unless the effect's basis mirrors them: a
     // one-sided material would show the back. Set before the proxy is added. Procedural models turn theirs themselves.
     bool bTurned = false;
@@ -168,6 +178,7 @@ private:
     TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> ProceduralGeometry;
     std::shared_ptr<std::atomic<bool>> ExactMaterialFailure;
     TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> GpuSurface;
+    TSharedPtr<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe> CpuSurface;
 };
 
 struct FLiberaRibbonSceneProxyDesc final : FPrimitiveSceneProxyDesc
@@ -204,7 +215,8 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     UMaterialInterface* material, const FTransform& worldTransform,
     TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
     std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
-    TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface)
+    TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface,
+    TSharedPtr<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe> cpuSurface)
 {
     check(IsInGameThread());
     auto* actor = owner.GetOwner();
@@ -235,7 +247,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
         CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
     auto* proxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
-        MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface));
+        MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface), MoveTemp(cpuSurface));
     proxy->bTurned = owner.EffectToHostMatrix().RotDeterminant() > 0;
     proxy->bRenderTargetSlot = !Placement.Slot.IsNone();
     proxy->ViewToken = Placement.ViewToken;
@@ -282,6 +294,22 @@ bool FLiberaNativeRibbonPrimitive::SetGeometry(TArray<FDynamicMeshVertex>& verti
         {
             proxy->SetGeometry(vertices, indices);
         });
+    uploadFence.BeginFence();
+    return true;
+}
+
+bool FLiberaNativeRibbonPrimitive::SetSurface(const FLiberaCpuMetaballSurface::FVertices& vertices, FRenderCommandFence& uploadFence,
+    const FTransform& worldTransform)
+{
+    check(IsInGameThread());
+    auto* proxy = static_cast<FLiberaRibbonSceneProxy*>(SceneDesc.GetSceneProxy());
+    if (!bAdded || !Scene || !proxy || !uploadFence.IsFenceComplete()) return false;
+    SetTransform(worldTransform);
+    SubmittedBytes += vertices.Bytes();
+    ENQUEUE_RENDER_COMMAND(LiberaMetaballGeometry)([proxy, &vertices](FRHICommandListImmediate& commandList)
+    {
+        proxy->SetSurface(commandList, vertices);
+    });
     uploadFence.BeginFence();
     return true;
 }

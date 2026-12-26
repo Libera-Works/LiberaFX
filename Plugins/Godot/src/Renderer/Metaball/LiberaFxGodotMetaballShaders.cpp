@@ -43,6 +43,9 @@ auto gpuVertexSource() -> godot::String
     return godot::String::utf8(metaball_include::include) + "\nvoid vertex() { LIBERA_METABALL_VERTEX }\n";
 }
 
+// The CPU surface's exact colour: COLOR of a mesh has 8 bits from 0 to 1 (#567).
+constexpr auto cpuVertexSource = "\nvoid vertex() { COLOR = CUSTOM0; }\n";
+
 // The Procedural Material's pixel program times the surface colour (the Render Graph's Color blended
 // across the fused particles); a metaball has no single particle, so the other values are zero.
 constexpr auto proceduralFragmentSource = R"(
@@ -80,7 +83,7 @@ auto defaultCpuMaterial() -> godot::Ref<godot::Material>
     key.append("metaball default");
     if (const auto shared = godot::Ref<godot::Material>(shared_materials::find(key)); shared.is_valid()) return shared;
     // The lighting of the engine's own material. That one takes vertex colours as they are, which is wrong in Compatibility.
-    if (defaultCpu.is_null()) defaultCpu = make(defaultSource(", diffuse_burley, specular_schlick_ggx", {}));
+    if (defaultCpu.is_null()) defaultCpu = make(defaultSource(", diffuse_burley, specular_schlick_ggx", cpuVertexSource));
     auto material = godot::Ref<godot::ShaderMaterial>{};
     material.instantiate();
     material->set_shader(defaultCpu);
@@ -93,7 +96,7 @@ auto proceduralCpuShader(surface::Blend blend, bool doubleSided, bool lodFade) -
     auto& shader = proceduralCpuShaders[static_cast<std::size_t>(blend) * 4 + (lodFade ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(proceduralHeader(blend, doubleSided) + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
+        shader = make(proceduralHeader(blend, doubleSided) + cpuVertexSource + lod_fade_material::declaration(lodFade) + godot::String(procedural_shader::kLbMaterial) +
             proceduralFragmentSource);
     }
     return shader;
@@ -121,6 +124,11 @@ auto proceduralGpuShader(surface::Blend blend, bool doubleSided, bool lodFade) -
 
 auto fetchesGpuSurface(const godot::Ref<godot::Material>& material) -> bool
 {
+    return declares(material, "libera_metaball_gpu");
+}
+
+auto declares(const godot::Ref<godot::Material>& material, const char* name) -> bool
+{
     const auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(material.ptr());
     const auto shader = shaderMaterial ? shaderMaterial->get_shader() : godot::Ref<godot::Shader>{};
     if (shader.is_null() || shader->get_mode() != godot::Shader::MODE_SPATIAL) return false;
@@ -128,7 +136,7 @@ auto fetchesGpuSurface(const godot::Ref<godot::Material>& material) -> bool
     for (auto index = 0; index < uniforms.size(); ++index)
     {
         const auto uniform = godot::Dictionary(uniforms[index]);
-        if (godot::String(uniform.get("name", "")) == "libera_metaball_gpu") return true;
+        if (godot::String(uniform.get("name", "")) == name) return true;
     }
     return false;
 }

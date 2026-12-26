@@ -233,6 +233,21 @@ bool LiberaMetaballActive(uint row, uvec4 slots)
         radius > 0.0 && weight > 0.0;
 }
 
+// The grid keeps colour times density as signed fixed point (two's complement in its uint words): a colour can be above 1 and below 0 (#567).
+vec4 LiberaMetaballGridColor(uint cell, float density)
+{
+    return vec4(
+        float(int(_Grid[cell * 5u + 1u])),
+        float(int(_Grid[cell * 5u + 2u])),
+        float(int(_Grid[cell * 5u + 3u])),
+        float(int(_Grid[cell * 5u + 4u]))) / (4096.0 * density);
+}
+
+uint LiberaMetaballFixed(float value)
+{
+    return uint(int(clamp(value * 4096.0, -65536.0 * 4096.0, 65536.0 * 4096.0)));
+}
+
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
 {
     return x + nx * (y + ny * z);
@@ -256,7 +271,8 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -274,8 +290,7 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-)LFX"
-R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
 uvec3 LiberaMetaballCornerOffset(uint c)
@@ -324,22 +339,14 @@ LiberaMetaballVertex LiberaMetaballInterpEdge(uvec3 cell, uint edge, vec3 origin
     float nlen = length(n);
     n = nlen > 1e-5 ? (n / nlen) : vec3(0.0, 1.0, 0.0);
 
-    vec4 colA = da > 1e-5 ? vec4(
-        float(_Grid[ia * 5u + 1u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 2u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 3u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 4u]) / (4096.0 * da)) : vec4(0.0, 0.0, 0.0, 1.0);
-    vec4 colB = db > 1e-5 ? vec4(
-        float(_Grid[ib * 5u + 1u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 2u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 3u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 4u]) / (4096.0 * db)) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colA = da > 1e-5 ? LiberaMetaballGridColor(ia, da) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colB = db > 1e-5 ? LiberaMetaballGridColor(ib, db) : vec4(0.0, 0.0, 0.0, 1.0);
     vec4 col = (da > 1e-5 && db > 1e-5) ? (colA + t * (colB - colA)) : (da > 1e-5 ? colA : colB);
 
     LiberaMetaballVertex v;
     v.position = vec4(LiberaMetaballToHostPos(pos), 1.0);
     v.normal = vec4(LiberaMetaballToHostDir(n), 0.0);
-    v.color = clamp(col, vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    v.color = col;
     v.uv0 = vec4(pos.x, pos.z, 0.0, 0.0);
     return v;
 }
@@ -450,7 +457,7 @@ void SplatMain(uvec3 id)
     float radius = _Outputs[row + slots.y];
     float weight = _Outputs[row + slots.z];
 
-    vec4 color = clamp(LiberaMetaballOutput4(row, slots.w), vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    vec4 color = LiberaMetaballOutput4(row, slots.w);
     float voxel = asfloat(_Bounds[7u]);
     vec3 origin = vec3(
         asfloat(_Bounds[11u]),
@@ -482,10 +489,10 @@ void SplatMain(uvec3 id)
                 if (df == 0u) continue;
                 uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
                 atomicAdd(_Grid[idx],df);
-                atomicAdd(_Grid[idx + 1u],uint(f * color.x * 4096.0));
-                atomicAdd(_Grid[idx + 2u],uint(f * color.y * 4096.0));
-                atomicAdd(_Grid[idx + 3u],uint(f * color.z * 4096.0));
-                atomicAdd(_Grid[idx + 4u],uint(f * color.w * 4096.0));
+                atomicAdd(_Grid[idx + 1u],LiberaMetaballFixed(f * color.x));
+                atomicAdd(_Grid[idx + 2u],LiberaMetaballFixed(f * color.y));
+                atomicAdd(_Grid[idx + 3u],LiberaMetaballFixed(f * color.z));
+                atomicAdd(_Grid[idx + 4u],LiberaMetaballFixed(f * color.w));
             }
         }
     }
@@ -780,6 +787,21 @@ bool LiberaMetaballActive(uint row, uvec4 slots)
         radius > 0.0 && weight > 0.0;
 }
 
+// The grid keeps colour times density as signed fixed point (two's complement in its uint words): a colour can be above 1 and below 0 (#567).
+vec4 LiberaMetaballGridColor(uint cell, float density)
+{
+    return vec4(
+        float(int(_Grid[cell * 5u + 1u])),
+        float(int(_Grid[cell * 5u + 2u])),
+        float(int(_Grid[cell * 5u + 3u])),
+        float(int(_Grid[cell * 5u + 4u]))) / (4096.0 * density);
+}
+
+uint LiberaMetaballFixed(float value)
+{
+    return uint(int(clamp(value * 4096.0, -65536.0 * 4096.0, 65536.0 * 4096.0)));
+}
+
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
 {
     return x + nx * (y + ny * z);
@@ -803,7 +825,8 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -821,8 +844,7 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-)LFX"
-R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
 uvec3 LiberaMetaballCornerOffset(uint c)
@@ -871,22 +893,14 @@ LiberaMetaballVertex LiberaMetaballInterpEdge(uvec3 cell, uint edge, vec3 origin
     float nlen = length(n);
     n = nlen > 1e-5 ? (n / nlen) : vec3(0.0, 1.0, 0.0);
 
-    vec4 colA = da > 1e-5 ? vec4(
-        float(_Grid[ia * 5u + 1u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 2u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 3u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 4u]) / (4096.0 * da)) : vec4(0.0, 0.0, 0.0, 1.0);
-    vec4 colB = db > 1e-5 ? vec4(
-        float(_Grid[ib * 5u + 1u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 2u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 3u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 4u]) / (4096.0 * db)) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colA = da > 1e-5 ? LiberaMetaballGridColor(ia, da) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colB = db > 1e-5 ? LiberaMetaballGridColor(ib, db) : vec4(0.0, 0.0, 0.0, 1.0);
     vec4 col = (da > 1e-5 && db > 1e-5) ? (colA + t * (colB - colA)) : (da > 1e-5 ? colA : colB);
 
     LiberaMetaballVertex v;
     v.position = vec4(LiberaMetaballToHostPos(pos), 1.0);
     v.normal = vec4(LiberaMetaballToHostDir(n), 0.0);
-    v.color = clamp(col, vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    v.color = col;
     v.uv0 = vec4(pos.x, pos.z, 0.0, 0.0);
     return v;
 }
@@ -997,7 +1011,7 @@ void SplatMain(uvec3 id)
     float radius = _Outputs[row + slots.y];
     float weight = _Outputs[row + slots.z];
 
-    vec4 color = clamp(LiberaMetaballOutput4(row, slots.w), vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    vec4 color = LiberaMetaballOutput4(row, slots.w);
     float voxel = asfloat(_Bounds[7u]);
     vec3 origin = vec3(
         asfloat(_Bounds[11u]),
@@ -1029,10 +1043,10 @@ void SplatMain(uvec3 id)
                 if (df == 0u) continue;
                 uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
                 atomicAdd(_Grid[idx],df);
-                atomicAdd(_Grid[idx + 1u],uint(f * color.x * 4096.0));
-                atomicAdd(_Grid[idx + 2u],uint(f * color.y * 4096.0));
-                atomicAdd(_Grid[idx + 3u],uint(f * color.z * 4096.0));
-                atomicAdd(_Grid[idx + 4u],uint(f * color.w * 4096.0));
+                atomicAdd(_Grid[idx + 1u],LiberaMetaballFixed(f * color.x));
+                atomicAdd(_Grid[idx + 2u],LiberaMetaballFixed(f * color.y));
+                atomicAdd(_Grid[idx + 3u],LiberaMetaballFixed(f * color.z));
+                atomicAdd(_Grid[idx + 4u],LiberaMetaballFixed(f * color.w));
             }
         }
     }
@@ -1327,6 +1341,21 @@ bool LiberaMetaballActive(uint row, uvec4 slots)
         radius > 0.0 && weight > 0.0;
 }
 
+// The grid keeps colour times density as signed fixed point (two's complement in its uint words): a colour can be above 1 and below 0 (#567).
+vec4 LiberaMetaballGridColor(uint cell, float density)
+{
+    return vec4(
+        float(int(_Grid[cell * 5u + 1u])),
+        float(int(_Grid[cell * 5u + 2u])),
+        float(int(_Grid[cell * 5u + 3u])),
+        float(int(_Grid[cell * 5u + 4u]))) / (4096.0 * density);
+}
+
+uint LiberaMetaballFixed(float value)
+{
+    return uint(int(clamp(value * 4096.0, -65536.0 * 4096.0, 65536.0 * 4096.0)));
+}
+
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
 {
     return x + nx * (y + ny * z);
@@ -1350,7 +1379,8 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -1368,8 +1398,7 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-)LFX"
-R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
 uvec3 LiberaMetaballCornerOffset(uint c)
@@ -1418,22 +1447,14 @@ LiberaMetaballVertex LiberaMetaballInterpEdge(uvec3 cell, uint edge, vec3 origin
     float nlen = length(n);
     n = nlen > 1e-5 ? (n / nlen) : vec3(0.0, 1.0, 0.0);
 
-    vec4 colA = da > 1e-5 ? vec4(
-        float(_Grid[ia * 5u + 1u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 2u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 3u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 4u]) / (4096.0 * da)) : vec4(0.0, 0.0, 0.0, 1.0);
-    vec4 colB = db > 1e-5 ? vec4(
-        float(_Grid[ib * 5u + 1u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 2u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 3u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 4u]) / (4096.0 * db)) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colA = da > 1e-5 ? LiberaMetaballGridColor(ia, da) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colB = db > 1e-5 ? LiberaMetaballGridColor(ib, db) : vec4(0.0, 0.0, 0.0, 1.0);
     vec4 col = (da > 1e-5 && db > 1e-5) ? (colA + t * (colB - colA)) : (da > 1e-5 ? colA : colB);
 
     LiberaMetaballVertex v;
     v.position = vec4(LiberaMetaballToHostPos(pos), 1.0);
     v.normal = vec4(LiberaMetaballToHostDir(n), 0.0);
-    v.color = clamp(col, vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    v.color = col;
     v.uv0 = vec4(pos.x, pos.z, 0.0, 0.0);
     return v;
 }
@@ -1544,7 +1565,7 @@ void SplatMain(uvec3 id)
     float radius = _Outputs[row + slots.y];
     float weight = _Outputs[row + slots.z];
 
-    vec4 color = clamp(LiberaMetaballOutput4(row, slots.w), vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    vec4 color = LiberaMetaballOutput4(row, slots.w);
     float voxel = asfloat(_Bounds[7u]);
     vec3 origin = vec3(
         asfloat(_Bounds[11u]),
@@ -1576,10 +1597,10 @@ void SplatMain(uvec3 id)
                 if (df == 0u) continue;
                 uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
                 atomicAdd(_Grid[idx],df);
-                atomicAdd(_Grid[idx + 1u],uint(f * color.x * 4096.0));
-                atomicAdd(_Grid[idx + 2u],uint(f * color.y * 4096.0));
-                atomicAdd(_Grid[idx + 3u],uint(f * color.z * 4096.0));
-                atomicAdd(_Grid[idx + 4u],uint(f * color.w * 4096.0));
+                atomicAdd(_Grid[idx + 1u],LiberaMetaballFixed(f * color.x));
+                atomicAdd(_Grid[idx + 2u],LiberaMetaballFixed(f * color.y));
+                atomicAdd(_Grid[idx + 3u],LiberaMetaballFixed(f * color.z));
+                atomicAdd(_Grid[idx + 4u],LiberaMetaballFixed(f * color.w));
             }
         }
     }
@@ -1874,6 +1895,21 @@ bool LiberaMetaballActive(uint row, uvec4 slots)
         radius > 0.0 && weight > 0.0;
 }
 
+// The grid keeps colour times density as signed fixed point (two's complement in its uint words): a colour can be above 1 and below 0 (#567).
+vec4 LiberaMetaballGridColor(uint cell, float density)
+{
+    return vec4(
+        float(int(_Grid[cell * 5u + 1u])),
+        float(int(_Grid[cell * 5u + 2u])),
+        float(int(_Grid[cell * 5u + 3u])),
+        float(int(_Grid[cell * 5u + 4u]))) / (4096.0 * density);
+}
+
+uint LiberaMetaballFixed(float value)
+{
+    return uint(int(clamp(value * 4096.0, -65536.0 * 4096.0, 65536.0 * 4096.0)));
+}
+
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
 {
     return x + nx * (y + ny * z);
@@ -1897,7 +1933,8 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -1915,8 +1952,7 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-)LFX"
-R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
 uvec3 LiberaMetaballCornerOffset(uint c)
@@ -1965,22 +2001,14 @@ LiberaMetaballVertex LiberaMetaballInterpEdge(uvec3 cell, uint edge, vec3 origin
     float nlen = length(n);
     n = nlen > 1e-5 ? (n / nlen) : vec3(0.0, 1.0, 0.0);
 
-    vec4 colA = da > 1e-5 ? vec4(
-        float(_Grid[ia * 5u + 1u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 2u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 3u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 4u]) / (4096.0 * da)) : vec4(0.0, 0.0, 0.0, 1.0);
-    vec4 colB = db > 1e-5 ? vec4(
-        float(_Grid[ib * 5u + 1u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 2u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 3u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 4u]) / (4096.0 * db)) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colA = da > 1e-5 ? LiberaMetaballGridColor(ia, da) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colB = db > 1e-5 ? LiberaMetaballGridColor(ib, db) : vec4(0.0, 0.0, 0.0, 1.0);
     vec4 col = (da > 1e-5 && db > 1e-5) ? (colA + t * (colB - colA)) : (da > 1e-5 ? colA : colB);
 
     LiberaMetaballVertex v;
     v.position = vec4(LiberaMetaballToHostPos(pos), 1.0);
     v.normal = vec4(LiberaMetaballToHostDir(n), 0.0);
-    v.color = clamp(col, vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    v.color = col;
     v.uv0 = vec4(pos.x, pos.z, 0.0, 0.0);
     return v;
 }
@@ -2091,7 +2119,7 @@ void SplatMain(uvec3 id)
     float radius = _Outputs[row + slots.y];
     float weight = _Outputs[row + slots.z];
 
-    vec4 color = clamp(LiberaMetaballOutput4(row, slots.w), vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    vec4 color = LiberaMetaballOutput4(row, slots.w);
     float voxel = asfloat(_Bounds[7u]);
     vec3 origin = vec3(
         asfloat(_Bounds[11u]),
@@ -2123,10 +2151,10 @@ void SplatMain(uvec3 id)
                 if (df == 0u) continue;
                 uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
                 atomicAdd(_Grid[idx],df);
-                atomicAdd(_Grid[idx + 1u],uint(f * color.x * 4096.0));
-                atomicAdd(_Grid[idx + 2u],uint(f * color.y * 4096.0));
-                atomicAdd(_Grid[idx + 3u],uint(f * color.z * 4096.0));
-                atomicAdd(_Grid[idx + 4u],uint(f * color.w * 4096.0));
+                atomicAdd(_Grid[idx + 1u],LiberaMetaballFixed(f * color.x));
+                atomicAdd(_Grid[idx + 2u],LiberaMetaballFixed(f * color.y));
+                atomicAdd(_Grid[idx + 3u],LiberaMetaballFixed(f * color.z));
+                atomicAdd(_Grid[idx + 4u],LiberaMetaballFixed(f * color.w));
             }
         }
     }
@@ -2421,6 +2449,21 @@ bool LiberaMetaballActive(uint row, uvec4 slots)
         radius > 0.0 && weight > 0.0;
 }
 
+// The grid keeps colour times density as signed fixed point (two's complement in its uint words): a colour can be above 1 and below 0 (#567).
+vec4 LiberaMetaballGridColor(uint cell, float density)
+{
+    return vec4(
+        float(int(_Grid[cell * 5u + 1u])),
+        float(int(_Grid[cell * 5u + 2u])),
+        float(int(_Grid[cell * 5u + 3u])),
+        float(int(_Grid[cell * 5u + 4u]))) / (4096.0 * density);
+}
+
+uint LiberaMetaballFixed(float value)
+{
+    return uint(int(clamp(value * 4096.0, -65536.0 * 4096.0, 65536.0 * 4096.0)));
+}
+
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
 {
     return x + nx * (y + ny * z);
@@ -2444,7 +2487,8 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -2462,8 +2506,7 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-)LFX"
-R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
 uvec3 LiberaMetaballCornerOffset(uint c)
@@ -2512,22 +2555,14 @@ LiberaMetaballVertex LiberaMetaballInterpEdge(uvec3 cell, uint edge, vec3 origin
     float nlen = length(n);
     n = nlen > 1e-5 ? (n / nlen) : vec3(0.0, 1.0, 0.0);
 
-    vec4 colA = da > 1e-5 ? vec4(
-        float(_Grid[ia * 5u + 1u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 2u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 3u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 4u]) / (4096.0 * da)) : vec4(0.0, 0.0, 0.0, 1.0);
-    vec4 colB = db > 1e-5 ? vec4(
-        float(_Grid[ib * 5u + 1u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 2u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 3u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 4u]) / (4096.0 * db)) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colA = da > 1e-5 ? LiberaMetaballGridColor(ia, da) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colB = db > 1e-5 ? LiberaMetaballGridColor(ib, db) : vec4(0.0, 0.0, 0.0, 1.0);
     vec4 col = (da > 1e-5 && db > 1e-5) ? (colA + t * (colB - colA)) : (da > 1e-5 ? colA : colB);
 
     LiberaMetaballVertex v;
     v.position = vec4(LiberaMetaballToHostPos(pos), 1.0);
     v.normal = vec4(LiberaMetaballToHostDir(n), 0.0);
-    v.color = clamp(col, vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    v.color = col;
     v.uv0 = vec4(pos.x, pos.z, 0.0, 0.0);
     return v;
 }
@@ -2638,7 +2673,7 @@ void SplatMain(uvec3 id)
     float radius = _Outputs[row + slots.y];
     float weight = _Outputs[row + slots.z];
 
-    vec4 color = clamp(LiberaMetaballOutput4(row, slots.w), vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    vec4 color = LiberaMetaballOutput4(row, slots.w);
     float voxel = asfloat(_Bounds[7u]);
     vec3 origin = vec3(
         asfloat(_Bounds[11u]),
@@ -2670,10 +2705,10 @@ void SplatMain(uvec3 id)
                 if (df == 0u) continue;
                 uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
                 atomicAdd(_Grid[idx],df);
-                atomicAdd(_Grid[idx + 1u],uint(f * color.x * 4096.0));
-                atomicAdd(_Grid[idx + 2u],uint(f * color.y * 4096.0));
-                atomicAdd(_Grid[idx + 3u],uint(f * color.z * 4096.0));
-                atomicAdd(_Grid[idx + 4u],uint(f * color.w * 4096.0));
+                atomicAdd(_Grid[idx + 1u],LiberaMetaballFixed(f * color.x));
+                atomicAdd(_Grid[idx + 2u],LiberaMetaballFixed(f * color.y));
+                atomicAdd(_Grid[idx + 3u],LiberaMetaballFixed(f * color.z));
+                atomicAdd(_Grid[idx + 4u],LiberaMetaballFixed(f * color.w));
             }
         }
     }
@@ -2968,6 +3003,21 @@ bool LiberaMetaballActive(uint row, uvec4 slots)
         radius > 0.0 && weight > 0.0;
 }
 
+// The grid keeps colour times density as signed fixed point (two's complement in its uint words): a colour can be above 1 and below 0 (#567).
+vec4 LiberaMetaballGridColor(uint cell, float density)
+{
+    return vec4(
+        float(int(_Grid[cell * 5u + 1u])),
+        float(int(_Grid[cell * 5u + 2u])),
+        float(int(_Grid[cell * 5u + 3u])),
+        float(int(_Grid[cell * 5u + 4u]))) / (4096.0 * density);
+}
+
+uint LiberaMetaballFixed(float value)
+{
+    return uint(int(clamp(value * 4096.0, -65536.0 * 4096.0, 65536.0 * 4096.0)));
+}
+
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
 {
     return x + nx * (y + ny * z);
@@ -2991,7 +3041,8 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -3009,8 +3060,7 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-)LFX"
-R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
 uvec3 LiberaMetaballCornerOffset(uint c)
@@ -3059,22 +3109,14 @@ LiberaMetaballVertex LiberaMetaballInterpEdge(uvec3 cell, uint edge, vec3 origin
     float nlen = length(n);
     n = nlen > 1e-5 ? (n / nlen) : vec3(0.0, 1.0, 0.0);
 
-    vec4 colA = da > 1e-5 ? vec4(
-        float(_Grid[ia * 5u + 1u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 2u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 3u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 4u]) / (4096.0 * da)) : vec4(0.0, 0.0, 0.0, 1.0);
-    vec4 colB = db > 1e-5 ? vec4(
-        float(_Grid[ib * 5u + 1u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 2u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 3u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 4u]) / (4096.0 * db)) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colA = da > 1e-5 ? LiberaMetaballGridColor(ia, da) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colB = db > 1e-5 ? LiberaMetaballGridColor(ib, db) : vec4(0.0, 0.0, 0.0, 1.0);
     vec4 col = (da > 1e-5 && db > 1e-5) ? (colA + t * (colB - colA)) : (da > 1e-5 ? colA : colB);
 
     LiberaMetaballVertex v;
     v.position = vec4(LiberaMetaballToHostPos(pos), 1.0);
     v.normal = vec4(LiberaMetaballToHostDir(n), 0.0);
-    v.color = clamp(col, vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    v.color = col;
     v.uv0 = vec4(pos.x, pos.z, 0.0, 0.0);
     return v;
 }
@@ -3185,7 +3227,7 @@ void SplatMain(uvec3 id)
     float radius = _Outputs[row + slots.y];
     float weight = _Outputs[row + slots.z];
 
-    vec4 color = clamp(LiberaMetaballOutput4(row, slots.w), vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    vec4 color = LiberaMetaballOutput4(row, slots.w);
     float voxel = asfloat(_Bounds[7u]);
     vec3 origin = vec3(
         asfloat(_Bounds[11u]),
@@ -3217,10 +3259,10 @@ void SplatMain(uvec3 id)
                 if (df == 0u) continue;
                 uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
                 atomicAdd(_Grid[idx],df);
-                atomicAdd(_Grid[idx + 1u],uint(f * color.x * 4096.0));
-                atomicAdd(_Grid[idx + 2u],uint(f * color.y * 4096.0));
-                atomicAdd(_Grid[idx + 3u],uint(f * color.z * 4096.0));
-                atomicAdd(_Grid[idx + 4u],uint(f * color.w * 4096.0));
+                atomicAdd(_Grid[idx + 1u],LiberaMetaballFixed(f * color.x));
+                atomicAdd(_Grid[idx + 2u],LiberaMetaballFixed(f * color.y));
+                atomicAdd(_Grid[idx + 3u],LiberaMetaballFixed(f * color.z));
+                atomicAdd(_Grid[idx + 4u],LiberaMetaballFixed(f * color.w));
             }
         }
     }
@@ -3515,6 +3557,21 @@ bool LiberaMetaballActive(uint row, uvec4 slots)
         radius > 0.0 && weight > 0.0;
 }
 
+// The grid keeps colour times density as signed fixed point (two's complement in its uint words): a colour can be above 1 and below 0 (#567).
+vec4 LiberaMetaballGridColor(uint cell, float density)
+{
+    return vec4(
+        float(int(_Grid[cell * 5u + 1u])),
+        float(int(_Grid[cell * 5u + 2u])),
+        float(int(_Grid[cell * 5u + 3u])),
+        float(int(_Grid[cell * 5u + 4u]))) / (4096.0 * density);
+}
+
+uint LiberaMetaballFixed(float value)
+{
+    return uint(int(clamp(value * 4096.0, -65536.0 * 4096.0, 65536.0 * 4096.0)));
+}
+
 uint LiberaMetaballGridIndex(uint x, uint y, uint z, uint nx, uint ny)
 {
     return x + nx * (y + ny * z);
@@ -3538,7 +3595,8 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -3556,8 +3614,7 @@ vec3 LiberaMetaballToHostDir(vec3 d)
     vec4 r2 = pc.Rows[2];
     vec3 hd = vec3(dot(r0.xyz, d), dot(r1.xyz, d), dot(r2.xyz, d));
     float len = length(hd);
-)LFX"
-R"LFX(    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? (hd / len) : vec3(0.0, 1.0, 0.0);
 }
 
 uvec3 LiberaMetaballCornerOffset(uint c)
@@ -3606,22 +3663,14 @@ LiberaMetaballVertex LiberaMetaballInterpEdge(uvec3 cell, uint edge, vec3 origin
     float nlen = length(n);
     n = nlen > 1e-5 ? (n / nlen) : vec3(0.0, 1.0, 0.0);
 
-    vec4 colA = da > 1e-5 ? vec4(
-        float(_Grid[ia * 5u + 1u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 2u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 3u]) / (4096.0 * da),
-        float(_Grid[ia * 5u + 4u]) / (4096.0 * da)) : vec4(0.0, 0.0, 0.0, 1.0);
-    vec4 colB = db > 1e-5 ? vec4(
-        float(_Grid[ib * 5u + 1u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 2u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 3u]) / (4096.0 * db),
-        float(_Grid[ib * 5u + 4u]) / (4096.0 * db)) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colA = da > 1e-5 ? LiberaMetaballGridColor(ia, da) : vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 colB = db > 1e-5 ? LiberaMetaballGridColor(ib, db) : vec4(0.0, 0.0, 0.0, 1.0);
     vec4 col = (da > 1e-5 && db > 1e-5) ? (colA + t * (colB - colA)) : (da > 1e-5 ? colA : colB);
 
     LiberaMetaballVertex v;
     v.position = vec4(LiberaMetaballToHostPos(pos), 1.0);
     v.normal = vec4(LiberaMetaballToHostDir(n), 0.0);
-    v.color = clamp(col, vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    v.color = col;
     v.uv0 = vec4(pos.x, pos.z, 0.0, 0.0);
     return v;
 }
@@ -3732,7 +3781,7 @@ void SplatMain(uvec3 id)
     float radius = _Outputs[row + slots.y];
     float weight = _Outputs[row + slots.z];
 
-    vec4 color = clamp(LiberaMetaballOutput4(row, slots.w), vec4(0.0, 0.0, 0.0, 0.0), vec4(1.0, 1.0, 1.0, 1.0));
+    vec4 color = LiberaMetaballOutput4(row, slots.w);
     float voxel = asfloat(_Bounds[7u]);
     vec3 origin = vec3(
         asfloat(_Bounds[11u]),
@@ -3764,10 +3813,10 @@ void SplatMain(uvec3 id)
                 if (df == 0u) continue;
                 uint idx = LiberaMetaballGridIndex(uint(x), uint(y), uint(z), nx, ny) * 5u;
                 atomicAdd(_Grid[idx],df);
-                atomicAdd(_Grid[idx + 1u],uint(f * color.x * 4096.0));
-                atomicAdd(_Grid[idx + 2u],uint(f * color.y * 4096.0));
-                atomicAdd(_Grid[idx + 3u],uint(f * color.z * 4096.0));
-                atomicAdd(_Grid[idx + 4u],uint(f * color.w * 4096.0));
+                atomicAdd(_Grid[idx + 1u],LiberaMetaballFixed(f * color.x));
+                atomicAdd(_Grid[idx + 2u],LiberaMetaballFixed(f * color.y));
+                atomicAdd(_Grid[idx + 3u],LiberaMetaballFixed(f * color.z));
+                atomicAdd(_Grid[idx + 4u],LiberaMetaballFixed(f * color.w));
             }
         }
     }

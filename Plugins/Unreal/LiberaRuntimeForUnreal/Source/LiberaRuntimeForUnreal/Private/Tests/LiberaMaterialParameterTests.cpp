@@ -1052,6 +1052,9 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
         {TEXT("procedural overadd"), TEXT("-overadd"), {0.25, 0.75, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural underadd"), TEXT("-underadd"), {0.25, 0, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural bright"), TEXT("-bright"), {0.25, 0.8, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // light 1.6 at opacity 0.5
+        {TEXT("procedural tint"), TEXT("-tint"), {0.25, 0.25, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #567: as alpha, from the colour of the Render Graph
+        {TEXT("procedural tintover"), TEXT("-tintover"), {0.25, 0.75, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
+        {TEXT("procedural tintunder"), TEXT("-tintunder"), {0.25, 0, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("no material, alpha 1.5"), TEXT("-plain"), {0.25, 0.75, 0}, {}, Surface(BLEND_Opaque, green, true)}, // M_LiberaSprite_Alpha, M_LiberaRibbon
         {TEXT("no material, alpha -0.5"), TEXT("-plainunder"), {0.25, 0, 0.5}, {}, Surface(BLEND_Opaque, green, true)},
         {TEXT("no material, additive"), TEXT("-plainadd"), {0.25, 0.25, 0.5}, {}, Surface(BLEND_Opaque, green, true)}, // M_LiberaSprite_Additive, alpha 0.5
@@ -1072,6 +1075,7 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
             if (cut && text.EndsWith(TEXT("ribbon"))) continue; // no fixture: masked covers them
             const auto package = FString(kind.Package);
             if ((package == TEXT("-overadd") || package == TEXT("-underadd") || package == TEXT("-bright")) && text != TEXT("cpu-sprite") && text != TEXT("cpu-model") && text != TEXT("gpu-model")) continue; // no fixture
+            if (package.StartsWith(TEXT("-tint")) && text != TEXT("cpu-metaball") && text != TEXT("gpu-metaball")) continue;
             if (package.StartsWith(TEXT("-plain")) && text != TEXT("direct-sprite") && (text != TEXT("direct-ribbon") || package.StartsWith(TEXT("-plainadd")))) continue;
             const auto width = text.StartsWith(TEXT("direct")) ? 100.0f : 40.0f; // a sprite's
             const auto name = text + TEXT(", ") + kind.Name;

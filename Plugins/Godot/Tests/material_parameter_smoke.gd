@@ -810,6 +810,10 @@ func surfaces() -> void:
 			await surface(renderer, "procedural overadd", "", "", Vector3(0.25, 0.5 if cut else 0.75, 0.5))
 			await surface(renderer, "procedural underadd", "", "", Vector3(0.25, 0.0, 0.5 if cut else 0.25)) # blue is taken away
 			await surface(renderer, "procedural bright", "", "", Vector3(0.25, 0.8, 0.25)) # light 1.6 at opacity 0.5
+		if renderer in ["cpu-metaball", "gpu-metaball"]: # #567: the same from the colour of the Render Graph
+			await surface(renderer, "procedural tint", "", "", Vector3(0.25, 0.25, 0.25))
+			await surface(renderer, "procedural tintover", "", "", above)
+			await surface(renderer, "procedural tintunder", "", "", below)
 		if renderer in ["direct-sprite", "direct-ribbon"]:
 			await surface(renderer, "procedural plain", "", "", above) # no material, Color with alpha 1.5
 			await surface(renderer, "procedural plainunder", "", "", below)

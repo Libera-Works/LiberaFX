@@ -25,6 +25,7 @@ public:
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWBuffer<uint>, LiberaMetaballIndirectArgs)
         SHADER_PARAMETER(uint32, LiberaMetaballMaxVertices)
         SHADER_PARAMETER(uint32, LiberaMetaballUvChannels)
+        SHADER_PARAMETER(uint32, LiberaMetaballHalfColors)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -56,7 +57,8 @@ public:
 struct FLiberaGpuMetaballSurface::FState
 {
     FState(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices, uint32 uvChannels)
-        : Factory(featureLevel, "LiberaGpuMetaball"), MaxVertices(maxVertices), UvChannels(uvChannels) {}
+        : Factory(featureLevel, "LiberaGpuMetaball"), MaxVertices(maxVertices), UvChannels(uvChannels),
+          bHalfColors(Factory.GetType()->SupportsManualVertexFetch(featureLevel)) {}
     FLiberaGpuMetaballVertexBuffer Positions, Tangents, TexCoords, Colors;
     TRefCountPtr<FRDGPooledBuffer> Args;
     TRefCountPtr<FRDGPooledBuffer> TriTable;
@@ -64,6 +66,8 @@ struct FLiberaGpuMetaballSurface::FState
     FLocalVertexFactory Factory;
     const uint32 MaxVertices;
     const uint32 UvChannels; // 1 or 4
+    // #567: linear colours in half floats, above 1 and below 0 too. A platform without manual vertex fetch takes 8 bits only.
+    const bool bHalfColors;
     // Render thread: set once the factory and its buffers are initialized (after the first write).
     bool bReady = false;
 
@@ -73,7 +77,7 @@ struct FLiberaGpuMetaballSurface::FState
         Positions.ViewFormat = PF_R32_FLOAT;
         Tangents.ViewFormat = PF_R8G8B8A8_SNORM;
         TexCoords.ViewFormat = PF_G32R32F;
-        Colors.ViewFormat = PF_R8G8B8A8;
+        Colors.ViewFormat = bHalfColors ? PF_FloatRGBA : PF_R8G8B8A8;
         for (auto* buffer : {&Positions, &Tangents, &TexCoords, &Colors}) buffer->InitResource(commandList);
         auto data = FLocalVertexFactory::FDataType{};
         data.PositionComponent = FVertexStreamComponent(&Positions, 0, sizeof(FVector3f), VET_Float3);
@@ -91,7 +95,8 @@ struct FLiberaGpuMetaballSurface::FState
         data.TextureCoordinatesSRV = TexCoords.View;
         data.NumTexCoords = static_cast<int32>(UvChannels);
         data.LightMapCoordinateIndex = 0;
-        data.ColorComponent = FVertexStreamComponent(&Colors, 0, sizeof(FColor), VET_Color, EVertexStreamUsage::ManualFetch);
+        // The factory takes no other type than VET_Color; with manual fetch only the view is read.
+        data.ColorComponent = FVertexStreamComponent(&Colors, 0, bHalfColors ? 8 : 4, VET_Color, EVertexStreamUsage::ManualFetch);
         data.ColorComponentsSRV = Colors.View;
         data.ColorIndexMask = ~0u;
         Factory.SetData(commandList, data);

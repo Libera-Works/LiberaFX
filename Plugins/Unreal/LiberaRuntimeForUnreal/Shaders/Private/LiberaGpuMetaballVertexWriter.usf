@@ -20,10 +20,11 @@ StructuredBuffer<uint> LiberaMetaballDrawArgs;
 RWBuffer<float> LiberaMetaballPositions;   // 3 floats a vertex (PositionComponentSRV, PF_R32_FLOAT)
 RWBuffer<uint> LiberaMetaballTangents;     // TangentX, TangentZ as SNORM8x4 (TangentsSRV, PF_R8G8B8A8_SNORM)
 RWBuffer<float> LiberaMetaballTexCoords;   // 2 floats a channel and vertex (TextureCoordinatesSRV, PF_G32R32F)
-RWBuffer<uint> LiberaMetaballColors;       // FColor bytes B, G, R, A (ColorComponentsSRV, PF_R8G8B8A8)
+RWBuffer<uint> LiberaMetaballColors;       // 4 half floats a vertex (ColorComponentsSRV, PF_FloatRGBA), or 4 bytes (PF_R8G8B8A8)
 RWBuffer<uint> LiberaMetaballIndirectArgs; // FRHIDrawIndexedIndirectParameters
 uint LiberaMetaballMaxVertices;
 uint LiberaMetaballUvChannels; // 1, or 4 for a ribbon's Procedural Material (#341): UV1 = uv0.zw, UV2 = (r, g), UV3 = (b, a)
+uint LiberaMetaballHalfColors; // #567: 0 where the vertex factory reads its streams as vertex attributes
 
 uint LiberaMetaballPackSnorm(float4 value)
 {
@@ -32,20 +33,18 @@ uint LiberaMetaballPackSnorm(float4 value)
         ((uint(lanes.w) & 0xffu) << 24);
 }
 
-// FLinearColor::ToFColor(true): sRGB-encoded bytes, as the CPU Metaball Renderer uploads them.
-float LiberaMetaballToSrgb(float linearValue)
+// Linear light in the order blue, green, red, alpha: the vertex factory's shader swaps red and blue, as FColor needs it.
+void LiberaMetaballWriteColor(uint index, float4 color)
 {
-    const float value = saturate(linearValue);
-    return value <= 0.0031308 ? value * 12.92 : 1.055 * pow(value, 1.0 / 2.4) - 0.055;
-}
-
-uint LiberaMetaballPackColor(float4 color)
-{
-    const uint r = uint(round(LiberaMetaballToSrgb(color.r) * 255.0));
-    const uint g = uint(round(LiberaMetaballToSrgb(color.g) * 255.0));
-    const uint b = uint(round(LiberaMetaballToSrgb(color.b) * 255.0));
-    const uint a = uint(round(saturate(color.a) * 255.0));
-    return b | (g << 8) | (r << 16) | (a << 24);
+    if (LiberaMetaballHalfColors != 0u)
+    {
+        const uint4 lanes = f32tof16(clamp(color.bgra, -65504.0, 65504.0));
+        LiberaMetaballColors[index * 2u + 0u] = lanes.x | (lanes.y << 16);
+        LiberaMetaballColors[index * 2u + 1u] = lanes.z | (lanes.w << 16);
+        return;
+    }
+    const uint4 lanes = uint4(round(saturate(color.bgra) * 255.0));
+    LiberaMetaballColors[index] = lanes.x | (lanes.y << 8) | (lanes.z << 16) | (lanes.w << 24);
 }
 
 [numthreads(64, 1, 1)]
@@ -85,5 +84,5 @@ void WriteVertices(uint3 id : SV_DispatchThreadID)
         LiberaMetaballTexCoords[uv + 6u] = source.color.b;
         LiberaMetaballTexCoords[uv + 7u] = source.color.a;
     }
-    LiberaMetaballColors[id.x] = LiberaMetaballPackColor(source.color);
+    LiberaMetaballWriteColor(id.x, source.color);
 }

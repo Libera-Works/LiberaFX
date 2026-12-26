@@ -717,7 +717,9 @@ be a `ShaderMaterial` whose spatial shader includes
 `LIBERA_METABALL_VERTEX` first in `vertex()`; that call fetches the surface's
 position, normal, colour and UV. Any other Godot material draws the built-in
 surface instead, and Godot warns once. The CPU and Direct Metaball Renderers
-take any material.
+take any material. Godot keeps the colours of a mesh from 0 to 1, so a shader for them that
+needs a colour above 1 calls `LIBERA_METABALL_VERTEX` too; the same shader then draws CPU and GPU metaballs.
+In Unreal the **Vertex Color** node gives the colour as linear light, above 1 too.
 
 **Models** draw with the model's own material slots or the materials connected
 to the renderer. Each particle gives its model one colour from the Render Graph

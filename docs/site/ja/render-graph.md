@@ -202,6 +202,9 @@ Model が[Vertex Animation](vertex-animation.md)の間は、CPU Model Renderer �
 
 有効なパーティクル（`Radius > 0`・`Weight > 0`）を Marching Cubes で 1 つの滑らかな
 3D メッシュとして生成します。寄与するパーティクルの色は、表面の頂点カラーとして滑らかにブレンドされます。
+1 より大きい色は光り、アルファは 1 より大きくも、0 より小さくもできます。0〜1 に収めるには、Render Graph に **Saturate** か **Clamp** を入れます。
+頂点カラーはリニアの光です。0〜1 しか使えない場合が 2 つあります。Unreal のモバイルレンダラーと、Godot で
+`LIBERA_METABALL_VERTEX` を呼ばない Engine Material です（[エンジンのマテリアル](engine-integration.md#engine-materials)）。
 
 <a id="decal-contract"></a>
 

@@ -16,7 +16,8 @@
 // identity object transform.
 //
 // The Libera runtime binds the uniforms below and turns libera_metaball_gpu on only for the GPU
-// surface, so the same material also draws a CPU or Direct Metaball Renderer's ordinary mesh.
+// surface, so the same material also draws a CPU or Direct Metaball Renderer's ordinary mesh. There it turns
+// libera_metaball_cpu on: Godot keeps a mesh's COLOR in 8 bits from 0 to 1, CUSTOM0 has the exact colour.
 #ifndef LIBERA_METABALL_INCLUDED
 #define LIBERA_METABALL_INCLUDED
 
@@ -24,6 +25,7 @@ uniform sampler2D metaball_vertices : filter_nearest, repeat_disable;
 uniform int metaball_count_row = 0;
 uniform int metaball_chunk_vertices = 6144;
 uniform bool libera_metaball_gpu = false;
+uniform bool libera_metaball_cpu = false;
 
 // One lane of a published vertex: position, normal, colour, UV; 1024 vertices per row.
 vec4 LiberaMetaballTexel(int index, int lane)
@@ -49,7 +51,8 @@ void LiberaMetaballFetch(int chunk, inout vec3 position, inout vec3 normal_out, 
     }
 }
 
-// Put this first in vertex(): it replaces the placeholder vertex with the GPU surface's vertex.
-#define LIBERA_METABALL_VERTEX LiberaMetaballFetch(INSTANCE_ID, VERTEX, NORMAL, COLOR, UV);
+// Put this first in vertex(): it replaces the placeholder vertex with the GPU surface's vertex, and the colour of a CPU
+// surface with the exact one.
+#define LIBERA_METABALL_VERTEX LiberaMetaballFetch(INSTANCE_ID, VERTEX, NORMAL, COLOR, UV); if (libera_metaball_cpu && !libera_metaball_gpu) { COLOR = CUSTOM0; }
 
 #endif

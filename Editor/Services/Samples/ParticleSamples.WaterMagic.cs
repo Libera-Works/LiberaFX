@@ -243,8 +243,9 @@ public static partial class ParticleSamples
     // The colour tells the material how large the water is there, in alpha: the water fades with it.
     private static void WaterColour(RenderEdit edit)
     {
-        var large = WaterLarge(edit);
-        var colour = edit.Add("ComposeVector4", "Alpha: how large", ("r", "float", 1d), ("g", "float", 1d), ("b", "float", 1d)); edit.Wire(large, colour, "a");
+        // At most 1: a metaball keeps an alpha above 1, and the water would take light away from what is behind (#567).
+        var large = edit.Add("Saturate", "At most all of it"); edit.Wire(WaterLarge(edit), large, "a");
+        var colour = edit.Add("ComposeVector4", "Alpha: how large", ("r", "float", 1d), ("g", "float", 1d), ("b", "float", 1d)); edit.Wire(large, colour, "a", "value");
         var asColour = edit.Add("Vector4ToColor", "As a colour"); edit.Wire(colour, asColour, "a", "value"); edit.Feed(asColour, "color");
     }
 

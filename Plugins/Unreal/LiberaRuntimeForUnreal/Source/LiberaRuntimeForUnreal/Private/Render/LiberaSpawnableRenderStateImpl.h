@@ -133,10 +133,9 @@ struct FBatch
     std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
     // CPU Metaball Renderer: dynamic Marching Cubes mesh. The upload arrays and their fence come before the
     // primitive so they are destroyed after it: the primitive's destructor removes it and waits for the
-    // render thread, which may still be swapping these arrays into the proxy.
+    // render thread, which may still be reading these arrays.
     FRenderCommandFence MetaballFence;
-    TArray<FDynamicMeshVertex> MetaballVertices;
-    TArray<uint32> MetaballIndices;
+    FLiberaCpuMetaballSurface::FVertices MetaballVertices;
     liberafx::metaball::SurfaceMemory MetaballMemory; // #492: what the primitive's surface was built from
     bool bMetaballSurface = false;                    // it has triangles
     TStrongObjectPtr<UMaterialInterface> MetaballMaterial;

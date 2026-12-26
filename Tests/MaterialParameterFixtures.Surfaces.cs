@@ -24,6 +24,8 @@ namespace LiberaFx.Tests;
 //   surface-{few}-bright.lfxp           Alpha with green 1.6 at opacity 0.5
 //   surface-{plain}-plain.lfxp          no material; the Render Graph's Color is green 0.5 with alpha 1.5, or -0.5 (-plainunder)
 //   surface-direct-sprite-plainadd.lfxp the built-in sprite material that adds, with alpha 0.5, or 1.5 (-plainaddover)
+//   surface-{cpu,gpu}-metaball-tint.lfxp the Alpha material is green 1, the Render Graph's Color green 0.5 with alpha 0.5: as -alpha
+//   surface-{cpu,gpu}-metaball-tintover.lfxp   #567: green 0.25 times a Color of 2 with alpha 1.5: as -over; -tintunder: alpha -0.5, as -under
 // The particles rise apart from each other and every shape is convex: no pixel is covered twice, except by the back of a
 // model with a two-sided material. The Procedural Materials of models and metaballs are single-sided for that.
 internal static partial class MaterialParameterFixtures
@@ -44,6 +46,16 @@ internal static partial class MaterialParameterFixtures
             File.WriteAllBytes(Path.Combine(directory, $"surface-direct-sprite-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Colored(Surface("direct-sprite", ""), [0, 0.5f, 0], Node("EngineMaterial", Parameter("materialSchema", "string",
                     RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, SpriteMaterial.DefaultAdditive, "", [])]))), alpha))));
+        foreach (var renderer in new[] { "cpu-metaball", "gpu-metaball" })
+            foreach (var (name, shown, tint, alpha) in new[] { ("tint", 1f, 0.5f, 0.5), ("tintover", 0.25f, 2f, 1.5), ("tintunder", 0.25f, 2f, -0.5) })
+            {
+                var graph = Surface(renderer, "alpha", [0, shown, 0, 1]);
+                bool Card(GraphNodeKind kind) => CpuParticleSchema.IsRenderer(kind) || GpuRenderGraph.IsRenderer(kind);
+                File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph with
+                {
+                    Nodes = [.. graph.Nodes.Select(node => node.ChildGraph is { } child && child.Nodes.Any(item => Card(item.Kind)) ? Changed(node, Card, card => Painted(card, [0, tint, 0], alpha)) : node)]
+                })));
+            }
         foreach (var renderer in Surfaces)
             foreach (var blend in new[] { "", "alpha", "additive", "opaque", "masked", "cut", "corner", "over", "under", "overadd", "underadd", "bright" })
             {

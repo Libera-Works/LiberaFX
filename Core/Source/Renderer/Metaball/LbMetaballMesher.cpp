@@ -607,8 +607,7 @@ struct Field {
         for (int c = 0; c < 4; ++c) {
             const float ca = da > 1e-6f ? colorSum(ia, c) / da : (c == 3 ? 1.0f : 0.0f);
             const float cb = db > 1e-6f ? colorSum(ib, c) / db : (c == 3 ? 1.0f : 0.0f);
-            const float blended = (da > 1e-6f && db > 1e-6f) ? (ca + t * (cb - ca)) : (da > 1e-6f ? ca : cb);
-            v.color[c] = std::clamp(blended, 0.0f, 1.0f);
+            v.color[c] = (da > 1e-6f && db > 1e-6f) ? (ca + t * (cb - ca)) : (da > 1e-6f ? ca : cb); // may leave 0 to 1 (#567)
         }
         return v;
     }
