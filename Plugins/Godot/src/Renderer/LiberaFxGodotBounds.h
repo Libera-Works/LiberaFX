@@ -9,6 +9,7 @@
 #include <godot_cpp/variant/transform3d.hpp>
 
 #include <array>
+#include <vector>
 
 namespace godot {
 class Node;
@@ -43,6 +44,7 @@ struct Box final {
 struct Owner final {
     godot::Transform3D transform;
     godot::Vector3 camera;
+    std::vector<godot::Vector3> cameras; // #571: those of the other viewports that draw this world (split screen)
     bool inPlace = false; // #125: in a View Place, whose camera draws every view of the effect
     CoordinateBasis coordinates = CoordinateBasis::godot();
 };
@@ -52,7 +54,7 @@ struct Owner final {
 auto fromCore(const draw::Bounds& in, const godot::String& view) -> Box;
 // A Node3D's transform as Core takes it (row-major, column vectors).
 auto hostMatrix(const godot::Transform3D& transform) -> host::HostTransform;
-// The place of the camera that a Camera box goes with.
+// The place of the camera that a Camera box goes with (the effect's own viewport; resolve also holds the others).
 auto cameraOf(const Box& box, const Owner& owner) -> godot::Vector3;
 auto ownerOf(const godot::Node* start, const CoordinateBasis& coordinates) -> Owner;
 

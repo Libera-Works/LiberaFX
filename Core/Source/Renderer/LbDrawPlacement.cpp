@@ -63,37 +63,53 @@ auto boxFrame(draw::BoundsMode mode, const HostTransform& owner, const Vector& c
 } // namespace draw_placement_detail
 using namespace draw_placement_detail;
 
-auto resolveBounds(const draw::Bounds& bounds, const CoordinateBasis& basis, const HostTransform& owner,
-    const std::array<double, 3>& cameraPosition, const HostTransform& instance, const Box& measured, Box& out) noexcept
-    -> bool
+auto axesOf(const CoordinateBasis& basis) noexcept -> HostTransform
+{
+    auto axes = HostTransform{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        auto unit = Vector{}, column = Vector{};
+        unit[axis] = 1;
+        // A basis that does not convert leaves a column of zeros: such axes have no inverse, and no box.
+        if (convertCoordinates(basis, SpatialValueKind::Vector, true, unit.data(), 3, column.data()) != Result::Ok) continue;
+        for (auto row = 0; row < 3; ++row) axes[row * 4 + axis] = column[row];
+    }
+    return axes;
+}
+
+auto resolveBounds(const draw::Bounds& bounds, const HostTransform& axes, const HostTransform& owner,
+    Places cameras, const HostTransform& instance, const Box& measured, Box& out) noexcept -> bool
 {
     auto toInstance = HostTransform{};
     if (!inverse(instance, toInstance)) return false;
+    const auto units = length(column(axes, 0));
+    if (!(units > 0)) return false;
     auto result = measured;
     if (bounds.mode != draw::BoundsMode::Auto)
     {
-        // The eight corners in the owner's host space (Camera: world axes at the camera), then in instance space.
-        auto center = Vector{}, extent = Vector{};
-        if (convertCoordinates(basis, SpatialValueKind::Position, true, bounds.center.data(), 3, center.data()) !=
-                Result::Ok ||
-            convertCoordinates(basis, SpatialValueKind::Vector, true, bounds.extent.data(), 3, extent.data()) !=
-                Result::Ok)
-            return false;
-        for (auto& value : extent) value = std::abs(value);
-        const auto local = multiply(toInstance, boxFrame(bounds.mode, owner, cameraPosition));
-        for (auto corner = 0; corner < 8; ++corner)
+        auto any = false;
+        // The box in the owner's host space (Camera: world axes at the camera), then in instance space.
+        const auto place = [&](const Vector& camera)
         {
-            const auto point = apply(local, {center[0] + ((corner & 1) ? extent[0] : -extent[0]),
-                center[1] + ((corner & 2) ? extent[1] : -extent[1]), center[2] + ((corner & 4) ? extent[2] : -extent[2])});
+            const auto local = multiply(multiply(toInstance, boxFrame(bounds.mode, owner, camera)), axes);
+            const auto center = apply(local, bounds.center);
             for (auto axis = 0; axis < 3; ++axis)
             {
-                result.min[axis] = corner == 0 ? point[axis] : std::min(result.min[axis], point[axis]);
-                result.max[axis] = corner == 0 ? point[axis] : std::max(result.max[axis], point[axis]);
+                auto half = 0.0;
+                for (auto from = 0; from < 3; ++from) half += std::abs(local[axis * 4 + from] * bounds.extent[from]);
+                result.min[axis] = any ? std::min(result.min[axis], center[axis] - half) : center[axis] - half;
+                result.max[axis] = any ? std::max(result.max[axis], center[axis] + half) : center[axis] + half;
             }
-        }
+            any = true;
+        };
+        if (bounds.mode != draw::BoundsMode::Camera) place({});
+        else
+            for (const auto& camera : cameras)
+                if (std::isfinite(camera[0]) && std::isfinite(camera[1]) && std::isfinite(camera[2])) place(camera);
+        if (!any) return false;
     }
     // Padding: metres on every side, measured along each of the instance's axes.
-    const auto padding = bounds.padding * (basis.unitsPerMetre > 0 ? basis.unitsPerMetre : 1.0);
+    const auto padding = bounds.padding * units;
     if (padding > 0)
         for (auto axis = 0; axis < 3; ++axis)
         {
@@ -116,16 +132,8 @@ auto drawnBoxRows(draw::BoundsMode mode, const CoordinateBasis& basis, const Hos
     -> bool
 {
     // Box space to the host's world: the basis, then the frame; and back.
-    auto axes = HostTransform{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
-    for (auto axis = 0; axis < 3; ++axis)
-    {
-        auto unit = Vector{}, column = Vector{};
-        unit[axis] = 1;
-        if (convertCoordinates(basis, SpatialValueKind::Vector, true, unit.data(), 3, column.data()) != Result::Ok) return false;
-        for (auto row = 0; row < 3; ++row) axes[row * 4 + axis] = column[row];
-    }
     auto back = HostTransform{};
-    if (!inverse(multiply(boxFrame(mode, owner, cameraPosition), axes), back)) return false;
+    if (!inverse(multiply(boxFrame(mode, owner, cameraPosition), axesOf(basis)), back)) return false;
     const auto place = host::apply(back, origin); // not std::apply
     for (auto row = 0; row < 3; ++row)
     {

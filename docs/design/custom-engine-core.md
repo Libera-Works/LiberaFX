@@ -164,7 +164,7 @@ name is malformed JSON.
    naming a resource of its kind), and computes the constant identity and retained bytes (64 MiB per configuration without the pixels of textures,
    else InsufficientWork; `proceduralVersion` above 1 is UnsupportedBinary). The `proceduralModel` scene node the
    compiler no longer emits is rejected. Unreal, Godot and Unity build from it and read no procedural JSON.
-2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).
+2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; the box of a draw is `resolveBounds` in all three (since #571; only Auto in Unity adds its padding itself).
 3. Done 2026-12-11: `Core/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with
    the C ABI drain outside the registry lock.

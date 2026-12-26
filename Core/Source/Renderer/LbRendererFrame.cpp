@@ -257,7 +257,7 @@ void RendererFrame::measure(SpawnableHost& host, const RendererFrameView& view) 
         instance[axis * 4 + 3] = origin_[axis];
     }
     auto box = host::Box{};
-    if (!host::resolveBounds(bounds, host.coordinateBasis(), owner, camera, instance, measured, box)) return;
+    if (!host::resolveBounds(bounds, host::axesOf(host.coordinateBasis()), owner, {&camera, 1}, instance, measured, box)) return;
     boundsMin_ = box.min;
     boundsMax_ = box.max;
     hasBounds_ = true;

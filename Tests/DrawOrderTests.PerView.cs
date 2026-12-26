@@ -47,6 +47,13 @@ public static partial class DrawOrderTests
     /// </summary>
     public const string PerViewWiredModelFixture = "per-view-model-wired.lfxp";
 
+    /// <summary>
+    /// #571 per-view-camera-box.lfxp: the wired cube at (1, 2, 3) in the world, wherever the effect stands, without the camera scale, so
+    /// that every view shares one draw, with a Camera box of
+    /// 10 m half size: a camera near the cube has it in its box, one 40 m away has not.
+    /// </summary>
+    public const string PerViewCameraBoxFixture = "per-view-camera-box.lfxp";
+
     /// <summary>#285 per-view-metaball.lfxp: the DirectMetaball sample's surface at the owner, its Radius the same camera scale.</summary>
     public const string PerViewMetaballFixture = "per-view-metaball.lfxp";
 
@@ -199,6 +206,29 @@ public static partial class DrawOrderTests
             Connections = [.. direct.Connections, new(red.Id, material.Id, RenderNodeSchema.Describe(schema).Single().Id),
                 new(material.Id, draw.Id, materialPin, "value")]
         }, "cpu");
+        var plain = sample.Nodes.Single(node => node.Id == draw.Id);
+        plain = plain with
+        {
+            ChildGraph = plain.ChildGraph! with
+            {
+                Nodes = [.. plain.ChildGraph.Nodes.Select(node => !DrawOrder.IsRenderer(node.Kind) ? node : node with
+                {
+                    Parameters = [.. (node.Parameters ?? []).Where(parameter => !RendererBounds.ParameterIds.Contains(parameter.Id)),
+                        FadeValue(RendererBounds.ModeParameterId, "string", RendererBounds.Camera),
+                        FadeValue(RendererBounds.ExtentParameterId, "vector3", new[] { 10.0, 10, 10 })]
+                })]
+            }
+        };
+        var shared = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(sample with
+        {
+            AutoDestroyWhenIdle = false,
+            Nodes = [.. sample.Nodes.Select(node => node.Id == draw.Id ? plain : node), material, red],
+            Connections = [.. sample.Connections, new(red.Id, material.Id, RenderNodeSchema.Describe(schema).Single().Id),
+                new(material.Id, draw.Id, materialPin, "value")]
+        }));
+        Require(!System.Text.Encoding.UTF8.GetString(shared.RootRenderConfiguration).Contains("\"viewDependent\"", StringComparison.Ordinal),
+            $"{PerViewCameraBoxFixture}: one draw for every view.");
+        File.WriteAllBytes(Path.Combine(directory, PerViewCameraBoxFixture), SpawnableGroupPackageBinary.Serialize(shared));
         // A camera-dependent Procedural Model is a compile error: Unity and Godot place it on the CPU, for one camera.
         var engine = direct.Nodes.Single(node => GraphNodeDefinition.Find(node.Kind)?.TypeName == "EngineModel");
         var procedural = MakeFadeNode("ProceduralModel");

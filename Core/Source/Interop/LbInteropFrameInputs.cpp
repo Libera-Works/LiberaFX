@@ -206,40 +206,38 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_emission_window(LiberaSpa
     });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_draw_bounds_resolve(LiberaSpawnableHostHandle host, uint32_t mode,
-    double padding, const double center[3], const double extent[3], const double owner[16], const double camera[3],
+LiberaResult LIBERA_INTEROP_CALL libera_draw_bounds_resolve(uint32_t mode, double padding, const double center[3],
+    const double extent[3], const double axes[16], const double owner[16], const double* cameras, uint32_t cameraCount,
     const double instance[16], const double measured[6], double out[6])
 {
-    if (mode > 2 || !std::isfinite(padding) || padding < 0 || !instance || !out || (mode == 0 && !measured) ||
-        (mode != 0 && (!center || !extent)) || (mode == 1 && !owner) || (mode == 2 && !camera))
+    using namespace liberafx;
+    if (mode > 2 || !std::isfinite(padding) || padding < 0 || !axes || !instance || !out || (mode == 0 && !measured) ||
+        (mode != 0 && (!center || !extent)) || (mode == 1 && !owner) || (mode == 2 && (!cameras || cameraCount == 0)))
         return LIBERA_INVALID_ARGUMENT;
-    return guardedSpawnable(host, [&]() -> LiberaResult {
-        auto* native = findSpawnableHost(host);
-        if (!native) return LIBERA_INVALID_HANDLE;
-        auto bounds = liberafx::draw::Bounds{};
-        bounds.mode = static_cast<liberafx::draw::BoundsMode>(mode);
-        bounds.padding = padding;
-        if (center) std::copy(center, center + 3, bounds.center.begin());
-        if (extent) std::copy(extent, extent + 3, bounds.extent.begin());
-        auto ownerTransform = liberafx::host::HostTransform{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        if (owner) std::copy(owner, owner + 16, ownerTransform.begin());
-        auto cameraPosition = std::array<double, 3>{};
-        if (camera) std::copy(camera, camera + 3, cameraPosition.begin());
-        auto instanceTransform = liberafx::host::HostTransform{};
-        std::copy(instance, instance + 16, instanceTransform.begin());
-        auto box = liberafx::host::Box{}, result = liberafx::host::Box{};
-        if (measured)
-        {
-            std::copy(measured, measured + 3, box.min.begin());
-            std::copy(measured + 3, measured + 6, box.max.begin());
-        }
-        if (!liberafx::host::resolveBounds(bounds, native->coordinateBasis(), ownerTransform, cameraPosition,
-                instanceTransform, box, result))
-            return LIBERA_INVALID_ARGUMENT;
-        std::copy(result.min.begin(), result.min.end(), out);
-        std::copy(result.max.begin(), result.max.end(), out + 3);
-        return LIBERA_OK;
-    });
+    auto bounds = draw::Bounds{};
+    bounds.mode = static_cast<draw::BoundsMode>(mode);
+    bounds.padding = padding;
+    if (center) std::copy(center, center + 3, bounds.center.begin());
+    if (extent) std::copy(extent, extent + 3, bounds.extent.begin());
+    const auto matrix = [](const double* from)
+    {
+        auto to = host::HostTransform{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        if (from) std::copy(from, from + 16, to.begin());
+        return to;
+    };
+    auto box = host::Box{}, result = host::Box{};
+    if (measured)
+    {
+        std::copy(measured, measured + 3, box.min.begin());
+        std::copy(measured + 3, measured + 6, box.max.begin());
+    }
+    static_assert(sizeof(std::array<double, 3>) == 3 * sizeof(double));
+    const auto places = host::Places{reinterpret_cast<const std::array<double, 3>*>(cameras),
+        mode == 2 ? std::size_t{cameraCount} : 0};
+    if (!host::resolveBounds(bounds, matrix(axes), matrix(owner), places, matrix(instance), box, result)) return LIBERA_INVALID_ARGUMENT;
+    std::copy(result.min.begin(), result.min.end(), out);
+    std::copy(result.max.begin(), result.max.end(), out + 3);
+    return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_drawn_box_add(LiberaDrawnBoxSeen* seen, const uint32_t words[6], const double camera[3])

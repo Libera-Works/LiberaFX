@@ -151,7 +151,8 @@ renderer card says how that box is found, in the Inspector under
   drawing camera's position plus Bounds center, on world axes, re-placed every
   frame. Use it for renderers that draw around the camera with
   [Camera Wrap](render-graph.md#camera-wrap-rain-snow-dust); Fixed with a
-  Camera Wrap fails to compile.
+  Camera Wrap fails to compile. With several views (split screen), every view
+  has the box at its own camera.
 
 The box is in the scope's space, not the Draw Matrix's: the effect's owner for
 the root, the Instance Matrix's position (with the owner's rotation and scale)

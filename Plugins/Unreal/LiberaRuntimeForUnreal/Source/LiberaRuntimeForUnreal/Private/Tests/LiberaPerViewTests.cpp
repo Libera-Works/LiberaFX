@@ -260,6 +260,40 @@ bool FLiberaPerViewTest::RunTest(const FString&)
     auto* scopeCamera = NewObject<UCameraComponent>(actor);
     scopeCamera->SetupAttachment(root);
     scopeCamera->RegisterComponent();
+    {
+        // #571: a Camera box around a draw that all views share. The effect and its own camera stand 100 m from the
+        // cube, the second view 5 m: Unreal's bounds reach as far on the other side of the effect, so a cube at the effect would show nothing.
+        TArray<uint8> bytes;
+        auto* package = NewObject<ULiberaSpawnableAsset>();
+        if (!TestTrue(TEXT("Read per-view-camera-box.lfxp"),
+                FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("per-view-camera-box.lfxp")))) ||
+            !TestEqual(TEXT("Accept per-view-camera-box.lfxp"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+            return false;
+        for (auto* view : views) view->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
+        effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        effect->EffectCameraOverride = scopeCamera;
+        const auto cube = effect->EffectToHostMatrix().TransformPosition(FVector(1, 2, 3));
+        const auto from = FVector(400, 300, 0);
+        actor->SetActorLocation(cube + from * 20);
+        scopeCamera->SetWorldLocation(actor->GetActorLocation() + FVector(0, 0, 200));
+        views[0]->GetOwner()->SetActorLocationAndRotation(scopeCamera->GetComponentLocation(), (-from).Rotation());
+        views[1]->GetOwner()->SetActorLocationAndRotation(cube + from, (-from).Rotation());
+        effect->AssetBindings.Add({TEXT("builtin:unlit-color"), unlitColor()});
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        if (!TestEqual(*FString::Printf(TEXT("Play per-view-camera-box: %s"), *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok))
+            return false;
+        FSeen seen[2];
+        look(6, TEXT("per-view-camera-box"), seen);
+        TestTrue(TEXT("per-view-camera-box: the near view sees the cube, though the effect's camera is far away"), seen[1].Red > 20);
+        effect->Stop();
+        effect->UnregisterComponent();
+        effect = nullptr;
+        actor->SetActorLocation(origin);
+        scopeCamera->SetRelativeLocation(FVector::ZeroVector);
+    }
     place(views[0], 1);
     place(views[1], -1);
     for (const auto* fixture : {TEXT("per-view-decal.lfxp"), TEXT("per-view-gpu-decal.lfxp")})

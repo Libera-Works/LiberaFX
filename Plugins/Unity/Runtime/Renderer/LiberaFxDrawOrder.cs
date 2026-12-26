@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -160,9 +161,9 @@ namespace LiberaFx.Unity
         /// position, looked up only in that mode.
         /// </summary>
         internal Bounds TrueBounds(Bounds measured, Transform owner, Matrix4x4 effectToWorld, Camera drawing) =>
-            TrueBounds(measured, OwnerSpace(owner, effectToWorld), mode == LiberaFxBoundsMode.Camera
-                ? CameraSpace(ViewPosition(owner, drawing, renderView), effectToWorld) : Matrix4x4.identity,
-                UnitsPerMetre(effectToWorld));
+            mode == LiberaFxBoundsMode.Engine ? measured : TrueBounds(measured, owner ? owner.localToWorldMatrix
+                : Matrix4x4.Translate(effectToWorld.GetColumn(3)), effectToWorld,
+                mode == LiberaFxBoundsMode.Camera ? ViewPosition(owner, drawing, renderView) : Vector3.zero);
 
         /// <summary>#162 the basis' units per metre: the length of effectToWorld's first column (no owner).</summary>
         internal static float UnitsPerMetre(Matrix4x4 effectToWorld)
@@ -172,31 +173,45 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>
-        /// The renderer's true world box: the engine's own box (Engine), the measured box grown by the padding (Auto),
-        /// the Fixed box grown by the padding, or the Camera box grown by the padding. ownerSpace maps the scope
-        /// owner's space to Unity world (OwnerSpace); cameraSpace maps the camera box's space (CameraSpace).
+        /// The renderer's true world box: the engine's own box (Engine), the measured box grown by the padding (Auto), or the authored
+        /// box and padding at the owner (Fixed) or at the camera (Camera). The authored box is Core's resolveBounds (#162). Auto only adds
+        /// the same padding here: a native call for each draw and camera would cost more than it saves.
         /// </summary>
-        /// #162 one rule in every engine (Core's resolveBounds): the padding is metres in the world
-        /// (× unitsPerMetre), never scaled by the owner; the Fixed box itself follows the owner.
-        internal Bounds TrueBounds(Bounds measured, Matrix4x4 ownerSpace, Matrix4x4 cameraSpace, float unitsPerMetre = 1f)
+        internal unsafe Bounds TrueBounds(Bounds measured, Matrix4x4 owner, Matrix4x4 effectToWorld, Vector3 camera)
         {
-            var worldPadding = padding * unitsPerMetre;
-            switch (mode)
+            if (mode == LiberaFxBoundsMode.Engine) return measured;
+            if (mode == LiberaFxBoundsMode.Auto)
             {
-                case LiberaFxBoundsMode.Auto:
-                    if (padding > 0) measured.extents += new Vector3(worldPadding, worldPadding, worldPadding);
-                    return measured;
-                case LiberaFxBoundsMode.Fixed:
-                    return new Bounds(ownerSpace.MultiplyPoint3x4(center),
-                        2 * (Spread(ownerSpace, extent) + new Vector3(worldPadding, worldPadding, worldPadding)));
-                case LiberaFxBoundsMode.Camera:
-                    // Effect axes and units without the owner: the padding goes through the same space.
-                    var half = extent + new Vector3(padding, padding, padding);
-                    return new Bounds(cameraSpace.MultiplyPoint3x4(center), 2 * Spread(cameraSpace, half));
-                default:
-                    return measured;
+                measured.Expand(2 * padding * UnitsPerMetre(effectToWorld));
+                return measured;
             }
+            double* axes = stackalloc double[16], world = stackalloc double[16], instance = stackalloc double[16], box = stackalloc double[6];
+            effectToWorld.SetColumn(3, new Vector4(0, 0, 0, 1));
+            for (var row = 0; row < 4; ++row)
+                for (var column = 0; column < 4; ++column)
+                {
+                    axes[row * 4 + column] = effectToWorld[row, column];
+                    world[row * 4 + column] = owner[row, column];
+                    instance[row * 4 + column] = row == column ? 1 : 0;
+                }
+            var from = stackalloc double[] { center.x, center.y, center.z };
+            var half = stackalloc double[] { extent.x, extent.y, extent.z };
+            var place = stackalloc double[] { camera.x, camera.y, camera.z };
+            var kind = mode == LiberaFxBoundsMode.Camera ? NativeDescriptions.BoundsCamera : NativeDescriptions.BoundsFixed;
+            if (libera_draw_bounds_resolve(kind, padding, from, half, axes, world, place, 1, instance, null, box) != NativeResult.Ok) return measured;
+            var result = new Bounds();
+            result.SetMinMax(new Vector3((float)box[0], (float)box[1], (float)box[2]), new Vector3((float)box[3], (float)box[4], (float)box[5]));
+            return result;
         }
+
+#if UNITY_IOS && !UNITY_EDITOR
+        private const string Library = "__Internal";
+#else
+        private const string Library = "liberafx_native";
+#endif
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        private static extern unsafe NativeResult libera_draw_bounds_resolve(uint mode, double padding, double* center, double* extent,
+            double* axes, double* owner, double* cameras, uint cameraCount, double* instance, double* measured, double* result);
 
         /// <summary>Whether this draw sorts from its anchor: a Framebuffer draw with a translucent material.</summary>
         internal bool Sorts(Material material) =>
@@ -230,10 +245,6 @@ namespace LiberaFx.Unity
         /// </summary>
         internal Material Prioritized(Material material) =>
             globalOrder == 0 || !Sorts(material) ? material : LiberaFxDrawOrderMaterials.Get(material, globalOrder);
-
-        private static Vector3 Spread(Matrix4x4 matrix, Vector3 half) =>
-            Abs(matrix.MultiplyVector(new Vector3(half.x, 0, 0))) + Abs(matrix.MultiplyVector(new Vector3(0, half.y, 0))) +
-            Abs(matrix.MultiplyVector(new Vector3(0, 0, half.z)));
 
         private static Vector3 Abs(Vector3 value) => new Vector3(Mathf.Abs(value.x), Mathf.Abs(value.y), Mathf.Abs(value.z));
     }

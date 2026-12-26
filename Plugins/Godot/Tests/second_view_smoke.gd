@@ -8,6 +8,7 @@ extends SceneTree
 #     another world, a hidden window, or
 #     its camera looking away as well: the draw is skipped as with one viewport. (A GPU ribbon
 #     card is never skipped, the particles behind it are.)
+# A Camera box holds the place of every view's camera (#571).
 const PACKAGES := ["draw-order", "engine-fountain-sim-1k", "direct-model", "gpu-procedural-model", "per-view-gpu-ribbon"]
 const AT := Vector3(0, 1, 10)
 var failures := 0
@@ -61,9 +62,33 @@ func run() -> void:
 	window_camera.look_at_from_position(AT, Vector3.ZERO)
 	for name: String in PACKAGES:
 		await package(name, world)
+	await camera_box()
 	if failures == 0:
 		print("PASS: Godot builds what any drawing viewport of its world sees: ", ", ".join(PACKAGES))
 	quit(1 if failures else 0)
+
+
+# #571: a Camera box around a draw that both views share. The effect's own camera is 40 m away, the second one is near.
+func camera_box() -> void:
+	views[0].get_camera_3d().look_at_from_position(Vector3(0, 1, 40), Vector3.ZERO)
+	look(1, true)
+	var player: Variant = play("per-view-camera-box")
+	await frames(player, 10)
+	await RenderingServer.frame_post_draw
+	var lit := lit_pixels(views[1])
+	print("OBS: a Camera box, two views: ", lit, " lit pixels in the near one")
+	check(lit > 4, "a Camera box: the second view shows what is near it (%d)" % lit)
+	end(player)
+	await process_frame
+
+
+func lit_pixels(viewport: SubViewport) -> int:
+	var image: Image = viewport.get_texture().get_image()
+	var lit := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			lit += 1 if image.get_pixel(x, y).get_luminance() > 0.05 else 0
+	return lit
 
 
 func look(index: int, at_effect: bool) -> void:
@@ -117,11 +142,7 @@ func package(name: String, world: World3D) -> void:
 	await frames(player, 40)
 	expect(player, name + ": never seen by the first, the second view sees it", false)
 	await RenderingServer.frame_post_draw
-	var image: Image = views[1].get_texture().get_image()
-	var lit := 0
-	for y in image.get_height():
-		for x in image.get_width():
-			lit += 1 if image.get_pixel(x, y).get_luminance() > 0.05 else 0
+	var lit := lit_pixels(views[1])
 	print("OBS: ", name, ": ", lit, " lit pixels in the second view")
 	check(lit > 4, name + ": the second view shows an effect the first has never seen (%d)" % lit)
 	end(player)
@@ -138,6 +159,10 @@ func play(name: String) -> Variant:
 	cube.material = StandardMaterial3D.new()
 	cube.material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", cube)
+	var unlit := ShaderMaterial.new()
+	unlit.shader = Shader.new()
+	unlit.shader.code = "shader_type spatial; render_mode unshaded; uniform vec4 Color = vec4(1.0); void fragment() { ALBEDO = Color.rgb; }"
+	player.set_material_binding("builtin:unlit-color", unlit)
 	check(player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % name)) == 0, "%s plays: %s" % [name, player.get_gpu_error()])
 	player.set_process_internal(false)
 	return player

@@ -81,12 +81,17 @@ int main(int argc, char** argv)
     require(libera_spawnable_host_emission_window(host, 0, nullptr, 0, 0, 0, 0.5, &open, &seconds) == LIBERA_OK &&
         open == 1 && seconds == 0.5);
     const double instance[16] = {2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1};
+    const double axes[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     const double measured[6] = {-1, -1, -1, 1, 1, 1};
     double box[6]{};
-    require(libera_draw_bounds_resolve(host, 0, 1, nullptr, nullptr, nullptr, nullptr, instance, measured, box) ==
-        LIBERA_OK && box[0] == -1.5 && box[5] == 1.5);
-    require(libera_draw_bounds_resolve(host, 3, 1, nullptr, nullptr, nullptr, nullptr, instance, measured, box) ==
+    require(libera_draw_bounds_resolve(0, 1, nullptr, nullptr, axes, nullptr, nullptr, 0, instance, measured, box) == LIBERA_OK &&
+        box[0] == -1.5 && box[5] == 1.5);
+    require(libera_draw_bounds_resolve(3, 1, nullptr, nullptr, axes, nullptr, nullptr, 0, instance, measured, box) ==
         LIBERA_INVALID_ARGUMENT);
+    const double none[3]{}, one[3] = {1, 1, 1}, cameras[6] = {14, 0, 0, -10, 6, 0};
+    require(libera_draw_bounds_resolve(2, 0, none, one, axes, nullptr, cameras, 2, instance, nullptr, box) == LIBERA_OK &&
+        box[0] == -10.5 && box[3] == 2.5 && box[4] == 3.5);
+    require(libera_draw_bounds_resolve(2, 0, none, one, axes, nullptr, nullptr, 0, instance, nullptr, box) == LIBERA_INVALID_ARGUMENT);
 
     // #413: the kernels' words; a number of 0 or more has the highest bit set (DrawnBox.lsl).
     auto seen = LiberaDrawnBoxSeen{};

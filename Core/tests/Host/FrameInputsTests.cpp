@@ -57,27 +57,40 @@ void emission()
 void placement()
 {
     auto basis = CoordinateBasis{}; // metres, Y up
+    const auto axes = axesOf(basis);
     require(sortOffset(3, basis) == 3 * kLbSortStackMetres);
     auto bounds = draw::Bounds{};
     bounds.padding = 1;
     // Auto: the measured box grown by 1 m along each axis of an instance scaled by 2 (0.5 in instance units).
     auto instance = HostTransform{2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1};
     auto out = Box{};
-    require(resolveBounds(bounds, basis, at(0, 0, 0), {}, instance, Box{{-1, -1, -1}, {1, 1, 1}}, out));
+    require(resolveBounds(bounds, axes, at(0, 0, 0), {}, instance, Box{{-1, -1, -1}, {1, 1, 1}}, out));
     require(out.min[0] == -1.5 && out.max[2] == 1.5);
     // Fixed: a 1 m box around the owner at x = 10, seen from the instance (x = 10, scale 2): ±0.5, no padding.
     bounds.mode = draw::BoundsMode::Fixed;
     bounds.padding = 0;
     bounds.extent = {1, 1, 1};
-    require(resolveBounds(bounds, basis, at(10, 0, 0), {}, instance, Box{}, out));
+    require(resolveBounds(bounds, axes, at(10, 0, 0), {}, instance, Box{}, out));
     require(out.min[0] == -0.5 && out.max[0] == 0.5 && out.max[1] == 0.5);
     // Camera: the same box around the camera.
     bounds.mode = draw::BoundsMode::Camera;
-    require(resolveBounds(bounds, basis, at(10, 0, 0), {14, 0, 0}, instance, Box{}, out));
+    using Place = std::array<double, 3>;
+    const auto views = std::array<Place, 3>{Place{14, 0, 0}, Place{std::numeric_limits<double>::quiet_NaN(), 0, 0}, Place{-10, 6, 0}};
+    require(resolveBounds(bounds, axes, at(10, 0, 0), {&views[0], 1}, instance, Box{}, out));
     require(out.min[0] == 1.5 && out.max[0] == 2.5);
+    // #571 one draw for several views: the box holds the one at each camera; one without a place does not count.
+    require(resolveBounds(bounds, axes, at(10, 0, 0), {views.data(), views.size()}, instance, Box{}, out));
+    require(out.min[0] == -10.5 && out.max[0] == 2.5 && out.min[1] == -0.5 && out.max[1] == 3.5);
+    require(!resolveBounds(bounds, axes, at(10, 0, 0), {}, instance, Box{}, out));
+    require(!resolveBounds(bounds, axes, at(10, 0, 0), {&views[1], 1}, instance, Box{}, out));
+    // In centimetres the box and the padding are a hundred times as large, the camera's place is the host's.
+    bounds.padding = 0.5;
+    require(resolveBounds(bounds, axesOf(CoordinateBasis::unreal()), at(0, 0, 0), {&views[0], 1}, at(0, 0, 0), Box{}, out));
+    require(out.min[0] == 14 - 150 && out.max[0] == 14 + 150);
+    bounds.padding = 0;
     // A singular instance has no box.
     instance[0] = 0;
-    require(!resolveBounds(bounds, basis, at(0, 0, 0), {}, instance, Box{}, out));
+    require(!resolveBounds(bounds, axes, at(0, 0, 0), {}, instance, Box{}, out));
 }
 
 void rules(SpawnableHost& host)

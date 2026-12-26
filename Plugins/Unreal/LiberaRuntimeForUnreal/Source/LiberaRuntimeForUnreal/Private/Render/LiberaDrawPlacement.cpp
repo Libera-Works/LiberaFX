@@ -5,10 +5,13 @@
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableComponent.h"
 #include "Render/LiberaRenderTargets.h"
+#include "LiberaDrawViews.h"
 #include "LiberaRenderCamera.h"
 #include "Misc/ScopeLock.h"
 
+#include "liberafx/engine/Renderer/LbDrawPlacement.h"
 #include "liberafx/engine/Renderer/LbRenderViews.h"
+#include <array>
 #include <string_view>
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderView, Log, All);
@@ -70,15 +73,35 @@ void LiberaDrawPlacement::FromDescription(const liberafx::draw::Target& target, 
     placement.Extent = FVector(bounds.extent[0], bounds.extent[1], bounds.extent[2]);
 }
 
-bool LiberaDrawPlacement::OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld)
+namespace
 {
-    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+// The owner's own transform in the world, without the effect's axes.
+bool OwnerWorld(const ULiberaSpawnableComponent* component, FMatrix& world)
+{
     const auto* actor = component ? component->GetOwner() : nullptr;
     if (!actor) return false;
     const auto* placement = component->OwnerPlacement();
-    const auto world = placement ? placement->GetComponentTransform() : actor->GetActorTransform();
-    anchor = world.GetLocation();
-    effectToWorld = component->EffectToHostMatrix() * world.ToMatrixWithScale();
+    world = (placement ? placement->GetComponentTransform() : actor->GetActorTransform()).ToMatrixWithScale();
+    return !world.ContainsNaN();
+}
+
+// Core's matrices are for column vectors, Unreal's for rows.
+liberafx::host::HostTransform CoreMatrix(const FMatrix& matrix)
+{
+    auto out = liberafx::host::HostTransform{};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) out[row * 4 + column] = matrix.M[column][row];
+    return out;
+}
+}
+
+bool LiberaDrawPlacement::OwnerFrame(const UObject* owner, FVector& anchor, FMatrix& effectToWorld)
+{
+    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+    auto world = FMatrix::Identity;
+    if (!OwnerWorld(component, world)) return false;
+    anchor = world.GetOrigin();
+    effectToWorld = component->EffectToHostMatrix() * world;
     return !anchor.ContainsNaN() && !effectToWorld.ContainsNaN();
 }
 
@@ -96,34 +119,42 @@ FBoxSphereBounds LiberaDrawPlacement::Anchored(const FVector& anchor, const FBox
     return FBoxSphereBounds(anchor, extent, extent.Size());
 }
 
+// One rule for every engine: Core's resolveBounds (#162, #571). Here is only what Unreal knows: the owner and the cameras.
 FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) const
 {
     if (BoundsMode == ELiberaBoundsMode::Legacy) return measured;
+    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+    auto world = FMatrix::Identity;
+    TArray<std::array<double, 3>, TInlineAllocator<4>> cameras;
     if (BoundsMode == ELiberaBoundsMode::Camera)
     {
-        // #128: effect axes and units, no owner rotation or scale; placed at the drawing camera.
-        const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+        const auto add = [&](const FVector& place) { cameras.Add(std::array<double, 3>{place.X, place.Y, place.Z}); };
         auto location = FVector::ZeroVector;
         auto rotation = FQuat::Identity;
         auto projection = FVector4d{};
-        if (!component || !LiberaReadRenderCamera(*component, location, rotation, projection, View) || location.ContainsNaN())
-            return measured;
-        const auto effectToHost = component->EffectToHostMatrix();
-        // #162 one rule (Core's resolveBounds): padding is metres in the world, never scaled by the owner.
-        const auto padding = Padding * effectToHost.GetMaximumAxisScale();
-        return FBox(Center - Extent, Center + Extent).TransformBy(effectToHost).ShiftBy(location).ExpandBy(padding);
+        if (!component || !LiberaReadRenderCamera(*component, location, rotation, projection, View)) return measured;
+        add(location);
+        // A draw with one primitive for several views (split screen, a scene capture) has the box at the camera of each. One that is
+        // built for each view is asked for with that view as the current one.
+        if (IsInGameThread() && !LiberaDrawViews::Current())
+            for (const auto& view : LiberaDrawViews::Of(*component, ViewToken, nullptr, -1)) add(view.Location);
     }
-    auto anchor = FVector::ZeroVector;
-    auto effectToWorld = FMatrix::Identity;
-    if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) return measured;
+    else if (!OwnerWorld(component, world)) return measured;
     // #262: a Spawnable instance's Fixed box sits at its anchor (the owner's rotation and scale).
-    if (Anchor) effectToWorld.SetOrigin(Anchor->Position);
-    // #162 one rule (Core's resolveBounds): padding is metres in the world (the basis' units per metre), never scaled
-    // by the owner's scale, while the Fixed box itself follows the owner.
-    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
-    const auto padding = Padding * (component ? component->EffectToHostMatrix().GetMaximumAxisScale() : 100.0);
-    if (BoundsMode == ELiberaBoundsMode::Auto) return measured.ExpandBy(padding);
-    return FBox(Center - Extent, Center + Extent).TransformBy(effectToWorld).ExpandBy(padding);
+    if (Anchor) world.SetOrigin(Anchor->Position);
+    using namespace liberafx;
+    auto bounds = draw::Bounds{};
+    bounds.mode = BoundsMode == ELiberaBoundsMode::Camera ? draw::BoundsMode::Camera
+        : BoundsMode == ELiberaBoundsMode::Fixed ? draw::BoundsMode::Fixed : draw::BoundsMode::Auto;
+    bounds.padding = Padding;
+    bounds.center = {Center.X, Center.Y, Center.Z};
+    bounds.extent = {Extent.X, Extent.Y, Extent.Z};
+    auto box = host::Box{};
+    if (!host::resolveBounds(bounds, CoreMatrix(component->EffectToHostMatrix()), CoreMatrix(world),
+            {cameras.GetData(), static_cast<std::size_t>(cameras.Num())}, CoreMatrix(FMatrix::Identity),
+            {{measured.Min.X, measured.Min.Y, measured.Min.Z}, {measured.Max.X, measured.Max.Y, measured.Max.Z}}, box))
+        return measured;
+    return FBox(FVector(box.min[0], box.min[1], box.min[2]), FVector(box.max[0], box.max[1], box.max[2]));
 }
 
 bool FLiberaDrawPlacement::WorldToBox(const UObject* owner, FMatrix& matrix, FVector& eye) const

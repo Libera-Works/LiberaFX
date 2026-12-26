@@ -1994,6 +1994,10 @@
         {
           "from": "draw-order/per-view-gpu-ribbon.lfxp",
           "to": "per-view-gpu-ribbon.lfxp"
+        },
+        {
+          "from": "draw-order/per-view-camera-box.lfxp",
+          "to": "per-view-camera-box.lfxp"
         }
       ],
       "repoFiles": [],

@@ -78,7 +78,8 @@ Every renderer entry gets `bounds`, next to `target`:
 
 Metres in the scope owner's effect space; engines convert with the coordinate basis. **Camera** (#128, any renderer,
 GPU included): the box is centred at the drawing camera's position + `center`, world (effect) axes, never rotated,
-re-placed every frame; for renderers whose Render Graph draws around the camera (Camera Wrap). Fixed together with a
+re-placed every frame; for renderers whose Render Graph draws around the camera (Camera Wrap). One draw for several views (split
+screen, a scene capture) gets one box around the places of all their cameras: Core's `resolveBounds` takes them all (#571). Fixed together with a
 Camera Wrap is a compile error (camera-views.md "Rain and snow").
 
 ## 5. What the preview measures (#413)

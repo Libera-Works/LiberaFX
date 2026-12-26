@@ -234,7 +234,7 @@ void placement()
         // The instance carries the owner's scale; the padding still adds 50 cm in the world (0.5 m).
         const auto instance = host::HostTransform{scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1};
         auto out = host::Box{};
-        LIBERAFX_CHECK(host::resolveBounds(bounds, kLbUnreal, instance, {}, instance, measured, out));
+        LIBERAFX_CHECK(host::resolveBounds(bounds, host::axesOf(kLbUnreal), instance, {}, instance, measured, out));
         LIBERAFX_CHECK(std::fabs((out.max[0] - measured.max[0]) * scale - 50) < 1e-9);
     }
 }
@@ -256,7 +256,7 @@ void drawnBox()
             bounds.center = {1, 2, 3};
             bounds.extent = {0.5, 0.25, 0.125};
             auto placed = host::Box{};
-            LIBERAFX_CHECK(host::resolveBounds(bounds, basis, owner, camera, identity, {}, placed));
+            LIBERAFX_CHECK(host::resolveBounds(bounds, host::axesOf(basis), owner, {&camera, 1}, identity, {}, placed));
             auto rows = std::array<double, 12>{};
             LIBERAFX_CHECK(host::drawnBoxRows(mode, basis, owner, camera, origin, rows));
             const auto a = host::applyRows(rows, {placed.min[0] - origin[0], placed.min[1] - origin[1], placed.min[2] - origin[2]});

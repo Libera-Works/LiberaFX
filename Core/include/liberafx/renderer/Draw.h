@@ -361,13 +361,14 @@ LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_forget(
 
 /* Draw placement (liberafx/engine/Renderer/LbDrawPlacement.h). Draws of one Sort Group stack by rank, 1 mm toward the viewer
    per rank (in host units: rank * 0.001 * unitsPerMetre). The bounds box of a draw in its instance's local space,
-   with host's coordinate basis: mode / padding / center / extent as the draw description gives them (0 Auto: measured
-   grown by padding; 1 Fixed: the box in owner's frame; 2 Camera: the box at camera with world axes). Boxes are
-   {minX, minY, minZ, maxX, maxY, maxZ}. LIBERA_INVALID_ARGUMENT when instance is singular or the box not finite. */
+   with the host's axes and units per metre in axes (row-major, column vectors, no place): mode / padding / center / extent as
+   the draw description gives them (0 Auto: measured grown by padding; 1 Fixed: the box in owner's frame; 2 Camera: the box with
+   world axes around each of cameraCount places, x y z each). Boxes are {minX, minY, minZ, maxX, maxY, maxZ}. No state, any thread.
+   LIBERA_INVALID_ARGUMENT when instance is singular, no camera has a place, or the box is not finite. */
 enum { LIBERA_SORT_STACK_MICROMETRES = 1000 };
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_bounds_resolve(LiberaSpawnableHostHandle host,
-    uint32_t mode, double padding, const double center[3], const double extent[3], const double owner[16],
-    const double camera[3], const double instance[16], const double measured[6], double out[6]);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_bounds_resolve(
+    uint32_t mode, double padding, const double center[3], const double extent[3], const double axes[16], const double owner[16],
+    const double* cameras, uint32_t cameraCount, const double instance[16], const double measured[6], double out[6]);
 
 /* What an editor's preview measured of a GPU draw (docs/design/bounds.md, "What the preview measures"): the union of everything
    that it drew, in the space of its Bounds, and the same around the camera's place at each time. Zeros before the first add. */
