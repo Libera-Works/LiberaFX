@@ -68,7 +68,7 @@ public static class GltfAnimatedModel
             var joined = new List<(GltfSkinWeights?, int)>();
             if (skinned.Contains(index)) bones.Add(index, joined);
             List<Vector3> positions = [], normals = [];
-            List<Vector2> uvs = [];
+            List<Vector2> uvs = [], texels = [];
             List<Vector4> colors = [];
             List<int> indices = [];
             var shapes = mesh.Weights.Select(_ => (Positions: new List<Vector3>(), Normals: new List<Vector3>())).ToArray();
@@ -86,6 +86,7 @@ public static class GltfAnimatedModel
                 var own = Vectors(primitive.Attributes["POSITION"]);
                 var upright = Attribute("NORMAL") is { } normal ? Vectors(normal) : null;
                 var uv = Attribute("TEXCOORD_0") is { } first ? Floats(first, 2) : null;
+                var texel = Attribute("TEXCOORD_1") is { } other ? Floats(other, 2) : null;
                 var tint = Attribute("COLOR_0");
                 var tintWidth = tint is { } wide ? file.Width(wide) : 0;
                 var color = tint is { } painted ? Floats(painted, tintWidth == 3 ? 3 : 4) : null;
@@ -112,6 +113,7 @@ public static class GltfAnimatedModel
                 positions.AddRange(source.Select(vertex => own[vertex]));
                 normals.AddRange(upright);
                 uvs.AddRange(source.Select(vertex => uv is null ? Vector2.Zero : new(uv[vertex * 2], uv[vertex * 2 + 1])));
+                if (texel is not null) texels.AddRange(source.Select(vertex => new Vector2(texel[vertex * 2], texel[vertex * 2 + 1])));
                 // The plain colour of a material becomes the colour of its vertices (#454), as the model is drawn with one material.
                 colors.AddRange(source.Select(vertex => primitive.Color * (color is null ? Vector4.One : tintWidth == 3
                     ? new(color[vertex * 3], color[vertex * 3 + 1], color[vertex * 3 + 2], 1)
@@ -129,7 +131,8 @@ public static class GltfAnimatedModel
             return new([.. positions], [.. normals], [.. uvs], [.. colors], [.. indices])
             {
                 Shapes = shapes.Select(shape => new AnimatedShape([.. shape.Positions], [.. shape.Normals])).ToArray(),
-                Weights = mesh.Weights
+                Weights = mesh.Weights,
+                Texels = texels.Count == positions.Count ? [.. texels] : []
             };
         }
 

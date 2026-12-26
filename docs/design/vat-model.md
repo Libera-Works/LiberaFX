@@ -1,6 +1,6 @@
 # A VAT model of our own: what is left (#351, stage 4)
 
-Status: design, 2026-12-26, agreed with the coordinator (section 8). Nothing of A to D is built. Everything about the code is **read**, not run. Line counts are estimates.
+Status: design, 2026-12-26, agreed with the coordinator (section 8). A (GPU particles), B (the moved normal) and D (finished textures) are built since; C (the sample) is not. What sections 1 to 3 say about the code was **read**, not run.
 
 A VAT (vertex animation texture) holds the place of every vertex, or of every piece, for each frame.
 
@@ -66,8 +66,8 @@ Example: 1,000 particles with 1,000 vertices each make 2 million reads (*Vertice
 
 The editor turns them into the frames that the card has today. The game never sees the other tool's layout.
 
-**What is read.** A mesh as `.glb` with a second UV, and one or two `.exr` files: place, and rotation or normal. There is no `.exr` reader in the repository.
-Recommended: our own, about 350 lines, for flat pictures with 16 or 32 bit floats, uncompressed or with ZIP, ZIPS or RLE. Everything else is refused by name.
+**What is read.** A mesh as `.glb` with a second UV, and one or two `.exr` files: place, and rotation or normal. There was no `.exr` reader in the repository.
+Ours reads flat pictures with 16 or 32 bit floats, uncompressed or with ZIP, ZIPS, RLE or PIZ. Everything else is refused by name.
 The mesh reader takes only the first UV today; it has to give the second one here. FBX meshes come later.
 
 **The layout is found, not asked.** Tools differ in offsets or places, first frame above or below, up axis, mirrored axis, unit and the order of a rotation.
@@ -76,12 +76,26 @@ rest; pieces must stay rigid. The best one fills the form, the picture shows it,
 best, the card says so and shows the form. The search has a limit: a sample of the edges and frames, and a time after which the form is shown.
 These files come from outside, so every size in them is checked before memory is taken. Two things cannot be measured and are asked: **frames** (proposed from the height) and **frames a second**.
 
+**As built** (`Editor/Services/Bake/FinishedAnimation*.cs`, `Editor/Services/Files/Exr`; tests `FinishedAnimationTests`, .NET suite `--finished-textures`)
+
+- The reader takes PIZ, too: the first file that our own code had not written, from an engine's own writer, used it.
+- 192 axes and signs, four units, places before offsets and large units before small ones: every movement looks harmless in a unit that is small enough.
+- One row a frame does not tell the direction: played backwards no edge tears. The card says how to turn it round.
+- Without a second UV the order of the vertices counts, when the picture is as wide as the model has vertices.
+- A skeleton in the same `.glb` is left out: the textures start from the raw mesh.
+- Normals from 0 to 1 and normals of a flat model look alike; their length tells them apart.
+- Real files, read by hand with `--finished-textures <folder>` (not in the repository, 2 to 26 MB each): three exports of a modelling program under free licences, one row a frame,
+  offsets as 16 bit floats. Two are found and are sure (4,546 vertices and 119 frames in 0.3 s; 3,990 and 711 in 0.6 s); a separate calculation of the edges gives the same axes.
+  The third (24,037 vertices, 419 frames) does not fit into one texture and is refused. A model beside a texture that was not made from it is reported as not sure.
+  No free export with rotations of parts, or with a second texture of floats, was found, so these rest on our own files.
+- Not built: the range out of a file beside the texture.
+
 **Messages**
 
 | Found | What happens |
 | --- | --- |
-| 8 bit picture, lossy compression, tiles, several layers | refused, with what to choose in the other tool |
-| All numbers lie between 0 and 1 | the tool has scaled them. Many tools write the range into the mesh or a file beside it: it is read when it is there. Otherwise the form asks for the smallest and largest value |
+| lossy compression, tiles, several layers | refused, with what to choose in the other tool |
+| All numbers lie between 0 and 1 | the tool has scaled them. Many tools write the range into the mesh or a file beside it. The card asks for the smallest and largest value |
 | No second UV, or UVs that do not hit the middle of a texel | refused: the mesh and the texture do not belong together |
 | More vertices, frames or rows than the limit | refused with the number (`vertex-animation-size`) |
 

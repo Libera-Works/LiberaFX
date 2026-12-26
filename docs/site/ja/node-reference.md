@@ -2928,6 +2928,13 @@ title: 標準ノード図鑑
   - ループ `loop` (`string`): `"auto"`
   - 開始 `start` (`string`): `"together"`
   - 1 秒のフレーム数 `frameRate` (`float`): `30.0`
+  - 位置（.exr） `textureFile` (`string`): `""`
+  - 法線または回転（.exr） `textureSecond` (`string`): `""`
+  - テクスチャの動き方 `textureMovement` (`string`): `"vertices"`
+  - テクスチャのフレーム数（0 = 全部） `textureFrames` (`int`): `0`
+  - 最小の値（縮めたテクスチャ） `textureLow` (`float`): `0.0`
+  - 最大の値（縮めたテクスチャ） `textureHigh` (`float`): `0.0`
+  - テクスチャの並び `textureLayout` (`string`): `"auto"`
 
 ### リボン {#family-group-ribbon}
 

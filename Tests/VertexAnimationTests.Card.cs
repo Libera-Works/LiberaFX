@@ -29,6 +29,7 @@ internal static partial class VertexAnimationTests
         try
         {
             Wait(Card(folder));
+            Wait(FinishedAnimationTests.Card(folder));
             Screen(folder);
             Package();
             Pin();
@@ -73,7 +74,7 @@ internal static partial class VertexAnimationTests
         return make.Glb();
     }
 
-    private static (GraphWorkspaceViewModel Graph, GraphNodeViewModel Card) OpenCard(string folder)
+    internal static (GraphWorkspaceViewModel Graph, GraphNodeViewModel Card) OpenCard(string folder)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { ProjectFileKey = Path.Combine(folder, "effect.lfxproj") };
         return (graph, graph.CreateNode(GraphNodeDefinition.All.Single(item => item.TypeName == VertexAnimationCard.NodeKind).Kind, 0, 0));

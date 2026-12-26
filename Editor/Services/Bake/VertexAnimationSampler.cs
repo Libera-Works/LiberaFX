@@ -110,6 +110,30 @@ public static class VertexAnimationSampler
         if (triangles > MaximumTriangles) throw TooLarge($"The model has {Number(triangles)} triangles; a Vertex Animation has at most {Number(MaximumTriangles)}.");
     }
 
+    /// <summary>Refuses frames that do not fit into one texture. Blocks: the frames, and one more for the pivots of pieces.</summary>
+    internal static void CheckRows(long columns, long blocks)
+    {
+        if (blocks > BakeFile.MaxFrames) throw TooLarge($"The animation has {Number(blocks)} frames; a Vertex Animation has at most {Number(BakeFile.MaxFrames)}.");
+        var rows = (columns + TextureWidth - 1) / TextureWidth * blocks;
+        if (rows > MaximumRows) throw TooLarge($"The frames do not fit into one texture ({Number(rows)} rows, {Number(MaximumRows)} at most). Use fewer frames or a simpler model.");
+    }
+
+    /// <summary>The resting mesh of a model and the second UV of its vertices (empty: it has none), for finished textures (<see cref="FinishedAnimation"/>).</summary>
+    internal static FinishedMesh Resting(AnimatedModel model)
+    {
+        // The textures move the vertices as the file has them: who reads such a texture knows nothing of a skeleton that is in the file, too.
+        model = model with { Nodes = [.. model.Nodes.Select(node => node with { Bones = null })] };
+        var parts = Enumerable.Range(0, model.Nodes.Count).Where(node => model.Nodes[node].Mesh >= 0 && model.Meshes[model.Nodes[node].Mesh].Indices.Length > 0).ToArray();
+        if (parts.Length == 0) throw new InvalidDataException("The model has no triangles.");
+        CheckVertices(parts.Sum(node => (long)model.Meshes[model.Nodes[node].Mesh].Positions.Length));
+        CheckTriangles(parts.Sum(node => (long)model.Meshes[model.Nodes[node].Mesh].Indices.Length / 3));
+        var moment = model.At(new("", []), 0);
+        var (vertices, indices) = Mesh(model, parts, moment.Places, new Scene(model, null, parts).Vertices, moment);
+        var meshes = parts.Select(part => model.Meshes[model.Nodes[part].Mesh]).ToArray();
+        if (meshes.Any(mesh => mesh.Texels.Length != mesh.Positions.Length)) return new(vertices, indices, []); // the order of the vertices may be enough
+        return new(vertices, indices, [.. meshes.SelectMany(mesh => mesh.Texels)]);
+    }
+
     // Numbers of a file can be so large that a place in the scene is none any more.
     private static VertexAnimationFrames Finite(AnimatedClip clip, VertexAnimationFrames made)
     {

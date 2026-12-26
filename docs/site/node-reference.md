@@ -2928,6 +2928,13 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - Loop `loop` (`string`): `"auto"`
   - Start `start` (`string`): `"together"`
   - Frames a second `frameRate` (`float`): `30.0`
+  - Places (.exr) `textureFile` (`string`): `""`
+  - Normals or rotations (.exr) `textureSecond` (`string`): `""`
+  - Movement of the textures `textureMovement` (`string`): `"vertices"`
+  - Frames of the textures (0: all) `textureFrames` (`int`): `0`
+  - Smallest value (scaled textures) `textureLow` (`float`): `0.0`
+  - Largest value (scaled textures) `textureHigh` (`float`): `0.0`
+  - Layout of the textures `textureLayout` (`string`): `"auto"`
 
 ### Ribbon {#family-group-ribbon}
 

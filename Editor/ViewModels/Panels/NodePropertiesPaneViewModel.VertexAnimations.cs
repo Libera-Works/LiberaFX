@@ -25,13 +25,13 @@ public sealed partial class NodePropertiesPaneViewModel
     }
 
     /// <summary>Reads <paramref name="path"/>, or the file that the card names again.</summary>
-    public async Task ReadVertexAnimationAsync(string? path = null)
+    public async Task ReadVertexAnimationAsync(string? path = null, IReadOnlyList<string>? textures = null)
     {
         if (_node is not { } node) return;
         var graph = _graph;
         try
         {
-            await graph.ReadVertexAnimationAsync(node, path);
+            await graph.ReadVertexAnimationAsync(node, path, textures);
             graph.ReportStatus(LocalizationService.Shared.Get("VertexAnimation.Done"));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or DllNotFoundException)

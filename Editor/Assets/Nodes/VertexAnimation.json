@@ -31,6 +31,16 @@
         { "value": "random", "name": "Random", "displayNameKey": "VertexAnimation.Start.Random" } ] } },
     { "id": "frameRate", "name": "Frames a second", "displayNameKey": "VertexAnimation.Rate", "type": "float", "defaultValue": 30.0, "advanced": true,
       "editor": { "kind": "slider", "minimum": 1, "maximum": 120, "step": 1 } },
+    { "id": "textureFile", "name": "Places (.exr)", "displayNameKey": "VertexAnimation.Places", "type": "string", "defaultValue": "", "advanced": true },
+    { "id": "textureSecond", "name": "Normals or rotations (.exr)", "displayNameKey": "VertexAnimation.Second", "type": "string", "defaultValue": "", "advanced": true },
+    { "id": "textureMovement", "name": "Movement of the textures", "displayNameKey": "VertexAnimation.Movement", "type": "string", "defaultValue": "vertices", "advanced": true,
+      "editor": { "kind": "choices", "choices": [
+        { "value": "vertices", "name": "Every vertex", "displayNameKey": "VertexAnimation.Movement.Vertices" },
+        { "value": "pieces", "name": "Moving parts", "displayNameKey": "VertexAnimation.Movement.Pieces" } ] } },
+    { "id": "textureFrames", "name": "Frames of the textures", "displayNameKey": "VertexAnimation.TextureFrames", "type": "int", "defaultValue": 0, "advanced": true },
+    { "id": "textureLow", "name": "Smallest value", "displayNameKey": "VertexAnimation.Low", "type": "float", "defaultValue": 0.0, "advanced": true },
+    { "id": "textureHigh", "name": "Largest value", "displayNameKey": "VertexAnimation.High", "type": "float", "defaultValue": 0.0, "advanced": true },
+    { "id": "textureLayout", "name": "Layout of the textures", "displayNameKey": "VertexAnimation.LayoutText", "type": "string", "defaultValue": "auto", "advanced": true },
     { "id": "animationData", "name": "Frames of the file", "displayNameKey": "VertexAnimation.Data", "type": "bakedData", "defaultValue": "", "hidden": true },
     { "id": "animationInfo", "name": "About the file", "displayNameKey": "VertexAnimation.Info", "type": "string", "defaultValue": "", "hidden": true }
   ]

@@ -87,8 +87,8 @@ imported model enters the graphs through Attributes (#380, #192) stands. Reading
 | Then | a mesh (`.glb`) and its textures (`.exr`), with the layout in a small form | both | textures that a team has already |
 
 The layout of finished textures differs between tools: rows or columns, first frame above or below, offsets or places, axes, units,
-range in a text file. That is a form with about eight answers, where a wrong one gives a torn mesh. Reading the animation itself has no
-such question.
+range in a text file. A wrong one gives a torn mesh, so the editor finds it by trying ([VAT model](vat-model.md), section 4). Reading the
+animation itself has no such question.
 
 **How a `.glb` becomes frames** (`Editor/Services/Bake`): `GltfAnimatedModel` turns the scene of the one glTF reader (`Services/Files/Gltf`)
 into an animated model in effect axes, `VertexAnimationSampler` takes the frames, and Core packs them.
@@ -331,7 +331,7 @@ Each lands alone.
 | **4b** | `.glb` files with bones (skins), as soon as Godot draws the card: the reader's joint matrices, frames as *Vertices* | .NET: every vertex against the skinned model |
 | **5**, done | GPU particles in the three engines | the CPU against the GPU |
 | **6** | Two bundled samples: a model that moves by itself (CpuButterflies) and a box that breaks at a Signal. The site's page and the cells of the engine table came with stage 4 | |
-| **7** | Finished textures (`.exr`) as a source | |
+| **7**, done | Finished textures (`.exr`) as a source: [VAT model](vat-model.md), section 4 | .NET (`--finished-textures`): 70 layouts are found again; pictures of an engine's writer; damaged files |
 
 **CpuButterflies.** The file holds three rounds of flight (beats that lift, beats that carry on, a glide). Update counts the seconds and the rounds
 of each butterfly in custom attributes, picks one of the three rounds and a length for its glide at random, and writes the place in the animation to an
@@ -341,8 +341,8 @@ wings stay together. The seed of the effect is chosen: with it the group stays w
 Stage 1 changes no drawing and no file that `feat/302-r1`, `feat/367-375-380-land` or the branches of #394 touch, except lists: the
 shader manifests and `Tools/test-features.json`.
 
-**Warnings.** Our own form has no import settings, so nothing to warn about. For stage 7, the editor reads the `.exr` itself; it refuses 8 bit
-pictures and lossy compression, and says why.
+**Warnings.** Our own form has no import settings, so nothing to warn about. For stage 7, the editor reads the `.exr` itself; it refuses
+lossy compression, and says why.
 
 ## 12. Questions for the user
 

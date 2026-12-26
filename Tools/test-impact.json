@@ -416,7 +416,7 @@
     {
       "name": "Compiler, package and format writers, node and schema definitions",
       "globs": [
-        "Converter/Cpu/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Bake/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**",
+        "Converter/Cpu/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Bake/**", "Editor/Services/Files/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**",
         "Editor/Services/Assets/EnginePackageExport.cs", "Editor/Services/Assets/EngineResourceBindings.cs", "Editor/Services/Assets/ResourceIdentity*.cs",
         "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Models/Dependencies/**", "Editor/Services/Dependencies/**",
         "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**",
@@ -446,7 +446,7 @@
       "globs": [
         "Editor/App.axaml", "Editor/App.axaml.cs", "Editor/Program.cs", "Editor/ViewLocator.cs", "Editor/app.manifest",
         "Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/*.cs", "Editor/Models/Appearance/**", "Editor/Models/Commands/**", "Editor/Models/Project/**",
-        "Editor/Services/Assets/**", "Editor/Services/Crash/**", "Editor/Services/Extensions/**", "Editor/Services/Mcp/**", "Editor/Services/Project/**", "Editor/Services/Settings/**",
+        "Tools/write-animated-glb.gd", "Tools/write-exr-pictures.gd", "Editor/Services/Assets/**", "Editor/Services/Crash/**", "Editor/Services/Extensions/**", "Editor/Services/Mcp/**", "Editor/Services/Project/**", "Editor/Services/Settings/**",
         "SDK/LiberaFx.Extensions.Abstractions/**", "SDK/LiberaFx.Inspector.Abstractions/**", "Editor/Extensions/**", "Samples/**", "Skills/**",
         "Editor/Assets/ColorSchemes/**", "Editor/Assets/Brand/**", "Editor/Assets/Translations/**", "Editor/Assets/*.ico"
       ],

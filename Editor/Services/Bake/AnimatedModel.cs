@@ -67,6 +67,8 @@ public sealed record AnimatedMesh(Vector3[] Positions, Vector3[] Normals, Vector
 {
     public IReadOnlyList<AnimatedShape> Shapes { get; init; } = [];
     public float[] Weights { get; init; } = [];
+    /// <summary>The second UV, which names the texel of a vertex in finished textures; empty when a part of the mesh has none.</summary>
+    public Vector2[] Texels { get; init; } = [];
 }
 
 /// <summary>What a shape adds to every vertex at the weight 1.</summary>

@@ -15,7 +15,11 @@ public sealed partial class GraphWorkspaceViewModel
         node is not null && Nodes.Contains(node) && !IsReadOnly && !node.IsLocked && VertexAnimationCard.Is(node.Definition.Kind);
 
     /// <summary>Reads <paramref name="path"/> into the card, or the file that the card names again.</summary>
-    public async Task ReadVertexAnimationAsync(GraphNodeViewModel node, string? path = null, params (string Id, string Type, object Value)[] settings)
+    /// <param name="textures">Finished textures of the model (.exr), up to two; null: those of the card.</param>
+    public Task ReadVertexAnimationAsync(GraphNodeViewModel node, string? path = null, params (string Id, string Type, object Value)[] settings) =>
+        ReadVertexAnimationAsync(node, path, null, settings);
+
+    public async Task ReadVertexAnimationAsync(GraphNodeViewModel node, string? path, IReadOnlyList<string>? textures, params (string Id, string Type, object Value)[] settings)
     {
         var text = LocalizationService.Shared;
         if (!CanReadVertexAnimation(node)) throw new InvalidOperationException(text.Get("VertexAnimation.SelectCard"));
@@ -27,6 +31,8 @@ public sealed partial class GraphWorkspaceViewModel
             var stored = PointFileCard.StoredPath(PointFileCard.FullPath(path, folder), folder);
             if (stored != VertexAnimationCard.File(card)) card = VertexAnimationCard.WithFile(card, stored);
         }
+        if (textures is not null)
+            card = VertexAnimationCard.WithTextures(card, [.. textures.Select(texture => PointFileCard.StoredPath(PointFileCard.FullPath(texture, folder), folder))]);
         card = VertexAnimationCard.With(card, settings);
         if (VertexAnimationCard.File(card).Length == 0) throw new InvalidOperationException(text.Get("VertexAnimation.Choose"));
         var library = PreviewNativeLibrary.ResolveLibraryPath();
@@ -54,10 +60,17 @@ public sealed partial class GraphWorkspaceViewModel
             info.Pieces ? text.Get("VertexAnimation.Pieces", info.PieceCount, info.Vertices, info.Triangles) : text.Get("VertexAnimation.Vertices", info.Vertices, info.Triangles),
             text.Get("VertexAnimation.Memory", info.Size[0], info.Size[1], info.Size[2], (info.TextureBytes + 1023) / 1024)
         };
+        if (info.Layout is not null)
+        {
+            lines.Add(text.Get("VertexAnimation.Layout", info.Layout));
+            if (info.Scaled) lines.Add(text.Get("VertexAnimation.Scaled"));
+            else if (info.Unsure) lines.Add(text.Get("VertexAnimation.Unsure"));
+            if (info.EitherWay) lines.Add(text.Get("VertexAnimation.EitherWay"));
+        }
         // #454: one swing of a sword ends as it began, too. Who wants it once finds the setting here.
         if (info.Loop && VertexAnimationCard.LoopsByItself(card)) lines.Add(text.Get("VertexAnimation.LoopHint"));
         bool? same = null;
-        try { same = VertexAnimationSource.IsSame(PointFileCard.FullPath(file, ProjectFolder()), info.Hash); }
+        try { same = VertexAnimationSource.IsSame(VertexAnimationCard.Files(card, ProjectFolder()), info.Hash); }
         catch (InvalidDataException) { } // a project that is not saved has no folder to look in
         if (same is null) lines.Add(text.Get("VertexAnimation.Missing"));
         else if (same is false) lines.Add(text.Get("VertexAnimation.Changed"));

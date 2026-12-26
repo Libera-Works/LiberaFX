@@ -70,14 +70,51 @@ With a loop, 1 is the first frame again.
   card also works out where each one is and how far its movement is.
 * The largest sizes are in [Limits and costs](limits-and-costs.md).
 
-## Textures that you have already {#engine-material}
+## Finished textures from another tool {#textures}
 
-Some 3D tools write such a movement as a model and a **vertex animation texture**, together with a material for one engine. That works too: the
-engine's material moves the vertices, and LIBERA FX gives each particle its own time.
+Some 3D tools write a movement as a model and a **vertex animation texture**. The node reads them, too: press **Choose File…** and pick the `.glb`
+and its one or two `.exr` files together. The editor turns them into its own frames, so from there on everything is as with an animated `.glb`:
+all three engines, the loop, the colours, the picture in the editor.
+
+| Setting | What it does |
+| --- | --- |
+| **Places (.exr)** | Where each vertex is in each frame, or how far it has moved from its rest. |
+| **Normals or rotations (.exr)** | The second texture. Without normals they are worked out from the triangles. |
+| **Movement of the textures** | *Every vertex*: a flag, a character. *Moving parts*: a breaking box, whose second texture holds rotations. |
+| **Frames of the textures** | When the last rows of the texture are empty: how many frames there are. 0 takes all. |
+| **Smallest value**, **Largest value** | Only for a tool that has scaled its numbers to 0 to 1. The tool shows both, or writes them into a file beside the texture. |
+| **Layout of the textures** | *auto* finds it. The line under the picture shows what was found, for example `offsets; above; -x,z,y; 0.01; xyzw; forward`. |
+
+**The layout is found by trying.** Tools store such textures in different ways: places or movements, in metres or centimetres, with other axes. A wrong
+layout tears the model, and that can be measured. The card says so when it is **not certain**, as with a flat cloth without normals. Then look at the picture, and write
+the right line into **Layout of the textures**:
+
+| Part | Values |
+| --- | --- |
+| What a texel is | `offsets` (from the rest) or `places` |
+| Where the first frame is | `above` or `below`. When the model plays backwards, change this one. |
+| The axes | which axis of the texture is x, y and z of the effect: `x,y,z`, `-x,z,y` |
+| The unit in metres | `100`, `1`, `0.01`, `0.001` |
+| Rotations | `xyzw` or `wxyz`, then `forward` or `back` |
+
+**What the files have to be**
+
+* The model as `.glb`, at rest. Its **second UV** names the texel of each vertex. Without one, the texture has to have one column for each vertex, in the order of the file.
+  When the file has a skeleton, too, the textures count and not the skeleton.
+* The textures as `.exr` with 16 or 32 bit floats, in scan lines, without compression or with RLE, ZIPS, ZIP or PIZ: these lose nothing. A `.png` has too few steps.
+* The smallest and the largest value are not read from a file beside the texture: type them in.
+* Liquids, whose triangles change from frame to frame, are not read.
+
+*Tested with pictures that an engine has written, and with two exports of a modelling program where every vertex moves: a breaking object and a walking character. Normals from a
+second texture, and moving parts with rotations, were tested only with files that our tests make: with your first export, compare the picture with your tool.*
+
+## A texture with an Engine Material {#engine-material}
+
+The engine's own material can move the vertices instead, for example the one that your 3D tool has made for that engine. LIBERA FX gives each particle its own time.
 
 | | Take the **Vertex Animation** node | Take a texture and an **Engine Material** |
 | --- | --- | --- |
-| You have | an animated `.glb` | a model, a texture and a material that plays it |
+| You have | an animated `.glb`, or a `.glb` with its `.exr` textures | a model, a texture and a material that plays it |
 | Another engine | nothing to do | import both again and make the material again |
 | Colours | a [Procedural Material](procedural-resources.md) | your own material, with the engine's light |
 | Liquids whose triangles change | no | when your material can do it |

@@ -899,6 +899,11 @@ internal static class Program
             LiberaFx.Tests.VertexAnimationTests.Run(GodotPackagePreviewTests.FindRepositoryRoot());
             return;
         }
+        if (args is ["--finished-textures"] or ["--finished-textures", _])
+        {
+            LiberaFx.Tests.FinishedAnimationTests.Run(args.ElementAtOrDefault(1));
+            return;
+        }
         if (args is ["--damaged-model-files"])
         {
             LiberaFx.Tests.DamagedModelFileTests.Run();

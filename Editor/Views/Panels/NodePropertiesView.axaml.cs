@@ -268,13 +268,17 @@ public partial class NodePropertiesView : UserControl
             var files = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
                 Title = LocalizationService.Shared.Get("VertexAnimation.ChooseButton"),
-                AllowMultiple = false,
-                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("glTF (.glb)")
-                    { Patterns = ["*" + LiberaFx.Services.Bake.VertexAnimationSource.Extension] }]
+                AllowMultiple = true, // a model, or a model with its finished textures
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("glTF (.glb), OpenEXR (.exr)")
+                    { Patterns = ["*" + LiberaFx.Services.Bake.VertexAnimationSource.Extension, "*" + LiberaFx.Services.Bake.VertexAnimationSource.TextureExtension] }]
             });
-            if (files.Count == 0) return;
-            using var file = files[0];
-            if (file.Path is { IsFile: true } path) await pane.ReadVertexAnimationAsync(path.LocalPath);
+            var paths = files.Where(file => file.Path.IsFile).Select(file => file.Path.LocalPath).ToArray();
+            foreach (var file in files) file.Dispose();
+            var textures = paths.Where(path => Path.GetExtension(path).Equals(LiberaFx.Services.Bake.VertexAnimationSource.TextureExtension, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var models = paths.Except(textures).ToArray();
+            if (models.Length > 1) pane.Graph.ReportStatus(LocalizationService.Shared.Get("VertexAnimation.OneModel"));
+            // A model alone takes its movement from its own file; textures alone belong to the model of the card.
+            else if (paths.Length > 0) await pane.ReadVertexAnimationAsync(models.FirstOrDefault(), textures);
         }
         catch (Exception exception) { pane.Graph.ReportStatus(HandlerFailure.Report(this, exception, "Vertex Animation")); }
     }

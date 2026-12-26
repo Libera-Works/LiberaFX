@@ -4255,6 +4255,8 @@
         "Core/Source/Procedural/VertexAnimationCpp.cmake",
         "Editor/Services/Bake/AnimatedModel.cs",
         "Editor/Services/Bake/GltfAnimatedModel.cs",
+        "Editor/Services/Files/Exr/**",
+        "Editor/Services/Bake/FinishedAnimation*.cs",
         "Editor/Services/Bake/VertexAnimation*.cs",
         "Editor/Assets/Nodes/VertexAnimation.json",
         "Editor/Models/Graph/VertexAnimationPins.cs",
@@ -4270,6 +4272,7 @@
         "Plugins/Godot/Tests/vertex_animation_smoke.gd",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.VertexAnimations.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.VertexAnimations.cs",
+        "Tests/FinishedAnimationTests.cs",
         "Tests/VertexAnimationTests*.cs",
         "Core/Shared/Shaders/VertexAnimation/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealVertexAnimation*.cpp",
@@ -4285,6 +4288,7 @@
         "Plugins/Unity/Editor/Tests/Renderer/Model/LiberaVertexAnimationVerification.cs",
         "Plugins/Godot/src/Gpu/Shaders/LiberaVertexAnimation.*",
         "Tests/Fixtures/VertexAnimation/**",
+        "Tools/write-exr-pictures.gd",
         "Tools/Write-VertexAnimationData.py",
         "docs/design/vertex-animation.md"
       ],
@@ -4303,6 +4307,7 @@
         "dotnet": [
           "--vertex-animation",
           "--vertex-animation-card",
+          "--finished-textures",
           "--damaged-model-files",
           "--shader-sdk"
         ],
