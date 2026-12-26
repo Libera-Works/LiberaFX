@@ -1568,6 +1568,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -1742,7 +1749,8 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
         float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
         return a + (-b - a) * h + k * h * (1.0 - h);
     }
-    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+)LFX"
+R"LFX(    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
@@ -1755,8 +1763,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         for (uint i = 0u; i < count && i < 32u; ++i)
         {
             uint s = at + i * 16u;
-)LFX"
-R"LFX(            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
             vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
             // v rotated by the quaternion's inverse.
             vec3 axis = -rotation.xyz;
@@ -1831,6 +1838,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -1891,7 +1899,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -1963,7 +1971,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
@@ -1993,19 +2001,19 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
-                // A shell: strongest halfway through the band [reach - shell, reach].
+)LFX"
+R"LFX(                // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
-)LFX"
-R"LFX(            push *= strength * weight;
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
+            push *= strength * weight;
             inside = 1.0;
             found += 1.0;
             if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = core; }
@@ -2019,7 +2027,7 @@ R"LFX(            push *= strength * weight;
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -2078,7 +2086,7 @@ R"LFX(            push *= strength * weight;
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -2162,7 +2170,7 @@ R"LFX(            push *= strength * weight;
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -2233,7 +2241,8 @@ R"LFX(            push *= strength * weight;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -2245,8 +2254,7 @@ R"LFX(            push *= strength * weight;
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -2486,7 +2494,8 @@ float LiberaPointSetCount(uint set, uint domain)
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return 0.0;
     uint picks = LiberaPointSetPicks(block, header, domain);
-    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
+)LFX"
+R"LFX(    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
 }
 
 // Picks a Location: an index >= 0 picks that element (wrapped; a weighted set counts only its selected part, #101);
@@ -2495,8 +2504,7 @@ float LiberaPointSetCount(uint set, uint domain)
 // The three random values come from the particle seed and the stream, so Spawn and Update agree.
 vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float stream)
 {
-)LFX"
-R"LFX(    vec4 empty = vec4(float(set * 4u + min(domain, 1u)), 0.0, 0.0, 0.0);
+    vec4 empty = vec4(float(set * 4u + min(domain, 1u)), 0.0, 0.0, 0.0);
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return empty;
@@ -2739,7 +2747,8 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     upDelta -= 6.28318530718 * floor(upDelta / 6.28318530718 + 0.5);
     float rollA = LiberaPointSetFloat(a + 1u);
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
-    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
+)LFX"
+R"LFX(    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
     if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
@@ -2747,8 +2756,7 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     float angle = roll + (total > 0.0 ? twist * along / total : 0.0);
     // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
     vec3 n = LiberaPointSetPerpendicular(transported, tangent);
-)LFX"
-R"LFX(    n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
+    n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
     if (column == 6u) return vec4(cross(tangent, n), 0.0);
     return vec4(n, 0.0);
 }
@@ -2995,7 +3003,8 @@ uint LiberaGpuEmitterDeltaRow()
     return 22u;
 }
 
-// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+)LFX"
+R"LFX(// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
 // the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
 uint LiberaGpuBirthRow()
@@ -3005,8 +3014,7 @@ uint LiberaGpuBirthRow()
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
-)LFX"
-R"LFX(    if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
+    if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
     uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
     return LiberaParticleNamedGet(LiberaLoadRow__Particles(particle,word / 4u), word % 4u, type);
 }
@@ -3251,7 +3259,8 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
-// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+)LFX"
+R"LFX(// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
 // GPU decided, the host does not know which births are its own, so none is.
 float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 {
@@ -3262,8 +3271,7 @@ float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 // A column of the matrix turned about a unit axis.
 vec3 LiberaGpuBirthTurn(vec3 v, vec3 axis, float sine, float cosine)
 {
-)LFX"
-R"LFX(    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
+    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
 }
 // The Emitter Matrix at `part` of its way (Core birth_spread::Way::at). Not the Emitter Position: a Spawn writes its Position in
 // the emitter's space, and the matrix is applied to it afterwards.
@@ -3430,14 +3438,14 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             _Instructions[1u].y == 0u ? 0.0 : deltaTime);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
-        // number in a set of several (#116).
+)LFX"
+R"LFX(        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
-)LFX"
-R"LFX(        else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
+        else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
         else if (op == 69u)
         {
@@ -5090,6 +5098,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -5264,7 +5279,8 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
         float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
         return a + (-b - a) * h + k * h * (1.0 - h);
     }
-    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+)LFX"
+R"LFX(    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
@@ -5277,8 +5293,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         for (uint i = 0u; i < count && i < 32u; ++i)
         {
             uint s = at + i * 16u;
-)LFX"
-R"LFX(            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
             vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
             // v rotated by the quaternion's inverse.
             vec3 axis = -rotation.xyz;
@@ -5353,6 +5368,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -5413,7 +5429,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -5485,7 +5501,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
@@ -5515,19 +5531,19 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
-                // A shell: strongest halfway through the band [reach - shell, reach].
+)LFX"
+R"LFX(                // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
-)LFX"
-R"LFX(            push *= strength * weight;
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
+            push *= strength * weight;
             inside = 1.0;
             found += 1.0;
             if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = core; }
@@ -5541,7 +5557,7 @@ R"LFX(            push *= strength * weight;
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -5600,7 +5616,7 @@ R"LFX(            push *= strength * weight;
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -5684,7 +5700,7 @@ R"LFX(            push *= strength * weight;
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -5755,7 +5771,8 @@ R"LFX(            push *= strength * weight;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -5767,8 +5784,7 @@ R"LFX(            push *= strength * weight;
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -6008,7 +6024,8 @@ float LiberaPointSetCount(uint set, uint domain)
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return 0.0;
     uint picks = LiberaPointSetPicks(block, header, domain);
-    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
+)LFX"
+R"LFX(    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
 }
 
 // Picks a Location: an index >= 0 picks that element (wrapped; a weighted set counts only its selected part, #101);
@@ -6017,8 +6034,7 @@ float LiberaPointSetCount(uint set, uint domain)
 // The three random values come from the particle seed and the stream, so Spawn and Update agree.
 vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float stream)
 {
-)LFX"
-R"LFX(    vec4 empty = vec4(float(set * 4u + min(domain, 1u)), 0.0, 0.0, 0.0);
+    vec4 empty = vec4(float(set * 4u + min(domain, 1u)), 0.0, 0.0, 0.0);
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return empty;
@@ -6261,7 +6277,8 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     upDelta -= 6.28318530718 * floor(upDelta / 6.28318530718 + 0.5);
     float rollA = LiberaPointSetFloat(a + 1u);
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
-    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
+)LFX"
+R"LFX(    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
     if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
@@ -6269,8 +6286,7 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     float angle = roll + (total > 0.0 ? twist * along / total : 0.0);
     // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
     vec3 n = LiberaPointSetPerpendicular(transported, tangent);
-)LFX"
-R"LFX(    n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
+    n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
     if (column == 6u) return vec4(cross(tangent, n), 0.0);
     return vec4(n, 0.0);
 }
@@ -6517,7 +6533,8 @@ uint LiberaGpuEmitterDeltaRow()
     return 22u;
 }
 
-// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+)LFX"
+R"LFX(// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
 // the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
 uint LiberaGpuBirthRow()
@@ -6527,8 +6544,7 @@ uint LiberaGpuBirthRow()
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
-)LFX"
-R"LFX(    if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
+    if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
     uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
     return LiberaParticleNamedGet(LiberaLoadRow__Particles(particle,word / 4u), word % 4u, type);
 }
@@ -6773,7 +6789,8 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
-// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+)LFX"
+R"LFX(// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
 // GPU decided, the host does not know which births are its own, so none is.
 float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 {
@@ -6784,8 +6801,7 @@ float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 // A column of the matrix turned about a unit axis.
 vec3 LiberaGpuBirthTurn(vec3 v, vec3 axis, float sine, float cosine)
 {
-)LFX"
-R"LFX(    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
+    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
 }
 // The Emitter Matrix at `part` of its way (Core birth_spread::Way::at). Not the Emitter Position: a Spawn writes its Position in
 // the emitter's space, and the matrix is applied to it afterwards.
@@ -6952,14 +6968,14 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             _Instructions[1u].y == 0u ? 0.0 : deltaTime);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
-        // number in a set of several (#116).
+)LFX"
+R"LFX(        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
-)LFX"
-R"LFX(        else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
+        else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
         else if (op == 69u)
         {
@@ -8612,6 +8628,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -8786,7 +8809,8 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
         float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
         return a + (-b - a) * h + k * h * (1.0 - h);
     }
-    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+)LFX"
+R"LFX(    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
@@ -8799,8 +8823,7 @@ float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
         for (uint i = 0u; i < count && i < 32u; ++i)
         {
             uint s = at + i * 16u;
-)LFX"
-R"LFX(            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
             vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
             // v rotated by the quaternion's inverse.
             vec3 axis = -rotation.xyz;
@@ -8875,6 +8898,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -8935,7 +8959,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -9007,7 +9031,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
@@ -9037,19 +9061,19 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
-                // A shell: strongest halfway through the band [reach - shell, reach].
+)LFX"
+R"LFX(                // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
-)LFX"
-R"LFX(            push *= strength * weight;
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
+            push *= strength * weight;
             inside = 1.0;
             found += 1.0;
             if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = core; }
@@ -9063,7 +9087,7 @@ R"LFX(            push *= strength * weight;
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -9122,7 +9146,7 @@ R"LFX(            push *= strength * weight;
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -9206,7 +9230,7 @@ R"LFX(            push *= strength * weight;
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -9277,7 +9301,8 @@ R"LFX(            push *= strength * weight;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -9289,8 +9314,7 @@ R"LFX(            push *= strength * weight;
             vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-)LFX"
-R"LFX(            fluidDensity = max(fluidDensity, v.w);
+            fluidDensity = max(fluidDensity, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -9530,7 +9554,8 @@ float LiberaPointSetCount(uint set, uint domain)
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return 0.0;
     uint picks = LiberaPointSetPicks(block, header, domain);
-    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
+)LFX"
+R"LFX(    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
 }
 
 // Picks a Location: an index >= 0 picks that element (wrapped; a weighted set counts only its selected part, #101);
@@ -9539,8 +9564,7 @@ float LiberaPointSetCount(uint set, uint domain)
 // The three random values come from the particle seed and the stream, so Spawn and Update agree.
 vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float stream)
 {
-)LFX"
-R"LFX(    vec4 empty = vec4(float(set * 4u + min(domain, 1u)), 0.0, 0.0, 0.0);
+    vec4 empty = vec4(float(set * 4u + min(domain, 1u)), 0.0, 0.0, 0.0);
     uint block = LiberaPointSetBlock(0u);
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return empty;
@@ -9783,7 +9807,8 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     upDelta -= 6.28318530718 * floor(upDelta / 6.28318530718 + 0.5);
     float rollA = LiberaPointSetFloat(a + 1u);
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
-    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
+)LFX"
+R"LFX(    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
     if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
@@ -9791,8 +9816,7 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     float angle = roll + (total > 0.0 ? twist * along / total : 0.0);
     // Rodrigues about the unit tangent; the normal is perpendicular to it, so the axis term vanishes.
     vec3 n = LiberaPointSetPerpendicular(transported, tangent);
-)LFX"
-R"LFX(    n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
+    n = n * LiberaMathCos(angle) + cross(tangent, n) * LiberaMathSin(angle);
     if (column == 6u) return vec4(cross(tangent, n), 0.0);
     return vec4(n, 0.0);
 }
@@ -10039,7 +10063,8 @@ uint LiberaGpuEmitterDeltaRow()
     return 22u;
 }
 
-// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+)LFX"
+R"LFX(// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
 // the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
 uint LiberaGpuBirthRow()
@@ -10049,8 +10074,7 @@ uint LiberaGpuBirthRow()
 
 uvec4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
-)LFX"
-R"LFX(    if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
+    if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
     uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
     return LiberaParticleNamedGet(LiberaLoadRow__Particles(particle,word / 4u), word % 4u, type);
 }
@@ -10295,7 +10319,8 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
-// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+)LFX"
+R"LFX(// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
 // GPU decided, the host does not know which births are its own, so none is.
 float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 {
@@ -10306,8 +10331,7 @@ float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 // A column of the matrix turned about a unit axis.
 vec3 LiberaGpuBirthTurn(vec3 v, vec3 axis, float sine, float cosine)
 {
-)LFX"
-R"LFX(    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
+    return v * cosine + cross(axis, v) * sine + axis * (dot(axis, v) * (1.0 - cosine));
 }
 // The Emitter Matrix at `part` of its way (Core birth_spread::Way::at). Not the Emitter Position: a Spawn writes its Position in
 // the emitter's space, and the matrix is applied to it afterwards.
@@ -10474,14 +10498,14 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             _Instructions[1u].y == 0u ? 0.0 : deltaTime);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
-        // number in a set of several (#116).
+)LFX"
+R"LFX(        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
-)LFX"
-R"LFX(        else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
+        else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
         else if (op == 69u)
         {

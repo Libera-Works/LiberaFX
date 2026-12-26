@@ -318,11 +318,11 @@ void Frame::addFluid(std::shared_ptr<const Fluid> fluid)
 
 namespace world_field_detail
 {
-void normalize(double v[3]) noexcept
+// Not longer than least: no direction.
+void normalize(double v[3], double least = 0) noexcept
 {
     const auto length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (length > 0)
-        for (auto axis = 0; axis < 3; ++axis) v[axis] /= length;
+    for (auto axis = 0; axis < 3; ++axis) v[axis] = length > least ? v[axis] / length : 0;
 }
 
 std::int64_t cellOf(double value, double origin, double cell, std::int64_t limit) noexcept
@@ -791,7 +791,7 @@ namespace detail
 
 // Published Fields at world position p: core distance, nearest core point, and force.
 void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine, const double p[3], Sample &result,
-                      double worldDirection[3], double worldForce[3], double worldNearest[3]) noexcept
+                      double worldDirection[3], double worldForce[3], double worldNearest[3], double centre) noexcept
 {
     auto combiner = Combiner{combine};
     for (const auto &a : attractors)
@@ -828,15 +828,15 @@ void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine,
             force[0] = a.direction[1] * r[2] - a.direction[2] * r[1];
             force[1] = a.direction[2] * r[0] - a.direction[0] * r[2];
             force[2] = a.direction[0] * r[1] - a.direction[1] * r[0];
-            normalize(force);
+            normalize(force, centre);
         }
-        else if (distance > 0)
+        else if (distance > centre)
             for (auto k = 0; k < 3; ++k) force[k] = d[k] / distance;
         else
         {
             // Inside a box core: toward its center.
             double c[3] = {a.position[0] - p[0], a.position[1] - p[1], a.position[2] - p[2]};
-            normalize(c);
+            normalize(c, centre);
             for (auto k = 0; k < 3; ++k) force[k] = c[k];
         }
         for (auto &value : force) value *= a.strength * weight;
@@ -849,7 +849,7 @@ void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine,
         }
         combiner.add(weight, std::abs(a.strength), force, result, worldForce);
     }
-    if (result.inside != 0 && result.distance > 0)
+    if (result.inside != 0 && result.distance > centre)
         for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / result.distance;
 }
 
@@ -910,7 +910,7 @@ Sample Frame::query(QueryMode mode, const TagList &tags, Combine combine, const 
         if (!attractor.local && queryMatches(mode, tags, *attractor.tags)) matched.push_back(attractor);
     auto result = Sample{};
     double nearest[3] = {worldPosition[0], worldPosition[1], worldPosition[2]};
-    sampleAttractors(matched, combine, worldPosition, result, result.direction, result.force, nearest);
+    sampleAttractors(matched, combine, worldPosition, result, result.direction, result.force, nearest, detail::kLbCentreSize);
     if (linger_ && linger_->size() != 0) linger_->sample(mode, tags, worldPosition, result.force);
     normalize(result.direction);
     for (auto k = 0; k < 3; ++k) result.nearest[k] = nearest[k];
@@ -993,6 +993,7 @@ static Sample sampleField(const View &view, std::size_t definition, const double
     if (binding.pulls && (needs & NeedForce) != 0) needs |= NeedDirection | NeedInfluence;
     double p[3];
     transformPoint(view.world, effectPosition, p);
+    const auto centre = detail::centreSize(effectPosition);
     double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]}, lineTangent[3]{};
     result.distance = binding.radius;
     if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
@@ -1011,7 +1012,7 @@ static Sample sampleField(const View &view, std::size_t definition, const double
             result.influence = proximity.influence;
             result.distance = proximity.distance;
             result.along = proximity.parameter;
-            for (auto axis = 0; axis < 3; ++axis)
+            for (auto axis = 0; axis < 3 && proximity.distance > centre; ++axis)
             {
                 worldDirection[axis] = proximity.direction[axis];
                 worldNearest[axis] = p[axis] + proximity.direction[axis] * proximity.distance;
@@ -1037,17 +1038,17 @@ static Sample sampleField(const View &view, std::size_t definition, const double
         }
     }
     else if (binding.kind == Kind::CollectParticles && !binding.cellItems.empty())
-        detail::samplePoints(binding, p, result, worldDirection, worldNearest, needs);
+        detail::samplePoints(binding, p, result, worldDirection, worldNearest, needs, centre);
     else if (binding.kind == Kind::CollectFields || binding.kind == Kind::PublishAttractor)
     {
-        sampleAttractors(binding.attractors, binding.combine, p, result, worldDirection, worldForce, worldNearest);
+        sampleAttractors(binding.attractors, binding.combine, p, result, worldDirection, worldForce, worldNearest, centre);
         lingerLookup(binding, p, worldForce);
     }
     else if (binding.kind == Kind::Procedural)
     {
         double worldTangent[3]{};
         auto hasTangent = false;
-        detail::sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent, needs, anew);
+        detail::sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent, needs, anew, centre);
         if (hasTangent && (needs & NeedTangent) != 0)
         {
             transformVector(view.inverse, worldTangent, result.tangent);
@@ -1070,7 +1071,7 @@ static Sample sampleField(const View &view, std::size_t definition, const double
     else if (binding.kind == Kind::CollectExternal)
     {
         double worldVelocity[3]{};
-        sampleExternals(binding, p, result, worldDirection, worldForce, worldNearest, worldVelocity);
+        sampleExternals(binding, p, result, worldDirection, worldForce, worldNearest, worldVelocity, centre);
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
     if (binding.kind != Kind::CollectFluids && binding.kind != Kind::Gather) result.density = result.influence;

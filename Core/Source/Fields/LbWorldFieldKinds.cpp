@@ -122,7 +122,7 @@ void bindProcedural(const Definition &definition, const Matrix &world, Binding &
 
 void sampleProcedural(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
                       double nearest[3], double tangent[3], bool &hasTangent, std::uint32_t needs,
-                      const AnewReading *anew) noexcept
+                      const AnewReading *anew, double centre) noexcept
 {
     const auto strength = binding.strength;
     double r[3] = {p[0] - binding.origin[0], p[1] - binding.origin[1], p[2] - binding.origin[2]};
@@ -189,7 +189,7 @@ void sampleProcedural(const Binding &binding, const double p[3], Sample &result,
     const auto weight = d < radius ? liberafx::math::deterministic::pow(1.0 - d / radius, binding.falloff) : 0.0;
     for (auto k = 0; k < 3; ++k)
     {
-        direction[k] = d > 0 ? r[k] / d : 0.0;
+        direction[k] = d > centre ? r[k] / d : 0.0;
         force[k] = direction[k] * strength * weight;
         nearest[k] = binding.origin[k];
     }

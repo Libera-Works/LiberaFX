@@ -10,7 +10,7 @@
 // distance, push and channels in float, so CPU and GPU particles read the same values.
 namespace liberafx::world_field
 {
-double signedDistance(const External &shape, const double p[3], double normal[3], double nearest[3]) noexcept
+double signedDistance(const External &shape, const double p[3], double normal[3], double nearest[3], double centre) noexcept
 {
     const double d[3] = {p[0] - shape.center[0], p[1] - shape.center[1], p[2] - shape.center[2]};
     auto local = [&](int axis) { return d[0] * shape.axes[axis][0] + d[1] * shape.axes[axis][1] + d[2] * shape.axes[axis][2]; };
@@ -54,7 +54,7 @@ double signedDistance(const External &shape, const double p[3], double normal[3]
     }
     const double r[3] = {p[0] - core[0], p[1] - core[1], p[2] - core[2]};
     const auto length = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
-    for (auto k = 0; k < 3; ++k) normal[k] = length > 0 ? r[k] / length : shape.axes[2][k];
+    for (auto k = 0; k < 3; ++k) normal[k] = length > centre ? r[k] / length : shape.axes[2][k];
     for (auto k = 0; k < 3; ++k) nearest[k] = core[k] + normal[k] * shape.extent[0];
     return length - shape.extent[0];
 }
@@ -107,7 +107,7 @@ void packExternals(const Binding &binding, std::vector<std::uint32_t> &out, std:
 // normal. Force: Out pushes along the normal, Around (Vortex) along axis x normal; both strength (node x shape)
 // x weight. The nearest shape also gives Velocity and Channels.
 void sampleExternals(const Binding &binding, const double p[3], Sample &result, double worldDirection[3], double worldForce[3],
-                     double worldNearest[3], double worldVelocity[3]) noexcept
+                     double worldNearest[3], double worldVelocity[3], double centre) noexcept
 {
     auto combiner = Combiner{binding.combine};
     auto best = std::numeric_limits<double>::infinity();
@@ -115,7 +115,7 @@ void sampleExternals(const Binding &binding, const double p[3], Sample &result, 
     for (const auto &shape : binding.externals)
     {
         double normal[3], nearest[3];
-        const auto distance = signedDistance(shape, p, normal, nearest);
+        const auto distance = signedDistance(shape, p, normal, nearest, centre);
         if (!(distance < binding.radius)) continue;
         const auto weight = distance <= 0 ? 1.0 : 1.0 - distance / binding.radius;
         const auto strength = binding.strength * shape.strength;

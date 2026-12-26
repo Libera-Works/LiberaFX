@@ -10,11 +10,17 @@ public sealed partial class NodePropertiesPaneViewModel
     {
         get
         {
-            if (_node?.Definition.RendererCards is not { Count: > 0 } cards || !RendererBounds.IsGpuOnly(cards)) return null;
+            if (_node is null) return null;
+            var gpuCard = _node.Definition.RendererCards is { Count: > 0 } cards && RendererBounds.IsGpuOnly(cards);
+            if (!gpuCard && LiberaFx.Converter.Cpu.RunsOnLowering.RendererKind(CpuParticleSchema.Name(_node.Definition.Kind)) is null) return null;
             var path = _graph.GraphPath.ToList();
             var owner = path.IndexOf(_node.Id);
             if (owner >= 0) path.RemoveRange(owner, path.Count - owner);
-            return path.Count == 0 ? null : new(_graph.Document, path, _node.Id);
+            if (path.Count == 0) return null;
+            // #562: a renderer of a Particle card, while the card runs on the GPU.
+            if (!gpuCard && (_graph.Document.WorkspaceAtPath([.. path.Take(path.Count - 1)]).GetNode(path[^1]) is not { } card || !CpuParticleSchema.IsContainer(card.BaseDefinition.Kind) ||
+                !RunsOnSetting.OnGpu(card.Parameters, card.Name))) return null;
+            return new(_graph.Document, path, _node.Id);
         }
     }
 }

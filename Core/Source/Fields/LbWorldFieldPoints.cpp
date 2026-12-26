@@ -7,7 +7,7 @@
 namespace liberafx::world_field::detail
 {
 void samplePoints(const Binding &binding, const double p[3], Sample &result, double worldDirection[3], double worldNearest[3],
-                  std::uint32_t needs) noexcept
+                  std::uint32_t needs, double centre) noexcept
 {
     auto best = binding.radius * binding.radius;
     auto found = false;
@@ -103,7 +103,7 @@ void samplePoints(const Binding &binding, const double p[3], Sample &result, dou
             result.captureOrder = binding.captureRank[nearestIndex];
             result.sinceCaptured = binding.time - binding.capturedAt[nearestIndex];
         }
-        if (distance > 0)
+        if (distance > centre)
             for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / distance;
     }
 }

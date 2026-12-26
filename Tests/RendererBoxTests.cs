@@ -28,6 +28,7 @@ internal static class RendererBoxTests
         Warning(ribbon: false);
         Warning(ribbon: true);
         Nested();
+        OnGpuCard();
         Camera();
         Unmeasured();
         Views();
@@ -183,6 +184,26 @@ internal static class RendererBoxTests
 
     private static RendererBoundsPayload Resolve(GraphWorkspaceViewModel root, bool ribbon) =>
         RendererBounds.Resolve(Find(root.CreateSnapshot(), ribbon).Renderer, gpu: true);
+
+    /// <summary>#562: a Particle card with an automatic box, on the GPU: it is compiled, and what is drawn outside of the box is said and fitted.</summary>
+    private static void OnGpuCard()
+    {
+        var root = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var card = root.CreateNode(new("CpuParticle")).Id;
+        root.SetParameter(root.GetNode(card), RunsOnSetting.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(RunsOnSetting.Gpu));
+        var renderer = root.CreateSnapshot().Nodes.Single(node => node.Id == card).ChildGraph!.Nodes.First(node => CpuParticleSchema.IsRenderer(node.Kind));
+        RendererBoundsPayload Bounds() => RendererBounds.Resolve(RendererBounds.OnGpu(root.CreateSnapshot().Nodes.Single(node => node.Id == card).ChildGraph!.Nodes.Single(node => node.Id == renderer.Id)), gpu: true);
+        Require(Bounds() is { Mode: "fixed" } box && box.Extent!.All(value => value == 5), "Automatic is the box of a GPU renderer.");
+        root.SetDrawnBoxes([Drawn(card, renderer.Id.ToString("N"), [-1, -1, -1], [5, 5, 5])]);
+        Require(root.Measured([card], renderer.Id) is { Outside: null } && Problems(root).Length == 0, "A card on the GPU says nothing while all is inside.");
+        root.SetDrawnBoxes([Drawn(card, renderer.Id.ToString("N"), [-1, -1, -1], [7.5, 1, 1])]);
+        Require(Problems(root).Length == 1, "A card on the GPU says what is drawn outside of its box.");
+        root.FitBoundsToPreview([card], renderer.Id);
+        Require(Bounds() is { Mode: "fixed" } fitted && Math.Abs(fitted.Center![0] - 3.25) < 1e-9 && Problems(root).Length == 0, "The button makes the box fixed, and it holds everything.");
+        Converter.Cpu.SpawnableGroupPackage.Compile(root.DocumentSnapshot());
+        root.SetParameter(root.GetNode(card), RunsOnSetting.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(RunsOnSetting.Cpu));
+        Require(root.Measured([card], renderer.Id) is null, "On the CPU the numbers of the GPU say nothing.");
+    }
 
     // The GPU Particle is inside a Spawnable Group: the group's card says it, with the names.
     private static void Nested()

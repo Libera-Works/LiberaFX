@@ -353,6 +353,9 @@ internal static partial class WorldFieldTests
         // Field kinds on the GPU (docs/design/field-kinds.md): the Crystal's GPU particle Size y should read this Force x.
         File.WriteAllText(Path.Combine(directory, "world-field-kinds.txt"),
             KindsExpected().ToString("R", global::System.Globalization.CultureInfo.InvariantCulture) + Environment.NewLine);
+        var centre = OwnerPlaced(Centre());
+        File.WriteAllBytes(Path.Combine(directory, "field-centre.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(centre))));
+        File.WriteAllText(Path.Combine(directory, "field-centre.txt"), $"{centre.Nodes.Single(node => node.Name == "Cpu").Id:D}" + Environment.NewLine);
         // #350 (liberafx_line_velocity_cost_tests): the same lines read by a Derived Field and by a Line Velocity Field.
         foreach (var velocity in new[] { false, true })
             File.WriteAllBytes(Path.Combine(directory, velocity ? "line-velocity.lfxp" : "line-derived.lfxp"),
@@ -581,19 +584,21 @@ internal static partial class WorldFieldTests
     // GPU particles at the effect origin write Ki's influence, inside, distance and count to Color,
     // as the Crystal's CPU particle does, and Ki's nearest point x to Size.x.
     // kinds: Size y also records Kinds' Force x (WithKindFields, the engine fixture).
-    private static GraphSnapshot WithGpuReader(GraphSnapshot graph, bool kinds = false)
+    private static GraphSnapshot WithGpuReader(GraphSnapshot graph, bool kinds = false) => WithGpuReader(graph, "0", """
+            @Color = float4(worldField("Ki", @Position), worldField("Ki:inside", @Position), worldField("Ki:distance", @Position), worldField("Ki:count", @Position));
+            """ + (kinds ? "@Size = float2(worldField(\"Ki:nearest\", @Position).x, worldField(\"Kinds:force\", @Position).x);"
+                : "@Size = float2(worldField(\"Ki:nearest\", @Position).x, 1);"));
+
+    private static GraphSnapshot WithGpuReader(GraphSnapshot graph, string x, string reads)
     {
-        var spawn = GpuDsl.Compile("""
-            @Position = float3(0, 0, 0);
+        var spawn = GpuDsl.Compile($"""
+            @Position = float3({x}, 0, 0);
             @Velocity = float3(0, 0, 0);
             @Lifetime = 100;
             @Size = float2(1, 1);
             @Color = float4(0, 0, 0, 0);
             """, "spawn", KernelStage.Spawn);
-        var update = GpuDsl.Compile("""
-            @Color = float4(worldField("Ki", @Position), worldField("Ki:inside", @Position), worldField("Ki:distance", @Position), worldField("Ki:count", @Position));
-            """ + (kinds ? "@Size = float2(worldField(\"Ki:nearest\", @Position).x, worldField(\"Kinds:force\", @Position).x);"
-                : "@Size = float2(worldField(\"Ki:nearest\", @Position).x, 1);"), "update", KernelStage.Update);
+        var update = GpuDsl.Compile(reads, "update", KernelStage.Update);
         var state = new GpuEditorState();
         state = state with
         {

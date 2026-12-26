@@ -38,7 +38,7 @@ inline AnewReading anewReading(std::uint32_t number, double reach, double weight
 // p and the outputs are in the bind's world space.
 void sampleProcedural(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
                       double nearest[3], double tangent[3], bool &hasTangent, std::uint32_t needs = NeedAll,
-                      const AnewReading *anew = nullptr) noexcept;
+                      const AnewReading *anew = nullptr, double centre = 0) noexcept;
 
 // Steps the Simulation Field's grid (kept in memory) to time and copies it into the binding's linger block.
 // binding.origin is the grid center in the bind's world; world samples the other bindings (the source). scratch is working

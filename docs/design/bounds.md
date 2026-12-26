@@ -101,6 +101,9 @@ A GPU draw that leaves its box vanishes without a word when only the outside par
   Inspector and in Problems.
 - **The button** sets centre and half size to everything seen plus 10 %, in one undo step; the padding stays. Nothing changes a box by
   itself.
+- **A Particle card that runs on the GPU (#562)** has the CPU renderer's setting. Automatic is there the box that a GPU renderer has by
+  default (5 m around the effect), as nothing knows the places of the particles; this check says when it is too small, and the button
+  makes it Fixed.
 - **Not measured:** metaballs, decals, World Offset, renderers in a linked Effect (their nodes have other ids). A draw whose box is out of
   view is not written, so it is not measured then either; what was seen before stays.
 - Tests: `RendererBoxTests` (`--bounds`), `drawnBox` in `UnitsBasisParityTests`, Godot `draw_box_smoke`, Unity

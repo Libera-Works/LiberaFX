@@ -267,7 +267,7 @@ bool LingerGrid::deposit(const Attractor &attractor, const TagList &tags, double
                                      (static_cast<double>(z) + 0.5) * cell_};
                 auto sample = Sample{};
                 double direction[3]{}, force[3]{}, nearest[3]{};
-                sampleAttractors(single, Combine::Add, p, sample, direction, force, nearest);
+                sampleAttractors(single, Combine::Add, p, sample, direction, force, nearest, detail::kLbCentreSize);
                 if (sample.count == 0) continue;
                 const auto along = floorDiv(x, kRowCells);
                 auto &row = rowAt(Key::of(tagIndex, z, y, along));

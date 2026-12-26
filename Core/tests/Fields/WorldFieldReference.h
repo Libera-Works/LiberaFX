@@ -242,7 +242,7 @@ inline Float3 curl(const Float3 &p, std::uint32_t seed, std::int32_t octaves, fl
 using namespace world_field;
 
 inline void sampleProcedural(const Binding &binding, const double p[3], Sample &result, double direction[3], double force[3],
-                      double nearest[3], double tangent[3], bool &hasTangent) noexcept
+                      double nearest[3], double tangent[3], bool &hasTangent, double centre) noexcept
 {
     const auto strength = binding.strength;
     double r[3] = {p[0] - binding.origin[0], p[1] - binding.origin[1], p[2] - binding.origin[2]};
@@ -296,7 +296,7 @@ inline void sampleProcedural(const Binding &binding, const double p[3], Sample &
     const auto weight = d < radius ? liberafx::math::deterministic::pow(1.0 - d / radius, binding.falloff) : 0.0;
     for (auto k = 0; k < 3; ++k)
     {
-        direction[k] = d > 0 ? r[k] / d : 0.0;
+        direction[k] = d > centre ? r[k] / d : 0.0;
         force[k] = direction[k] * strength * weight;
         nearest[k] = binding.origin[k];
     }
@@ -531,6 +531,7 @@ inline Sample sample(const View &view, std::size_t definition, const double effe
     }
     double p[3];
     transformPoint(view.world, effectPosition, p);
+    const auto centre = detail::centreSize(effectPosition);
     double worldDirection[3]{}, worldForce[3]{}, worldNearest[3]{p[0], p[1], p[2]}, lineTangent[3]{};
     result.distance = binding.radius;
     if (binding.kind == Kind::CollectParticles && binding.shape == Shape::Ribbon)
@@ -549,7 +550,7 @@ inline Sample sample(const View &view, std::size_t definition, const double effe
             result.influence = proximity.influence;
             result.distance = proximity.distance;
             result.along = proximity.parameter;
-            for (auto axis = 0; axis < 3; ++axis)
+            for (auto axis = 0; axis < 3 && proximity.distance > centre; ++axis)
             {
                 worldDirection[axis] = proximity.direction[axis];
                 worldNearest[axis] = p[axis] + proximity.direction[axis] * proximity.distance;
@@ -628,20 +629,20 @@ inline Sample sample(const View &view, std::size_t definition, const double effe
                 result.captureOrder = binding.captureRank[nearestIndex];
                 result.sinceCaptured = binding.time - binding.capturedAt[nearestIndex];
             }
-            if (distance > 0)
+            if (distance > centre)
                 for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / distance;
         }
     }
     else if (binding.kind == Kind::CollectFields || binding.kind == Kind::PublishAttractor)
     {
-        detail::sampleAttractors(binding.attractors, binding.combine, p, result, worldDirection, worldForce, worldNearest);
+        detail::sampleAttractors(binding.attractors, binding.combine, p, result, worldDirection, worldForce, worldNearest, centre);
         detail::lingerLookup(binding, p, worldForce);
     }
     else if (binding.kind == Kind::Procedural)
     {
         double worldTangent[3]{};
         auto hasTangent = false;
-        sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent);
+        sampleProcedural(binding, p, result, worldDirection, worldForce, worldNearest, worldTangent, hasTangent, centre);
         if (hasTangent)
         {
             transformVector(view.inverse, worldTangent, result.tangent);
@@ -664,7 +665,7 @@ inline Sample sample(const View &view, std::size_t definition, const double effe
     else if (binding.kind == Kind::CollectExternal)
     {
         double worldVelocity[3]{};
-        detail::sampleExternals(binding, p, result, worldDirection, worldForce, worldNearest, worldVelocity);
+        detail::sampleExternals(binding, p, result, worldDirection, worldForce, worldNearest, worldVelocity, centre);
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
     if (binding.pulls)

@@ -77,7 +77,7 @@ public static class RunsOnLowering
             if (CpuParticleSchema.IsStage(node.Kind)) continue; // a kernel now
             if (GraphNodeDefinition.Find(node.Kind) is not { RendererTarget: "Cpu" } renderer) { nodes.Add(Shared(node, program)); continue; }
             var kind = RendererKind(renderer.TypeName) ?? throw Refuse(node, "does not draw GPU particles.");
-            var parameters = Links(node, program, Refuse);
+            var parameters = Links(RendererBounds.OnGpu(node), program, Refuse);
             if (!RibbonRendererSchema.Is(kind))
             {
                 var step = node.Id.ToString("N");

@@ -644,6 +644,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -780,14 +787,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -907,6 +914,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -967,7 +975,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -1039,13 +1047,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -1054,8 +1063,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -1070,17 +1078,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -1095,7 +1103,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -1154,7 +1162,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -1238,7 +1246,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -1285,15 +1293,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -1530,7 +1538,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -1546,8 +1555,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -1795,7 +1803,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -1803,8 +1812,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -2015,13 +2023,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -2903,6 +2911,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -3039,14 +3054,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -3166,6 +3181,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -3226,7 +3242,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -3298,13 +3314,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -3313,8 +3330,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -3329,17 +3345,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -3354,7 +3370,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -3413,7 +3429,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -3497,7 +3513,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -3544,15 +3560,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -3789,7 +3805,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -3805,8 +3822,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -4054,7 +4070,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -4062,8 +4079,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -4274,13 +4290,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -5162,6 +5178,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -5298,14 +5321,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -5425,6 +5448,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -5485,7 +5509,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -5557,13 +5581,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -5572,8 +5597,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -5588,17 +5612,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -5613,7 +5637,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -5672,7 +5696,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -5756,7 +5780,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -5803,15 +5827,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -6048,7 +6072,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -6064,8 +6089,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -6313,7 +6337,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -6321,8 +6346,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -6533,13 +6557,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -7421,6 +7445,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -7557,14 +7588,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -7684,6 +7715,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -7744,7 +7776,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -7816,13 +7848,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -7831,8 +7864,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -7847,17 +7879,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -7872,7 +7904,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -7931,7 +7963,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -8015,7 +8047,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -8062,15 +8094,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -8307,7 +8339,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -8323,8 +8356,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -8572,7 +8604,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -8580,8 +8613,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -8792,13 +8824,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -9680,6 +9712,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -9816,14 +9855,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -9943,6 +9982,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -10003,7 +10043,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -10075,13 +10115,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -10090,8 +10131,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -10106,17 +10146,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -10131,7 +10171,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -10190,7 +10230,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -10274,7 +10314,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -10321,15 +10361,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -10566,7 +10606,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -10582,8 +10623,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -10831,7 +10871,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -10839,8 +10880,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -11051,13 +11091,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -11939,6 +11979,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -12075,14 +12122,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -12202,6 +12249,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -12262,7 +12310,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -12334,13 +12382,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -12349,8 +12398,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -12365,17 +12413,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -12390,7 +12438,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -12449,7 +12497,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -12533,7 +12581,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -12580,15 +12628,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -12825,7 +12873,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -12841,8 +12890,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -13090,7 +13138,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -13098,8 +13147,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -13310,13 +13358,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -14198,6 +14246,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -14334,14 +14389,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -14461,6 +14516,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -14521,7 +14577,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -14593,13 +14649,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -14608,8 +14665,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -14624,17 +14680,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -14649,7 +14705,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -14708,7 +14764,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -14792,7 +14848,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -14839,15 +14895,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -15084,7 +15140,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -15100,8 +15157,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -15349,7 +15405,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -15357,8 +15414,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -15569,13 +15625,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -16457,6 +16513,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -16593,14 +16656,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -16720,6 +16783,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -16780,7 +16844,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -16852,13 +16916,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -16867,8 +16932,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -16883,17 +16947,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -16908,7 +16972,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -16967,7 +17031,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -17051,7 +17115,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -17098,15 +17162,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -17343,7 +17407,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -17359,8 +17424,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -17608,7 +17672,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -17616,8 +17681,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -17828,13 +17892,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -18716,6 +18780,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -18852,14 +18923,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -18979,6 +19050,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -19039,7 +19111,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -19111,13 +19183,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -19126,8 +19199,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -19142,17 +19214,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -19167,7 +19239,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -19226,7 +19298,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -19310,7 +19382,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -19357,15 +19429,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -19602,7 +19674,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -19618,8 +19691,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -19867,7 +19939,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -19875,8 +19948,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -20087,13 +20159,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -20975,6 +21047,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -21111,14 +21190,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -21238,6 +21317,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -21298,7 +21378,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -21370,13 +21450,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -21385,8 +21466,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -21401,17 +21481,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -21426,7 +21506,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -21485,7 +21565,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -21569,7 +21649,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -21616,15 +21696,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -21861,7 +21941,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -21877,8 +21958,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -22126,7 +22206,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -22134,8 +22215,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -22346,13 +22426,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -23234,6 +23314,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -23370,14 +23457,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -23497,6 +23584,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -23557,7 +23645,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -23629,13 +23717,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -23644,8 +23733,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -23660,17 +23748,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -23685,7 +23773,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -23744,7 +23832,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -23828,7 +23916,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -23875,15 +23963,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -24120,7 +24208,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -24136,8 +24225,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -24385,7 +24473,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -24393,8 +24482,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -24605,13 +24693,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -25493,6 +25581,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -25629,14 +25724,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -25756,6 +25851,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -25816,7 +25912,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -25888,13 +25984,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -25903,8 +26000,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -25919,17 +26015,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -25944,7 +26040,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -26003,7 +26099,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -26087,7 +26183,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -26134,15 +26230,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -26379,7 +26475,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -26395,8 +26492,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -26644,7 +26740,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -26652,8 +26749,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -26864,13 +26960,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -27752,6 +27848,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -27888,14 +27991,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -28015,6 +28118,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -28075,7 +28179,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -28147,13 +28251,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -28162,8 +28267,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -28178,17 +28282,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -28203,7 +28307,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -28262,7 +28366,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -28346,7 +28450,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -28393,15 +28497,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -28638,7 +28742,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -28654,8 +28759,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -28903,7 +29007,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -28911,8 +29016,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -29123,13 +29227,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -30011,6 +30115,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -30147,14 +30258,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -30274,6 +30385,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -30334,7 +30446,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -30406,13 +30518,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -30421,8 +30534,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -30437,17 +30549,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -30462,7 +30574,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -30521,7 +30633,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -30605,7 +30717,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -30652,15 +30764,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -30897,7 +31009,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -30913,8 +31026,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -31162,7 +31274,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -31170,8 +31283,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -31382,13 +31494,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -32270,6 +32382,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -32406,14 +32525,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -32533,6 +32652,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -32593,7 +32713,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -32665,13 +32785,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -32680,8 +32801,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -32696,17 +32816,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -32721,7 +32841,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -32780,7 +32900,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -32864,7 +32984,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -32911,15 +33031,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -33156,7 +33276,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -33172,8 +33293,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -33421,7 +33541,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -33429,8 +33550,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -33641,13 +33761,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -34529,6 +34649,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -34665,14 +34792,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -34792,6 +34919,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -34852,7 +34980,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -34924,13 +35052,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -34939,8 +35068,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -34955,17 +35083,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -34980,7 +35108,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -35039,7 +35167,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -35123,7 +35251,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -35170,15 +35298,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -35415,7 +35543,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -35431,8 +35560,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -35680,7 +35808,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -35688,8 +35817,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -35900,13 +36028,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -36788,6 +36916,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -36924,14 +37059,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -37051,6 +37186,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -37111,7 +37247,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -37183,13 +37319,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -37198,8 +37335,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -37214,17 +37350,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -37239,7 +37375,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -37298,7 +37434,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -37382,7 +37518,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -37429,15 +37565,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -37674,7 +37810,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -37690,8 +37827,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -37939,7 +38075,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -37947,8 +38084,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -38159,13 +38295,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -39047,6 +39183,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -39183,14 +39326,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -39310,6 +39453,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -39370,7 +39514,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -39442,13 +39586,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -39457,8 +39602,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -39473,17 +39617,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -39498,7 +39642,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -39557,7 +39701,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -39641,7 +39785,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -39688,15 +39832,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -39933,7 +40077,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -39949,8 +40094,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -40198,7 +40342,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -40206,8 +40351,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -40418,13 +40562,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
@@ -41306,6 +41450,13 @@ vec3 LiberaWorldFieldNormalize(vec3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(vec3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+vec3 LiberaWorldFieldAway(vec3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : vec3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -41442,14 +41593,14 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
     temperature += heat;
     return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
         dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
-        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+)LFX"
+R"LFX(        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
 }
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
-)LFX"
-R"LFX(float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
     if (primitive == 1u)
@@ -41569,6 +41720,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     vec3 worldTangent = vec3(0.0, 0.0, 0.0);
     vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -41629,7 +41781,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -41701,13 +41853,14 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
-        for (uint i = 0u; i < count && i < 4096u; ++i)
+)LFX"
+R"LFX(        for (uint i = 0u; i < count && i < 4096u; ++i)
         {
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
@@ -41716,8 +41869,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
-)LFX"
-R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
@@ -41732,17 +41884,17 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float gap = length(delta);
             if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
-            if (shell > 0.0 && shell < reach)
+            if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
                 // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -41757,7 +41909,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -41816,7 +41968,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 vec3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -41900,7 +42052,7 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : vec3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;
@@ -41947,15 +42099,15 @@ R"LFX(            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
             if (probe == 0u) local = value;
             else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
-            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+)LFX"
+R"LFX(            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
         }
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
             LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
-)LFX"
-R"LFX(        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
@@ -42192,7 +42344,8 @@ vec2 LiberaFluidCellSize()
 }
 uint LiberaFluidIndex(ivec2 cell)
 {
-    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
+)LFX"
+R"LFX(    ivec2 p = clamp(cell, ivec2(0, 0), ivec2(pc.Grid.xy) - ivec2(1, 1));
     return uint(p.y) * uint(pc.Grid.x) + uint(p.x);
 }
 vec4 LiberaFluidLoad0(ivec2 cell)
@@ -42208,8 +42361,7 @@ vec4 LiberaFluidSample0(vec2 position)
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
     ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
-)LFX"
-R"LFX(    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
+    return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
 }
 vec2 LiberaFluidVelocity0(ivec2 cell)
@@ -42457,7 +42609,8 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
         {
             vec2 noisePosition = inputA >= 0 ? a : position;
             float time = inputB >= 0 ? b.x : pc.ForceNodes[0].y;
-            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
+)LFX"
+R"LFX(            vec2 animated = noisePosition + time * animation.x * vec2(1, 0.61803399);
             vec2 force = vec2(0, 0);
             float weight = 0.0, amplitude = 1.0, frequency = noise.x;
             for (int octave = 0; octave < 8; ++octave)
@@ -42465,8 +42618,7 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-)LFX"
-R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
@@ -42677,13 +42829,13 @@ void WaterNormalMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     float ll = saturate(LiberaFluidLoad0(cell + ivec2(-1, -1)).w), lm = saturate(LiberaFluidLoad0(cell + ivec2(-1, 0)).w);
-    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
+)LFX"
+R"LFX(    float lh = saturate(LiberaFluidLoad0(cell + ivec2(-1, 1)).w), ml = saturate(LiberaFluidLoad0(cell + ivec2(0, -1)).w);
     float mh = saturate(LiberaFluidLoad0(cell + ivec2(0, 1)).w), hl = saturate(LiberaFluidLoad0(cell + ivec2(1, -1)).w);
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-)LFX"
-R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
     _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);

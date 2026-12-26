@@ -410,10 +410,36 @@ void primitives()
     }
 }
 
+// #562: a particle born at a field's centre keeps its place in float, the field its own in double. A side of rounding is no direction.
+void centres()
+{
+    for (const auto offset : {0.0, 0.1, 0.3, 7.7})
+        for (const auto emitter : {0.0, 10.7, 1000.3, 5000.1})
+        {
+            auto world = wf::kLbIdentity;
+            world[3] = emitter;
+            const double born[3] = {static_cast<double>(static_cast<float>(offset)) + emitter, 0, 0}, beside[3] = {born[0] + 0.01, 0, 0};
+            for (const auto mode : {wf::ForceMode::Attract, wf::ForceMode::Vortex})
+            {
+                auto field = publish();
+                field.offset = {offset, 0, 0};
+                field.forceMode = mode;
+                field.direction = {0, 1, 0};
+                auto frame = wf::Frame{};
+                frame.addAttractor(1, field, world, 0);
+                auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, born);
+                LIBERAFX_CHECK(s.inside == 1 && near(s.influence, 1, 1e-6) && s.force[0] == 0 && s.force[2] == 0);
+                s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, beside);
+                LIBERAFX_CHECK(std::abs(mode == wf::ForceMode::Vortex ? s.force[2] : s.force[0]) > 2.9);
+            }
+        }
+}
+
 } // namespace
 
 int main()
 {
+    centres();
     primitives();
     timeShapes();
     pushes();

@@ -1504,6 +1504,13 @@ float3 LiberaWorldFieldNormalize(float3 v)
     float magnitude = length(v);
     return magnitude > 0.0 ? v / magnitude : v;
 }
+// Nearer than this a point is at the centre, or on the line, and has no direction from it: centreSize in LbWorldFieldInternal.h.
+float LiberaWorldFieldCentre(float3 p) { return 2.384185791015625e-7 * (1.0 + max(abs(p.x), max(abs(p.y), abs(p.z)))); }
+float3 LiberaWorldFieldAway(float3 v, float centre)
+{
+    float magnitude = length(v);
+    return magnitude > centre ? v / magnitude : float3(0.0, 0.0, 0.0);
+}
 
 // One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
 struct LiberaWorldFieldSample
@@ -1766,6 +1773,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
     float3 worldDirection = float3(0.0, 0.0, 0.0);
     float3 worldForce = float3(0.0, 0.0, 0.0);
     float3 worldNearest = p;
+    float centre = LiberaWorldFieldCentre(p);
     float3 worldTangent = float3(0.0, 0.0, 0.0);
     float3 worldVelocity = float3(0.0, 0.0, 0.0);
     bool hasTangent = false;
@@ -1826,7 +1834,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
             influence = saturate(1.0 - best / radius);
             distanceOut = best;
             along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
-            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : float3(0.0, 0.0, 0.0);
+            worldDirection = best > centre ? (sa + ab * nearestT - p) / best : float3(0.0, 0.0, 0.0);
             worldNearest = p + worldDirection * best;
             worldTangent = segmentLength > 0.0 ? ab / segmentLength : float3(0.0, 0.0, 0.0);
             hasTangent = true;
@@ -1898,7 +1906,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
                     sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
                 }
             }
-            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+            if (gap > centre) worldDirection = (worldNearest - p) / gap;
         }
     }
     else if (kind == 2u || kind == 3u)
@@ -1935,10 +1943,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
                 if (!(weight > 0.0)) continue;
             }
             float3 push = float3(0.0, 0.0, 0.0);
-            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            if (mode > 1.5) push = LiberaWorldFieldAway(cross(pushAxis, p - at), centre);
             else if (mode > 0.5) push = pushAxis;
-            else if (gap > 0.0) push = delta / gap;
-            else push = LiberaWorldFieldNormalize(at - p);
+            else if (gap > centre) push = delta / gap;
+            else push = LiberaWorldFieldAway(at - p, centre);
             push *= strength * weight;
             inside = 1.0;
             found += 1.0;
@@ -1953,7 +1961,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
                 worldForce = push;
             }
         }
-        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        if (inside != 0.0 && distanceOut > centre) worldDirection = (worldNearest - p) / distanceOut;
         // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
         uint block = LiberaWorldFieldWord(d + 20u);
         if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
@@ -2012,7 +2020,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
                 if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
                 float3 offset = p - core;
                 float outLength = length(offset);
-                normal = outLength > 0.0 ? offset / outLength : axis2;
+                normal = outLength > centre ? offset / outLength : axis2;
                 surface = core + normal * extent.x;
                 gap = outLength - extent.x;
             }
@@ -2096,7 +2104,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p, float4 ane
         {
             float gap = length(r);
             float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
-            worldDirection = gap > 0.0 ? r / gap : float3(0.0, 0.0, 0.0);
+            worldDirection = gap > centre ? r / gap : float3(0.0, 0.0, 0.0);
             worldForce = worldDirection * (strength * weight);
             worldNearest = origin;
             influence = weight;

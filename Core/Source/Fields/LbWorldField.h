@@ -419,7 +419,7 @@ struct PhysicsEvent final
 
 // Signed distance from p to an external shape (negative inside), with the
 // outward normal and the nearest surface point.
-double signedDistance(const External &shape, const double p[3], double normal[3], double nearest[3]) noexcept;
+double signedDistance(const External &shape, const double p[3], double normal[3], double nearest[3], double centre = 0) noexcept;
 
 // What one Field definition of one consumer resolved to this frame.
 struct Binding final

@@ -23,6 +23,8 @@ public sealed record MeasuredRenderer(IReadOnlyList<Guid> Path, GraphNodeSnapsho
 {
     /// <summary>How far the drawing went past each side of the box (−X, −Y, −Z, +X, +Y, +Z); null: it stayed inside.</summary>
     public double[]? Outside { get; init; }
+    /// <summary>The box is one at the camera.</summary>
+    public bool Camera { get; init; }
 }
 
 /// <summary>#413: compares what the preview drew with the Bounds of its renderer, and gives the box that holds it.</summary>
@@ -59,16 +61,17 @@ public static class RendererBoxCheck
         foreach (var drawn in boxes.Where(box => box.Node == particle.Id).GroupBy(box => box.Renderer))
         {
             var renderer = GpuRenderGraph.Renderer(particle.ChildGraph, drawn.Key) ??
-                particle.ChildGraph?.Nodes.FirstOrDefault(node => RibbonRendererSchema.Is(node.Kind) && node.Id.ToString("D") == drawn.Key);
+                particle.ChildGraph?.Nodes.FirstOrDefault(node => RibbonRendererSchema.Is(node.Kind) && node.Id.ToString("D") == drawn.Key) ??
+                (RunsOnSetting.OnGpu(particle) ? particle.ChildGraph?.Nodes.FirstOrDefault(node => CpuParticleSchema.IsRenderer(node.Kind) && node.Id.ToString("N") == drawn.Key) : null);
             if (renderer is null) continue;
             RendererBoundsPayload bounds;
-            try { bounds = RendererBounds.Resolve(renderer, gpu: true); }
+            try { bounds = RendererBounds.Resolve(RunsOnSetting.OnGpu(particle) ? RendererBounds.OnGpu(renderer) : renderer, gpu: true); }
             catch (InvalidDataException) { continue; } // the compiler says what is wrong with it
             // Another mode was chosen since: the numbers belong to another space.
             var own = drawn.Where(box => box.Camera == (bounds.Mode == "camera")).ToArray();
             if (own.Length == 0) continue;
             var seen = own.Select(box => box.Box).Aggregate((a, b) => a.With(b));
-            yield return new([], particle, renderer, seen, own.Select(box => box.Near).Aggregate((a, b) => a.With(b))) { Outside = Past(bounds, seen) };
+            yield return new([], particle, renderer, seen, own.Select(box => box.Near).Aggregate((a, b) => a.With(b))) { Outside = Past(bounds, seen), Camera = bounds.Mode == "camera" };
         }
     }
 
@@ -98,7 +101,7 @@ public static class RendererBoxCheck
     // Drawn all around a camera that moved: no fixed box holds that for long.
     private static bool FollowsCamera(MeasuredRenderer measured)
     {
-        if (RendererBounds.Resolve(measured.Renderer, gpu: true).Mode == "camera") return false;
+        if (measured.Camera) return false;
         double Size(DrawnBox box) => Enumerable.Range(0, 3).Max(axis => box.Max[axis] - box.Min[axis]);
         return Enumerable.Range(0, 3).All(axis => measured.Near.Min[axis] <= 0 && measured.Near.Max[axis] >= 0) && Size(measured.Near) * 1.5 < Size(measured.Box);
     }
@@ -116,7 +119,10 @@ public static class RendererBoxCheck
             extent[axis] = Math.Max(SmallestExtent, Math.Ceiling(Math.Round(half * (1 + Room) * 100, 4)) / 100);
         }
         NodeParameterSnapshot Vector(string id, double[] value) => new(id, "vector3", JsonSerializer.SerializeToElement(value));
-        return [.. (measured.Renderer.Parameters ?? []).Where(p => p.Id is not (RendererBounds.CenterParameterId or RendererBounds.ExtentParameterId)),
+        // An automatic box (#562, a card that runs on the GPU) becomes a fixed one.
+        NodeParameterSnapshot[] mode = !measured.Camera && LiberaFx.Converter.Cpu.RunsOnLowering.RendererKind(CpuParticleSchema.Name(measured.Renderer.Kind)) is not null
+            ? [new(RendererBounds.ModeParameterId, "string", JsonSerializer.SerializeToElement(RendererBounds.Fixed))] : [];
+        return [.. (measured.Renderer.Parameters ?? []).Where(p => p.Id is not (RendererBounds.CenterParameterId or RendererBounds.ExtentParameterId) && (mode.Length == 0 || p.Id != RendererBounds.ModeParameterId)), .. mode,
             Vector(RendererBounds.CenterParameterId, center), Vector(RendererBounds.ExtentParameterId, extent)];
     }
 }
