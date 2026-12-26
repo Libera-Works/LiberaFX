@@ -516,6 +516,46 @@ void verifyCpuSpritePrepare(const std::filesystem::path& folder)
     require(preparer.jobs() == 0, "No draws: no jobs.");
 }
 
+auto base64(const std::vector<std::uint8_t>& bytes) -> std::string
+{
+    static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    auto out = std::string{};
+    for (auto index = std::size_t{}; index < bytes.size(); index += 3) {
+        const auto left = bytes.size() - index;
+        const auto bits = std::uint32_t{bytes[index]} << 16 | (left > 1 ? std::uint32_t{bytes[index + 1]} << 8 : 0u) |
+            (left > 2 ? std::uint32_t{bytes[index + 2]} : 0u);
+        out += alphabet[bits >> 18 & 63];
+        out += alphabet[bits >> 12 & 63];
+        out += left > 1 ? alphabet[bits >> 6 & 63] : '=';
+        out += left > 2 ? alphabet[bits & 63] : '=';
+    }
+    return out;
+}
+
+// #394: the load refuses a packet that reads Seed, Alive or a Custom value from an uploaded CPU particle, which has none.
+void verifyCpuParticleReads(const std::vector<std::uint8_t>& configuration, const gpu_payload::RenderProgram& program)
+{
+    auto text = std::string(configuration.begin(), configuration.end());
+    const auto escaped = std::string("\\u002B"); // how the converter writes a '+'
+    for (auto plus = text.find(escaped); plus != std::string::npos; plus = text.find(escaped, plus)) text.replace(plus, escaped.size(), "+");
+    const auto original = base64(program.packet);
+    const auto at = text.find(original);
+    require(at != std::string::npos, "The configuration holds the packet.");
+    auto instruction = std::size_t{64}; // an attribute read, op 1; its slot is the word at 24
+    while (instruction < program.packet.size() && (program.packet[instruction] != 1 || program.packet[instruction + 1] != 0)) instruction += 32;
+    require(instruction < 64 + std::size_t{32} * program.instructions, "The packet reads an attribute.");
+    for (auto slot = 0u; slot < 12u; ++slot) {
+        auto packet = program.packet;
+        packet[instruction + 24] = static_cast<std::uint8_t>(slot);
+        auto altered = text;
+        altered.replace(at, original.size(), base64(packet));
+        auto description = draw::RenderDescription{};
+        const auto held = (kLbCpuParticleReads >> slot & 1u) != 0;
+        require((draw::describeRender(reinterpret_cast<const std::uint8_t*>(altered.data()), altered.size(), description) == Result::Ok) == held,
+            "A CPU sprite's packet reads only what an uploaded particle has: slot " + std::to_string(slot));
+    }
+}
+
 // #151 2b: a compiled CPU sprite carries its Render Graph as a GPU Render-stage packet too (the GPU sprite path).
 void verifyCpuSpriteGpuProgram(const std::filesystem::path& folder)
 {
@@ -542,6 +582,9 @@ void verifyCpuSpriteGpuProgram(const std::filesystem::path& folder)
                 require(program.slots[slot] == item.renderSlots[slot], "GPU and CPU sprite slots match.");
             require(item.gpuRenderGraph->positionSource != draw::CpuSpriteGpuProgram::PositionSource::None ||
                     !item.gpuRenderGraph->boundsFallback.empty(), "A CPU sprite without CPU bounds says why.");
+            require((program.reads & ~kLbCpuParticleReads) == 0 && (program.reads & 1u << gpu::kLbGpuParticlePositionSlot) != 0,
+                "The packet's reads are known.");
+            if (sprites == 1) verifyCpuParticleReads(*configuration, program);
         }
     }
     require(sprites > 0, "CpuSpriteRenderGraph has a CPU sprite.");

@@ -124,6 +124,8 @@ def render_cpp(rows, attributes) -> str:
              f"inline constexpr std::uint32_t kLbGpuParticleWords = {stride(rows) // LANE_BYTES}u;", "",
              "// Where each fixed attribute starts in the record, in bytes."]
     lines += [f"inline constexpr std::uint32_t kLbGpuParticle{item['id']}Offset = {item['offset']}u;" for item in attributes]
+    lines += ["", "// The packet slot of each fixed attribute."]
+    lines += [f"inline constexpr std::uint32_t kLbGpuParticle{item['id']}Slot = {item['slot']}u;" for item in attributes]
     lines += ["", "// Value types by packet slot: " + ", ".join(item["id"] for item in attributes) + ".",
               f"inline constexpr std::array<std::uint32_t, {len(attributes)}> kLbGpuAttributeTypes = {{", f"    {types}", "};", "",
               "struct LbGpuParticle final {"]

@@ -461,9 +461,9 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
 // inputs (op 2) the kernel provides.
 template <typename Uniform>
 auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& layout, std::uint32_t stride,
-    const Uniform& uniform, std::uint32_t customWords, std::uint32_t& writes) -> bool
+    const Uniform& uniform, std::uint32_t customWords, std::uint32_t& writes, std::uint32_t& reads) -> bool
 {
-    writes = 0;
+    writes = reads = 0;
     auto words = Words(bytes.data() + kHeader + std::size_t{kInstruction} * layout.count, layout.constants, layout.registers);
     for (auto n = 0u; n < layout.count; ++n)
     {
@@ -482,6 +482,7 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
             return false;
         if (op != 18 && !words.write(instruction.dst, type)) return false;
         writes += op == 18 ? 1u : 0u;
+        if (op == 1 && aux <= 11) reads |= 1u << aux;
     }
     return true;
 }
@@ -515,7 +516,7 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
         return (aux >= 13 && aux <= 20) || aux == 22 || aux == 23 || (aux == 24 && type == 5);
     };
     auto writes = 0u;
-    if (!renderInstructions(out.packet, layout, out.stride, uniform, customWords, writes))
+    if (!renderInstructions(out.packet, layout, out.stride, uniform, customWords, writes, out.reads))
         return reader.fail(where, "the Render Graph packet contains an unsupported instruction", Result::UnsupportedBinary);
     if (writes == 0) return reader.fail(where, "the Render Graph writes no output");
     struct Slot { const char* id; std::uint32_t width; std::int32_t offset; };
@@ -603,8 +604,8 @@ auto customTopology(Reader& reader, const json::Value& value, const std::string&
     // Inputs: time (1) and the topology inputs (32 + k); no view or draw rows.
     const auto inputCount = static_cast<std::uint32_t>(out.inputs.size());
     const auto uniform = [inputCount](std::uint32_t aux, std::uint32_t) { return aux == 1 || (aux >= 32 && aux < 32 + inputCount); };
-    auto writes = 0u;
-    if (!renderInstructions(out.packet, layout, out.stride, uniform, 0u, writes))
+    auto writes = 0u, reads = 0u;
+    if (!renderInstructions(out.packet, layout, out.stride, uniform, 0u, writes, reads))
         return reader.fail(where + ".packet", "the Custom Topology packet contains an unsupported instruction");
     return true;
 }

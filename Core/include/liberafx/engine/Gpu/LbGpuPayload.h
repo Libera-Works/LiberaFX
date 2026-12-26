@@ -104,6 +104,7 @@ struct Constraints final {
 struct RenderProgram final {
     std::vector<std::uint8_t> packet;
     std::uint32_t stride = 0, instructions = 0, registers = 0;
+    std::uint32_t reads = 0; // bit s: the packet reads the fixed attribute of slot s (Editor/Assets/Gpu/Layout.json)
     std::array<std::int32_t, 6> slots{-1, -1, -1, -1, -1, -1};
 };
 

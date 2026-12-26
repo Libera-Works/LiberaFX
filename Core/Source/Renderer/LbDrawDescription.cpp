@@ -2,6 +2,7 @@
 // engine shares. Ribbon renderers (cpuParticles[] kind "ribbon") are read in LbDrawDescriptionRibbon.cpp.
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Particles/LbParticleSort.h"
+#include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "LbDrawDescriptionDetail.h"
 #include "../Gpu/LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
@@ -354,6 +355,10 @@ auto cpuRendererGpu(Reader& reader, const json::Value& item, const std::string& 
     if (!gpu_payload::detail::renderProgram(reader, graph, where, kind, false, *program,
             out.customStride))
         return false;
+    // #394: an uploaded CPU particle has no Seed, Alive or Custom0..2 of its own (docs/design/particle-layout.md, "Uploaded CPU particles"):
+    // its seed and Custom values are CustomData words, and another value uses the place.
+    if (program->reads & ~kLbCpuParticleReads)
+        return reader.fail(where, "the packet reads Seed, Alive or a Custom value from the particle, where a CPU particle has none");
     const auto& inputs = graph["cpuInputs"];
     if (!inputs.isArray()) return reader.fail(where + ".cpuInputs", "must be an array");
     for (auto index = std::size_t{}; index < inputs.size(); ++index)

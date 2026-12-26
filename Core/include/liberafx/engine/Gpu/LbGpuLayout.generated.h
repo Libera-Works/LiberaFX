@@ -26,6 +26,20 @@ inline constexpr std::uint32_t kLbGpuParticleCustom0Offset = 60u;
 inline constexpr std::uint32_t kLbGpuParticleCustom1Offset = 72u;
 inline constexpr std::uint32_t kLbGpuParticleCustom2Offset = 76u;
 
+// The packet slot of each fixed attribute.
+inline constexpr std::uint32_t kLbGpuParticlePositionSlot = 0u;
+inline constexpr std::uint32_t kLbGpuParticleVelocitySlot = 1u;
+inline constexpr std::uint32_t kLbGpuParticleColorSlot = 2u;
+inline constexpr std::uint32_t kLbGpuParticleSizeSlot = 3u;
+inline constexpr std::uint32_t kLbGpuParticleRotationSlot = 4u;
+inline constexpr std::uint32_t kLbGpuParticleAgeSlot = 5u;
+inline constexpr std::uint32_t kLbGpuParticleLifetimeSlot = 6u;
+inline constexpr std::uint32_t kLbGpuParticleAliveSlot = 7u;
+inline constexpr std::uint32_t kLbGpuParticleSeedSlot = 8u;
+inline constexpr std::uint32_t kLbGpuParticleCustom0Slot = 9u;
+inline constexpr std::uint32_t kLbGpuParticleCustom1Slot = 10u;
+inline constexpr std::uint32_t kLbGpuParticleCustom2Slot = 11u;
+
 // Value types by packet slot: Position, Velocity, Color, Size, Rotation, Age, Lifetime, Alive, Seed, Custom0, Custom1, Custom2.
 inline constexpr std::array<std::uint32_t, 12> kLbGpuAttributeTypes = {
     5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u, 0u, 0u, 0u

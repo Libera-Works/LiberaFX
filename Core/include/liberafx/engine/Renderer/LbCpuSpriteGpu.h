@@ -16,6 +16,11 @@ namespace liberafx {
 
 // Words of one GPU particle (gpu/LbGpuLayout.generated.h).
 inline constexpr std::size_t kLbCpuSpriteGpuParticleWords = gpu::kLbGpuParticleWords;
+// The fixed attributes an uploaded CPU particle has, one bit for each packet slot (RenderProgram::reads). Its Seed and its
+// Particle Custom values are CustomData words, and only living particles are uploaded.
+inline constexpr std::uint32_t kLbCpuParticleReads = 1u << gpu::kLbGpuParticlePositionSlot | 1u << gpu::kLbGpuParticleVelocitySlot |
+    1u << gpu::kLbGpuParticleColorSlot | 1u << gpu::kLbGpuParticleSizeSlot | 1u << gpu::kLbGpuParticleRotationSlot |
+    1u << gpu::kLbGpuParticleAgeSlot | 1u << gpu::kLbGpuParticleLifetimeSlot;
 
 // Render Particle Seed of the CPU Render Graph: SplitMix64 of the particle ID, in [0, 1).
 LIBERA_RUNTIME_CORE_API auto renderParticleSeed(std::uint64_t id) noexcept -> double;
