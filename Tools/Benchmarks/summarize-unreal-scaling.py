@@ -37,7 +37,7 @@ PARTS = [
     ('game', 'prepare: read and pack, until all threads are done', ['Libera_ParallelFor']),
     ('all', 'read and pack of one draw', ['Libera_CpuSprite_ReadPack']),
     ('game', 'prepare: list the draws', ['Libera_Prepare_Collect']),
-    ('game', 'complete the effects (all of the next ten)', ['Libera_CompleteEffect']),
+    ('game', 'complete the effects (all of the next nine)', ['Libera_CompleteEffect']),
     ('game', 'effect: its draws (all of the next five)', ['Libera_StageDraws']),
     ('game', 'effect: procedural update', ['Libera_Procedural_Update']),
     ('game', 'draw: write its material', ['Libera_CpuSprite_BindMaterial']),
