@@ -243,8 +243,10 @@ void ULiberaSpawnableComponent::OnUnregister()
 void ULiberaSpawnableComponent::OnRegister()
 {
     Super::OnRegister();
+#if WITH_EDITOR // the engine has the event, and the preview of another renderer, only there
     // It stays while the component is not registered, as it is while the scene is replaced.
     if (!SceneReplaced.IsValid()) SceneReplaced = FWorldDelegates::OnPreRecreateScene.AddUObject(this, &ULiberaSpawnableComponent::BeforeNewScene);
+#endif
 }
 
 void ULiberaSpawnableComponent::BeforeNewScene(UWorld* world)

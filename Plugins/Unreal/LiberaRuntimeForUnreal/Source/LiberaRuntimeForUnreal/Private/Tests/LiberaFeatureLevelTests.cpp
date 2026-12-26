@@ -123,6 +123,7 @@ bool FLiberaGpuBelowSm5Test::RunTest(const FString&)
     return !HasAnyErrors();
 }
 
+#if WITH_EDITOR // a packaged game has no such preview, and the engine no such event
 // The editor's preview of another renderer changes the level of a world whose effects play. feature-levels-unreal.lfxp: at the mobile
 // renderer red and blue, at the others red, green and a GPU sprite. What is off was not read, so the effect begins again.
 // The scene stays the one of SM5 and no view draws it: the engine would need the global shaders of ES3.1, which an editor for SM5 has not loaded.
@@ -210,4 +211,5 @@ bool FLiberaRendererChangesTest::RunTest(const FString&)
     world->DestroyWorld(false);
     return !HasAnyErrors();
 }
+#endif
 #endif
