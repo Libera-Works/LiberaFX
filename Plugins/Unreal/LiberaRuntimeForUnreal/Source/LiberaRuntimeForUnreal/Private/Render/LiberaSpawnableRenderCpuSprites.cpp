@@ -496,6 +496,7 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
     draw.materialRandoms = !system.ProceduralMaterial.IsEmpty() && !out.bValues;
     if (out.bValues && count > 0)
     {
+        LiberaHandoffTimings::GValueParticles.fetch_add(count, std::memory_order_relaxed);
         draw.localTime = localTime;
         draw.materialSlots = system.MaterialCustomSlots.GetData();
         draw.materialSlotCount = static_cast<uint32>(16 + extraCount);

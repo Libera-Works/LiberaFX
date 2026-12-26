@@ -34,6 +34,10 @@ inline double Seconds(EStage stage)
 inline std::atomic<bool> GDigestEnabled{false};
 inline std::atomic<uint64> GDigest{1469598103934665603ull};
 inline std::atomic<uint64> GPreparedTaken{0};
+// Tests, #394: how often a Procedural Material was written into the material of a draw, and how many CPU sprite particles
+// were prepared with the values that a material reads from the CPU.
+inline std::atomic<uint64> GMaterialWrites{0};
+inline std::atomic<uint64> GValueParticles{0};
 inline void MixDigest(const void* data, SIZE_T size)
 {
     if (!GDigestEnabled.load(std::memory_order_relaxed)) return;

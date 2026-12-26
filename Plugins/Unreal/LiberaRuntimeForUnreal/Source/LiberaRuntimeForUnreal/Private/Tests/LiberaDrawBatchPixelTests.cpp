@@ -17,6 +17,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaCpuSpriteBatches.h"
+#include "Transport/LiberaHandoffTimings.h"
 #include "RenderingThread.h"
 #include "UObject/UObjectIterator.h"
 #include "Engine/Texture2D.h"
@@ -181,7 +182,9 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
         effects[2]->Stop();
         if (!test.TestEqual(TEXT("Play again"), effects[2]->Play(), ELiberaRuntimeResult::Ok)) return false;
     }
+    LiberaHandoffTimings::GValueParticles = 0;
     frames(30, false);
+    if (readsTime) test.TestTrue(*(name + TEXT(": its particles carry their time")), LiberaHandoffTimings::GValueParticles.load() > 0);
     frames(2, true);
     auto batches = 0, members = 0;
     LiberaCpuSpriteBatches::Stats(world, batches, members);
@@ -267,6 +270,13 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
     {
         batching->Set(1, ECVF_SetByCode);
         keeps(TEXT("an animated value"));
+        // #394: a material that stays the same is not written again, and one that reads no Custom value and no time of its own
+        // particles gets none.
+        LiberaHandoffTimings::GMaterialWrites = 0;
+        LiberaHandoffTimings::GValueParticles = 0;
+        frames(10, false);
+        test.TestEqual(*(name + TEXT(": writes of a material that stays the same")), LiberaHandoffTimings::GMaterialWrites.load(), uint64(0));
+        test.TestEqual(*(name + TEXT(": particles with material values that nothing reads")), LiberaHandoffTimings::GValueParticles.load(), uint64(0));
         return true;
     }
 

@@ -30,9 +30,17 @@ uint64 Mix(uint64 hash, uint64 value)
     return hash;
 }
 
+// Eight bytes at once: each draw makes its key every frame, and a CRC of each value was most of that (#394).
 uint64 MixBytes(uint64 hash, const void* data, int32 bytes)
 {
-    return Mix(hash, FCrc::MemCrc32(data, bytes));
+    const auto* from = static_cast<const uint8*>(data);
+    for (; bytes > 0; from += sizeof(uint64), bytes -= sizeof(uint64))
+    {
+        auto part = uint64{};
+        FMemory::Memcpy(&part, from, FMath::Min<int32>(bytes, sizeof(uint64)));
+        hash = Mix(hash, part * 0x9ddfea08eb382d69ull);
+    }
+    return hash;
 }
 
 // The parameters a draw's own particle values set (the batch sets its own).

@@ -1,4 +1,5 @@
 #include "LiberaProceduralScope.h"
+#include "Transport/LiberaHandoffTimings.h"
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "LiberaProceduralScopeInternal.h"
@@ -433,6 +434,7 @@ bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialIn
     // The material keeps the textures it shows alive, so an equal address is the same texture.
     if (last && last->IsSet() && **last == binding) return true;
     if (last) *last = binding;
+    LiberaHandoffTimings::GMaterialWrites.fetch_add(1, std::memory_order_relaxed);
     static const FName program(TEXT("PixelProgram")), count(TEXT("PixelCount")), result(TEXT("PixelOutput")), time(TEXT("PixelTime")),
         emission(TEXT("Emission")), cutoff(TEXT("Cutoff")), metres(TEXT("MetresPerUnit"));
     material->SetTextureParameterValue(program, binding.Program);
