@@ -80,7 +80,6 @@ namespace LiberaFx.Unity
         internal Texture texture;
         internal Material material;
         internal string textureProperty;
-        internal Camera camera;
         internal string proceduralTexture;
         internal string proceduralMaterial;
         internal bool useProceduralShader;
@@ -97,7 +96,7 @@ namespace LiberaFx.Unity
         /// the inputs that feed its material parameters.
         /// </summary>
         internal static LiberaFxPreparedRibbon Prepare(LiberaFxRenderNodePayload node, Texture texture, Material material,
-            string textureProperty, Camera camera, bool useProceduralShader = false,
+            string textureProperty, bool useProceduralShader = false,
             LiberaFxPreparedTextureParameter[] textureParameters = null,
             string[] materialParameterPropertyNames = null)
         {
@@ -119,7 +118,7 @@ namespace LiberaFx.Unity
             var prepared = new LiberaFxPreparedRibbon
             {
                 description = ribbon, texture = texture, material = material,
-                textureProperty = textureProperty, camera = camera,
+                textureProperty = textureProperty,
                 proceduralTexture = node.proceduralTexture,
                 proceduralMaterial = node.proceduralMaterial,
                 useProceduralShader = useProceduralShader,

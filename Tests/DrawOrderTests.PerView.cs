@@ -50,6 +50,9 @@ public static partial class DrawOrderTests
     /// <summary>#285 per-view-metaball.lfxp: the DirectMetaball sample's surface at the owner, its Radius the same camera scale.</summary>
     public const string PerViewMetaballFixture = "per-view-metaball.lfxp";
 
+    /// <summary>#566 per-view-slot-metaball.lfxp: that surface under the Distortion slot: one texture for every camera, so it follows one camera.</summary>
+    public const string PerViewSlotMetaballFixture = "per-view-slot-metaball.lfxp";
+
     /// <summary>#300 per-view-metaball-material.lfxp: that surface with a constant Engine Material (builtin:unlit-color).</summary>
     public const string PerViewMetaballMaterialFixture = "per-view-metaball-material.lfxp";
 
@@ -340,6 +343,20 @@ public static partial class DrawOrderTests
             }).ToArray()
         };
         WritePerViewFixture(directory, PerViewMetaballFixture, surface, "cpu");
+        WritePerViewFixture(directory, PerViewSlotMetaballFixture, surface with
+        {
+            Nodes = surface.Nodes.Select(node => node.Kind != DirectDrawSchema.Kind ? node : node with
+            {
+                ChildGraph = node.ChildGraph! with
+                {
+                    Nodes = node.ChildGraph.Nodes.Select(item => !DrawOrder.IsRenderer(item.Kind) ? item : item with
+                    {
+                        Parameters = [.. (item.Parameters ?? []).Where(parameter => parameter.Id != RenderTargets.ParameterId),
+                            FadeValue(RenderTargets.ParameterId, "string", "Distortion")]
+                    }).ToArray()
+                }
+            }).ToArray()
+        }, "cpu");
         // The sample's Direct Draw has no Material pin: its renderer gets one from a Material input.
         var ball = surface.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind);
         var input = MakeFadeNode("CpuParticleInputMaterial");

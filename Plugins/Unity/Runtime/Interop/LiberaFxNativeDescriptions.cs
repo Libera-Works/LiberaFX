@@ -294,7 +294,7 @@ namespace LiberaFx.Unity
         internal const uint ResourceGenerated = 1u << 0;
         internal const uint RendererFrameBlend = 1u << 0, RendererHasSpriteAnimation = 1u << 1,
             RendererHasProceduralMaterial = 1u << 2, RendererHasProceduralTexture = 1u << 3, RendererHasModel = 1u << 4,
-            RendererModelBillboard = 1u << 5, RendererHasBounds = 1u << 6, RendererHasProceduralModel = 1u << 7;
+            RendererHasBounds = 1u << 6, RendererHasProceduralModel = 1u << 7;
         internal const uint TopologyIncludeSelf = 1u << 0, TopologyCameraFacing = 1u << 1, TopologyCrossRibbon = 1u << 2,
             TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
             TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,
@@ -324,7 +324,7 @@ namespace LiberaFx.Unity
         internal const uint BoundsAuto = 0, BoundsFixed = 1, BoundsCamera = 2;
         internal const uint DrawHasDrawMatrix = 1u << 0, DrawHasSpriteAnimation = 1u << 1, DrawHasProceduralTexture = 1u << 2,
             DrawHasProceduralMaterial = 1u << 3, DrawHasProceduralModel = 1u << 4, DrawFrameBlend = 1u << 5,
-            DrawModelBillboard = 1u << 6, DrawHasRenderGraph = 1u << 7;
+            DrawHasRenderGraph = 1u << 7;
         internal const uint DrawStringMaterial = 0, DrawStringTargetSlot = 1, DrawStringText = 2, DrawStringModelAsset = 3, DrawStringUnmerged = 6,
             DrawStringRenderer = 7; // #302
         internal const uint ListMaterials = 0, ListTextures = 1, ListInputs = 2, ListModelMaterials = 3, ListModelTextures = 4,

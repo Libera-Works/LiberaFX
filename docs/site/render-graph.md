@@ -434,8 +434,8 @@ into a texture or on another display. **Effect Camera Override** on `LiberaFxEff
 | Engine | Camera used for Render View |
 |---|---|
 | Unreal Engine | Sprites, models, ribbons and metaballs: every view being rendered (each camera, scene capture and editor viewport). Decals and render-target slots: one render camera — the effect component's **Effect Camera Override**, else the player camera, else the active level editor viewport. |
-| Unity | Sprites, models, ribbons and metaballs: each camera that renders the effect (only the assigned camera when one is set). Decals: the assigned camera, else `Camera.main`. |
-| Godot | Sprites, models, ribbons and metaballs: each `Camera3D` that renders the effect. Decals: the viewport's active `Camera3D`. |
+| Unity | Sprites, models, ribbons and metaballs: each camera that renders the effect. Decals, and CPU cards under a render-target slot: one camera — the effect's **Effect Camera Override**, else the `Game` camera [above](#camera-matrix-in-simulation-graphs). The `MainCamera` tag is not needed. |
+| Godot | Sprites, models, ribbons and metaballs: each `Camera3D` that renders the effect. Decals, and CPU cards under a render-target slot: the viewport's active `Camera3D`. |
 
 A scope whose [render view](#render-view) is not `Game` uses the camera that
 draws that view instead, in every engine.

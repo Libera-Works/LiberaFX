@@ -283,7 +283,6 @@ namespace LiberaFx.Unity
             {
                 nodeId = draw.nodeId, kind = "model",
                 assetPath = asset.Length == 0 && proceduralModel != null ? "builtin:procedural-model" : asset,
-                billboard = (info.flags & NativeDescriptions.DrawModelBillboard) != 0,
                 materials = Materials(description, draw.index, NativeDescriptions.ListModelMaterials),
                 textures = Textures(description, draw.index, NativeDescriptions.ListModelTextures),
                 inputs = Inputs(description, draw.index, NativeDescriptions.ListModelInputs),

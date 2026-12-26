@@ -77,7 +77,7 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException("Could not read CPU particle Render Graph inputs: " + result);
                 }
                 renderGraph.SetContext(drawMatrix, 1f);
-                renderGraph.SetView(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main), effectToWorld);
+                renderGraph.SetView(LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent), effectToWorld);
                 renderGraph.SetHost(host, containerId, instanceId);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
                 var stride = renderGraph.Stride;

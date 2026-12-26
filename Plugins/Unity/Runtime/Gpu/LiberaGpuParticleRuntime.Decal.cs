@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
             if (decalProjectors == null) return;
             PlaceDecals();
             LiberaFxLodViews.WarnDecalCameras(gpuProgram.DecalViewDependent, drawSort, transform); // #285
-            var view = LiberaFxRenderViewFilter.CameraFor(drawSort.renderView, camera ? camera : Camera.main);
+            var view = LiberaFxRenderViewFilter.EffectCamera(drawSort.renderView, transform, gpuProgram.DecalViewDependent, camera);
             if (EvaluateRenderGraph(state, view, elapsed, billboardSizeScale, effectToWorld, drawRows))
             {
                 state.MarkSubmitted();

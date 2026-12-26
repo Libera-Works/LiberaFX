@@ -124,6 +124,19 @@ namespace LiberaFx.Unity
             return fallback;
         }
 
+        /// <summary>
+        /// #566: the camera of a part that is built once for every camera (a decal, a CPU renderer's Render Texture slot): the camera
+        /// given, else for Game the effect's (LiberaFxEffect.ResolveEffectCamera), for another view the first that draws it. A
+        /// part that does not read the camera (viewDependent, LIBERA_VIEW_DEPENDENT_* bits) does not search for the effect.
+        /// </summary>
+        internal static Camera EffectCamera(string view, Transform owner, uint viewDependent, Camera given = null)
+        {
+            if (given) return CameraFor(view, given);
+            if ((viewDependent & NativeDescriptions.ViewDependentPerCamera) == 0) return CameraFor(view, Camera.main);
+            var effect = owner ? owner.GetComponentInParent<LiberaFxEffect>(true) : null;
+            return CameraFor(view, effect ? effect.ResolveEffectCamera() : Camera.main);
+        }
+
         private static byte[] ViewBytes(string view)
         {
             if (!viewBytes.TryGetValue(view, out var bytes)) viewBytes[view] = bytes = NativeRenderViews.Utf8(view);

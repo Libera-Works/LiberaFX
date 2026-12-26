@@ -20,7 +20,6 @@ namespace LiberaFx.Unity
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderInputPayload[] inputs;
         public LiberaFxRenderTexturePayload[] textures;
-        public bool billboard;
         public bool previewOnly;
         public string text;
         public double size;
@@ -86,8 +85,6 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedRibbon ribbon;
         public LiberaFxRenderNodePayload debugDraw;
         public string nodeId;
-        public bool billboard;
-        public Camera billboardCamera;
         public Mesh mesh;
         public Material[] materials;
         public string[] tintPropertyNames;
@@ -217,7 +214,6 @@ namespace LiberaFx.Unity
         // #151 fix 2b, #285 stage 2: a CPU Sprite or Model Renderer's GPU program (null: it draws on the CPU path).
         public LiberaFxCpuSpriteGpuProgram cpuSpriteGpu;
         public byte[] renderGraph;
-        public Camera billboardCamera;
         public LiberaFxMaterialParameters materialParameters; // #300 Sprite / Model (null: none)
         // A Sprite: its material (sprite-materials.md) and whether the flipbook crossfades frames.
         public LiberaFxPreparedSpriteMaterial spriteMaterial;

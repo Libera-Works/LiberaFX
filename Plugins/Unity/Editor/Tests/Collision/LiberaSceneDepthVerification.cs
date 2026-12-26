@@ -13,7 +13,7 @@ namespace LiberaFx.Unity.Editor
     /// sixteen GPU particles fall from z = 2 along effect -z (the Unity basis keeps effect axes = Unity axes)
     /// and Collide with the depth of the plane z = 0 seen from z = 5, injected through LiberaFxSceneDepth.SetForTest.
     /// Fixtures: CommentImageSmokeTests --scene-depth-fixtures DIR; set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES=DIR.
-    /// RunCapture (built-in pipeline) and RunUrp take the depth from the main camera instead, which LiberaFxSceneDepth
+    /// RunCapture (built-in pipeline) and RunUrp take the depth from the effects' camera instead, which LiberaFxSceneDepth
     /// captures by itself: a floor at z = 0 seen from z = 5, with a step .5 m high in one quarter of the picture. One effect
     /// falls onto the step and one onto the floor in the opposite quarter, so a picture read upside down or mirrored fails.
     /// Then the picture is looked up at both places for each rendering path and target, and the capture ends with its readers.
@@ -32,7 +32,8 @@ namespace LiberaFx.Unity.Editor
         static int startFrame;
         static string passed;
         static bool capture, longSteps, chosen;
-        static Camera first;
+        static Camera first, shown;
+        static int change;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "scene-depth-verification.txt");
 
         static LiberaSceneDepthVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -145,6 +146,8 @@ namespace LiberaFx.Unity.Editor
                     var second = new GameObject("Second camera").AddComponent<Camera>();
                     second.transform.SetPositionAndRotation(first.transform.position, first.transform.rotation);
                     second.tag = "MainCamera";
+                    shown = second;
+                    change = 0;
                     startFrame = Time.frameCount;
                     EditorApplication.update += CheckChange;
                     return;
@@ -155,22 +158,46 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
-        // The game shows another main camera while the effects read: the depth comes from that one.
+        // The game shows another camera while the effects read: the depth comes from that one. The depth is the one of the effects'
+        // camera (#566): then a camera without the MainCamera tag, one that draws into a texture, and Effect Camera Override of a camera
+        // that is off, beside the one before.
         static void CheckChange()
         {
-            Camera.main.Render();
+            shown.Render();
             if (Time.frameCount < startFrame + 5) return;
-            EditorApplication.update -= CheckChange;
             try
             {
-                Require(Camera.main != first && LiberaFxSceneDepth.IsValid && LiberaFxSceneDepth.Describe().Contains("captured " + Camera.main.name + ","),
-                    "The new main camera gives the depth: " + LiberaFxSceneDepth.Describe());
+                Require(LiberaFxSceneDepth.IsValid && LiberaFxSceneDepth.Describe().Contains("captured " + shown.name + ","),
+                    shown.name + " gives the depth: " + LiberaFxSceneDepth.Describe());
                 Require((first.depthTextureMode & DepthTextureMode.Depth) == 0, "The camera before has its own depth mode again.");
+                if (change < 3)
+                {
+                    first = shown;
+                    first.enabled = change == 2; // the override is beside it
+                    shown = new GameObject(new[] { "Camera without a tag", "Texture camera", "Override camera" }[change]).AddComponent<Camera>();
+                    shown.transform.SetPositionAndRotation(first.transform.position, first.transform.rotation);
+                    if (change == 1) shown.targetTexture = new RenderTexture(320, 200, 24);
+                    if (change == 2)
+                    {
+                        shown.enabled = false;
+                        foreach (var (effect, _) in effects) effect.EffectCameraOverride = shown;
+                    }
+                    ++change;
+                    startFrame = Time.frameCount;
+                    return;
+                }
+                EditorApplication.update -= CheckChange;
+                shown.enabled = true;
+                shown.tag = "MainCamera"; // for the checks of the end
                 foreach (var (effect, _) in effects) effect.Stop();
                 startFrame = Time.frameCount;
                 EditorApplication.update += CheckEnd;
             }
-            catch (Exception error) { Finish(error); }
+            catch (Exception error)
+            {
+                EditorApplication.update -= CheckChange;
+                Finish(error);
+            }
         }
 
         // Nobody reads the depth any more: the capture and the camera's extra depth pass have ended. A camera that the game

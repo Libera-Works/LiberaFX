@@ -73,7 +73,7 @@ namespace LiberaFx.Unity
             if (total > 0) ReadParticles(host, containerId, instanceId, total, customStride);
             // #285: the camera this copy is built for, when the card is split per camera; else the Render View's (#128).
             var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
-            var camera = own ? own : LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main);
+            var camera = own ? own : LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent);
             var view = LiberaGpuParticleRuntime.RenderView(camera, effectToWorld);
             LiberaGpuParticleRuntime.RenderProjection(camera, effectToWorld, gpuProjection);
             var quality = host.HostQuality;

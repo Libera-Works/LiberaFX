@@ -126,7 +126,7 @@ namespace LiberaFx.Unity
                     ValidateMappedPropertyType(planeMaterial, unityPropertyName, input.materialParameter.name, propertyKind);
                     planeMatPropNames.Add(unityPropertyName);
                 }
-                var ribbon = LiberaFxPreparedRibbon.Prepare(node, planeTexture, planeMaterial, "_MainTex", LiberaFxRibbonRenderer.AnyCamera(),
+                var ribbon = LiberaFxPreparedRibbon.Prepare(node, planeTexture, planeMaterial, "_MainTex",
                     useProceduralShader, planeTexParams.ToArray(), planeMatPropNames.ToArray());
                 ribbon.sort = node.sort ?? LiberaFxDrawSort.None;
                 return new LiberaFxPreparedRenderNode
@@ -258,17 +258,13 @@ namespace LiberaFx.Unity
                 materialParameterPropertyNames[inputIndex] = unityPropertyName;
             }
 
-            if (node.billboard && !Camera.main)
-                throw new InvalidOperationException("A billboard draw requires an enabled MainCamera before Play.");
             return new LiberaFxPreparedRenderNode
             {
                 nodeId = node.nodeId,
-                billboard = node.billboard,
                 mesh = asset.mesh,
                 materials = resolvedMaterials,
                 tintPropertyNames = tintPropertyNames,
                 materialParameterPropertyNames = materialParameterPropertyNames,
-                billboardCamera = node.billboard ? Camera.main : null,
                 inputs = node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>(),
                 textures = textureParameters.ToArray(),
                 generatedTextures = generatedParameters.ToArray()

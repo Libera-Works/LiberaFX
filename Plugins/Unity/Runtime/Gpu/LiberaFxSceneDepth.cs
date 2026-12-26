@@ -12,7 +12,7 @@ namespace LiberaFx.Unity
     // from the bottom row up; the view that belongs to such a picture has its y axis pointing down.
     //
     // Capture(camera) linearizes the camera's depth texture after the camera renders (added
-    // automatically for the main camera when a program reads Scene Depth). It goes on only
+    // automatically for the effect's camera when a program reads Scene Depth). It goes on only
     // while something reads the depth. URP takes its depth texture away when the camera ends: LiberaFxSceneDepthPass
     // (LiberaFx.Unity.Universal) records the linearization before that. Custom pipelines can call Linearize from their
     // own pass instead.
@@ -41,8 +41,8 @@ namespace LiberaFx.Unity
         static ComputeShader linearize;
         static Camera captured;
         const int UnusedFrames = 10; // the capture ends this many frames after the last reader asked for it
-        static int lastWanted;
-        static bool automatic; // the main camera, captured because a reader asked; not a camera of the game's choice
+        static int lastWanted, lastNamed;
+        static bool automatic; // an effect's camera, captured because a reader asked; not a camera of the game's choice
         static bool addedDepthMode;
         static bool recorded; // the pipeline's own pass has linearized the captured camera's depth
         static bool supplied; // SetForTest / a custom pipeline owns the depth
@@ -83,15 +83,17 @@ namespace LiberaFx.Unity
             RenderPipelineManager.endCameraRendering += RenderedScriptable;
         }
 
-        // A reader needs the depth in this frame: the main camera is captured when nothing supplies one.
-        internal static void Want()
+        // A reader needs the depth in this frame: its effect's camera (LiberaFxEffect.ResolveEffectCamera) is captured when nothing
+        // supplies one. All readers share one picture: with effects of different cameras it stays with the camera it has, until no
+        // reader names that one any more (#566).
+        internal static void Want(Camera camera)
         {
             lastWanted = Time.frameCount;
-            var main = Camera.main;
-            if (automatic && main && main != captured) Release(); // the game shows another main camera now
+            if (automatic && camera && camera != captured && Time.frameCount - lastNamed > 1) Release(); // the game shows another camera now
             if (captured) AskForDepth(true);
-            if (HasSource || !main) return;
-            Capture(main);
+            if (camera && (camera == captured || !HasSource)) lastNamed = Time.frameCount;
+            if (HasSource || !camera) return;
+            Capture(camera);
             automatic = captured;
         }
 

@@ -270,12 +270,9 @@ namespace LiberaFx.Unity
                     Array.Copy(extraBatch, 0, extraPixels, checked(first * extraCount), checked((int)written * extraCount));
                 }
             }
-            // #128: the camera that draws the scope's Render View (Game: the billboard camera, else Camera.main).
-            var cam = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView,
-                definition.billboardCamera ? definition.billboardCamera : Camera.main);
-            // #285: a card split per camera builds this copy for its camera.
+            // #285: a card split per camera builds this copy for its camera; else the camera that draws the scope's Render View (#128).
             var own = LiberaFxLodViews.BuildCamera(definition.sort, parent);
-            if (own) cam = own;
+            var cam = own ? own : LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent);
             drawnOnGpu = false;
             if (gpuSprites == null || !LiberaFxCpuSpriteGpu.Enabled) LiberaFxCpuSpriteBatches.Leave(batchMember); // #265
             if (gpuSprites != null && LiberaFxCpuSpriteGpu.Enabled)

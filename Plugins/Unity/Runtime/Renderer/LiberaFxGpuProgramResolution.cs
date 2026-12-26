@@ -56,7 +56,6 @@ namespace LiberaFx.Unity
                 {
                     nodeId = nodeId, kind = "model",
                     assetPath = payload.String(NativeDescriptions.StringRendererModelAsset, index, 0),
-                    billboard = (renderer.flags & NativeDescriptions.RendererModelBillboard) != 0,
                     materials = RendererMaterials(payload, index, NativeDescriptions.ListModelMaterials, renderer.modelMaterialCount),
                     textures = RendererTextures(payload, index, NativeDescriptions.ListModelTextures, renderer.modelTextureCount),
                     inputs = RendererInputs(payload, index, NativeDescriptions.ListModelInputs, renderer.modelInputCount)

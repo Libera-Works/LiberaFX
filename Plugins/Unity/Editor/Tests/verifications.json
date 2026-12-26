@@ -1728,6 +1728,16 @@
       "timeoutSeconds": 600,
       "$comment": "#285 the warning about a decal that reads the camera, in play mode with real frames: none when one camera takes over from another in one frame, one when two cameras draw in the same frame, also with nothing but decals in the scene."
     },
+    "LiberaFx.Unity.Editor.LiberaEffectCameraVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#566 decals (CPU and GPU) and a CPU card under a Render Texture slot follow the effect's camera: the override, else the screen's camera with or without a tag, else one into a texture. Needs URP."
+    },
     "LiberaFx.Unity.Editor.LiberaTextureCameraVerification.Run": {
       "group": true,
       "loop": true,

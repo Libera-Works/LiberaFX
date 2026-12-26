@@ -85,9 +85,12 @@ namespace LiberaFx.Unity
                     if (topology.Links == 0) topology.Build(state.particles, program.capacity, time, drawRows, null, effectToWorld, qualityTier, finish, stage);
                 return;
             }
-            // #128: a Ribbon renderer's Render Graph runs once per build, for the step's camera (else Camera.main), with the
+            // #128: a Ribbon renderer's Render Graph runs once per build, for the step's camera (else the effect's), with the
             // sprite Render Graph's view in effect world and quality tier.
-            var view = LiberaFxRenderViewFilter.CameraFor(drawSort.renderView, camera ? camera : Camera.main);
+            var readsView = 0u;
+            foreach (var topology in topologies)
+                if (topology.ReadsView) readsView = NativeDescriptions.ViewDependentPerCamera;
+            var view = LiberaFxRenderViewFilter.EffectCamera(drawSort.renderView, transform, readsView, camera);
             // #92: topologies are built in effect world: each Ribbon renderer's Draw Matrix x this system's.
             foreach (var topology in topologies)
             {

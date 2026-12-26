@@ -75,7 +75,7 @@ namespace LiberaFx.Unity
         // enabled game cameras that see the effect's layer the one drawn last. One that draws into a texture or on another display (#547)
         // counts only when no camera draws on the main screen, so a minimap or a mirror beside the player's camera changes nothing. Outside
         // the drawing Camera.current is still the camera that drew last, which can be such a camera.
-        private Camera ResolveEffectCamera()
+        internal Camera ResolveEffectCamera()
         {
             if (EffectCameraOverride)
             {

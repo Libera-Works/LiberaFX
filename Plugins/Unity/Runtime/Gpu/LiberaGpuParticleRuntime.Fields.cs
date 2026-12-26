@@ -21,7 +21,8 @@ namespace LiberaFx.Unity
             Array.Copy(birthRows, 0, fieldMappings, BirthRow, BirthRowCount); // #437
             effectValuesDirty = false;
             var consumerToWorld = effectToWorld * drawRows;
-            if (sceneDepthSlots != null) LiberaFxSceneDepth.Want();
+            if (sceneDepthSlots != null)
+                LiberaFxSceneDepth.Want(LiberaFxRenderViewFilter.EffectCamera(LiberaFxRenderViewFilter.Game, transform, NativeDescriptions.ViewDependentPerCamera));
             if (sceneDepthSlots != null)
                 foreach (var slot in sceneDepthSlots)
                 {

@@ -5549,6 +5549,7 @@
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeRenderViews.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaRenderViewVerification.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaTextureCameraVerification.cs",
+        "Plugins/Unity/Editor/Tests/Renderer/LiberaEffectCameraVerification.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderViewTokens.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaRenderViewTokens.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaRenderViewsComponent.h",
@@ -5564,7 +5565,7 @@
         "ctest": ["liberafx_render_views_tests", "liberafx_draw_description_tests"],
         "dotnet": ["--draw-order", "--particle-sort", "--cpu-particles"],
         "godot": ["render_view_smoke", "view_place_smoke", "per_view_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaTextureCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run", "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaTextureCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaEffectCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run", "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run"],
         "unreal": ["Libera.Runtime.RenderViews", "Libera.Runtime.PerView"]
       },
       "smoke": {

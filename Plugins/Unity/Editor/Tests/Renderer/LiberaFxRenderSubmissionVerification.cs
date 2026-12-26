@@ -328,7 +328,7 @@ namespace LiberaFx.Unity.Editor
                         Input("tint", new[] { 1.0, 1.0, 1.0, 1.0 })
                     }
                 };
-                var prepared = LiberaFxPreparedRibbon.Prepare(node, Texture2D.whiteTexture, material, "_MainTex", null);
+                var prepared = LiberaFxPreparedRibbon.Prepare(node, Texture2D.whiteTexture, material, "_MainTex");
                 var statistics = new LiberaFxRenderStatisticsCounter();
                 renderer = new LiberaFxRibbonRenderer(owner.transform, prepared, statistics);
                 host = new NativeSpawnableHost(System.IO.File.ReadAllBytes(fixture));

@@ -371,7 +371,9 @@ the same for every node: no node patterns get special treatment.
 
 A decal is one engine object (Unreal decal component, URP Decal Projector, Godot decal) that every camera draws, so it
 cannot have a place per camera. A decal whose Render Graph reads the camera is allowed, on the CPU and the GPU: it is
-evaluated once, for the scope's camera (the CPU one was a compile error before). To make that visible:
+evaluated once, for the scope's camera (the CPU one was a compile error before). In Unity that is `LiberaFxEffect.ResolveEffectCamera`
+(#566: the override, the screen's game camera, a camera into a texture), asked through `LiberaFxRenderViewFilter.EffectCamera`, which
+also serves CPU cards under a Render Texture slot. Scene Depth captures the same camera; all effects share its one picture. To make that visible:
 
 - **Editor.** The Decal Renderer card and the Inspector show a note (`GraphNodeViewModel.CardNote`, text
   `Camera.PerView.DecalOneCamera`): no red frame, not in Problems. `libera_graph_status` returns it under `notes`.

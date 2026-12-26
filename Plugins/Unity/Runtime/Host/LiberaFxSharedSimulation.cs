@@ -263,15 +263,19 @@ namespace LiberaFx.Unity
             }
             if (LiberaFxGraphics.Missing) return; // no camera has a depth
             var uses = false;
+            LiberaFxEffect reader = null;
             for (var i = 0; i < valid && !uses; ++i)
+            {
+                reader = ready[i].component;
                 uses = PreparedNative.libera_spawnable_host_uses_scene_depth(frames[i].host, out var flag) == NativeResult.Ok && flag != 0;
+            }
             LiberaFxSceneDepth.CpuWanted = uses;
             if (!uses)
             {
                 if (sceneDepthSet) SetSceneDepth(null);
                 return;
             }
-            LiberaFxSceneDepth.Want();
+            LiberaFxSceneDepth.Want(reader.ResolveEffectCamera());
             var image = LiberaFxSceneDepth.ConsumeCpu();
             if (image != null) SetSceneDepth(image);
         }
