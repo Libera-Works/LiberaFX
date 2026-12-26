@@ -676,17 +676,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     }
     if (perView && placementViews.Index == 0) PerViewPacked = packed->Copy();
     // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
-    // A card in a draw stack (#130: other cards of the scope in its Sort Group) stays on its own primitive too: a batch
-    // per card would interleave the stacks of overlapping effects (one effect's second card over another's first).
-    auto stacked = system.Placement.bSorted && (system.Placement.Order != 0 || !instance.Definition->Ribbons.IsEmpty() ||
-        !instance.Definition->Gpu.IsEmpty());
-    for (const auto& other : instance.Definition->CpuParticles)
-        stacked |= &other != &system && other.Placement.bSorted && system.Placement.bSorted && other.Placement.Group == system.Placement.Group;
     // #262: the instance's own placement (its anchor and LOD scope), as a separate primitive would get.
     const auto placement = InstancePlacement(system.Placement, instance);
-    const auto batching = LiberaCpuSpriteBatches::Collecting() && !stacked &&
-        (LiberaLodViews::CurrentVariant() == 0 || perView) &&
-        !placement.LodToken.IsValid() && !placement.FadeToken.IsValid() && placement.Slot.IsNone() && system.TargetSlot.IsNone();
+    const auto batching = JoinsDrawBatch(instance, system, placement);
     // #285 stage 1: a sprite with its own quads under a Render Texture target goes to the slot pass, which runs the
     // chain itself (Engine Material sprites keep their primitive, drawn into the slot by #132).
     const auto slotQuads = !system.TargetSlot.IsNone() && !system.bCustomMaterial;
@@ -794,38 +786,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
             member.Extras.Reset();
             member.ExtraCount = 0;
         }
-        member.Owner = &Owner;
-        member.Sprites = system.GpuSprites;
         member.ExtraFloats = LiberaInstanceParameters::ExtraFloats(system.Parameters, LiberaSpriteMaterials::kLbSystemChannels + 4);
-        member.bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
         member.Mesh.Reset(system.Mesh.Get());
         member.Material.Reset(batch.Material.Get());
-        member.Placement = placement;
-        member.bVisible = visible;
-        auto margin = 0.0;
-        member.Box = FBox(ForceInit);
-        member.Measured = FBox(ForceInit);
-        if (frame->Positions.valid && sprites.ReachMargin(reachEstimate, margin))
-        {
-            const auto low = FVector(frame->Positions.min[0], frame->Positions.min[1], frame->Positions.min[2]) - FVector(margin);
-            const auto high = FVector(frame->Positions.max[0], frame->Positions.max[1], frame->Positions.max[2]) + FVector(margin);
-            member.Measured = FBox(low, high).ShiftBy(frame->HostOrigin);
-            member.Box = placement.TrueBox(&Owner, member.Measured);
-        }
-        else if (placement.BoundsMode == ELiberaBoundsMode::Fixed)
-        {
-            member.Box = placement.TrueBox(&Owner, FBox(ForceInit));
-        }
-        // #262: the instance's anchor (effect-to-world x its instance translation), the sort point a separate
-        // primitive would use; the segment origin stays the effect origin the particles are relative to (HostOrigin).
-        auto effectToWorld = FMatrix::Identity;
-        if (!LiberaDrawPlacement::AnchorFrame(&Owner, placement.Anchor.Get(), member.Anchor, effectToWorld)) member.Anchor = frame->HostOrigin;
-        member.Frame = frame;
-        {
-            TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_BatchKey);
-            member.Key = LiberaCpuSpriteBatches::Key(member);
-        }
-        LiberaCpuSpriteBatches::Submit(batch.BatchMember.ToSharedRef());
+        SubmitToDrawBatch(system, batch.BatchMember.ToSharedRef(), frame, placement, visible, reachEstimate);
         batch.GpuSpritePrimitive.Reset();
         batch.GpuSpriteCapacity = 0;
         batch.Primitive.Reset();

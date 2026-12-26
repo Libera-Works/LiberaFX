@@ -1,9 +1,10 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using LiberaFx.Models.Graph;
-using LiberaFx.Tests;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Samples;
+using LiberaFx.Tests;
+using System.Text.Json.Nodes;
+using System.Text.Json;
 
 // Engine comparison (#144): the packages and the shared spec the engine-side comparisons read
 // (Tools/Benchmarks/Unity, Tools/Benchmarks/Unreal). Every package is the graph of the CpuFountain sample with the values that
@@ -12,6 +13,8 @@ using LiberaFx.Services.Samples;
 //   engine-fountain-visual.lfxp      the sample as shipped
 //   engine-fountain-sim-1/8/10/32/64/128/1k/10k  the same graph emitting for about that many live particles
 //                                    (8 to 128, #394: from which size on preparing the particles of all effects together pays)
+//   engine-fountain-cubes[-opaque][-sorted]  #394: a turned cube for each particle, blended as alpha or opaque, unsorted or by depth
+//   engine-fountain-cubes-engine  the same with an Engine Material (builtin:unlit-color)
 //   engine-fountain-points-<N>x<1|1k>  #256: ONE effect drawing N fountains at the N points of the shared name
 //                                    LiberaComparison/Fountains (External Points, From = Shared name), each emitting
 //                                    for ~1 or ~1,000 live particles: the point-passing column of the scaling comparison
@@ -93,6 +96,10 @@ internal static class EngineComparisonFixtures
                 File.WriteAllBytes(Path.Combine(directory, "engine-fountain-scroll-1k.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithScrollingNoise(variant))));
         }
+        foreach (var (name, sort, blend) in new[] { ("cubes", ParticleSort.None, "alpha"), ("cubes-sorted", "ViewDepth", "alpha"),
+            ("cubes-opaque", ParticleSort.None, "opaque"), ("cubes-opaque-sorted", "ViewDepth", "opaque"), ("cubes-engine", ParticleSort.None, "") })
+            File.WriteAllBytes(Path.Combine(directory, $"engine-fountain-{name}.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithCubes(graph, container.Id, sort, blend))));
         var saved = SharedPointNames.Current;
         SharedPointNames.Current = [new SharedPointName(PointsId, PointsName, [])];
         try
@@ -109,6 +116,49 @@ internal static class EngineComparisonFixtures
         finally { SharedPointNames.Current = saved; }
         File.WriteAllBytes(Path.Combine(directory, "engine-fountain-template.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(EngineComparisonTemplateFixture.Create(graph))));
+    }
+
+    // #394: about 60 cubes in place of the sprites, turned and stretched, with the sample's Procedural Material blended as asked
+    // (alpha: the order
+    // of the draws shows in the picture (Libera.Runtime.ModelBatching)), or with an Engine Material when blend is empty.
+    static GraphSnapshot WithCubes(GraphSnapshot graph, Guid container, string sort, string blend)
+    {
+        var system = graph.Nodes.Single(node => node.Id == container);
+        var child = system.ChildGraph!;
+        var sprite = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
+        var draw = Node("CpuParticleModelDraw", "Cubes", (ParticleSort.ParameterId, "string", sort)) with { Id = sprite.Id };
+        var output = draw.ChildGraph!.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var values = new[] { ("xAxis", new[] { 0.8, 0.6, 0 }), ("yAxis", new[] { -0.6, 0.8, 0 }), ("zAxis", new[] { 0, 0, 1.0 }), ("scale", new[] { 0.12, 0.3, 0.2 }) }
+            .Select(item => (Port: item.Item1, Node: Node("FloatX3", item.Item1, ("value", "vector3", item.Item2)))).ToArray();
+        draw = draw with { ChildGraph = draw.ChildGraph with
+        {
+            Nodes = [.. draw.ChildGraph.Nodes, .. values.Select(item => item.Node)],
+            Connections = [.. draw.ChildGraph.Connections.Where(edge => edge.TargetNodeId != output.Id || values.All(item => item.Port != edge.TargetPortId)),
+                .. values.Select(item => new GraphConnectionSnapshot(item.Node.Id, output.Id, item.Port, GraphNodeDefinition.Find(item.Node.Kind)!.OutputPorts?.FirstOrDefault()?.Id))],
+        } };
+        var input = Node("CpuParticleInputModel", "Model");
+        var model = Node("EngineModel", "Cube", ("assetPath", "string", "/Engine/BasicShapes/Cube.Cube"));
+        var changed = system with
+        {
+            Parameters = [.. system.Parameters!.Where(item => item.Id is not "rate" and not "capacity"),
+                new("rate", "float", JsonSerializer.SerializeToElement(60.0)), new("capacity", "int", JsonSerializer.SerializeToElement(256))],
+            ChildGraph = child with
+            {
+                Nodes = [.. child.Nodes.Where(node => node.Id != sprite.Id), draw, input],
+                Connections = [.. child.Connections, new(input.Id, draw.Id, "model", "value")],
+            },
+        };
+        var procedural = graph.Nodes.Single(node => node.Kind.Value == "ProceduralMaterial");
+        var material = blend.Length != 0
+            ? procedural with { Parameters = [.. procedural.Parameters!.Where(item => item.Id != "blend"), new("blend", "string", JsonSerializer.SerializeToElement(blend))] }
+            : Node("EngineMaterial", "Material", ("materialSchema", "string", RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "builtin:unlit-color", "Cube material",
+                [new("Color", "vector", JsonSerializer.SerializeToElement(new[] { 1d, 1, 1, 1 }))])]))) with { Id = procedural.Id };
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Where(node => node.Id != container && node.Id != procedural.Id), material, changed, model],
+            Connections = [.. graph.Connections.Where(edge => blend.Length != 0 || edge.TargetNodeId != procedural.Id),
+                new(model.Id, container, CpuParticleSchema.PortId(input.Id), "value")],
+        };
     }
 
     // #256: the shared name the point-passing fixtures read; the engine publishes N points under it.
@@ -308,7 +358,7 @@ internal static class EngineComparisonFixtures
 
     static GraphNodeSnapshot Node(string kind, string name, params (string Id, string Type, object Value)[] values)
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == kind);
+        var definition = GraphNodeDefinition.All.SingleOrDefault(item => item.Kind.Value == kind) ?? GraphNodeDefinition.All.Single(item => item.TypeName == kind);
         return RenderGraphSchema.WithDefault(new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType,
             definition.PortCategory, Parameters: values.Select(value =>
                 new NodeParameterSnapshot(value.Id, value.Type, JsonSerializer.SerializeToElement(value.Value))).ToArray()));

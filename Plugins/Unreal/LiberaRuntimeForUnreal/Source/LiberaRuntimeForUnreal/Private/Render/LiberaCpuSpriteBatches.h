@@ -1,4 +1,4 @@
-// #265 draw batching (docs/design/draw-batching.md): CPU sprites drawn through the GPU sprite chain (#151 fix 2b) by
+// #265 draw batching (docs/design/draw-batching.md): CPU sprites and models (#394) drawn through the GPU sprite chain (#151 fix 2b) by
 // effects of one world share one engine primitive per batch key: same chain (Render Graph program, sort, sprite
 // timeline), mesh, material (parent and parameter values), coordinate basis, draw order (#130) and Render View. Each
 // member keeps its own view and draw rows, origin, Draw scale, quality tier, LOD Fade, bounds, anchor and visibility
@@ -18,6 +18,7 @@ class FLiberaGpuCpuSprites;
 class FLiberaNativeInstancedMeshPrimitive;
 class ULiberaSpawnableComponent;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UStaticMesh;
 class UWorld;
 struct FLiberaGpuCpuSpriteFrame;
@@ -35,6 +36,10 @@ struct FLiberaCpuSpriteBatchMember
     bool bVertexOffset = false; // FLiberaNativeInstancedMeshPrimitive's
     TStrongObjectPtr<UStaticMesh> Mesh;
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
+    // #394: a CPU model. ModelMaterials: the Engine Material of each slot of its mesh; with a Procedural Material (bProcedural)
+    // Material is drawn on every slot instead.
+    bool bModel = false;
+    TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
     FLiberaDrawPlacement Placement;
     uint64 Key = 0;
     // Host world: the draw's true box (measured + placement; IsValid false = unknown, the batch covers the world) and

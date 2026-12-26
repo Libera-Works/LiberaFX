@@ -4373,6 +4373,7 @@
         "Editor/ViewModels/Panels/Sprite*.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaSpriteMaterials.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuSprites.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBatch.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSharedMaterials.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaOwnMaterials.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp",
@@ -4452,7 +4453,7 @@
           "Libera.Runtime.Scene.SpriteAtlasSampling",
           "Libera.Runtime.Rendering.CpuSpriteNativePrimitive",
           "Libera.Runtime.Private.CpuSpriteAlphaCandidate",
-          "Libera.GPU.CpuSprites.Parity",
+          "Libera.GPU.CpuSprites.Parity", "Libera.Runtime.DrawBatching",
           "Libera.Runtime.EngineContent.SocketAttach",
           "Libera.Runtime.VisibilitySkip", "Libera.Runtime.VisibilityLateRender"
         ],
@@ -4578,12 +4579,15 @@
         "Plugins/Unity/Editor/Tests/Renderer/Model/LiberaCpuModelGpuVerification.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaInstancedUsage.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuModelsGpu.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBatch.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuSpriteBatches.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaModelBatchPixelTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuModelRouteTests.cpp"
       ],
       "dependsOn": ["render-graph", "cpu-particles", "particle-material", "gpu-particles"],
       "tests": {
         "dotnet": ["--model-draw", "--model-material-animation", "--gpu-model", "--driven-model-material"],
-        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.ModelDraw.CpuModelRoutes", "Libera.Editor.GpuModel", "Libera.Editor.GpuModelDrivenMaterial",
+        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.ModelDraw.CpuModelRoutes", "Libera.Runtime.ModelBatching", "Libera.Editor.GpuModel", "Libera.Editor.GpuModelDrivenMaterial",
           "Libera.Editor.GpuProceduralModel", "Libera.GPU.AsyncReadback.QueuedCopy", "Libera.GPU.AsyncReadback.SpriteBoundsSlots",
           "Libera.GPU.AsyncReadback.InstanceReach"],
         "godot": ["model_draw_smoke", "gpu_model_smoke", "driven_model_material_smoke", "gpu_procedural_model_smoke", "shared_material_smoke"],

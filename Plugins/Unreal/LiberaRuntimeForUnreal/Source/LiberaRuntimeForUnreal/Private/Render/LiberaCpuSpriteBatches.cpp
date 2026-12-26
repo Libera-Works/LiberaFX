@@ -82,6 +82,20 @@ uint64 MaterialHash(const UMaterialInstanceDynamic* material)
     return hash;
 }
 
+// A model: the material of each slot of its mesh. byValue: instances of one material with the same values count as the same one.
+uint64 ModelHash(uint64 hash, const FLiberaCpuSpriteBatchMember& member, bool byValue)
+{
+    if (!member.bModel) return hash;
+    hash = Mix(hash, uint64(member.ModelMaterials.Num()) + 1);
+    if (member.bProcedural) return hash;
+    for (const auto& material : member.ModelMaterials)
+    {
+        const auto* values = byValue ? Cast<UMaterialInstanceDynamic>(material.Get()) : nullptr;
+        hash = Mix(hash, values ? MaterialHash(values) : uint64(reinterpret_cast<UPTRINT>(material.Get())));
+    }
+    return hash;
+}
+
 // Whether one instance sets a parameter the other does not (per-draw ones aside): then a copy of all is needed.
 template<typename FValues>
 bool SameParameters(const FValues& from, const FValues& to)
@@ -200,6 +214,7 @@ uint64 Shape(const FLiberaCpuSpriteBatchMember& member, bool single)
     auto hash = uint64(reinterpret_cast<UPTRINT>(member.Owner.Get()));
     for (const void* part : {static_cast<const void*>(drawn), static_cast<const void*>(member.Mesh.Get()),
              static_cast<const void*>(member.Placement.Anchor.Get())}) hash = Mix(hash, uint64(reinterpret_cast<UPTRINT>(part)));
+    hash = ModelHash(hash, member, false);
     hash = Mix(hash, uint64(member.Sprites ? member.Sprites->ChainHash() : 0));
     const auto& placement = member.Placement;
     const int32 numbers[]{single ? 1 : 0, (member.bProcedural ? 1 : 0) | (member.bValues ? 2 : 0), int32(member.ExtraCount), member.ExtraFloats, placement.bSorted ? 1 : 0,
@@ -250,6 +265,7 @@ uint64 Key(const FLiberaCpuSpriteBatchMember& member)
     auto hash = uint64(member.Sprites ? member.Sprites->ChainHash() : 0);
     hash = Mix(hash, uint64(reinterpret_cast<UPTRINT>(member.Mesh.Get())));
     hash = Mix(hash, MaterialHash(member.Material.Get()));
+    hash = ModelHash(hash, member, true);
     hash = Mix(hash, (member.bProcedural ? 2u : 0u) | (member.bValues ? 4u : 0u) | (uint64(member.ExtraCount) << 8));
     const auto& placement = member.Placement;
     const int32 order[]{placement.bSorted ? 1 : 0, placement.Order, placement.Group, placement.Priority};
@@ -626,7 +642,9 @@ void Flush(UWorld* world)
         if (!batch.Primitive || batch.Capacity < needed || !ownerStays || batch.bSingle != single)
         {
             const auto capacity = LiberaCpuSpriteBatches::Capacity(needed);
-            auto overrides = TArray<TObjectPtr<UMaterialInterface>>{drawMaterial};
+            auto overrides = TArray<TObjectPtr<UMaterialInterface>>{};
+            if (!first.bModel) overrides.Add(drawMaterial);
+            for (const auto& material : first.ModelMaterials) overrides.Add(first.bProcedural ? drawMaterial : material.Get());
             auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             created->Placement = first.Placement;
             created->bVertexOffset = first.bVertexOffset;

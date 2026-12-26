@@ -230,6 +230,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         batch.Primitive.Reset();
         batch.GpuSpritePrimitive.Reset();
         batch.GpuSpriteCapacity = 0;
+        batch.BatchMember.Reset();
         batch.ModelFrame.Reset();
         batch.ModelRoute = TEXT("not-drawn");
         return true;
@@ -249,6 +250,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     }
     if (!batch.ModelMesh.IsValid())
     {
+        batch.BatchMember.Reset();
         batch.ModelRoute = TEXT("no-triangles");
         return true;
     }
@@ -293,6 +295,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         return UpdateCpuModelOnGpu(instance, system, batch, count, context, view.data(), projection.data(), visible);
     // The paths never share a primitive: switching (the cvar) removes the GPU chain's.
     batch.GpuSpritePrimitive.Reset();
+    batch.BatchMember.Reset();
     batch.GpuSpriteCapacity = 0;
     batch.ModelFrame.Reset();
     const auto& program = evaluator.program();

@@ -165,6 +165,34 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
     batch.Colors.Reset();
     batch.ModelFrame = frame;
     auto& sprites = *system.GpuSprites;
+    // #394: models of many effects share one primitive and one run of the chain, as sprites do (#265). Not a Procedural Model: each
+    // effect has a mesh of its own. Not a mesh with levels of detail: the engine picks one level for a whole primitive.
+    // Not a sorted translucent model: a batch sorts the models of all its effects together, which overlapping effects would show.
+    const auto placement = InstancePlacement(system.Placement, instance);
+    const auto translucent = [&batch]
+    {
+        for (const auto& material : batch.ModelMaterials)
+            if (!material || IsTranslucentBlendMode(material->GetBlendMode())) return true;
+        return false;
+    };
+    if (system.ProceduralModel.IsEmpty() && batch.ModelMesh->GetNumLODs() == 1 && (system.SortMode == liberafx::ParticleSortMode::None || !translucent()) &&
+        JoinsDrawBatch(instance, system, placement))
+    {
+        if (!batch.BatchMember) batch.BatchMember = MakeShared<FLiberaCpuSpriteBatchMember>();
+        auto& member = *batch.BatchMember;
+        member.bModel = true;
+        member.bProcedural = !system.ProceduralMaterial.IsEmpty();
+        member.ModelMaterials = batch.ModelMaterials;
+        member.Material.Reset(member.bProcedural ? Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[0].Get()) : nullptr);
+        member.Mesh.Reset(batch.ModelMesh.Get());
+        member.ExtraFloats = LiberaInstanceParameters::ExtraFloats(system.Parameters, 0);
+        SubmitToDrawBatch(system, batch.BatchMember.ToSharedRef(), frame, placement, visible, -1);
+        batch.GpuSpritePrimitive.Reset();
+        batch.GpuSpriteCapacity = 0;
+        batch.ModelRoute = TEXT("instanced-gpu");
+        return true;
+    }
+    batch.BatchMember.Reset();
     // Bounds (bounds.md): the position box grown by the models' measured reach; else the scene-wide box.
     auto margin = 0.0;
     const auto measured = frame->Positions.valid && sprites.ReachMargin(-1, margin);
@@ -179,7 +207,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
         auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
         for (const auto& material : batch.ModelMaterials) materials.Add(material.Get());
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
-        created->Placement = InstancePlacement(system.Placement, instance);
+        created->Placement = placement;
         created->bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
         batch.GpuSpritePrimitive.Reset();
         // Custom data 0-3: the Render Graph colour, as on the CPU path; #300: the material parameters from channel 16. No

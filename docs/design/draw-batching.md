@@ -131,9 +131,31 @@ two components with the same values batch; different values are different batche
 | … in a draw stack (#130: other cards of its scope in its Sort Group, or a ribbon / GPU draw in the scope) | not yet (gap): one batch per card would draw every effect's first card before any effect's second card, so overlapping effects' stacks would interleave. Needs the batch unit to be the stack (one batch primitive per card, drawn per member in card order) or per-member sort keys across batches. |
 | … with a quality / LOD entry or LOD Fade (views hide it per effect, #146/#249) | not yet: own primitive |
 | … under a Render Texture target (#112) | not yet: slot draw |
-| CPU sprite on the CPU path, CPU / GPU models, GPU sprites, ribbons, decals | phases 2-3 |
+| Model of CPU particles on the GPU path, a mesh with one LOD (2026-12-27, #394) | yes, in Unreal: the key also holds the mesh and the material of each slot |
+| … a mesh with several LODs | not yet: one primitive has one LOD choice for all its instances. Needs the cells of #571. |
+| … a Procedural Model | not yet: each effect has its own mesh |
+| … translucent and sorted by depth | not yet: the particles of two overlapping effects would need one common order |
+| CPU sprite on the CPU path, GPU models, GPU sprites, ribbons, decals | phases 2-3 |
 
 The goal is that every row says yes; until then the docs list them, so nobody learns "avoid renderer X".
+
+### Models of CPU particles (Unreal, #394)
+
+Each effect with a cube fountain had its own compute graph (about 0.04 ms on the render thread and 0.06 ms on the
+graphics card) and one draw per mesh pass. The drawing itself was cheap. In one batch there is one graph and one draw.
+Editor program, 20 cubes per effect, 2026-12-27, three runs each, on and off in turn. The PC was not quiet: the game
+thread shows no clear difference; the render thread and the GPU do. Range of the medians in ms:
+
+| Effects | Batching | Game thread | Render thread | GPU | Draws |
+|---|---|---|---|---|---|
+| 500 | off | 15.1-21.9 | 55-67 | 30.6-30.8 | 528 |
+| 500 | on | 10.8-19.5 | 3.7-5.7 | 2.2 | 28 |
+| 50 | off | 3.1-4.3 | 8.8-10.8 | 4.9 | 78 |
+| 50 | on | 1.9-3.9 | 2.7-4.5 | 2.1 | 28 |
+
+A translucent object between two translucent models of one batch is ordered against the batch's one anchor, as it is
+for sprites (section 4). Effects at exactly the same distance may be laid over each other in another order than with separate
+draws; the engine defines none for them. Models of particles cast no shadow, in a batch or not.
 
 ### Measured so far (Unreal, local)
 
@@ -190,6 +212,11 @@ The 100 × 1,000 "off" row varies between runs (frame 10.1–15.1 ms). Compariso
   `LiberaDrawBatchingVerification`) use `engine-fountain-particle-color-1k`, whose Procedural Material colour is a
   per-particle value (Custom 0-2 linked to a material Parameter), so a batch that loses its members' material values
   fails the comparison.
+- **Models (Unreal, `Libera.Runtime.ModelBatching`):** eight fountains of turned, stretched cubes, with turned and scaled
+  owners, over a floor in the sun, one of them hidden, from four camera places, against the picture with batching off.
+  With an Engine Material (one, two, a translucent one) no bit differs. With a textured Procedural Material (opaque and
+  alpha, unsorted and sorted) at most 1.5 % of the drawn pixels differ, by one step of 255: a batch keeps its particles
+  around one origin, so a position is rounded once more. With all effects in one place no bit differs there either.
 - **Order:** overlapping alpha members at known depths: far drawn first.
 - **Timing (quiet machine, #269 measure lock; results local only):** Unreal scaling N = 100 / 500 with 1 and 1,000
   live, render thread + GPU, batching off vs on; the same with time scales mixed 0.25–2×; Godot 1,000
@@ -202,6 +229,6 @@ The 100 × 1,000 "off" row varies between runs (frame 10.1–15.1 ms). Compariso
 1. CPU sprites on the GPU sprite path (this issue's first part, every engine).
 2. GPU particle sprites (the GPU particle runtime's sprite draws: same segment table, members' particle buffers bound
    as a list or copied).
-3. CPU / GPU models (instanced meshes: the same key with the mesh), ribbons (strip batches), decals.
+3. CPU / GPU models (instanced meshes: the same key with the mesh; Unreal's CPU particle models are done), ribbons (strip batches), decals.
 Until a renderer is batched, the docs list which renderers batch — so nobody learns "avoid renderer X"; the goal is
 that all of them do.

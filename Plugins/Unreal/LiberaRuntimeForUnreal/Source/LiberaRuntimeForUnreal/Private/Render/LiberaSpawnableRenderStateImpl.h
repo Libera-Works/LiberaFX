@@ -794,6 +794,12 @@ struct FLiberaSpawnableRenderState::FImpl
     bool UpdateCpuSpriteOnGpu(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         int32 count, const double context[16], const double view[16], const double projection[4], bool visible);
     // #285 stage 2 (LiberaSpawnableRenderCpuModelsGpu.cpp): a CPU Model Renderer through the GPU chain, as instances.
+    // #265: whether a CPU sprite or model joins the draw batches of its world, and handing it over
+    // (LiberaSpawnableRenderDrawBatch.cpp; the caller sets mesh, materials and values of the member).
+    bool JoinsDrawBatch(const FInstance& instance, const FCpuParticleDraw& system, const FLiberaDrawPlacement& placement) const;
+    void SubmitToDrawBatch(const FCpuParticleDraw& system, const TSharedRef<FLiberaCpuSpriteBatchMember>& member,
+        const TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>& frame, const FLiberaDrawPlacement& placement,
+        bool visible, double reachEstimate) const;
     bool UpdateCpuModelOnGpu(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,
         int32 count, const double context[16], const double view[16], const double projection[4], bool visible);
     // Whether a model draw takes the GPU chain (a GPU form, not a Procedural Model, Libera.CpuModels.Gpu on).

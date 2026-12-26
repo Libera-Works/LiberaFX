@@ -567,7 +567,8 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
                 draw.LocalTransform = transform.GetRelativeTransform(instance->PresentationRootTransform);
                 draw.bBatched = true;
                 draw.bHasSceneProxy = (batch.Primitive.IsValid() && batch.Primitive->HasSceneProxy()) ||
-                    (batch.GpuSpritePrimitive.IsValid() && batch.GpuSpritePrimitive->HasSceneProxy());
+                    (batch.GpuSpritePrimitive.IsValid() && batch.GpuSpritePrimitive->HasSceneProxy()) ||
+                    (batch.BatchMember && batch.BatchMember->DrawnBy && batch.BatchMember->DrawnBy->HasSceneProxy());
                 draw.Route = batch.ModelRoute;
             }
         }
