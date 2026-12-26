@@ -189,7 +189,7 @@ void evaluateNode(const LbVmFormulaInfo& formula, const CustomNodeDescriptor& no
 {
     auto inputs = std::vector<float>(32);
     for (auto input = 0u; input < node.inputCount; ++input)
-        std::copy_n(entry.inputs + input * formula.lanes, node.inputTypes[input], inputs.begin() + input * 4);
+        for (auto lane = 0u; lane < node.inputTypes[input]; ++lane) inputs.at(input * 4 + lane) = entry.inputs[input * formula.lanes + lane];
     auto outputs = std::vector<float>(4);
     entry.status = runtime_test_fixture::invokeCustom(node, inputs, outputs);
     if (entry.status == Result::Ok) std::copy_n(outputs.begin(), 4, entry.values);

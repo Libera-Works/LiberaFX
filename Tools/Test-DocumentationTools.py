@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -288,10 +289,24 @@ def private_capture(root: Path) -> None:
         check(run('Capture-PrivateDocumentation.py', root / 'fake.py', root, '--editor-exe', root / 'e/LiberaFx.exe', '--output-directory', path)[0] == 2, f'Capture: {path} is refused')
 
 
+def site(root: Path) -> None:
+    """The site that GitHub builds: every picture that a page shows is copied, and only the home page's cards need a link."""
+    staged = subprocess.run([sys.executable, str(TOOLS / 'Stage-DocumentationVersion.py'), str(root / 'site'), '--channel', 'dev'], capture_output=True, text=True, encoding='utf-8')
+    check(staged.returncode == 0, f'Site: {staged.stdout} {staged.stderr}')
+    shown = {(page.parent / name).resolve() for page in (root / 'site').rglob('*.md')
+             for name in re.findall(r'!\[[^\]]*\]\(([^)\s:]+)', page.read_text('utf-8'))}
+    missing = sorted(str(picture.relative_to((root / 'site').resolve())) for picture in shown if not picture.is_file())
+    check(len(shown) > 200 and not missing, f'Site: {len(shown)} pictures, not copied: {missing}')
+    rendered = load('Test-RenderedDocumentation.py')
+    plain, link, code = ('<div class="doc-card"><p class="doc-card-title">' + title + '</p></div>' for title in ('A', '<a href="x">A</a>', '<code>A</code>'))
+    for name, text, right in (('index.html', link, True), ('ja/index.html', plain, False), ('index.html', '', False), ('samples.html', plain, True), ('samples.html', code, False)):
+        check(not rendered.check_cards(name, rendered.Page(text)) == right, f'Site: the cards of {name}: {text}')
+
+
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-documentation-', dir=paths.scratch_root()))
     try:
-        for case in (links, guides, anchors, gallery, engine_marks, screenshots, private_capture):
+        for case in (links, guides, anchors, gallery, engine_marks, screenshots, private_capture, site):
             (root / case.__name__ / 'x').mkdir(parents=True)
             case(root / case.__name__ / 'x')
     finally:
@@ -299,7 +314,7 @@ def main() -> int:
     for failure in failures:
         print(f'FAIL: {failure}')
     if not failures:
-        print('OK: the documentation links, guides, anchors, sample gallery, engine marks, screenshots' + (' and private capture' if processes.WINDOWS else '; the private capture runs on Windows only') + ', with stand-ins.')
+        print('OK: the documentation links, guides, anchors, sample gallery, engine marks, screenshots, site' + (' and private capture' if processes.WINDOWS else '; the private capture runs on Windows only') + ', with stand-ins.')
     return 1 if failures else 0
 
 

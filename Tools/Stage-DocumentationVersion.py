@@ -27,6 +27,7 @@ TOOLS = ROOT / "Tools"
 SITE_BASE = "/LiberaFX"
 # Reviewed images that live outside docs/site (Stage-Documentation.py rewrites their links).
 SHARED_IMAGES = ("afterimage-gate-editor.png", "sprite-animation-en.png", "sprite-animation-ja.png")
+PICTURES = (".png", ".jpg")
 
 
 def run(*arguments):
@@ -39,7 +40,9 @@ def copy_images(content, target):
         if source.is_file():
             shutil.copyfile(source, target / "images" / image)
     folders = content / "docs/site/images"
-    for source in sorted(folders.rglob("*.png")) if folders.is_dir() else []:
+    for source in sorted(folders.rglob("*")) if folders.is_dir() else []:
+        if source.suffix not in PICTURES:
+            continue
         destination = target / "images" / source.relative_to(folders)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)

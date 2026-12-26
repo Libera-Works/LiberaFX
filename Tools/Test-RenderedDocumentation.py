@@ -69,6 +69,16 @@ class Page(HTMLParser):
                 self.card_title_tag = None
 
 
+def check_cards(name, page):
+    """The cards of the home page lead somewhere. The cards of other pages, such as the samples, may only show something."""
+    home = name in ("index.html", "ja/index.html")
+    errors = [f"{name}: missing home navigation cards"] if home and not page.cards else []
+    for index, card in enumerate(page.cards, 1):
+        if card["code"] or home and not card["title_link"]:
+            errors.append(f"{name}: card {index} must render {'a title link' if home else 'its text'}, not a code block")
+    return errors
+
+
 def check_search(root, pages, base):
     """Each language has a generated search index whose links resolve, and every page has the search box."""
     errors = []
@@ -149,11 +159,7 @@ def main():
         expected = "ja" if name.startswith("ja/") else "en"
         if page.lang != expected:
             errors.append(f"{name}: expected language {expected}")
-        if name in ("index.html", "ja/index.html") and not page.cards:
-            errors.append(f"{name}: missing home navigation cards")
-        for index, card in enumerate(page.cards, 1):
-            if not card["title_link"] or card["code"]:
-                errors.append(f"{name}: navigation card {index} must render a title link, not a code block")
+        errors += check_cards(name, page)
         errors += check_version_marks(name, page, args, base)
         for link in page.links:
             url = urlsplit(urljoin("https://documentation.invalid" + base + name, link))
