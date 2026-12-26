@@ -1,0 +1,221 @@
+{
+  "asset": "FlameInWind",
+  "load": {
+    "problems": [],
+    "nodes": 113,
+    "connections": 100,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "gpuDrawTransforms": 1,
+      "ownerDrawRows": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 82581,
+    "packageSha256": "09de71e9ca16c72b91118ad0cfd50a1165211d7c7f3010aaef2a83f33dbf8c76"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 2,
+            "min": [
+              0.0302,
+              0.571,
+              -0.0327
+            ],
+            "max": [
+              0.0435,
+              0.5743,
+              0.0702
+            ],
+            "mean": [
+              0.0368,
+              0.5727,
+              0.0187
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 1,
+            "min": [
+              0,
+              1.2,
+              0
+            ],
+            "max": [
+              0,
+              1.2,
+              0
+            ],
+            "mean": [
+              0,
+              1.2,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 2,
+            "min": [
+              0.0302,
+              0.571,
+              -0.0327
+            ],
+            "max": [
+              0.0435,
+              0.5743,
+              0.0702
+            ],
+            "mean": [
+              0.0368,
+              0.5727,
+              0.0187
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 1,
+            "min": [
+              0,
+              1.2,
+              0
+            ],
+            "max": [
+              0,
+              1.2,
+              0
+            ],
+            "mean": [
+              0,
+              1.2,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 2,
+            "min": [
+              0.0302,
+              0.571,
+              -0.0327
+            ],
+            "max": [
+              0.0435,
+              0.5743,
+              0.0702
+            ],
+            "mean": [
+              0.0368,
+              0.5727,
+              0.0187
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 1,
+            "min": [
+              0,
+              1.2,
+              0
+            ],
+            "max": [
+              0,
+              1.2,
+              0
+            ],
+            "mean": [
+              0,
+              1.2,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Flame",
+            "count": 2,
+            "min": [
+              0.0302,
+              0.571,
+              -0.0327
+            ],
+            "max": [
+              0.0435,
+              0.5743,
+              0.0702
+            ],
+            "mean": [
+              0.0368,
+              0.5727,
+              0.0187
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke",
+            "count": 1,
+            "min": [
+              0,
+              1.2,
+              0
+            ],
+            "max": [
+              0,
+              1.2,
+              0
+            ],
+            "mean": [
+              0,
+              1.2,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
