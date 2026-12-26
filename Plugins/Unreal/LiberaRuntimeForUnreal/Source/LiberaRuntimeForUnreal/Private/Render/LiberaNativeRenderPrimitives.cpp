@@ -3,7 +3,6 @@
 #include "PrimitiveSceneInfo.h"
 #include "LiberaNativeRenderTargets.h"
 #include "LiberaRenderTargetRegistry.h"
-#include "LiberaProceduralGeometry.h"
 #include "LiberaGpuMetaballSurface.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "LiberaDrawViews.h"
@@ -57,6 +56,19 @@ public:
         const FTransform& primitiveTransform)
     {
         WriteData(transforms, customData, primitiveTransform);
+    }
+
+    // The box of the mesh that every instance shares.
+    void UpdateLocalBounds(const FRenderBounds& bounds)
+    {
+        ENQUEUE_RENDER_COMMAND(LiberaInstanceBoundsUpdate)([this, bounds](FRHICommandListImmediate&)
+        {
+            auto writerTag = FInstanceSceneDataBuffers::FAccessTag(PointerHash(this));
+            auto view = InstanceSceneDataBuffers.BeginWriteAccess(writerTag);
+            view.InstanceLocalBounds.Reset();
+            view.InstanceLocalBounds.Add(bounds);
+            InstanceSceneDataBuffers.EndWriteAccess(writerTag);
+        });
     }
 
 private:
@@ -368,6 +380,7 @@ bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix
         return false;
     }
 
+    FollowMesh(); // the scene gets the transforms below in any case
     auto& upload = Impl->UploadBuffers[Impl->NextUploadBuffer];
     if (!upload.Fence.IsFenceComplete())
     {
@@ -436,12 +449,28 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableCompo
     return true;
 }
 
+bool FLiberaNativeInstancedMeshPrimitive::FollowMesh()
+{
+    const auto now = Impl->Mesh->GetBounds();
+    if (now == Impl->MeshBounds) return false;
+    Impl->MeshBounds = now;
+    if (bVertexOffset) return false; // its instances have a box around everything
+    Impl->InstanceDataProxy->UpdateLocalBounds(FRenderBounds(now));
+    return true;
+}
+
 void FLiberaNativeInstancedMeshPrimitive::RefreshBounds()
 {
     check(IsInGameThread());
-    if (!Impl || !Impl->bAdded || !Impl->Scene || !Placement.ChangesBounds()) return;
+    if (!Impl || !Impl->bAdded || !Impl->Scene) return;
+    const auto moved = FollowMesh();
+    if (!Placement.ChangesBounds())
+    {
+        if (moved) Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
+        return;
+    }
     const auto bounds = Placement.Resolve(Impl->OwnerObject.Get(), WorldBounds);
-    if (bounds.Origin.Equals(Impl->SceneDesc.Bounds.Origin, 0.01) &&
+    if (!moved && bounds.Origin.Equals(Impl->SceneDesc.Bounds.Origin, 0.01) &&
         bounds.BoxExtent.Equals(Impl->SceneDesc.Bounds.BoxExtent, 0.01)) return;
     Impl->SceneDesc.Bounds = bounds;
     Impl->SceneDesc.LocalBounds = bounds.TransformBy(Impl->SceneDesc.RenderMatrix.Inverse());
@@ -458,11 +487,12 @@ void FLiberaNativeInstancedMeshPrimitive::SetComputeBounds(const FBoxSphereBound
     check(IsInGameThread());
     if (!Impl || !Impl->bAdded || !Impl->Scene) return;
     WorldBounds = world;
+    const auto moved = FollowMesh();
     const auto previousOrigin = Impl->SceneDesc.Bounds.Origin;
     const auto previousExtent = Impl->SceneDesc.Bounds.BoxExtent;
     LiberaNativeRenderPrimitives::ApplyPlacement(Impl->SceneDesc, Placement, Impl->OwnerObject.Get(), world,
         world.TransformBy(Impl->SceneDesc.RenderMatrix.Inverse()), Impl->SceneDesc.RenderMatrix);
-    if (Impl->SceneDesc.Bounds.Origin.Equals(previousOrigin, 0.01) && Impl->SceneDesc.Bounds.BoxExtent.Equals(previousExtent, 0.01))
+    if (!moved && Impl->SceneDesc.Bounds.Origin.Equals(previousOrigin, 0.01) && Impl->SceneDesc.Bounds.BoxExtent.Equals(previousExtent, 0.01))
         return;
     Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
 }

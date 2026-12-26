@@ -55,7 +55,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuFadeVariant(FInstance& instanc
         out.SurfacePrimitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
         out.SurfacePrimitive->Placement = placement;
         const auto origin = FTransform(Owner.EffectOriginHost());
-        if (!out.SurfacePrimitive->Create(Owner, material, origin, nullptr, {}, out.Surface))
+        if (!out.SurfacePrimitive->Create(Owner, material, origin, {}, out.Surface))
             return Fail(TEXT("Could not register a GPU surface for a LOD Fade group."));
         out.SurfacePrimitive->SetLocalBounds(FBoxSphereBounds(FVector::ZeroVector, FVector(HALF_WORLD_MAX), HALF_WORLD_MAX));
         out.SurfacePrimitive->SetTransform(origin);

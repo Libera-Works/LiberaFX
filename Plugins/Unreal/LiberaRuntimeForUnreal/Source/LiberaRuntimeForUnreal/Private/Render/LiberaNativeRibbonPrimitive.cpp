@@ -5,7 +5,6 @@
 #include "PrimitiveSceneInfo.h"
 #include "LiberaNativeRenderTargets.h"
 #include "LiberaRenderTargetRegistry.h"
-#include "LiberaProceduralGeometry.h"
 #include "LiberaCpuMetaballSurface.h"
 #include "LiberaGpuMetaballSurface.h"
 #include "Render/LiberaRenderViewTokens.h"
@@ -39,14 +38,12 @@ class FLiberaRibbonSceneProxy final : public FPrimitiveSceneProxy
 {
 public:
     FLiberaRibbonSceneProxy(const FPrimitiveSceneProxyDesc& description,
-        UMaterialInterface& material, TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
-        std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
+        UMaterialInterface& material, std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
         TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface, TSharedPtr<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe> cpuSurface)
-        : FPrimitiveSceneProxy(description), ProceduralGeometry(MoveTemp(proceduralGeometry)),
-          ExactMaterialFailure(std::move(exactMaterialFailure)), GpuSurface(MoveTemp(gpuSurface)), CpuSurface(MoveTemp(cpuSurface))
+        : FPrimitiveSceneProxy(description), ExactMaterialFailure(std::move(exactMaterialFailure)), GpuSurface(MoveTemp(gpuSurface)), CpuSurface(MoveTemp(cpuSurface))
     {
         // A CPU ribbon's FDynamicMeshBuilder::GetMeshElement records on the render thread's command list.
-        bSupportsParallelGDME = ProceduralGeometry.IsValid() || GpuSurface.IsValid() || CpuSurface.IsValid();
+        bSupportsParallelGDME = GpuSurface.IsValid() || CpuSurface.IsValid();
         MaterialProxy = material.GetRenderProxy();
 #if UE_VERSION_OLDER_THAN(5, 7, 0)
         MaterialRelevance = material.GetRelevance_Concurrent(GetScene().GetFeatureLevel());
@@ -85,11 +82,7 @@ public:
             }
             // #132: under a Render Texture target the proxy is in no scene pass; the slot pass draws what it adds here.
             const auto begun = bRenderTargetSlot ? FLiberaRenderTargetCapture::Begin(collector, viewIndex) : 0;
-            if (ProceduralGeometry)
-            {
-                ProceduralGeometry->Draw(*this, MaterialProxy, viewIndex, collector);
-            }
-            else if (GpuSurface)
+            if (GpuSurface)
             {
                 GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector, bTurned);
             }
@@ -175,7 +168,6 @@ private:
     const FMaterialRenderProxy* MaterialProxy = nullptr;
     FMaterialRelevance MaterialRelevance;
     std::atomic<bool> bOwnerVisible = true;
-    TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> ProceduralGeometry;
     std::shared_ptr<std::atomic<bool>> ExactMaterialFailure;
     TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> GpuSurface;
     TSharedPtr<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe> CpuSurface;
@@ -213,7 +205,6 @@ float FLiberaNativeRibbonPrimitive::GetLastDrawnTime() const
 
 bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     UMaterialInterface* material, const FTransform& worldTransform,
-    TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry,
     std::shared_ptr<std::atomic<bool>> exactMaterialFailure,
     TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface,
     TSharedPtr<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe> cpuSurface)
@@ -248,7 +239,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,
         CustomPrimitiveData, *OwnerObject.Get(), *Scene, worldTransform, LocalBounds, WorldBounds, Placement);
     auto* proxy = new FLiberaRibbonSceneProxy(proxyDesc, *material,
-        MoveTemp(proceduralGeometry), std::move(exactMaterialFailure), MoveTemp(gpuSurface), MoveTemp(cpuSurface));
+        std::move(exactMaterialFailure), MoveTemp(gpuSurface), MoveTemp(cpuSurface));
     proxy->bTurned = owner.EffectToHostMatrix().RotDeterminant() > 0;
     proxy->bRenderTargetSlot = !Placement.Slot.IsNone();
     proxy->ViewToken = Placement.ViewToken;

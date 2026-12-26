@@ -250,6 +250,30 @@ possible to run only the steps after the one that changed.
 The number of points of a step is fixed when the plan is created. A Keep on a group that changes while playing is refused
 (`ChangingPointCount`).
 
+## What an engine does with a moving model
+
+An engine keeps the vertex and index buffers of a model and writes into them what has changed. It never makes a new mesh for a
+model that moves, because the number of points is fixed. A mesh is made when an effect starts, or when the Point
+Set of the model has its first points.
+
+- `procedural_adapter::ModelWriter` (`LbModelBuffers.h`) says what changed (`changed`: size, vertices, triangles) and writes the
+  finished vertices of a host: its axes and units, moved by minus the pivot, with the winding the host shows. It also gives the box
+  of the vertices that a triangle uses. Unreal uses it. Unity and Godot already keep their buffers and have the same steps in
+  their own code; they can take this one.
+- **Unreal** draws a model as a static mesh. `FLiberaProceduralMesh` writes the new vertices into the buffers of that mesh on the
+  render thread. The primitives that draw it stay as they are and take the new box with their next update
+  (`FollowMesh`). A model that no renderer shows costs no write.
+- **Ray tracing** in Unreal: the model is in the engine's ray tracing scene, as any static mesh is. Its geometry is built again in
+  each frame with new vertices, in the same memory. So the engine must not make that geometry smaller after its first build:
+  `KeepRayTracingSize` switches this off for models that move.
+- Models cast no shadow and have no motion of their single vertices in the motion vectors. Both were so before.
+- **The editor pays more than a game.** Until 2026-12-26 each new mesh was also stored as the source of an asset, which only the editor
+  does. So a time that was measured in the editor says too much about a game.
+
+Measured (#394, 2026-12-26, Unreal 5.9 in the editor's program, 60 effects of a fight, game thread, median of 200 frames, one run
+each on a PC with other work): 91 ms with a new mesh in each frame, 7.6 ms with kept buffers. The same scene without effects takes
+1 to 2 ms. The picture is the same to the pixel (`Libera.Runtime.ProceduralMeshMoves`).
+
 ## Limits
 
 | What | Limit |

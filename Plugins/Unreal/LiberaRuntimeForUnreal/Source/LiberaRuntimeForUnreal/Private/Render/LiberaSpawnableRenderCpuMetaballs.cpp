@@ -191,7 +191,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     {
         batch.MetaballPrimitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
         batch.MetaballPrimitive->Placement = InstancePlacement(system.Placement, instance);
-        if (!batch.MetaballPrimitive->Create(Owner, batch.MetaballMaterial.Get(), FTransform::Identity, nullptr, {}, nullptr,
+        if (!batch.MetaballPrimitive->Create(Owner, batch.MetaballMaterial.Get(), FTransform::Identity, {}, nullptr,
                 MakeShared<FLiberaCpuMetaballSurface, ESPMode::ThreadSafe>(actor->GetWorld()->GetFeatureLevel())))
             return Fail(TEXT("Could not create CPU metaball primitive."));
     }

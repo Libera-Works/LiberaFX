@@ -1,5 +1,6 @@
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
+#include "liberafx/engine/Procedural/LbModelBuffers.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
 #include "ModelPacket.h"
 #include "PixelProgramBuilder.h"
@@ -467,6 +468,84 @@ static void solidifyClosesSeams()
         }
     }
 }
+// #394: the vertices a host writes into the buffers it keeps are the ones convertCoordinates gives, one by one, and only a
+// change asks for a write.
+static void modelBuffers()
+{
+    using namespace liberafx;
+    using namespace liberafx::procedural_adapter;
+    auto twist = LiberaProceduralModelModifier{};
+    twist.kind = LIBERA_MOD_TWIST; twist.axis = 1; twist.flags = LIBERA_MOD_ENABLED | LIBERA_MOD_ANIMATED; twist.count = 1;
+    twist.values[0] = 40; twist.values[1] = 90;
+    const auto bytes = model_packet::write(model_packet::simpleShape(LIBERA_SHAPE_CYLINDER), {twist});
+    auto definition = Definition{};
+    LIBERAFX_CHECK(procedural_adapter::decode(bytes.data(), bytes.size(), definition) == LIBERA_OK);
+    for (const auto& basis : {CoordinateBasis::unity(), CoordinateBasis::unreal(), CoordinateBasis::godot(), CoordinateBasis{{-3, 1, 2}, 2.5}})
+    {
+        for (const auto along : {false, true})
+        {
+            auto resource = Resource(definition);
+            auto view = LiberaProceduralModelView{};
+            auto dirty = false;
+            LIBERAFX_CHECK(resource.initialize() == LIBERA_OK && resource.update({}, 0, dirty) == LIBERA_OK);
+            LIBERAFX_CHECK(resource.view(view) == LIBERA_OK);
+            auto writer = ModelWriter(basis, along);
+            auto change = writer.changed(view);
+            LIBERAFX_CHECK(change.size && change.vertices && change.triangles);
+            auto vertices = std::vector<LiberaProceduralModelVertex>(view.vertexCount);
+            auto indices = std::vector<std::uint32_t>(view.indexCount);
+            writer.write(view, vertices.data(), indices.data());
+            LIBERAFX_CHECK(!writer.changed(view));
+            LIBERAFX_CHECK(resource.update({}, .5, dirty) == LIBERA_OK && dirty && resource.view(view) == LIBERA_OK);
+            change = writer.changed(view);
+            LIBERAFX_CHECK(!change.size && change.vertices && !change.triangles);
+            const auto bounds = writer.write(view, vertices.data(), nullptr);
+            LIBERAFX_CHECK(!writer.changed(view));
+
+            const auto host = [&](SpatialValueKind kind, const float* value) {
+                const double source[3] = {value[0], value[1], value[2]};
+                double out[3]{};
+                LIBERAFX_CHECK(convertCoordinates(basis, kind, true, source, 3, out) == Result::Ok);
+                return std::array<float, 3>{static_cast<float>(out[0]), static_cast<float>(out[1]), static_cast<float>(out[2])};
+            };
+            const auto pivot = host(SpatialValueKind::Position, view.pivot);
+            auto farthest = 0.0f;
+            for (auto i = 0u; i < view.vertexCount; ++i)
+            {
+                const auto position = host(SpatialValueKind::Position, view.vertices[i].position);
+                const auto normal = host(SpatialValueKind::Direction, view.vertices[i].normal);
+                const auto tangent = host(SpatialValueKind::Direction, view.vertices[i].tangent);
+                auto square = 0.0f;
+                for (auto axis = 0; axis < 3; ++axis)
+                {
+                    LIBERAFX_CHECK(vertices[i].position[axis] == position[axis] - pivot[axis]);
+                    LIBERAFX_CHECK(vertices[i].normal[axis] == normal[axis] && vertices[i].tangent[axis] == tangent[axis]);
+                    LIBERAFX_CHECK(vertices[i].position[axis] >= bounds.low[axis] && vertices[i].position[axis] <= bounds.high[axis]);
+                    const auto way = vertices[i].position[axis] - (bounds.low[axis] + bounds.high[axis]) / 2;
+                    square += way * way;
+                }
+                farthest = std::max(farthest, square);
+                LIBERAFX_CHECK(std::memcmp(vertices[i].uv, view.vertices[i].uv, sizeof(float) * 8) == 0);
+            }
+            LIBERAFX_CHECK(std::abs(bounds.radius - std::sqrt(farthest)) <= bounds.radius * 1e-5f);
+            // A face looks along its normal, or away from it: (b - a) x (c - a) in the host, turned once more where the host
+            // is a mirror of the effect's space.
+            const auto front = [&](const std::uint32_t* corner) {
+                const auto *a = vertices[corner[0]].position, *b = vertices[corner[1]].position, *c = vertices[corner[2]].position;
+                const float u[] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v[] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+                const auto* n = vertices[corner[0]].normal;
+                return (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2];
+            };
+            auto right = 0u, wrong = 0u;
+            for (auto i = 0u; i < view.indexCount; i += 3)
+            {
+                const auto value = front(indices.data() + i);
+                if (value != 0) ++(value > 0 == along ? right : wrong);
+            }
+            LIBERAFX_CHECK(right > 0 && wrong * 10 < right);
+        }
+    }
+}
 }
 int main()
 {
@@ -476,6 +555,6 @@ int main()
     procedural_tests::shapesAndModifiers(); procedural_tests::retainedBytes(); procedural_tests::modelResources(); procedural_tests::sweepAlongAPointSet();
     procedural_tests::shapesAndModifiers(); procedural_tests::retainedBytes(); procedural_tests::modelResources(); procedural_tests::modelsOfPointSets(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndLimits(); procedural_tests::particleTextures();
-    procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing();
+    procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing(); procedural_tests::modelBuffers();
     std::cout << "Procedural resource contracts passed\n";
 }

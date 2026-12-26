@@ -20,7 +20,6 @@
 class ULiberaSpawnableComponent;
 class UStaticMesh;
 class UMaterialInterface;
-class FLiberaProceduralGeometry;
 class FLiberaGpuMetaballSurface;
 class FSceneInterface;
 
@@ -110,6 +109,9 @@ private:
         TConstArrayView<FMatrix> worldTransforms, TConstArrayView<FLinearColor> customData,
         const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
         TConstArrayView<float> extraCustom, int32 extraStride, int32 gpuCapacity);
+    // #394: the vertices of the mesh have moved (LiberaProceduralMesh.h): the scene takes the mesh's new box for each instance.
+    // False when the box is the same.
+    bool FollowMesh();
     struct FImpl;
     TUniquePtr<FImpl> Impl;
 };
@@ -124,7 +126,6 @@ class FLiberaNativeRibbonPrimitive final
 public:
     bool Create(ULiberaSpawnableComponent& owner, UMaterialInterface* material,
         const FTransform& worldTransform,
-        TSharedPtr<FLiberaProceduralGeometry, ESPMode::ThreadSafe> proceduralGeometry = nullptr,
         std::shared_ptr<std::atomic<bool>> exactMaterialFailure = {},
         // A GPU Metaball surface: drawn from the buffers its compute writes instead of CPU geometry.
         TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> gpuSurface = nullptr,

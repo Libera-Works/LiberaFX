@@ -54,7 +54,7 @@ std::shared_ptr<FLiberaVertexAnimationModel> FLiberaVertexAnimationModel::Find(
     view.indices = animation->indices.data();
     view.vertexCount = static_cast<uint32>(vertices.size());
     view.indexCount = static_cast<uint32>(animation->indices.size());
-    auto* mesh = LiberaProceduralMesh::Build(view, basis, FVector3f::ZeroVector, error);
+    auto* mesh = LiberaProceduralMesh::Build(view, basis, error);
     if (!mesh) return nullptr;
     const auto low = FVector(frames.boxMin[0], frames.boxMin[1], frames.boxMin[2]);
     const auto size = FVector(frames.boxSize[0], frames.boxSize[1], frames.boxSize[2]);

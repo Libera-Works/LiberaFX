@@ -177,7 +177,7 @@ bool Poses(FAutomationTestBase& test, UWorld* world, AActor* actor, const FStrin
         const auto frame = animation->loop ? (place - FMath::FloorToFloat(place)) * frames : FMath::Clamp(place, 0.0f, 1.0f) * (frames - 1);
         auto pose = LiberaProceduralModelView{};
         if (!test.TestTrue(TEXT("Core's pose"), libera_vertex_animation_pose(handle, frame, &pose) == 0)) return false;
-        auto* wantedMesh = LiberaProceduralMesh::Build(pose, basis, FVector3f::ZeroVector, error);
+        auto* wantedMesh = LiberaProceduralMesh::Build(pose, basis, error);
         if (!test.TestNotNull(TEXT("Core's pose as a mesh"), wantedMesh)) return false;
         const auto box = model->Mesh->GetBounds().GetBox().ExpandBy(0.1);
         const auto now = wantedMesh->GetBounds().GetBox();

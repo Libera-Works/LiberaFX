@@ -759,7 +759,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             primitive->Placement = InstancePlacement(model.Placement, instance);
             // #144 stage 5: the surface vertices are relative to the instance origin O.
             const auto origin = FTransform(Owner.EffectOriginHost());
-            if (!primitive->Create(Owner, material, origin, nullptr, {}, surface))
+            if (!primitive->Create(Owner, material, origin, {}, surface))
                 return Fail(TEXT("Could not register a GPU metaball primitive."));
             // The surface's extent is known only on the GPU: bounds that never cull it, unless the renderer has a
             // Fixed box (#133), which replaces them.
