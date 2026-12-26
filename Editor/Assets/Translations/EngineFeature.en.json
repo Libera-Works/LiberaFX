@@ -38,7 +38,7 @@
   "EngineWhy.gpuSurfaceShader": "The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.",
   "EngineWhy.lightAboveTwo": "Light above 2 is cut.",
   "EngineWhy.stillTextureFile": "Plays from the picture file that the import makes.",
-  "EngineWhy.opacityUnreal": "Above 1 the colour gets stronger, but nothing is taken away from what is behind. Below 0 nothing is drawn. Without a material, 1 is the most.",
+  "EngineWhy.opacityUnreal": "Above 1 the colour gets stronger, but nothing is taken away from what is behind. Below 0 nothing is drawn.",
   "EngineWhy.opacityNeedsHdr": "Needs HDR: a picture with 8 bits takes 0 to 1.",
   "EngineWhy.opacityCut": "The picture takes 0 to 1 there.",
   "EngineWhy.movingTexture": "Use a texture without time and without connected inputs.",

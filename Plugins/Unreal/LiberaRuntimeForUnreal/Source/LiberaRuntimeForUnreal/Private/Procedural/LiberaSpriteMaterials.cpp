@@ -23,6 +23,8 @@
 #include "Materials/MaterialExpressionFunctionOutput.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionMaterialFunctionCall.h"
+#include "Materials/MaterialExpressionMax.h"
+#include "Materials/MaterialExpressionMin.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionOneMinus.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
@@ -137,6 +139,21 @@ struct FGraph
         node->A.Connect(0, a);
         node->B.Connect(0, b);
         return node;
+    }
+    // #548: Unreal blends with an opacity of at most 1. What is above goes into the light, and the fades multiply what is left.
+    UMaterialExpression* Light(UMaterialExpression* rgb, UMaterialExpression* alpha)
+    {
+        auto* over = Add<UMaterialExpressionMax>();
+        over->A.Connect(0, alpha);
+        over->ConstB = 1;
+        return Multiply(rgb, over);
+    }
+    UMaterialExpression* AtMostOne(UMaterialExpression* alpha)
+    {
+        auto* rest = Add<UMaterialExpressionMin>();
+        rest->A.Connect(0, alpha);
+        rest->ConstB = 1;
+        return rest;
     }
     UMaterialExpression* Scalar(const TCHAR* name, float value)
     {
@@ -536,9 +553,10 @@ UMaterialInterface* Default(bool additive, FString& error)
         auto* rgb = graph.Mask(texel, true, true, true, false);
         auto* water = WaterFade(material, graph.Scalar(TEXT("MetresPerUnit"), 0.01f), error); // #470
         if (!water) return nullptr;
-        auto* alpha = graph.Multiply(graph.Mask(texel, false, false, false, true), graph.Multiply(graph.SoftFade(), water));
-        material->GetEditorOnlyData()->EmissiveColor.Connect(0, additive ? graph.Multiply(rgb, alpha) : rgb);
-        material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
+        auto* alpha = graph.Mask(texel, false, false, false, true);
+        // Both blends multiply the light by the opacity themselves.
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, graph.Light(rgb, alpha));
+        material->GetEditorOnlyData()->Opacity.Connect(0, graph.Multiply(graph.AtMostOne(alpha), graph.Multiply(graph.SoftFade(), water)));
         material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
         material->UpdateCachedExpressionData();
         material->PostEditChange();
@@ -604,8 +622,8 @@ UMaterialInterface* DefaultRibbon(FString& error)
         auto* alpha = graph.Add<UMaterialExpressionMultiply>();
         alpha->A.Connect(4, texture);
         alpha->B.Connect(0, opacity);
-        material->GetEditorOnlyData()->EmissiveColor.Connect(0, colour);
-        material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, graph.Light(colour, alpha));
+        material->GetEditorOnlyData()->Opacity.Connect(0, graph.AtMostOne(alpha));
         material->UpdateCachedExpressionData();
         material->PostEditChange();
         material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);

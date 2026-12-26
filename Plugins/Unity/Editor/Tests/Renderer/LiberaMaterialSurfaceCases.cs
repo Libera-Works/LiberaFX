@@ -19,7 +19,7 @@ namespace LiberaFx.Unity.Editor
     /// </summary>
     public static partial class LiberaMaterialParameterVerification
     {
-        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOver, ProceduralUnder, ProceduralOveradd, ProceduralUnderadd, ProceduralBright, ProceduralPlain, ProceduralPlainunder, ProceduralOpaque, ProceduralMasked, ProceduralCut, ProceduralCorner, LitFront, LitBehind, MetaballDefault }
+        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOver, ProceduralUnder, ProceduralOveradd, ProceduralUnderadd, ProceduralBright, ProceduralPlain, ProceduralPlainunder, ProceduralPlainadd, ProceduralPlainaddover, ProceduralOpaque, ProceduralMasked, ProceduralCut, ProceduralCorner, LitFront, LitBehind, MetaballDefault }
         private const int SurfaceFrame = 90;
         private static readonly Color backdrop = new Color(0, 0, .5f, 1), late = new Color(.25f, 0, 0, 1);
 
@@ -31,7 +31,7 @@ namespace LiberaFx.Unity.Editor
                     foreach (Surface surface in Enum.GetValues(typeof(Surface)))
                     {
                         if (surface >= Surface.ProceduralOveradd && surface <= Surface.ProceduralBright && !(renderer is "cpu-sprite" or "cpu-model" or "gpu-model") ||
-                            surface >= Surface.ProceduralPlain && surface <= Surface.ProceduralPlainunder && !(renderer is "direct-sprite" or "direct-ribbon")) continue; // no fixture
+                            surface >= Surface.ProceduralPlain && surface <= Surface.ProceduralPlainaddover && !(renderer == "direct-sprite" || renderer == "direct-ribbon" && surface <= Surface.ProceduralPlainunder)) continue; // no fixture
                         if (surface == Surface.None || surface == Surface.MetaballDefault || surface >= Surface.ProceduralCut && !renderer.EndsWith("sprite", StringComparison.Ordinal) ||
                             surface == Surface.AlphaTwoSided && !renderer.EndsWith("model", StringComparison.Ordinal) ||
                             surface == Surface.OpaqueOneSided && (renderer.EndsWith("model", StringComparison.Ordinal) || renderer.EndsWith("metaball", StringComparison.Ordinal))) continue;
@@ -216,9 +216,11 @@ ENDCG } } }
                 case Surface.ProceduralPlain: expected = new Vector3(.25f, .75f, -.25f); break;
                 case Surface.ProceduralUnder: // opacity -0.5
                 case Surface.ProceduralPlainunder: expected = new Vector3(.25f, -.25f, .75f); break;
+                case Surface.ProceduralPlainaddover:
                 case Surface.ProceduralOveradd: expected = new Vector3(.25f, .75f, .5f); break;
                 case Surface.ProceduralUnderadd: expected = new Vector3(.25f, 0, .25f); break; // blue 0.5
                 case Surface.ProceduralBright: expected = new Vector3(.25f, .8f, .25f); break;
+                case Surface.ProceduralPlainadd: // the built-in sprite material that adds, opacity 0.5
                 case Surface.ProceduralAdditive: expected = new Vector3(.25f, .25f, .5f); break; // opacity 0.5
                 default: expected = new Vector3(.25f, .25f, .25f); break;
             }

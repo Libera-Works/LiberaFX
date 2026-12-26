@@ -110,7 +110,7 @@ handled, so it is not grey for that renderer either.
 3. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
 4. Plays from the picture file that the import makes.
 5. Use a texture without time and without connected inputs. The whole effect does not start.
-6. Above 1 the colour gets stronger, but nothing is taken away from what is behind. Below 0 nothing is drawn. Without a material, 1 is the most.
+6. Above 1 the colour gets stronger, but nothing is taken away from what is behind. Below 0 nothing is drawn.
 7. Needs HDR: a picture with 8 bits takes 0 to 1.
 8. The picture takes 0 to 1 there.
 9. Needs Depth Texture in the URP asset.
