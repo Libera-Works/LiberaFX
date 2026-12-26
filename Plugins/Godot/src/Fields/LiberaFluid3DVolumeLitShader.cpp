@@ -642,7 +642,8 @@ R"LFX(    // The ray stays straight, so that it meets what is behind; the way to
             if (!wet) lit = mix(lit, cut ? 0.4 : 0.15 + 0.4 * saturate(dot(normal, light)), strength);
             if (wet) normal = -normal;
             float facing = saturate(dot(normal, -direction));
-            slant = cut || wet ? 0.0 : 1.0 - facing;
+            // The crest of a wave has its pool below and behind it, no darker surroundings: only what stands up has such a rim.
+            slant = cut || wet ? 0.0 : (1.0 - facing) * saturate(2.5 - 2.5 * normal.y);
             entry = surface.y;
             float mirror = strength * (0.02 + 0.98 * LiberaMathPow(1.0 - facing, 4.0));
             vec3 reflected = direction + 2.0 * facing * normal;
@@ -1414,7 +1415,8 @@ R"LFX(    // The ray stays straight, so that it meets what is behind; the way to
             if (!wet) lit = mix(lit, cut ? 0.4 : 0.15 + 0.4 * saturate(dot(normal, light)), strength);
             if (wet) normal = -normal;
             float facing = saturate(dot(normal, -direction));
-            slant = cut || wet ? 0.0 : 1.0 - facing;
+            // The crest of a wave has its pool below and behind it, no darker surroundings: only what stands up has such a rim.
+            slant = cut || wet ? 0.0 : (1.0 - facing) * saturate(2.5 - 2.5 * normal.y);
             entry = surface.y;
             float mirror = strength * (0.02 + 0.98 * LiberaMathPow(1.0 - facing, 4.0));
             vec3 reflected = direction + 2.0 * facing * normal;
