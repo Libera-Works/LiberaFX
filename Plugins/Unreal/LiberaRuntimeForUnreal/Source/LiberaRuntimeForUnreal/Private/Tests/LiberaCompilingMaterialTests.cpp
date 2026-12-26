@@ -5,12 +5,17 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "LiberaNativeRenderRhiTestSupport.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaTestCapture.h"
 #include "LiberaTestSkip.h"
 #include "MaterialShared.h"
 #include "Materials/MaterialExpressionAdd.h"
+#include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Containers/Ticker.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
@@ -20,6 +25,7 @@
 #include "Misc/ScopeExit.h"
 #include "Procedural/LiberaSpriteMaterials.h"
 #include "Render/LiberaCompilingMaterials.h"
+#include "Render/LiberaDecalPool.h"
 
 namespace LiberaCompilingMaterialTests
 {
@@ -268,7 +274,7 @@ bool FLiberaCompilingMaterialToldTest::RunTest(const FString&)
 
 // #505: LIBERA's alpha and additive materials get their shaders when something is first drawn with them: an effect shows
 // nothing, then its picture, and never the engine's grey. An opaque or masked one asks for all of its shaders when it is
-// loaded, and #518 is not drawn before they are there. An unattended run asks for everything at the start, so
+// loaded, and #518 is not drawn before they are there; nor is a decal. An unattended run asks for everything at the start, so
 // the test switches Libera.Materials.OnDemand for itself. Fixture: as above.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaMaterialsOnDemandTest, "Libera.Render.MaterialsOnDemand",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -351,6 +357,103 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%s: the middle %s when it is ready"), *name, *middle()));
     }
     if (!TestTrue(TEXT("Nothing is left of the cubes and surfaces"), count(lit, strange) && lit == 0)) return false;
+
+    // A decal on a grey wall, in the base colours: its own is green, the engine's default decal leaves a black box there.
+    // Shown once, as by an effect that is paused: only the ticker runs.
+    {
+        const auto constant = [](UMaterial& material, float value)
+        {
+            auto* node = NewObject<UMaterialExpressionConstant>(&material);
+            node->R = value;
+            material.GetExpressionCollection().AddExpression(node);
+            return node;
+        };
+        const TStrongObjectPtr<UMaterial> grey(NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient));
+        grey->GetEditorOnlyData()->BaseColor.Connect(0, constant(*grey, 0.5f));
+        grey->PostEditChange();
+        grey->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        auto* wall = world->SpawnActor<AStaticMeshActor>(FVector(0, 50, 0), FRotator::ZeroRotator);
+        wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+        wall->GetStaticMeshComponent()->SetStaticMesh(cube); // its front is at y = 0
+        wall->SetActorScale3D(FVector(6, 1, 6));
+        wall->GetStaticMeshComponent()->SetMaterial(0, grey.Get());
+        capture.Component->CaptureSource = ESceneCaptureSource::SCS_BaseColor;
+        for (auto round = 0; round < 4; ++round)
+        {
+            if (!TestTrue(TEXT("The wall"), CapturePixels(*world, capture, pixels))) return false;
+            GShaderCompilingManager->FinishAllCompilation();
+        }
+        const auto bare = pixels;
+        const auto greyness = bare[128 * 256 + 128];
+        if (!TestTrue(TEXT("The wall is grey"), greyness.R > 60 && greyness.R == greyness.G && greyness.G == greyness.B)) return false;
+        // Not the bare wall any more, and of these, not green.
+        const auto look = [&](int32& changed, int32& wrong)
+        {
+            changed = wrong = 0;
+            if (!CapturePixels(*world, capture, pixels)) return false;
+            for (auto index = 0; index < pixels.Num(); ++index)
+            {
+                const auto &now = pixels[index], &old = bare[index];
+                const auto other = FMath::Max3(FMath::Abs(now.R - old.R), FMath::Abs(now.G - old.G), FMath::Abs(now.B - old.B)) > 4;
+                changed += other;
+                wrong += other && now.G <= 2 * FMath::Max(now.R, now.B);
+            }
+            return true;
+        };
+
+        // The engine's default decal, which Unreal draws in place of one that is not ready, once its own shaders are there.
+        {
+            FLiberaDecalPool standard(*NewEffect(*world)->GetOwner());
+            auto* decal = standard.At(0, UMaterial::GetDefaultMaterial(MD_DeferredDecal));
+            if (!TestNotNull(TEXT("The engine's default decal"), decal)) return false;
+            decal->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator(0, 90, 0));
+            decal->DecalSize = FVector(20, 100, 100);
+            standard.Show(1, true);
+            for (auto round = 0; round < 4; ++round)
+            {
+                if (!TestTrue(TEXT("The engine's default decal: a picture"), look(lit, strange))) return false;
+                GShaderCompilingManager->FinishAllCompilation();
+            }
+        }
+        if (!TestTrue(TEXT("The default decal is gone"), look(lit, strange) && lit == 0)) return false;
+
+        const TStrongObjectPtr<UMaterial> material(NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient));
+        material->MaterialDomain = MD_DeferredDecal;
+        material->BlendMode = BLEND_Translucent;
+        material->GetEditorOnlyData()->BaseColor.Connect(0, NewGreen(*material));
+        material->GetEditorOnlyData()->Opacity.Connect(0, constant(*material, 1));
+        material->PostEditChange();
+        LiberaCompilingMaterials::PrepareMaster(*material);
+        const TStrongObjectPtr<UMaterialInstanceDynamic> instance(UMaterialInstanceDynamic::Create(material.Get(), GetTransientPackage())); // as MakeDecalMaterial
+        FLiberaDecalPool decals(*NewEffect(*world)->GetOwner());
+        auto* decal = decals.At(0, instance.Get());
+        if (!TestNotNull(TEXT("A decal"), decal)) return false;
+        decal->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator(0, 90, 0)); // along +Y, into the wall
+        decal->DecalSize = FVector(20, 100, 100);
+        decals.Show(1, true);
+        TestTrue(TEXT("A decal: its shaders are still compiled"), LiberaCompilingMaterials::IsHeldBack(instance.Get(), GMaxRHIFeatureLevel));
+        TestFalse(TEXT("A decal: the preview of the mobile renderer does not wait"), LiberaCompilingMaterials::IsHeldBack(instance.Get(), ERHIFeatureLevel::ES3_1));
+        const auto middle = [&] { return pixels[128 * 256 + 128].ToString(); };
+        if (!TestTrue(TEXT("A decal: the first picture"), look(lit, strange))) return false;
+        LiberaTestCapture::Save(TEXT("decal-first"), 256, pixels);
+        TestEqual(*FString::Printf(TEXT("A decal: pixels in the first picture, the middle %s"), *middle()), lit, 0);
+        for (auto round = 0; round < 4; ++round)
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+            FTSTicker::GetCoreTicker().Tick(0.1f);
+            if (!TestTrue(TEXT("A decal: a later picture"), look(lit, strange))) return false;
+            TestEqual(*FString::Printf(TEXT("A decal: pixels of another colour in a later picture, the middle %s"), *middle()), strange, 0);
+        }
+        TestTrue(*FString::Printf(TEXT("A decal: %d pixels when it is ready, the middle %s"), lit, *middle()), lit > 500);
+        LiberaTestCapture::Save(TEXT("decal-ready"), 256, pixels);
+        AddInfo(FString::Printf(TEXT("A decal: %d pixels, the middle %s when it is ready"), lit, *middle()));
+        // Hidden while it waited: it stays hidden.
+        decals.Show(0, false);
+        FTSTicker::GetCoreTicker().Tick(0.1f);
+        TestTrue(TEXT("A decal: hidden"), look(lit, strange) && lit == 0);
+        wall->Destroy();
+        capture.Component->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+    }
 
     auto* camera = NewObject<UCameraComponent>(capture.Actor);
     camera->SetWorldTransform(capture.Actor->GetActorTransform());

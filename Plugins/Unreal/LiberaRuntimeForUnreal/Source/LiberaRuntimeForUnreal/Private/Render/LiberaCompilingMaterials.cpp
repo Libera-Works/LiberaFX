@@ -17,7 +17,7 @@ namespace LiberaCompilingMaterials
 static TAutoConsoleVariable<int32> CVarLiberaMaterialsOnDemand(TEXT("Libera.Materials.OnDemand"), 2,
     TEXT("When the editor compiles the shaders of LIBERA FX's alpha and additive materials: 0 all at its start, 1 each when something is first drawn with it, 2 (default) as 1, but as 0 in an unattended run or a commandlet."));
 
-// The opaque and masked masters that asked for all of their shaders when they were loaded.
+// The opaque, masked and decal masters that asked for all of their shaders when they were loaded.
 static TArray<TWeakObjectPtr<const UMaterial>>& Solid()
 {
     static TArray<TWeakObjectPtr<const UMaterial>> solid;
@@ -30,9 +30,18 @@ void PrepareMaster(UMaterial& material)
     const auto wanted = setting == 1 || (setting != 0 && !FApp::IsUnattended() && !IsRunningCommandlet());
     const auto unseen = material.MaterialDomain == MD_Surface && (material.BlendMode == BLEND_Translucent || material.BlendMode == BLEND_Additive);
     material.ForceRecompileForRendering(wanted && unseen ? EMaterialShaderPrecompileMode::None : EMaterialShaderPrecompileMode::Synchronous);
-    if (material.MaterialDomain != MD_Surface || unseen) return;
+    if ((material.MaterialDomain != MD_Surface && material.MaterialDomain != MD_DeferredDecal) || unseen) return;
     Solid().RemoveAll([](const TWeakObjectPtr<const UMaterial>& known) { return !known.IsValid(); });
     Solid().AddUnique(&material);
+}
+
+bool IsHeldBack(const UMaterialInterface* material, ERHIFeatureLevel::Type level)
+{
+    check(IsInGameThread());
+    if (!FApp::CanEverRender()) return false; // without a device no shader is compiled
+    if (!material || level != GMaxRHIFeatureLevel || !Solid().Contains(material->GetMaterial())) return false; // the level: as in IsOver
+    const auto* resource = material->GetMaterialResource(GMaxRHIShaderPlatform);
+    return !resource || !resource->IsGameThreadShaderMapComplete();
 }
 
 void FLiberaMaterialWait::Start(TConstArrayView<UMaterialInterface*> materials)

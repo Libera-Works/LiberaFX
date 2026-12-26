@@ -14,6 +14,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "ShaderCompiler.h"
 
 // #302 a project's own renderer that nobody registered (project-renderer.lfxp, Tests/ProjectRendererFixture.cs), as Unity's
 // LiberaProjectRendererVerification and Godot's project_renderer_smoke: the effect plays and its decal is placed, the two draws
@@ -64,6 +65,7 @@ bool FLiberaProjectRendererMissingTest::RunTest(const FString&)
                 effect->UpdateOwnerPresentation();
                 FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
                 LiberaTestFrame::End();
+                if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation(); // #518: the editor shows a decal when its shaders are there
             }
             TArray<UDecalComponent*> decals;
             actor->GetComponents<UDecalComponent>(decals);

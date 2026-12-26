@@ -219,6 +219,7 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
         effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         LiberaTestFrame::End();
+        if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation(); // #518: the editor shows a decal when its shaders are there
     }
     TArray<UDecalComponent*> decals;
     actor->GetComponents<UDecalComponent>(decals);

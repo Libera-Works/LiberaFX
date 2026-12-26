@@ -611,6 +611,8 @@ engine's shaders for that renderer, which is long; the shader cache keeps them.
 - **The plugin asks the world, not the device**, so the editor's mobile preview shows what the game shows.
 - **A solid material of ours was never drawn in the editor's mobile preview** since #518, which waits until all its shaders are there. In the
   preview Unreal makes a shader only when something is drawn with it. The wait is only for the device's own level now.
+  A decal without an Engine Material waits by the same rule. Unreal does not ask us before it draws a decal, so `FLiberaDecalPool` hides it and shows
+  it from a ticker of its own, also when the effect is paused.
 - **The Post Process materials did not compile for Mobile.** Unreal then draws its default material over the whole screen, so an effect that asked
   for a flash or a blur hid the game. The mobile renderer has a lookup of its own for the picture, which our code calls there now.
 - **Decals, soft particles and Post Process** work in Mobile. Only the distortion does not: its buffer stays empty, so the picture stays as it is.

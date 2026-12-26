@@ -15,6 +15,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "ShaderCompiler.h"
 #include "UObject/UObjectHash.h"
 
 // GPU Decal Renderer (#175, docs/site/decal-renderer.md) on a real RHI, as Godot's gpu_decal_smoke and Unity's
@@ -114,6 +115,7 @@ bool FLiberaGpuDecalTest::RunTest(const FString &)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         ENQUEUE_RENDER_COMMAND(LiberaGpuDecalFrameEnd)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
         LiberaTestFrame::End();
+        if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation(); // #518: the editor shows a decal when its shaders are there
         TArray<UDecalComponent *> shown;
         {
             TArray<UObject *> objects;

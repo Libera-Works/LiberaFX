@@ -311,8 +311,8 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
             effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             LiberaTestFrame::End();
+            WaitForShaders(); // in the loop, #518: the editor shows a decal when its shaders are there
         }
-        WaitForShaders();
     };
     const auto shoot = [&](TArray<FFloat16Color>& pixels) -> bool
     {

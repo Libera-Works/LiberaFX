@@ -18,6 +18,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "ShaderCompiler.h"
 #include "UObject/UObjectHash.h"
 
 // #144 stage 5 (docs/site/large-worlds.md): draw placement at a far origin. An effect computes relative to its
@@ -240,6 +241,7 @@ bool FLiberaGpuFarOriginPlacementTest::RunTest(const FString& parameters)
                 commands.SubmitAndBlockUntilGPUIdle();
             });
             FlushRenderingCommands();
+            if (GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation(); // #518: the editor shows a decal when its shaders are there
         }
         auto objects = TArray<UObject*>{};
         GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);

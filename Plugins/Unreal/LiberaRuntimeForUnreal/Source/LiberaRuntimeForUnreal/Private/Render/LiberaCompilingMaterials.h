@@ -19,9 +19,13 @@ namespace LiberaCompilingMaterials
 // start of an editor very long, for materials most projects never draw. An alpha or additive surface now gets each shader
 // when something is first drawn with it: until then it is not seen. An opaque or masked one would be seen in the engine's grey,
 // so it still asks for all of its own here, as early as it can, and FLiberaMaterialWait keeps it out of the picture until they
-// are there; a decal asks for all too, but may be seen in the engine's colour. So does every master where nobody looks at
+// are there; a decal does the same, and FLiberaDecalPool waits with IsHeldBack. So does every master where nobody looks at
 // the screen: an unattended run, and a commandlet, the cook among them. Libera.Materials.OnDemand decides otherwise.
 void PrepareMaster(UMaterial& material);
+
+// #518, game thread: what FLiberaMaterialWait asks on the render thread, for a decal. The engine asks nobody whether to draw one, so it is
+// hidden and shown from the game thread.
+bool IsHeldBack(const UMaterialInterface* material, ERHIFeatureLevel::Type level);
 #endif
 
 // #518: a primitive that draws with one of LIBERA's opaque or masked masters is not drawn while the editor compiles its shaders.
