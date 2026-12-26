@@ -67,6 +67,8 @@ Added later (each frozen at the commit that added the sample):
   begin and end) and `FeatureEffectNodes` (`CpuPointSetFieldTopology` placed twice: Fields, topology and Point Sets of a placed
   effect). A saved Effect node holds only a relative link and its pins, so the played files lie in `Effects/` and the suite
   loads them from there, never from the samples.
+- 2026-12-26: `SparkPortal` (#557; a portal of sparks: CPU and GPU particles, Light Renderers and a place behind it, bent by a
+  Procedural Material). It took the place of the bundled sample `ReferencePortal`; the frozen `ReferencePortal` stays.
 
 ### The exceptions
 
