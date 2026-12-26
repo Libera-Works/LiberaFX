@@ -1,8 +1,9 @@
 // #135 visibility skip (docs/design/sort-order.md §4): the renderer stamps LastRenderTimeOnScreen with the world time
 // of the frame that drew a primitive (on screen and not occluded). A renderer card whose primitives were not stamped
-// with the previous frame's time was not seen; the Core tracker decides whether to build its render data this frame.
+// with the last frame that the render thread has finished was not seen; the Core tracker decides whether to build its render data this frame.
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "LiberaSpawnableComponent.h"
+#include "Render/LiberaPostProcess.h"
 
 void FLiberaSpawnableRenderState::FImpl::BeginVisibilityFrame()
 {
@@ -14,6 +15,10 @@ void FLiberaSpawnableRenderState::FImpl::BeginVisibilityFrame()
         VisibilityPreviousTime = VisibilityTime;
         VisibilityTime = now;
     }
+    // The renderer stores the time as a float: allow its rounding at large world times.
+    const auto tolerance = FMath::Max(1e-3, FMath::Abs(VisibilityPreviousTime) * 1e-6);
+    const auto* rendered = world ? world->GetSubsystem<ULiberaPostProcessSubsystem>() : nullptr;
+    VisibilitySeenTime = (rendered ? rendered->GetNewestRenderedTime(VisibilityPreviousTime, tolerance) : VisibilityPreviousTime) - tolerance;
     Visibility.setEnabled(Owner.bSkipUnseenDraws);
 }
 
@@ -43,10 +48,7 @@ bool FLiberaSpawnableRenderState::FImpl::ShouldBuildDraw(const FInstance& instan
         Visibility.markOff(VisibilityKey(instance, renderer, kind));
         return false;
     }
-    // The renderer stores the time as a float: allow its rounding at large world times.
-    const auto tolerance = FMath::Max(1e-3, FMath::Abs(VisibilityPreviousTime) * 1e-6);
-    const auto seen = alwaysSeen || VisibilityPreviousTime < 0 ||
-        double(lastRenderTimeOnScreen) >= VisibilityPreviousTime - tolerance;
+    const auto seen = alwaysSeen || VisibilitySeenTime < 0 || double(lastRenderTimeOnScreen) >= VisibilitySeenTime;
     return Visibility.update(VisibilityKey(instance, renderer, kind), seen);
 }
 

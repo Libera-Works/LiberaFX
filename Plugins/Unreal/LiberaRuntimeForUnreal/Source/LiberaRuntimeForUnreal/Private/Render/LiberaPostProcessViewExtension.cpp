@@ -22,8 +22,9 @@ FLiberaPostProcessViewExtension::FLiberaPostProcessViewExtension(const FAutoRegi
 {
 }
 
-void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& View)
+void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily& ViewFamily, FSceneView& View)
 {
+    RenderedFrames.Issue(ViewFamily.Time.GetWorldTimeSeconds());
     // #128: first hide every scope whose Render View this view does not draw; the values below and the proxies read it.
     if (const auto* owner = Owner.Get())
     {
@@ -51,6 +52,7 @@ void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& V
 
 void FLiberaPostProcessViewExtension::PreRenderView_RenderThread(FRDGBuilder&, FSceneView& View)
 {
+    if (View.Family) RenderedFrames.Begin(View.Family->Time.GetWorldTimeSeconds());
     LiberaNativeRenderTargets::BeginView(View);
 }
 

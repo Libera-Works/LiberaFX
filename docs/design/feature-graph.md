@@ -1803,7 +1803,7 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 | UI | .NET | `--sprite-editor` |
 | Logic | .NET | `--particle-sprite` (smoke), `--sprite-composition` |
 | Native | ctest | `liberafx_particle_sprite_tests` (smoke) |
-| Engine | Unreal | `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Render.LitSprites`, `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.Runtime.Scene.SpriteAtlasSampling`, `Libera.Runtime.Rendering.CpuSpriteNativePrimitive`, `Libera.Runtime.Private.CpuSpriteAlphaCandidate`, `Libera.GPU.CpuSprites.Parity`, `Libera.Runtime.EngineContent.SocketAttach`, `Libera.Runtime.VisibilitySkip` |
+| Engine | Unreal | `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Render.LitSprites`, `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.Runtime.Scene.SpriteAtlasSampling`, `Libera.Runtime.Rendering.CpuSpriteNativePrimitive`, `Libera.Runtime.Private.CpuSpriteAlphaCandidate`, `Libera.GPU.CpuSprites.Parity`, `Libera.Runtime.EngineContent.SocketAttach`, `Libera.Runtime.VisibilitySkip`, `Libera.Runtime.VisibilityLateRender` |
 | Engine | Godot | `sprite_smoke` (smoke), `sprite_flipbook_material_smoke`, `lit_sprite_smoke`, `cpu_sprite_gpu_parity_smoke`, `draw_batching_smoke`, `engine_content_attach_smoke`, `bounds_smoke`, `visibility_skip_smoke`, `second_view_smoke` |
 | Engine | Unity | `LiberaFxParticleSpriteCameraVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaLitSpriteVerification.Run`, `LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run`, `LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run`, `LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run`, `LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run`, `LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run`, `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run`, `LiberaFx.Unity.Editor.LiberaUnitsVerification.Run` |
 
@@ -2085,13 +2085,13 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 
 - Depends on: `draw-order`
 - Used by: `limits-and-costs`
-- Files: `Core/tests/cmake/visibility-skip.cmake`, `Core/include/liberafx/engine/Renderer/LbDrawVisibility.h`, `Core/Source/Renderer/LbDrawVisibility.cpp`, `Core/Source/Interop/LbInteropDrawVisibility.cpp`, `Core/tests/Renderer/DrawVisibilityTests.cpp`, `Tests/VisibilitySkipTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotDrawVisibility.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuVisibility.cpp`, `Plugins/Godot/Tests/visibility_skip_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawVisibility.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Visibility.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaVisibilitySkipVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderVisibility.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaVisibilitySkipTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawVisibility.cpp`, `docs/design/visibility-skip.md`
+- Files: `Core/tests/cmake/visibility-skip.cmake`, `Core/include/liberafx/engine/Renderer/LbDrawVisibility.h`, `Core/Source/Renderer/LbDrawVisibility.cpp`, `Core/Source/Interop/LbInteropDrawVisibility.cpp`, `Core/tests/Renderer/DrawVisibilityTests.cpp`, `Tests/VisibilitySkipTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotDrawVisibility.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuVisibility.cpp`, `Plugins/Godot/Tests/visibility_skip_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawVisibility.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Visibility.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaVisibilitySkipVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderVisibility.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaVisibilitySkipTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaVisibilityLateRenderTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderedFrames.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawVisibility.cpp`, `docs/design/visibility-skip.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--visibility-skip` (smoke) |
 | Native | ctest | `liberafx_draw_visibility_tests` |
-| Engine | Unreal | `Libera.Runtime.VisibilitySkip` |
+| Engine | Unreal | `Libera.Runtime.VisibilitySkip`, `Libera.Runtime.VisibilityLateRender` |
 | Engine | Godot | `visibility_skip_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run` |
 

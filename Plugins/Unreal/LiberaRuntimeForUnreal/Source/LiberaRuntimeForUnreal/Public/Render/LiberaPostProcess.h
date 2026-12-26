@@ -32,6 +32,9 @@ public:
     /** An effect of the world asks for something and there is no Controller: says once for the world what to place. */
     void ReportMissingController(const class FSceneView& View, const FVector4d& Projection) const;
     bool GetModuleValues(int32 Module, int32 PlayerIndex, TArray<float>& Values) const;
+    /** #135, #570: the world time that a primitive which is still seen carries at least; below 0 when that is not known. It is PreviousTime (the
+        game's last frame), or an earlier frame while the render thread is behind. */
+    double GetNewestRenderedTime(double PreviousTime, double Tolerance) const;
 
 private:
     TArray<TWeakObjectPtr<ALiberaPostProcessController>> Controllers;

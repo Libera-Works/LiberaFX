@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "LiberaPostProcessScreen.h"
+#include "LiberaRenderedFrames.h"
 #include "RenderGraphFwd.h"
 #include "SceneViewExtension.h"
 
@@ -18,6 +19,7 @@ public:
         TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> InRenderTargets);
 
     const FLiberaPostProcessScreen& GetScreen() const { return *Screen; }
+    const FLiberaRenderedFrames& GetRenderedFrames() const { return RenderedFrames; }
 
     void SetupViewFamily(FSceneViewFamily&) override {}
     void BeginRenderViewFamily(FSceneViewFamily&) override {}
@@ -35,4 +37,5 @@ private:
     TWeakObjectPtr<const ULiberaPostProcessSubsystem> Owner;
     TSharedRef<FLiberaPostProcessScreen, ESPMode::ThreadSafe> Screen; // #526
     TSharedPtr<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe> RenderTargets;
+    FLiberaRenderedFrames RenderedFrames;
 };

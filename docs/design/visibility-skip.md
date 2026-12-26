@@ -47,9 +47,23 @@ totals / forget`. Tests: ctest `liberafx_draw_visibility_tests`, .NET `--visibil
 
 | Engine | Seen last frame | Where the gate is |
 | --- | --- | --- |
-| Unreal | The renderer stamps a primitive it draws in a view with the view's world time (`FPrimitiveSceneInfo::LastRenderTime` after frustum and occlusion culling; the component data's on-screen time where occlusion was definite). A card is seen when any of its primitives carries the previous frame's world time. Paused worlds (time unchanged) never skip. | `StageUpdate` per CPU system (`LiberaSpawnableRenderVisibility.cpp`), `WriteGpuModels` per GPU card. Switch `bSkipUnseenDraws`; `GetDrawVisibility`, and `Visibility` / `BuiltFrames` / `SkippedFrames` in `GetNativePrimitiveSortInfo`. |
+| Unreal | The renderer stamps a primitive it draws in a view with the view's world time (`FPrimitiveSceneInfo::LastRenderTime` after frustum and occlusion culling; the component data's on-screen time where occlusion was definite). A card is seen when any of its primitives carries the world time of the last frame that the render thread has finished (§3.1). Paused worlds (time unchanged) never skip. | `StageUpdate` per CPU system (`LiberaSpawnableRenderVisibility.cpp`), `WriteGpuModels` per GPU card. Switch `bSkipUnseenDraws`; `GetDrawVisibility`, and `Visibility` / `BuiltFrames` / `SkippedFrames` in `GetNativePrimitiveSortInfo`. |
 | Godot | Draws are RenderingServer instances and Godot reports no drawn flag: the card's culling box (the AABB Godot culls with, kept by the adapter) against the frustum of the camera current in the player's viewport; only when that one does not see it, against those of the other drawing viewports of the same world (#386, `LiberaFxGodotViewports.h`: one list per process frame, shared with the LOD and per-camera cameras of #146 / #285; with one viewport nothing is added). | `updateCpuParticles` per draw, `PackageGpuRenderer::advance` per emitter (`LiberaFxGodotDrawVisibility.cpp`, `LiberaFxGodotGpuVisibility.cpp`). Property `skip_unseen_draws`; `get_draw_visibility()`; `draw_builds` / `draw_skips` / `draws_skipping` and `gpu_draw_*` in `get_render_stats()`. |
 | Unity | `Graphics.*` draws have no drawn flag: the per-camera submission hook tests each submission's culling box (`CullBounds`, what Unity culls with) against the camera frustum and marks it seen. | `LiberaFxRenderScope.Apply` per CPU card; `LiberaGpuParticleRuntime` per step (a camera that sees a skipped GPU card still evaluates it for itself, since Unity evaluates GPU cards per camera). A skipped CPU card is kept with what it is built from; `LiberaFxRenderSubmission.DrawForCamera` builds it before the first camera that sees it draws (#485), also while the effect is paused. Until the next update, a view of the same frame that it was not built for builds it again when it reads the camera: the same camera moved between two `Render()` calls, or a second one rendered by hand. Switch `SkipUnseenDraws`; `InspectDrawVisibility()` and `GetDrawVisibility` on the component and the GPU runtime. |
+
+### 3.1 Unreal: a render thread that is behind the game (#570)
+
+The renderer stamps a primitive when the render thread gets to it. In a game that the graphics card holds back, that is one to three
+frames after the game thread asks. Until 2026-12-26 the game asked for the stamp of its own last frame. It was not there yet, so **every
+effect in view counted as unseen, and only one frame in eight was built**: the effects stuttered.
+
+- **Now** the game asks about the last frame that the render thread has finished (`FLiberaRenderedFrames`, one for each world, told by the view
+  extension). When a view of a new world time begins, all views of the time before have been drawn.
+- **A frame without any view** (a minimized window) is not waited for: nothing was drawn in it, so the skip sets in as before.
+- **Cost:** a card that leaves the view is skipped one frame later than before, or as many frames later as the render thread is behind.
+- **Unity and Godot** cannot have this fault: they test the card's box against the cameras on the main thread and ask the renderer nothing.
+- **Open:** an effect out of view whose shadow is in view. What the renderer stamps then is as before, and no test covers it.
+- **Measuring:** a run in which visible draws were skipped is worth nothing. Look at the skip count first (`GetDrawVisibility`).
 
 GPU cards without a Fixed box (older packages) cover the world and are never culled, so they are never skipped.
 
@@ -58,7 +72,8 @@ GPU cards without a Fixed box (older packages) cover the world and are never cul
 - Native: `liberafx_draw_visibility_tests` (grace, resume, thinning, switch, totals).
 - .NET: `CommentImageSmokeTests --visibility-skip` (the same through the C ABI).
 - Unreal: `Libera.Runtime.VisibilitySkip` (`-LiberaDrawOrderFixtures`): a scene capture looks at, away from and back at
-  two CPU sprite cards; real RHI.
+  two CPU sprite cards; real RHI. `Libera.Runtime.VisibilityLateRender` holds the render thread back by 0 to 3 frames: in view every frame is
+  built, out of view one in eight; also no view at all, two views, slow motion, a pause and a wall in front.
 - Godot: `visibility_skip_smoke` (headless): camera turned away and back. `second_view_smoke`: two viewports of one world, the player's camera looks away and the other one sees it.
 - Ribbons (#487): each of the three has a part with `per-view-chain-ribbon.lfxp`. In Godot and Unity the first frame back equals the one of an effect
   that never skips. Native: `liberafx_interop_adapters_tests` (a strip built late is the strip built at once).

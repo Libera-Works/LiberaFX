@@ -109,6 +109,11 @@ void ULiberaPostProcessSubsystem::ReportMissingController(const FSceneView& View
     }
 }
 
+double ULiberaPostProcessSubsystem::GetNewestRenderedTime(double PreviousTime, double Tolerance) const
+{
+    return Extension ? Extension->GetRenderedFrames().Newest(PreviousTime, Tolerance) : PreviousTime;
+}
+
 bool ULiberaPostProcessSubsystem::GetModuleValues(int32 InModule, int32 PlayerIndex, TArray<float>& Values) const
 {
     const auto* all = Extension ? Extension->GetScreen().Find(PlayerIndex) : nullptr;

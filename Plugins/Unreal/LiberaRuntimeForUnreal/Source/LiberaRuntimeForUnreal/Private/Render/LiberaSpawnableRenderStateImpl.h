@@ -884,9 +884,10 @@ struct FLiberaSpawnableRenderState::FImpl
     void SubmitGpuSpriteTarget(FInstance& instance, int32 index, bool visible);
 
     // #135 visibility skip (docs/design/sort-order.md §4): one tracker per component, one key per renderer card.
-    // VisibilityPreviousTime is the world time of the previous frame (what the renderer stamps on drawn primitives).
+    // VisibilityPreviousTime is the world time of the previous frame (what the renderer stamps on drawn primitives), VisibilitySeenTime
+    // the time a primitive in view carries at least: earlier while the render thread is behind (#570).
     liberafx::visibility::DrawVisibilityTracker Visibility;
-    double VisibilityPreviousTime = -1, VisibilityTime = -1;
+    double VisibilityPreviousTime = -1, VisibilityTime = -1, VisibilitySeenTime = -1;
     void BeginVisibilityFrame();
     static uint64 VisibilityKey(const FInstance& instance, const FGuid& renderer, uint32 kind);
     // lodEntry: the card's quality/LOD entry (#236; kLbNoLevels = every tier and distance).
