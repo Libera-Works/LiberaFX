@@ -15,6 +15,7 @@
 #include "LiberaSpriteMaterials.h"
 
 #include <string>
+#include <utility>
 
 ULiberaSpawnableComponent::ULiberaSpawnableComponent()
 {
@@ -237,6 +238,25 @@ void ULiberaSpawnableComponent::OnUnregister()
     if ((world && (world->IsBeingCleanedUp() || world->bIsTearingDown)) || (owner && owner->IsActorBeingDestroyed()))
         ReleaseHost();
     Super::OnUnregister();
+}
+
+void ULiberaSpawnableComponent::OnRegister()
+{
+    Super::OnRegister();
+    // It stays while the component is not registered, as it is while the scene is replaced.
+    if (!SceneReplaced.IsValid()) SceneReplaced = FWorldDelegates::OnPreRecreateScene.AddUObject(this, &ULiberaSpawnableComponent::BeforeNewScene);
+}
+
+void ULiberaSpawnableComponent::BeforeNewScene(UWorld* world)
+{
+    if (world != GetWorld()) return;
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    if (!NativeHost || IsOver()) return;
+    // Nothing of the old renderer may be drawn by the new one: a GPU program stops the editor below Shader Model 5.
+    const auto again = bPaused ? EBeginAgain::Paused : EBeginAgain::Playing;
+    ReleaseHost();
+    BeginAgain = again;
+    SetComponentTickEnabled(true);
 }
 
 void ULiberaSpawnableComponent::OnComponentDestroyed(bool bDestroyingHierarchy)
@@ -577,6 +597,11 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_SpawnableAdvance);
     Super::TickComponent(deltaTime, tickType, tickFunction);
     deltaTime = TimeSourceDelta(deltaTime); // #289
+    if (const auto again = std::exchange(BeginAgain, EBeginAgain::No); again != EBeginAgain::No && !NativeHost && !bLoading)
+    {
+        if (Restart() != ELiberaRuntimeResult::Ok) return;
+        if (again == EBeginAgain::Paused) SetPaused(true);
+    }
     if (DebugState) { TickDebugger(deltaTime); return; }
     if (bLoading)
     {

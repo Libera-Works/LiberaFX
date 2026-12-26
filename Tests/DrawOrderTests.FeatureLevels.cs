@@ -15,7 +15,8 @@ public static partial class DrawOrderTests
     /// feature-levels-{engine}-{level}.lfxp: every renderer of the engine has that Feature Level, so the picture does not depend on
     /// the renderer that the check runs in. Around the owner: red "All"; green, 1.5 m above, off at 1; blue off at 3; and in the
     /// middle a GPU Particle, magenta by a Procedural Material that nothing else uses, off at 1. Level 1 shows red and blue, level 3
-    /// red, green and magenta. feature-levels-unity.lfxp has "builtin" at 1 and "urp" at 3, for a pipeline that changes.
+    /// red, green and magenta. feature-levels-unity.lfxp has "builtin" at 1 and "urp" at 3, for a pipeline that changes;
+    /// feature-levels-unreal.lfxp has "mobile" at 1 and the others at 3, for the editor's preview of it.
     /// </summary>
     private static void WriteFeatureLevelFixtures(string directory)
     {
@@ -51,6 +52,8 @@ public static partial class DrawOrderTests
                 }
             TargetRenderers.Current = [new("Unity/builtin", 1)];
             Write("feature-levels-unity.lfxp", "Unity");
+            TargetRenderers.Current = [new("Unreal/mobile", 1)];
+            Write("feature-levels-unreal.lfxp", "Unreal");
             WriteRendererChecks(directory);
         }
         finally { TargetRenderers.Current = before; }

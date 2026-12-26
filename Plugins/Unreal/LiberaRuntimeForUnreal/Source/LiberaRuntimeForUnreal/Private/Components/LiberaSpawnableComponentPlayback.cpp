@@ -193,6 +193,7 @@ auto ULiberaSpawnableComponent::Stop(const FString& SignalName) -> ELiberaRuntim
     check(IsInGameThread());
     if (bStopping) return ELiberaRuntimeResult::Busy;
     bStarting = false;
+    BeginAgain = EBeginAgain::No;
     if (!SignalName.IsEmpty() && NativeHost) // while Loading it is a plain Stop
     {
         if (bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;

@@ -244,8 +244,8 @@ table, look there.
   still air. The game warns once for each effect. Render Targets, distortion and Scene
   Depth do not work there either. An effect with a
   Procedural Texture that no file shows does not start there. The editor's
-  preview of the mobile renderer shows the same. We test it on a Windows
-  computer, not on a phone.
+  preview of the mobile renderer shows the same: an effect that plays begins again
+  when the preview changes. We test it on a Windows computer, not on a phone.
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. In Compatibility GPU
   particles, fluids and what shows a fluid's texture are left out, Scene Depth
   cannot be captured, and the other parts of the effect play. A Procedural Material

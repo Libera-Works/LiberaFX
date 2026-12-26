@@ -122,4 +122,92 @@ bool FLiberaGpuBelowSm5Test::RunTest(const FString&)
     }
     return !HasAnyErrors();
 }
+
+// The editor's preview of another renderer changes the level of a world whose effects play. feature-levels-unreal.lfxp: at the mobile
+// renderer red and blue, at the others red, green and a GPU sprite. What is off was not read, so the effect begins again.
+// The scene stays the one of SM5 and no view draws it: the engine would need the global shaders of ES3.1, which an editor for SM5 has not loaded.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRendererChangesTest, "Libera.Runtime.RendererChanges",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaRendererChangesTest::RunTest(const FString&)
+{
+    if (GUsingNullRHI) return LiberaTestSkip::Skip(*this, TEXT("gpu:sm5"), TEXT("needs a real RHI"));
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaDrawOrderFixtures="), directory) || directory.IsEmpty())
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaDrawOrderFixtures"));
+    auto bytes = TArray<uint8>{};
+    if (!TestTrue(TEXT("Read the package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("feature-levels-unreal.lfxp")))))
+        return false;
+    auto* package = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Package validates"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!TestNotNull(TEXT("Isolated world"), world)) return false;
+    const auto full = world->GetFeatureLevel();
+    auto* actor = world->SpawnActor<AActor>();
+    auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+    effect->bAutoPlay = false;
+    effect->Package = package;
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+    TestEqual(TEXT("The effect plays: ") + effect->LastError, effect->Play(), ELiberaRuntimeResult::Ok);
+    const auto step = [&]
+    {
+        for (auto frame = 0; frame < 4; ++frame)
+        {
+            effect->TickComponent(1.f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 60);
+            LiberaTestFrame::End();
+        }
+    };
+    struct FParts { int32 Gpu = 0, Cpu = 0; };
+    const auto parts = [&]
+    {
+        auto found = FParts{};
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects);
+        for (auto* object : objects)
+            if (const auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); IsValid(object) && runtime && runtime->HasRuntimeState()) ++found.Gpu;
+        auto draws = TArray<FLiberaNativePrimitiveSortInfo>{};
+        effect->GetNativePrimitiveSortInfo(draws);
+        found.Cpu = draws.Num();
+        AddInfo(FString::Printf(TEXT("%s: %d parts on the GPU, %d draws of the CPU"), *LexToString(world->GetFeatureLevel()), found.Gpu, found.Cpu));
+        return found;
+    };
+    // As UWorld::ShaderPlatformChanged does it, but for the new scene.
+    const auto change = [&](ERHIFeatureLevel::Type level)
+    {
+        effect->UnregisterComponent();
+        world->SetFeatureLevel(level);
+        FWorldDelegates::OnPreRecreateScene.Broadcast(world);
+        effect->RegisterComponent();
+    };
+    step();
+    const auto before = parts();
+    TestTrue(TEXT("The full renderer has the GPU sprite"), before.Gpu > 0);
+    change(ERHIFeatureLevel::ES3_1);
+    TestEqual(TEXT("Nothing of the old renderer is left when the new one draws"), parts().Gpu, 0);
+    step();
+    TestTrue(TEXT("It plays on in the mobile renderer: ") + effect->LastError, effect->bIsPlaying);
+    const auto mobile = parts();
+    TestEqual(TEXT("The GPU sprite is off there"), mobile.Gpu, 0);
+    TestTrue(TEXT("The sprites that are on there are drawn"), mobile.Cpu > 0);
+    effect->SetPaused(true);
+    change(full);
+    step();
+    TestTrue(TEXT("A paused effect stays paused"), effect->IsPaused());
+    effect->SetPaused(false);
+    step();
+    const auto after = parts();
+    TestTrue(TEXT("The full renderer has everything again"), after.Gpu == before.Gpu && after.Cpu == before.Cpu);
+    effect->Stop();
+    change(ERHIFeatureLevel::ES3_1);
+    step();
+    TestFalse(TEXT("A stopped effect does not begin again"), effect->bIsPlaying);
+    world->SetFeatureLevel(full);
+    effect->DestroyComponent();
+    world->DestroyWorld(false);
+    return !HasAnyErrors();
+}
 #endif

@@ -2342,7 +2342,7 @@ What each renderer of an engine can draw: the renderers in the engine definition
 | UI | .NET | `--target-renderers`, `--not-drawn`, `--quality-view` |
 | Logic | .NET | `--engine-renderers` (smoke), `--package-needs`, `--project-settings`, `--preview-protocol` |
 | Native | ctest | `liberafx_renderer_level_tests` |
-| Engine | Unreal | `Libera.Runtime.RendererInUse`, `Libera.Runtime.FluidOffAtLevel`, `Libera.Runtime.GpuPartBelowSm5`, `Libera.Editor.Spawnable.RendererCheck` |
+| Engine | Unreal | `Libera.Runtime.RendererInUse`, `Libera.Runtime.FluidOffAtLevel`, `Libera.Runtime.RendererChanges`, `Libera.Runtime.GpuPartBelowSm5`, `Libera.Editor.Spawnable.RendererCheck` |
 | Engine | Godot | `quality_branch_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch`, `LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run` |
 

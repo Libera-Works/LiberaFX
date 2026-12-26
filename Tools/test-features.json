@@ -6879,7 +6879,7 @@
         "dotnet": ["--engine-renderers", "--package-needs", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
         "ctest": ["liberafx_renderer_level_tests"],
         "godot": ["quality_branch_smoke"],
-        "unreal": ["Libera.Runtime.RendererInUse", "Libera.Runtime.FluidOffAtLevel", "Libera.Runtime.GpuPartBelowSm5", "Libera.Editor.Spawnable.RendererCheck"],
+        "unreal": ["Libera.Runtime.RendererInUse", "Libera.Runtime.FluidOffAtLevel", "Libera.Runtime.RendererChanges", "Libera.Runtime.GpuPartBelowSm5", "Libera.Editor.Spawnable.RendererCheck"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run"]
       },
       "smoke": {

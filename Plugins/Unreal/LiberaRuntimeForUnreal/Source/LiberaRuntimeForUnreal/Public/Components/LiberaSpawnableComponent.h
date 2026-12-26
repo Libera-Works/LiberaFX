@@ -835,6 +835,7 @@ public:
     virtual void BeginDestroy() override;
 
 protected:
+    virtual void OnRegister() override;
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
     virtual void OnUnregister() override;
@@ -866,6 +867,12 @@ private:
     ELiberaRuntimeResult Fail(ELiberaRuntimeResult result); // releases the host; the state is Failed
     bool bLoading = false;
     bool bPaused = false;
+    enum class EBeginAgain : uint8 { No, Playing, Paused };
+    EBeginAgain BeginAgain = EBeginAgain::No; // BeforeNewScene; the next tick does it
+    // The editor's preview of another renderer replaces the scene of the world, while the effect plays: what the package switches off for a
+    // renderer is not read, so the effect begins again with the parts of the new one.
+    void BeforeNewScene(UWorld* world);
+    FDelegateHandle SceneReplaced;
     bool bFailed = false;
     bool bStarting = false; // an error now means that the effect cannot start
     bool bGameIoWaiting = false;
