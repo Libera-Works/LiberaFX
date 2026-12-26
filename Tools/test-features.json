@@ -453,7 +453,7 @@
       "dependsOn": ["graph-model", "format-versions"],
       "tests": {
         "dotnet": ["--effect-binary", "--int32", "--custom-node-compilation", "--time-contract", "--editor-checks"],
-        "ctest": ["liberafx_runtime_tests", "liberafx_int32_tests", "liberafx_program_layout_validation_tests"],
+        "ctest": ["liberafx_runtime_tests", "liberafx_int32_tests", "liberafx_program_layout_validation_tests", "liberafx_program_inputs_tests", "liberafx_program_inputs_fixture_tests"],
         "godot": ["smoke"]
       },
       "smoke": {
@@ -1047,7 +1047,8 @@
           "liberafx_interop_package_debug_tests",
           "liberafx_effect_world_tests",
           "liberafx_effect_world_fixture_tests",
-          "liberafx_scoped_termination_fixture_tests"
+          "liberafx_scoped_termination_fixture_tests",
+          "liberafx_steady_frames_fixture_tests"
         ],
         "unreal": [
           "Libera.Runtime.Adapters.EngineTasks",
@@ -2966,7 +2967,8 @@
           "liberafx_world_field_draw_matrix_tests",
           "liberafx_node_body_bits_tests",
           "liberafx_line_velocity_tests",
-          "liberafx_line_velocity_cost_tests"
+          "liberafx_line_velocity_cost_tests",
+          "liberafx_world_field_reuse_tests"
         ],
         "unreal": ["Libera.Runtime.WorldField", "Libera.Runtime.FieldGlue", "Libera.Runtime.FieldTethers"],
         "godot": ["world_field_smoke", "field_glue_smoke", "line_velocity_smoke"],
@@ -3714,7 +3716,7 @@
       "ui": ["--point-set-viewer", "--shape-cards", "--emit-shapes"],
       "tests": {
         "dotnet": ["--curve-uniform-hints", "--point-set-gpu", "--point-set-viewer", "--shape-cards", "--emit-shapes", "--point-files", "--gltf-file", "--damaged-model-files", "--point-set-morph", "--gpu-point-set-sources"],
-        "ctest": ["liberafx_point_set_tests", "liberafx_point_set_basis_tests", "liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests"],
+        "ctest": ["liberafx_point_set_tests", "liberafx_point_set_basis_tests", "liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests", "liberafx_spare_point_sets_tests"],
         "unreal": ["Libera.Runtime.PointSetGpu", "Libera.Runtime.EmitFromShape", "Libera.Runtime.GpuPointSetSource", "Libera.Runtime.PointSetEngineMesh", "Libera.Runtime.PointSetSkeletalMesh", "Libera.Editor.EngineMeshPreview"],
         "godot": ["point_set_gpu_smoke", "emit_from_shape_smoke", "gpu_point_set_source_smoke", "point_set_engine_mesh_smoke", "point_set_skeletal_mesh_smoke", "engine_mesh_preview_smoke"],
         "unity": [

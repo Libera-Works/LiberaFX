@@ -537,7 +537,7 @@ Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes,
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--effect-binary` (smoke), `--int32`, `--custom-node-compilation`, `--time-contract`, `--editor-checks` |
-| Native | ctest | `liberafx_runtime_tests` (smoke), `liberafx_int32_tests`, `liberafx_program_layout_validation_tests` (smoke) |
+| Native | ctest | `liberafx_runtime_tests` (smoke), `liberafx_int32_tests`, `liberafx_program_layout_validation_tests` (smoke), `liberafx_program_inputs_tests`, `liberafx_program_inputs_fixture_tests` |
 | Engine | Godot | `smoke` (smoke) |
 
 #### Packages of the Command Line Converter (`converted-packages`)
@@ -643,7 +643,7 @@ Spawnable host, host pool, generator pool, instance sessions, scheduling and the
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Native | ctest | `liberafx_public_entries_c`, `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_spawnable_host_pool_fixture_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_host_pool_fixture_tests`, `liberafx_spawnable_package_fixture_tests`, `liberafx_spawnable_host_fixture_tests`, `liberafx_nested_spawnable_fixture_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests`, `liberafx_effect_world_fixture_tests`, `liberafx_scoped_termination_fixture_tests` |
+| Native | ctest | `liberafx_public_entries_c`, `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_spawnable_host_pool_fixture_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_host_pool_fixture_tests`, `liberafx_spawnable_package_fixture_tests`, `liberafx_spawnable_host_fixture_tests`, `liberafx_nested_spawnable_fixture_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests`, `liberafx_effect_world_fixture_tests`, `liberafx_scoped_termination_fixture_tests`, `liberafx_steady_frames_fixture_tests` |
 | Engine | Unreal | `Libera.Runtime.Adapters.EngineTasks`, `Libera.Runtime.Adapters.RenderThreadSnapshot`, `Libera.Runtime.Spawnable.ComponentFixture` (smoke), `Libera.Runtime.SharedSimulation` |
 | Engine | Godot | `package_smoke` (smoke), `advance_failure_smoke`, `world_swap_control_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run` (smoke) |
@@ -1362,7 +1362,7 @@ World-wide Field: category nodes and tags merge every Libera source across actor
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--world-fields` (smoke) |
-| Native | ctest | `liberafx_field_tests` (smoke), `liberafx_world_field_memory_tests`, `liberafx_world_field_write_tests`, `liberafx_world_field_kinds_tests` (smoke), `liberafx_world_field_grid_tests`, `liberafx_world_field_sdf_tests`, `liberafx_world_field_draw_matrix_tests`, `liberafx_node_body_bits_tests`, `liberafx_line_velocity_tests`, `liberafx_line_velocity_cost_tests` |
+| Native | ctest | `liberafx_field_tests` (smoke), `liberafx_world_field_memory_tests`, `liberafx_world_field_write_tests`, `liberafx_world_field_kinds_tests` (smoke), `liberafx_world_field_grid_tests`, `liberafx_world_field_sdf_tests`, `liberafx_world_field_draw_matrix_tests`, `liberafx_node_body_bits_tests`, `liberafx_line_velocity_tests`, `liberafx_line_velocity_cost_tests`, `liberafx_world_field_reuse_tests` |
 | Engine | Unreal | `Libera.Runtime.WorldField` (smoke), `Libera.Runtime.FieldGlue`, `Libera.Runtime.FieldTethers` |
 | Engine | Godot | `world_field_smoke` (smoke), `field_glue_smoke`, `line_velocity_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaWorldFieldVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFieldGlueVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxScopedForceVerification.RunBatch` |
@@ -1641,7 +1641,7 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 | --- | --- | --- |
 | UI | .NET | `--point-set-viewer`, `--shape-cards`, `--emit-shapes` |
 | Logic | .NET | `--curve-uniform-hints`, `--point-set-gpu` (smoke), `--point-files`, `--gltf-file`, `--damaged-model-files`, `--point-set-morph`, `--gpu-point-set-sources` |
-| Native | ctest | `liberafx_point_set_tests` (smoke), `liberafx_point_set_basis_tests`, `liberafx_gpu_point_set_tests`, `liberafx_point_set_reuse_tests` |
+| Native | ctest | `liberafx_point_set_tests` (smoke), `liberafx_point_set_basis_tests`, `liberafx_gpu_point_set_tests`, `liberafx_point_set_reuse_tests`, `liberafx_spare_point_sets_tests` |
 | Engine | Unreal | `Libera.Runtime.PointSetGpu` (smoke), `Libera.Runtime.EmitFromShape`, `Libera.Runtime.GpuPointSetSource`, `Libera.Runtime.PointSetEngineMesh`, `Libera.Runtime.PointSetSkeletalMesh`, `Libera.Editor.EngineMeshPreview` |
 | Engine | Godot | `point_set_gpu_smoke` (smoke), `emit_from_shape_smoke`, `gpu_point_set_source_smoke`, `point_set_engine_mesh_smoke`, `point_set_skeletal_mesh_smoke`, `engine_mesh_preview_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaEmitFromShapeVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuPointSetSourceVerification.Run`, `LiberaFx.Unity.Editor.LiberaPointSetEngineMeshVerification.Run`, `LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run`, `LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run` |
