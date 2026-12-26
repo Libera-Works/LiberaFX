@@ -2055,4 +2055,18 @@ float4 EvaluatePixel(float2 uv,ParticleMaterialValues particle,PixelProgramConte
 // For a shader of our own: the textures NAME_0 and so on that EvaluatePixel takes, as declarations and as arguments.
 #define LIBERA_DECLARE_PIXEL_TEXTURES(NAME) Texture2D NAME##_0; Texture2D NAME##_1; Texture2D NAME##_2; Texture2D NAME##_3; Texture2D NAME##_4; Texture2D NAME##_5; Texture2D NAME##_6; Texture2D NAME##_7; Texture2D NAME##_8; Texture2D NAME##_9; Texture2D NAME##_10; Texture2D NAME##_11;
 #define LIBERA_PIXEL_TEXTURES(NAME) ,NAME##_0 ,NAME##_1 ,NAME##_2 ,NAME##_3 ,NAME##_4 ,NAME##_5 ,NAME##_6 ,NAME##_7 ,NAME##_8 ,NAME##_9 ,NAME##_10 ,NAME##_11
+// #548: LIBERA FX keeps an opacity above 1, but a translucent Unreal material gets GetMaterialOpacity(), which cuts it to 0 to 1. So in
+// the masters M_Procedural_* the part above 1 goes into the colour: colour times opacity is then the same as in the other engines,
+// with the water's fade behind it too. What is behind the pixel cannot be darkened below nothing, and an opacity below 0
+// draws nothing. The masters call EvaluatePixel by its name, hence the macro. A shader that reads the opacity itself
+// (LiberaRenderTargetMeshes.usf) defines LIBERA_RAW_OPACITY.
+#if MATERIALBLENDING_ANY_TRANSLUCENT && !defined(LIBERA_RAW_OPACITY)
+float4 LiberaMaterialPixel(float2 uv,ParticleMaterialValues particle,PixelProgramContext context,Texture2D program,Texture2D texture0,Texture2D texture1,Texture2D texture2,Texture2D texture3,Texture2D texture4,Texture2D texture5,Texture2D texture6,Texture2D texture7,Texture2D texture8,Texture2D texture9,Texture2D texture10,Texture2D texture11,Texture2D extraTexture,SamplerState linearSampler)
+{
+    float4 value = EvaluatePixel(uv,particle,context,program,texture0,texture1,texture2,texture3,texture4,texture5,texture6,texture7,texture8,texture9,texture10,texture11,extraTexture,linearSampler);
+    float over = max(value.a * particle.color.a, 1.0); // the master multiplies by the particle's colour
+    return float4(value.rgb * over, value.a / over);
+}
+#define EvaluatePixel LiberaMaterialPixel
+#endif
 #endif

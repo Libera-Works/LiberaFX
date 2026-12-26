@@ -100,7 +100,7 @@ void vertex() {
 }
 
 void fragment() {
-    if (particle_color.a <= 0.0) discard;
+    if (particle_color.a == 0.0) discard;
     vec4 texel = vec4(1.0);
     if (pixel_count>0) {
         ParticleMaterialValues particle=ParticleMaterialValues(particle_standard,particle_color,particle_custom0,vec4(0),vec4(0),vec4(0),gpu_particle_index,vec4(0),vec4(0),vec4(0),LiberaSceneView(SCREEN_UV,VERTEX,INV_PROJECTION_MATRIX),vec4(0),LIBERA_SURFACE_ANGLE);
@@ -112,6 +112,6 @@ void fragment() {
     }
     vec4 tint = texel * particle_color;
     ALBEDO = tint.rgb;
-    ALPHA = clamp(tint.a, 0.0, 1.0);
+    ALPHA = tint.a;
 }
 )LGPK"

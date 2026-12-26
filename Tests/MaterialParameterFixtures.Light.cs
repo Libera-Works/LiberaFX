@@ -35,11 +35,20 @@ internal static partial class MaterialParameterFixtures
     }
 
     // The Direct Draw with this Color from its Render Graph, and with the material in place of its own; null: with none.
-    private static GraphSnapshot Colored(GraphSnapshot graph, float[] color, GraphNodeSnapshot? material)
+    private static GraphSnapshot Colored(GraphSnapshot graph, float[] color, GraphNodeSnapshot? material, double alpha = 1)
     {
         var old = graph.Nodes.Single(node => node.Kind == Definition("EngineMaterial").Kind);
-        GraphNodeSnapshot Card(GraphNodeSnapshot card) =>
-            Constant(card, "color", Node("Color", Parameter("value", "color", new double[] { color[0], color[1], color[2], 1 })));
+        GraphNodeSnapshot Card(GraphNodeSnapshot card)
+        {
+            if (alpha is >= 0 and <= 1) return Constant(card, "color", Node("Color", Parameter("value", "color", new double[] { color[0], color[1], color[2], alpha })));
+            // A Color node takes no alpha outside 0 to 1; a calculated colour can have one (#548).
+            var (lanes, made) = (Node("FloatX4", Parameter("value", "vector4", new double[] { color[0], color[1], color[2], alpha })), Node("Vector4ToColor"));
+            card = Constant(card, "color", made);
+            return card with { ChildGraph = card.ChildGraph! with
+            {
+                Nodes = [.. card.ChildGraph.Nodes, lanes], Connections = [.. card.ChildGraph.Connections, new(lanes.Id, made.Id, "a")]
+            } };
+        }
         return graph with
         {
             Nodes = [.. graph.Nodes.Where(node => node.Id != old.Id || material is not null).Select(node => node.Id == old.Id ? material! with { Id = old.Id }

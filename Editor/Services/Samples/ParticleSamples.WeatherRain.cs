@@ -96,14 +96,14 @@ public static partial class ParticleSamples
         var steps = new PictureSteps(0x61);
         var side = steps.Curve("Soft sides", steps.Add(4, "Across", [0], [1, 0, 0]), (0, 0), (.25, .35), (.5, 1), (.75, .35), (1, 0));
         var along = steps.Curve("Brighter at the foot", steps.Add(4, "Up", [0], [0, 1, 0]), (0, 0), (.12, .55), (.6, .75), (.88, 1), (1, 0));
-        return steps.Material(RainTinted(steps, steps.Add(18, "Streak", [side, along])), "additive");
+        return steps.Material(RainTinted(steps, steps.Add(24, "Opacity 0 to 1", [steps.Add(18, "Streak", [side, along])])), "additive");
     }
 
     private static ProceduralRecipe RainRingMaterial()
     {
         var steps = new PictureSteps(0x62);
         var out1 = steps.Add(5, "From the middle", [0], [.5f, .5f, 2]);
-        return steps.Material(RainTinted(steps, steps.Curve("A ring, and a weak one inside", out1, (0, 0), (.42, 0), (.52, .22), (.62, .02), (.80, .1), (.90, 1), (1, 0))), "additive");
+        return steps.Material(RainTinted(steps, steps.Add(24, "Opacity 0 to 1", [steps.Curve("A ring, and a weak one inside", out1, (0, 0), (.42, 0), (.52, .22), (.62, .02), (.80, .1), (.90, 1), (1, 0))])), "additive");
     }
 
     // The noise without the rim of the sprite, and soft where it meets the ground.
@@ -114,7 +114,7 @@ public static partial class ParticleSamples
         var rim = steps.Curve("Soft to the rim", steps.Add(5, "From the middle", [0], [.5f, .5f, 2]), (0, 1), (.35, .6), (.7, .15), (1, 0));
         var mist = steps.Add(18, "Mist", [steps.Curve("Soft patches, and gaps", steps.Texture("Noise", steps.Add(ProceduralResourceSchema.ScrollUvKind, "The patches move", [place], [1, 0, 60])), (0, 0), (.38, .02), (.6, .5), (.85, 1), (1, 1)), rim]);
         var soft = steps.Add(18, "Soft at the ground", [mist, steps.Add(ProceduralResourceSchema.DepthFadeKind, "Distance to the scene", [], [.9f])]);
-        return steps.Material(RainTinted(steps, soft), "alpha");
+        return steps.Material(RainTinted(steps, steps.Add(24, "Opacity 0 to 1", [soft])), "alpha");
     }
 
     // White, with this shape in the alpha. The colour and the alpha of the particle come on top by themselves.

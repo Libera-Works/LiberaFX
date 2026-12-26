@@ -85,7 +85,7 @@ public static class FlamePicture
         // toon one ends in short tongues: the wisps push the line at which it is cut up and down.
         var edges = fades ? steps.Curve("Edges", height, (0, 0), (.06, .10), (.24, .9), (.4, 1), (.88, 1), (.98, 0), (1, 0))
             : steps.Displace("Short tongues", steps.Curve("Edges", height, (0, 0), (.024, 0), (.027, 1), (.5, 1), (.9, 1), (.95, 0), (1, 0)), wisps, 0, .075f, -90);
-        return (steps.Result(steps.Add(29, "Fade at the edges", [colour, edges]), 512), steps);
+        return (steps.Result(steps.Opaque(steps.Add(29, "Fade at the edges", [colour, edges])), 512), steps);
     }
 
     /// <summary>One flame in the colours of a fire, for the sample ReferenceFire: a tongue that is thin at its top and torn by one noise.</summary>
@@ -103,7 +103,7 @@ public static class FlamePicture
         var tongues = steps.Displace("Tongues", steps.Displace("Sway", body, wisps, loose, .5f, 0), wisps, loose, 1.1f, -90);
         var colour = steps.Ramp("Colours", tongues, colours, "smooth");
         var edges = steps.Curve("Edges", up, (0, 0), (.06, .3), (.2, 1), (.88, 1), (.98, 0), (1, 0));
-        return steps.Result(steps.Add(29, "Fade at the edges", [colour, edges]), 256);
+        return steps.Result(steps.Opaque(steps.Add(29, "Fade at the edges", [colour, edges])), 256);
     }
 
     // Four different flames in one picture, two beside each other in two rows: small flames that all have the same shape look like stickers.
@@ -121,7 +121,7 @@ public static class FlamePicture
         var heat = soft ? steps.Add(17, "Frayed", [tongues, steps.Curve("Fray", wisps, (0, -.35), (.5, 0), (1, .35))]) : tongues;
         var colour = steps.Ramp("Colours", heat, ramp, between);
         var edges = soft ? steps.Curve("Edges", up, (0, 0), (.12, .03), (.45, 1), (.62, 1), (.86, 0), (1, 0)) : steps.Curve("Edges", up, (0, 0), (.02, 1), (.5, 1), (.88, 1), (.97, 0), (1, 0));
-        return steps.Result(steps.Add(29, "Fade at the edges", [colour, edges]), 512);
+        return steps.Result(steps.Opaque(steps.Add(29, "Fade at the edges", [colour, edges])), 512);
     }
 
     /// <summary>The material of the small flames: each particle shows one of the four, by its seed. The soft one fades where it meets the ground.</summary>

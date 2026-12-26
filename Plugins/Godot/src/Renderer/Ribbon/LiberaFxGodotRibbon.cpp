@@ -40,7 +40,7 @@ auto builtInRibbonShaderCode(bool repeat, bool slotAdds) -> godot::String
             "void vertex() { ribbon_color = CUSTOM0; }\n" +
             "void fragment() {\n" +
             "    vec4 albedo = texture(albedo_texture, UV);\n" +
-            (slotAdds ? "    LIBERA_LIGHT(LiberaLinear(albedo.rgb) * ribbon_color.rgb, clamp(albedo.a * ribbon_color.a, 0.0, 1.0))\n"
+            (slotAdds ? "    LIBERA_LIGHT(LiberaLinear(albedo.rgb) * ribbon_color.rgb, albedo.a * ribbon_color.a)\n"
                 : "    ALBEDO = LiberaOutput(LiberaLinear(albedo.rgb) * ribbon_color.rgb);\n"
                   "    ALPHA = albedo.a * ribbon_color.a;\n") +
             "}\n";

@@ -16,21 +16,32 @@ namespace LiberaFx.Tests;
 //   surface-{renderer}-masked.lfxp      or in place of it where the opacity is the cutoff (0.5) or more: everywhere
 //   surface-{sprite}-cut.lfxp           masked with the cutoff 0.25 and an opacity that rises from 0 at U = 0 to 1 at U = 1
 //   surface-{sprite}-corner.lfxp        the same with the opacity U x V: a sprite is wide at its bottom (V = 1) and narrow at its top
+//   surface-{renderer}-over.lfxp        #548: Alpha with green 0.5 at opacity 1.5: green 0.75, and what is behind it times -0.5
+//   surface-{renderer}-under.lfxp       the same at opacity -0.5: green -0.25, and what is behind it times 1.5
+//   surface-{few}-overadd.lfxp          Additive at opacity 1.5: green 0.75 is added
+//   surface-{few}-underadd.lfxp         Additive, blue 0.5 at opacity -0.5: blue 0.25 is taken away
+//   surface-{few}-bright.lfxp           Alpha with green 1.6 at opacity 0.5
+//   surface-{plain}-plain.lfxp          no material; the Render Graph's Color is green 0.5 with alpha 1.5, or -0.5 (-plainunder)
 // The particles rise apart from each other and every shape is convex: no pixel is covered twice, except by the back of a
 // model with a two-sided material. The Procedural Materials of models and metaballs are single-sided for that.
 internal static partial class MaterialParameterFixtures
 {
     public static readonly string[] Surfaces = ["cpu-sprite", "cpu-model", "cpu-metaball", "gpu-sprite", "gpu-model", "gpu-metaball", "gpu-ribbon",
         "direct-sprite", "direct-model", "direct-metaball", "direct-ribbon"];
+    private static readonly string[] Few = ["cpu-sprite", "cpu-model", "gpu-model"]; // Unity draws them with three shaders
 
     private static void WriteSurfaces(string directory)
     {
         // #511: a CPU ribbon with the Engine Material, to see that the picture lies on a GPU ribbon the same way.
         File.WriteAllBytes(Path.Combine(directory, "surface-cpu-ribbon.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface("cpu-ribbon", ""))));
+        foreach (var renderer in new[] { "direct-sprite", "direct-ribbon" })
+            foreach (var (name, alpha) in new[] { ("plain", 1.5), ("plainunder", -0.5) })
+                File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-{name}.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Colored(Surface(renderer, ""), [0, 0.5f, 0], material: null, alpha))));
         foreach (var renderer in Surfaces)
-            foreach (var blend in new[] { "", "alpha", "additive", "opaque", "masked", "cut", "corner" })
+            foreach (var blend in new[] { "", "alpha", "additive", "opaque", "masked", "cut", "corner", "over", "under", "overadd", "underadd", "bright" })
             {
-                if (blend is "cut" or "corner" && !renderer.EndsWith("sprite", StringComparison.Ordinal)) continue;
+                if (blend is "cut" or "corner" && !renderer.EndsWith("sprite", StringComparison.Ordinal) || blend is "overadd" or "underadd" or "bright" && !Few.Contains(renderer)) continue;
                 File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}{(blend.Length == 0 ? "" : "-" + blend)}.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface(renderer, blend))));
             }
@@ -47,8 +58,13 @@ internal static partial class MaterialParameterFixtures
         if (blend.Length > 0)
         {
             var color = ProceduralResourceSchema.CreatePixel(1, 0);
-            (light ?? [0, 0.5f, 0, 0.5f]).CopyTo(color.Values, 0);
-            var recipe = new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = blend, DoubleSided = !model && !metaball };
+            (light ?? blend switch
+            {
+                "over" or "overadd" => [0, 0.5f, 0, 1.5f], "under" => [0, 0.5f, 0, -0.5f], "underadd" => [0, 0, 0.5f, -0.5f], "bright" => [0, 1.6f, 0, 0.5f],
+                _ => new[] { 0, 0.5f, 0, 0.5f }
+            }).CopyTo(color.Values, 0);
+            var named = blend switch { "over" or "under" or "bright" => "alpha", "overadd" or "underadd" => "additive", _ => blend };
+            var recipe = new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = named, DoubleSided = !model && !metaball };
             if (blend == "cut")
             {
                 color.Values[3] = 1;

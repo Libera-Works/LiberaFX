@@ -71,6 +71,9 @@ internal sealed class PictureSteps(byte look)
         operations[^1] = operations[^1] with { Strips = [.. strips] };
         return lines;
     }
+    /// <summary>This picture with an opacity from 0 to 1 (#548): a smooth curve or a sum goes a little further, and the engines keep that.</summary>
+    public uint Opaque(uint picture) =>
+        Add(ProceduralResourceSchema.ClampKind, "Opacity 0 to 1", [picture, 0, Add(1, "Opacity: at most 1", [], [1000, 1000, 1000, 1])]);
     public ProceduralRecipe Result(uint output, int resolution) =>
         ProceduralResourceSchema.Default("ProceduralTexture") with { Operations = [.. operations], OutputRegister = output, Resolution = resolution };
 

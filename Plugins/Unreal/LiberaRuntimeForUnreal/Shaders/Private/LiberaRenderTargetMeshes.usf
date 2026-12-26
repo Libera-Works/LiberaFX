@@ -4,6 +4,7 @@
 // material: RGB = the material's emissive (negative values kept, so signed slots such as Distortion work), A = its
 // opacity (1 for opaque and masked materials). Lighting is not evaluated: Unlit materials are the intended input.
 // The slot's blend, depth test and viewport are set by the pass (LiberaGpuRenderTargetMeshes.cpp).
+#define LIBERA_RAW_OPACITY 1 // LiberaPixelMaterial.ush leaves an opacity above 1 where it is (#548)
 #include "/Engine/Private/Common.ush"
 #include "/Engine/Generated/Material.ush"
 #include "/Engine/Generated/VertexFactory.ush"
@@ -53,7 +54,7 @@ float4 LiberaRenderTargetMaterialOutput(in FPixelMaterialInputs PixelMaterialInp
 #else
 	Emissive = GetMaterialEmissiveRaw(PixelMaterialInputs);
 #if MATERIALBLENDING_ANY_TRANSLUCENT
-	Opacity = GetMaterialOpacity(PixelMaterialInputs);
+	Opacity = GetMaterialOpacityRaw(PixelMaterialInputs); // not cut to 0 to 1 (#548)
 #endif
 #endif
 	return float4(Emissive, Opacity);

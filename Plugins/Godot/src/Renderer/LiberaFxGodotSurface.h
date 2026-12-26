@@ -43,7 +43,7 @@ inline auto renderModes(Blend blend) -> godot::String
 inline constexpr auto kLbLightDefines = R"(#define LIBERA_LIGHT_SHADER
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 vec4 LiberaLight(vec3 light, float opacity) {
-    vec3 stored = opacity * min(LiberaOutput(light), vec3(1.0));
+    vec3 stored = max(opacity * min(LiberaOutput(light), vec3(1.0)), vec3(0.0));
     return vec4(pow((stored + 0.055) / 1.055, vec3(2.4)), 1.0); // what Godot stores as that value
 }
 #define LIBERA_LIGHT(light, opacity) FOG = LiberaLight(light, opacity); ALPHA = 0.0;

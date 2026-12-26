@@ -94,35 +94,39 @@ handled, so it is not grey for that renderer either.
 | [Procedural Texture that stays the same](procedural-resources.md) | ✓ | ✓ | ✓ (4) | ✓ | ✓ | ✓ | ✓ | ✓ (4) |
 | [Procedural Texture that moves](procedural-resources.md) | ✓ | ✓ | ✗ (5) | ✓ | ✓ | ✓ | ✓ | ✗ (5) |
 | [Procedural Material](procedural-resources.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ✓ | ✓ | ✓ (6) | ✓ | ✓ | ✓ | ✓ |
-| [Decals](decal-renderer.md) | △ (7) | △ (7) | △ (7) | △ (8) | ✗\* (9) | △ (10) | △ (11) | △ (11) |
-| [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ✓ | ✗\* (1) | ✓ | ✗\* (9) | ✗ (12) | ✗ (12) | ✗\* (12) |
-| [Lights](light-renderer.md) | ✗\* (13) | ✗\* (13) | ✗\* (13) | ✗\* (13) | ✗\* (13) | ✓ | △ (14) | △ (15) |
+| [Opacity above 1 or below 0](procedural-resources.md#opacity-range) | △ (6) | △\* (6) | △\* (6) | ✓ (7) | ✓ (7) | ✓ | △ (8) | △\* (8) |
+| [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ✓ | ✓ | ✓ (9) | ✓ | ✓ | ✓ | ✓ |
+| [Decals](decal-renderer.md) | △ (10) | △ (10) | △ (10) | △ (11) | ✗\* (12) | △ (13) | △ (14) | △ (14) |
+| [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ✓ | ✗\* (1) | ✓ | ✗\* (12) | ✗ (15) | ✗ (15) | ✗\* (15) |
+| [Lights](light-renderer.md) | ✗\* (16) | ✗\* (16) | ✗\* (16) | ✗\* (16) | ✗\* (16) | ✓ | △ (17) | △ (18) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ✓ | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (16) | ✓ | ✓ | △ (17) | ✗\* |
-| [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (16) | ✓ | ✓ | ✓ | ✗ |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | △ (18) | ✗\* | ✓ (16) | ✓ | ✓ | △ (19) | ✗ |
-| [Distortion](render-targets.md) | ✓ | ✓ | ✗ | ✓ (16) | ✓ | ✓ | ✓ | ✗ |
+| [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (19) | ✓ | ✓ | △ (20) | ✗\* |
+| [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (19) | ✓ | ✓ | ✓ | ✗ |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (21) | △ (21) | ✗\* | ✓ (19) | ✓ | ✓ | △ (22) | ✗ |
+| [Distortion](render-targets.md) | ✓ | ✓ | ✗ | ✓ (19) | ✓ | ✓ | ✓ | ✗ |
 
 1. Needs Shader Model 5.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
 3. The 2D surface is not hidden behind objects and not sorted with other transparent objects.
 4. Plays from the picture file that the import makes.
 5. Use a texture without time and without connected inputs. The whole effect does not start.
-6. Needs Depth Texture in the URP asset.
-7. There is no Max angle: a decal shows on every surface in its box.
-8. The URP renderer needs the Decal feature. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.
-9. Unity's decals need URP.
-10. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
-11. Godot draws at most 8 decals on one mesh here: more need a floor of several meshes. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
-12. The decal draws without the fluid.
-13. Not made there yet.
-14. While MSAA is on, a Fake Light is an engine light.
-15. A Fake Light is an engine light there.
-16. The URP renderer needs the LIBERA FX Post Process feature.
-17. Light above 2 is cut.
-18. Only unlit or translucent materials draw into the target.
-19. Negative values and the depth test need Forward+.
+6. Above 1 the colour gets stronger, but nothing is taken away from what is behind. Below 0 nothing is drawn. Without a material, 1 is the most.
+7. Needs HDR: a picture with 8 bits takes 0 to 1.
+8. The picture takes 0 to 1 there.
+9. Needs Depth Texture in the URP asset.
+10. There is no Max angle: a decal shows on every surface in its box.
+11. The URP renderer needs the Decal feature. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.
+12. Unity's decals need URP.
+13. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
+14. Godot draws at most 8 decals on one mesh here: more need a floor of several meshes. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
+15. The decal draws without the fluid.
+16. Not made there yet.
+17. While MSAA is on, a Fake Light is an engine light.
+18. A Fake Light is an engine light there.
+19. The URP renderer needs the LIBERA FX Post Process feature.
+20. Light above 2 is cut.
+21. Only unlit or translucent materials draw into the target.
+22. Negative values and the depth test need Forward+.
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other

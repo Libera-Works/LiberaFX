@@ -81,7 +81,7 @@ void fragment() {
     NORMAL = ribbon_normal / max(length(ribbon_normal), 1e-20);
 #endif
     vec4 value = LiberaRibbonProgram(UV, LIBERA_RIBBON_PARTICLE(ribbon_color, ribbon_row, ribbon_place, LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX)));
-    LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
+    LIBERA_SURFACE(value.rgb, value.a)
 }
 )";
 } // namespace

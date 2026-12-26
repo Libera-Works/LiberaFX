@@ -158,12 +158,12 @@ void fragment() {
     // The call stands on one line: Godot's preprocessor reads line by line, and gives up the whole shader without a word.
     vec4 seen = LiberaSceneView(SCREEN_UV, topology_view, INV_PROJECTION_MATRIX);
     vec4 value = LiberaRibbonProgram(topology_uv, LIBERA_RIBBON_PARTICLE(topology_color, topology_row, topology_place, seen));
-    LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
+    LIBERA_SURFACE(value.rgb, value.a)
 #elif defined(LIBERA_LIGHT_SHADER)
-    LIBERA_LIGHT(topology_color.rgb, clamp(topology_color.a, 0.0, 1.0))
+    LIBERA_LIGHT(topology_color.rgb, topology_color.a)
 #else
     ALBEDO = topology_color.rgb;
-    ALPHA = clamp(topology_color.a, 0.0, 1.0);
+    ALPHA = topology_color.a;
 #endif
 }
 )LGPK"

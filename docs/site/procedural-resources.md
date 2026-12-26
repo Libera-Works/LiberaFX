@@ -369,6 +369,27 @@ Cutoff as they are; the slot's own blend applies to the rest.
 
 None of them casts shadows. What differs between the engines is in [Engine differences](engine-differences.md#opaque-masked).
 
+### Opacity above 1 and below 0 {#opacity-range}
+
+LIBERA FX keeps the opacity as you make it, also above 1 and below 0. The number that counts is the material's opacity times the
+particle's alpha, after the fades. With **Alpha** and **Additive** it does this:
+
+| Opacity | The colour | What is behind, with **Alpha** |
+| --- | --- | --- |
+| above 1 | gets stronger: at 1.5 it is one and a half times as bright | is taken away: at 1.5, half of it is subtracted |
+| below 0 | is subtracted | gets brighter: at -0.5 it is one and a half times as bright |
+
+**To keep the opacity from 0 to 1**, make **Clamp** the last step of the material, with the minimum 0, 0, 0, 0 and the maximum
+1000, 1000, 1000, 1. The fourth number is the opacity; the colour can still go above 1 and glow. **Saturate** is shorter, but it cuts the colour too.
+The particle's alpha comes after the material: if it can leave 0 to 1, put a **Saturate** on it in the Render Graph.
+
+- It needs a picture with HDR. With 8 bits for each colour the graphics card takes 0 to 1, whatever the material says. This is so in
+  Unity without HDR, in Godot Mobile and Compatibility, and in a Render Texture with 8 bits.
+- **Unreal** keeps the opacity of a translucent material from 0 to 1 itself. LIBERA FX puts the part above 1 into the colour, so the colour is as bright
+  as in the other engines. But nothing is subtracted from what is behind, and an opacity below 0 draws nothing. A sprite or CPU ribbon without a material takes 1 as the most.
+- An **Engine Material** follows its own shader.
+- **Masked** compares the opacity from 0 to 1 with the Cutoff, and **Opaque** does not use it.
+
 ## Light the rim of a surface {#fresnel}
 
 Shields, bubbles, ghosts and glass glow where their surface turns away from the camera. The **Fresnel** node of a Procedural Material gives this rim as one number

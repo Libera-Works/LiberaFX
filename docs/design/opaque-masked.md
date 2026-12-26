@@ -13,6 +13,10 @@ A Procedural Material's `blend` is `alpha`, `additive`, `opaque` or `masked`. Wh
 - **One number to the shaders:** `procedural_adapter::surfaceValue`: -2 blended, -1 opaque, else the cutoff.
   `LiberaSurfaceCut` and `LiberaSurfaceOpacity` (`Core/Shared/Shaders/Procedural/Surface.lsl`) are the one place that says what it means:
   a pixel is dropped when opacity < cutoff and kept when it is equal or more; what is drawn has alpha 1.
+- **Opacity outside 0 to 1 is kept (#548)** for Alpha and Additive, also without a material: no shader of ours cuts it, and the fades multiply it
+  afterwards. Masked compares the opacity from 0 to 1 with its cutoff. Unreal cuts the opacity in the engine (`GetMaterialOpacity`), so
+  `LiberaMaterialPixel` (`unreal-material-after.ush`) moves the part above 1 into the colour. The blend state is the engine's, so what is
+  behind keeps its factor of 0 to 1 there. Checked by `surface-*-over`, `-under`, `-overadd`, `-underadd` and `-plain*`.
 - **Pass:** `writesDepth(blend)` picks the engine's opaque pass: no Draw Stack or Global Order priority, no blending, depth written. A
   renderer that sorts its particles still sorts; skipping it would need another rule in each engine's batches and GPU passes, for a setting an
   author can simply leave off.

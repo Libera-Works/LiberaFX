@@ -12,6 +12,7 @@
     { "id": "stillTextures", "nameKey": "EngineFeature.stillTextures", "page": "procedural-resources.md" },
     { "id": "movingTextures", "nameKey": "EngineFeature.movingTextures", "page": "procedural-resources.md" },
     { "id": "proceduralMaterials", "nameKey": "EngineFeature.proceduralMaterials", "page": "procedural-resources.md" },
+    { "id": "openOpacity", "nameKey": "EngineFeature.openOpacity", "page": "procedural-resources.md#opacity-range" },
     { "id": "depthFade", "nameKey": "EngineFeature.depthFade", "page": "procedural-resources.md#soft-particles" },
     { "id": "decals", "nameKey": "EngineFeature.decals", "page": "decal-renderer.md" },
     { "id": "decalFluidTextures", "nameKey": "EngineFeature.decalFluidTextures", "page": "decal-renderer.md#material" },

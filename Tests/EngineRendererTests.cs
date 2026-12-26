@@ -108,8 +108,9 @@ internal static class EngineRendererTests
         IReadOnlyList<string> Needs(string type) => GraphNodeDefinition.All.Single(node => node.TypeName == type).Needs;
         Require(Needs("GpuParticleDecalRenderer").SequenceEqual(["gpuParticles", "decals"]), "the GPU Decal Renderer needs two features.");
         Require(Needs("ImageDepthFade").SequenceEqual(["depthFade"]) && Needs("Comment").Count == 0, "needs are not read from the node files.");
-        // Every feature is asked for by a node, except those that a rule finds (target-renderers.md §4).
-        var rules = new[] { "movingTextures", "gpuSurfaceMaterials", "decalFluidTextures", "renderTargets", "renderTargetModels", "distortion", "postProcess" };
+        // Every feature is asked for by a node, except those that a rule finds (target-renderers.md §4) and openOpacity, which is only in the
+        // table: nobody knows an opacity before the effect plays (#548).
+        var rules = new[] { "movingTextures", "gpuSurfaceMaterials", "decalFluidTextures", "renderTargets", "renderTargetModels", "distortion", "postProcess", "openOpacity" };
         var asked = GraphNodeDefinition.All.SelectMany(node => node.Needs).Concat(rules).ToHashSet(StringComparer.Ordinal);
         Require(asked.SetEquals(EngineFeatures.All.Select(feature => feature.Id)), "a feature is needed by no node and no rule.");
     }

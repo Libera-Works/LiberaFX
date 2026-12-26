@@ -1047,6 +1047,13 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
         {TEXT("additive"), TEXT(""), {0.25, 0.5, 0.5}, Surface(BLEND_Additive, green, false, false, true), Surface(BLEND_Additive, green, true)},
         {TEXT("procedural alpha"), TEXT("-alpha"), {0.25, 0.25, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural additive"), TEXT("-additive"), {0.25, 0.25, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
+        {TEXT("procedural over"), TEXT("-over"), {0.25, 0.75, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #548: opacity 1.5
+        {TEXT("procedural under"), TEXT("-under"), {0.25, 0, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // -0.5: Unreal draws nothing
+        {TEXT("procedural overadd"), TEXT("-overadd"), {0.25, 0.75, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
+        {TEXT("procedural underadd"), TEXT("-underadd"), {0.25, 0, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
+        {TEXT("procedural bright"), TEXT("-bright"), {0.25, 0.8, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // light 1.6 at opacity 0.5
+        {TEXT("no material, alpha 1.5"), TEXT("-plain"), {0.25, 0.5, 0}, {}, Surface(BLEND_Opaque, green, true)}, // M_LiberaSprite_Alpha, M_LiberaRibbon: 1 is the most
+        {TEXT("no material, alpha -0.5"), TEXT("-plainunder"), {0.25, 0, 0.5}, {}, Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural opaque"), TEXT("-opaque"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #343
         {TEXT("procedural masked"), TEXT("-masked"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural cut"), TEXT("-cut"), {0, 0.5, 0}, {}, Surface(BLEND_Opaque, green, true)}};
@@ -1061,6 +1068,9 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
             if (closed && !kind.Closed) continue;
             const auto cut = kind.Name == FString(TEXT("procedural cut"));
             if (cut && text.EndsWith(TEXT("ribbon"))) continue; // no fixture: masked covers them
+            const auto package = FString(kind.Package);
+            if ((package == TEXT("-overadd") || package == TEXT("-underadd") || package == TEXT("-bright")) && text != TEXT("cpu-sprite") && text != TEXT("cpu-model") && text != TEXT("gpu-model")) continue; // no fixture
+            if (package.StartsWith(TEXT("-plain")) && text != TEXT("direct-sprite") && text != TEXT("direct-ribbon")) continue;
             const auto width = text.StartsWith(TEXT("direct")) ? 100.0f : 40.0f; // a sprite's
             const auto name = text + TEXT(", ") + kind.Name;
             auto shown = FShown{};
@@ -1088,7 +1098,8 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
             }
             AddInfo(FString::Printf(TEXT("%s: %d pixels, %d wrong"), *name, drawn, wrong));
             TestEqual(*(name + TEXT(": no texture is made for a material")), shown.Textures, 0); // #341
-            TestTrue(*FString::Printf(TEXT("%s: the effects draw (%d pixels)"), *name, drawn), drawn > 20);
+            if (kind.Expected.Equals(FVector(0.25, 0, 0.5))) TestEqual(*(name + TEXT(": nothing is drawn")), drawn, 0);
+            else TestTrue(*FString::Printf(TEXT("%s: the effects draw (%d pixels)"), *name, drawn), drawn > 20);
             // #343: opacity rises with U; pixels below the cutoff 0.25 are left out, the others are there.
             auto seen = 0;
             for (const auto edge : edges)

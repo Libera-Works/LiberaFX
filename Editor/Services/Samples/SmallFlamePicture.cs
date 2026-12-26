@@ -101,6 +101,6 @@ internal static class SmallFlamePicture
         var above = s.Ramp("Dim around the wick", up, [(0, 0, 0, 0, 1), (.17f, .02f, .006f, .001f, 1), (.27f, .085f, .04f, .011f, 1), (.36f, .32f, .22f, .12f, 1), (.48f, .85f, .8f, .72f, 1), (.58f, 1, 1, 1, 1), (1, .5f, .5f, .5f, 1)], "linear");
         var rim = s.Ramp("Blue rim", flame, [(0, 0, 0, 0, 1), (.14f, .015f, .05f, .2f, 1), (.4f, .008f, .018f, .065f, 1), (1, .006f, .006f, .012f, 1)], "smooth");
         var blue = s.Add(18, "Blue at the base", [rim, s.Curve("Only below", up, (0, 1), (.2, 1), (.36, .1), (.42, 0), (1, 0))]);
-        return (s.Material(s.Add(17, "Flame", [s.Add(18, "Light", [light, above]), blue]), "additive"), s);
+        return (s.Material(s.Opaque(s.Add(17, "Flame", [s.Add(18, "Light", [light, above]), blue])), "additive"), s);
     }
 }

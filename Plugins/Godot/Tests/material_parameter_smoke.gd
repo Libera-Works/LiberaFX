@@ -799,6 +799,20 @@ func surfaces() -> void:
 		await surface(renderer, "additive", sides + ", blend_add", "ALPHA = 1.0;", Vector3(0.25, 0.5, 0.5))
 		await surface(renderer, "procedural alpha", "", "", Vector3(0.25, 0.25, 0.25))
 		await surface(renderer, "procedural additive", "", "", Vector3(0.25, 0.25, 0.5)) # opacity 0.5
+		# #548: opacity 1.5 and -0.5 on a target with floats: light times opacity, and what is behind times 1 - opacity. The picture shows
+		# less than nothing as 0. Mobile's 10 bit target takes them as 1 and 0.
+		var cut := RenderingServer.get_current_rendering_method() == "mobile"
+		var above := Vector3(0.25, 0.5, 0.0) if cut else Vector3(0.25, 0.75, 0.0)
+		var below := Vector3(0.25, 0.0, 0.5) if cut else Vector3(0.25, 0.0, 0.75)
+		await surface(renderer, "procedural over", "", "", above)
+		await surface(renderer, "procedural under", "", "", below)
+		if renderer in ["cpu-sprite", "cpu-model", "gpu-model"]:
+			await surface(renderer, "procedural overadd", "", "", Vector3(0.25, 0.5 if cut else 0.75, 0.5))
+			await surface(renderer, "procedural underadd", "", "", Vector3(0.25, 0.0, 0.5 if cut else 0.25)) # blue is taken away
+			await surface(renderer, "procedural bright", "", "", Vector3(0.25, 0.8, 0.25)) # light 1.6 at opacity 0.5
+		if renderer in ["direct-sprite", "direct-ribbon"]:
+			await surface(renderer, "procedural plain", "", "", above) # no material, Color with alpha 1.5
+			await surface(renderer, "procedural plainunder", "", "", below)
 		await surface(renderer, "procedural opaque", "", "", Vector3(0.0, 0.5, 0.0)) # #343
 		await surface(renderer, "procedural masked", "", "", Vector3(0.0, 0.5, 0.0))
 		if renderer.ends_with("sprite"):
@@ -858,7 +872,10 @@ func surface(renderer: String, kind: String, mode: String, body: String, expecte
 	print("OBS %s: %d pixels, %d wrong %s" % [what, drawn, wrong, first])
 	if kind == "procedural cut":
 		cut_edge(image, covered, what)
-	check(drawn > 90, "%s: the effects draw (%d pixels)" % [what, drawn])
+	if expected == Vector3(0.25, 0.0, 0.5):
+		check(drawn == 0, "%s: nothing is drawn (%d pixels, the first %s)" % [what, drawn, first])
+	else:
+		check(drawn > 90, "%s: the effects draw (%d pixels)" % [what, drawn])
 	check(wrong == 0, "%s: %d of %d pixels do not blend as the material says %s, the first %s" % [what, wrong, drawn, expected, first])
 	await finish(players)
 

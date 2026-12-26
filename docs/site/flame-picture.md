@@ -55,7 +55,7 @@ Double-click *Flame picture* and select its steps one after the other, with **Se
 5. **Frayed flame** adds the wisps and some cells (**Worley F1**) to the brightness, more towards the top. The edges tear. *Light around it* joins here with **Max**: a wider, soft body that is never as bright as the edge.
 6. **Frayed heart** is a smaller body, moved in the same way.
 7. **Heat** takes the brighter of 5 and 6 with **Max**. The noise can tear the edges now, but never the middle.
-8. **Colours** is a **ColorRamp**. Outside there is no opacity. Then come the light, which only grows towards the edge, the bright edge, and the dark body. Edge and light are one curve, so the light belongs to the edge and shows without bloom. *Fade at the edges* makes the picture empty at the top edge, and lets the soft flame start without a line. In the toon flame, *Short tongues* is one more Displace: it bends the line at which the foot is cut.
+8. **Colours** is a **ColorRamp**. Outside there is no opacity. Then come the light, which only grows towards the edge, the bright edge, and the dark body. Edge and light are one curve, so the light belongs to the edge and shows without bloom. *Fade at the edges* makes the picture empty at the top edge, and lets the soft flame start without a line. In the toon flame, *Short tongues* is one more Displace: it bends the line at which the foot is cut. The last step, *Opacity 0 to 1*, is a **Clamp**: the smooth curves go a little above 1, and [LIBERA FX does not cut that by itself](procedural-resources.md#opacity-range).
 
 ## Use Displace well {#use-displace}
 

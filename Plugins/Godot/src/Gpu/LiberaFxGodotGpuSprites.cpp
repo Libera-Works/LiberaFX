@@ -51,7 +51,7 @@ void fragment() {
     vec4 texel = vec4(1.0);
     if (pixel_count > 0) { texel = EvaluatePixel(UV, particle); texel.rgb *= pixel_emission; }
     vec4 value = texel * LiberaColor();
-    LIBERA_SURFACE(value.rgb, clamp(value.a, 0.0, 1.0))
+    LIBERA_SURFACE(value.rgb, value.a)
 }
 )");
     }

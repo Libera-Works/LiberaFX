@@ -612,7 +612,7 @@ public static partial class ParticleSamples
         lines = Add(17, "Lines and glow", lines, Add(18, "Weak glow", Near("Glow", across, .84f, 0, .16f), Add(1, "Weak", 0, 0, .25f, .25f, .25f, .25f)));
         blocks.Block(steps.Count, "Marks", "36 dots, and a bar at every third one. By them one sees the ring turn.\n36 個の点と、3 つごとの短い棒です。回っているのが分かります。");
         var marks = Add(17, "All marks", Marks("Dots", around, across, 36, .06f, .05f), Marks("Bars", around, across, 12, .012f, .3f));
-        Add(18, "Not too bright", Add(17, "Lines and marks", lines, marks), Add(1, "Brightness", 0, 0, .75f, .75f, .75f, .75f));
+        Add(24, "Opacity 0 to 1", Add(18, "Not too bright", Add(17, "Lines and marks", lines, marks), Add(1, "Brightness", 0, 0, .75f, .75f, .75f, .75f)));
         return (Light([.. steps]), blocks);
     }
     private static ProceduralRecipe DiskGlowMaterial => Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(23, 2, 0, [1.8f])]);

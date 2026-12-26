@@ -45,9 +45,9 @@ uniform float pixel_emission=1.0;
 // transparent one).
 uniform float pixel_surface=-2.0;
 // LIBERA_WATER (#470, LiberaWaterFade.h) is what the water of a Fluid 3D in front of the pixel leaves of it.
-// LIBERA_SURFACE(light, opacity) writes the pixel; LiberaOutput is in libera_color.gdshaderinc.
+// LIBERA_SURFACE(light, opacity) writes the pixel. The opacity stays as it is, also below 0 and above 1 (#548); LiberaOutput is in libera_color.gdshaderinc.
 #if defined(LIBERA_MASKED)
-#define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard; ALBEDO=LiberaOutput(light);
+#define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(clamp(opacity,0.0,1.0),pixel_surface)) discard; ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_OPAQUE)
 #define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_LIGHT_SHADER)
@@ -204,11 +204,11 @@ vec2 LiberaMathFReduce(float x)
     float y = LiberaMathWrapTwoPi(x);
     int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
     float n = float(k);
-    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+)LFX"
+R"LFX(    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
     return vec2(r, float(1 - ((k & 1) << 1)));
 }
-)LFX"
-R"LFX(// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
 {
     float z = r * r;
@@ -502,9 +502,9 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
-// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
 )LFX"
-R"LFX(// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
+R"LFX(// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
@@ -814,10 +814,10 @@ vec2 LiberaDistortionAxis(vec2 axis, vec2 fallback)
 // The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
 // Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
 // ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
-vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
-{
 )LFX"
-R"LFX(    vec2 p = vec2(quadUv.x * 2.0 - 1.0, 1.0 - quadUv.y * 2.0);
+R"LFX(vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
+{
+    vec2 p = vec2(quadUv.x * 2.0 - 1.0, 1.0 - quadUv.y * 2.0);
     float r = length(p);
     float width = max(ringWidth, 0.0001);
     float bump = 1.0 - smoothstep(0.0, width, abs(r - ringRadius));
@@ -1066,10 +1066,10 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
             n = n * n * carried;
             carried = min(n * 2.0, 1.0);
         }
-        sum = sum + n * weight;
-        squares = squares + weight * weight;
 )LFX"
-R"LFX(        weight = weight * gain;
+R"LFX(        sum = sum + n * weight;
+        squares = squares + weight * weight;
+        weight = weight * gain;
         if (turned) at = vec2(at.x * 2.0 - at.y, at.x + at.y * 2.0);
         else
         {
@@ -1302,12 +1302,12 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     vec3 first = vec3(0.0, 1.0, 0.0);
     vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
     vec3 third = vec3(0.723606798, 0.447213595, 0.525731112);
-    bool cap = weights.x >= 0.0;
+)LFX"
+R"LFX(    bool cap = weights.x >= 0.0;
     bool pointsUp = false;
     if (!cap)
     {
-)LFX"
-R"LFX(        float both = 0.309016994 * place.x + 0.618033989 * place.y;
+        float both = 0.309016994 * place.x + 0.618033989 * place.y;
         weights = vec3(both - 0.951056516 * place.z, both + 0.951056516 * place.z, 0.618033989 * place.x - place.y);
         pointsUp = weights.x < 0.0;
         first = second;
@@ -1532,9 +1532,9 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
         // The ways along U and along V on the surface. Whichever way the screen, the UV or the owner is turned round is in both changes, so it is
         // taken out here. Without a UV there is no way, and the surface stays as it is.
         float area = slope.x * slope.w - slope.y * slope.z;
-        float turned = area > 0.0 ? 1.0 : (area < 0.0 ? -1.0 : 0.0);
 )LFX"
-R"LFX(        vec3 alongU = (particle.acrossX * slope.w - particle.acrossY * slope.y) * turned;
+R"LFX(        float turned = area > 0.0 ? 1.0 : (area < 0.0 ? -1.0 : 0.0);
+        vec3 alongU = (particle.acrossX * slope.w - particle.acrossY * slope.y) * turned;
         vec3 alongV = (particle.acrossY * slope.x - particle.acrossX * slope.z) * turned;
         alongU = PixelLengthOne(alongU - surface * dot(surface, alongU));
         alongV = PixelLengthOne(alongV - surface * dot(surface, alongV));
@@ -1798,10 +1798,10 @@ vec2 PixelLineNear(vec2 p, vec2 a, vec2 b)
     vec2 from = p - a;
     float t = saturate(dot(from, along) / max(dot(along, along), 0.000000000001));
     from = from - along * t;
-    return vec2(dot(from, from), t);
-}
 )LFX"
-R"LFX(// Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
+R"LFX(    return vec2(dot(from, from), t);
+}
+// Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
 bool PixelLineCrosses(vec2 p, vec2 a, vec2 b)
 {
     if ((a.y > p.y) == (b.y > p.y)) return false;

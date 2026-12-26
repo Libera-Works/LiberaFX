@@ -12,14 +12,14 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #342: only the material decides how a draw blends. Every renderer (CPU, GPU and Direct Draw; sprite, model, metaball
     /// and ribbon) draws green with an opaque, a masked, an alpha and an additive Engine Material, and with a Procedural Material of
-    /// each blend (#343), between a blue backdrop and a red plane that adds its colour after everything else. Opaque and
+    /// each blend (#343; #548: also with an opacity of 1.5 and -0.5, which stay as they are on this target with floats), between a blue backdrop and a red plane that adds its colour after everything else. Opaque and
     /// masked hide the plane (they write depth), the others show it through; a one-sided model is one layer, a two-sided two. A
     /// sprite lit from the camera's side is green, one lit from behind is black: its lit side faces the camera. The
     /// fixtures are the surface-* packages (Tests/MaterialParameterFixtures.Surfaces.cs). Under the built-in pipeline and URP.
     /// </summary>
     public static partial class LiberaMaterialParameterVerification
     {
-        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOpaque, ProceduralMasked, ProceduralCut, ProceduralCorner, LitFront, LitBehind, MetaballDefault }
+        private enum Surface { None, Opaque, OpaqueOneSided, Masked, Alpha, Additive, AlphaTwoSided, ProceduralAlpha, ProceduralAdditive, ProceduralOver, ProceduralUnder, ProceduralOveradd, ProceduralUnderadd, ProceduralBright, ProceduralPlain, ProceduralPlainunder, ProceduralOpaque, ProceduralMasked, ProceduralCut, ProceduralCorner, LitFront, LitBehind, MetaballDefault }
         private const int SurfaceFrame = 90;
         private static readonly Color backdrop = new Color(0, 0, .5f, 1), late = new Color(.25f, 0, 0, 1);
 
@@ -30,6 +30,8 @@ namespace LiberaFx.Unity.Editor
                     "direct-sprite", "direct-model", "direct-metaball", "direct-ribbon" })
                     foreach (Surface surface in Enum.GetValues(typeof(Surface)))
                     {
+                        if (surface >= Surface.ProceduralOveradd && surface <= Surface.ProceduralBright && !(renderer is "cpu-sprite" or "cpu-model" or "gpu-model") ||
+                            surface >= Surface.ProceduralPlain && surface <= Surface.ProceduralPlainunder && !(renderer is "direct-sprite" or "direct-ribbon")) continue; // no fixture
                         if (surface == Surface.None || surface == Surface.MetaballDefault || surface >= Surface.ProceduralCut && !renderer.EndsWith("sprite", StringComparison.Ordinal) ||
                             surface == Surface.AlphaTwoSided && !renderer.EndsWith("model", StringComparison.Ordinal) ||
                             surface == Surface.OpaqueOneSided && (renderer.EndsWith("model", StringComparison.Ordinal) || renderer.EndsWith("metaball", StringComparison.Ordinal))) continue;
@@ -210,6 +212,13 @@ ENDCG } } }
                 case Surface.LitBehind: expected = Vector3.zero; break;
                 case Surface.Additive: expected = new Vector3(.25f, .5f, .5f); break;
                 case Surface.AlphaTwoSided: expected = new Vector3(.25f, .375f, .125f); break;
+                case Surface.ProceduralOver: // opacity 1.5
+                case Surface.ProceduralPlain: expected = new Vector3(.25f, .75f, -.25f); break;
+                case Surface.ProceduralUnder: // opacity -0.5
+                case Surface.ProceduralPlainunder: expected = new Vector3(.25f, -.25f, .75f); break;
+                case Surface.ProceduralOveradd: expected = new Vector3(.25f, .75f, .5f); break;
+                case Surface.ProceduralUnderadd: expected = new Vector3(.25f, 0, .25f); break; // blue 0.5
+                case Surface.ProceduralBright: expected = new Vector3(.25f, .8f, .25f); break;
                 case Surface.ProceduralAdditive: expected = new Vector3(.25f, .25f, .5f); break; // opacity 0.5
                 default: expected = new Vector3(.25f, .25f, .25f); break;
             }

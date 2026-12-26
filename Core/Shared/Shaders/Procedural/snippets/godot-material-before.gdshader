@@ -12,9 +12,9 @@ uniform float pixel_emission=1.0;
 // transparent one).
 uniform float pixel_surface=-2.0;
 // LIBERA_WATER (#470, LiberaWaterFade.h) is what the water of a Fluid 3D in front of the pixel leaves of it.
-// LIBERA_SURFACE(light, opacity) writes the pixel; LiberaOutput is in libera_color.gdshaderinc.
+// LIBERA_SURFACE(light, opacity) writes the pixel. The opacity stays as it is, also below 0 and above 1 (#548); LiberaOutput is in libera_color.gdshaderinc.
 #if defined(LIBERA_MASKED)
-#define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(opacity,pixel_surface)) discard; ALBEDO=LiberaOutput(light);
+#define LIBERA_SURFACE(light, opacity) if (LiberaSurfaceCut(clamp(opacity,0.0,1.0),pixel_surface)) discard; ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_OPAQUE)
 #define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light);
 #elif defined(LIBERA_LIGHT_SHADER)
