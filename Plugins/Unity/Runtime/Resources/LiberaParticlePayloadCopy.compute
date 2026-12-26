@@ -1,8 +1,5 @@
-// Exact word copies: the adapter's non-published inactive recording path, and the previous / drawn particles of a
-// fixed-step effect (#250, LiberaGpuParticleRuntime.Blend.cs, CopyParticles).
+// Copies particles word by word: the previous and the drawn particles of a fixed-step effect (#250, LiberaGpuParticleRuntime.Blend.cs, CopyParticles).
 #pragma kernel CopyParticles
-#pragma kernel CopyWords
-#pragma kernel CopyVectors
 
 #include "LiberaGpuLayout.generated.hlsl"
 StructuredBuffer<uint4> SourceParticles; // rows of 16 bytes
@@ -32,14 +29,5 @@ void CopyWords(uint3 id : SV_DispatchThreadID)
     if (index < Elements)
     {
         TargetWords[index] = SourceWords[SourceFirst + index];
-    }
-}
-[numthreads(64, 1, 1)]
-void CopyVectors(uint3 id : SV_DispatchThreadID)
-{
-    uint index = FirstElement + id.x;
-    if (index < Elements)
-    {
-        TargetVectors[index] = SourceVectors[SourceFirst + index];
     }
 }

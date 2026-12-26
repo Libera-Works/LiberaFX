@@ -12,7 +12,6 @@ namespace LiberaFx.Unity
         /// <summary>The program's validated particleFields entries (null or empty: feeds none).</summary>
         internal void ConfigureParticleFields(LiberaGpuParticleFieldPayload[] fields)
         {
-            RejectSelectedMutation();
             ReleaseParticleFieldGathers();
             if (fields == null || fields.Length == 0) return;
             var gathers = new LiberaGpuParticleFieldGather[fields.Length];

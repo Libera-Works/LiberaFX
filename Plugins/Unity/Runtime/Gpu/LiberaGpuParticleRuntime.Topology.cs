@@ -20,7 +20,6 @@ namespace LiberaFx.Unity
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
             Func<string, uint, Texture> resolveGenerated = null)
         {
-            RejectSelectedMutation();
             ReleaseTopologies();
             draws ??= Array.Empty<LiberaGpuTopologyDrawPayload>();
             if (materials != null && materials.Length != draws.Length)
@@ -42,7 +41,7 @@ namespace LiberaFx.Unity
                     // A Ribbon renderer under a Render Texture target draws into its slot instead of the scene (#132).
                     if (!topology.PublishOnly && !string.IsNullOrEmpty(topology.Sort.slot))
                         topologySlots[topology] = new LiberaFxRenderTargetMeshDraw(topology.Sort, transform,
-                            _ => IsConfigured && selectedFrame == null && topology.Built,
+                            _ => IsConfigured && topology.Built,
                             (commands, draw) => topology.Record(commands, draw.Camera, effectToWorld, draw.ViewProjection,
                                 draw.Blended(topology.Material)),
                             () => IsConfigured);

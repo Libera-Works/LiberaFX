@@ -55,13 +55,6 @@ namespace LiberaFx.Unity
             }
         }
 
-        // Recorded (selected/inactive) frames run only the interpreter; they would skip the solver.
-        void RejectConstraintRecording()
-        {
-            if (constraintPasses != null)
-                throw new NotSupportedException("Recorded GPU frames do not run the constraint solver yet.");
-        }
-
         void ReleaseConstraints()
         {
             constraintPasses?.Dispose();

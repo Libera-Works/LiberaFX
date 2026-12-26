@@ -3,7 +3,6 @@
 // This test reads those numbers from the C# files and compares them with sizeof, without Unity.
 // A size check that is new in C#: name its C struct in kStructs below.
 #include <liberafx/LiberaFX.h>
-#include <liberafx/engine/Gpu/LbGpuVerificationInterop.h>
 
 #include "../TestCheck.h"
 
@@ -55,8 +54,6 @@ const Struct kStructs[] = {
     {"LiberaProceduralVertex", sizeof(LiberaProceduralModelVertex)},
     {"LiberaFxTopologyStatus", sizeof(LiberaTopologyStatus)},
     {"MathDeterminismReport", sizeof(LiberaMathDeterminismReport)},
-    {"Snapshot", sizeof(LiberaGpuVerificationHostSnapshot)},   // LiberaGpuVerificationHost.cs
-    {"EventCursor", sizeof(LiberaGpuVerificationEventCursor)}, // the same file
 };
 #undef SAME_NAME
 

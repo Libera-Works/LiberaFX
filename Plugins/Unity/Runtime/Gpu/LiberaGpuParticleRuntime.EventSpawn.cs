@@ -72,7 +72,6 @@ namespace LiberaFx.Unity
         /// <summary>The program's event spawn (perEvent 0: none). Called once after Configure.</summary>
         internal void ConfigureEventSpawn(uint set, uint perEvent)
         {
-            RejectSelectedMutation();
             ReleaseEventSpawn();
             eventSpawnSet = set;
             eventSpawnPerEvent = perEvent;

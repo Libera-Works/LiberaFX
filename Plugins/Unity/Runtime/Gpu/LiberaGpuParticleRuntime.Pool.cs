@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
         static Vector4[] defaultFieldMappings;
 
         bool QueuePooledStep(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount,
-            uint bornBefore, bool countDiagnostics)
+            uint bornBefore)
         {
             var slot = state.poolSlot;
             if (slot == null || !LiberaGpuPool.InScope || program.resources.Length != 0 || worldFieldWordCount != 0 ||
@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
                 emitter = boundEmitter,
                 mappings = fieldMappings ?? (defaultFieldMappings ??= NewFieldMappings()),
             });
-            if (countDiagnostics) DispatchCount += 2;
+            DispatchCount += 2;
             return true;
         }
 

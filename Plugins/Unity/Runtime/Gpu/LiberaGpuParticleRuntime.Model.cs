@@ -146,7 +146,6 @@ namespace LiberaFx.Unity
         // enabled; a copy when the bound one has it off) and each slot's static parameters and textures.
         internal void ConfigureModel(LiberaFxPreparedRenderNode model)
         {
-            RejectSelectedMutation();
             if (!IsConfigured || !gpuProgram.IsModel) throw new InvalidOperationException("Configure a GPU model program first.");
             if (model?.mesh == null || model.materials == null || model.materials.Length == 0)
                 throw new ArgumentException("A GPU model renderer needs a Unity Mesh and its materials.");
@@ -287,7 +286,7 @@ namespace LiberaFx.Unity
         {
             if (!IsConfigured || !gpuProgram.IsModel || modelInstances == null)
                 throw new InvalidOperationException("No GPU model is configured.");
-            using (var consumer = resources.AcquireLegacyConsumer())
+            using (var consumer = resources.AcquireConsumer())
             {
                 if (!EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows))
                     throw new InvalidOperationException("No Render Graph is configured.");

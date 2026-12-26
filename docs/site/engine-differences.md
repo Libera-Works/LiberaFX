@@ -299,7 +299,6 @@ table, look there.
   material, such as a `StandardMaterial3D`, draws the built-in surface (for a
   ribbon, the built-in strip) and Godot warns once. Procedural Materials and
   the CPU Metaball and Ribbon Renderers take materials as usual.
-* **GPU particle Constraints, Unity:** the solver runs and is checked in all three engines when the effect plays. In Unity, the debugger's recorded and selected frames do not run the solver yet: they are refused for a program with Constraints.
 * **Skipping unseen draws:** Unreal uses the renderer's own result, occlusion
   and every view included. Unity and Godot test the draw's culling box against
   camera frustums only, so an occluded draw is still built. Godot tests the

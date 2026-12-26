@@ -12,10 +12,6 @@ namespace LiberaFx.Unity
     {
         static LiberaGpuRetirement host;
         internal static int PendingCount { get; private set; }
-        // A lost/unavailable strict fence must not turn into a legacy frame-delay
-        // release. Keep the physical wrappers alive and report the failure.
-        static readonly List<Action> quarantine = new List<Action>();
-
         // What waits for the GPU. ready: whether its read-backs have come (null: it has none).
         sealed class Held
         {
@@ -126,40 +122,6 @@ namespace LiberaFx.Unity
             RunInGame(steps);
         }
 
-        // Exclusive, already-recorded CommandBuffer consumer only. The fence
-        // belongs AFTER its final draw, not a later unrelated camera/frame.
-        // No readback and no frame-delay substitute. release retains the whole
-        // target/material/command/immutable-source consumer cohort.
-        internal static void RetireRecordedFence(Action release, GraphicsFence fence, Action unknown=null)
-        {
-            if (release==null) return;
-            var item = Hold(release);
-            if (Ended) { Finish(item); return; }
-            if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
-            {
-                unknown?.Invoke();
-                Quarantine(item);
-                return;
-            }
-            Run(AfterStrictFence(item, fence, unknown));
-        }
-
-        static IEnumerator AfterStrictFence(Held item, GraphicsFence fence, Action unknown)
-        {
-            while (true)
-            {
-                if (!TryPollStrictFence(fence, out bool passed))
-                {
-                    unknown?.Invoke();
-                    Quarantine(item);
-                    yield break;
-                }
-                if (passed) break;
-                yield return null;
-            }
-            Finish(item);
-        }
-
         internal static void Retire(ComputeBuffer particles, ComputeBuffer args, Mesh mesh, bool queuedDraw)
         {
             if (particles == null && args == null && mesh == null) return;
@@ -169,67 +131,27 @@ namespace LiberaFx.Unity
 
         // A fluid owns more than two buffers plus a texture and private material.
         // Keep all of them alive together through queued compute and camera draws.
-        internal static void Retire(Action release, bool requireFence = false, Func<bool> consumersReady = null)
+        internal static void Retire(Action release, Func<bool> consumersReady = null)
         {
             if (release == null) return;
             var item = Hold(release, consumersReady);
             if (Ended) Finish(item);
-            else Run(AfterFrame(item, requireFence));
+            else Run(AfterFrame(item));
         }
 
-        static IEnumerator AfterFrame(Held item, bool requireFence)
+        static IEnumerator AfterFrame(Held item)
         {
             while (item.ready != null && !item.ready()) yield return null;
             // Go on in the next frame, after queued camera draws have been submitted. The editor's loop may run once more
             // before they are. (WaitForEndOfFrame does not resume in the Editor's batch mode.)
             yield return null;
             if (!Application.isPlaying) yield return null;
-            if (requireFence)
-            {
-                if (!TryCreateStrictFence(out var strict))
-                {
-                    Quarantine(item);
-                    yield break;
-                }
-                var steps = AfterStrictFence(item, strict, null);
-                while (steps.MoveNext()) yield return null;
-                yield break;
-            }
             if (SystemInfo.supportsGraphicsFence && SystemInfo.supportsAsyncCompute)
             {
                 var fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
                 while (!fence.passed) yield return null;
             }
             Finish(item);
-        }
-
-        static void Quarantine(Held item)
-        {
-            if (!held.Remove(item)) return;
-            quarantine.Add(item.release);
-            Debug.LogError("Libera GPU private-generation retirement has no valid completion fence. Resources are retained; they are not reusable.");
-        }
-
-        static bool TryCreateStrictFence(out GraphicsFence fence)
-        {
-            fence = default;
-            if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute) return false;
-            try
-            {
-                fence = Graphics.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation, SynchronisationStageFlags.AllGPUOperations);
-                return true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        static bool TryPollStrictFence(GraphicsFence fence, out bool passed)
-        {
-            passed = false;
-            try { passed = fence.passed; return true; }
-            catch (Exception) { return false; }
         }
 
         static void Release(ComputeBuffer particles, ComputeBuffer args, Mesh mesh)

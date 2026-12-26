@@ -18,8 +18,6 @@ float _Emission;
 StructuredBuffer<uint4> _LiberaParticles;
 uint _LiberaSpriteParts;
 #include "LiberaGpuParticleCustom.hlsl"
-// A selected (committed) GPU generation draws only once its receipt matches (LiberaGpuParticleRuntime.Selected).
-#include "LiberaGpuSelectedFrame.hlsl"
 #else
 // Five float4 per instance: custom 0-15 and (particle index, the effect's local time, 0, 0) (channels 20 and 21); a CPU
 // sprite sorted on the GPU (#151 fix 2b) has them per particle and reads its particle's by the slot it draws.
@@ -65,13 +63,6 @@ struct LiberaSpriteVaryings
 LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
 {
     LiberaSpriteVaryings o = (LiberaSpriteVaryings)0;
-#if defined(LIBERA_GPU_SPRITE) && defined(LIBERA_GPU_COMMITTED_GENERATION)
-    if (!LiberaSelectedFrameReady())
-    {
-        o.position = float4(2, 2, 2, 1);
-        return o;
-    }
-#endif
     UNITY_SETUP_INSTANCE_ID(v);
     o.position = LIBERA_SPRITE_CLIP(v.vertex.xyz);
     o.uv = v.uv;

@@ -39,7 +39,6 @@ namespace LiberaFx.Unity
         internal void ConfigureSprite(LiberaFxPreparedSpriteMaterial prepared,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, bool frameBlend = false, float metresPerUnit = 1f)
         {
-            RejectSelectedMutation();
             if (!IsConfigured || gpuProgram.IsModel) throw new InvalidOperationException("Configure a GPU sprite program first.");
             if (prepared == null) throw new ArgumentNullException(nameof(prepared));
             var atlas = prepared.FirstTexture;
@@ -70,7 +69,6 @@ namespace LiberaFx.Unity
         // The Sprite editor timeline (null: one whole-texture quad per particle) and the quad presentation.
         internal void ConfigureSpriteAnimation(ParticleSpriteAnimation animation)
         {
-            RejectSelectedMutation();
             animation?.ValidateGpuPrecision();
             var atlas = spritePrepared?.FirstTexture;
             if (animation != null && atlas && !animation.TextureMatches(atlas.width, atlas.height))
@@ -201,13 +199,13 @@ namespace LiberaFx.Unity
         // the particle buffers the material reads. False when there is nothing to draw for camera.
         bool PrepareSlotSprites(Camera camera)
         {
-            if (!IsConfigured || selectedFrame != null || spriteKernel == null || spriteAnimation?.partCount == 0 ||
+            if (!IsConfigured || spriteKernel == null || spriteAnimation?.partCount == 0 ||
                 billboardSubmission == null || !billboardSubmission.Accepts(camera))
                 return false;
             var draw = slotSprites;
             var staged = billboardSubmission.TakeSlot(camera); // #336
             if (staged == LiberaGpuStagedState.Skipped) return false;
-            using (var consumer = resources.AcquireLegacyConsumer())
+            using (var consumer = resources.AcquireConsumer())
             {
                 var state = consumer.Owner;
                 if (staged != LiberaGpuStagedState.Ready)
@@ -237,7 +235,7 @@ namespace LiberaFx.Unity
         {
             if (!IsConfigured || gpuProgram.IsModel || spriteKernel == null)
                 throw new InvalidOperationException("No GPU sprite is configured.");
-            using (var consumer = resources.AcquireLegacyConsumer())
+            using (var consumer = resources.AcquireConsumer())
             {
                 if (!EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows))
                     throw new InvalidOperationException("No Render Graph is configured.");

@@ -27,7 +27,7 @@ namespace LiberaFx.Unity.Editor
         private static Material cpuMaterial, gpuMaterial;
         private static Mesh cubeMesh;
         private static LiberaGpuParticleRuntime zeroDeltaRuntime, rootGpuRuntimeAtEnd;
-        private static LiberaGpuParticle[] zeroDeltaBaseline;
+        private static LiberaGpuParticle[] zeroDeltaBaseline, pausedParticles;
         private static uint zeroDeltaFrame;
         private static int zeroDeltaDispatchCount, zeroDeltaDrawCount, rootGpuDispatchCountBeforeEnd;
         private static string finiteGpuNodeId, rootGpuNodeId;
@@ -223,6 +223,22 @@ namespace LiberaFx.Unity.Editor
                         if (runtimes.Length == 0 || !runtimes[0].RuntimeExecuted ||
                             runtimes[0].DispatchCount == 0 || runtimes[0].DrawCount == 0) return;
                         VerifyGpuReadback(runtimes[0]);
+                        component.Pause();
+                        pausedParticles = new LiberaGpuParticle[runtimes[0].Capacity];
+                        runtimes[0].ReadbackForDiagnostics(pausedParticles);
+                        Next(3);
+                        break;
+                    }
+                    case 3: // #574: Pause keeps the particles, Resume goes on
+                        Require(ReadbackEquals(ActiveGpuRuntimes()[0], pausedParticles), "Pause changed the GPU particles.");
+                        component.Resume();
+                        Next(4);
+                        break;
+                    case 4:
+                    {
+                        var runtimes = ActiveGpuRuntimes();
+                        if (ReadbackEquals(runtimes[0], pausedParticles)) return;
+                        proof.Add("PASS: Pause kept the GPU particles, Resume went on.");
                         Require(component.State != LiberaFxEffectState.Finished,
                             "Root GPU completed before an explicit natural end request.");
                         rootGpuRuntimeAtEnd = runtimes[0];

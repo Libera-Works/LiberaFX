@@ -10,7 +10,6 @@ namespace LiberaFx.Unity
         /// <summary>The program's World Field source (validated payload; null or no tags: not a source).</summary>
         internal void ConfigureFieldSource(LiberaGpuFieldSourcePayload source)
         {
-            RejectSelectedMutation();
             ReleaseFieldReadback();
             if (source != null && source.IsSource) fieldReadback = new LiberaGpuFieldReadback(source);
         }

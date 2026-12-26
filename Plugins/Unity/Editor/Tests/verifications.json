@@ -1261,8 +1261,7 @@
           "from": "unity-gpu/BlueEmitter.delivery.json",
           "to": "Assets/LiberaFXGPUValidation/Fixtures/BlueEmitter.delivery.json"
         }
-      ],
-      "$comment": "Optional LIBERA_GPU_SELECTED_VERIFICATION=1 needs D3D12, and Runtime/Resources/LiberaParticlePayloadCopy in the project (part of the staged runtime)."
+      ]
     },
     "LiberaFx.Unity.Editor.LiberaGpuCollideSplashVerification.Run": {
       "group": true,

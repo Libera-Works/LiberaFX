@@ -42,8 +42,7 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuRecordedReceipt.usf" },
-        "unity": { "path": "Runtime/Resources/LiberaParticleReceipt.compute" }
+        "unreal": { "path": "Shaders/Private/LiberaGpuRecordedReceipt.usf" }
       }
     }
   }

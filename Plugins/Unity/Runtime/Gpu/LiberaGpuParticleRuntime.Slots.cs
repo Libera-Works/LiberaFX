@@ -17,7 +17,6 @@ namespace LiberaFx.Unity
 
         internal void ConfigureRenderTarget(LiberaFxDrawSort sort)
         {
-            RejectSelectedMutation();
             ReleaseRenderTarget();
             if (sort == null || string.IsNullOrEmpty(sort.slot) || !IsConfigured) return;
             if (gpuProgram.IsModel || gpuProgram.IsMetaball || spritePrepared?.engineMaterial)
@@ -40,14 +39,14 @@ namespace LiberaFx.Unity
         // This camera's Render Graph, then the model instances, the metaball surface or the sprite instances.
         bool PrepareSlotRenderer(Camera camera)
         {
-            if (!IsConfigured || selectedFrame != null || billboardSubmission == null || !billboardSubmission.Accepts(camera)) return false;
+            if (!IsConfigured || billboardSubmission == null || !billboardSubmission.Accepts(camera)) return false;
             if (gpuProgram.IsModel ? modelMesh == null : gpuProgram.IsMetaball ? metaballSurface == null
                     : spriteKernel == null || spriteMaterial?.material == null || spriteAnimation?.partCount == 0)
                 return false;
             var staged = billboardSubmission.TakeSlot(camera); // #336
             if (staged == LiberaGpuStagedState.Skipped) return false;
             var ready = staged == LiberaGpuStagedState.Ready;
-            using (var consumer = resources.AcquireLegacyConsumer())
+            using (var consumer = resources.AcquireConsumer())
             {
                 var state = consumer.Owner;
                 if (!ready && !EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;

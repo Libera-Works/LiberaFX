@@ -27,7 +27,6 @@ namespace LiberaFx.Unity
         /// <summary>The six Owner Discontinuity rows the next Spawn / Update dispatches read (finite values).</summary>
         internal void SetDiscontinuityValues(Vector4[] rows)
         {
-            RejectSelectedMutation();
             if (rows == null || rows.Length != EffectValueRowCount)
                 throw new ArgumentException("GPU Owner Discontinuity needs six rows.");
             foreach (var row in rows)

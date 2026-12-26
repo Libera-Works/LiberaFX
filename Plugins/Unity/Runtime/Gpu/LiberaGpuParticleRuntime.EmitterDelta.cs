@@ -27,7 +27,6 @@ namespace LiberaFx.Unity
             {
                 var next = new Vector4(rows[row * 4], rows[row * 4 + 1], rows[row * 4 + 2], rows[row * 4 + 3]);
                 if (birthRows[row].Equals(next)) continue;
-                RejectSelectedMutation();
                 resources?.InvalidateScope();
                 birthRows[row] = next;
                 effectValuesDirty = true;

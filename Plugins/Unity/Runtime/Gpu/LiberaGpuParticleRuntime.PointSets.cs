@@ -17,7 +17,6 @@ namespace LiberaFx.Unity
         /// <summary>The program's validated pointSetPublishes entries (null or empty: publishes none).</summary>
         internal void ConfigurePointSetPublishes(LiberaGpuPointSetPublishPayload[] publishes)
         {
-            RejectSelectedMutation();
             ReleasePointSetPublishes();
             if (publishes == null || publishes.Length == 0) return;
             var created = new LiberaGpuPointSetPublish[publishes.Length];
@@ -104,7 +103,7 @@ namespace LiberaFx.Unity
         }
 
         // The Events buffer the simulation binds: the system's copies (packets that record events index 2 x capacity of
-        // them, traced steps too), or the one-copy stand-in.
+        // them), or the one-copy stand-in.
         ComputeBuffer EventsBinding => events ?? eventsStandIn;
 
         // The first broken link copy of that buffer, 0 when nobody reads broken links.

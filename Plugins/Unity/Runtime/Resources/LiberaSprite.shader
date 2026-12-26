@@ -37,7 +37,6 @@ Shader "Libera/Sprite"
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaSpriteSetup
             #pragma multi_compile_local _ LIBERA_GPU_SPRITE
-            #pragma multi_compile_local _ LIBERA_GPU_COMMITTED_GENERATION
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #define LIBERA_SPRITE_CLIP(p) TransformObjectToHClip(p)
             #include "LiberaSpritePass.hlsl"
@@ -54,7 +53,6 @@ Shader "Libera/Sprite"
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaSpriteSetup
             #pragma multi_compile_local _ LIBERA_GPU_SPRITE
-            #pragma multi_compile_local _ LIBERA_GPU_COMMITTED_GENERATION
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #define LIBERA_SPRITE_CLIP(p) TransformObjectToHClip(p)
             #include "LiberaSpritePass.hlsl"
@@ -72,7 +70,6 @@ Shader "Libera/Sprite"
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaSpriteSetup
             #pragma multi_compile_local _ LIBERA_GPU_SPRITE
-            #pragma multi_compile_local _ LIBERA_GPU_COMMITTED_GENERATION
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #define LIBERA_SPRITE_CLIP(p) TransformObjectToHClip(p)
             #include "LiberaSpritePass.hlsl"
@@ -94,7 +91,6 @@ Shader "Libera/Sprite"
             #pragma multi_compile_instancing
             #pragma instancing_options procedural:LiberaSpriteSetup
             #pragma multi_compile_local _ LIBERA_GPU_SPRITE
-            #pragma multi_compile_local _ LIBERA_GPU_COMMITTED_GENERATION
             #include "UnityCG.cginc"
             #define LIBERA_SPRITE_CLIP(p) UnityObjectToClipPos(p)
             #include "LiberaSpritePass.hlsl"

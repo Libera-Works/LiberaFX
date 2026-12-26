@@ -54,7 +54,6 @@ namespace LiberaFx.Unity
         readonly double[] renderProjection = new double[4];
         public void SetEmitterTransform(Matrix4x4 matrix)
         {
-            RejectSelectedMutation();
             for (var row = 0; row < 4; row++)
                 for (var column = 0; column < 4; column++)
                     if (float.IsNaN(matrix[row, column]) || float.IsInfinity(matrix[row, column]))
@@ -349,7 +348,6 @@ namespace LiberaFx.Unity
         // draw Matrix, applied by the Render Graph (its draw rows).
         internal void SetRenderSpace(Matrix4x4 effectWorldToWorld, Matrix4x4 effectDrawMatrix, bool connected = true)
         {
-            RejectSelectedMutation();
             if (!IsFiniteAffine(effectWorldToWorld) || !IsFiniteAffine(effectDrawMatrix))
                 throw new ArgumentException("GPU draw matrices must be finite and affine so their bounds remain conservative.");
             resources?.InvalidateScope();
@@ -360,7 +358,6 @@ namespace LiberaFx.Unity
 
         internal void SetDynamicSpawnRate(double value)
         {
-            RejectSelectedMutation();
             if (double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > 1000000)
                 throw new ArgumentOutOfRangeException(nameof(value), "GPU spawn rate must be finite and between 0 and 1000000.");
             resources?.InvalidateScope();
@@ -460,7 +457,6 @@ namespace LiberaFx.Unity
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
             float? emissionDelta = null)
         {
-            RejectSelectedMutation();
             if (!spawnableStepMode)
                 throw new InvalidOperationException("Configure this GPU runtime for a Spawnable scope before stepping it.");
             if (!running)
@@ -479,8 +475,6 @@ namespace LiberaFx.Unity
                 throw new ArgumentOutOfRangeException(nameof(effectLocalDelta), "Spawn count overflowed.");
             var whole = Math.Floor(amount);
             var count = (uint)Math.Min(whole + extraBurst, program.capacity);
-            // Revoke proposals before changing scheduler state, even if a later
-            // legacy dispatch validation throws. This is not GPU commit.
             resources.InvalidateScope();
             if (dynamicSpawnRate >= 0) dynamicSpawnFraction = amount - whole;
             else spawnFraction = (float)(amount - whole);
@@ -490,14 +484,13 @@ namespace LiberaFx.Unity
 
         void StepInternal(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera, bool circular)
         {
-            RejectSelectedMutation();
             if (proceduralMaterial != null) resources?.InvalidateScope();
             ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, circular);
             var state = resources;
             state.BeginMutation();
             elapsed += deltaTime;
             AdvanceEmitterDelta(); // #182: before prevEmitterTransform moves on
-            BindSimulationFrame(state, deltaTime, elapsed, ref frame, emitterPosition, emitterRows);
+            BindSimulationFrame(state, deltaTime, elapsed, emitterPosition);
             prevEmitterTransform = emitterTransform;
             hasPrevEmitterTransform = true;
             DispatchSimulation(state, deltaTime, spawnStart, spawnCount, spawnTotal);
@@ -527,96 +520,30 @@ namespace LiberaFx.Unity
 
         // The frame globals of the gpu-particle interpreter. The spawn range wraps around the ring
         // inside the kernel, so each flow stage is one dispatch.
-        void BindSimulationFrame(LiberaGpuParticleResources state, float deltaTime, float time, ref uint frameIndex,
-            Vector3 emitterPosition, Vector4[] matrixRows, uint? seedOverride = null, Matrix4x4? emitterOverride = null)
+        void BindSimulationFrame(LiberaGpuParticleResources state, float deltaTime, float time,
+            Vector3 emitterPosition)
         {
             state.EnsureWritable();
             simulate.SetInt(CapacityId, program.capacity);
             simulate.SetFloat(DeltaId, deltaTime); simulate.SetFloat(TimeId, time);
-            simulate.SetInt(SeedId, unchecked((int)(seedOverride ?? emitterSeed))); frameIndex++;
+            simulate.SetInt(SeedId, unchecked((int)emitterSeed)); frame++;
             simulate.SetVector(PositionId, emitterPosition);
             simulate.SetInt(QualityTierId, qualityTier);
-            for (var row = 0; row < 4; row++) matrixRows[row] = (emitterOverride ?? emitterTransform).GetRow(row);
-            simulate.SetVectorArray(EmitterRowsId, matrixRows);
+            for (var row = 0; row < 4; row++) emitterRows[row] = emitterTransform.GetRow(row);
+            simulate.SetVectorArray(EmitterRowsId, emitterRows);
             boundTime = time; // #278: a pooled step's rows
             boundPosition = emitterPosition;
-            boundSeed = seedOverride ?? emitterSeed;
-            boundEmitter = emitterOverride ?? emitterTransform;
+            boundSeed = emitterSeed;
+            boundEmitter = emitterTransform;
         }
 
-        // Adapter-private recording boundary, intentionally not a playback mode.
-        // Caller owns the returned pending payload and must Retire it. It has
-        // a real particle receipt and candidate-local selector, not adoption.
-        LiberaGpuParticleResources RecordInactiveFrame(float deltaTime, uint spawnStart, uint spawnCount,
-            Vector3 emitterPosition)
-        {
-            return RecordInactiveFrameFrom(resources, deltaTime, spawnStart, spawnCount, emitterPosition);
-        }
-
-        LiberaGpuParticleResources RecordInactiveFrameFrom(LiberaGpuParticleResources source, float deltaTime,
-            uint spawnStart, uint spawnCount, Vector3 emitterPosition, float? preparedTime = null,
-            LiberaGpuVerificationHost preparedHost = null, uint? preparedSeed = null, Matrix4x4? preparedEmitter = null,
-            bool rejectSealForVerification=false)
-        {
-            ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, true);
-            RejectConstraintRecording();
-            if (source == null || !ReferenceEquals(source.scopeEpoch, resources.scopeEpoch))
-                throw new InvalidOperationException("Inactive recording cannot cross particle scopes.");
-            if (!SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
-                throw new NotSupportedException("Inactive particle recording requires fence-backed cleanup.");
-            var copier = Resources.Load<ComputeShader>("LiberaParticlePayloadCopy");
-            var sealer = Resources.Load<ComputeShader>("LiberaParticleReceipt");
-            if (sealer == null || !sealer.HasKernel("Seal"))
-                throw new NotSupportedException("The private particle receipt shader is unavailable.");
-            if (program.capacity > 4096)
-                throw new NotSupportedException("Private identity sealing is bounded to 4096 particles.");
-            using var sourceLease = source.AcquireConsumer(source.receipt != null);
-            if (!sourceLease.IsCurrent)
-                throw new InvalidOperationException("The private particle source was revoked.");
-            float candidateTime = preparedTime ?? ((source.receipt == null ? elapsed : source.recordedTime) + deltaTime);
-            if (float.IsNaN(candidateTime) || float.IsInfinity(candidateTime) || candidateTime<0)
-                throw new ArgumentOutOfRangeException(nameof(deltaTime), "Private GPU time is invalid, overflowed or reversed.");
-            var pending = source.RecordInactiveCopy(copier, true);
-            pending.verificationHost = preparedHost;
-            try
-            {
-                pending.receipt = new LiberaGpuRecordedReceipt(program.capacity, source.receipt);
-                var pendingFrame = source.receipt == null ? frame : source.recordedFrame;
-                BindSimulationFrame(pending, deltaTime, candidateTime, ref pendingFrame, emitterPosition,
-                    new Vector4[4], preparedSeed, preparedEmitter);
-                pending.recordedFrame = pendingFrame;
-                var pendingSpawnTotal = source.receipt == null ? spawnTotal : source.recordedSpawnTotal;
-                pending.recordedSpawnTotal = pendingSpawnTotal + spawnCount;
-                pending.recordedTime = candidateTime;
-                pending.recordedEmitter = preparedEmitter ?? emitterTransform;
-                pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 0);
-                DispatchSimulation(pending, deltaTime, spawnStart, spawnCount, pendingSpawnTotal, false, true);
-                pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 1,rejectSealForVerification);
-                pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 2);
-                if (!sourceLease.IsCurrent)
-                    throw new InvalidOperationException("The private particle transaction was revoked while recording.");
-                pending.SealRecorded();
-                return pending;
-            }
-            catch
-            {
-                pending.Retire();
-                throw;
-            }
-        }
-
-        // All simulation payload bindings come from the supplied owner. The
-        // normal path supplies the active owner; inactive recording never selects it.
         // #108: with constraints, Begin and the first links run between Spawn and Update, the Constraints after Update.
         void DispatchSimulation(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount,
-            uint bornBefore, bool countDiagnostics = true, bool traced = false)
+            uint bornBefore)
         {
-            if (state.executionTrace != null && !traced)
-                throw new InvalidOperationException("A traced candidate cannot be updated through the normal simulation path.");
-            if (!traced) state.BeginMutation();
-            else state.BeginRecordedMutation();
+            state.BeginMutation();
             state.MarkSubmitted();
-            if (!traced && QueuePooledStep(state, deltaTime, spawnStart, spawnCount, bornBefore, countDiagnostics)) return;
+            if (QueuePooledStep(state, deltaTime, spawnStart, spawnCount, bornBefore)) return;
             FlushPooledStep(state);
             simulate.SetInt(ParticleBaseId, state.ParticleBase); // #278: the pool slot's first particle
             simulate.SetBuffer(simulateKernel, ParticlesId, state.particles);
@@ -627,24 +554,12 @@ namespace LiberaFx.Unity
             simulate.SetInt(SpawnCountId, (int)spawnCount);
             simulate.SetInt(SpawnTotalId, unchecked((int)bornBefore));
             simulate.SetBuffer(simulateKernel, SpawnStateId, SpawnStateBinding);
-            if (!traced) PrepareEventSpawn(spawnCount); // #212: the GPU decides the range (SpawnCount 0xffffffff)
-            if (traced)
-            {
-                if (state.executionTrace == null)
-                    throw new InvalidOperationException("Inactive execution evidence is unavailable.");
-                simulate.SetBuffer(simulateKernel, TraceId, state.executionTrace);
-                simulate.SetInt(TraceCountId, program.capacity + 1);
-            }
-            else
-            {
-                simulate.SetBuffer(simulateKernel, TraceId, traceStandIn);
-                simulate.SetInt(TraceCountId, 0);
-                simulate.SetInt(TracePassId, 0);
-            }
-            var constraints = traced ? null : constraintPasses;
-            var spawnTotal = traced ? 0u : AdvanceConstraintSpawnTotal(spawnStart, spawnCount);
-            if (!traced)
-                foreach (var topology in topologies) topology.Born = spawnTotal; // #479
+            PrepareEventSpawn(spawnCount); // #212: the GPU decides the range (SpawnCount 0xffffffff)
+            simulate.SetBuffer(simulateKernel, TraceId, traceStandIn);
+            simulate.SetInt(TraceCountId, 0);
+            var constraints = constraintPasses;
+            var spawnTotal = AdvanceConstraintSpawnTotal(spawnStart, spawnCount);
+            foreach (var topology in topologies) topology.Born = spawnTotal; // #479
             for (var stage = 0; stage < 2; ++stage)
             {
                 if (stage == 1 && constraints != null)
@@ -652,18 +567,12 @@ namespace LiberaFx.Unity
                     constraints.Begin(state.particles, state.custom, EventsBinding, BreakEvents, spawnTotal, spawnCount, deltaTime);
                     LinkConstraint(state, 0);
                 }
-                if (traced)
-                {
-                    if (state.executionPasses == uint.MaxValue)
-                        throw new InvalidOperationException("Inactive execution evidence is exhausted.");
-                    simulate.SetInt(TracePassId, unchecked((int)++state.executionPasses));
-                }
                 // #309: a Spawn over the host's range takes one thread a spawn, and none without spawns. A range decided on
-                // the GPU and a recorded frame (it counts every slot) take one a slot, as Update does.
-                var range = stage == 0 && !traced && spawnState == null && LiberaGpuPool.LiveOnly;
-                if (countDiagnostics) DispatchCount++; // stages run, also a Spawn without spawns
+                // the GPU takes one a slot, as Update does.
+                var range = stage == 0 && spawnState == null && LiberaGpuPool.LiveOnly;
+                DispatchCount++; // stages run, also a Spawn without spawns
                 if (range && spawnCount == 0) continue;
-                if (!traced) simulate.SetInt(TracePassId, range ? LiberaGpuPool.SpawnRangePass : 0);
+                simulate.SetInt(TracePassId, range ? LiberaGpuPool.SpawnRangePass : 0);
                 var groups = ((range ? (int)Math.Min(spawnCount, (uint)program.capacity) : program.capacity) + 63) / 64;
                 simulate.SetBuffer(simulateKernel, InstructionsId, instructions[stage]);
                 simulate.Dispatch(simulateKernel, groups, 1, 1);
@@ -763,11 +672,6 @@ namespace LiberaFx.Unity
 
         private void DrawBillboards(Camera camera, Vector3 emitterPosition)
         {
-            if (selectedFrame != null)
-            {
-                DrawSelectedFrame(camera);
-                return;
-            }
             if (!IsConfigured) return;
             DrawTopologies(camera, emitterPosition);
             if (gpuProgram.IsDecal) return; // #175: decals are scene objects placed by the step (LiberaGpuParticleRuntime.Decal.cs)
@@ -782,7 +686,7 @@ namespace LiberaFx.Unity
             if (staged == LiberaGpuStagedState.Skipped) return;
             var ready = staged == LiberaGpuStagedState.Ready;
             if (!ready && !DrawsParticles(camera, emitterPosition)) return;
-            using var consumer = resources.AcquireLegacyConsumer();
+            using var consumer = resources.AcquireConsumer();
             var state = consumer.Owner;
             var presentation = consumer.Draw;
             // Standalone simulation runs in Unity world space at the emitter; Spawnable scopes are
@@ -815,17 +719,12 @@ namespace LiberaFx.Unity
             return sort.DrawBounds(box, transform.position, camera, material, LiberaFxDrawSort.UnitsPerMetre(effectToWorld));
         }
 
-        public void StartSimulation() { RejectSelectedMutation(); if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured."); running = true; }
+        public void StartSimulation() { if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured."); running = true; }
         public void StopSimulation()
         {
-            AbortSelectedProposals();
-            try { selectedFrame?.host.Cancel(); }
-            finally
-            {
-                resources?.InvalidateScope();
-                running = false;
-                billboardSubmission?.Clear();
-            }
+            resources?.InvalidateScope();
+            running = false;
+            billboardSubmission?.Clear();
         }
         /// <summary>#231: stopped by its quality tier (LiberaFxRenderScope.HoldStopped); set false when it runs again.</summary>
         internal bool QualityStopped { get; set; }
@@ -836,7 +735,7 @@ namespace LiberaFx.Unity
         /// </summary>
         internal void HoldStopped(float delta)
         {
-            if (!IsConfigured || selectedFrame != null) return;
+            if (!IsConfigured) return;
             if (!QualityStopped)
             {
                 var state = resources;
@@ -857,11 +756,6 @@ namespace LiberaFx.Unity
 
         public void ResetSimulation()
         {
-            if (selectedFrame != null)
-            {
-                ResetSelectedFrame();
-                return;
-            }
             if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured.");
             var state = resources;
             state.BeginMutation();
@@ -878,17 +772,7 @@ namespace LiberaFx.Unity
         public void ReadbackForDiagnostics(LiberaGpuParticle[] destination)
         {
             if (!IsConfigured || destination == null || destination.Length < program.capacity) throw new ArgumentException("Diagnostic destination must fit capacity.");
-            if (selectedFrame != null)
-            {
-                using var generation = AcquireSelectedFrame();
-                generation.snapshot.owner.MarkSubmitted();
-                var values = new LiberaGpuParticle[generation.snapshot.owner.ParticleCount];
-                generation.snapshot.owner.particles.GetData(values);
-                if (!generation.IsCurrent) throw new InvalidOperationException("Selected diagnostic generation was revoked.");
-                Array.Copy(values, destination, values.Length);
-                return;
-            }
-            using var consumer = resources.AcquireLegacyConsumer();
+            using var consumer = resources.AcquireConsumer();
             var state = consumer.Owner;
             state.MarkSubmitted();
             FlushPooledStep(state);
@@ -898,7 +782,7 @@ namespace LiberaFx.Unity
         public float[] ReadRenderOutputsForDiagnostics(Camera camera)
         {
             if (!IsConfigured || !gpuProgram.HasRenderGraph) throw new InvalidOperationException("No Render Graph is configured.");
-            using var consumer = resources.AcquireLegacyConsumer();
+            using var consumer = resources.AcquireConsumer();
             EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows);
             var values = new float[program.capacity * gpuProgram.renderStride];
             renderOutputs.GetData(values);
@@ -932,7 +816,6 @@ namespace LiberaFx.Unity
         void Release()
         {
             ReleaseVisibility();
-            CloseSelectedFrame();
             running = false;
             billboardSubmission?.Dispose();
             billboardSubmission = null;

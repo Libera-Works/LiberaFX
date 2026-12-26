@@ -40,10 +40,6 @@ Editable ReadUniform ops: deltaTime, time, emitterPosition.
 Host must initially zero particle storage, supply finite uniforms, bind the actual
 80-byte StructuredBuffer, and dispatch ordered flow with required UAV barriers.
 numthreads(64,1,1), capacity-based ceil(capacity/64) dispatch-group metadata.
-Unity source also contains private, separately compiled <entry>_Trace variants
-for adapter inactive recording. These write actual spawn admission and ordered
-per-lane execution witnesses; normal entry points do not require those bindings.
-They are not advertised as topology support or a completed particle receipt.
 Spawn bounds by actual/capacity and spawnStart/spawnCount (overflow-safe).
 Spawn touches only dead slots and initializes Position=emitterPosition, Age=0,
 Velocity=0, Lifetime=1, Color=1, Size=1, Rotation=0, Alive=1, deterministic Seed.

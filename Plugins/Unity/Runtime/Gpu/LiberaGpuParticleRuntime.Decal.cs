@@ -27,7 +27,6 @@ namespace LiberaFx.Unity
         internal void ConfigureDecal(LiberaFxPreparedMetaballMaterial prepared,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated = null)
         {
-            RejectSelectedMutation();
             if (!IsConfigured || !gpuProgram.IsDecal || renderOutputs == null)
                 throw new InvalidOperationException("Configure a GPU decal program first.");
             var material = prepared?.engineMaterial ? new LiberaFxMetaballMaterialInstance(prepared, proceduralResources, resolveGenerated) : null;

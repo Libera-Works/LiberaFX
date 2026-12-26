@@ -18,7 +18,6 @@ namespace LiberaFx.Unity
         internal void ConfigureMetaball(LiberaFxPreparedMetaballMaterial prepared, float isoLevel, float voxelSize, int maxGridResolution,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated = null)
         {
-            RejectSelectedMutation();
             if (!IsConfigured || !gpuProgram.IsMetaball || renderOutputs == null)
                 throw new InvalidOperationException("Configure a GPU metaball program first.");
             if (prepared == null) throw new ArgumentNullException(nameof(prepared));
@@ -57,7 +56,7 @@ namespace LiberaFx.Unity
         {
             if (!IsConfigured || !gpuProgram.IsMetaball || metaballSurface == null)
                 throw new InvalidOperationException("No GPU metaball is configured.");
-            using (var consumer = resources.AcquireLegacyConsumer())
+            using (var consumer = resources.AcquireConsumer())
             {
                 if (!EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows))
                     throw new InvalidOperationException("No Render Graph is configured.");
