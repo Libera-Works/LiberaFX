@@ -259,7 +259,10 @@ public static class ParticleAbi
     public static IReadOnlyDictionary<string, GpuType> Uniforms { get; } =
         new ReadOnlyDictionary<string, GpuType>(new Dictionary<string, GpuType>
         { ["deltaTime"] = GpuType.Float, ["time"] = GpuType.Float, ["emitterPosition"] = GpuType.Float3,
+            // The slot of the particle in the buffer, from 0; a later particle gets it again.
             ["particleId"] = GpuType.Float,
+            // #562: the Particle ID, as on the CPU: the number of the birth, from 1.
+            [GpuBirthNumber.Uniform] = GpuType.Float,
             // #212: the particle's place among this step's spawns (Spawn; -1 in Update), as the CPU Spawn Index.
             ["spawnIndex"] = GpuType.Float,
             ["emitterMatrix"] = GpuType.Matrix, ["emitterDeltaMatrix"] = GpuType.Matrix,
@@ -293,6 +296,11 @@ public static class ParticleAbi
         type = GpuType.Float;
         if (uniform is null) return false;
         if (Uniforms.TryGetValue(uniform, out type)) return true;
+        if (uniform == GpuBirthNumber.WholeUniform)
+        {
+            type = GpuType.UInt;
+            return true;
+        }
         type = GpuType.Float4;
         return MatrixRows.Values.Any(rows => rows.Contains(uniform, StringComparer.Ordinal));
     }

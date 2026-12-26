@@ -787,6 +787,47 @@ void rendererRules()
     }
 
     {
+        // #562 Particle ID: Spawn reads the number of the birth (14, or 15 as a whole number to store it), Update the stored one
+        // (Integer0 = its attribute slot). The packets store what they read into the one named attribute (slot 12).
+        const auto storing = [](const std::string& id, std::uint32_t stage, std::uint32_t uniform, std::uint32_t type, std::uint32_t integer) {
+            auto bytes = renderPacket(uniform);
+            const auto head = kernel(id, stage);
+            for (const auto at : {20u, 32u, 36u, 40u, 44u, 48u}) std::memcpy(bytes.data() + at, head.data() + at, 4);
+            put(bytes, 52, 1);
+            put(bytes, 64 + 0, 2u | type << 16);
+            put(bytes, 64 + 28, integer);
+            put(bytes, 96 + 0, 18u | type << 16);
+            put(bytes, 96 + 8, type << 24);
+            put(bytes, 96 + 24, 12);
+            return bytes;
+        };
+        const auto reads = [&](std::uint32_t spawnUniform, std::uint32_t spawnType, std::uint32_t updateUniform, std::uint32_t integer) {
+            auto out = withPrograms(R"("customFloatStride":0)", R"("customFloatStride":1)");
+            auto renders = renderPacket();
+            put(renders, 52, 1);
+            out.programs = replace(out.programs, base64(renderPacket()), base64(renders));
+            const auto operators = packs + R"(,"operators":[{"op":2,"name":"libera.nodes.gpu/ReadUniform"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}],"base64":")";
+            const auto none = noOperators + R"(,"base64":")";
+            out.programs = replace(out.programs, none + base64(kernel(spawnKernel, 0)), operators + base64(storing(spawnKernel, 0, spawnUniform, spawnType, 0)));
+            out.programs = replace(out.programs, none + base64(kernel(updateKernel, 1)), operators + base64(storing(updateKernel, 1, updateUniform, 0, integer)));
+            return out;
+        };
+        auto payload = ScopePayload{};
+        auto error = draw::DescribeError{};
+        for (const auto& [uniform, type] : {std::pair{14u, 0u}, std::pair{15u, 2u}})
+        {
+            const auto result = read(reads(uniform, type, 14, 12), payload, &error);
+            if (result != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+            require(result == Result::Ok);
+        }
+        rejects(reads(15, 2, 14, 13), "invalid operand type");
+        rejects(reads(15, 2, 14, 0), "invalid operand type");
+        rejects(reads(15, 0, 14, 12), "invalid operand type");
+        rejects(reads(15, 2, 15, 0), "invalid operand type");
+        rejects(reads(15, 2, 12, 12), "nonzero inactive");
+    }
+
+    {
         // #494: a ribbon's row is 12 floats, or 15 with a Width Direction, and then has that output.
         const auto ribbon = [](const std::string& stride, const std::string& last) {
             return withPrograms(R"("rule":"trail")", R"("rule":"trail","renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" +

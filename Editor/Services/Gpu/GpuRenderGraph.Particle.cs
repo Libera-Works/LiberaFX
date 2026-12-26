@@ -12,6 +12,7 @@ public static partial class GpuRenderGraph
         private static void AddParticleNodes(Action<string, Action<Translation>> add)
         {
             add("CpuParticleSpawnIndex", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "spawnIndex")));
+            add("CpuParticleId", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: GpuBirthNumber.Uniform)));
             add("CpuParticleReadAttribute", t => t.Output(t.Builder.Named(ParticleAttributeSchema.NameOf(t.Node.Parameters), ParticleAttributeSchema.TypeOf(t.Node.Parameters), t.Node)));
             add("CpuParticleIntegrateMotion", t =>
             {

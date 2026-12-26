@@ -11,7 +11,15 @@ bool LiberaGpuIsFinite(float4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsF
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
-float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
+// #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
+// or Frac after it is then wrong by one.
+float LiberaGpuDiv(float a, float b)
+{
+    if (b == 0.0) return 0.0;
+    float quotient = a / b;
+    float whole = round(quotient);
+    return whole * b == a ? whole : quotient;
+}
 float2 LiberaGpuDiv(float2 a, float2 b) { return float2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 float3 LiberaGpuDiv(float3 a, float3 b) { return float3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
 float4 LiberaGpuDiv(float4 a, float4 b) { return float4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }

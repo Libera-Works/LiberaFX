@@ -87,7 +87,7 @@ public static partial class GpuRenderGraph
             foreach (var port in t.ReadPorts)
                 if (StageAttributes.FirstOrDefault(item => item.Port == port) is { Port: not null } known) t.Output(t.Builder.Attribute(known.Attribute, known.Type), port);
                 else if (ParticleAttributeSchema.Read(t.Node.Parameters).FirstOrDefault(item => ParticleAttributeSchema.PinId(item.Name) == port) is { } own) t.Output(t.Builder.Named(own.Name, own.Type, t.Node), port);
-                else if (port is "stepDelta" or "id") t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: port == "id" ? "particleId" : "deltaTime"), port);
+                else if (port is "stepDelta" or "id") t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: port == "id" ? GpuBirthNumber.Uniform : "deltaTime"), port);
                 else throw new InvalidDataException($"'{t.Node.Name}' reads '{port}', which a GPU particle does not have. Give the group an input pin and wire the attribute in.");
         }
 

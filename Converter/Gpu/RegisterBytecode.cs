@@ -16,6 +16,9 @@ public enum GpuUniformSlot : uint
     EmitterDeltaPosition = 11, ParticleIndex = 12,
     // #212, Spawn and Update only: Spawn Index (the place among this step's spawns, -1 in Update).
     SpawnIndex = 13,
+    // #562: the Particle ID (GpuBirthNumber): as a Float, and in Spawn as the whole number that is stored.
+    BirthNumber = 14,
+    WholeBirthNumber = 15,
     // Render stage only: per-view camera rows (effect world space) and the draw rows
     // (simulation space to effect world space), both row-major 4x4.
     ViewRow0 = 13, ViewRow1 = 14, ViewRow2 = 15, ViewRow3 = 16,
@@ -152,6 +155,8 @@ public sealed class CompiledRegisterKernel
                     "emitterDeltaPosition" => 11, "particleId" => 12,
                     // #212 Spawn Index (Spawn/Update; slot 13 is ViewRow0 only in render kernels).
                     "spawnIndex" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.SpawnIndex,
+                    GpuBirthNumber.Uniform when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.BirthNumber,
+                    GpuBirthNumber.WholeUniform when k.Stage == KernelStage.Spawn => (uint)GpuUniformSlot.WholeBirthNumber,
                     // #109: Spawn/Update read it from the gpu-particle constants, render kernels from the render-graph constants.
                     "qualityTier" => (uint)GpuUniformSlot.QualityTier,
                     GpuFinishUniforms.Finishing => (uint)GpuUniformSlot.IsFinishing,
@@ -175,6 +180,7 @@ public sealed class CompiledRegisterKernel
                 _ => 0
             };
             var floats = new float[4]; uint integer = 0;
+            if (n.Uniform == GpuBirthNumber.Uniform && k.Stage == KernelStage.Update) integer = AttributeSlot(GpuBirthNumber.Attribute);
             if (n.Op == GpuOp.Constant)
             {
                 if (GpuOperationRegistry.Float(n.Type))

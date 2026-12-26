@@ -165,7 +165,7 @@ make, and what the settings do to the picture, is in [Constraint](constraint.md)
    Propagation work too; Trail and Radial join no pairs. A Merge links every branch.
 2. Press **+ Add ▸ Constraint** below it. The card takes the nearest ◆ above, and the particle gets the attribute `InvMass`.
 3. Pin particles by writing `InvMass` in Spawn: 0 holds a particle still, 1 (the default) lets it
-   move. A negative or non-finite value also pins it. Scale forces by `@InvMass` so they do not push pinned particles (for example, compute `min(mod(Particle ID, 8), 1)` with math nodes to pin the first particle of every 8).
+   move. A negative or non-finite value also pins it. Scale forces by `@InvMass` so they do not push pinned particles (for example, compute `min(mod(Slot, 8), 1)` with math nodes to pin the first particle of every 8).
 4. **Edit Graph** on the Constraint card opens the same graph as on a CPU particle: a Constraint Solver with the [same settings](constraints.md#solver),
    and [Constraint Shapes](constraints.md#constraint-shapes) above it.
 
@@ -257,7 +257,7 @@ Renderer to crossfade frames in slow motion.
 2. To add a calculation, press `Space` (or right-click) on the canvas, search for the operation,
    and connect its output to a compatible input. Select a node to inspect and edit its
    settings (including `X / Y / Z / W` vector components, result type, and custom attributes) in the main **Inspector** panel.
-3. Drag from **Particle Stage Input** pins (`Position`, `Velocity`, `Age`, custom attributes, **Particle ID**) and **Emitter State Input** pins (`DeltaTime`, `Time`, `Emitter Matrix`, `Delta Matrix`, `Emitter Position`) into math nodes, and wire results into **Stage Output** pins (`Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, or custom attributes).
+3. Drag from **Particle Stage Input** pins (`Position`, `Velocity`, `Age`, custom attributes, **Particle ID**, **Slot**) and **Emitter State Input** pins (`DeltaTime`, `Time`, `Emitter Matrix`, `Delta Matrix`, `Emitter Position`) into math nodes, and wire results into **Stage Output** pins (`Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, or custom attributes).
    When no node is selected, the **Inspector** shows the stage settings: in Update, **Customize Age Update** (Age otherwise advances by itself); the **Custom Attributes** list, where **+ Add Custom Attribute** adds a named, typed attribute (one that no kernel writes takes no memory and reads 0; the list says so); and **Alive**. How many particles are born is set in the [Emission](cpu-particles.md#emission-host-graph) graph, not here.
    Check **Diagnostics** for mismatched types, missing inputs, or invalid flow.
 
@@ -311,6 +311,8 @@ Collide Plane, Collide Sphere, Collide Box, Compare, Integrate Motion, Spring, A
 * A Point Set or a World Field is chosen by its name in the node, not by a wire.
 * **Compare** gives its **Condition**. Its Signals do not run.
 * Collide Scene Depth, Read Particle By ID and Follow Curve do not work there.
+
+**Particle ID** is the number of the birth, as on a CPU particle: the first particle has 1, and no number is used again. The pin is exact up to 16,777,216 births; after that neighbours can show the same number, as on the CPU. Seeds and random values stay different for each particle. An Update kernel that reads it adds 4 bytes to each particle. **Slot** is the place of the particle in the buffer, from 0 to the Capacity minus 1. A new particle gets the slot of one that is gone.
 
 Whole numbers (the **Int** nodes) are exact up to 16,777,216 there, and a larger one is rounded. On a CPU particle they go up to 2,147,483,647, and an overflow is an error. The **Seed** and **Octaves** of a noise must be numbers, not values that the kernel computes.
 

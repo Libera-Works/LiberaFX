@@ -229,6 +229,7 @@ public static class GpuLifetimeBound
         {
             "deltaTime" or "time" => Range.NotNegative,
             "particleId" => new(0, Math.Max(0, capacity - 1.0)),
+            GpuBirthNumber.Uniform => Range.NotNegative,
             "spawnIndex" => new(-1, Math.Max(0, capacity - 1.0)),
             "qualityTier" => new(0, 4),
             "isFinishing" when finishing => new(1, 1),

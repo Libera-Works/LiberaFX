@@ -29,7 +29,11 @@ Read in the code, not tried in an engine.
 | Ribbon | Points have no velocity, rotation or attributes of the author | `GpuRenderGraph.cs:616` | M, shader | 6 |
 | Ribbon | Links to a material only for Custom0 to Custom2 | `ParticleMaterialBindings.cs:54` | S, after #225 | 6 |
 | Render Particle ID | An error, though the kernels know it | `GpuRenderGraph.cs:479` | S, shader | 5 |
-| Particle ID | The slot from 0, used again; on the CPU the number of the birth from 1. So Read Particle By ID is not in modules yet | `GpuParticle.lsl`, uniform 12 | S, shader | 4 |
+| Birth by a Delay that ends on a step | The GPU particle is born one step earlier. The CPU is right, the GPU follows (decided 2026-12-26) | the emission of a GPU particle | S | before #562 is closed |
+| Life of a whole number of steps | The GPU particle can die one step earlier or later: its age is rounded in another way. The CPU is right (decided 2026-12-26) | `GpuParticle.lsl` | S, shader | before #562 is closed |
+| Division of whole numbers | **Done** 2026-12-26: on the graphics cards here (one built in, one not) 82,891 of 262,144 quotients that are whole numbers came out just below, so Floor and Frac after them were wrong. Now all are whole. Modulo does not divide (it works on the bits), so it did not need this | `GpuSupport.lsl` | S, shader | done |
+| Particle ID | **Done** 2026-12-26: the number of the birth from 1 on both. Spawn stores it (4 bytes a particle, a whole number) only when a later kernel reads it. Only the Float of the pin is rounded past 16,777,216, as on the CPU. The slot is a pin of its own, **Slot**; in files it still has the name `particleId`, which the conversion of old projects changes | `GpuBirthNumber.cs` | S, shader | done |
+| Read Particle By ID | The operators Read By ID and Exists By ID compiled, but no shader has code for them. Since 2026-12-26 the compiler refuses them with a reason. They need the particles as they were before the step | `Operations.json`, `withoutInstruction` | M, shader, all engines | 4b |
 | Emit from Shape | A setting of the Spawn step, without Normal and Location | `Model.cs`, `GpuSpawnShapeSettings` | M | 9 |
 | Vertex Animation on a model | An error | `GpuProgramDelivery.cs:870` | planned in `docs/design/vat-model.md`, section 3 (work of #351) | #351 |
 | Matrix pin of a Constraint Shape | An error | `CpuParticleCompilation.Constraints.cs:168` | M | later |
@@ -81,7 +85,7 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | 2 | Quaternion and matrix nodes, made of the operators that are there | **done** 2026-12-26 | no | no |
 | 3 | Inputs from the Effect Graph; Rate, ages and phase on the same way (#561, section 3) | L | yes | yes |
 | 4 | Collision, Compare, Integrate Motion, Spring, Arrive, Point Sets, World Field and named attributes in modules | **done** 2026-12-26 | no | no |
-| 4b | Variables, Collide Scene Depth, Read Particle By ID in modules; one meaning of Particle ID | S | yes | no |
+| 4b | Variables, Collide Scene Depth and Read Particle By ID in modules | M | yes | no |
 | 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | M | yes | yes |
 | 6 | Ribbon: Width and Tint, attributes and velocity of points | M to L | yes | perhaps |
 | 7 | Warm-up | L | no | no |
@@ -246,18 +250,18 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 152 | 11 | 15 | 11 | 12 |
+| Nodes in Spawn and Update | 152 | 10 | 16 | 11 | 12 |
 | Operators of a kernel | 55 | 25 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
 | Attributes of a particle | 8 | 14 | 1 | 0 | 0 |
-| Values of the emitter and the step | 5 | 14 | 1 | 0 | 0 |
+| Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 5 | 0 | 1 | 0 | 0 |
 | Settings, pins and Render Outputs of the cards that both have | 121 | 5 | 1 | 0 | 5 |
 | Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
 | Standard modules | 69 | 0 | 0 | 0 | 1 |
-| **Together** | 577 | 79 | 37 | 12 | 27 |
+| **Together** | 577 | 78 | 38 | 12 | 28 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -273,7 +277,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
 | stage | `CollideSceneDepth` | CPU | The kernel operators Collide (Scene Depth) and Scene Depth. Not in a module. |
-| stage | `CpuParticleReadById` | CPU | The kernel operators Read Attribute by ID and Particle Found. |
+| stage | `CpuParticleReadById` | CPU | No shader has code for the kernel operators Read By ID and Exists By ID; the compiler refuses them. |
 | stage | `PointSetCurveFollow` | CPU | It moves the particle after a Signal. Sample Curve and Particle Age give the place; a kernel ends a particle with Lifetime 0. |
 | stage | `PreviousValue`, `ReadVariable`, `SetVariable`, `Variable` | CPU | The kernel operators Variable, Read Variable and Set Variable. Not in a module. |
 
@@ -351,12 +355,12 @@ worth having, and the project format would have to change after the RC. So d sho
 | attribute | `custom0`, `custom1`, `custom2` | GPU | Attributes with a name. They go when the layout of the particle is free (#225). |
 | attribute | `home`, `invMass`, `orientation`, `restScale`, `sourceColor`, `target`, `targetColor`, `tension` | CPU | An attribute that the author adds under this name. Home and Source Color are then filled at birth. |
 | attribute | `id`, `stepDelta` | CPU | Read Uniform, Particle ID and Delta Time. |
+| emitter | `birthNumber` | GPU | Particle ID: the node, and the pin ID of Particle Stage Input. |
 | emitter | `deltaTime` | GPU | Particle Stage Input, Step Delta. |
 | emitter | `discontinuity`, `discontinuityDeltaMatrix`, `discontinuityDistance`, `discontinuityKind`, `discontinuityOffset` | GPU | A particle input of a CPU particle takes the values of the node Owner Discontinuity. |
 | emitter | `emitterDeltaPosition` | GPU | The position of Delta Matrix. |
 | emitter | `emitterPosition` | GPU | The position of Matrix. |
 | emitter | `finishProgress`, `isFinishing`, `timeSinceFinish` | GPU | The node Finish State. |
-| emitter | `particleId` | GPU | Particle Stage Input, ID. |
 | emitter | `qualityTier` | GPU | The node Quality Tier. |
 | emitter | `spawnIndex` | GPU | The node Spawn Index. |
 | setting | `Sprite.compositionData`, `Sprite.spriteData`, `Sprite.spriteLibrary`, `Sprite.topologyId` | CPU | In the state of the GPU particle card. |
@@ -384,6 +388,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | stage | `EngineMaterial`, `EngineModel`, `EngineTexture`, `ProceduralMaterial`, `ProceduralModel`, `ProceduralTexture`, `RibbonPointHistory`, `RibbonPointList`, `VertexAnimation` | CPU | A resource for a renderer. Nothing in a stage takes it. |
 | render | `CurrentPhase`, `EnumBranchTime`, `PhaseTime` | CPU | Always Start and 0 in a Render Graph on the CPU too. |
 | render | `EmitterRate` | CPU | It belongs into Emission. |
+| emitter | `particleId` | GPU | The slot in the buffer of the graphics card, from 0 and used again. A CPU particle has none. |
 | type | `Matrix` | GPU | Not a type an author can give an attribute. |
 | setting | `Decal.flowId`, `Metaball.flowId`, `Model.flowId`, `Sprite.flowId` | GPU | Ties the card to its step in the kernel workspace. |
 | setting | `Decal.particleMaterialBindings` | GPU | Nothing reads it: a Decal takes no Procedural Material. It can go. |

@@ -189,6 +189,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -233,7 +236,8 @@ vec3 LiberaFluid3DSurfaceEventsNormal(vec3 n)
 
 // How much faster or slower (m/s) the water of a cell is than the water beside it, within `reach` cells along one axis of the
 // grid. Water that falls or flows as one gives almost nothing, at any speed.
-float LiberaFluid3DSurfaceEventsApart(ivec3 cell, vec3 velocity, ivec3 along, int reach)
+)LFX"
+R"LFX(float LiberaFluid3DSurfaceEventsApart(ivec3 cell, vec3 velocity, ivec3 along, int reach)
 {
     float most = 0.0;
     for (int distance = 1; distance <= 8; ++distance)
@@ -241,8 +245,7 @@ float LiberaFluid3DSurfaceEventsApart(ivec3 cell, vec3 velocity, ivec3 along, in
         if (distance > reach) break;
         vec4 there = LiberaFluid3DSurfaceEventsLoad(cell + along * distance);
         if (!(there.w >= 0.5)) break;
-)LFX"
-R"LFX(        vec3 apart = velocity - there.xyz;
+        vec3 apart = velocity - there.xyz;
         float square = dot(apart, apart);
         if (square > most) most = square;
     }

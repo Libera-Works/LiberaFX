@@ -495,15 +495,18 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
-// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+)LFX"
+R"LFX(// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
-)LFX"
-R"LFX(// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
 // LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -811,11 +814,11 @@ vec2 LiberaDistortionAxis(vec2 axis, vec2 fallback)
     return len > 0.000001 ? axis / len : fallback;
 }
 
-// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
+)LFX"
+R"LFX(// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
 // Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
 // ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
-)LFX"
-R"LFX(vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
+vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 {
     vec2 p = vec2(quadUv.x * 2.0 - 1.0, 1.0 - quadUv.y * 2.0);
     float r = length(p);
@@ -1055,7 +1058,8 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
     float sum = 0.0;
     float weight = 1.0;
     float squares = 0.0;
-    float carried = 1.0;
+)LFX"
+R"LFX(    float carried = 1.0;
     for (uint i = 0u; i < octaves; i++)
     {
         float n = LiberaNoisePerlin(at, size, seed + i * 7u);
@@ -1066,8 +1070,7 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
             n = n * n * carried;
             carried = min(n * 2.0, 1.0);
         }
-)LFX"
-R"LFX(        sum = sum + n * weight;
+        sum = sum + n * weight;
         squares = squares + weight * weight;
         weight = weight * gain;
         if (turned) at = vec2(at.x * 2.0 - at.y, at.x + at.y * 2.0);
@@ -1298,12 +1301,12 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float turn = abs(inside) * 1.25663706;
     vec3 place = vec3(reach * LiberaMathCos(turn), abs(height), reach * LiberaMathSin(turn));
     // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
-    vec3 weights = vec3(place.y - 0.618033989 * place.x, 0.690983006 * place.x - 0.951056516 * place.z, 0.690983006 * place.x + 0.951056516 * place.z);
+)LFX"
+R"LFX(    vec3 weights = vec3(place.y - 0.618033989 * place.x, 0.690983006 * place.x - 0.951056516 * place.z, 0.690983006 * place.x + 0.951056516 * place.z);
     vec3 first = vec3(0.0, 1.0, 0.0);
     vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
     vec3 third = vec3(0.723606798, 0.447213595, 0.525731112);
-)LFX"
-R"LFX(    bool cap = weights.x >= 0.0;
+    bool cap = weights.x >= 0.0;
     bool pointsUp = false;
     if (!cap)
     {
@@ -1528,12 +1531,12 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
     vec3 bent = surface;
     if (world) bent = PixelLengthOne(PixelFromWorld(particle, value));
     else
-    {
+)LFX"
+R"LFX(    {
         // The ways along U and along V on the surface. Whichever way the screen, the UV or the owner is turned round is in both changes, so it is
         // taken out here. Without a UV there is no way, and the surface stays as it is.
         float area = slope.x * slope.w - slope.y * slope.z;
-)LFX"
-R"LFX(        float turned = area > 0.0 ? 1.0 : (area < 0.0 ? -1.0 : 0.0);
+        float turned = area > 0.0 ? 1.0 : (area < 0.0 ? -1.0 : 0.0);
         vec3 alongU = (particle.acrossX * slope.w - particle.acrossY * slope.y) * turned;
         vec3 alongV = (particle.acrossY * slope.x - particle.acrossX * slope.z) * turned;
         alongU = PixelLengthOne(alongU - surface * dot(surface, alongU));
@@ -1791,15 +1794,15 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
 
 // ---- Distance to lines (#405), in a bake only: a material has no such operation, and its shader does not carry the code.
 #ifdef LIBERA_PIXEL_BAKE
-// The squared distance to a line from a to b, and where the nearest point is on it, 0 to 1.
+)LFX"
+R"LFX(// The squared distance to a line from a to b, and where the nearest point is on it, 0 to 1.
 vec2 PixelLineNear(vec2 p, vec2 a, vec2 b)
 {
     vec2 along = b - a;
     vec2 from = p - a;
     float t = saturate(dot(from, along) / max(dot(along, along), 0.000000000001));
     from = from - along * t;
-)LFX"
-R"LFX(    return vec2(dot(from, from), t);
+    return vec2(dot(from, from), t);
 }
 // Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
 bool PixelLineCrosses(vec2 p, vec2 a, vec2 b)
@@ -2049,11 +2052,11 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 #if LIBERA_PIXEL_ARRAY > 0
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
 #define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
-#define LIBERA_PIXEL_WRITE(at, value) regs[min(at, uint(LIBERA_PIXEL_ARRAY - 1))] = value;
+)LFX"
+R"LFX(#define LIBERA_PIXEL_WRITE(at, value) regs[min(at, uint(LIBERA_PIXEL_ARRAY - 1))] = value;
 #else
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
-)LFX"
-R"LFX(#define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
+#define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
 #define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
 #endif
 // A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and

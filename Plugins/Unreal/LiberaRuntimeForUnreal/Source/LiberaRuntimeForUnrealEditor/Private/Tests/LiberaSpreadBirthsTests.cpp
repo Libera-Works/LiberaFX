@@ -118,6 +118,7 @@ bool FlySpreadBirths(FAutomationTestBase &test, const FString &file, const FGuid
         const auto particle = liberafx::gpu::readGpuParticle(state.GetData(), static_cast<int32>(id) - 1);
         if (!test.TestTrue(TEXT("The GPU particle is alive"), particle.alive)) return false;
         // The Color holds what the Emitter Delta of the last Update made of the position.
+        if (!test.TestEqual(TEXT("Particle ID and a whole quotient"), double(particle.color[3]), a)) return false;
         const auto moved = FVector(particle.color[0], particle.color[1], particle.color[2]), cpuMoved = FVector(r, g, b);
         if (spread)
         {

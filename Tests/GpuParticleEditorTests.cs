@@ -706,8 +706,8 @@ internal static class GpuParticleEditorTests
             new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "read_prev_exists", Op = GpuOp.ReadParticleFound, Type = GpuType.Bool, Inputs = ["prev_id"] } },
             new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Position")?.Id ?? "w_pos", "Position", "read_prev_pos") },
             new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Alive")?.Id ?? "w_alive", "Alive", "read_prev_exists") });
-        Check(extVm.TryCompile(out var idReadCompiled), "ParticleId and ReadAttributeById compile cleanly: " + extVm.Status);
-        Check(idReadCompiled!.RegisterKernels.Count > 0, "Particle ID and Read By ID lower to register packets");
+        Check(!extVm.TryCompile(out _) && extVm.Status.Contains("another particle by its ID"), "Read By ID is refused with its reason, no shader has code for it: " + extVm.Status);
+        Check(!GpuNodeCards.IsListed(GpuOp.ReadAttributeById) && !GpuNodeCards.IsListed(GpuOp.ReadParticleFound), "The node list does not offer it.");
         extVm.Edit(new() { Action = "attribute-remove", NodeId = "TargetPos" });
         Check(!extVm.State.Program.Attributes.Any(a => a.Id == "TargetPos") &&
               extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.All(w => w.Attribute != "TargetPos"),

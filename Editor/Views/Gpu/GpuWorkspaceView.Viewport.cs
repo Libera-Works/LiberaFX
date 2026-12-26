@@ -300,7 +300,8 @@ public partial class GpuWorkspaceView : UserControl
             entries.Add(("Time", "time", null, "time", GpuType.Float, null));
             foreach (var (_, key) in GpuFinishUniforms.Ports)
                 entries.Add((LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuNodeCards.UniformSearchTerms(key), null, key, GpuType.Float, null));
-            entries.Add(("Particle ID", "particleId", null, "particleId", GpuType.Float, null));
+            entries.Add(("Particle ID", GpuBirthNumber.Uniform, null, GpuBirthNumber.Uniform, GpuType.Float, null));
+            entries.Add(("Slot", "particleId", null, "particleId", GpuType.Float, null));
             entries.Add(("Spawn Index", "spawnIndex", null, "spawnIndex", GpuType.Float, null));
         }
         var items = entries.ToArray();

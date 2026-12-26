@@ -261,6 +261,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             // #290: 64 Is Finishing, 65 Time Since Finish, 66 Finish Progress, Float.
             valid = aux == 12 || (aux >= 64 && aux <= 66) || aux == 13 || aux == 22 || (aux >= 24 && aux <= 26) ? type == 0 : aux == 27 || aux == 11 ? type == 5
                 : (aux >= 28 && aux <= 31) || (aux >= 7 && aux <= 10) ? type == 6 : aux < 7 && type == uniformTypes[aux];
+            // #562: 14 Particle ID, Float: of this birth in Spawn, in Update from the UInt attribute in Integer0, which Spawn has
+            // stored with 15, the same number as a UInt.
+            if (aux == 14) valid = type == 0 && (stage == 0 ? instruction.integer == 0 : gpu::validGpuAttribute(instruction.integer, 2, customStride));
+            if (aux == 15) valid = type == 2 && stage == 0;
         }
         else if (own || basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76)
         {
@@ -411,7 +415,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         if (!valid) return invalid("invalid operand type, attribute/uniform slot, or store");
         // The integer word belongs to the ops that read it.
-        const auto usesInteger = (op >= 54 && op <= 59) || op == 77;
+        const auto usesInteger = (op >= 54 && op <= 59) || op == 77 || (op == 2 && aux == 14);
         if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
         if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
     }

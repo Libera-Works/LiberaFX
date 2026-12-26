@@ -240,6 +240,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -439,15 +442,15 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 {
     uint a = i - (i - first) % pieces;
     if (a >= last && last >= first + pieces) a = last - pieces;
-    uint b = min(a + pieces, last);
+)LFX"
+R"LFX(    uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-)LFX"
-R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -679,7 +682,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
-        if (turned > last && length(spare) > 0.0)
+)LFX"
+R"LFX(        if (turned > last && length(spare) > 0.0)
         {
             turned = k;
             turnedTangent = tangent;
@@ -688,8 +692,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-)LFX"
-R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -983,7 +986,8 @@ uint LiberaTopologyListed(uint slot, uint q)
 }
 
 // Whether `other` (at distance d) is in `slot`'s list: within the radius and no later than its last key.
-bool LiberaTopologyInList(uint slot, uint other, float d)
+)LFX"
+R"LFX(bool LiberaTopologyInList(uint slot, uint other, float d)
 {
     uvec4 meta = _Meta[slot];
     if (meta.w == 0u || d > pc.Neighbors.x) return false;
@@ -994,8 +998,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-)LFX"
-R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -1289,13 +1292,13 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+)LFX"
+R"LFX(    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-)LFX"
-R"LFX(    LiberaTopologyPoint opening = previous;
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -1757,6 +1760,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -1956,15 +1962,15 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 {
     uint a = i - (i - first) % pieces;
     if (a >= last && last >= first + pieces) a = last - pieces;
-    uint b = min(a + pieces, last);
+)LFX"
+R"LFX(    uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-)LFX"
-R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -2196,7 +2202,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
-        if (turned > last && length(spare) > 0.0)
+)LFX"
+R"LFX(        if (turned > last && length(spare) > 0.0)
         {
             turned = k;
             turnedTangent = tangent;
@@ -2205,8 +2212,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-)LFX"
-R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -2500,7 +2506,8 @@ uint LiberaTopologyListed(uint slot, uint q)
 }
 
 // Whether `other` (at distance d) is in `slot`'s list: within the radius and no later than its last key.
-bool LiberaTopologyInList(uint slot, uint other, float d)
+)LFX"
+R"LFX(bool LiberaTopologyInList(uint slot, uint other, float d)
 {
     uvec4 meta = _Meta[slot];
     if (meta.w == 0u || d > pc.Neighbors.x) return false;
@@ -2511,8 +2518,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-)LFX"
-R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -2806,13 +2812,13 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+)LFX"
+R"LFX(    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-)LFX"
-R"LFX(    LiberaTopologyPoint opening = previous;
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -3274,6 +3280,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -3473,15 +3482,15 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 {
     uint a = i - (i - first) % pieces;
     if (a >= last && last >= first + pieces) a = last - pieces;
-    uint b = min(a + pieces, last);
+)LFX"
+R"LFX(    uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-)LFX"
-R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -3713,7 +3722,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
-        if (turned > last && length(spare) > 0.0)
+)LFX"
+R"LFX(        if (turned > last && length(spare) > 0.0)
         {
             turned = k;
             turnedTangent = tangent;
@@ -3722,8 +3732,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-)LFX"
-R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -4017,7 +4026,8 @@ uint LiberaTopologyListed(uint slot, uint q)
 }
 
 // Whether `other` (at distance d) is in `slot`'s list: within the radius and no later than its last key.
-bool LiberaTopologyInList(uint slot, uint other, float d)
+)LFX"
+R"LFX(bool LiberaTopologyInList(uint slot, uint other, float d)
 {
     uvec4 meta = _Meta[slot];
     if (meta.w == 0u || d > pc.Neighbors.x) return false;
@@ -4028,8 +4038,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-)LFX"
-R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -4323,13 +4332,13 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+)LFX"
+R"LFX(    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-)LFX"
-R"LFX(    LiberaTopologyPoint opening = previous;
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -4791,6 +4800,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -4990,15 +5002,15 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 {
     uint a = i - (i - first) % pieces;
     if (a >= last && last >= first + pieces) a = last - pieces;
-    uint b = min(a + pieces, last);
+)LFX"
+R"LFX(    uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-)LFX"
-R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -5230,7 +5242,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
-        if (turned > last && length(spare) > 0.0)
+)LFX"
+R"LFX(        if (turned > last && length(spare) > 0.0)
         {
             turned = k;
             turnedTangent = tangent;
@@ -5239,8 +5252,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-)LFX"
-R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -5534,7 +5546,8 @@ uint LiberaTopologyListed(uint slot, uint q)
 }
 
 // Whether `other` (at distance d) is in `slot`'s list: within the radius and no later than its last key.
-bool LiberaTopologyInList(uint slot, uint other, float d)
+)LFX"
+R"LFX(bool LiberaTopologyInList(uint slot, uint other, float d)
 {
     uvec4 meta = _Meta[slot];
     if (meta.w == 0u || d > pc.Neighbors.x) return false;
@@ -5545,8 +5558,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-)LFX"
-R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -5840,13 +5852,13 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+)LFX"
+R"LFX(    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-)LFX"
-R"LFX(    LiberaTopologyPoint opening = previous;
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -6308,6 +6320,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -6507,15 +6522,15 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 {
     uint a = i - (i - first) % pieces;
     if (a >= last && last >= first + pieces) a = last - pieces;
-    uint b = min(a + pieces, last);
+)LFX"
+R"LFX(    uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-)LFX"
-R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -6747,7 +6762,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
-        if (turned > last && length(spare) > 0.0)
+)LFX"
+R"LFX(        if (turned > last && length(spare) > 0.0)
         {
             turned = k;
             turnedTangent = tangent;
@@ -6756,8 +6772,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-)LFX"
-R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -7051,7 +7066,8 @@ uint LiberaTopologyListed(uint slot, uint q)
 }
 
 // Whether `other` (at distance d) is in `slot`'s list: within the radius and no later than its last key.
-bool LiberaTopologyInList(uint slot, uint other, float d)
+)LFX"
+R"LFX(bool LiberaTopologyInList(uint slot, uint other, float d)
 {
     uvec4 meta = _Meta[slot];
     if (meta.w == 0u || d > pc.Neighbors.x) return false;
@@ -7062,8 +7078,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-)LFX"
-R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -7357,13 +7372,13 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+)LFX"
+R"LFX(    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-)LFX"
-R"LFX(    LiberaTopologyPoint opening = previous;
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -7825,6 +7840,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -8024,15 +8042,15 @@ uvec4 LiberaTopologyStripLink(uint i, uint first, uint last, bool closed, uint p
 {
     uint a = i - (i - first) % pieces;
     if (a >= last && last >= first + pieces) a = last - pieces;
-    uint b = min(a + pieces, last);
+)LFX"
+R"LFX(    uint b = min(a + pieces, last);
     t = float(i - a) / float(pieces);
     return uvec4(LiberaTopologyStripBefore(a, first, last, closed, pieces), a, b,
         LiberaTopologyStripAfter(b, first, last, closed, pieces));
 }
 
 // #301: the strip direction at t without the curve's swing: a Catmull-Rom curve next to a turn first swings the other
-)LFX"
-R"LFX(// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
+// way, which can carry it through a reference parallel to the strip and turn the side over inside the link. Equal to
 // the curve's derivative at both ends.
 vec3 LiberaTopologyStripGuide(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t)
 {
@@ -8264,7 +8282,8 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
             spare = LiberaTopologyStripSpareStep(spare, before, tangent);
             before = tangent;
         }
-        if (turned > last && length(spare) > 0.0)
+)LFX"
+R"LFX(        if (turned > last && length(spare) > 0.0)
         {
             turned = k;
             turnedTangent = tangent;
@@ -8273,8 +8292,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
     }
     // A strip that never turns has nothing to give the points before the turn.
     for (uint j = first; turned <= last && j < turned; j += pieces)
-)LFX"
-R"LFX(        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
+        LiberaRibbonSpareStore(j, LiberaTopologyStripSpareStep(vec3(0.0, 0.0, 0.0), turnedTangent,
             LiberaRibbonSpareTangent(j, first, last, closed, pieces)));
     if (turned <= last && closed)
     {
@@ -8568,7 +8586,8 @@ uint LiberaTopologyListed(uint slot, uint q)
 }
 
 // Whether `other` (at distance d) is in `slot`'s list: within the radius and no later than its last key.
-bool LiberaTopologyInList(uint slot, uint other, float d)
+)LFX"
+R"LFX(bool LiberaTopologyInList(uint slot, uint other, float d)
 {
     uvec4 meta = _Meta[slot];
     if (meta.w == 0u || d > pc.Neighbors.x) return false;
@@ -8579,8 +8598,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
 
 bool LiberaTopologyEdge(uint a, uint b, float d)
 {
-)LFX"
-R"LFX(    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
+    return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
 
 void LiberaTopologyAtomicMax(uint index, uint value)
@@ -8874,13 +8892,13 @@ void BuildMain(uvec3 id)
     if (count < 2u) return;
     // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
     // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
-    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
+)LFX"
+R"LFX(    // The Filter (Neighbors.w) opens it (#451): a strip with a dropped link, the closing one too, is drawn as its open pieces.
     float cut = pc.Neighbors.w;
     // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
-)LFX"
-R"LFX(    LiberaTopologyPoint opening = previous;
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {

@@ -35,6 +35,9 @@ constexpr float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream) noexc
 constexpr uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) noexcept { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 constexpr uint LiberaParticleSeed(uint systemSeed, uint id) noexcept { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+constexpr float LiberaParticleIdValue(uint id) noexcept { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 constexpr float LiberaParticleRandom(uint seed) noexcept { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }

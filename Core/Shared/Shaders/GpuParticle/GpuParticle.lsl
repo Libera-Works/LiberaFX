@@ -442,6 +442,12 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
             // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
             else if (aux == 13u)
                 result = asuint(float4(LIBERA_LOAD(Instructions, 1u).y == 0u ? float((local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
+            // #562 Particle ID, the number that a particle's Seed is made of: Spawn has it (15: as a whole number, which GpuBirthNumber
+            // stores), Update reads the stored one (integer = its attribute slot). Only the Float of the pin is rounded.
+            else if (aux == 14u)
+                result = asuint(float4(LiberaParticleIdValue(LIBERA_LOAD(Instructions, 1u).y == 0u
+                    ? LiberaGpuRangeBornBefore(sim) + birth + 1u : LiberaGpuAttribute(p, integer, at, 2u).x), 0.0, 0.0, 0.0));
+            else if (aux == 15u) result = uint4(LiberaGpuRangeBornBefore(sim) + birth + 1u, 0u, 0u, 0u);
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
             else if (aux == 22u) result = asuint(float4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :

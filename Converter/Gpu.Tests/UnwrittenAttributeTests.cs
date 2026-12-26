@@ -42,6 +42,11 @@ internal static partial class Program
             "@Lifetime = 1;", "@Velocity = @Home;"));
         Check(lowered.CustomFloatStride == 7 && lowered.UnwrittenAttributes.Count == 0, "Home and Orientation are written for the author.");
 
+        // #562: Spawn stores the number of the birth only when a later kernel reads it.
+        var inSpawn = GpuCompiler.Compile(With([], "@Lifetime = 1; @Rotation = birthNumber;", "@Velocity = float3(0, 1, 0);"));
+        var inUpdate = GpuCompiler.Compile(With([], "@Lifetime = 1;", "@Rotation = birthNumber;"));
+        Check(inSpawn.CustomFloatStride == 0 && inUpdate.CustomFloatStride == 1, "The Particle ID takes 4 bytes when Update reads it, and none when only Spawn does.");
+
         // The constraint solver writes outside the program, and an absent Rest Scale would mean 1.
         var rope = GpuConstraintSamples.CreateRope();
         AttributeDeclaration[] solver = [new(GpuConstraints.TensionAttribute, GpuType.Float), new(GpuConstraints.RestScaleAttribute, GpuType.Float)];

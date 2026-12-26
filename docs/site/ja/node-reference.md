@@ -3258,7 +3258,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** ID (UInt32 sample index) `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 
 <span id="node-cpuparticleinputbool"></span>
 #### パーティクル入力（真偽値）

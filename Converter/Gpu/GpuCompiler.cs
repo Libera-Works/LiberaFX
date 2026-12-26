@@ -112,6 +112,7 @@ public static class GpuCompiler
         // The steps of the converter itself stand here; those of single operators are handlers (GpuLowering).
         program = GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));
         program = GpuEmitterShapeLowering.LowerSpawnShape(program);
+        program = GpuBirthNumber.Lower(program);
         program = GpuLowering.Run(GpuGoalLowering.Record(program), GpuLoweringStage.Normal);
         program = GpuOrientation.Lower(GpuConstraints.Lower(program));
         return GpuStoredAttributes.Lower(GpuLowering.Run(program, GpuLoweringStage.Late));
@@ -174,6 +175,7 @@ public static class GpuCompiler
             if (!attributes.ContainsKey(required.Id)) Add("AttributeAbi", $"Missing ABI attribute '{required.Id}'.");
         GpuConstraints.Validate(p, attributes, d);
         GpuOrientation.Validate(attributes, d);
+        GpuBirthNumber.Validate(attributes, d);
         var resources = new Dictionary<string, ResourceDeclaration>(StringComparer.Ordinal);
         foreach (var r in p.Resources)
         {
@@ -323,6 +325,8 @@ public static class GpuCompiler
                 n.RadiusFromSize is { } sizeFactor && !(payload.SizeRadius && double.IsFinite(sizeFactor) && Math.Abs(sizeFactor) <= 1e6))
                 Add("Payload", "Unexpected operation payload.", n.Id);
             checks?.Validate(n, check);
+            if (!GpuOperationRegistry.HasShaderCode(n.Op)) // #562
+                Add("NoShaderCode", "Reading another particle by its ID does not work on the graphics card yet. Use a CPU particle for it.", n.Id);
             if (n.Op == GpuOp.EmitEvent && k.Stage == KernelStage.Render)
                 Add("EmitEventStage", "Emit Event records particles in Spawn and Update kernels, not in render kernels.", n.Id);
             if (n.Op == GpuOp.ReadUniform && n.Uniform == GpuScalabilityLowering.TierUniform && k.Stage == KernelStage.Render)

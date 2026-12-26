@@ -331,6 +331,21 @@ void runRegistryTests()
     }
 }
 
+// #562: the Float that the shaders give for a particle's id is the one the CPU gives, also where a Float has no room for each number.
+void runParticleIdTests()
+{
+    const auto same = [](std::uint32_t id) {
+        return math::random_rule::LiberaParticleIdValue(id) == static_cast<float>(static_cast<double>(std::uint64_t{id}));
+    };
+    for (const auto limit : {1u, 1u << 16, 1u << 24, 1u << 25, 100'000'000u, 1u << 31, 0xffff0000u})
+        for (auto step = 0u; step < 2000; ++step) LIBERAFX_CHECK(same(limit + step) && same(limit - 1 - step));
+    LIBERAFX_CHECK(math::random_rule::LiberaParticleIdValue(16'777'215) == 16'777'215.0f);
+    LIBERAFX_CHECK(math::random_rule::LiberaParticleIdValue(16'777'217) == 16'777'216.0f);
+    LIBERAFX_CHECK(math::random_rule::LiberaParticleIdValue(16'777'219) == 16'777'220.0f);
+    // The Seed is made of the whole number, so two neighbours with one Float still have a Seed each.
+    LIBERAFX_CHECK(math::random_rule::LiberaParticleSeed(7, 16'777'216) != math::random_rule::LiberaParticleSeed(7, 16'777'217));
+}
+
 }
 
 int main(int argc, char** argv)
@@ -339,5 +354,6 @@ int main(int argc, char** argv)
     runQuaternionTests();
     runRandomTests();
     runRegistryTests();
+    runParticleIdTests();
     LIBERAFX_CHECK(argc == 1 && argv != nullptr);
 }

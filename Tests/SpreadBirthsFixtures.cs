@@ -12,7 +12,8 @@ namespace LiberaFx.Tests;
 //   cpu, gpu  the same particles on the CPU and on the GPU (the engines compare them: CPU id n is GPU slot n - 1);
 //   mixed     CPU, the rate and a burst of Burst at BurstDelay;  short  CPU, a life of ShortLife;  off  CPU, the switch is off.
 // Update writes what the Delta Matrix and the Delta Position make of the position into the Color: a particle's first Update
-// has the delta since its own birth.
+// has the delta since its own birth. The alpha has the Particle ID n as floor(n / 3) + 100 n (#562): the same number on both sides,
+// and a quotient that is a whole number stays one on the graphics card.
 //   follow  CPU, moves with the Delta Matrix alone: every particle stays at the owner's point.
 // Engine checks: Unreal Libera.Runtime.SpreadBirths, Unity LiberaSpreadBirthsVerification, Godot spread_births_smoke.
 // Native: liberafx_spread_births_tests.
@@ -127,6 +128,7 @@ internal static class SpreadBirthsFixtures
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("""
             @Color.rgb = transformPoint(emitterDeltaMatrix, @Position) + emitterDeltaPosition;
+            @Color.a = floor(birthNumber / 3) + 100 * birthNumber;
             @Position += @Velocity * dt;
             """, "update", KernelStage.Update);
         var state = new GpuEditorState();
@@ -202,7 +204,11 @@ internal static class SpreadBirthsFixtures
         edges.AddRange([new(moved.Id, sum.Id, "a", "value"), new(place.Id, sum.Id, "b", "value"), new(sum.Id, parts.Id, "a"),
             new(parts.Id, four.Id, "r", "x"), new(parts.Id, four.Id, "g", "y"), new(parts.Id, four.Id, "b", "z"),
             new(four.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color")]);
-        return stage with { Nodes = [.. stage.Nodes, emitter, moved, place, sum, parts, four, color], Connections = edges };
+        GraphNodeSnapshot number = Node("CpuParticleId"), third = Node("Divide", Parameter("b", "float", 3d)), whole = Node("Floor"),
+            hundred = Node("Multiply", Parameter("b", "float", 100d)), alpha = Node("Add");
+        edges.AddRange([new(number.Id, third.Id, "a", "value"), new(third.Id, whole.Id, "a"), new(whole.Id, alpha.Id, "a", "value"),
+            new(number.Id, hundred.Id, "a", "value"), new(hundred.Id, alpha.Id, "b"), new(alpha.Id, four.Id, "a")]);
+        return stage with { Nodes = [.. stage.Nodes, emitter, moved, place, sum, parts, four, color, number, third, whole, hundred, alpha], Connections = edges };
     }
 
     private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);

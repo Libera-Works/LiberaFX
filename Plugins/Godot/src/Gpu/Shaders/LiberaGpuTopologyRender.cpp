@@ -458,6 +458,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -542,7 +545,8 @@ float LiberaGpuLerp(float x, float y, float t)
 float LiberaFormulaFrac(float x) { return x - floor(x); }
 float LiberaGpuFrac(float x)
 {
-    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
 }
 
 float LiberaFormulaCeil(float x) { return ceil(x); }
@@ -555,8 +559,7 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
-)LFX"
-R"LFX(    return t * t * (3.0 - 2.0 * t);
+    return t * t * (3.0 - 2.0 * t);
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
@@ -824,7 +827,8 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
-        weight += amplitude;
+)LFX"
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -833,8 +837,7 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
 float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -947,7 +950,15 @@ bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFin
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
-float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
+// #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
+// or Frac after it is then wrong by one.
+float LiberaGpuDiv(float a, float b)
+{
+    if (b == 0.0) return 0.0;
+    float quotient = a / b;
+    float whole = round(quotient);
+    return whole * b == a ? whole : quotient;
+}
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
@@ -1028,7 +1039,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
         rotation = vec3(LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.z, a2.z)), LiberaMathAtan2(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(LiberaMathAtan2(a0.y, a0.x)));
     vec3 scale = vec3(m0, m1, m2) * up;
-    if (!LiberaGpuIsFinite(scale)) return failure;
+)LFX"
+R"LFX(    if (!LiberaGpuIsFinite(scale)) return failure;
     // The angles must rebuild the matrix (Rz(yaw) Ry(-pitch) Rx(-roll), then the scale per column).
     vec3 angles = rotation * 0.017453292519943295;
     float sr = LiberaMathSin(angles.x);
@@ -1039,8 +1051,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float cy = LiberaMathCos(angles.z);
     vec3 r0 = vec3(cy * cp, (cy * sp) * sr - sy * cr, (-cy * sp) * cr - sy * sr) * scale;
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
-)LFX"
-R"LFX(    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
+    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
     vec3 allowed = shear * abs(scale);
     vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
@@ -1258,7 +1269,8 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
 vec4 LiberaGpuFloatInput(uvec4 bits, uint operand, uint resultType)
 {
     vec4 v = asfloat(bits);
-    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
+)LFX"
+R"LFX(    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
 }
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRange, vec2 targetRange)
@@ -1274,8 +1286,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 25u) return LiberaGpuSign(a);
     if (op == 26u) return LiberaGpuPow(a, b);
     if (op == 27u) return LiberaGpuSqrt(a);
-)LFX"
-R"LFX(    if (op == 28u) return LiberaGpuExp(a);
+    if (op == 28u) return LiberaGpuExp(a);
     if (op == 29u) return LiberaGpuLog(a);
     if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
@@ -1509,7 +1520,8 @@ vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord
     return 0.5 * (after - before);
 }
 
-// #409: how far the neighbours that give a point its direction are. A Catmull-Rom strip (curvePieces above 1) has at its
+)LFX"
+R"LFX(// #409: how far the neighbours that give a point its direction are. A Catmull-Rom strip (curvePieces above 1) has at its
 // built points the direction of the curve, which the points added beside them only come near.
 uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 {
@@ -1521,8 +1533,7 @@ uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
+    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
@@ -1743,7 +1754,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 
 // The strip direction the draw uses at a built point; the point's next link stands in for the chord at a fold back.
 vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint reach)
-{
+)LFX"
+R"LFX({
     uint before = LiberaTopologyStripBefore(i, first, last, closed, reach);
     uint after = LiberaTopologyStripAfter(i, first, last, closed, reach);
     vec3 here = _Points[i * 3u].xyz;
@@ -1757,8 +1769,7 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
     if (LiberaTopologyStripSettled(asuint(strip.y))) return;
-)LFX"
-R"LFX(    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
+    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
@@ -2011,7 +2022,8 @@ void FrameMain(uvec3 id)
         vec4 color = vec4(_Outputs[base + 5u], _Outputs[base + 6u], _Outputs[base + 7u],
             _Outputs[base + 8u]);
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
-        vec3 given = vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        vec3 given = vec3(0.0, 0.0, 0.0);
         if (pc.OutputStride >= 15u)
             given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
         if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
@@ -2025,8 +2037,7 @@ void FrameMain(uvec3 id)
         {
             bits = LiberaTopologyStripPackWidth(given);
             previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
-)LFX"
-R"LFX(        }
+        }
         else if (length(normal) > 0.000000000001)
         {
             vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
@@ -2525,6 +2536,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -2609,7 +2623,8 @@ float LiberaGpuLerp(float x, float y, float t)
 float LiberaFormulaFrac(float x) { return x - floor(x); }
 float LiberaGpuFrac(float x)
 {
-    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
 }
 
 float LiberaFormulaCeil(float x) { return ceil(x); }
@@ -2622,8 +2637,7 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
-)LFX"
-R"LFX(    return t * t * (3.0 - 2.0 * t);
+    return t * t * (3.0 - 2.0 * t);
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
@@ -2891,7 +2905,8 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
-        weight += amplitude;
+)LFX"
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -2900,8 +2915,7 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
 float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -3014,7 +3028,15 @@ bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFin
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
-float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
+// #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
+// or Frac after it is then wrong by one.
+float LiberaGpuDiv(float a, float b)
+{
+    if (b == 0.0) return 0.0;
+    float quotient = a / b;
+    float whole = round(quotient);
+    return whole * b == a ? whole : quotient;
+}
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
@@ -3095,7 +3117,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
         rotation = vec3(LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.z, a2.z)), LiberaMathAtan2(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(LiberaMathAtan2(a0.y, a0.x)));
     vec3 scale = vec3(m0, m1, m2) * up;
-    if (!LiberaGpuIsFinite(scale)) return failure;
+)LFX"
+R"LFX(    if (!LiberaGpuIsFinite(scale)) return failure;
     // The angles must rebuild the matrix (Rz(yaw) Ry(-pitch) Rx(-roll), then the scale per column).
     vec3 angles = rotation * 0.017453292519943295;
     float sr = LiberaMathSin(angles.x);
@@ -3106,8 +3129,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float cy = LiberaMathCos(angles.z);
     vec3 r0 = vec3(cy * cp, (cy * sp) * sr - sy * cr, (-cy * sp) * cr - sy * sr) * scale;
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
-)LFX"
-R"LFX(    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
+    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
     vec3 allowed = shear * abs(scale);
     vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
@@ -3325,7 +3347,8 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
 vec4 LiberaGpuFloatInput(uvec4 bits, uint operand, uint resultType)
 {
     vec4 v = asfloat(bits);
-    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
+)LFX"
+R"LFX(    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
 }
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRange, vec2 targetRange)
@@ -3341,8 +3364,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 25u) return LiberaGpuSign(a);
     if (op == 26u) return LiberaGpuPow(a, b);
     if (op == 27u) return LiberaGpuSqrt(a);
-)LFX"
-R"LFX(    if (op == 28u) return LiberaGpuExp(a);
+    if (op == 28u) return LiberaGpuExp(a);
     if (op == 29u) return LiberaGpuLog(a);
     if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
@@ -3576,7 +3598,8 @@ vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord
     return 0.5 * (after - before);
 }
 
-// #409: how far the neighbours that give a point its direction are. A Catmull-Rom strip (curvePieces above 1) has at its
+)LFX"
+R"LFX(// #409: how far the neighbours that give a point its direction are. A Catmull-Rom strip (curvePieces above 1) has at its
 // built points the direction of the curve, which the points added beside them only come near.
 uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 {
@@ -3588,8 +3611,7 @@ uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
+    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
@@ -3810,7 +3832,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 
 // The strip direction the draw uses at a built point; the point's next link stands in for the chord at a fold back.
 vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint reach)
-{
+)LFX"
+R"LFX({
     uint before = LiberaTopologyStripBefore(i, first, last, closed, reach);
     uint after = LiberaTopologyStripAfter(i, first, last, closed, reach);
     vec3 here = _Points[i * 3u].xyz;
@@ -3824,8 +3847,7 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
     if (LiberaTopologyStripSettled(asuint(strip.y))) return;
-)LFX"
-R"LFX(    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
+    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
@@ -4078,7 +4100,8 @@ void FrameMain(uvec3 id)
         vec4 color = vec4(_Outputs[base + 5u], _Outputs[base + 6u], _Outputs[base + 7u],
             _Outputs[base + 8u]);
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
-        vec3 given = vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        vec3 given = vec3(0.0, 0.0, 0.0);
         if (pc.OutputStride >= 15u)
             given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
         if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
@@ -4092,8 +4115,7 @@ void FrameMain(uvec3 id)
         {
             bits = LiberaTopologyStripPackWidth(given);
             previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
-)LFX"
-R"LFX(        }
+        }
         else if (length(normal) > 0.000000000001)
         {
             vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
@@ -4592,6 +4614,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -4676,7 +4701,8 @@ float LiberaGpuLerp(float x, float y, float t)
 float LiberaFormulaFrac(float x) { return x - floor(x); }
 float LiberaGpuFrac(float x)
 {
-    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(x) ? LiberaFormulaFrac(x) : 0.0;
 }
 
 float LiberaFormulaCeil(float x) { return ceil(x); }
@@ -4689,8 +4715,7 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
-)LFX"
-R"LFX(    return t * t * (3.0 - 2.0 * t);
+    return t * t * (3.0 - 2.0 * t);
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
@@ -4958,7 +4983,8 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
         vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
         value += amplitude * n.x;
         gradient += amplitude * frequency * n.yzw;
-        weight += amplitude;
+)LFX"
+R"LFX(        weight += amplitude;
         amplitude *= gain;
         frequency *= 2.0;
     }
@@ -4967,8 +4993,7 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
 float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
 float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 {
-)LFX"
-R"LFX(    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
     float value = 0.0;
     float amplitude = 1.0;
     float frequency = 1.0;
@@ -5081,7 +5106,15 @@ bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFin
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
-float LiberaGpuDiv(float a, float b) { return b == 0.0 ? 0.0 : a / b; }
+// #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
+// or Frac after it is then wrong by one.
+float LiberaGpuDiv(float a, float b)
+{
+    if (b == 0.0) return 0.0;
+    float quotient = a / b;
+    float whole = round(quotient);
+    return whole * b == a ? whole : quotient;
+}
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
@@ -5162,7 +5195,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
         rotation = vec3(LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.z, a2.z)), LiberaMathAtan2(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(LiberaMathAtan2(a0.y, a0.x)));
     vec3 scale = vec3(m0, m1, m2) * up;
-    if (!LiberaGpuIsFinite(scale)) return failure;
+)LFX"
+R"LFX(    if (!LiberaGpuIsFinite(scale)) return failure;
     // The angles must rebuild the matrix (Rz(yaw) Ry(-pitch) Rx(-roll), then the scale per column).
     vec3 angles = rotation * 0.017453292519943295;
     float sr = LiberaMathSin(angles.x);
@@ -5173,8 +5207,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float cy = LiberaMathCos(angles.z);
     vec3 r0 = vec3(cy * cp, (cy * sp) * sr - sy * cr, (-cy * sp) * cr - sy * sr) * scale;
     vec3 r1 = vec3(sy * cp, (sy * sp) * sr + cy * cr, (-sy * sp) * cr + cy * sr) * scale;
-)LFX"
-R"LFX(    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
+    vec3 r2 = vec3(sp, -cp * sr, cp * cr) * scale;
     vec3 allowed = shear * abs(scale);
     vec3 d0 = abs(r0 - row0.xyz);
     vec3 d1 = abs(r1 - row1.xyz);
@@ -5392,7 +5425,8 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
 vec4 LiberaGpuFloatInput(uvec4 bits, uint operand, uint resultType)
 {
     vec4 v = asfloat(bits);
-    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
+)LFX"
+R"LFX(    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
 }
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRange, vec2 targetRange)
@@ -5408,8 +5442,7 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
     if (op == 25u) return LiberaGpuSign(a);
     if (op == 26u) return LiberaGpuPow(a, b);
     if (op == 27u) return LiberaGpuSqrt(a);
-)LFX"
-R"LFX(    if (op == 28u) return LiberaGpuExp(a);
+    if (op == 28u) return LiberaGpuExp(a);
     if (op == 29u) return LiberaGpuLog(a);
     if (op == 30u) return LiberaGpuLerp(a, b, c);
     if (op == 31u) return LiberaGpuSmoothstep(a, b, c);
@@ -5643,7 +5676,8 @@ vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord
     return 0.5 * (after - before);
 }
 
-// #409: how far the neighbours that give a point its direction are. A Catmull-Rom strip (curvePieces above 1) has at its
+)LFX"
+R"LFX(// #409: how far the neighbours that give a point its direction are. A Catmull-Rom strip (curvePieces above 1) has at its
 // built points the direction of the curve, which the points added beside them only come near.
 uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 {
@@ -5655,8 +5689,7 @@ uint LiberaTopologyStripReach(uint i, uint first, uint curvePieces)
 bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 {
     vec3 side = cross(tangent, reference);
-)LFX"
-R"LFX(    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
+    return !(dot(side, side) > 0.0000000001 * dot(reference, reference));
 }
 
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
@@ -5877,7 +5910,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 
 // The strip direction the draw uses at a built point; the point's next link stands in for the chord at a fold back.
 vec3 LiberaRibbonSpareTangent(uint i, uint first, uint last, bool closed, uint reach)
-{
+)LFX"
+R"LFX({
     uint before = LiberaTopologyStripBefore(i, first, last, closed, reach);
     uint after = LiberaTopologyStripAfter(i, first, last, closed, reach);
     vec3 here = _Points[i * 3u].xyz;
@@ -5891,8 +5925,7 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 {
     vec4 strip = _Points[i * 3u + 2u];
     if (LiberaTopologyStripSettled(asuint(strip.y))) return;
-)LFX"
-R"LFX(    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
+    _Points[i * 3u + 2u]=vec4(strip.x, asfloat(LiberaTopologyStripPackSpare(spare)), strip.z, strip.w);
 }
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
@@ -6145,7 +6178,8 @@ void FrameMain(uvec3 id)
         vec4 color = vec4(_Outputs[base + 5u], _Outputs[base + 6u], _Outputs[base + 7u],
             _Outputs[base + 8u]);
         vec3 normal = vec3(_Outputs[base + 9u], _Outputs[base + 10u], _Outputs[base + 11u]);
-        vec3 given = vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(        vec3 given = vec3(0.0, 0.0, 0.0);
         if (pc.OutputStride >= 15u)
             given = vec3(_Outputs[base + 12u], _Outputs[base + 13u], _Outputs[base + 14u]);
         if (!LiberaGpuIsFinite(vec4(position, width)) || !LiberaGpuIsFinite(color) || !LiberaGpuIsFinite(vec4(normal, 0.0)) ||
@@ -6159,8 +6193,7 @@ void FrameMain(uvec3 id)
         {
             bits = LiberaTopologyStripPackWidth(given);
             previousSide = LiberaTopologyStripSafeNormal(given, previousSide);
-)LFX"
-R"LFX(        }
+        }
         else if (length(normal) > 0.000000000001)
         {
             vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);

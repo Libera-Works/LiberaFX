@@ -13,8 +13,8 @@ internal static partial class Program
             var read = new LiberaFx.Converter.Gpu.GpuNode { Id = "read", Op = LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById,
                 Type = LiberaFx.Converter.Gpu.GpuType.Float3, Attribute = "Position", Inputs = ["id"] };
             var program = WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read), "Velocity", "read");
-            var compiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program);
-            Check(compiled.RegisterKernels.Single().Instructions.Count > 0, "Read By ID lowers to a register packet.");
+            Reject(program, "NoShaderCode");
+            Reject(WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Op = LiberaFx.Converter.Gpu.GpuOp.ReadParticleFound, Type = LiberaFx.Converter.Gpu.GpuType.Bool, Attribute = null }), "Alive", "read"), "NoShaderCode");
             Reject(WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Attribute = "Missing" }), "Velocity", "read"), "TypeMismatch");
             Reject(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Op = LiberaFx.Converter.Gpu.GpuOp.ReadParticleFound, Type = LiberaFx.Converter.Gpu.GpuType.Bool }), "Payload");
         });

@@ -3258,7 +3258,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** ID (UInt32 sample index) `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 
 <span id="node-cpuparticleinputbool"></span>
 #### Particle Input Bool

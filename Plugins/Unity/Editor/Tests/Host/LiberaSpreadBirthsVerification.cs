@@ -116,6 +116,7 @@ namespace LiberaFx.Unity.Editor
                 var slot = particles[(int)cpu.Id - 1];
                 Require(slot.Alive, "The GPU particle is alive.");
                 // The Color holds what the Emitter Delta of the last Update made of the position.
+                Require(slot.Color.w == (float)cpu.ColorA, $"Particle ID and a whole quotient: CPU {cpu.ColorA}, GPU {slot.Color.w}.");
                 var moved = new Vector3(slot.Color.x, slot.Color.y, slot.Color.z);
                 var cpuMoved = new Vector3((float)cpu.ColorR, (float)cpu.ColorG, (float)cpu.ColorB);
                 if (spread) largest = Mathf.Max(largest, Vector3.Distance(slot.Position, at), Vector3.Distance(moved, cpuMoved));

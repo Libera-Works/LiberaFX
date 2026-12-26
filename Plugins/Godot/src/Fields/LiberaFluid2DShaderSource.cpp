@@ -435,6 +435,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -529,15 +532,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -782,7 +785,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -791,8 +795,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -1049,15 +1052,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -1287,15 +1290,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -1541,7 +1544,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -1551,8 +1555,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -1800,15 +1803,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -2017,11 +2020,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -2691,6 +2694,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -2785,15 +2791,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -3038,7 +3044,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -3047,8 +3054,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -3305,15 +3311,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -3543,15 +3549,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -3797,7 +3803,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -3807,8 +3814,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -4056,15 +4062,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -4273,11 +4279,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -4947,6 +4953,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -5041,15 +5050,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -5294,7 +5303,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -5303,8 +5313,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -5561,15 +5570,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -5799,15 +5808,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -6053,7 +6062,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -6063,8 +6073,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -6312,15 +6321,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -6529,11 +6538,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -7203,6 +7212,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -7297,15 +7309,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -7550,7 +7562,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -7559,8 +7572,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -7817,15 +7829,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -8055,15 +8067,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -8309,7 +8321,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -8319,8 +8332,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -8568,15 +8580,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -8785,11 +8797,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -9459,6 +9471,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -9553,15 +9568,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -9806,7 +9821,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -9815,8 +9831,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -10073,15 +10088,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -10311,15 +10326,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -10565,7 +10580,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -10575,8 +10591,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -10824,15 +10839,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -11041,11 +11056,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -11715,6 +11730,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -11809,15 +11827,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -12062,7 +12080,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -12071,8 +12090,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -12329,15 +12347,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -12567,15 +12585,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -12821,7 +12839,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -12831,8 +12850,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -13080,15 +13098,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -13297,11 +13315,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -13971,6 +13989,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -14065,15 +14086,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -14318,7 +14339,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -14327,8 +14349,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -14585,15 +14606,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -14823,15 +14844,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -15077,7 +15098,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -15087,8 +15109,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -15336,15 +15357,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -15553,11 +15574,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -16227,6 +16248,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -16321,15 +16345,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -16574,7 +16598,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -16583,8 +16608,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -16841,15 +16865,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -17079,15 +17103,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -17333,7 +17357,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -17343,8 +17368,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -17592,15 +17616,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -17809,11 +17833,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -18483,6 +18507,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -18577,15 +18604,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -18830,7 +18857,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -18839,8 +18867,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -19097,15 +19124,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -19335,15 +19362,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -19589,7 +19616,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -19599,8 +19627,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -19848,15 +19875,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -20065,11 +20092,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -20739,6 +20766,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -20833,15 +20863,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -21086,7 +21116,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -21095,8 +21126,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -21353,15 +21383,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -21591,15 +21621,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -21845,7 +21875,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -21855,8 +21886,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -22104,15 +22134,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -22321,11 +22351,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -22995,6 +23025,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -23089,15 +23122,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -23342,7 +23375,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -23351,8 +23385,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -23609,15 +23642,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -23847,15 +23880,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -24101,7 +24134,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -24111,8 +24145,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -24360,15 +24393,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -24577,11 +24610,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -25251,6 +25284,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -25345,15 +25381,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -25598,7 +25634,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -25607,8 +25644,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -25865,15 +25901,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -26103,15 +26139,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -26357,7 +26393,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -26367,8 +26404,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -26616,15 +26652,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -26833,11 +26869,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -27507,6 +27543,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -27601,15 +27640,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -27854,7 +27893,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -27863,8 +27903,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -28121,15 +28160,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -28359,15 +28398,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -28613,7 +28652,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -28623,8 +28663,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -28872,15 +28911,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -29089,11 +29128,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -29763,6 +29802,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -29857,15 +29899,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -30110,7 +30152,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -30119,8 +30162,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -30377,15 +30419,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -30615,15 +30657,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -30869,7 +30911,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -30879,8 +30922,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -31128,15 +31170,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -31345,11 +31387,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -32019,6 +32061,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -32113,15 +32158,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -32366,7 +32411,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -32375,8 +32421,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -32633,15 +32678,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -32871,15 +32916,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -33125,7 +33170,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -33135,8 +33181,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -33384,15 +33429,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -33601,11 +33646,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -34275,6 +34320,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -34369,15 +34417,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -34622,7 +34670,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -34631,8 +34680,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -34889,15 +34937,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -35127,15 +35175,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -35381,7 +35429,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -35391,8 +35440,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -35640,15 +35688,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -35857,11 +35905,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -36531,6 +36579,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -36625,15 +36676,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -36878,7 +36929,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -36887,8 +36939,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -37145,15 +37196,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -37383,15 +37434,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -37637,7 +37688,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -37647,8 +37699,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -37896,15 +37947,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -38113,11 +38164,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -38787,6 +38838,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -38881,15 +38935,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -39134,7 +39188,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -39143,8 +39198,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -39401,15 +39455,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -39639,15 +39693,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -39893,7 +39947,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -39903,8 +39958,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -40152,15 +40206,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -40369,11 +40423,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.
@@ -41043,6 +41097,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -41137,15 +41194,15 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 }
 // #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
 // LiberaGpuLatticeGradient word), the same expressions in the same order.
-void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
 {
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
     float v = dot(g, f - vec3(offset));
     n.x += w * v;
-)LFX"
-R"LFX(    n.yzw += w * g + v * weightDerivatives;
+    n.yzw += w * g + v * weightDerivatives;
 }
 // #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
 // the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
@@ -41390,7 +41447,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
 
 // SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
-// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 {
     if (primitive == 0u) return length(p) - size.x;
@@ -41399,8 +41457,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
         vec3 q = abs(p) - size;
         return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
-)LFX"
-R"LFX(    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
     {
         float ring = length(vec2(p.x, p.z)) - size.x;
@@ -41657,15 +41714,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
             float reach = LiberaWorldFieldFloat(a + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
-            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
-)LFX"
-R"LFX(            vec3 core = at;
+            vec3 core = at;
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
@@ -41895,15 +41952,15 @@ R"LFX(            vec3 core = at;
         vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
         // To world by the transpose of the world-to-local rows.
         vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
-            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
         influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
-)LFX"
-R"LFX(        distanceOut = signedDistance;
+        distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
@@ -42149,7 +42206,8 @@ vec4 LiberaFluidLoad1(ivec2 cell)
 vec4 LiberaFluidSample0(vec2 position)
 {
     vec2 p = clamp(position, vec2(0, 0), pc.Grid.xy - vec2(1, 1));
-    ivec2 lower = ivec2(floor(p));
+)LFX"
+R"LFX(    ivec2 lower = ivec2(floor(p));
     vec2 fraction = p - vec2(lower);
     return mix(mix(LiberaFluidLoad0(lower), LiberaFluidLoad0(lower + ivec2(1, 0)), fraction.x),
         mix(LiberaFluidLoad0(lower + ivec2(0, 1)), LiberaFluidLoad0(lower + ivec2(1, 1)), fraction.x), fraction.y);
@@ -42159,8 +42217,7 @@ vec2 LiberaFluidVelocity0(ivec2 cell)
     vec2 velocity = LiberaFluidLoad0(cell).xy;
     if (cell.x < 0 || cell.x >= int(pc.Grid.x))
     {
-)LFX"
-R"LFX(        velocity.x = -velocity.x;
+        velocity.x = -velocity.x;
     }
     if (cell.y < 0 || cell.y >= int(pc.Grid.y))
     {
@@ -42408,15 +42465,15 @@ vec2 LiberaFluidAuthoredForce(ivec2 cell, float density, float temperature)
                 if (octave >= int(noise.z)) break;
                 uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
                 vec3 n = LiberaFluidNoiseDerivative(animated * frequency, seed);
-                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
+)LFX"
+R"LFX(                if (kind == 2) force += amplitude * frequency * vec2(n.z, -n.y);
                 else force += amplitude * vec2(n.x, LiberaFluidNoiseDerivative(animated * frequency, seed ^ 0x9e3779b9u).x);
                 weight += amplitude; amplitude *= noise.w; frequency *= 2.0;
             }
             result = info.w * force / max(weight, 0.000001);
         }
         values[node] = result;
-)LFX"
-R"LFX(        if (animation.w > 0.5) total += result;
+        if (animation.w > 0.5) total += result;
     }
     return total;
 }
@@ -42625,11 +42682,11 @@ void WaterNormalMain(uvec3 id)
     float hm = saturate(LiberaFluidLoad0(cell + ivec2(1, 0)).w), hh = saturate(LiberaFluidLoad0(cell + ivec2(1, 1)).w);
     vec2 h = LiberaFluidCellSize();
     // Both sums have the same order seen in a mirror.
-    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
+)LFX"
+R"LFX(    vec2 slope = vec2(((hl + hh) + 2.0 * hm) - ((ll + lh) + 2.0 * lm), ((lh + hh) + 2.0 * mh) - ((ll + hl) + 2.0 * ml)) * 0.125 * (min(h.x, h.y) / h);
     vec2 before = vec2(cell.x > 0 ? LiberaFluidLoad1(cell + ivec2(-1, 0)).x : 0.0, cell.y > 0 ? LiberaFluidLoad1(cell + ivec2(0, -1)).y : 0.0);
     float speed = 0.5 * length(LiberaFluidLoad1(cell).xy + before);
-)LFX"
-R"LFX(    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
+    _Write0[LiberaFluidIndex(cell)]=vec4(slope, speed, LiberaFluidLoad0(cell).w);
 }
 
 // Read0 what WaterNormal wrote; Write0 dye scratch.

@@ -215,6 +215,11 @@ internal static class GpuKernelGroupTests
             ("Spring, velocity", Goal("CpuParticleSpring", "position", "velocity", "x", 8, -2), true), ("Arrive", Goal("CpuParticleArrive", "time", "position", "y", 3, -0.4, ("arrivalTime", "float", 0.9)), true),
             ("Integrate Motion", Moves("position"), true), ("Integrate Motion, velocity", Moves("velocity"), true),
             ("Arrive, progress", Goal("CpuParticleArrive", "arrivalTime", "progress", "", 1, -0.1), true)]);
+        cases.Add(("Particle ID", Group(input =>
+        {
+            var (id, sum) = (Node("CpuParticleId"), Node("Add"));
+            return ([id, sum], [new(input.Id, sum.Id, "a"), new(id.Id, sum.Id, "b", Port(id))], sum, Port(sum));
+        }), true));
         using var native = new GroupInputDefaultTests.NativeLibraryScope();
         foreach (var (label, item, wired) in cases)
         {
@@ -223,10 +228,11 @@ internal static class GpuKernelGroupTests
             var kernel = GpuCompiler.Lower(program).Kernels.Single(one => one.Id == "update");
             var graph = Cpu(item, wired);
             var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
-            var seed = CoreValues.ParticleSeed(CoreValues.InstanceSystemSeed(1, 0), FirstId(native.Handle, graph, system.Id));
+            var number = FirstId(native.Handle, graph, system.Id);
+            var seed = CoreValues.ParticleSeed(CoreValues.InstanceSystemSeed(1, 0), number);
             VariableTests.Steps(native.Handle, graph, label, 40, (frame, lane) =>
             {
-                var gpu = Evaluate(kernel, new() { ["Age"] = [lane(1)], ["Size"] = [1, 1], ["Velocity"] = [0, 0, 0], ["Seed"] = [BitConverter.UInt32BitsToSingle(seed)] }, new() { ["time"] = [(float)(frame * Frame)], ["deltaTime"] = [frame == 0 ? 0 : (float)Frame] });
+                var gpu = Evaluate(kernel, new() { ["Age"] = [lane(1)], ["Size"] = [1, 1], ["Velocity"] = [0, 0, 0], ["Seed"] = [BitConverter.UInt32BitsToSingle(seed)] }, new() { [GpuBirthNumber.Uniform] = [number], ["time"] = [(float)(frame * Frame)], ["deltaTime"] = [frame == 0 ? 0 : (float)Frame] });
                 Require(Math.Abs(gpu - lane(0)) <= Math.Max(2e-5, Math.Abs(lane(0)) * 2e-5), $"{label}, step {frame}: CPU {lane(0)}, GPU {gpu}.");
             });
             _ = GpuCompiler.Compile(program);

@@ -187,6 +187,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -227,7 +230,8 @@ void CountMain(uvec3 id)
     uvec4 source = pc.Source;
     if (chunk >= source.z) return;
     uint live = 0u;
-    uint end = min(source.x, (chunk + 1u) * 64u);
+)LFX"
+R"LFX(    uint end = min(source.x, (chunk + 1u) * 64u);
     for (uint slot = chunk * 64u; slot < end; ++slot)
         if (LiberaPointSetParticleTaken(_Particles[slot], slot, source)) live += 1u;
     _Scratch[chunk]=live;
@@ -238,8 +242,7 @@ void ScanMain(uvec3 id)
     if (id.x != 0u) return;
     uvec4 source = pc.Source;
     uint offset = 0u;
-)LFX"
-R"LFX(    for (uint chunk = 0u; chunk < source.z; ++chunk)
+    for (uint chunk = 0u; chunk < source.z; ++chunk)
     {
         _Scratch[source.z + chunk]=offset;
         offset += _Scratch[chunk];
@@ -480,6 +483,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -520,7 +526,8 @@ void CountMain(uvec3 id)
     uvec4 source = pc.Source;
     if (chunk >= source.z) return;
     uint live = 0u;
-    uint end = min(source.x, (chunk + 1u) * 64u);
+)LFX"
+R"LFX(    uint end = min(source.x, (chunk + 1u) * 64u);
     for (uint slot = chunk * 64u; slot < end; ++slot)
         if (LiberaPointSetParticleTaken(_Particles[slot], slot, source)) live += 1u;
     _Scratch[chunk]=live;
@@ -531,8 +538,7 @@ void ScanMain(uvec3 id)
     if (id.x != 0u) return;
     uvec4 source = pc.Source;
     uint offset = 0u;
-)LFX"
-R"LFX(    for (uint chunk = 0u; chunk < source.z; ++chunk)
+    for (uint chunk = 0u; chunk < source.z; ++chunk)
     {
         _Scratch[source.z + chunk]=offset;
         offset += _Scratch[chunk];
@@ -773,6 +779,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -813,7 +822,8 @@ void CountMain(uvec3 id)
     uvec4 source = pc.Source;
     if (chunk >= source.z) return;
     uint live = 0u;
-    uint end = min(source.x, (chunk + 1u) * 64u);
+)LFX"
+R"LFX(    uint end = min(source.x, (chunk + 1u) * 64u);
     for (uint slot = chunk * 64u; slot < end; ++slot)
         if (LiberaPointSetParticleTaken(_Particles[slot], slot, source)) live += 1u;
     _Scratch[chunk]=live;
@@ -824,8 +834,7 @@ void ScanMain(uvec3 id)
     if (id.x != 0u) return;
     uvec4 source = pc.Source;
     uint offset = 0u;
-)LFX"
-R"LFX(    for (uint chunk = 0u; chunk < source.z; ++chunk)
+    for (uint chunk = 0u; chunk < source.z; ++chunk)
     {
         _Scratch[source.z + chunk]=offset;
         offset += _Scratch[chunk];

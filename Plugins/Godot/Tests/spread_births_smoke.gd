@@ -79,6 +79,8 @@ func fly(system: String, spread: bool) -> bool:
 			return false
 		# The Color holds what the Emitter Delta of the last Update made of the position.
 		var color := GpuParticles.color(state, slot)
+		if not check(color.w == cpu[index * 10 + 7], "Particle ID and a whole quotient: CPU %s, GPU %s" % [cpu[index * 10 + 7], color.w]):
+			return false
 		var moved := Vector3(color.x, color.y, color.z)
 		var cpu_moved := Vector3(cpu[index * 10 + 4], cpu[index * 10 + 5], cpu[index * 10 + 6])
 		if spread:

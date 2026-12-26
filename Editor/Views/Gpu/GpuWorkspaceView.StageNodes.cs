@@ -260,7 +260,8 @@ public partial class GpuWorkspaceView
             }
             particleItems.Add((attr.Id, AttributePinLabel(attr.Id), attr.Type, false));
         }
-        particleItems.Add(("particleId", "Particle ID", GpuType.Float, true));
+        particleItems.Add((GpuBirthNumber.Uniform, "Particle ID", GpuType.Float, true));
+        particleItems.Add(("particleId", "Slot", GpuType.Float, true));
         particleItems.Add(("spawnIndex", "Spawn Index", GpuType.Float, true));
 
         // #182: the same names and order as the CPU Emitter Input; matrices are one Matrix pin each (rows exist only

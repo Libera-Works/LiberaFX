@@ -478,6 +478,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -530,7 +533,8 @@ float LiberaGpuSqrt(float x)
     return LiberaFinite(x) && x >= 0.0 ? LiberaFormulaSqrt(x) : 0.0;
 }
 
-float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
+)LFX"
+R"LFX(float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
 float LiberaGpuMin(float x, float y)
 {
     return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMin(x, y) : 0.0;
@@ -539,8 +543,7 @@ float LiberaGpuMin(float x, float y)
 float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
 float LiberaGpuMax(float x, float y)
 {
-)LFX"
-R"LFX(    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
 }
 
 float LiberaFormulaClamp(float x, float low, float high)
@@ -820,11 +823,11 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
 //   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
 //                width in the same units (> 0).
-// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
+)LFX"
+R"LFX(// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
 // the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
 // (* 2 - 1) gives the offset direction in the quad's Right / Up basis; a flat texel gives no offset.
-)LFX"
-R"LFX(vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 normalRG, bool hasNormal,
+vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 normalRG, bool hasNormal,
     float strength, float alpha, float ringRadius, float ringWidth)
 {
     vec2 right = LiberaDistortionAxis(screenRight, vec2(1.0, 0.0));
@@ -1087,13 +1090,13 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
         float value = 0.0;
         if (kind == 0u) value = LiberaNoiseWhite(p, period, seed);
         else if (kind == 1u) value = LiberaNoiseValue(p, period, seed);
-        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
+)LFX"
+R"LFX(        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
         else if (kind == 8u) value = 0.5 + 0.35 * LiberaNoiseGabor(p, period, seed, shape);
         else
         {
             uint mode = kind < 10u ? 0u : kind - 9u;
-)LFX"
-R"LFX(            value = LiberaNoiseOctaves(p, period, seed, kind == 2u ? 1u : octaves, gain, mode);
+            value = LiberaNoiseOctaves(p, period, seed, kind == 2u ? 1u : octaves, gain, mode);
             if (kind == 2u) value = 0.5 + 0.5 * value;
             else if (kind == 9u) value = 0.5 + 0.7 * value;
             else if (kind == 11u) value = value * 0.68;
@@ -1314,11 +1317,11 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     if (rounded.x >= rounded.y && rounded.x >= rounded.z) whole.x = whole.x + left;
     else if (rounded.y >= rounded.z) whole.y = whole.y + left;
     else whole.z = whole.z + left;
-    vec3 off = weights - whole;
+)LFX"
+R"LFX(    vec3 off = weights - whole;
     float edge = 1.0 - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
     // A whole number for each cell, the same from every face that has a part of it: the ring from the pole, and the place in the
-)LFX"
-R"LFX(    // ring in half cells.
+    // ring in half cells.
     float ring = cap ? parts - whole.x : parts + whole.z + (pointsUp ? whole.y : 0.0);
     float width = cap ? ring : parts;
     float beside = cap ? whole.z - whole.y : pointsUp ? whole.x + 2.0 * whole.z : whole.y - whole.x;
@@ -1532,13 +1535,13 @@ vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
 {
     vec3 normal = dot(bent, bent) > 0.0 ? PixelFromWorld(particle, bent) : PixelSeenNormal(particle);
     if (camera) return vec4(dot(normal, particle.cameraX), dot(normal, particle.cameraY), dot(normal, particle.cameraZ), 1.0);
-    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
+)LFX"
+R"LFX(    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
 }
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
 {
-)LFX"
-R"LFX(    float size = dot(normal, normal) * dot(toward, toward);
+    float size = dot(normal, normal) * dot(toward, toward);
     float rim = size > 0.0 ? saturate(1.0 - abs(dot(normal, toward)) / sqrt(size)) : 0.0;
     rim = rim > 0.0 ? LiberaMathPow(rim, max(exponent, 0.01)) : 0.0;
     return middle ? 1.0 - rim : rim;
@@ -1810,14 +1813,14 @@ vec2 PixelRoundPiece(vec2 p, vec2 a, vec2 b, float radiusA, float radiusB)
     if (place >= 1.0) return vec2(atB, 1.0);
     return vec2(radiusA - side * straight - forward * lean, place);
 }
-// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
+)LFX"
+R"LFX(// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
 vec4 PixelLines(vec2 uv, uint table, bool isRound)
 {
     vec4 head = PixelRow(table);
     uint cells = uint(head.x);
     float reach = head.y;
-)LFX"
-R"LFX(    // Beside the picture: from its border on, the distance grows as the way to it does.
+    // Beside the picture: from its border on, the distance grows as the way to it does.
     vec2 p = clamp(uv, vec2(0.0, 0.0), vec2(1.0, 1.0));
     float beside = length(uv - p);
     vec2 place = clamp(floor(p * head.x), vec2(0.0, 0.0), vec2(head.x - 1.0, head.x - 1.0));
@@ -2049,12 +2052,12 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (pc.ProgramInfo.x-1u);
     // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
-    // the loop would run for seconds and the system would take the graphics device away.
+)LFX"
+R"LFX(    // the loop would run for seconds and the system would take the graphics device away.
     if (steps > 32768u) return vec4(0.0, 0.0, 0.0, 0.0);
     uint firstConstant = steps * 2u;
     // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
-)LFX"
-R"LFX(    for (uint i = 0u; i < steps; ++i)
+    for (uint i = 0u; i < steps; ++i)
     {
         vec4 first = PixelRow(i * 2u);
         vec4 second = PixelRow(i * 2u + 1u);
@@ -2702,6 +2705,9 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
+float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -2754,7 +2760,8 @@ float LiberaGpuSqrt(float x)
     return LiberaFinite(x) && x >= 0.0 ? LiberaFormulaSqrt(x) : 0.0;
 }
 
-float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
+)LFX"
+R"LFX(float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
 float LiberaGpuMin(float x, float y)
 {
     return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMin(x, y) : 0.0;
@@ -2763,8 +2770,7 @@ float LiberaGpuMin(float x, float y)
 float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
 float LiberaGpuMax(float x, float y)
 {
-)LFX"
-R"LFX(    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
+    return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
 }
 
 float LiberaFormulaClamp(float x, float low, float high)
@@ -3044,11 +3050,11 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
 //   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
 //                width in the same units (> 0).
-// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
+)LFX"
+R"LFX(// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
 // the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
 // (* 2 - 1) gives the offset direction in the quad's Right / Up basis; a flat texel gives no offset.
-)LFX"
-R"LFX(vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 normalRG, bool hasNormal,
+vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 normalRG, bool hasNormal,
     float strength, float alpha, float ringRadius, float ringWidth)
 {
     vec2 right = LiberaDistortionAxis(screenRight, vec2(1.0, 0.0));
@@ -3311,13 +3317,13 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
         float value = 0.0;
         if (kind == 0u) value = LiberaNoiseWhite(p, period, seed);
         else if (kind == 1u) value = LiberaNoiseValue(p, period, seed);
-        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
+)LFX"
+R"LFX(        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
         else if (kind == 8u) value = 0.5 + 0.35 * LiberaNoiseGabor(p, period, seed, shape);
         else
         {
             uint mode = kind < 10u ? 0u : kind - 9u;
-)LFX"
-R"LFX(            value = LiberaNoiseOctaves(p, period, seed, kind == 2u ? 1u : octaves, gain, mode);
+            value = LiberaNoiseOctaves(p, period, seed, kind == 2u ? 1u : octaves, gain, mode);
             if (kind == 2u) value = 0.5 + 0.5 * value;
             else if (kind == 9u) value = 0.5 + 0.7 * value;
             else if (kind == 11u) value = value * 0.68;
@@ -3538,11 +3544,11 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     if (rounded.x >= rounded.y && rounded.x >= rounded.z) whole.x = whole.x + left;
     else if (rounded.y >= rounded.z) whole.y = whole.y + left;
     else whole.z = whole.z + left;
-    vec3 off = weights - whole;
+)LFX"
+R"LFX(    vec3 off = weights - whole;
     float edge = 1.0 - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
     // A whole number for each cell, the same from every face that has a part of it: the ring from the pole, and the place in the
-)LFX"
-R"LFX(    // ring in half cells.
+    // ring in half cells.
     float ring = cap ? parts - whole.x : parts + whole.z + (pointsUp ? whole.y : 0.0);
     float width = cap ? ring : parts;
     float beside = cap ? whole.z - whole.y : pointsUp ? whole.x + 2.0 * whole.z : whole.y - whole.x;
@@ -3756,13 +3762,13 @@ vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
 {
     vec3 normal = dot(bent, bent) > 0.0 ? PixelFromWorld(particle, bent) : PixelSeenNormal(particle);
     if (camera) return vec4(dot(normal, particle.cameraX), dot(normal, particle.cameraY), dot(normal, particle.cameraZ), 1.0);
-    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
+)LFX"
+R"LFX(    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
 }
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
 {
-)LFX"
-R"LFX(    float size = dot(normal, normal) * dot(toward, toward);
+    float size = dot(normal, normal) * dot(toward, toward);
     float rim = size > 0.0 ? saturate(1.0 - abs(dot(normal, toward)) / sqrt(size)) : 0.0;
     rim = rim > 0.0 ? LiberaMathPow(rim, max(exponent, 0.01)) : 0.0;
     return middle ? 1.0 - rim : rim;
@@ -4034,14 +4040,14 @@ vec2 PixelRoundPiece(vec2 p, vec2 a, vec2 b, float radiusA, float radiusB)
     if (place >= 1.0) return vec2(atB, 1.0);
     return vec2(radiusA - side * straight - forward * lean, place);
 }
-// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
+)LFX"
+R"LFX(// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
 vec4 PixelLines(vec2 uv, uint table, bool isRound)
 {
     vec4 head = PixelRow(table);
     uint cells = uint(head.x);
     float reach = head.y;
-)LFX"
-R"LFX(    // Beside the picture: from its border on, the distance grows as the way to it does.
+    // Beside the picture: from its border on, the distance grows as the way to it does.
     vec2 p = clamp(uv, vec2(0.0, 0.0), vec2(1.0, 1.0));
     float beside = length(uv - p);
     vec2 place = clamp(floor(p * head.x), vec2(0.0, 0.0), vec2(head.x - 1.0, head.x - 1.0));
@@ -4273,12 +4279,12 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (pc.ProgramInfo.x-1u);
     // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
-    // the loop would run for seconds and the system would take the graphics device away.
+)LFX"
+R"LFX(    // the loop would run for seconds and the system would take the graphics device away.
     if (steps > 32768u) return vec4(0.0, 0.0, 0.0, 0.0);
     uint firstConstant = steps * 2u;
     // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
-)LFX"
-R"LFX(    for (uint i = 0u; i < steps; ++i)
+    for (uint i = 0u; i < steps; ++i)
     {
         vec4 first = PixelRow(i * 2u);
         vec4 second = PixelRow(i * 2u + 1u);
