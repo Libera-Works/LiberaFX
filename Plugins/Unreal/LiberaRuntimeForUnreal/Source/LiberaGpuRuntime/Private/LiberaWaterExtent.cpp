@@ -56,6 +56,16 @@ void Update()
     Share(texture);
 }
 
+void Expect(FIntPoint size)
+{
+    // Half of the views, whose places the engine rounds up to 8.
+    const auto width = FMath::DivideAndRoundUp(size.X, 8) * 4, height = FMath::DivideAndRoundUp(size.Y, 8) * 4;
+    auto* texture = Texture();
+    if (!texture || (texture->SizeX >= width && texture->SizeY >= height)) return;
+    texture->ResizeTarget(FMath::Max(texture->SizeX, width), FMath::Max(texture->SizeY, height));
+    Share(texture);
+}
+
 void None()
 {
     auto* texture = Texture();

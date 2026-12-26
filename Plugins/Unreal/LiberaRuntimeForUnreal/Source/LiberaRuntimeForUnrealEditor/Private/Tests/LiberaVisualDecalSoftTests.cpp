@@ -32,6 +32,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "Render/LiberaWaterExtent.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
 
@@ -54,6 +55,7 @@
 //    shows its near blue sprite over the far red one, the unsorted pairs the other way round.
 //  - #240 the same row: CPU and GPU sprites of Size 1.5 both draw 1.5 m wide.
 //  - #470 the water: hidden by a post before it, not over a sprite before it, a sprite in it fades, one behind it is hidden.
+//    The same in the first picture of a new view, in the first one after that view has grown, and in that of a small view after it.
 // Fixtures: `CommentImageSmokeTests --visual-check-fixtures <dir>` (run-ue-tests.py: -LiberaVisualCheckFixtures);
 // -LiberaVisualCheckOutput=<dir> saves the captures as PNG files.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaVisualDecalSoftTest, "Libera.Runtime.VisualDecalSoft",
@@ -491,12 +493,8 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     block->GetStaticMeshComponent()->SetMaterial(0, groundMaterial);
     view->ProjectionType = ECameraProjectionMode::Perspective;
     TArray<FFloat16Color> image;
-    // The picture of the water's extent grows with the first view that wants it, and is there for the next one.
-    for (auto pass = 0; pass < 2; ++pass)
-    {
-        look(world3(-40, .25, -2), (world3(-40, .25, 0) - world3(-40, .25, -2)).Rotation(), 5);
-        if (!TestTrue(TEXT("Capture the water"), shoot(image))) return false;
-    }
+    look(world3(-40, .25, -2), (world3(-40, .25, 0) - world3(-40, .25, -2)).Rotation(), 5);
+    if (!TestTrue(TEXT("Capture the water"), shoot(image))) return false;
     Save(image, TEXT("visual-water"));
     const auto light = [&](double x, double z) { return Luminance(image, Project(*view, world3(x, .25, z))); };
     const auto water = light(-40.125, 0), solid = light(-40.4, -.15);
@@ -517,6 +515,45 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     TestTrue(TEXT("A sprite in the water fades by the water before it"), inside > .2f && inside < .55f);
     TestTrue(TEXT("Half a metre of water and more hide a sprite"), behind < .05f);
     TestTrue(TEXT("A camera without water fades nothing"), distant > .9f);
+
+    // A view that nobody has drawn, the same one grown, and a small new one while the engine's textures are still as large as the grown
+    // one: the sprites fade in its first picture, without a tick in between.
+    look(world3(-40, .25, -2), (world3(-40, .25, 0) - world3(-40, .25, -2)).Rotation(), 5);
+    auto* freshCapture = world->SpawnActor<ASceneCapture2D>(view->GetComponentLocation(), view->GetComponentRotation());
+    auto* fresh = freshCapture->GetCaptureComponent2D();
+    fresh->ShowFlags = view->ShowFlags;
+    fresh->CaptureSource = view->CaptureSource;
+    fresh->FOVAngle = view->FOVAngle;
+    fresh->bCaptureEveryFrame = fresh->bCaptureOnMovement = false;
+    auto* freshTarget = NewObject<UTextureRenderTarget2D>(freshCapture);
+    freshTarget->ClearColor = FLinearColor::Black;
+    freshTarget->InitCustomFormat(Width, Height, PF_FloatRGBA, true);
+    freshTarget->UpdateResourceImmediate();
+    fresh->TextureTarget = freshTarget;
+    struct FCase { const TCHAR* Name; const TCHAR* Picture; int32 Scale; bool bNew; };
+    for (const auto& [name, picture, scale, isNew] : {FCase{TEXT("new view"), TEXT("visual-water-new-view"), 1, true},
+        FCase{TEXT("grown view"), TEXT("visual-water-grown-view"), 2, false}, FCase{TEXT("small view after a large one"), TEXT("visual-water-small-view"), 1, true}})
+    {
+        if (isNew) LiberaWaterExtent::None(); // as before any view has shown water
+        freshTarget->ResizeTarget(Width * scale, Height * scale);
+        world->SendAllEndOfFrameUpdates();
+        FlushRenderingCommands();
+        const auto* extent = LiberaWaterExtent::Texture();
+        if (!TestNotNull(TEXT("The picture of the water's extent"), extent)) return false;
+        TestTrue(FString::Printf(TEXT("%s: the picture of the water's extent is still too small"), name), extent->SizeX < Width * scale / 2);
+        fresh->CaptureScene();
+        FlushRenderingCommands();
+        auto pixels = TArray<FFloat16Color>{};
+        if (!TestTrue(TEXT("Read the first picture"), freshTarget->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) &&
+                pixels.Num() == Width * scale * Height * scale)) return false;
+        for (auto y = 0; y < Height; ++y)
+            for (auto x = 0; x < Width; ++x) image[y * Width + x] = pixels[y * scale * Width * scale + x * scale];
+        Save(image, picture);
+        const auto clear = light(-40.125, 0);
+        const auto dimmed = (light(-40, .15) - clear) / (1 - clear), hidden = (light(-39.75, 1.2) - clear) / (1 - clear);
+        TestTrue(FString::Printf(TEXT("%s, first picture: water %.3f, sprite in it %.3f, behind it %.3f"), name, clear, dimmed, hidden),
+            clear > .02f && dimmed > .2f && dimmed < .55f && hidden < .05f);
+    }
     return true;
 }
 #endif

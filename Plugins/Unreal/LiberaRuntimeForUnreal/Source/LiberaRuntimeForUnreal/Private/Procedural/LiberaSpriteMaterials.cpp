@@ -260,7 +260,7 @@ UMaterialExpression* WaterFade(UMaterial* material, UMaterialExpression* metresP
         entry.Input.Connect(0, value);
         fade->Inputs.Add(entry);
     }
-    // The picture covers the scene textures at half their size, and is one texel while no effect has water: nothing is read then. An
+    // The picture lies over the scene textures at half their scale, and is one texel while no effect has water: nothing is read then. An
     // orthographic view has parallel rays.
     fade->Code = TEXT("uint2 size;Extent.GetDimensions(size.x,size.y);"
         "BRANCH if(size.x<=1u)return 1.0;"

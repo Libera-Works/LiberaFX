@@ -95,7 +95,13 @@ public:
         TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> state, FSceneInterface* scene)
         : FSceneViewExtensionBase(autoRegister), State(MoveTemp(state)), Scene(scene) {}
 
-    void SetupViewFamily(FSceneViewFamily&) override {}
+    bool bWater = false; // Game thread: AddWater.
+
+    // #470: a new view, or one that grew, has the picture of the water's extent from its first frame on.
+    void SetupViewFamily(FSceneViewFamily& family) override
+    {
+        if (bWater && family.Scene == Scene && family.RenderTarget) LiberaWaterExtent::Expect(family.RenderTarget->GetSizeXY());
+    }
     void BeginRenderViewFamily(FSceneViewFamily&) override {}
     void SetupView(FSceneViewFamily&, FSceneView&) override {}
 
@@ -125,11 +131,12 @@ public:
         auto* depth = scene.SceneTexturesUniformParams ? scene.SceneTexturesUniformParams->GetParameters()->SceneDepthTexture
             : scene.MobileSceneTexturesUniformParams ? scene.MobileSceneTexturesUniformParams->GetParameters()->SceneDepthTexture : nullptr;
         const auto& rect = scene.ViewportRect;
-        const auto size = FIntPoint(FMath::DivideAndRoundUp(scene.ColorTexture->Desc.Extent.X, 2), FMath::DivideAndRoundUp(scene.ColorTexture->Desc.Extent.Y, 2));
+        // The part that this view is drawn into: the engine's textures stay larger after a larger view.
+        const auto size = FIntPoint::DivideAndRoundUp(rect.Max, 2);
         auto* extent = LiberaWaterExtent::Begin(graph, size);
         State->Volume->AddVolumePass(graph, view, State->HostOrigin, scene.ColorTexture, rect, *State->ProfileName,
             LiberaCompensatedLight(LiberaSceneColourLight(view), State->Volume->Settings.exposureCompensation),
-            FLiberaFluid3DScene::Of(view, State->HostOrigin, depth, rect, rect), extent, FIntRect(rect.Min / 2, FIntPoint::DivideAndRoundUp(rect.Max, 2)));
+            FLiberaFluid3DScene::Of(view, State->HostOrigin, depth, rect, rect), extent, FIntRect(rect.Min / 2, size));
         if (extent) LiberaWaterExtent::End(graph, extent);
         WaterView = {&view, view.Family->FrameNumber};
     }
@@ -275,6 +282,7 @@ int32 GLiberaWaterCount = 0; // game thread
 
 void AddWater(const TSharedRef<FLiberaGpuViewExtension, ESPMode::ThreadSafe>& extension)
 {
+    extension->bWater = true;
     ++GLiberaWaterCount;
     ENQUEUE_RENDER_COMMAND(LiberaGpuAddWater)([water = TWeakPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe>(extension)](FRHICommandListImmediate&)
     {
