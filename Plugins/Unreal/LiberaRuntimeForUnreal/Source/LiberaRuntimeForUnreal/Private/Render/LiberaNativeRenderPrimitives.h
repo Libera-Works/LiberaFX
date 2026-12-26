@@ -89,8 +89,8 @@ public:
     ~FLiberaNativeInstancedMeshPrimitive();
     int32 GetAllocatedInstanceCapacity() const; // CreateForCompute: its capacity, held on the GPU only
     bool HasSceneProxy() const;
-    // #135: the world time of the last frame a view drew this primitive (frustum and occlusion passed; negative =
-    // never); written by the renderer, read on the game thread.
+    // #135: the world time of the last frame a view drew this primitive (frustum and occlusion passed), at least the time
+    // it was made (#570); written by the renderer, read on the game thread.
     float GetLastDrawnTime() const;
 
     int32 LiveInstanceCount = 0;
@@ -148,8 +148,8 @@ public:
     // As FLiberaNativeInstancedMeshPrimitive::RefreshBounds (GPU metaball surfaces).
     void RefreshBounds();
     bool GetSortInfo(FLiberaPrimitiveSortInfo& info) const;
-    // #135: the world time of the last frame a view drew this primitive (frustum and occlusion passed; negative =
-    // never); written by the renderer, read on the game thread.
+    // #135: the world time of the last frame a view drew this primitive (frustum and occlusion passed), at least the time
+    // it was made (#570); written by the renderer, read on the game thread.
     float GetLastDrawnTime() const;
     ~FLiberaNativeRibbonPrimitive();
 
@@ -161,6 +161,7 @@ public:
 private:
     FPrimitiveSceneDesc SceneDesc;
     FPrimitiveSceneInfoData SceneData;
+    float CreatedTime = -1000.0f; // world time, #570
     FCustomPrimitiveData CustomPrimitiveData;
     FBoxSphereBounds LocalBounds;
     FSceneInterface* Scene = nullptr;

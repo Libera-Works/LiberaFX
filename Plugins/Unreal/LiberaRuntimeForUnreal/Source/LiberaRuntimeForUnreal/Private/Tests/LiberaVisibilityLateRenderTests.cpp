@@ -207,6 +207,16 @@ bool FLiberaVisibilityLateRenderTest::RunTest(const FString&)
         scene.Frames(8, late);
         now = scene.Counts();
         TestEqual(*(name + TEXT("back in view: nothing is skipped from the first report on")), now.Skipped, before.Skipped);
+
+        // New primitives: the render thread has not come to them yet, which does not mean that no view sees them.
+        scene.ReleaseAll();
+        effect->Stop();
+        if (!TestEqual(*(name + TEXT("play again")), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
+        before = scene.Counts();
+        scene.Frames(16, late);
+        now = scene.Counts();
+        TestEqual(*(name + TEXT("new in view: nothing is skipped")), now.Skipped, before.Skipped);
+        TestTrue(*(name + TEXT("new in view: the cards are built")), now.Built > before.Built);
     }
     scene.ReleaseAll();
     scene.Frames(4, 0);

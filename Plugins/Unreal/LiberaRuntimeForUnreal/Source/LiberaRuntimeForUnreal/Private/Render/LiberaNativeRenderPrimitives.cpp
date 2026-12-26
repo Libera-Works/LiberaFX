@@ -146,6 +146,7 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
 
     FPrimitiveSceneDesc SceneDesc;
     FPrimitiveSceneInfoData SceneData;
+    float CreatedTime = -1000.0f; // world time, #570
     FCustomPrimitiveData CustomPrimitiveData;
     FSceneInterface* Scene = nullptr;
     FRenderCommandFence RemovalFence;
@@ -286,6 +287,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableCompon
     const auto localBoxBounds = FBoxSphereBounds(localBounds);
     if (gpuCapacity == 0) impl.InstanceDataProxy->InitializeData(initialTransforms, initialCustomData, primitiveTransform);
 
+    impl.CreatedTime = static_cast<float>(world->GetTimeSeconds());
     impl.SceneDesc.PrimitiveSceneData = &impl.SceneData;
     impl.SceneDesc.PrimitiveUObject = &owner;
     impl.SceneDesc.Mobility = EComponentMobility::Movable;
@@ -493,7 +495,7 @@ bool FLiberaNativeInstancedMeshPrimitive::HasSceneProxy() const
 
 float FLiberaNativeInstancedMeshPrimitive::GetLastDrawnTime() const
 {
-    return Impl ? LiberaNativeRenderPrimitives::LastDrawnTime(Impl->SceneData) : -1000.0f;
+    return Impl ? LiberaNativeRenderPrimitives::LastDrawnTime(Impl->SceneData, Impl->CreatedTime) : -1000.0f;
 }
 
 int32 FLiberaNativeInstancedMeshPrimitive::GetAllocatedInstanceCapacity() const

@@ -53,9 +53,11 @@ namespace LiberaNativeRenderPrimitives
 // #135: the renderer stamps a primitive it draws in a view with the view family's world time: the scene info's
 // LastRenderTime for every view where it passed frustum and occlusion culling, the component data's on-screen time
 // only where its occlusion state was definite (not in one-off scene captures).
-inline float LastDrawnTime(const FPrimitiveSceneInfoData& data)
+// #570: created is the world time of the frame that made the primitive. Until the render thread has finished that frame nobody
+// knows whether a view sees it, so a new primitive counts as drawn then, not as one that no view has ever drawn.
+inline float LastDrawnTime(const FPrimitiveSceneInfoData& data, float created)
 {
-    const auto time = data.GetLastRenderTimeOnScreen();
+    const auto time = FMath::Max(created, data.GetLastRenderTimeOnScreen());
     const auto* info = data.SceneProxy ? data.SceneProxy->GetPrimitiveSceneInfo() : nullptr;
     return info ? FMath::Max(time, info->LastRenderTime) : time;
 }

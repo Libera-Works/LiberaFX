@@ -208,7 +208,7 @@ void FLiberaNativeRibbonPrimitive::SetViews(const FLiberaViewFilter& views)
 
 float FLiberaNativeRibbonPrimitive::GetLastDrawnTime() const
 {
-    return LiberaNativeRenderPrimitives::LastDrawnTime(SceneData);
+    return LiberaNativeRenderPrimitives::LastDrawnTime(SceneData, CreatedTime);
 }
 
 bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
@@ -242,6 +242,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     proxyDesc.bRenderInMainPass = true;
     LiberaNativeRenderTargets::HideFromScenePasses(proxyDesc, Placement);
     Scene = world->Scene;
+    CreatedTime = static_cast<float>(world->GetTimeSeconds());
     OwnerObject.Reset(&owner);
     MaterialObject.Reset(material);
     LiberaNativeRenderPrimitives::SetInitialSceneState(SceneDesc, SceneData,

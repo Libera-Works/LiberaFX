@@ -59,6 +59,9 @@ effect in view counted as unseen, and only one frame in eight was built**: the e
 
 - **Now** the game asks about the last frame that the render thread has finished (`FLiberaRenderedFrames`, one for each world, told by the view
   extension). When a view of a new world time begins, all views of the time before have been drawn.
+- **A new primitive** (an effect starts, a batch of effects grows and gets a larger one) counts as seen until the frame that made it is
+  finished. Before that nobody can know whether a view sees it. Without this rule, effects in view skipped one frame or a few right after
+  such a change.
 - **A frame without any view** (a minimized window) is not waited for: nothing was drawn in it, so the skip sets in as before.
 - **Cost:** a card that leaves the view is skipped one frame later than before, or as many frames later as the render thread is behind.
 - **Unity and Godot** cannot have this fault: they test the card's box against the cameras on the main thread and ask the renderer nothing.
@@ -73,7 +76,7 @@ GPU cards without a Fixed box (older packages) cover the world and are never cul
 - .NET: `CommentImageSmokeTests --visibility-skip` (the same through the C ABI).
 - Unreal: `Libera.Runtime.VisibilitySkip` (`-LiberaDrawOrderFixtures`): a scene capture looks at, away from and back at
   two CPU sprite cards; real RHI. `Libera.Runtime.VisibilityLateRender` holds the render thread back by 0 to 3 frames: in view every frame is
-  built, out of view one in eight; also no view at all, two views, slow motion, a pause and a wall in front.
+  built, out of view one in eight; also new primitives in view, no view at all, two views, slow motion, a pause and a wall in front.
 - Godot: `visibility_skip_smoke` (headless): camera turned away and back. `second_view_smoke`: two viewports of one world, the player's camera looks away and the other one sees it.
 - Ribbons (#487): each of the three has a part with `per-view-chain-ribbon.lfxp`. In Godot and Unity the first frame back equals the one of an effect
   that never skips. Native: `liberafx_interop_adapters_tests` (a strip built late is the strip built at once).
