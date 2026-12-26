@@ -7,13 +7,19 @@ namespace LiberaFx.Services.Samples;
 // have no node that a group in a kernel can hold; their cards stand between the groups.
 public static partial class ParticleSamples
 {
-    /// <summary>A Graph Group in a kernel of the dust. A value is a Pin; a number in a call stands on the node.</summary>
-    private sealed class DustPart(string title)
+    /// <summary>A Graph Group in a kernel. A value is a Pin; a number in a call stands on the node.</summary>
+    private sealed class KernelPart(string title)
     {
         private readonly Builder _graph = new();
 
         public Pin In(string name, bool vector = false) => new(vector
             ? _graph.Add("GroupInputVector3", name, ("value", "vector3", new double[3])) : _graph.Add("GroupInputFloat", name, ("value", "float", 0d)), null);
+
+        /// <summary>An input of another type, such as "Vector4".</summary>
+        public Pin In(string name, string type) => new(_graph.Add("GroupInput" + type, name), null);
+
+        /// <summary>From here on, new nodes stand in this comment frame: for a group with many nodes.</summary>
+        public void Block(string title, string text) => _graph.Block(title, text);
 
         public void Out(string name, Pin value, string type = "Float") => _graph.Wire(value.Node, _graph.Add("GroupOutput" + type, name), null, value.Port);
 
@@ -35,6 +41,18 @@ public static partial class ParticleSamples
         public Pin Random(string name, double index) => Make("RandomFloat", name, ("min", 0d), ("max", 1d), ("sampleIndex", index));
         /// <summary>What is left after a step of <paramref name="rate"/> a second.</summary>
         public Pin Left(string name, Pin step, double rate) => Make("Exp", name, ("a", Times(name + ": rate", step, -rate)));
+        /// <summary>A random number between two, which each particle keeps.</summary>
+        public Pin Between(string name, double index, (double Min, double Max) range) => Make("Lerp", name, ("a", range.Min), ("b", range.Max), ("c", Random(name + ": random", index)));
+        /// <summary>An attribute that every particle has, by its pin on Particle Stage Input.</summary>
+        public Pin Particle(string pin) => new(Make("CpuParticleAttributesInput", "Particle").Node, pin);
+        public Pin Emitter() => new(Make("CpuParticleEmitterInput", "Emitter").Node, "matrix");
+        /// <summary>A curve with straight lines between its keys.</summary>
+        public Pin Curve(string name, Pin at, params (double At, double Value)[] keys)
+        {
+            var curve = _graph.AddCurve(name, new FCurveSnapshot([.. keys.Select(key => new FCurveKey(Guid.NewGuid(), key.At, key.Value, 0, 0, CurveInterpolation.Linear))]));
+            _graph.Wire(at.Node, curve, "time", at.Port);
+            return new(curve, null);
+        }
         public Pin Step() => Make("DeltaTime", "Seconds of this step");
 
         public GraphNodeSnapshot Group
@@ -46,7 +64,7 @@ public static partial class ParticleSamples
     // Cold dust is blue, hot dust gold or pink; hot dust is also larger.
     private static GraphNodeSnapshot DustLook(bool squared)
     {
-        var part = new DustPart("Colour and size");
+        var part = new KernelPart("Colour and size");
         var (heat, width, brightness) = (part.In("Heat"), part.In("Width"), part.In("Brightness"));
         var pace = part.Add("Own pace", 1d, part.Times("Up to 3 more", 3d, part.Random("Slow or fast", 20)));
         var turn = part.Add("Where it is in its blink", part.Times("Time at its pace", part.Make("Time", "Time"), pace), part.Times("Own start", 6.2832, part.Random("Early or late", 21)));
@@ -67,7 +85,7 @@ public static partial class ParticleSamples
     // Half of the dust fills a box, half lies along the path, so the ribbons always have something to light.
     private static GraphNodeSnapshot DustPlace()
     {
-        var part = new DustPart("Place in the cloud");
+        var part = new KernelPart("Place in the cloud");
         var path = part.In("On the path", vector: true);
         var cube = part.Make("ComposeVector3", "In a cube", ("x", part.Random("Left to right", 1)), ("y", part.Random("Low to high", 2)), ("z", part.Random("Back to front", 3)));
         var box = part.Make("MultiplyVector3", "In the box", ("a", part.Make("SubtractVector3", "Around its middle", ("a", cube), ("b", new[] { .5, .5, .62 }))), ("b", new[] { 40d, 22, 24 }));
@@ -81,7 +99,7 @@ public static partial class ParticleSamples
     // A few grains (random to the power 40) are large and bright.
     private static GraphNodeSnapshot DustGrain()
     {
-        var part = new DustPart("Width and brightness");
+        var part = new KernelPart("Width and brightness");
         var (large, bright) = (part.Random("Small or large", 12), part.Random("Dim or bright", 13));
         var rare = part.Make("Pow", "Only a few", ("a", large), ("b", 40d));
         part.Out("Width", part.Add("Width in metres", part.Add("Most of them", .036, part.Times("A little larger", .034, large)), part.Times("The few large ones", .07, rare)));
@@ -92,7 +110,7 @@ public static partial class ParticleSamples
     /// <summary>Near a ribbon a grain gets hot at once; then it cools.</summary>
     private static GraphNodeSnapshot DustHeat(double cooling)
     {
-        var part = new DustPart("Heat up and cool down");
+        var part = new KernelPart("Heat up and cool down");
         var (near, heat) = (part.In("Influence"), part.In("Heat"));
         part.Out("Heat", part.Make("Max", "The hotter of the two", ("a", part.Times("Cooler", heat, part.Left("What stays", part.Step(), cooling))),
             ("b", part.Make("Smoothstep", "Heat from the ribbon", ("a", near), ("b", 0d), ("c", 1d)))));
@@ -100,9 +118,9 @@ public static partial class ParticleSamples
     }
 
     /// <summary>The speed after a push, with some air that brakes.</summary>
-    private static GraphNodeSnapshot DustSpeed(string title, Func<DustPart, Pin> push)
+    private static GraphNodeSnapshot DustSpeed(string title, Func<KernelPart, Pin> push)
     {
-        var part = new DustPart(title);
+        var part = new KernelPart(title);
         var step = part.Step();
         var faster = part.Add("Speed with the push", part.In("Velocity", vector: true), part.Times("Push in this step", push(part), step));
         part.Out("Velocity", part.Times("Braked by the air", faster, part.Left("Speed that stays", step, 1.3)), "Vector3");

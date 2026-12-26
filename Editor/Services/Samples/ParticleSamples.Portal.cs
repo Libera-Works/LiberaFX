@@ -382,95 +382,23 @@ public static partial class ParticleSamples
         return system;
     }
 
-    // The same sparks on the GPU, for the great numbers: each line does what the cards of PortalSystem do.
+    // The same sparks on the GPU, for the great numbers (PortalKernels).
     private static Guid PortalGpuSystem(Builder root, PortalSparks sparks, Guid material, out string ratePin)
     {
-        static string N(double value) => value.ToString("0.0#######", System.Globalization.CultureInfo.InvariantCulture);
-        static string Between(string random, (double Min, double Max) range) => $"lerp({N(range.Min)}, {N(range.Max)}, {random})";
-        var runs = sparks.Held.Min > sparks.Life.Max;
-        // A place on the ring between its two nearest points; $ is the name.
-        static string Ring(string name, string turn) => $$"""
-            let {{name}}At = frac({{turn}}) * {{PortalPoints}};
-            let {{name}}Low = floor({{name}}At);
-            let {{name}}A = pointSetSample("{{PortalPointSet}}:vertex", {{name}}Low);
-            let {{name}}B = pointSetSample("{{PortalPointSet}}:vertex", mod({{name}}Low + 1, {{PortalPoints}}));
-            let {{name}} = lerp(pointSetRead("Position", {{name}}A), pointSetRead("Position", {{name}}B), {{name}}At - {{name}}Low);
-            let {{name}}Along = lerp(pointSetRead("Normal", {{name}}A), pointSetRead("Normal", {{name}}B), {{name}}At - {{name}}Low);
-            let {{name}}Numbers = pointSetRead("Color", {{name}}A);
-
-            """;
-        var heat = N(sparks.Heat[0].Item2);
-        for (var key = 1; key < sparks.Heat.Length; ++key)
-            heat = $"lerp({heat}, {N(sparks.Heat[key].Item2)}, saturate((n - {N(sparks.Heat[key - 1].Item1)}) / {N(sparks.Heat[key].Item1 - sparks.Heat[key - 1].Item1)}))";
-        var spawn = $$"""
-            // Where on the ring: behind the point that draws the circle, later everywhere, in clumps.
-            let second = pointSetRead("Color", pointSetSample("{{PortalPointSet}}:vertex", 0)).w;
-            let head = second * 1.45;
-            let near = pow(random(@Seed, 1u), lerp(3.5, 1, smoothstep({{N(PortalCatches - .15)}}, {{N(PortalCatches + .15)}}, second)));
-            let even = head + 1.25 - near * min(head, 1);
-            let turn = even + {{N(.3 * sparks.Clump / Math.Tau)}} * sin(even * {{N(2 * Math.Tau)}} - second * 5) + {{N(.09 * sparks.Clump / Math.Tau)}} * sin(even * {{N(7 * Math.Tau)}} - second * 20);
-            {{Ring("ring", "turn")}}
-            // Tufts: a noise that turns with the ring, and the places where it bends out.
-            let turned = turn * {{N(Math.Tau)}} - second * 2.2;
-            let tuft = fbm(float3(cos(turned) * 1.9, sin(turned) * 1.9, second * 1.7), 3u, 2i, 0.5) * (2.1 + 0.7 * sin(second * 3.1)) + ringNumbers.x * 3.5;
-            let middle = transformPoint(emitterMatrix, float3(0, {{N(PortalHeight)}}, 0));
-            let radius = pointSetRead("UV1", ringA).x;
-            @Turn = turn;
-            @Line = 1 + (random(@Seed, 2u) * 2 - 1) * random(@Seed, 3u) * {{N(sparks.Scatter * 2)}} + tuft * 0.03;
-            @Along = {{Between("random(@Seed, 5u)", sparks.Speed)}} * ringNumbers.y * (0.45 + radius * {{N(.55 / PortalRadius)}});
-            @Out = ({{Between("random(@Seed, 6u)", sparks.Outward)}} + max(tuft, 0) * {{N(sparks.Tuft)}}) * ringNumbers.y;
-            @Bright = clamp(0.8 + tuft * 0.75, 0.16, 1.5) * {{N(sparks.Light)}};
-            @Position = middle + (ring - middle) * @Line;
-            @Velocity = ringAlong * @Along + normalize(ring - middle) * (@Out + ringNumbers.z) + float3(0, 0, random(@Seed, 7u) * 1.4 - 0.7);
-            @Lifetime = {{Between("random(@Seed, 8u)", sparks.Life)}} * max(1 + tuft * 0.6, 0.3);
-            @Size = float2({{N(sparks.Width)}}, {{N(sparks.Width)}});
-            @Color = float4(@Bright, @Bright, @Bright, {{N(sparks.Heat[0].Item2)}});
-            """;
-        var update = $$"""
-            // Held: along the ring, however it bends.
-            let radius = max(pointSetRead("UV1", pointSetSample("{{PortalPointSet}}:vertex", 0)).x, 0.05);
-            let turn = @Turn + @Along * dt / (radius * {{N(Math.Tau)}});
-            let line = @Line + @Out * dt / radius;
-            {{Ring("ring", "turn")}}
-            let middle = transformPoint(emitterMatrix, float3(0, {{N(PortalHeight)}}, 0));
-            let held = middle + (ring - middle) * line;
-            let heldSpeed = ringAlong * @Along + normalize(ring - middle) * (@Out + ringNumbers.z);
-            @Turn = turn;
-            @Line = line;
-
-            """ + (runs ? """
-            @Position = held;
-            @Velocity = heldSpeed;
-
-            """ : $$"""
-            // Free: weight, drag, eddies and the floor.
-            let push = curlnoise(@Position * 1.4, 7u, 1i, 0.5) * {{N(sparks.Noise)}} + float3(0, {{N(sparks.Gravity)}}, 0);
-            let speed = @Velocity * (1 - {{N(sparks.Drag)}} * dt) + push * dt;
-            let moved = @Position + speed * dt;
-            let foot = transformPoint(emitterMatrix, float3(0, 0, 0));
-            let floorSettings = float3(0.012, {{N(sparks.Bounce)}}, 0.35);
-            let free = select(lessthan(@Age, {{Between("random(@Seed, 11u)", sparks.Held)}}), 0.0, 1.0);
-            @Position = lerp(held, collideShape("plane:position", moved, speed, floorSettings, foot, float3(0, 1, 0)), free);
-            @Velocity = lerp(heldSpeed, collideShape("plane:velocity", moved, speed, floorSettings, foot, float3(0, 1, 0)), free);
-
-            """) + $$"""
-            // Cools down: the heat is in the alpha.
-            let n = @Age / max(@Lifetime, 0.0001);
-            @Color = float4(@Bright, @Bright, @Bright, {{heat}});
-            """;
         var attributes = ParticleAbi.Attributes.Concat(PortalKept.Select(item => new AttributeDeclaration(item.Name, GpuType.Float))).ToList();
-        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
+        var (kernels, groups) = PortalKernels(sparks, runs: sparks.Held.Min > sparks.Life.Max);
         var program = GpuSamples.CreateEmitter((uint)sparks.Capacity) with
         {
             Id = "portal" + sparks.Name, Attributes = attributes,
-            Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update, "update", KernelStage.Update, options: options)]
+            Kernels = [.. kernels]
         };
         var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
         var (emission, rate) = PortalEmission(sparks.Rate);
         ratePin = rate;
         var particle = new Builder();
         particle.AddChild("ParticleEmission", "Emission", emission);
-        var system = root.AddChild("GpuParticle", sparks.Name, particle.Graph, (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        var inside = particle.Graph;
+        var system = root.AddChild("GpuParticle", sparks.Name, inside with { Nodes = [.. inside.Nodes, .. groups] }, (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
         root.WireGpu(material, system);
         GpuBounds(root, system, RendererBounds.Fixed, [0, 2.5, 0], [6, 3.5, 4]);
         var made = root.Node(system);
@@ -567,21 +495,25 @@ public static partial class ParticleSamples
         root.Block("Glow of the rim", "A soft band of fire under the sparks. A noise that runs round makes it uneven.\n火花の下のやわらかい火の帯です。回るノイズで、むらを付けます。");
         var noise = root.AddProcedural("ProceduralTexture", "Fire noise", PortalNoise());
         var steps = new PictureSteps(0x81);
+        steps.Block("The bent ring made round", "A place counts in parts of the ring, so everything after this can be drawn as if the ring were a circle.\n場所を輪の大きさで数え直します。このあとは、輪が円であるかのように描けます。");
         var round = PortalStraight(steps, reach, 1.5, out var first, out var second);
         var from = steps.Add(5, "Distance from the middle", [round], [.5f, .5f, 2]);
         var polar = steps.Add(ProceduralResourceSchema.PolarUvKind, "Around and outward", [round], [.5f, .5f, 2]);
         uint Fire(string name, float around, float outward, int turns, float seconds) =>
             steps.Add(28, name, [steps.Texture(name + ": noise", steps.Add(ProceduralResourceSchema.ScrollUvKind, name + ": runs round", [steps.Add(3, name + ": size", [polar], [around, outward])], [turns, 0, seconds]))], [0]);
+        steps.Block("Fire that runs round", "Two noises go round the ring, large patches slowly and small ones faster.\n2 つのノイズが輪を回ります。大きなむらはゆっくり、小さなむらは速く動きます。");
         var torn = steps.Add(17, "Two noises", [Fire("Large patches", 1, .5f, 4, 3.8f), Fire("Small patches", 3, 1.2f, 13, 3.8f)]);
+        steps.Block("Band of light", "Bright on the ring and soft beside it. The noises make it uneven.\n輪の上が明るく、両側へやわらかく消えます。ノイズがむらを付けます。");
         var band = steps.Lines("Across the band", from, false, (0, 0), (.54, 0), (.62, .05), (.65, .4), (.667, .75), (.695, .42), (.75, .16), (.84, .03), (.92, 0), (1, 0));
         var wide = steps.Add(18, "Uneven band", [band, steps.Lines("How uneven", steps.Add(18, "Half", [torn, steps.Add(1, "Half of both", [], [.5f, .5f, .5f, .5f])]), false, (0, .05), (.3, .12), (.5, .5), (.7, 1.1), (1, 1.5))]);
+        steps.Block("Strength and color", "The Effect Graph sets the strength. Change the ramp for another color of the fire.\n強さは Effect Graph が決めます。火の色を変えるにはランプを変えてください。");
         var strong = steps.Add(1, "Strength", [], [1, 1, 1, 1]);
         var light = steps.Add(18, "Light", [wide, steps.Add(28, "Strength now", [strong], [0])]);
         var color = steps.Ramp("Color of the fire", steps.Add(18, "Into the ramp", [light, steps.Add(1, "÷ 2", [], [.5f, .5f, .5f, .5f])]), [(0, 0, 0, 0, 1), (.12f, .07f, .010f, .001f, 1), (.35f, .42f, .10f, .012f, 1), (.7f, 1.1f, .42f, .07f, 1), (1, 1.7f, .95f, .28f, 1)], "linear");
         var recipe = steps.Material(color, "additive");
         var pin = Expose(recipe, strong, 0);
         foreach (var step in new[] { first, second }) recipe.Operations[step - 1] = recipe.Operations[step - 1] with { Exposed = 15 };
-        var material = root.AddProcedural("ProceduralMaterial", "Rim glow material", recipe);
+        var material = root.AddProcedural("ProceduralMaterial", "Rim glow material", (recipe, steps));
         root.Wire(noise, material, "texture0", "value");
         Feed(root, material, MaterialPin(material, pin, 0), glow);
         FeedShape(root, material, recipe, first, second, shape);
@@ -634,8 +566,8 @@ public static partial class ParticleSamples
         var near = Do(root, "Add", "Nearer things, how much wider", ("a", Do(root, "Divide", "Metres in front ÷ 14", ("a", away), ("b", 14))), ("b", 1));
         var noise = root.AddProcedural("ProceduralTexture", "Clouds, stars and ridges", PortalPlaceNoise());
         var full = Do(root, "Divide", "Part of the full size", ("a", shape.Radius), ("b", PortalRadius));
-        var recipe = PortalPlace(reach, out var window, out var look, out var first, out var second);
-        var material = root.AddProcedural("ProceduralMaterial", "The other place", recipe);
+        var (recipe, steps) = PortalPlace(reach, out var window, out var look, out var first, out var second);
+        var material = root.AddProcedural("ProceduralMaterial", "The other place", (recipe, steps));
         root.Wire(noise, material, "texture0", "value");
         foreach (var (value, at) in new[] { (far, 0), (near, 1), (aside, 2), (down, 3) }) Feed(root, material, MaterialPin(material, window, at), value);
         Feed(root, material, MaterialPin(material, look, 0), bright); Feed(root, material, MaterialPin(material, look, 1), shown); Feed(root, material, MaterialPin(material, look, 2), full);
@@ -653,7 +585,7 @@ public static partial class ParticleSamples
         return steps.Result(steps.Add(42, "One in each color", [clouds, stars, ridges, steps.Add(1, "Opaque", [], [1, 1, 1, 1])]), 512);
     }
 
-    private static ProceduralRecipe PortalPlace(double reach, out Guid window, out Guid look, out uint first, out uint second)
+    private static (ProceduralRecipe Recipe, PictureSteps Steps) PortalPlace(double reach, out Guid window, out Guid look, out uint first, out uint second)
     {
         var s = new PictureSteps(0x83);
         uint Number(double x, double y = 0, double z = 0, double w = 0, string name = "Number") => s.Add(1, name, [], [(float)x, (float)y, (float)z, (float)w]);
@@ -665,9 +597,11 @@ public static partial class ParticleSamples
         uint Mix(string name, uint a, uint b, uint by) => Plus(name, Times(name + ": one", a, s.Add(25, name + ": rest", [by])), Times(name + ": other", b, by));
 
         // The window, bent a little at its edge: where the edge of the full ring is, in metres. A small ring is a small hole before the same place, which stays as it is.
+        s.Block("The bent ring made round", "A place counts in parts of the ring, so everything after this can be drawn as if the ring were a circle.\n場所を輪の大きさで数え直します。このあとは、輪が円であるかのように描けます。");
         var round = PortalStraight(s, reach, 1.06, out first, out second);
         var from = s.Add(5, "Distance from the middle", [round], [.5f, .5f, 2]);
         var plain = s.Add(5, "Distance, of the picture", [0], [.5f, .5f, (float)(2 * reach / 1.06)]);
+        s.Block("Look through the window", "What a pixel shows depends on the way from the camera through it. Near things move more than far ones.\nピクセルに見えるものは、カメラからそこを通る向きで決まります。近いものは遠いものより大きく動きます。");
         var opens = s.Add(1, "Brightness, hole and size", [], [1, -.5f, 1, 0]);
         plain = Times("Distance, of the full ring", plain, Channel("Part of the full size", opens, 2));
         var place = Times("Bent at the edge", Times("Upright", Less("Place in the window", 0, Number(.5, .5)), Number(1, -1)), s.Curve("Bend", plain, (0, 1), (.6, 1), (.8, .96), (1, .85)));
@@ -681,17 +615,20 @@ public static partial class ParticleSamples
             return s.Texture(name, turns == 0 ? uv : s.Add(ProceduralResourceSchema.ScrollUvKind, name + ": drifts", [uv], [turns, 0, seconds]));
         }
 
+        s.Block("Sky, stars and moon", "Colors by the height, stars where the noise has points, and the moon with its halo.\n高さで色が変わる空、ノイズの点から作る星、かさのある月です。");
         var up = s.Add(4, "Height in the sky", [far], [0, -1, .5f]);
         var sky = s.Ramp("Night sky", up, [(.46f, .075f, .16f, .22f, 1), (.52f, .055f, .125f, .20f, 1), (.6f, .016f, .046f, .105f, 1), (.7f, .004f, .013f, .042f, 1), (1, .002f, .005f, .02f, 1)], "smooth");
         var stars = Channel("Stars", Noise("Star field", far, 2.1, 2.1, .1, .3), 1);
         sky = Plus("Sky with stars", sky, Times("Stars above", Times("Some brighter", stars, s.Curve("Few bright ones", Channel("Star brightness", Noise("Star groups", far, 5, 5, .4, .1), 0), (.35, .05), (.55, .4), (.72, 1.6))), s.Curve("More stars above", up, (.54, 0), (.62, .35), (.72, 1.1))));
         var moonAt = s.Add(5, "From the moon", [far], [.085f, -.12f, 4]);
         sky = Plus("Sky with moon", sky, Times("Moonlight", Number(.75, .9, 1, 0, "Color of the moon"), s.Lines("Moon and its halo", moonAt, false, (0, 1.3), (.052, 1.2), (.062, .22), (.1, .13), (.25, .05), (.6, .01), (1, 0))));
+        s.Block("Clouds", "They drift slowly in front of the stars.\n星の手前をゆっくり流れます。");
         var clouds = Channel("Clouds", Noise("Cloud noise", far, .55, 1.9, 0, .2, 1, 90), 0);
         sky = Mix("Sky with clouds", sky, s.Ramp("Color of the clouds", up, [(.5f, .06f, .12f, .17f, 1), (.7f, .012f, .028f, .06f, 1)], "linear"), Times("Cover", s.Curve("Torn clouds", clouds, (.45, 0), (.62, .55), (.8, .85)), Same(.9)));
 
         // What the edge does to the picture, in one value, so that distance and clouds need not be kept or computed again: the opacity, and the light of the fire.
         // The hole spreads from the burning rim to the middle, with a torn edge.
+        s.Block("Edge and hole", "The hole spreads from the burning rim to the middle with a torn edge, and the fire lights what is near it.\n燃える縁から中央へ、ちぎれた縁の穴が広がります。火は近くのものを照らします。");
         var around = Less("Clouds around 0", clouds, Same(.5));
         var edge = s.Lines("Edge of the window", Plus("Uneven edge", from, Times("How uneven", around, Same(.12))), false, (0, 1), (.9, 1), (.97, 0), (1, 0));
         var spreads = s.Add(26, "Spreads from the rim", [Less("Outside of the hole", Plus("Torn", from, Times("How torn", around, Same(.55))), Channel("Hole", opens, 1))], [0, .3f]);
@@ -705,10 +642,13 @@ public static partial class ParticleSamples
         }
         uint Misty(string name, uint at, (float, float, float) low, (float, float, float) high, float from2, float to) =>
             s.Ramp(name, s.Add(4, name + ": down", [at], [0, 1, .5f]), [(from2, high.Item1, high.Item2, high.Item3, 1), (to, low.Item1, low.Item2, low.Item3, 1)], "smooth");
+        s.Block("Mountains", "Two ridges in mist, one behind the other.\n霧の中の 2 つの尾根が、前後に重なります。");
         var scene = Ridge(sky, "Far mountains", far, 1.5, .13, .10, -.01, .004, Misty("Far mountains, in mist", far, (.075f, .155f, .215f), (.016f, .038f, .075f), .41f, .515f));
         scene = Ridge(scene, "Middle mountains", far, 1.1, .57, .11, -.075, .004, Misty("Middle mountains, in mist", far, (.040f, .09f, .13f), (.0045f, .011f, .024f), .47f, .60f));
+        s.Block("Near rocks", "They are close to the window, so they move most.\n窓の近くにあるので、いちばん大きく動きます。");
         var ground = Misty("Near rocks", near, (.0015f, .0025f, .004f), (.003f, .006f, .011f), .6f, .8f);
         scene = Ridge(scene, "Near rocks", near, .8, .31, .15, -.235, .006, ground);
+        s.Block("Light, brightness and opacity", "The fire of the ring lights the edge; the Effect Graph sets the brightness.\n輪の火が縁を照らします。明るさは Effect Graph が決めます。");
         // The fire of the ring on what is close to the edge.
         scene = Plus("Fire at the edge", scene, Times("Fire light", Number(.9, .24, .035, 0, "Color of the fire"), Channel("Fire here", rim, 1)));
         var recipe = s.Material(s.Add(29, "Only inside", [Times("Gets bright", scene, Channel("Brightness", opens, 0)), Channel("Opacity", rim, 0)]), "alpha");
@@ -717,6 +657,6 @@ public static partial class ParticleSamples
         foreach (var step in new[] { first, second }) recipe.Operations[step - 1] = recipe.Operations[step - 1] with { Exposed = 15 };
         window = recipe.Operations[view - 1].Id;
         recipe.Operations[view - 1] = recipe.Operations[view - 1] with { Exposed = 15 };
-        return recipe;
+        return (recipe, s);
     }
 }
