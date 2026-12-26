@@ -20,6 +20,9 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
 
     public string FileName => _fileName;
 
+    /// <summary>The empty document of a new editor. Untouched, it gives its place to the first effect that is opened.</summary>
+    internal bool IsPlaceholder { get; init; }
+
     public bool IsDirty
     {
         get => _isDirty;

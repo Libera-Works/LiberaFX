@@ -27,6 +27,22 @@
                           Command="{Binding NewDocumentCommand}">
                     <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                 </MenuItem>
+                <MenuItem x:Name="TemplatesMenu" Header="{DynamicResource Text.Template.Menu}">
+                    <MenuItem Header="{DynamicResource Text.Template.Burst}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Burst" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Text.Template.Hit}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Hit" />
+                    <MenuItem Header="{DynamicResource Text.Template.FireHit}" Command="{Binding NewFromTemplateCommand}" CommandParameter="FireHit" />
+                    <MenuItem Header="{DynamicResource Text.Template.CriticalHit}" Command="{Binding NewFromTemplateCommand}" CommandParameter="CriticalHit" />
+                    <MenuItem Header="{DynamicResource Text.Template.Explosion}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Explosion" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Text.Template.Fire}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Fire" />
+                    <MenuItem Header="{DynamicResource Text.Template.MagicCircle}" Command="{Binding NewFromTemplateCommand}" CommandParameter="MagicCircle" />
+                    <MenuItem Header="{DynamicResource Text.Template.Aura}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Aura" />
+                    <Separator />
+                    <MenuItem Header="{DynamicResource Text.Template.Lightning}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Lightning" />
+                    <MenuItem Header="{DynamicResource Text.Template.Rain}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Rain" />
+                    <MenuItem Header="{DynamicResource Text.Template.Snow}" Command="{Binding NewFromTemplateCommand}" CommandParameter="Snow" />
+                </MenuItem>
                 <MenuItem Header="{DynamicResource Text.Editor.Open}"
                           Command="{Binding OpenProjectCommand}">
                     <MenuItem.Icon><viewsControls:EditorIconView Icon="Open" /></MenuItem.Icon>

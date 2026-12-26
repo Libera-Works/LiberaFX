@@ -98,8 +98,10 @@
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Editor.EffectLifetime}" />
                 <CheckBox x:Name="RootAutoDestroyBox" Content="{DynamicResource Text.Editor.AutoDestroyWhenIdle}"
                           IsChecked="{Binding RootAutoDestroyWhenIdle, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
-                <TextBlock Text="{DynamicResource Text.Editor.AutoDestroyWhenIdleHelp}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <Expander x:Name="RootLifecycleHelp" Header="{DynamicResource Text.Editor.AutoDestroyWhenIdleHelpTitle}" HorizontalAlignment="Stretch" IsExpanded="False">
+                    <TextBlock Text="{DynamicResource Text.Editor.AutoDestroyWhenIdleHelp}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </Expander>
                 <TextBlock x:Name="RootEndHint" Text="{Binding RootEndHint}" TextWrapping="Wrap" IsVisible="{Binding ShowRootEndHint}" />
                 <ItemsControl x:Name="RootGoesOnList" ItemsSource="{Binding RootGoesOn}">
                     <ItemsControl.ItemTemplate>
@@ -118,14 +120,14 @@
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="Effect Warmup" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Warmup.Title}" />
                 <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
-                    <TextBlock Text="Warmup time (s)" VerticalAlignment="Center" />
+                    <TextBlock Text="{DynamicResource Text.Warmup.Time}" VerticalAlignment="Center" />
                     <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="600" Grid.Column="1" Text="{Binding RootWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
                 <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
-                    <TextBlock Text="Subdivisions (FPS)" VerticalAlignment="Center" />
+                    <TextBlock Text="{DynamicResource Text.Warmup.Fps}" VerticalAlignment="Center" />
                     <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="240" Grid.Column="1" Text="{Binding RootWarmupFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
@@ -263,9 +265,9 @@
             </Grid>
             <Border Classes="editor-card" IsVisible="{Binding HasSpawnableWarmup}">
                 <StackPanel Spacing="6">
-                    <TextBlock Classes="editor-heading" Text="Spawnable Warmup" />
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Warmup.GroupTitle}" />
                     <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
-                        <TextBlock Text="Warmup time (s)" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Warmup.Time}" VerticalAlignment="Center" />
                         <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="600" Grid.Column="1" Text="{Binding SpawnableWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                  IsEnabled="{Binding CanEditSpawnableWarmup}" />
                     </Grid>

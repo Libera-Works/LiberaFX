@@ -149,7 +149,7 @@ public sealed partial class DockFactory : Factory
         {
             Proportion = 0.34,
             Alignment = Alignment.Bottom,
-            ActiveDockable = curves,
+            ActiveDockable = timeline, // the curves of a new effect are empty
             VisibleDockables = CreateList<IDockable>(curves, timeline)
         };
 

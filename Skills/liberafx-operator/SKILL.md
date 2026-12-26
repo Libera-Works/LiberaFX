@@ -420,7 +420,7 @@ active document as undoable edits and leaves existing nodes alone.
   from Niagara, VFX Graph, Unity's Particle System or Godot, read
   `moving-from-niagara.md`, `moving-from-vfx-graph.md`,
   `moving-from-shuriken.md` or `moving-from-godot.md` with `libera_docs_read`.
-- `libera_create_game_effect`: editable game-effect prototypes (hit impact,
+- `libera_create_game_effect`: simple building blocks, not a finished look; for that use a sample such as `HitMarkBasic` or `ReferenceExplosion` (hit impact,
   slash, fire, magic circle, explosion, rain, snow, lightning and others).
 - `libera_create_effect_sample`: small render samples (color box, sprite,
   sprite animation, hitmark) driven by actual engine assets.

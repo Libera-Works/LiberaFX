@@ -6266,6 +6266,7 @@
       "group": "authoring",
       "summary": "Node graph editor: workspace view models, node views, connections and snapping, reroutes, layout, outliner, properties and history panes.",
       "paths": [
+        "Tests/FirstStepsTests.cs",
         "Editor/Views/Graph/GraphEditorView*",
         "Editor/Views/Graph/GraphNodeView.axaml*",
         "Editor/Views/Graph/GraphNodeView.Comments.cs",
@@ -6339,9 +6340,9 @@
         "Tests/LocalProjectCatalogTests.cs"
       ],
       "dependsOn": ["graph-model"],
-      "ui": ["--graph-ux", "--graph-cards", "--graph-reroute"],
+      "ui": ["--graph-ux", "--graph-cards", "--graph-reroute", "--first-steps"],
       "tests": {
-        "dotnet": ["--graph-ux", "--graph-cards", "--graph-reroute", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
+        "dotnet": ["--graph-ux", "--graph-cards", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-reroute"]
@@ -6569,7 +6570,7 @@
         "Editor/Services/Samples/ParticleSamples.WeatherClouds.cs",
         "Tests/WeatherSampleTests.cs",
         "Editor/Services/Samples/EffectSampleAuthoring.cs",
-        "Editor/Services/Samples/GameEffectTemplates.cs",
+        "Editor/Services/Samples/GameEffectTemplates.cs", "Editor/Services/Samples/EffectTemplates.cs",
         "Editor/Assets/Samples/**",
         "Samples/**",
         "Tests/ParticleSamplesTests.cs",

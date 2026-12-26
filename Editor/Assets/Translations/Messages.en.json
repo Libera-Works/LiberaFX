@@ -8,6 +8,7 @@
   "Messages.Ready": "Ready",
   "Messages.ConnectedClients": "Connected clients: {0}",
   "Messages.EditorStarted": "Editor started.",
+  "Messages.DocumentFromTemplate": "New effect from the template {0}. Save it under a name of your own.",
   "Messages.DocumentCreated": "Created a new untitled document.",
   "Messages.FilePickerUnavailable": "The platform file picker is not available.",
   "Messages.OpenProjectTitle": "Open LIBERA FX project",

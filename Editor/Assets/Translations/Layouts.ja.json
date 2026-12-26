@@ -1,7 +1,7 @@
 {
   "Layouts.Window": "ウィンドウ(_W)",
-  "Layouts.Title": "ウィンドウレイアウト",
-  "Layouts.Menu": "レイアウト(_L)",
+  "Layouts.Title": "レイアウトのプリセット",
+  "Layouts.Menu": "パネルの配置(_L)",
   "Layouts.Default": "既定",
   "Layouts.RestoreDefault": "既定のレイアウトに戻す",
   "Layouts.Manage": "プリセットを選択・管理...",

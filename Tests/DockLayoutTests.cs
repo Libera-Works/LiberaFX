@@ -106,9 +106,9 @@ internal static class DockLayoutTests
                       curves.Owner is IToolDock { Alignment: Alignment.Bottom } curvesDock &&
                       ReferenceEquals(timelineDock, curvesDock) &&
                       ReferenceEquals(curvesDock.Owner, canvas) &&
-                      ReferenceEquals(curvesDock.ActiveDockable, curves) &&
-                      curvesDock.VisibleDockables!.Contains(timeline),
-                    "F-Curve must be the active bottom pane directly below the graph with Timeline in the same tab group.");
+                      ReferenceEquals(curvesDock.ActiveDockable, timeline) &&
+                      curvesDock.VisibleDockables!.Contains(curves),
+                    "Timeline must be the active bottom pane directly below the graph with F-Curve in the same tab group.");
                 Check(properties.Owner is IToolDock propertiesDock && resources.Owner is IToolDock resourceDock &&
                       !ReferenceEquals(propertiesDock, resourceDock) && ReferenceEquals(propertiesDock.Owner, resourceDock.Owner) &&
                       ReferenceEquals(propertiesDock.ActiveDockable, properties) &&

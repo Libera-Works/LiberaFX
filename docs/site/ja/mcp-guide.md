@@ -147,7 +147,7 @@ Copilot CLI のユーザー設定には `$COPILOT_HOME/mcp-config.json`（未設
 
 > **依頼：** 開いているドキュメントに GpuCurlTurbulence サンプルを追加してください。
 >
-> **クライアント：** `libera_create_particle_sample` をそのスタイルで呼びます。サンプルはルートグラフ（および World Field / World Topology / Attribute グラフ）に貼り付けられます。`libera_create_game_effect` は編集できるゲーム用エフェクトの試作（打撃・斬撃・炎・魔法陣・爆発・雨・雪・雷など）を、`libera_create_effect_sample` はエンジンのアセットを使う小さなサンプル（色の箱・スプライト・スプライトアニメーション・ヒットマーク）を追加します。
+> **クライアント：** `libera_create_particle_sample` をそのスタイルで呼びます。サンプルはルートグラフ（および World Field / World Topology / Attribute グラフ）に貼り付けられます。完成した見た目が欲しいときはこちらです。**ファイル → テンプレートから新規** にも同じエフェクトがあります。`libera_create_game_effect` は、自分で作り込むための簡単な部品（打撃・斬撃・炎・魔法陣・爆発・雨・雪・雷など）を、`libera_create_effect_sample` はエンジンのアセットを使う小さなサンプル（色の箱・スプライト・スプライトアニメーション・ヒットマーク）を追加します。
 
 ### 機能の意味をたずねる
 

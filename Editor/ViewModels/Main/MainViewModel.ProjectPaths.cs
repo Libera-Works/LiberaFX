@@ -138,6 +138,7 @@ public partial class MainViewModel
         Documents.Add(document);
         _dockFactory.DocumentsDock.AddDocument(document);
         ActivateDocument(document);
+        ClosePlaceholder();
         SetFileStatus("Messages.ProjectOpened", name);
         if (project.LostHistoryEntries > 0)
         {

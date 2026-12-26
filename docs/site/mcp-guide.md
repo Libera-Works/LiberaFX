@@ -149,7 +149,7 @@ These examples show the intent, not fixed node names or IDs. Ask the client to i
 
 > **You:** Add the GpuCurlTurbulence sample to the open document.
 >
-> **Client:** Calls `libera_create_particle_sample` with that style. The sample is pasted at the root graph (along with its World Field / World Topology / Attribute graphs). `libera_create_game_effect` adds editable game-effect prototypes (hit impact, slash, fire, magic circle, explosion, rain, snow, lightning and others), and `libera_create_effect_sample` adds small samples driven by engine assets (color box, sprite, sprite animation, hit mark).
+> **Client:** Calls `libera_create_particle_sample` with that style. The sample is pasted at the root graph (along with its World Field / World Topology / Attribute graphs). For a finished look start here: the menu **File → New from template** offers the same effects. `libera_create_game_effect` adds simple building blocks to work out yourself (hit impact, slash, fire, magic circle, explosion, rain, snow, lightning and others), and `libera_create_effect_sample` adds small samples driven by engine assets (color box, sprite, sprite animation, hit mark).
 
 ### Ask what a feature does
 

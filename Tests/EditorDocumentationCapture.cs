@@ -39,13 +39,17 @@ internal static class EditorDocumentationCapture
         // High enough that the Field cards of a new document are whole.
         var window = new MainWindow { Width = 1440, Height = 960, DataContext = main };
         window.Show();
-        var blank = main.ActiveDocument ?? throw new InvalidOperationException("The editor started without a document.");
+        GraphDocumentViewModel blank;
         string language = "en";
         try
         {
             // Main window shots first, before any work pane joins the bottom dock.
             Wait(main.OpenLocalProjectAsync(sample));
             var fireworks = main.ActiveDocument!;
+            // The empty document of the start gave its place to the sample.
+            main.NewDocumentCommand.Execute(null);
+            blank = main.ActiveDocument!;
+            main.ActivateDocument(fireworks);
             foreach (var id in Languages()) CaptureMain(fireworks);
             foreach (var id in Languages()) CapturePanes();
         }
@@ -141,6 +145,12 @@ internal static class EditorDocumentationCapture
                     graph.EnterGraph(graph.Nodes.Single(node => node.Name == "Flames"));
                     graph.EnterGraph(graph.Nodes.Single(node => node.Name == stage));
                 }, typeof(GraphEditorView), $"first-fire-{stage.ToLowerInvariant()}", trim: false, frame: true);
+            // first-hit.md: the template Simple burst, as the menu makes it.
+            (window.Width, window.Height) = (1600, 900);
+            main.NewFromTemplateCommand.Execute("Burst");
+            Settle(window);
+            Save(window.GetVisualDescendants().OfType<GraphEditorView>().Single(view => view.IsEffectivelyVisible), "first-hit", false);
+            main.CloseActiveDocument(true);
             // fields.md: the World Field graph of FieldSmokeSwirl, the four Fields and their sum.
             (window.Width, window.Height) = (1800, 1330);
             CaptureScreen("FieldSmokeSwirl", graph => graph.EnterLayer(GraphLayer.Field), typeof(GraphEditorView), "field-smoke-swirl");

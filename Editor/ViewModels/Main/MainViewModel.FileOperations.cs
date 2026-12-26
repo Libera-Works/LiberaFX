@@ -12,6 +12,7 @@ using LiberaFx.Models.Resources;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Converter.Cpu;
@@ -33,6 +34,29 @@ public sealed partial class MainViewModel
         _dockFactory.DocumentsDock.AddDocument(document);
         ActivateDocument(document);
         SetFileStatus("Messages.DocumentCreated");
+    }
+
+    private void CreateFromTemplate(string? name)
+    {
+        if (name is null) return;
+        var workspace = CreateWorkspace();
+        workspace.InitializeFromSnapshot(EffectTemplates.Create(name));
+        workspace.EnterLayer(GraphLayer.Effect);
+        var document = new GraphDocumentViewModel(workspace) { Id = Guid.NewGuid().ToString("N"), CanClose = false };
+        Documents.Add(document);
+        _dockFactory.DocumentsDock.AddDocument(document);
+        ActivateDocument(document);
+        ClosePlaceholder();
+        SetFileStatus("Messages.DocumentFromTemplate", LocalizationService.Shared.Get("Template." + name));
+    }
+
+    // After the other document has its tab: the dock must not become empty in between.
+    private void ClosePlaceholder()
+    {
+        if (Documents.FirstOrDefault(document => document is { IsPlaceholder: true, FileKey: null, IsDirty: false }) is not { } empty ||
+            ReferenceEquals(empty, ActiveDocument)) return;
+        _dockFactory.RemoveDockable(empty, collapse: false);
+        Documents.Remove(empty);
     }
 
     private async Task OpenProjectsAsync()

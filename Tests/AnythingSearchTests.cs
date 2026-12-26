@@ -166,6 +166,8 @@ internal static class AnythingSearchTests
             var results = palette.GetVisualDescendants().OfType<ListBox>().Single();
             if (results.SelectedItem is not AnythingSearchItem { Id: "command/new" })
                 throw new InvalidOperationException("The palette did not select the new document result.");
+            if (results.Items.OfType<AnythingSearchItem>().FirstOrDefault(item => item.Name.Contains('_') && item.Id.StartsWith("command/", StringComparison.Ordinal)) is { } marked)
+                throw new InvalidOperationException("The palette shows the access key of a menu: " + marked.Name);
             Press(query, Key.Down);
             Press(query, Key.Up);
             Press(query, Key.Enter);

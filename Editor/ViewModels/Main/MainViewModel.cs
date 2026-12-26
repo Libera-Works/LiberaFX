@@ -235,6 +235,7 @@ public partial class MainViewModel : ViewModelBase
     public ActiveGraphProvider ActiveGraphProvider { get; }
 
     public IRelayCommand NewDocumentCommand { get; }
+    public IRelayCommand<string> NewFromTemplateCommand { get; }
     public IRelayCommand ForceRefreshPreviewCommand { get; }
 
     public IRelayCommand UndoCommand { get; }
@@ -338,6 +339,7 @@ public partial class MainViewModel : ViewModelBase
         var initialWorkspace = CreateWorkspace(initializeNew: true);
         var initialDocument = new GraphDocumentViewModel(initialWorkspace)
         {
+            IsPlaceholder = true,
             Id = Guid.NewGuid().ToString("N"),
             CanClose = false
         };
@@ -356,6 +358,7 @@ public partial class MainViewModel : ViewModelBase
         SetActiveDocument(initialDocument);
 
         NewDocumentCommand = new RelayCommand(CreateDocument);
+        NewFromTemplateCommand = new RelayCommand<string>(CreateFromTemplate);
         ForceRefreshPreviewCommand = new RelayCommand(RequestForcePreviewRefresh, () => ActiveDocument is not null);
         UndoCommand = new RelayCommand(
             () => ActiveDocument?.Workspace.History.Undo(),

@@ -1,7 +1,7 @@
 {
   "Layouts.Window": "_Window",
-  "Layouts.Title": "Window layouts",
-  "Layouts.Menu": "_Layouts",
+  "Layouts.Title": "Layout presets",
+  "Layouts.Menu": "_Panel layout",
   "Layouts.Default": "Default",
   "Layouts.RestoreDefault": "Restore default layout",
   "Layouts.Manage": "Choose / manage presets...",

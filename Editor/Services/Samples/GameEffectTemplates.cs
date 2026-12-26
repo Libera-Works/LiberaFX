@@ -56,7 +56,7 @@ public static class GameEffectTemplates
                 case "FloatX2" when node.Name == "Glow diameter": Set("value", "vector2", archetype switch
                 { "Rain" => new[] { .015, .22 }, "Snow" => new[] { .045, .045 }, "DustPuff" => new[] { .35, .35 },
                   "Explosion" => new[] { .22, .22 }, _ => new[] { .12, .12 } }); break;
-                case "Color" when node.Name == "Initial tint": Set("value", "color", new[] { rgb[0], rgb[1], rgb[2], 1 }); break;
+                case not null when node.Name == "Initial tint": Set("value", "color", new[] { rgb[0], rgb[1], rgb[2], 1 }); break;
                 case "ComposeVector4": Set("r", "float", rgb[0]); Set("g", "float", rgb[1]); Set("b", "float", rgb[2]); break;
                 case "CpuParticleIntegrateMotion": Set("acceleration", "vector3", fountain ? new double[] { 0, .3, 0 } : new double[] { 0, -.5, 0 }); break;
                 case "MultiplyVector3" when node.Name == "Outward speed":

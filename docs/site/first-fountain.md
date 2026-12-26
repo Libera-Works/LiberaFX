@@ -92,7 +92,7 @@ Double-click it, choose **Emission → Edit Graph**, and set **Particles / secon
 
 Return to the Flow and choose **Spawn → Edit Graph**. The values connected to **Spawn output** set each new particle:
 
-- Velocity: `(0, 5, 0)`
+- Velocity: add a **Random Vector3** node, set **Min XYZ** to `(-0.7, 4.5, -0.7)` and **Max XYZ** to `(0.7, 5.5, 0.7)`, and connect it to **Velocity** in place of the Vector3 node. Each particle then flies in a direction of its own. With one fixed value they all follow each other in a line and look like a still post.
 - Life: `2`
 - Size: `(0.1, 0.1)`
 
@@ -108,9 +108,9 @@ To make the fountain follow the actor that plays it, add an **Owner Matrix** nod
 Save, then play in the connected engine preview.
 
 **Check:** 120 small particles per second travel upward, curve downward and disappear after two seconds.
-They all start in the same direction because this route adds no random spread. Compare Route A's sample when adding spread and fading.
+They do not fade out: compare Route A's sample, whose Update graph lowers the opacity over the lifetime.
 
-Next: [make your first fire](first-fire.md), with numbers for flames, sparks and smoke.
+Next: [make a hit effect](first-hit.md) that plays once, or [your first fire](first-fire.md), with numbers for flames, sparks and smoke.
 
 ## If the result is unexpected
 

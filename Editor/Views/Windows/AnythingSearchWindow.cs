@@ -8,6 +8,7 @@ using Avalonia.Media;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Extensions;
+using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -171,11 +172,14 @@ public sealed class AnythingSearchWindow : Window
             yield return new("extension/" + command.Id, text.Get("Search.Command"), command.Name,
                 command.Definition.Description, command.Id + " " + text.GetEnglishOrDefault("Search.Command", "Command"),
                 () => main.Extensions.ExecuteAsync(command.Id));
-        yield return Item("command/new", "Search.Command", text.Get("Editor.New"), "",
+        yield return Item("command/new", "Search.Command", MenuName("Editor.New"), "",
             () => main.NewDocumentCommand.Execute(null), "new");
-        yield return Item("command/open", "Search.Command", text.Get("Editor.Open"), "",
+        foreach (var template in EffectTemplates.Names)
+            yield return Item("template/" + template, "Search.Command", text.Get("Template." + template), MenuName("Template.Menu"),
+                () => main.NewFromTemplateCommand.Execute(template), "template " + template + " " + text.GetEnglishOrDefault("Template." + template, template));
+        yield return Item("command/open", "Search.Command", MenuName("Editor.Open"), "",
             () => main.OpenProjectCommand.Execute(null), "open");
-        yield return new("command/save", text.Get("Search.Command"), text.Get("Editor.Save"), "",
+        yield return new("command/save", text.Get("Search.Command"), MenuName("Editor.Save"), "",
             "save " + text.GetEnglishOrDefault("Search.Command", "Command"),
             () => main.SaveProjectCommand.ExecuteAsync(null));
         foreach (var (id, label) in new[]
@@ -189,6 +193,10 @@ public sealed class AnythingSearchWindow : Window
             yield return Item("panel/" + id, "Search.Panel", text.Get("Messages.Tool." + label), "",
                 () => main.ShowDockPanel(id), id + " " + text.GetEnglishOrDefault("Messages.Tool." + label, id));
     }
+
+    // "_Open..." and "開く(_O)..." without the access key and the dots, which mean something in a menu only.
+    private static string MenuName(string key) =>
+        System.Text.RegularExpressions.Regex.Replace(LocalizationService.Shared.Get(key), @"\(_\w\)|_|\.\.\.$", "");
 
     internal static AnythingSearchItem Item(string id, string category, string name, string detail,
         Action action, string aliases = "") => new(id, LocalizationService.Shared.Get(category), name, detail,

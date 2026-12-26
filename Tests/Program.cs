@@ -1217,6 +1217,7 @@ internal static class Program
             LiberaFx.Tests.ViewSmokeTests.VerifyHistoryView();
             return;
         }
+        if (args is ["--first-steps"]) { InitializeIsolatedUi(); FirstStepsTests.Run(); return; }
         if (args is ["--language-switch"])
         {
             InitializeIsolatedUi();

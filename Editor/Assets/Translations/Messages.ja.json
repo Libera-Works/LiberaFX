@@ -8,6 +8,7 @@
   "Messages.Ready": "準備完了",
   "Messages.ConnectedClients": "接続中のクライアント: {0}",
   "Messages.EditorStarted": "エディターを起動しました。",
+  "Messages.DocumentFromTemplate": "テンプレート「{0}」から新しいエフェクトを作りました。名前を付けて保存してください。",
   "Messages.DocumentCreated": "新しい無題のドキュメントを作成しました。",
   "Messages.FilePickerUnavailable": "この環境ではファイル選択ダイアログを利用できません。",
   "Messages.OpenProjectTitle": "LIBERA FX プロジェクトを開く",
