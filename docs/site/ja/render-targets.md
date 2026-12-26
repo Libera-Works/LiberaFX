@@ -152,9 +152,11 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
 エンジンごとの違いは [エンジンごとの違い](engine-differences.md) を参照してください。
 
+どのエンジンも、エディターと同じスロット **Distortion** から始まります。自分のスロットを持つプロジェクトは、下のとおりに一覧をエンジンへ渡します。
+スロットを一度も変えていないファイルには一覧がありません。そのときエンジンは Distortion を使います。一覧に間違いがあれば、エンジンのログにスロットの名前と間違った値が出ます。
+
 ### Unity でのスロット {#slots-in-unity}
 
-パッケージには既定のスロット一覧（`Runtime/Resources/LiberaRenderTargets.json`）が入っています。
 実行時の API は `LiberaFxRenderTargetSlots` にあります。`SetSlotDefinitions(json)` はスロット一覧を置き換え（エディターの `project.lfxsettings` の中身、`RenderTargets.json`、スロットの配列のどれか）、
 `AutoCreateDefaultSlots`（既定でオン）はすべてのスロットをランタイムが持つテクスチャに結び付けます
 （使うチャンネルが 2 つまでなら RG16F、それより多ければ RGBA16F）。`RegisterRenderTargetFormat(slot, format, scale)`
@@ -165,8 +167,7 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
 ### Unreal でのスロット {#slots-in-unreal}
 
-プラグインには既定のスロット一覧（`Resources/RenderTargets.json`。エディターと同じ Distortion スロット）が
-入っています。**プロジェクト設定** ▸ **プラグイン** ▸ **Libera Render Targets** の設定は 2 つです。
+**プロジェクト設定** ▸ **プラグイン** ▸ **Libera Render Targets** の設定は 2 つです。
 
 - **Slot Definitions：** 既定と違うスロット一覧を使うときの、プロジェクトのスロット一覧です。
   エディターの `project.lfxsettings`（その `renderTargetSlots`）、`RenderTargets.json`、スロットの配列のどれかを指定します。
@@ -187,7 +188,7 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
 ### Godot でのスロット {#slots-in-godot}
 
-GDExtension には既定のスロット一覧（エディターと同じ Distortion スロット）が入っています。レンダラーがスロットへ
+レンダラーがスロットへ
 描くプレイヤーは、それを描くカメラのコンポジターへ Libera のポストプロセスエフェクトを自動で追加するので、
 サンプルでは準備はいりません。スロットの割り当ては **LiberaRenderTargets** の static メソッドで行います
 （GDScript では `ClassDB.class_call_static("LiberaRenderTargets", ...)`）。

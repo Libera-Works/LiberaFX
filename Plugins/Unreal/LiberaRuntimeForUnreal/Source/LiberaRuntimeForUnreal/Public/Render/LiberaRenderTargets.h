@@ -23,7 +23,7 @@ enum class ELiberaRenderTargetFormat : uint8
 };
 
 /** One render target slot of the project (docs/design/post-process.md §1.3): the definitions the editor's project
-    settings hold, shipped with the plugin as Resources/RenderTargets.json (the default list) or set per project. */
+    settings hold, or the default one, Distortion. */
 USTRUCT(BlueprintType)
 struct LIBERARUNTIMEFORUNREAL_API FLiberaRenderTargetSlotDefinition
 {
@@ -49,9 +49,13 @@ struct LIBERARUNTIMEFORUNREAL_API FLiberaRenderTargetSlotDefinition
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     bool bDepthTest = true;
 
-    /** Channels a material author fills (labels of R, G, B, A are not empty), for the auto-created format. */
+    /** Channels a material author fills (labels of R, G, B, A are not empty). */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
     int32 UsedChannels = 4;
+
+    /** The format of the auto-created texture: enough for the used channels. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Render Targets")
+    ELiberaRenderTargetFormat Format = ELiberaRenderTargetFormat::RGBA16F;
 };
 
 /** Project Settings > Plugins > Libera Render Targets. */
@@ -61,9 +65,9 @@ class LIBERARUNTIMEFORUNREAL_API ULiberaRenderTargetSettings final : public UDev
     GENERATED_BODY()
 
 public:
-    /** The project's slot list when it differs from the plugin's defaults: the editor's project.lfxsettings (its
-        "renderTargetSlots"), a RenderTargets.json (an object with "defaultSlots", as the plugin's
-        Resources/RenderTargets.json) or a slot array. Relative paths are relative to the project directory. Empty = the plugin's default list. */
+    /** The project's slot list when it differs from the default one: the editor's project.lfxsettings (its
+        "renderTargetSlots"), a RenderTargets.json (an object with "defaultSlots")
+        or a slot array. Relative paths are relative to the project directory. Empty, or a project file without a list: the default slots (Distortion). */
     UPROPERTY(Config, EditAnywhere, Category = "Render Targets")
     FFilePath SlotDefinitions;
 
@@ -74,7 +78,7 @@ public:
     bool bAutoCreateDefaultSlots = true;
 };
 
-/** The project's slot definitions (the settings' file, else the plugin's Resources/RenderTargets.json). Loaded once
+/** The project's slot definitions (the settings' file, else the default slots of Core). Loaded once
     per process; an unreadable or invalid file leaves the list empty and logs an error. */
 LIBERARUNTIMEFORUNREAL_API const TArray<FLiberaRenderTargetSlotDefinition>& GetLiberaRenderTargetSlots();
 
@@ -83,8 +87,7 @@ LIBERARUNTIMEFORUNREAL_API const TArray<FLiberaRenderTargetSlotDefinition>& GetL
 LIBERARUNTIMEFORUNREAL_API void SetLiberaRenderTargetSlots(TArray<FLiberaRenderTargetSlotDefinition> Slots);
 
 /** Parses a slot list (project.lfxsettings "renderTargetSlots", RenderTargets.json "defaultSlots", or a slot array). False with Error on invalid
-    data (the editor's rules: at most 8 slots, unique names, Add / Max / Alpha / Multiply, EveryFrame / InUse, four
-    channels, finite clear). */
+    data. Core reads it, by the editor's rules. */
 LIBERARUNTIMEFORUNREAL_API bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots,
     FString& OutError);
 

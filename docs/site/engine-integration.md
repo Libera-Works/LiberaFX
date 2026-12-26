@@ -853,6 +853,18 @@ libera_post_process_merge_modules(entries, used, weights, 6, merged, 16, &on);  
 `weights` holds one number for each module, 1 = unchanged. The numbers and values of the modules are in `Core/Shared/PostProcess/Modules.json`, and the
 shaders in `Core/Shared/Shaders/PostModules`. The place of the blur is already a point on the screen of this camera.
 
+What draws into a [render target slot](render-targets.md) needs a texture for each slot and view. Core reads the list of slots from the
+project's `project.lfxsettings`, from a `RenderTargets.json` or from an array of slots:
+
+```c
+LiberaRenderTargetSlot slots[LIBERA_RENDER_TARGET_SLOTS]; uint32_t count = 0; char message[256];
+slots[0].structSize = sizeof slots[0];
+libera_render_target_slots_read(json, byteCount, slots, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message);
+```
+
+Each record holds the name, the blend, the clear value and mode, the depth test and a format that is enough for the slot. A file without a
+list gives the default slot, Distortion. A list with a mistake gives `LIBERA_INVALID_ARGUMENT`, and `message` names the slot and the value.
+
 ### From the node Post Process Screen {#post-process-screen-node}
 
 Preview versions had a node **Post Process Screen**. Replace it with Output Properties:

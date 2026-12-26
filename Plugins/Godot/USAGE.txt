@@ -489,9 +489,8 @@ Render targets
 
 CPU, GPU and Direct Draw sprites (Procedural Material or default sprite
 material) under a Render Texture target draw into their slot, never into the
-scene. The GDExtension embeds the default slot list (RenderTargets.json, a copy
-of Editor/Assets/RenderTargets/RenderTargets.json); every slot gets a texture of each
-view's size unless auto-create is turned off. Bind slots with the static methods
+scene. Without a list of your own there is one slot, Distortion; every slot gets
+a texture of each view's size unless auto-create is turned off. Bind slots with the static methods
 of LiberaRenderTargets:
 
   ClassDB.class_call_static("LiberaRenderTargets", "register_render_target", "Distortion", rd_texture_rid)

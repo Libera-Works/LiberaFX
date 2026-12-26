@@ -25,7 +25,7 @@ struct Target final {
 };
 
 // Add 0, Max 1, Alpha 2, Multiply 3; -1 for any other name.
-auto blendIndex(const std::string& name) -> std::int8_t;
+auto blendIndex(draw::SlotBlend blend) -> std::int8_t;
 
 // A renderer's target as Core describes it (liberafx/engine/Renderer/LbDrawDescription.h, its GPU payload) in Godot's terms; layer:
 // the renderer draws through the slot's layer view. False when it names a slot the project does not define (logged;

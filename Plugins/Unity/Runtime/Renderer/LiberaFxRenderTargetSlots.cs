@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
+using System.Text;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 
@@ -21,11 +21,13 @@ namespace LiberaFx.Unity
         public bool DepthTest { get; internal set; } = true;
         /// <summary>1 + the last channel that carries a label (R and G only: 2).</summary>
         public int UsedChannels { get; internal set; }
+        /// <summary>The format of the automatic texture: enough for the used channels.</summary>
+        internal GraphicsFormat Format { get; set; }
     }
 
     /// <summary>
     /// Render target slots at runtime (docs/design/post-process.md §1.3, §2.1, #112). The project's slot definitions
-    /// ship as Resources/LiberaRenderTargets.json (a copy of the editor's default slot list); SetSlotDefinitions
+    /// come from Core (Distortion, as in a new project of the editor); SetSlotDefinitions
     /// replaces them with a project's own list. The game owns the textures: each slot is bound to a per-camera texture
     /// of a format and resolution scale (RegisterRenderTargetFormat) or copied into the game's RenderTexture after
     /// every camera (RegisterRenderTarget). With AutoCreateDefaultSlots (on by default) every slot is bound to a
@@ -40,7 +42,7 @@ namespace LiberaFx.Unity
     public static partial class LiberaFxRenderTargetSlots
     {
         public const string Distortion = "Distortion"; // the slot that the module Distortion reads
-        public const int MaximumSlots = 8;
+        public const int MaximumSlots = NativeDescriptions.RenderTargetSlots;
 
         sealed class Binding
         {
@@ -50,46 +52,20 @@ namespace LiberaFx.Unity
             internal bool automatic;
         }
 
-        [Serializable] sealed class ChannelJson { public string label; public string range; }
-        [Serializable] sealed class SlotJson
-        {
-            public string name;
-            public ChannelJson[] channels;
-            public string blend;
-            public float[] clear;
-            public string clearMode;
-            public bool depthTest = true;
-        }
-        [Serializable] sealed class FileJson { public SlotJson[] defaultSlots; public SlotJson[] slots; public SlotJson[] renderTargetSlots; }
-
         static LiberaFxRenderTargetSlotDefinition[] definitions;
         static readonly Dictionary<string, Binding> bindings = new Dictionary<string, Binding>(StringComparer.Ordinal);
         static bool bindingsInitialized, autoCreate = true;
 
-        /// <summary>The project's slots: Resources/LiberaRenderTargets.json unless SetSlotDefinitions replaced them.</summary>
+        /// <summary>The project's slots: the default ones (Distortion) unless SetSlotDefinitions replaced them.</summary>
         public static IReadOnlyList<LiberaFxRenderTargetSlotDefinition> Slots
         {
-            get
-            {
-                if (definitions == null)
-                {
-                    var file = Resources.Load<TextAsset>("LiberaRenderTargets");
-                    try { definitions = file ? Parse(file.text) : Array.Empty<LiberaFxRenderTargetSlotDefinition>(); }
-                    catch (Exception error)
-                    {
-                        Debug.LogError("LiberaFX: invalid render target slot definitions (Resources/LiberaRenderTargets.json): " + error.Message);
-                        definitions = Array.Empty<LiberaFxRenderTargetSlotDefinition>();
-                    }
-                    if (!file) Debug.LogError("LiberaFX: Resources/LiberaRenderTargets.json is missing; no render target slot is defined.");
-                }
-                return definitions;
-            }
+            get => definitions ?? (definitions = Parse("{}")); // no list: the default slots, from Core
         }
 
         /// <summary>
         /// Replaces the slot definitions with a project's own: the editor's project.lfxsettings ("renderTargetSlots",
-        /// #216), RenderTargets.json ("defaultSlots"), an object with "slots", or a slot array. null restores the
-        /// shipped defaults.
+        /// #216), RenderTargets.json ("defaultSlots") or a slot array. null restores the
+        /// default slots, and a project file without a list has them too.
         /// Bindings of slots that no longer exist are dropped.
         /// </summary>
         public static void SetSlotDefinitions(string json)
@@ -128,11 +104,12 @@ namespace LiberaFx.Unity
         public static bool RegisterRenderTargetFormat(string slot, GraphicsFormat format, float resolutionScale = 1)
         {
             EnsureBindings();
-            if (Find(slot) == null || format == GraphicsFormat.None || float.IsNaN(resolutionScale) || resolutionScale <= 0 ||
+            var scale = NativeDescriptions.libera_render_target_slot_scale(resolutionScale);
+            if (Find(slot) == null || format == GraphicsFormat.None || scale == 0 ||
                 !SystemInfo.IsFormatSupported(format, FormatUsage.Render))
                 return false;
             Unbind(slot);
-            bindings[slot] = new Binding { format = format, scale = Mathf.Clamp(resolutionScale, 0.0625f, 1) };
+            bindings[slot] = new Binding { format = format, scale = scale };
             return true;
         }
 
@@ -203,7 +180,7 @@ namespace LiberaFx.Unity
             foreach (var slot in Slots)
             {
                 if (bindings.ContainsKey(slot.Name)) continue;
-                var format = slot.UsedChannels <= 2 ? GraphicsFormat.R16G16_SFloat : GraphicsFormat.R16G16B16A16_SFloat;
+                var format = slot.Format;
                 if (!SystemInfo.IsFormatSupported(format, FormatUsage.Render)) format = GraphicsFormat.R16G16B16A16_SFloat;
                 bindings[slot.Name] = new Binding { format = format, automatic = true };
             }
@@ -215,58 +192,35 @@ namespace LiberaFx.Unity
             LiberaFxRenderTargetDraw.ReleaseCameraTextures(slot);
         }
 
-        internal static LiberaFxRenderTargetSlotDefinition[] Parse(string json)
+        // Core reads the list, by the editor's rules (#574).
+        internal static unsafe LiberaFxRenderTargetSlotDefinition[] Parse(string json)
         {
-            if (string.IsNullOrWhiteSpace(json)) throw new InvalidOperationException("The render target slot list is empty.");
-            var text = json.TrimStart();
-            var file = JsonUtility.FromJson<FileJson>(text.StartsWith("[", StringComparison.Ordinal) ? "{\"slots\":" + json + "}" : json);
-            var slots = file?.renderTargetSlots ?? file?.slots ?? file?.defaultSlots ??
-                throw new InvalidOperationException("No slot list (renderTargetSlots, defaultSlots or slots).");
-            if (slots.Length > MaximumSlots) throw new InvalidOperationException("At most " + MaximumSlots + " render target slots.");
-            var result = new List<LiberaFxRenderTargetSlotDefinition>();
-            foreach (var slot in slots)
+            var text = Encoding.UTF8.GetBytes(json);
+            var records = stackalloc NativeRenderTargetSlot[MaximumSlots];
+            records[0].structSize = (uint)sizeof(NativeRenderTargetSlot);
+            var message = stackalloc byte[1024];
+            int result;
+            uint count;
+            fixed (byte* bytes = text) result = NativeDescriptions.libera_render_target_slots_read(bytes, (ulong)text.Length, records, MaximumSlots, out count, message, 1024);
+            if (result != 0)
             {
-                var name = slot?.name ?? "";
-                if (name.Length > 64 || !Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_]*$"))
-                    throw new InvalidOperationException("A render target slot name starts with a letter and has only letters, digits and '_' (at most 64).");
-                if (result.Any(item => item.Name == name)) throw new InvalidOperationException("Render target slot '" + name + "' is defined twice.");
-                if (slot.channels == null || slot.channels.Length != 4)
-                    throw new InvalidOperationException("Render target slot '" + name + "' needs four channels (R, G, B, A).");
-                var used = 0;
-                for (var index = 0; index < 4; ++index)
-                {
-                    var channel = slot.channels[index];
-                    if (channel == null || !string.IsNullOrEmpty(channel.range) && channel.range != "signed" && channel.range != "unit")
-                        throw new InvalidOperationException("Render target slot '" + name + "': each channel is signed or unit.");
-                    if (!string.IsNullOrEmpty(channel.label)) used = index + 1;
-                }
-                if (!TryParseBlend(slot.blend, out var blend))
-                    throw new InvalidOperationException("Render target slot '" + name + "' blends Add, Max, Alpha or Multiply.");
-                var mode = string.IsNullOrEmpty(slot.clearMode) ? "EveryFrame" : slot.clearMode;
-                if (mode != "EveryFrame" && mode != "InUse")
-                    throw new InvalidOperationException("Render target slot '" + name + "' clears EveryFrame or InUse.");
-                if (slot.clear == null || slot.clear.Length != 4 || slot.clear.Any(value => float.IsNaN(value) || Math.Abs(value) > 65504))
-                    throw new InvalidOperationException("Render target slot '" + name + "' needs a finite RGBA clear value.");
-                result.Add(new LiberaFxRenderTargetSlotDefinition
-                {
-                    Name = name, Blend = blend, Clear = new Color(slot.clear[0], slot.clear[1], slot.clear[2], slot.clear[3]),
-                    KeepWhileInUse = mode == "InUse", DepthTest = slot.depthTest, UsedChannels = used
-                });
+                var error = NativeDescriptions.Message(message);
+                throw new InvalidOperationException(error.Length > 0 ? error : "The render target slot list cannot be read (" + (NativeResult)result + ").");
             }
-            return result.ToArray();
-        }
-
-        /// <summary>A package or slot blend name: Add, Max, Alpha or Multiply.</summary>
-        internal static bool TryParseBlend(string name, out LiberaFxRenderTargetBlend blend)
-        {
-            switch (name)
+            var slots = new LiberaFxRenderTargetSlotDefinition[count];
+            for (var index = 0; index < slots.Length; ++index)
             {
-                case "Add": blend = LiberaFxRenderTargetBlend.Add; return true;
-                case "Max": blend = LiberaFxRenderTargetBlend.Max; return true;
-                case "Alpha": blend = LiberaFxRenderTargetBlend.Alpha; return true;
-                case "Multiply": blend = LiberaFxRenderTargetBlend.Multiply; return true;
-                default: blend = LiberaFxRenderTargetBlend.Add; return false;
+                ref var slot = ref records[index];
+                fixed (byte* name = slot.name)
+                    slots[index] = new LiberaFxRenderTargetSlotDefinition
+                    {
+                        Name = NativeDescriptions.Message(name), Blend = (LiberaFxRenderTargetBlend)(slot.blend - 1),
+                        Clear = new Color(slot.clear[0], slot.clear[1], slot.clear[2], slot.clear[3]),
+                        KeepWhileInUse = slot.inUse != 0, DepthTest = slot.depthTest != 0, UsedChannels = (int)slot.usedChannels,
+                        Format = slot.format == 0 ? GraphicsFormat.R16G16_SFloat : GraphicsFormat.R16G16B16A16_SFloat
+                    };
             }
+            return slots;
         }
     }
 }

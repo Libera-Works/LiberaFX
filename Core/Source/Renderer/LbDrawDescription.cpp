@@ -3,6 +3,7 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Particles/LbParticleSort.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Renderer/LbRenderTargetSlots.h"
 #include "LbDrawDescriptionDetail.h"
 #include "../Gpu/LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
@@ -98,12 +99,8 @@ auto Reader::target(const json::Value& value, std::string_view where, Target& ou
         out.slot = std::string(value["slot"].string());
         if (out.slot.empty()) return fail(path, "a renderTexture target names its slot");
         const auto blend = value["blend"];
-        if (blend.isNull()) out.blend = SlotBlend::Slot;
-        else if (blend.string() == "Add") out.blend = SlotBlend::Add;
-        else if (blend.string() == "Max") out.blend = SlotBlend::Max;
-        else if (blend.string() == "Alpha") out.blend = SlotBlend::Alpha;
-        else if (blend.string() == "Multiply") out.blend = SlotBlend::Multiply;
-        else return fail(path, "unknown blend");
+        out.blend = slotBlend(blend.string());
+        if (!blend.isNull() && out.blend == SlotBlend::Slot) return fail(path, "unknown blend");
     }
     else
     {

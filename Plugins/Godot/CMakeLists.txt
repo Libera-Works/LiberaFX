@@ -253,20 +253,6 @@ inline constexpr auto include = R\"LIBERA(
     "${LIBERAFX_METABALL_INCLUDE_TEXT})LIBERA\";
 }
 ")
-# #112: the default render target slots (a copy of Editor/Assets/RenderTargets/RenderTargets.json; --render-targets checks it).
-set(LIBERAFX_RENDER_TARGETS "${CMAKE_CURRENT_SOURCE_DIR}/RenderTargets.json")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_RENDER_TARGETS}")
-file(READ "${LIBERAFX_RENDER_TARGETS}" LIBERAFX_RENDER_TARGETS_TEXT)
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaRenderTargetDefaults.h"
-    "// Generated from RenderTargets.json by CMake. DO NOT EDIT.
-#pragma once
-"
-    "namespace liberafx::godot_adapter::render_targets {
-inline constexpr auto defaultSlotsJson = R\"LIBERA(
-"
-    "${LIBERAFX_RENDER_TARGETS_TEXT})LIBERA\";
-}
-")
 target_include_directories(liberafx_godot PRIVATE
     "${CMAKE_CURRENT_BINARY_DIR}/generated"
     src

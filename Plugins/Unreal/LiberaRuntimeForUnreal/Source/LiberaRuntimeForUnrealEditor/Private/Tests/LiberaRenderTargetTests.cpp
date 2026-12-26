@@ -154,6 +154,10 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         TestTrue(TEXT("A slot array parses"), ParseLiberaRenderTargetSlots(
             TEXT("[{\"name\":\"Mask\",\"channels\":[{\"label\":\"m\"},{},{},{}],\"blend\":\"Max\",\"clear\":[0,0,0,1],\"depthTest\":false}]"),
             slots, error) && slots.Num() == 1 && slots[0].UsedChannels == 1 && !slots[0].bDepthTest);
+        // #574: a project that never changed its slots has no list in its file: the default slot.
+        TestTrue(TEXT("A project file without a slot list has the default slot"), ParseLiberaRenderTargetSlots(
+            TEXT("{\"version\":1,\"sharedPointNames\":[]}"), slots, error) && slots.Num() == 1 && slots[0].Name == DistortionSlot &&
+            slots[0].Format == ELiberaRenderTargetFormat::RG16F);
         // #216: the editor's project.lfxsettings is a slot list as it is (its renderTargetSlots).
         TestTrue(TEXT("project.lfxsettings parses"), ParseLiberaRenderTargetSlots(
             TEXT("{\"version\":1,\"renderTargetSlots\":[{\"name\":\"Glow\",\"channels\":[{},{},{},{}],\"blend\":\"Add\",\"clear\":[0,0,0,0]}],\"sharedPointNames\":[]}"),

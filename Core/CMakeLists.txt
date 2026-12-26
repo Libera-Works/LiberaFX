@@ -86,6 +86,7 @@ add_library(liberafx_runtime STATIC
     Source/Fields/LbWorldFieldExternal.cpp
     Source/Fields/LbWorldFieldSdf.cpp
     Source/Renderer/LbPostProcessModules.cpp
+    Source/Renderer/LbRenderTargetSlots.cpp
     Source/Host/LbSpawnableHostPostProcess.cpp
     Source/PointSets/LbPointSetFreeze.cpp
     Source/PointSets/LbGpuPointSetSource.cpp
@@ -232,7 +233,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropDrawVisibility.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropLodViews.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropStatistics.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropPostProcess.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropPostProcess.cpp Source/Interop/LbInteropRenderTargetSlots.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropParticleFields.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGpuPointSets.cpp)
     target_sources(liberafx_native PRIVATE Source/Renderer/LbInteropRenderGraph.cpp)

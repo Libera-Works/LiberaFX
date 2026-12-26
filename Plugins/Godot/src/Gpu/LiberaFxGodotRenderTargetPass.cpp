@@ -1,5 +1,6 @@
 // Render targets in Godot (#131): slot textures and the RenderTargetSprite draws of one view.
 #include "LiberaFxGodotRenderTargetPass.h"
+#include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "Shaders/LiberaRenderTargetSprite.h"
@@ -382,7 +383,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
                 auto layerSize = Vector2i{};
                 const auto texture = layerTexture(camera, cameraTransform, definition.name, layerSize);
                 auto draw = LayerComposite::Draw{};
-                if (layers_.prepare(rd, framebufferFormat, sprites->blend >= 0 ? sprites->blend : definition.blend, texture, size, draw))
+                if (layers_.prepare(rd, framebufferFormat, sprites->blend >= 0 ? sprites->blend : render_targets::blendIndex(definition.blend), texture, size, draw))
                     prepared.push_back(Prepared{draw.set, draw.pipeline, 3u, draw.push});
                 else if (draw.set.is_valid())
                     rd.free_rid(draw.set);
@@ -443,7 +444,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, kLbAfterTextures + 1, pointSampler_, values.is_valid() ? values : white_));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, kLbAfterTextures + 2, parameters));
             const auto set = rd.uniform_set_create(bindings, shader_, 0);
-            const auto blend = sprites->blend >= 0 ? sprites->blend : definition.blend;
+            const auto blend = sprites->blend >= 0 ? sprites->blend : render_targets::blendIndex(definition.blend);
             const auto drawPipeline = pipeline(rd, blend, framebufferFormat);
             if (!set.is_valid() || !drawPipeline.is_valid())
             {
@@ -466,7 +467,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
         rd.draw_list_end();
         for (const auto& draw : prepared) rd.free_rid(draw.set);
         slot.hasContent = true;
-        if (definition.distortion && !distortion.is_valid())
+        if (definition.name == liberafx::draw::kLbDistortionSlot && !distortion.is_valid())
         {
             distortion = target;
         }

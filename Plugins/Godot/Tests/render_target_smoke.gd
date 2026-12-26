@@ -45,8 +45,8 @@ func run() -> void:
 			ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names") == PackedStringArray(["Glow"]),
 			"project.lfxsettings sets the slot list"):
 		return
-	# Back to the shipped default (Distortion) for the drawing checks below.
-	var defaults := '[{"name":"Distortion","channels":[{"label":"U offset","range":"signed"},{"label":"V offset","range":"signed"},{"label":"","range":"unit"},{"label":"","range":"unit"}],"blend":"Add","clear":[0,0,0,0],"clearMode":"EveryFrame","depthTest":true}]'
+	# #574: a project that never changed its slots has no list in its file: the default slot, Distortion.
+	var defaults := '{"version":1,"sharedPointNames":[]}'
 	if not check(ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", defaults) and
 			ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names") == PackedStringArray([SLOT]),
 			"The default slot list is restored"):

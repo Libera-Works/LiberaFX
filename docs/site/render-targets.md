@@ -175,9 +175,13 @@ also lists the slot names its renderers use (`renderTargetSlots`). See
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 
+Every engine starts with the slot **Distortion**, as the editor does. A project
+that has slots of its own gives its list to the engine, as below. If the file has
+no list, because nobody changed the slots, the engine uses Distortion. If the list has a
+mistake, the engine's log names the slot and the wrong value.
+
 ### Slots in Unity
 
-The package ships the default slot list (`Runtime/Resources/LiberaRenderTargets.json`).
 `LiberaFxRenderTargetSlots` holds the runtime API:
 `SetSlotDefinitions(json)` replaces the slot list (the text of the editor's
 `project.lfxsettings`, a `RenderTargets.json` or a slot array),
@@ -191,8 +195,7 @@ your texture each frame, `UnregisterRenderTarget(slot)` stops drawing it,
 
 ### Slots in Unreal
 
-The plugin ships the default slot list (`Resources/RenderTargets.json`, the
-same Distortion slot as the editor). **Project Settings** ▸ **Plugins** ▸
+**Project Settings** ▸ **Plugins** ▸
 **Libera Render Targets** has two settings:
 
 - **Slot Definitions:** your project's slot list, when it differs from the
@@ -218,8 +221,7 @@ Bind slots with the world subsystem **Libera Render Target Subsystem**
 
 ### Slots in Godot
 
-The GDExtension carries the default slot list (the same Distortion slot as
-the editor). A player whose renderers draw into a slot puts the Libera post
+A player whose renderers draw into a slot puts the Libera post
 process effect on the compositor of the camera that draws it, so you need no
 setup for samples. Bind slots with the static methods of
 **LiberaRenderTargets** (from GDScript:

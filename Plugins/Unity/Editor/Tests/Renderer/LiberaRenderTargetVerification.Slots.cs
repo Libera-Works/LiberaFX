@@ -25,6 +25,9 @@ namespace LiberaFx.Unity.Editor
 
         static void SlotChecks(string pipeline)
         {
+            // #574: a project that never changed its slots has no list in its file: the default slot.
+            LiberaFxRenderTargetSlots.SetSlotDefinitions("{ \"version\": 1, \"sharedPointNames\": [] }");
+            Check(LiberaFxRenderTargetSlots.GetSlotNames() is { Count: 1 } names && names[0] == "Distortion", pipeline + ": a project file without a slot list has the default slot.");
             // #216: the slots come as the editor's project.lfxsettings stores them (an object with renderTargetSlots).
             LiberaFxRenderTargetSlots.SetSlotDefinitions("{ \"version\": 1, \"renderTargetSlots\": " + SlotJson + ", \"sharedPointNames\": [] }");
             Check(LiberaFxRenderTargetSlots.Find("Keep") != null, pipeline + ": project.lfxsettings sets the slot list.");

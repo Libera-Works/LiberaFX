@@ -37,15 +37,7 @@ FName LiberaDrawPlacement::RenderView(const FString& view)
 
 int8 LiberaDrawPlacement::SlotBlendIndex(liberafx::draw::SlotBlend blend)
 {
-    using liberafx::draw::SlotBlend;
-    switch (blend)
-    {
-    case SlotBlend::Add: return LiberaRenderTargetBlendIndex(TEXT("Add"));
-    case SlotBlend::Max: return LiberaRenderTargetBlendIndex(TEXT("Max"));
-    case SlotBlend::Alpha: return LiberaRenderTargetBlendIndex(TEXT("Alpha"));
-    case SlotBlend::Multiply: return LiberaRenderTargetBlendIndex(TEXT("Multiply"));
-    default: return -1;
-    }
+    return int8(int32(blend) - 1); // Slot -1, then ELiberaRenderTargetBlend
 }
 
 void LiberaDrawPlacement::FromDescription(const liberafx::draw::Target& target, const liberafx::draw::Bounds& bounds,

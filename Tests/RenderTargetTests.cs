@@ -139,6 +139,7 @@ public static class RenderTargetTests
         try
         {
             Slots();
+        SharedCases();
             Cards();
             Menus();
             Cpu();
@@ -151,7 +152,6 @@ public static class RenderTargetTests
             DistortionRing();
             GlowingLines();
             BlendOverride();
-            EngineCopies();
         }
         finally
         {
@@ -159,27 +159,12 @@ public static class RenderTargetTests
         }
     }
 
-    /// <summary>
-    /// Engines ship the default slot list beside their plugin (Unreal: Resources/RenderTargets.json, read by
-    /// ULiberaRenderTargetSubsystem; Godot: RenderTargets.json, compiled into the GDExtension; Unity: Runtime/Resources/LiberaRenderTargets.json, read by
-    /// LiberaFxRenderTargetSlots); each copy must equal Editor/Assets/RenderTargets/RenderTargets.json.
-    /// </summary>
-    private static void EngineCopies()
+    private static string RepositoryRoot()
     {
-        string? root = null;
         foreach (var start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
-            for (var directory = new DirectoryInfo(start); directory is not null && root is null; directory = directory.Parent)
-                if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) root = directory.FullName;
-        if (root is null) throw new InvalidOperationException("Run from the repository: the engines' copies of the render target list are compared there.");
-        var source = File.ReadAllText(Path.Combine(root, "Editor", "Assets", "RenderTargets", "RenderTargets.json")).ReplaceLineEndings("\n");
-        foreach (var copy in new[] { Path.Combine("Plugins", "Unreal", "LiberaRuntimeForUnreal", "Resources", "RenderTargets.json"),
-                     Path.Combine("Plugins", "Godot", "RenderTargets.json"),
-                     Path.Combine("Plugins", "Unity", "Runtime", "Resources", "LiberaRenderTargets.json") })
-        {
-            var path = Path.Combine(root, copy);
-            Require(File.Exists(path) && File.ReadAllText(path).ReplaceLineEndings("\n") == source,
-                $"{copy} must be a copy of Editor/Assets/RenderTargets/RenderTargets.json (engines read the default slots from it).");
-        }
+            for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
+                if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) return directory.FullName;
+        throw new InvalidOperationException("Run from the repository: the shared cases of the slot list are read there.");
     }
 
     private static void Slots()
@@ -226,6 +211,51 @@ public static class RenderTargetTests
             "Target order: Framebuffer (only when a renderer draws into it), project slots in order, unknown last; " +
             "free slots exclude those in use.");
         RenderTargets.ResetCurrent();
+    }
+
+    /// <summary>#574: Core reads the same list for the engines. Both readers follow Core/tests/Renderer/RenderTargetSlotCases.json.</summary>
+    private static void SharedCases()
+    {
+        using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "Core", "tests", "Renderer", "RenderTargetSlotCases.json")));
+        var files = file.RootElement.GetProperty("files").EnumerateArray().Where(item => item.GetProperty("file") is { ValueKind: JsonValueKind.Object } root &&
+            root.TryGetProperty("version", out _)).ToArray();
+        var cases = file.RootElement.GetProperty("lists").EnumerateArray().Concat(files).ToArray();
+        Require(cases.Length > 40 && files.Length >= 5, "The shared cases of the slot list are there.");
+        var wrong = new List<string>();
+        foreach (var item in cases)
+        {
+            var name = item.GetProperty("case").GetString();
+            IReadOnlyList<RenderTargetSlot>? slots = null;
+            var error = "";
+            try { slots = item.TryGetProperty("file", out var project) ? Project(project.GetRawText()) : RenderTargets.ParseSlots(item.GetProperty("list").GetRawText()); }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException) { error = ex.Message; }
+            if (item.TryGetProperty("refused", out var refused))
+            {
+                if (slots is not null || !error.Contains(refused.GetString()!, StringComparison.Ordinal)) wrong.Add($"{name}: refused ({refused}), here: {(slots is null ? error : "read")}");
+                continue;
+            }
+            var expected = item.GetProperty("slots").EnumerateArray().ToArray();
+            if (slots is null || slots.Count != expected.Length || !slots.Zip(expected).All(pair => Same(pair.First, pair.Second))) wrong.Add($"{name}: read, here: {error}");
+        }
+        Require(wrong.Count == 0, "The editor reads a slot list as Core does.\n" + string.Join("\n", wrong));
+
+        static IReadOnlyList<RenderTargetSlot> Project(string text)
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"libera-slots-{Guid.NewGuid():N}.lfxsettings");
+            try
+            {
+                File.WriteAllText(path, text);
+                return ProjectSettingsFile.Load(path).EffectiveRenderTargetSlots;
+            }
+            finally { File.Delete(path); }
+        }
+
+        static bool Same(RenderTargetSlot slot, JsonElement expected) =>
+            slot.Name == expected.GetProperty("name").GetString() && slot.Blend == expected.GetProperty("blend").GetString() &&
+            slot.Clear.SequenceEqual(expected.GetProperty("clear").EnumerateArray().Select(value => value.GetDouble())) &&
+            slot.ClearMode == (expected.GetProperty("inUse").GetBoolean() ? RenderTargetSlot.ClearInUse : RenderTargetSlot.ClearEveryFrame) &&
+            slot.DepthTest == expected.GetProperty("depthTest").GetBoolean() &&
+            Enumerable.Range(0, 5).Last(used => used == 0 || slot.Channels[used - 1].Label.Length > 0) == expected.GetProperty("usedChannels").GetInt32();
     }
 
     private static void Cards()

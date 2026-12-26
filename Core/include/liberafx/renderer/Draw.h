@@ -48,6 +48,29 @@ enum { LIBERA_DRAW_TARGET_FRAMEBUFFER = 0, LIBERA_DRAW_TARGET_RENDER_TEXTURE = 1
 enum { LIBERA_DRAW_SLOT_BLEND_SLOT = 0, LIBERA_DRAW_SLOT_BLEND_ADD = 1, LIBERA_DRAW_SLOT_BLEND_MAX = 2,
     LIBERA_DRAW_SLOT_BLEND_ALPHA = 3, LIBERA_DRAW_SLOT_BLEND_MULTIPLY = 4 };
 enum { LIBERA_DRAW_BOUNDS_AUTO = 0, LIBERA_DRAW_BOUNDS_FIXED = 1, LIBERA_DRAW_BOUNDS_CAMERA = 2 };
+/* The project's render target slots (docs/design/post-process.md §9.2): what an effect draws into instead of the screen. The host owns the
+   textures: one for each slot and view, in the format of the record or its own choice. */
+enum { LIBERA_RENDER_TARGET_RG16F = 0, LIBERA_RENDER_TARGET_RGBA16F = 1, LIBERA_RENDER_TARGET_RGBA8 = 2 };
+enum { LIBERA_RENDER_TARGET_SLOTS = 8 }; /* a project has at most this many */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderTargetSlot {
+    uint32_t structSize;
+    uint32_t blend;        /* LIBERA_DRAW_SLOT_BLEND_ADD to _MULTIPLY; a draw's own slotBlend comes first */
+    uint32_t inUse;        /* 0: cleared at the start of every view. 1: kept while an effect draws into the slot */
+    uint32_t depthTest;    /* 1: what is behind the scene is not drawn */
+    uint32_t usedChannels; /* 0 to 4: 1 + the last channel with a label */
+    uint32_t format;       /* LIBERA_RENDER_TARGET_*: enough for the used channels */
+    float clear[4];
+    char name[68];         /* at most 64 letters, digits and '_', then NUL; compare it with case to LIBERA_DRAW_STRING_TARGET_SLOT */
+} LiberaRenderTargetSlot;
+/* Reads a slot list (UTF-8): the editor's project.lfxsettings, a RenderTargets.json, or an array of slots. An
+   object without a list, or json null, gives the default slots (Distortion). Set slots[0].structSize; it is the size of every record.
+   *count is always set. LIBERA_INVALID_ARGUMENT: message (may be null) names the slot and the value that is wrong.
+   LIBERA_INSUFFICIENT_WORK: capacity is smaller than *count, nothing is written. LIBERA_RENDER_TARGET_SLOTS records are enough. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_target_slots_read(const uint8_t* json, uint64_t byteCount,
+    LiberaRenderTargetSlot* slots, uint32_t capacity, uint32_t* count, char* message, uint64_t messageCapacity);
+/* The part of the view's size that a slot's texture gets, 0.0625 to 1, from what the game asks for; 0: refuse it (not above 0). */
+LIBERA_INTEROP_API float LIBERA_INTEROP_CALL libera_render_target_slot_scale(double scale);
+
 /* Which optional parts a draw has (LiberaDrawInfo.flags). */
 enum {
     LIBERA_DRAW_HAS_DRAW_MATRIX = 1u << 0,

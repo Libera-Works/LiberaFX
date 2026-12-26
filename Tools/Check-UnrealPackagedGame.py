@@ -53,8 +53,8 @@ ENOUGH = 'it goes on after its last picture'       # a Shipping game does not re
 MOVING, CHANGE = 0.004, 16
 ALIKE = 4.0                                      # so many times more may one game move than the other: the particles are random
 LEVEL = '/Game/LiberaPackaged/L_Packaged'
-# What the plugin reads from the disk while a game runs: <plugin>/... and the project's own profile (docs/site/scalability.md).
-NEEDED = ('Plugins/LiberaRuntimeForUnreal/Resources/RenderTargets.json', 'Config/LiberaFx.lfxprofile')
+# What the plugin reads from the disk while a game runs: the project's own profile (docs/site/scalability.md).
+NEEDED = ('Config/LiberaFx.lfxprofile',)
 
 
 def sort_sprites(project: Path) -> None:

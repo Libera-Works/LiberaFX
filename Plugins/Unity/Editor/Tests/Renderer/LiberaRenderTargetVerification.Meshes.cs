@@ -81,11 +81,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxDrawSort SlotSort(string slot, int order, string blend)
         {
             var slotBlend = 0u;
-            if (!string.IsNullOrEmpty(blend))
-            {
-                if (!LiberaFxRenderTargetSlots.TryParseBlend(blend, out var parsed)) throw new System.ArgumentException("Unknown blend " + blend);
-                slotBlend = (uint)parsed + 1;
-            }
+            if (!string.IsNullOrEmpty(blend)) slotBlend = (uint)System.Enum.Parse<LiberaFxRenderTargetBlend>(blend) + 1;
             return LiberaFxDrawSort.FromCore(NativeDescriptions.TargetRenderTexture, slotBlend, 0, 0, (uint)order, slot, false, 0, 0,
                 new double[3], new double[3]);
         }

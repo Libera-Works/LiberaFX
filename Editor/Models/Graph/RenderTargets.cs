@@ -22,7 +22,7 @@ public sealed record RenderTargetChannel(string Label = "", string Range = Rende
 /// one per slot name; an unbound slot skips its renderers.
 /// </summary>
 public sealed record RenderTargetSlot(string Name, IReadOnlyList<RenderTargetChannel> Channels, string Blend,
-    IReadOnlyList<double> Clear, bool DepthTest, string ClearMode = RenderTargetSlot.ClearEveryFrame)
+    IReadOnlyList<double> Clear, bool DepthTest = true, string ClearMode = RenderTargetSlot.ClearEveryFrame)
 {
     public const string BlendAdd = "Add";
     public const string BlendMax = "Max";
@@ -88,7 +88,7 @@ public static class RenderTargets
         string.IsNullOrEmpty(name) ? null : Current.FirstOrDefault(slot => slot.Name == name);
 
     public static bool IsSlotName(string? name) =>
-        name is { Length: > 0 and <= 64 } && Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_]*$");
+        name is { Length: > 0 and <= 64 } && Regex.IsMatch(name, @"^[A-Za-z][A-Za-z0-9_]*\z");
 
     public static void Validate(IReadOnlyList<RenderTargetSlot>? slots)
     {

@@ -393,6 +393,11 @@ A slot definition (project data, shipped with the engine plugin like the engine 
   make. Format and size can be set by the game; a material's RGBA is narrowed by the texture format.
 - **Unbound slot = skipped.** When a slot has no texture, every renderer under a Target with that slot and the
   material that reads it see an empty buffer. This is not an error; the debugger lists unbound slots that effects use.
+- **One reader for the engines** (#574): `liberafx::draw::readTargetSlots`, in C `libera_render_target_slots_read`. It gives name, blend,
+  clear value, clear mode, depth test and the format of each slot. A project file without a list gives the default slots, which Core
+  holds; a list that is there and broken is an error that names the slot and the value. The editor has its own reader in C#; both follow the cases in
+  `Core/tests/Renderer/RenderTargetSlotCases.json`. Two names that differ only in upper and lower case are the same name in one list;
+  a renderer finds its slot by the exact name.
 - **Editor preview** allocates preview textures from the slot list at full size, RGBA16F.
 
 ### 9.3 Material RGBA output

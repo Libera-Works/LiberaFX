@@ -161,8 +161,8 @@ Model renderers send the Render Graph colour as per-instance custom data
 Render targets: sprites (CPU, GPU, Direct) with a Procedural or default material
 under a Render Texture target draw into their slot's per-camera texture, not the
 scene (Resources/LiberaRenderTargetSprite.shader; built-in pipeline, or URP with
-LiberaFxPostProcessFeature on the renderer). Slots come from
-Resources/LiberaRenderTargets.json; LiberaFxRenderTargetSlots registers formats,
+LiberaFxPostProcessFeature on the renderer). Without a list
+of your own there is one slot, Distortion; LiberaFxRenderTargetSlots registers formats,
 game textures and slot lists. The Distortion slot feeds the post-process
 composite. Models, ribbons, metaballs and Engine Material sprites under a
 Render Texture target draw into the slot with their own material: the slot

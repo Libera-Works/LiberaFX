@@ -24,8 +24,6 @@ public class LiberaRuntimeForUnreal : ModuleRules
         });
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "MovieScene", "LiberaRuntimeCore", "LiberaGpuRuntime" });
         PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "Renderer", "RHI", "Json", "Projects", "MeshDescription", "StaticMeshDescription", "ImageCore" });
-        // #112: the project's render target slot definitions ship with the plugin (Resources/RenderTargets.json).
-        RuntimeDependencies.Add("$(PluginDir)/Resources/RenderTargets.json");
         // The project's platform profile (docs/site/scalability.md): a package takes only .ini files from Config by itself, so the game would run without its limits.
         if (Target.Type != TargetType.Editor && Target.ProjectFile != null)
         {

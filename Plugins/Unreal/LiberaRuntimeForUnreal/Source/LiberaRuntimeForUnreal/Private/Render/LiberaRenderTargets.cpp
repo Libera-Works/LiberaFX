@@ -3,109 +3,44 @@
 #include "Render/LiberaRenderTargets.h"
 
 #include "LiberaRenderTargetRegistry.h"
-#include "Dom/JsonObject.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
-#include "Interfaces/IPluginManager.h"
-#include "Internationalization/Regex.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "RenderGraphBuilder.h"
 #include "RenderingThread.h"
 #include "SceneView.h"
-#include "Serialization/JsonReader.h"
-#include "Serialization/JsonSerializer.h"
 #include "TextureResource.h"
+
+#include "liberafx/engine/Renderer/LbRenderTargetSlots.h"
+#include <string>
+#include <string_view>
+#include <vector>
+
+static_assert(uint8(ELiberaRenderTargetFormat::RG16F) == uint8(liberafx::draw::SlotFormat::RG16F) &&
+    uint8(ELiberaRenderTargetFormat::RGBA8) == uint8(liberafx::draw::SlotFormat::RGBA8), "Core's formats of a slot");
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderTargets, Log, All);
 
 namespace
 {
-constexpr int32 MaximumSlots = 8;
 const TCHAR* Distortion = TEXT("Distortion"); // the slot that the module Distortion reads (#526)
-
-bool ReadSlot(const TSharedPtr<FJsonObject>& object, FLiberaRenderTargetSlotDefinition& slot, FString& error)
-{
-    auto name = FString{};
-    if (!object || !object->TryGetStringField(TEXT("name"), name) || name.Len() > 64 ||
-        !FRegexMatcher(FRegexPattern(TEXT("^[A-Za-z][A-Za-z0-9_]*$")), name).FindNext())
-    {
-        error = TEXT("A render target slot name starts with a letter and has only letters, digits and '_' (at most 64).");
-        return false;
-    }
-    slot.Name = FName(*name);
-    const TArray<TSharedPtr<FJsonValue>>* channels = nullptr;
-    if (!object->TryGetArrayField(TEXT("channels"), channels) || channels->Num() != 4)
-    {
-        error = FString::Printf(TEXT("Render target slot '%s' needs four channels (R, G, B, A)."), *name);
-        return false;
-    }
-    slot.UsedChannels = 0;
-    for (auto index = 0; index < 4; ++index)
-    {
-        const auto channel = (*channels)[index].IsValid() && (*channels)[index]->Type == EJson::Object ? (*channels)[index]->AsObject() : nullptr;
-        auto label = FString{}, range = FString{};
-        if (!channel || (channel->HasField(TEXT("range")) && (!channel->TryGetStringField(TEXT("range"), range) ||
-                (range != TEXT("signed") && range != TEXT("unit")))))
-        {
-            error = FString::Printf(TEXT("Render target slot '%s': each channel is signed or unit."), *name);
-            return false;
-        }
-        if (channel->TryGetStringField(TEXT("label"), label) && !label.IsEmpty()) slot.UsedChannels = index + 1;
-    }
-    if (!object->TryGetStringField(TEXT("blend"), slot.Blend) || LiberaRenderTargetBlendIndex(slot.Blend) < 0)
-    {
-        error = FString::Printf(TEXT("Render target slot '%s' blends Add, Max, Alpha or Multiply."), *name);
-        return false;
-    }
-    slot.ClearMode = TEXT("EveryFrame");
-    if (object->HasField(TEXT("clearMode")) && (!object->TryGetStringField(TEXT("clearMode"), slot.ClearMode) ||
-        (slot.ClearMode != TEXT("EveryFrame") && slot.ClearMode != TEXT("InUse"))))
-    {
-        error = FString::Printf(TEXT("Render target slot '%s' clears EveryFrame or InUse."), *name);
-        return false;
-    }
-    const TArray<TSharedPtr<FJsonValue>>* clear = nullptr;
-    double values[4]{};
-    if (!object->TryGetArrayField(TEXT("clear"), clear) || clear->Num() != 4)
-    {
-        error = FString::Printf(TEXT("Render target slot '%s' needs a finite RGBA clear value."), *name);
-        return false;
-    }
-    for (auto index = 0; index < 4; ++index)
-    {
-        if (!(*clear)[index].IsValid() || !(*clear)[index]->TryGetNumber(values[index]) || !FMath::IsFinite(values[index]) ||
-            FMath::Abs(values[index]) > 65504)
-        {
-            error = FString::Printf(TEXT("Render target slot '%s' needs a finite RGBA clear value."), *name);
-            return false;
-        }
-    }
-    slot.Clear = FLinearColor(float(values[0]), float(values[1]), float(values[2]), float(values[3]));
-    slot.bDepthTest = true;
-    object->TryGetBoolField(TEXT("depthTest"), slot.bDepthTest);
-    return true;
-}
 
 TArray<FLiberaRenderTargetSlotDefinition> LoadSlots()
 {
     auto path = FString{};
+    auto json = FString(TEXT("{}")); // no list: the default slots
+    auto slots = TArray<FLiberaRenderTargetSlotDefinition>{};
+    auto error = FString{};
     if (const auto* settings = GetDefault<ULiberaRenderTargetSettings>(); settings && !settings->SlotDefinitions.FilePath.IsEmpty())
     {
         path = settings->SlotDefinitions.FilePath;
         if (FPaths::IsRelative(path)) path = FPaths::Combine(FPaths::ProjectDir(), path);
-    }
-    else if (const auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal")))
-    {
-        path = FPaths::Combine(plugin->GetBaseDir(), TEXT("Resources"), TEXT("RenderTargets.json"));
-    }
-    auto json = FString{};
-    auto slots = TArray<FLiberaRenderTargetSlotDefinition>{};
-    auto error = FString{};
-    if (path.IsEmpty() || !FFileHelper::LoadFileToString(json, *path))
-    {
-        UE_LOG(LogLiberaRenderTargets, Error, TEXT("Cannot read the render target slot definitions '%s'; no slot is defined."), *path);
-        return slots;
+        if (!FFileHelper::LoadFileToString(json, *path))
+        {
+            UE_LOG(LogLiberaRenderTargets, Error, TEXT("Cannot read the render target slot definitions '%s'; no slot is defined."), *path);
+            return slots;
+        }
     }
     if (!ParseLiberaRenderTargetSlots(json, slots, error))
     {
@@ -133,61 +68,32 @@ ELiberaRenderTargetBlend Blend(const FString& blend)
 
 int8 LiberaRenderTargetBlendIndex(const FString& Blend)
 {
-    return Blend == TEXT("Add") ? int8(ELiberaRenderTargetBlend::Add) : Blend == TEXT("Max") ? int8(ELiberaRenderTargetBlend::Max)
-        : Blend == TEXT("Alpha") ? int8(ELiberaRenderTargetBlend::Alpha) : Blend == TEXT("Multiply") ? int8(ELiberaRenderTargetBlend::Multiply)
-        : int8(-1);
+    const auto utf8 = FTCHARToUTF8(*Blend);
+    return int8(int32(liberafx::draw::slotBlend(std::string_view(utf8.Get(), utf8.Length()))) - 1);
 }
 
 bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots, FString& OutError)
 {
     OutSlots.Reset();
-    auto root = TSharedPtr<FJsonValue>{};
-    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), root) || !root.IsValid())
+    const auto utf8 = FTCHARToUTF8(*Json);
+    auto slots = std::vector<liberafx::draw::TargetSlot>{};
+    auto error = std::string{};
+    if (!liberafx::draw::readTargetSlots(std::string_view(utf8.Get(), utf8.Length()), slots, error))
     {
-        OutError = TEXT("The slot list is not JSON.");
+        OutError = UTF8_TO_TCHAR(error.c_str());
         return false;
     }
-    const TArray<TSharedPtr<FJsonValue>>* list = nullptr;
-    if (root->Type == EJson::Object)
+    const TCHAR* const blends[] = {TEXT("Add"), TEXT("Max"), TEXT("Alpha"), TEXT("Multiply")};
+    for (const auto& slot : slots)
     {
-        // #216: the editor's project.lfxsettings carries "renderTargetSlots"; RenderTargets.json "defaultSlots".
-        if (!root->AsObject()->TryGetArrayField(TEXT("renderTargetSlots"), list) &&
-            !root->AsObject()->TryGetArrayField(TEXT("defaultSlots"), list))
-        {
-            OutError = TEXT("A slot list object needs \"defaultSlots\" (RenderTargets.json) or \"renderTargetSlots\" (project.lfxsettings).");
-            return false;
-        }
-    }
-    else if (root->Type == EJson::Array)
-    {
-        list = &root->AsArray();
-    }
-    if (!list)
-    {
-        OutError = TEXT("A slot list is an array or a RenderTargets.json object.");
-        return false;
-    }
-    if (list->Num() > MaximumSlots)
-    {
-        OutError = FString::Printf(TEXT("A project defines at most %d render target slots."), MaximumSlots);
-        return false;
-    }
-    for (const auto& value : *list)
-    {
-        auto slot = FLiberaRenderTargetSlotDefinition{};
-        if (!ReadSlot(value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr, slot, OutError))
-        {
-            OutSlots.Reset();
-            return false;
-        }
-        // FName comparison ignores case, as the editor's rule.
-        if (OutSlots.ContainsByPredicate([&](const auto& item) { return item.Name == slot.Name; }))
-        {
-            OutError = FString::Printf(TEXT("Render target slot '%s' is defined twice."), *slot.Name.ToString());
-            OutSlots.Reset();
-            return false;
-        }
-        OutSlots.Add(MoveTemp(slot));
+        auto& out = OutSlots.AddDefaulted_GetRef();
+        out.Name = FName(UTF8_TO_TCHAR(slot.name.c_str()));
+        out.Blend = blends[int32(slot.blend) - 1];
+        out.Clear = FLinearColor(slot.clear[0], slot.clear[1], slot.clear[2], slot.clear[3]);
+        out.ClearMode = slot.inUse ? TEXT("InUse") : TEXT("EveryFrame");
+        out.bDepthTest = slot.depthTest;
+        out.UsedChannels = slot.usedChannels;
+        out.Format = ELiberaRenderTargetFormat(slot.format);
     }
     return true;
 }
@@ -388,7 +294,7 @@ void ULiberaRenderTargetSubsystem::Initialize(FSubsystemCollectionBase& Collecti
         for (const auto& slot : GetLiberaRenderTargetSlots())
         {
             auto binding = FBinding{};
-            binding.Format = slot.UsedChannels <= 2 ? ELiberaRenderTargetFormat::RG16F : ELiberaRenderTargetFormat::RGBA16F;
+            binding.Format = slot.Format;
             Bindings.Add(slot.Name, MoveTemp(binding));
         }
     }
@@ -411,12 +317,11 @@ ULiberaRenderTargetSubsystem* ULiberaRenderTargetSubsystem::Find(const UWorld* W
 
 bool ULiberaRenderTargetSubsystem::RegisterRenderTargetFormat(FName Slot, ELiberaRenderTargetFormat Format, float ResolutionScale)
 {
-    if (!GetLiberaRenderTargetSlots().ContainsByPredicate([&](const auto& item) { return item.Name == Slot; }) ||
-        !FMath::IsFinite(ResolutionScale) || ResolutionScale <= 0)
-        return false;
+    const auto scale = liberafx::draw::targetSlotScale(ResolutionScale);
+    if (scale == 0 || !GetLiberaRenderTargetSlots().ContainsByPredicate([&](const auto& item) { return item.Name == Slot; })) return false;
     auto& binding = Bindings.FindOrAdd(Slot);
     binding.Format = Format;
-    binding.Scale = FMath::Clamp(ResolutionScale, 0.0625f, 1.0f);
+    binding.Scale = scale;
     binding.Texture.Reset();
     PublishBindings();
     return true;

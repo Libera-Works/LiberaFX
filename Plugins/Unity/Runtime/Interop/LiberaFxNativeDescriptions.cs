@@ -251,6 +251,15 @@ namespace LiberaFx.Unity
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeRenderTargetSlot
+    {
+        public uint structSize;
+        public uint blend, inUse, depthTest, usedChannels, format;
+        public fixed float clear[4];
+        public fixed byte name[68];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct NativeDrawResource
     {
         public uint structSize;
@@ -404,6 +413,13 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_describe(byte* json, ulong byteCount, uint includePreview, uint featureLevel, out IntPtr description,
             byte* message, ulong messageCapacity);
+        // #574 the project's render target slots
+        internal const int RenderTargetSlots = 8;
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_target_slots_read(byte* json, ulong byteCount, NativeRenderTargetSlot* slots, uint capacity,
+            out uint count, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern float libera_render_target_slot_scale(double scale);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_material_parameter_constants(NativeMaterialParameterPass* pass, NativeMaterialParameterBlock* blocks,
             uint blockCount, NativeMaterialParameterConstants* constants);
@@ -459,7 +475,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuTopologyInfo>(408); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(36); Check<NativeGpuFluid2DSettings>(540);
             Check<NativeGpuFluid3DSettings>(664); Check<NativeGpuFluidInfo>(248); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);
-            Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(296);
+            Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeRenderTargetSlot>(108); Check<NativeDrawRibbon>(296);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
             Check<NativeMaterialParameterBlock>(28); Check<NativeMaterialParameterPass>(64); Check<NativeMaterialParameterConstants>(752);
             layoutChecked = true;

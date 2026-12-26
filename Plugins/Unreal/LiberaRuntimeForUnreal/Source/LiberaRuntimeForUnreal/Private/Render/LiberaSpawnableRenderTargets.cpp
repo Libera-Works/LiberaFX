@@ -40,7 +40,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderTarget(const liberafx::draw::
     slot = FName(*name);
     if (blend) *blend = LiberaDrawPlacement::SlotBlendIndex(target.blend);
     if (!GetLiberaRenderTargetSlots().ContainsByPredicate([&](const auto& item) { return item.Name == slot; }))
-        return Fail(FString::Printf(TEXT("This project has no render target slot '%s' (Resources/RenderTargets.json or Project "
+        return Fail(FString::Printf(TEXT("This project has no render target slot '%s' (Project "
             "Settings > Libera Render Targets): define it as in the editor's project settings."), *name));
     return true;
 }

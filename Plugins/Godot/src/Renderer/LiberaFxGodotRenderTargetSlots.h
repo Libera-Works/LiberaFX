@@ -12,6 +12,7 @@
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
 
+#include "liberafx/engine/Renderer/LbRenderTargetSlots.h"
 #include "liberafx/renderer/Procedural.h"
 
 #include <array>
@@ -22,18 +23,10 @@
 
 namespace liberafx::godot_adapter::render_targets {
 
-enum class Format : std::int32_t { RG16F = 0, RGBA16F = 1, RGBA8 = 2 };
+using Format = liberafx::draw::SlotFormat;
 
-// A slot of the project (RenderTargets.json "defaultSlots", or the game's set_slot_definitions).
-struct SlotDefinition final {
-    std::string name;
-    std::int8_t blend = 0; // Add, Max, Alpha, Multiply
-    std::array<float, 4> clear{};
-    bool inUse = false; // clearMode InUse: kept while any effect draws into it
-    bool depthTest = true;
-    bool distortion = false; // the module Distortion reads it (#526)
-    std::int32_t usedChannels = 4;
-};
+// A slot of the project (RenderTargets.json "defaultSlots", or the game's set_slot_definitions), as Core reads it (#574).
+using SlotDefinition = liberafx::draw::TargetSlot;
 
 // How a bound slot is drawn: its definition, and the game's format and resolution scale of the per-view texture,
 // or the game's own RenderingDevice texture (drawn at that texture's size).

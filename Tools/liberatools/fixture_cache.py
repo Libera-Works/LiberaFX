@@ -33,8 +33,6 @@ READ_ANYWAY = (
     'Plugins/Godot/Tests/CreateRibbonSmokeFixture.py', 'Plugins/Godot/Tests/clock.lfxproj',
     'Plugins/Godot/shaders/params/*', 'Plugins/Unity/Runtime/LiberaParams/*',   # --material-parameter-fixtures compares them
     'Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/*',
-    'Plugins/Godot/RenderTargets.json', 'Plugins/Unity/Runtime/Resources/LiberaRenderTargets.json',
-    'Plugins/Unreal/LiberaRuntimeForUnreal/Resources/RenderTargets.json',
     'Tools/Packaging/Native/*', 'Tools/liberatools/*.py', '.agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py')
 # The C# files with a string that starts with a folder of NOT_READ, and how many such lines each has. All were read: what a fixture
 # writer opens is in READ_ANYWAY, the rest belongs to other tests or is only text. A new line means no key until somebody looked.
@@ -46,7 +44,7 @@ REVIEWED = {
     'SDK/LiberaFx.Shaders.Backends/BuiltInBackends.cs': 3, 'Tests/ConstraintTests.cs': 1, 'Tests/EngineCoordinateTests.cs': 5, 'Tests/EngineRendererTests.cs': 8,
     'Tests/GodotEditorPreviewTests.cs': 1, 'Tests/NodePackHandlerSampleTests.cs': 1, 'Tests/NoiseDocumentationCapture.cs': 1, 'Tests/GodotPackagePreviewTests.cs': 2, 'Tests/GpuProgramExportTests.cs': 1,
     'Tests/MaterialParameterFixtures.cs': 1, 'Tests/NodeAvailabilityTests.cs': 1, 'Tests/RenderParticleCustomTests.cs': 2,
-    'Tests/NodePackSampleTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/RenderTargetTests.cs': 3, 'Tests/ShaderSdkTests.cs': 3, 'Tests/ThirdPartyNoticesTests.cs': 3,
+    'Tests/NodePackSampleTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/ShaderSdkTests.cs': 3, 'Tests/ThirdPartyNoticesTests.cs': 3,
     'Tests/EditorDocumentationCapture.cs': 1, 'Tests/ParticleParityTests.cs': 2,
     'Tests/CheckedInGpuProgramTests.cs': 1, 'Tests/ShippedSampleTests.cs': 4}
 
