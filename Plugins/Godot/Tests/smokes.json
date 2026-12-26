@@ -535,8 +535,8 @@
           "to": "ReferenceMagicCircle.lfxp"
         },
         {
-          "from": "samples/ReferencePortal.lfxp",
-          "to": "ReferencePortal.lfxp"
+          "from": "samples/SparkPortal.lfxp",
+          "to": "SparkPortal.lfxp"
         },
         {
           "from": "samples/ReferenceTrail.lfxp",

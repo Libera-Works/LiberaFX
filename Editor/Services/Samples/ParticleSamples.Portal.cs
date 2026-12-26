@@ -7,11 +7,12 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Samples;
 
-// #557 ReferencePortal: a ring of sparks that opens, burns and closes in a loop. A few curves over the second of the loop (root graph) drive every
+// #557 SparkPortal: a ring of sparks that opens, burns and closes in a loop. A few curves over the second of the loop (root graph) drive every
 // layer: the ring's radius, how many sparks are born and how hard they are thrown. A spark is held on the circle for a moment and then let go, so it
 // flies off along the tangent. The other place inside is one Procedural Material that is drawn as seen from the camera through a window.
 public static partial class ParticleSamples
 {
+    public const string SparkPortalName = "SparkPortal";
     private const double PortalHeight = 1.75, PortalRadius = 1.4, PortalLoop = 7.6, PortalCatches = .85;
 
     /// <summary>The output of a node, or a number.</summary>
@@ -127,7 +128,7 @@ public static partial class ParticleSamples
             Heat = [(0, 1), (.4, .7), (.75, .42), (1, 0)]
         }, thrown);
         PortalLights(root, fire);
-        root.Comment("Reference · Portal (looping)\nA ring of sparks.\n火花の輪のポータル。");
+        root.Comment("SparkPortal · a portal of sparks (looping)\nA ring of sparks.\n火花の輪のポータル。");
         return root.Graph;
     }
 
@@ -177,7 +178,9 @@ public static partial class ParticleSamples
     private static void PortalRing(Builder root, PortalShape shape, Val second, Val hard, Val grows)
     {
         root.Block("Points of the ring", "64 points on the bent ring, computed once. Every spark and every light reads its place from them (Attribute Graph, Point Set \"Ring\").\n" +
-            "曲がった輪の上の 64 個の点で、計算は 1 回だけです。火花と光は、すべてここから位置を読みます（Attribute Graph の Point Set「Ring」）。");
+            "Why particles that nobody sees: the graph of a GPU particle cannot take a value of the Effect Graph yet, but it can read a Point Set.\n" +
+            "曲がった輪の上の 64 個の点で、計算は 1 回だけです。火花と光は、すべてここから位置を読みます（Attribute Graph の Point Set「Ring」）。\n" +
+            "見えない粒を使う理由：GPU パーティクルのグラフは、Effect Graph の値をまだ受け取れません。Point Set なら読めます。");
         var spawn = new FireStage(update: false);
         spawn.G.Block("Place", "They start at the emitter; Update puts them on the ring.\nエミッターの位置で生まれ、Update が輪の上に置きます。");
         spawn.AtEmitter(null, null);
@@ -623,11 +626,12 @@ public static partial class ParticleSamples
         var far = Do(root, "Divide", "Far view", ("a", wide), ("b", away));
         var near = Do(root, "Add", "Near view", ("a", far), ("b", Do(root, "Divide", "Nearer things", ("a", wide), ("b", 14))));
         var noise = root.AddProcedural("ProceduralTexture", "Clouds, stars and ridges", PortalPlaceNoise());
+        var full = Do(root, "Divide", "Part of the full size", ("a", shape.Radius), ("b", PortalRadius));
         var recipe = PortalPlace(reach, out var window, out var look, out var first, out var second);
         var material = root.AddProcedural("ProceduralMaterial", "The other place", recipe);
         root.Wire(noise, material, "texture0", "value");
         foreach (var (value, at) in new[] { (far, 0), (near, 1), (aside, 2), (down, 3) }) Feed(root, material, MaterialPin(material, window, at), value);
-        Feed(root, material, MaterialPin(material, look, 0), bright); Feed(root, material, MaterialPin(material, look, 1), shown);
+        Feed(root, material, MaterialPin(material, look, 0), bright); Feed(root, material, MaterialPin(material, look, 1), shown); Feed(root, material, MaterialPin(material, look, 2), full);
         FeedShape(root, material, recipe, first, second, shape);
         PortalSquare(root, "Other place", shape, reach, material, .01);
     }
@@ -639,7 +643,7 @@ public static partial class ParticleSamples
         var clouds = steps.Noise("Clouds", "fbm", 0, 5, 5, 3, 5, .5f);
         var stars = steps.Lines("Only the middle of a cell", steps.Noise("Stars", "worleyF1", 0, 26, 26, 8), false, (0, 1), (.03, .6), (.075, 0), (1, 0));
         var ridges = steps.Noise("Ridges", "ridged", 0, 4, 4, 12, 5, .5f);
-        return steps.Result(steps.Add(41, "One in each color", [clouds, stars, ridges]), 512);
+        return steps.Result(steps.Add(42, "One in each color", [clouds, stars, ridges, steps.Add(1, "Opaque", [], [1, 1, 1, 1])]), 512);
     }
 
     private static ProceduralRecipe PortalPlace(double reach, out Guid window, out Guid look, out uint first, out uint second)
@@ -653,10 +657,12 @@ public static partial class ParticleSamples
         uint Channel(string name, uint of, int which) => s.Add(28, name, [of], [which]);
         uint Mix(string name, uint a, uint b, uint by) => Plus(name, Times(name + ": one", a, s.Add(25, name + ": rest", [by])), Times(name + ": other", b, by));
 
-        // The window, bent a little at its edge.
+        // The window, bent a little at its edge: where the edge of the full ring is, in metres. A small ring is a small hole before the same place, which stays as it is.
         var round = PortalStraight(s, reach, 1.06, out first, out second);
         var from = s.Add(5, "Distance from the middle", [round], [.5f, .5f, 2]);
         var plain = s.Add(5, "Distance, of the picture", [0], [.5f, .5f, (float)(2 * reach / 1.06)]);
+        var opens = s.Add(1, "Brightness, hole and size", [], [1, -.5f, 1, 0]);
+        plain = Times("Distance, of the full ring", plain, Channel("Part of the full size", opens, 2));
         var place = Times("Bent at the edge", Times("Upright", Less("Place in the window", 0, Number(.5, .5)), Number(1, -1)), s.Curve("Bend", plain, (0, 1), (.6, 1), (.8, .96), (1, .85)));
         var view = s.Add(1, "View", [], [.5f, .6f, 0, 0]);
         var aside = s.Add(40, "Look aside and down", [Channel("Aside", view, 2), Channel("Down", view, 3)]);
@@ -690,14 +696,13 @@ public static partial class ParticleSamples
         var ground = Misty("Near rocks", near, (.0015f, .0025f, .004f), (.003f, .006f, .011f), .6f, .8f);
         scene = Ridge(scene, "Near rocks", near, .8, .31, .15, -.235, .006, ground);
         // The fire of the ring on what is close to the edge.
-        scene = Plus("Fire at the edge", scene, Times("Fire light", Number(.9, .24, .035), s.Curve("Near the ring", from, (.55, 0), (.8, .07), (.95, .45))));
+        scene = Plus("Fire at the edge", scene, Times("Fire light", Number(.9, .24, .035, 0, "Color of the fire"), s.Curve("Near the ring", from, (.55, 0), (.8, .07), (.95, .45))));
         var edge = s.Lines("Edge of the window", Plus("Uneven edge", from, Times("How uneven", Less("Around 0", clouds, Same(.5)), Same(.12))), false, (0, 1), (.9, 1), (.97, 0), (1, 0));
-        var opens = s.Add(1, "Brightness and hole", [], [1, -.5f, 0, 0]);
         // It spreads from the burning rim to the middle, with a torn edge.
         var spreads = s.Add(26, "Spreads from the rim", [Less("Outside of the hole", Plus("Torn", from, Times("How torn", Less("Clouds around 0", clouds, Same(.5)), Same(.55))), Channel("Hole", opens, 1))], [0, .3f]);
         var recipe = s.Material(s.Add(29, "Only inside", [Times("Gets bright", scene, Channel("Brightness", opens, 0)), Times("Opens", edge, spreads)]), "alpha");
         look = recipe.Operations[opens - 1].Id;
-        recipe.Operations[opens - 1] = recipe.Operations[opens - 1] with { Exposed = 3 };
+        recipe.Operations[opens - 1] = recipe.Operations[opens - 1] with { Exposed = 7 };
         foreach (var step in new[] { first, second }) recipe.Operations[step - 1] = recipe.Operations[step - 1] with { Exposed = 15 };
         window = recipe.Operations[view - 1].Id;
         recipe.Operations[view - 1] = recipe.Operations[view - 1] with { Exposed = 15 };

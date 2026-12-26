@@ -15,7 +15,7 @@ public static partial class ParticleSamples
     // A computed property: Names (another part of this class) reads it while its own static fields initialise.
     public static IReadOnlyList<string> ReferenceNames =>
         ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion",
-         "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferencePortal", "ReferenceTrail",
+         "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceTrail",
          "ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame", "ReferenceMagicFire"];
 
     // Circle stands upright (XY), as the node makes it; GroundCircle is the same circle laid on the ground (XZ).
@@ -240,8 +240,6 @@ public static partial class ParticleSamples
                     "opposite directions by Instance Age, a soft round glow just above the ground and motes rising from the rim.\n" +
                     "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面のすぐ上にやわらかい丸い光があり、縁から光の粒が上がります。");
                 break;
-            case "ReferencePortal":
-                return SparkPortal();
             case "ReferenceTrail":
                 AddReferenceTrail(root);
                 root.Comment("Reference · Trail (looping)\nA glowing head circles and bobs (position from Instance Age). Ribbon " +

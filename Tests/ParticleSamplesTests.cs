@@ -74,7 +74,7 @@ internal static class ParticleSamplesTests
 
     public static void Run()
     {
-        foreach (var name in new[] { "ReferenceMagicCircle", "ReferencePortal", "ReferenceAura" }) RequireAtOwner(name, ParticleSamples.Create(name));
+        foreach (var name in new[] { "ReferenceMagicCircle", ParticleSamples.SparkPortalName, "ReferenceAura" }) RequireAtOwner(name, ParticleSamples.Create(name));
         foreach (var name in ParticleSamples.Names)
         {
             Console.WriteLine("Validating particle sample: " + name);
@@ -256,6 +256,7 @@ internal static class ParticleSamplesTests
         }
         ReferenceEffects();
         SwordTrailAtThirtyFrames();
+        SparkPortalTests.Run(); // #557
         ScanDomeTests.Run(); // #476
         WaterMagicTests.Run(); // #489
         ToonSmokeTests.Run(); // #468

@@ -6728,6 +6728,8 @@
       "summary": "The everyday effects of other engines built with the Effect Graph only (#163): fire, smoke, sparks, explosion, hit, muzzle flash, magic circle, rain and snow, portal, trail, landing dust, splash, aura, beam and magic fire, played in the three engines.",
       "paths": [
         "Editor/Services/Samples/ParticleSamples.Reference.cs",
+        "Editor/Services/Samples/ParticleSamples.Portal.cs",
+        "Tests/SparkPortalTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaReferenceEffectsTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaReferenceEffectsVerification.cs",
         "Plugins/Godot/Tests/reference_effects_smoke.gd"

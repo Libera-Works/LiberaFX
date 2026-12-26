@@ -657,6 +657,12 @@ internal static class Program
             ProceduralDocumentationCapture.Capture(proceduralDocumentationDirectory);
             return;
         }
+        if (args is ["--spark-portal"])
+        {
+            InitializeIsolatedUi();
+            SparkPortalTests.Run();
+            return;
+        }
         if (args is ["--energy-ball"] or ["--energy-ball", _])
         {
             InitializeIsolatedUi();

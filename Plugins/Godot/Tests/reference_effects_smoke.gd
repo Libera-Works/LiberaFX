@@ -11,9 +11,9 @@ extends SceneTree
 # next to this script (smokes.json lists them).
 
 const NAMES := ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion",
-	"ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferencePortal", "ReferenceTrail",
+	"ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceTrail",
 	"ReferenceLandingDust", "ReferenceSplash", "ReferenceAura", "ReferenceBeam", "ReferenceToonFlame",
-	"ReferenceMagicFire", "SimpleFlame", "CandleFlame", "FlameInWind", "GpuRibbonSleeve"]
+	"ReferenceMagicFire", "SimpleFlame", "CandleFlame", "FlameInWind", "GpuRibbonSleeve", "SparkPortal"]
 
 
 func _initialize() -> void:
