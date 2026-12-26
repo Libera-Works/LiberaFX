@@ -161,7 +161,7 @@ def godot_repository(root: Path) -> Path:
 def godot_silence(root: Path, arguments: list) -> None:
     """A smoke that printed FAIL has failed, also with exit code 0. When it then writes nothing more it is ended; one that goes on, or is only slow, is not."""
     bench = Bench(root / 'bench', 'run-godot-smokes', [
-        {'when': 'bad.gd', 'out': ['FAIL one: two'], 'sleep': 60},
+        {'when': 'bad.gd', 'out': ['ENDED child: exit -1073741819 (0xC0000005) (known, #243: x): --path x --import', 'FAIL one: two'], 'sleep': 60},
         {'when': 'crash.gd', 'out': ['ENDED child: exit -1073741819 (0xC0000005): --path x'], 'err': 'ERROR: FAIL: three', 'sleep': 60},
         {'when': 'skipped.gd', 'out': ['FAIL first'], 'later': ['ok a', 'ok b', 'ok c', 'FAIL last'], 'exit': 1},
         {'when': 'good.gd', 'out': ['FAIL one', 'the end'], 'image': True},
@@ -177,6 +177,7 @@ def godot_silence(root: Path, arguments: list) -> None:
     check((root / 'captures/godot/FAIL_good.mobile').is_dir(), 'Godot: the captures of a smoke with exit code 0 that printed FAIL say so')
     if processes.WINDOWS:   # #569
         check('a child crashed: exception 0xC0000005' in results(root / 'out', 'Smoke')['crash mobile']['Detail'], 'Godot: the crash of a child is named')
+        check('a child' not in results(root / 'out', 'Smoke')['bad mobile']['Detail'], 'Godot: the known crash of a first import is no finding')
     check('ENDED plain.mobile: exit 0\n' in text and 'ENDED skipped.mobile: exit 1\n' in text and 'ENDED bad.mobile: exit' in text, f'Godot: every exit code is told: {text}')
     check('FAIL last' in text, f'Godot: a smoke that goes on after its first FAIL tells the rest: {text[-300:]}')
     check(time.monotonic() - begin < 50, 'Godot: the silent smokes were not waited for')

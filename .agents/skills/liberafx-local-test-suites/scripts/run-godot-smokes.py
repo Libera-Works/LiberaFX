@@ -58,8 +58,8 @@ def script_error(errors: Path) -> bool:
 
 
 def child_crash(log: Path) -> str:
-    """How another Godot that the smoke started (Tests/liberafx_test_child.gd) crashed, or ''."""
-    codes = re.findall(rb'^ENDED child: exit (-?\d+)', log.read_bytes(), re.MULTILINE)
+    """How another Godot that the smoke started (Tests/liberafx_test_child.gd) crashed, or ''; not the known crash of #243."""
+    codes = re.findall(rb'^ENDED child: exit (-?\d+) \(\w+\)(?! \(known)', log.read_bytes(), re.MULTILINE)
     return next((f'; a child {note}' for code in codes if (note := crash_dialogs.crash_note(int(code)))), '')
 
 
