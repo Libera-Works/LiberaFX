@@ -176,7 +176,7 @@ namespace LiberaFx.Unity
                     Buffer.MemoryCopy((void*)frame->particles, words, (long)particleWords.Length * 4, (long)frame->particleCount * LiberaGpuLayout.ParticleStride);
             var rows = new uint[12];
             fixed (uint* target = rows) Buffer.MemoryCopy(frame->pointRows, target, 48, 48);
-            var particles = new ComputeBuffer(particleCount, LiberaGpuLayout.ParticleStride);
+            var particles = LiberaGpuLayout.NewParticles(particleCount);
             var pointBuffer = new ComputeBuffer(pointCount, 16);
             var segments = new ComputeBuffer(segmentCount, 4);
             var counters = new ComputeBuffer(counterCount, 4);

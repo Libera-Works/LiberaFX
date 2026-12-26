@@ -14,9 +14,9 @@ class FLiberaGpuParticleBlendCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuParticleBlendCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Core/Shared/Shaders/GpuParticleBlend (gpu-particle-blend).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuParticleBlendParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuParticleBlendPrevious)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuParticleBlendDrawn)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuParticleBlendParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuParticleBlendPrevious)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuParticleBlendDrawn)
         SHADER_PARAMETER(uint32, LiberaGpuParticleBlendCapacity)
         SHADER_PARAMETER(uint32, LiberaGpuParticleBlendParticleBase) // #278: the system's first particle in its pool
         SHADER_PARAMETER(float, LiberaGpuParticleBlendAlpha)
@@ -35,7 +35,7 @@ void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandLis
     FRDGBuilder graph(commandList);
     const auto particles = graph.RegisterExternalBuffer(resources->ParticleBuffer());
     const auto previous = resources->PreviousParticles ? graph.RegisterExternalBuffer(resources->PreviousParticles)
-        : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, uint32(Capacity)), TEXT("LiberaGpu.PreviousParticles"));
+        : graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity)), TEXT("LiberaGpu.PreviousParticles"));
     // #278: a pooled system's slot.
     AddCopyBufferPass(graph, previous, 0, particles, uint64(resources->ParticleBase()) * kLbGpuParticleStrideBytes, uint64(Capacity) * kLbGpuParticleStrideBytes);
     resources->PreviousParticles = graph.ConvertToExternalBuffer(previous);
@@ -81,7 +81,7 @@ void FLiberaGpuState::MixParticles(FRHICommandListImmediate& commandList, float 
         return;
     FRDGBuilder graph(commandList);
     const auto drawn = resources->BlendedParticles ? graph.RegisterExternalBuffer(resources->BlendedParticles)
-        : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, uint32(Capacity)), TEXT("LiberaGpu.BlendedParticles"));
+        : graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity)), TEXT("LiberaGpu.BlendedParticles"));
     auto* parameters = graph.AllocParameters<FLiberaGpuParticleBlendCS::FParameters>();
     parameters->LiberaGpuParticleBlendParticles = graph.CreateSRV(graph.RegisterExternalBuffer(resources->ParticleBuffer()));
     parameters->LiberaGpuParticleBlendParticleBase = resources->ParticleBase(); // #278

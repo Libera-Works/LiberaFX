@@ -522,7 +522,7 @@ namespace LiberaFx.Unity
         (SpriteVertex[] vertices, uint[] indices) CopySelectedVerificationRibbon()
         {
             using var lease = AcquireSelectedFrame();
-            return lease.snapshot.host.CopyRibbon(lease.snapshot.owner.particles.count);
+            return lease.snapshot.host.CopyRibbon(lease.snapshot.owner.ParticleCount);
         }
 
         NativeResult AcknowledgeSelectedVerificationEvent(ref LiberaGpuVerificationHost.EventCursor cursor)
@@ -591,7 +591,7 @@ namespace LiberaFx.Unity
             MaterialPropertyBlock nextProperties;
             try
             {
-                particles = new ComputeBuffer(program.capacity, LiberaGpuLayout.ParticleStride);
+                particles = LiberaGpuLayout.NewParticles(program.capacity);
                 particles.SetData(new LiberaGpuParticle[program.capacity]);
                 custom = new ComputeBuffer(1, 4);
                 custom.SetData(new uint[1]);

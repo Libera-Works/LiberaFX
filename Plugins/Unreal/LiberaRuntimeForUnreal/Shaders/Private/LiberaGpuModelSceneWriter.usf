@@ -25,7 +25,7 @@ uint LiberaSlotVector;
 // #340: the attribute words of the instance's particle that its Procedural Material reads: Custom0 to Custom2, then the named
 // attributes, raw, LiberaWordVectors float4 from the custom data vector LiberaFirstWordVector on.
 #include "/LiberaGpu/Private/LiberaGpuLayout.generated.ush"
-StructuredBuffer<LiberaParticle> LiberaWordParticles;
+StructuredBuffer<uint4> LiberaWordParticles;
 StructuredBuffer<uint> LiberaWordCustom;
 uint LiberaWordParticleBase;
 uint LiberaWordStride;
@@ -36,7 +36,7 @@ float LiberaWord(uint Slot, uint Lane)
 {
     if (Lane < 3u)
     {
-        const LiberaParticle Particle = LiberaWordParticles[LiberaWordParticleBase + Slot];
+        const LiberaParticle Particle = LiberaParticle_LOAD(LiberaWordParticles, LiberaWordParticleBase + Slot);
         return Lane == 0u ? LiberaParticleGetCustom0(Particle) : Lane == 1u ? LiberaParticleGetCustom1(Particle) : LiberaParticleGetCustom2(Particle);
     }
     Lane -= 3u;

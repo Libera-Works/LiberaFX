@@ -11,6 +11,9 @@ namespace liberafx::gpu {
 
 inline constexpr std::uint32_t kLbGpuParticleStrideBytes = 80u;
 inline constexpr std::uint32_t kLbGpuParticleWords = 20u;
+// A particle buffer has rows of 16 bytes as its elements, so many for each particle.
+inline constexpr std::uint32_t kLbGpuParticleRowBytes = 16u;
+inline constexpr std::uint32_t kLbGpuParticleRows = 5u;
 
 // Where each fixed attribute starts in the record, in bytes.
 inline constexpr std::uint32_t kLbGpuParticlePositionOffset = 0u;

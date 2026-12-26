@@ -70,14 +70,29 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the live particles of one system,
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
 // (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) writeonly buffer RegionBlock { uint _Region[]; };
 layout(set=0,binding=2,std430) buffer ScratchBlock { uint _Scratch[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uvec4 Source;
@@ -208,7 +223,8 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 {
     _Region[first]=asuint(value.x);
     if (count > 1u) _Region[first + 1u]=asuint(value.y);
-    if (count > 2u) _Region[first + 2u]=asuint(value.z);
+)LFX"
+R"LFX(    if (count > 2u) _Region[first + 2u]=asuint(value.z);
     if (count > 3u) _Region[first + 3u]=asuint(value.w);
 }
 
@@ -233,7 +249,7 @@ void CountMain(uvec3 id)
 )LFX"
 R"LFX(    uint end = min(source.x, (chunk + 1u) * 64u);
     for (uint slot = chunk * 64u; slot < end; ++slot)
-        if (LiberaPointSetParticleTaken(_Particles[slot], slot, source)) live += 1u;
+        if (LiberaPointSetParticleTaken(LiberaLoad__Particles(slot), slot, source)) live += 1u;
     _Scratch[chunk]=live;
 }
 
@@ -267,7 +283,7 @@ void WriteMain(uvec3 id)
     uint points = source.y;
     for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
-        LiberaParticle p = _Particles[slot];
+        LiberaParticle p = LiberaLoad__Particles(slot);
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         vec3 velocity = LiberaParticleGetVelocity(p);
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
@@ -366,14 +382,29 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the live particles of one system,
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
 // (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) writeonly buffer RegionBlock { uint _Region[]; };
 layout(set=0,binding=2,std430) buffer ScratchBlock { uint _Scratch[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uvec4 Source;
@@ -504,7 +535,8 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 {
     _Region[first]=asuint(value.x);
     if (count > 1u) _Region[first + 1u]=asuint(value.y);
-    if (count > 2u) _Region[first + 2u]=asuint(value.z);
+)LFX"
+R"LFX(    if (count > 2u) _Region[first + 2u]=asuint(value.z);
     if (count > 3u) _Region[first + 3u]=asuint(value.w);
 }
 
@@ -529,7 +561,7 @@ void CountMain(uvec3 id)
 )LFX"
 R"LFX(    uint end = min(source.x, (chunk + 1u) * 64u);
     for (uint slot = chunk * 64u; slot < end; ++slot)
-        if (LiberaPointSetParticleTaken(_Particles[slot], slot, source)) live += 1u;
+        if (LiberaPointSetParticleTaken(LiberaLoad__Particles(slot), slot, source)) live += 1u;
     _Scratch[chunk]=live;
 }
 
@@ -563,7 +595,7 @@ void WriteMain(uvec3 id)
     uint points = source.y;
     for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
-        LiberaParticle p = _Particles[slot];
+        LiberaParticle p = LiberaLoad__Particles(slot);
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         vec3 velocity = LiberaParticleGetVelocity(p);
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
@@ -662,14 +694,29 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the live particles of one system,
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
 // (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) writeonly buffer RegionBlock { uint _Region[]; };
 layout(set=0,binding=2,std430) buffer ScratchBlock { uint _Scratch[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uvec4 Source;
@@ -800,7 +847,8 @@ void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 {
     _Region[first]=asuint(value.x);
     if (count > 1u) _Region[first + 1u]=asuint(value.y);
-    if (count > 2u) _Region[first + 2u]=asuint(value.z);
+)LFX"
+R"LFX(    if (count > 2u) _Region[first + 2u]=asuint(value.z);
     if (count > 3u) _Region[first + 3u]=asuint(value.w);
 }
 
@@ -825,7 +873,7 @@ void CountMain(uvec3 id)
 )LFX"
 R"LFX(    uint end = min(source.x, (chunk + 1u) * 64u);
     for (uint slot = chunk * 64u; slot < end; ++slot)
-        if (LiberaPointSetParticleTaken(_Particles[slot], slot, source)) live += 1u;
+        if (LiberaPointSetParticleTaken(LiberaLoad__Particles(slot), slot, source)) live += 1u;
     _Scratch[chunk]=live;
 }
 
@@ -859,7 +907,7 @@ void WriteMain(uvec3 id)
     uint points = source.y;
     for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
-        LiberaParticle p = _Particles[slot];
+        LiberaParticle p = LiberaLoad__Particles(slot);
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         vec3 velocity = LiberaParticleGetVelocity(p);
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);

@@ -15,13 +15,27 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // Particle Field (#120, docs/design/field-kinds.md §10.6): gathers one GPU particle system into a Particle Field's
 // grid. Every live particle adds itself to the 8 cells around it with trilinear (cloud-in-cell) weights as
 // fixed-point integers; integer atomics make the sums independent of the order threads run in. The arithmetic is
 // liberafx::particle_field::scatter (Core/include/liberafx/engine/Fields/LbParticleField.h) line by line, so the CPU and the GPU
 // fill the same grid from the same grid coordinates. Portable Libera shader source: see docs/design/shader-sdk.md.
-StructuredBuffer<LiberaParticle> _Particles;
+StructuredBuffer<uint4> _Particles;
 StructuredBuffer<uint> _CustomData;
 RWStructuredBuffer<uint> _Cells;
 float4 _GridRow0;
@@ -31,6 +45,7 @@ uint4 _Dims;
 uint4 _Source;
 uint4 _Layout;
 float4 _Scale;
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 uint LiberaAtomicAdd__Cells(uint index, uint value) { uint original; InterlockedAdd(_Cells[index], value, original); return original; }
 uint LiberaAtomicCompareExchange__Cells(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(_Cells[index], compare, value, original); return original; }
 uint LiberaAtomicOr__Cells(uint index, uint value) { uint original; InterlockedOr(_Cells[index], value, original); return original; }
@@ -168,7 +183,7 @@ void GatherMain(uint3 id)
 {
     uint slot = id.x;
     if (slot >= _Source.x) return;
-    LiberaParticle p = _Particles[slot];
+    LiberaParticle p = LiberaLoad__Particles(slot);
     if (!LiberaParticleGetAlive(p)) return;
     float3 position = LiberaParticleGetPosition(p);
     if (!(isfinite(position.x) && isfinite(position.y) && isfinite(position.z))) return;

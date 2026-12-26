@@ -22,7 +22,7 @@ class FLiberaGpuModelInstancesCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuModelInstancesCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Core/Shared/Shaders/GpuModelInstances (gpu-model-instances).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuModelParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuModelParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuModelOutputs)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuModelInstances)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuModelOrder)
@@ -46,7 +46,7 @@ class FLiberaGpuSpriteInstancesCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuSpriteInstancesCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Core/Shared/Shaders/GpuSpriteInstances (gpu-sprite-instances).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuSpriteParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuSpriteParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuSpriteOutputs)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuSpriteTimeline)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuSpriteInstances)
@@ -96,7 +96,7 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaParameters)
         SHADER_PARAMETER(uint32, LiberaParameterVectors)
         SHADER_PARAMETER(uint32, LiberaFirstParameterVector)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaWordParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaWordParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaWordCustom)
         SHADER_PARAMETER(uint32, LiberaWordParticleBase)
         SHADER_PARAMETER(uint32, LiberaWordStride)

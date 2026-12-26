@@ -8,7 +8,6 @@
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 #include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
 
-using liberafx::gpu::kLbGpuParticleStrideBytes;
 
 // The same counters as LiberaGpuParticleDispatch.cpp.
 void LiberaGpuCountDispatch(uint64 graphs, uint64 passes, uint64 uploads);
@@ -137,7 +136,7 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
         return buffer;
     };
     auto trace = standIn(4, 2, TEXT("LiberaGpu.NoExecutionTrace"));
-    auto events = standIn(kLbGpuParticleStrideBytes, 1, TEXT("LiberaGpu.NoEvents"));
+    auto events = standIn(liberafx::gpu::kLbGpuParticleRowBytes, liberafx::gpu::kLbGpuParticleRows, TEXT("LiberaGpu.NoEvents"));
     auto spawnState = standIn(4, liberafx::gpu::event_spawn::kLbEventSpawnStateWords, TEXT("LiberaGpu.NoSpawnState"));
     auto shader = TShaderMapRef<FLiberaGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel));
     for (const auto& step : leader.Flow)

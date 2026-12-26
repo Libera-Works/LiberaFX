@@ -14,6 +14,20 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
@@ -25,7 +39,7 @@ struct LiberaMetaballVertex
     float4 uv0;
 };
 
-StructuredBuffer<LiberaParticle> LiberaGpuMetaballParticles;
+StructuredBuffer<uint4> LiberaGpuMetaballParticles;
 StructuredBuffer<float> LiberaGpuMetaballOutputs;
 StructuredBuffer<int> LiberaGpuMetaballTriTable;
 RWStructuredBuffer<uint> LiberaGpuMetaballBounds;
@@ -41,6 +55,7 @@ float LiberaGpuMetaballVoxelSize;
 uint LiberaGpuMetaballMaxGridResolution;
 uint LiberaGpuMetaballMaxVertices;
 float4 LiberaGpuMetaballRows[3];
+LiberaParticle LiberaLoad_LiberaGpuMetaballParticles(uint index) { return LiberaParticle_LOAD(LiberaGpuMetaballParticles, index); }
 uint LiberaAtomicAdd_LiberaGpuMetaballBounds(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuMetaballBounds[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuMetaballBounds(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuMetaballBounds[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuMetaballBounds(uint index, uint value) { uint original; InterlockedOr(LiberaGpuMetaballBounds[index], value, original); return original; }
@@ -320,7 +335,7 @@ void ReduceBoundsMain(uint3 id)
 {
     uint i = id.x;
     if (i >= LiberaGpuMetaballCapacity) return;
-    LiberaParticle p = LiberaGpuMetaballParticles[LiberaGpuMetaballParticleBase + i];
+    LiberaParticle p = LiberaLoad_LiberaGpuMetaballParticles(LiberaGpuMetaballParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * LiberaGpuMetaballOutputStride;
     uint4 slots = LiberaGpuMetaballSlots;
@@ -399,7 +414,7 @@ void SplatMain(uint3 id)
     uint nz = LiberaGpuMetaballBounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaParticle p = LiberaGpuMetaballParticles[LiberaGpuMetaballParticleBase + i];
+    LiberaParticle p = LiberaLoad_LiberaGpuMetaballParticles(LiberaGpuMetaballParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * LiberaGpuMetaballOutputStride;
     uint4 slots = LiberaGpuMetaballSlots;

@@ -58,7 +58,7 @@ uint LiberaCount__Instances() { uint count, stride; _Instances.GetDimensions(cou
 uint LiberaCount__Custom() { uint count, stride; _Custom.GetDimensions(count, stride); return count; }
 #if defined(LIBERA_GPU_SPRITE)
 #include "LiberaGpuLayout.generated.hlsl"
-StructuredBuffer<LiberaParticle> _LiberaParticles;
+StructuredBuffer<uint4> _LiberaParticles;
 uint _LiberaSpriteParts;
 #if defined(LIBERA_GPU_SPRITE)
 // #168: with a Sort Mode the slot each instance draws (gpu-sprite-instances DrawnSlots).
@@ -96,7 +96,7 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
 #if defined(LIBERA_GPU_SPRITE)
         // GPU instances are part-minor: instance = slot * parts + part.
         uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[varyings.index] : varyings.index / max(_LiberaSpriteParts, 1u);
-        LiberaParticle p = _LiberaParticles[slot];
+        LiberaParticle p = LiberaParticle_LOAD(_LiberaParticles, slot);
         particle.custom0 = float4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0);
         particle.index = float(slot);
 #else

@@ -4,16 +4,9 @@
 #pragma kernel CopyWords
 #pragma kernel CopyVectors
 
-struct Particle
-{
-    uint4 a;
-    uint4 b;
-    uint4 c;
-    uint4 d;
-    uint4 e;
-};
-StructuredBuffer<Particle> SourceParticles;
-RWStructuredBuffer<Particle> TargetParticles;
+#include "LiberaGpuLayout.generated.hlsl"
+StructuredBuffer<uint4> SourceParticles; // rows of 16 bytes
+RWStructuredBuffer<uint4> TargetParticles;
 StructuredBuffer<uint> SourceWords;
 RWStructuredBuffer<uint> TargetWords;
 StructuredBuffer<uint4> SourceVectors;
@@ -28,7 +21,8 @@ void CopyParticles(uint3 id : SV_DispatchThreadID)
     uint index = FirstElement + id.x;
     if (index < Elements)
     {
-        TargetParticles[index] = SourceParticles[SourceFirst + index];
+        [unroll] for (uint row = 0; row < LiberaParticle_ROWS; ++row)
+            TargetParticles[index * LiberaParticle_ROWS + row] = SourceParticles[(SourceFirst + index) * LiberaParticle_ROWS + row];
     }
 }
 [numthreads(64, 1, 1)]

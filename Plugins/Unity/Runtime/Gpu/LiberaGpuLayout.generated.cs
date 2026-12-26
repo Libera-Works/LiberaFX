@@ -10,6 +10,10 @@ namespace LiberaFx.Unity
     {
         internal const int ParticleStride = 80;
         internal const int ParticleWords = 20;
+        /// <summary>A particle buffer has rows of 16 bytes as its elements, so many for each particle.</summary>
+        internal const int RowStride = 16, ParticleRows = 5;
+        internal static ComputeBuffer NewParticles(int count) => new ComputeBuffer(checked(count * ParticleRows), RowStride);
+        internal static int ParticleCount(ComputeBuffer buffer) => buffer.count / ParticleRows;
         internal const int PositionOffset = 0;
         internal const int VelocityOffset = 16;
         internal const int ColorOffset = 32;

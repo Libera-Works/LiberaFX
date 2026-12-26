@@ -70,6 +70,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU sprites as quad model instances (docs/design/sprite-materials.md). The sprite Render Graph
 // gives, in effect world space, a position, right and up axes, a size and a color; the engine draws
@@ -84,13 +98,14 @@ struct LiberaParticle
 // frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
 #define LiberaSpriteRead(index) _Timeline[index]
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TimelineBlock { vec4 _Timeline[]; };
 layout(set=0,binding=3,std430) writeonly buffer InstancesBlock { vec4 _Instances[]; };
 layout(set=0,binding=4,std430) writeonly buffer CustomBlock { vec4 _Custom[]; };
 layout(set=0,binding=5,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
 layout(set=0,binding=6,std430) writeonly buffer DrawnSlotsBlock { uint _DrawnSlots[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(set=0,binding=7,std140) uniform Parameters
 {
     uint Capacity;
@@ -189,7 +204,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+)LFX"
+R"LFX(bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
 float LiberaMathNaN() { return asfloat(0x7fc00000u); }
 float LiberaMathInfinity() { return asfloat(0x7f800000u); }
@@ -217,8 +233,7 @@ float LiberaMathWrapTwoPi(float x)
     float y = x;
     for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
-)LFX"
-R"LFX(        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
         y = (y - m * 6.283203125) - m * -1.7817598e-05;
     }
     return y;
@@ -496,7 +511,8 @@ vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), Liber
 #define LIBERA_IMPORT_RANDOM
 // The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
 // text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
-// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+)LFX"
+R"LFX(// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -521,11 +537,7 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
-)LFX"
-R"LFX(uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
-// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
-// 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
-float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
@@ -700,7 +712,7 @@ void InstancesMain(uvec3 id)
     uint slot = info.w != 0u ? _Order[rank].y : rank;
     _DrawnSlots[i]=slot;
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-    LiberaParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p))
     {
         LiberaGpuSpriteStore(i, zero, zero, zero, zero, zero, zero, zero, zero);

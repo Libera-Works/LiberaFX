@@ -14,12 +14,26 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
 // FrameSelector is not a global active selector and does not publish on the CPU.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-StructuredBuffer<LiberaParticle> LiberaGpuReceiptSourceParticles;
-StructuredBuffer<LiberaParticle> LiberaGpuReceiptCandidateParticles;
+StructuredBuffer<uint4> LiberaGpuReceiptSourceParticles;
+StructuredBuffer<uint4> LiberaGpuReceiptCandidateParticles;
 StructuredBuffer<uint2> LiberaGpuReceiptSourceIds;
 StructuredBuffer<uint> LiberaGpuReceiptSourceReceipt;
 StructuredBuffer<uint> LiberaGpuReceiptExecutionTrace;
@@ -37,8 +51,10 @@ uint LiberaGpuReceiptPhase;
 uint2 LiberaGpuReceiptScope;
 uint2 LiberaGpuReceiptNonce;
 uint2 LiberaGpuReceiptSourceNonce;
-uint LiberaCount_LiberaGpuReceiptSourceParticles() { uint count, stride; LiberaGpuReceiptSourceParticles.GetDimensions(count, stride); return count; }
-uint LiberaCount_LiberaGpuReceiptCandidateParticles() { uint count, stride; LiberaGpuReceiptCandidateParticles.GetDimensions(count, stride); return count; }
+LiberaParticle LiberaLoad_LiberaGpuReceiptSourceParticles(uint index) { return LiberaParticle_LOAD(LiberaGpuReceiptSourceParticles, index); }
+LiberaParticle LiberaLoad_LiberaGpuReceiptCandidateParticles(uint index) { return LiberaParticle_LOAD(LiberaGpuReceiptCandidateParticles, index); }
+uint LiberaCount_LiberaGpuReceiptSourceParticles() { uint count, stride; LiberaGpuReceiptSourceParticles.GetDimensions(count, stride); return count / LiberaParticle_ROWS; }
+uint LiberaCount_LiberaGpuReceiptCandidateParticles() { uint count, stride; LiberaGpuReceiptCandidateParticles.GetDimensions(count, stride); return count / LiberaParticle_ROWS; }
 uint LiberaCount_LiberaGpuReceiptSourceIds() { uint count, stride; LiberaGpuReceiptSourceIds.GetDimensions(count, stride); return count; }
 uint LiberaCount_LiberaGpuReceiptSourceReceipt() { uint count, stride; LiberaGpuReceiptSourceReceipt.GetDimensions(count, stride); return count; }
 uint LiberaCount_LiberaGpuReceiptExecutionTrace() { uint count, stride; LiberaGpuReceiptExecutionTrace.GetDimensions(count, stride); return count; }
@@ -220,7 +236,7 @@ void SealMain(uint3 id)
         if (last.y > 0x7fffffffu) { LiberaReceiptFail(); return; }
        for (uint i = 0u; i < capacity; ++i)
         {
-            uint alive = LiberaParticleAliveWord(LiberaGpuReceiptSourceParticles[i]);
+            uint alive = LiberaParticleAliveWord(LiberaLoad_LiberaGpuReceiptSourceParticles(i));
             uint2 identity = uint2(0u, 0u);
             if (bootstrap == 0u) identity = LiberaGpuReceiptSourceIds[i];
             // Legacy live particles have no stable identity: never invent one.
@@ -236,7 +252,7 @@ void SealMain(uint3 id)
        for (uint j = 0u; j < count; ++j)
         {
             uint i = (start + j) % capacity;
-            if (LiberaParticleGetAlive(LiberaGpuReceiptSourceParticles[i])) continue;
+            if (LiberaParticleGetAlive(LiberaLoad_LiberaGpuReceiptSourceParticles(i))) continue;
             if (!LiberaReceiptAdvance(last)) { LiberaReceiptFail(); return; }
             LiberaGpuReceiptCandidateIds[i]=last;
             LiberaGpuReceiptExpectedBirths[i]=1u;
@@ -266,8 +282,8 @@ void SealMain(uint3 id)
         uint2 trace = uint2(LiberaGpuReceiptExecutionTrace[i * 2u], LiberaGpuReceiptExecutionTrace[i * 2u + 1u]);
         uint planned = LiberaGpuReceiptExpectedBirths[i];
         uint2 identity = LiberaGpuReceiptCandidateIds[i];
-        uint alive = LiberaParticleAliveWord(LiberaGpuReceiptCandidateParticles[i]);
-        uint sourceAlive = LiberaParticleAliveWord(LiberaGpuReceiptSourceParticles[i]);
+        uint alive = LiberaParticleAliveWord(LiberaLoad_LiberaGpuReceiptCandidateParticles(i));
+        uint sourceAlive = LiberaParticleAliveWord(LiberaLoad_LiberaGpuReceiptSourceParticles(i));
         uint expected = ((i + capacity - start) % capacity < count && sourceAlive == 0u) ? 1u : 0u;
         uint2 inherited = uint2(0u, 0u);
         if (bootstrap == 0u) inherited = LiberaGpuReceiptSourceIds[i];

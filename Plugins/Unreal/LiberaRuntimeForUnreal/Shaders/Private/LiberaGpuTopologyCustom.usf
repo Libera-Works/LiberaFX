@@ -14,6 +14,20 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
@@ -34,7 +48,7 @@ struct LiberaParticle
 // CPU particles. Rank and the Nearest Point search scan every slot (the host limits the capacity).
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-StructuredBuffer<LiberaParticle> LiberaGpuTopologyCustomParticles;
+StructuredBuffer<uint4> LiberaGpuTopologyCustomParticles;
 StructuredBuffer<uint4> LiberaGpuTopologyCustomInstructions;
 RWStructuredBuffer<uint> LiberaGpuTopologyCustomRegisters;
 RWStructuredBuffer<uint> LiberaGpuTopologyCustomRanks;
@@ -42,7 +56,7 @@ RWStructuredBuffer<float> LiberaGpuTopologyCustomOutputs;
 RWStructuredBuffer<float4> LiberaGpuTopologyCustomPoints;
 RWStructuredBuffer<uint> LiberaGpuTopologyCustomSegments;
 RWStructuredBuffer<uint> LiberaGpuTopologyCustomCounters;
-StructuredBuffer<LiberaParticle> LiberaGpuTopologyCustomDrawn;
+StructuredBuffer<uint4> LiberaGpuTopologyCustomDrawn;
 uint LiberaGpuTopologyCustomCapacity;
 uint LiberaGpuTopologyCustomPointCapacity;
 uint LiberaGpuTopologyCustomSegmentCapacity;
@@ -57,6 +71,8 @@ float4 LiberaGpuTopologyCustomUv;
 float4 LiberaGpuTopologyCustomTint;
 float4 LiberaGpuTopologyCustomInputs[32];
 float4 LiberaGpuTopologyCustomPointRows[3];
+LiberaParticle LiberaLoad_LiberaGpuTopologyCustomParticles(uint index) { return LiberaParticle_LOAD(LiberaGpuTopologyCustomParticles, index); }
+LiberaParticle LiberaLoad_LiberaGpuTopologyCustomDrawn(uint index) { return LiberaParticle_LOAD(LiberaGpuTopologyCustomDrawn, index); }
 uint LiberaAtomicAdd_LiberaGpuTopologyCustomCounters(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuTopologyCustomCounters[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuTopologyCustomCounters(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuTopologyCustomCounters[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuTopologyCustomCounters(uint index, uint value) { uint original; InterlockedOr(LiberaGpuTopologyCustomCounters[index], value, original); return original; }
@@ -1474,13 +1490,13 @@ LiberaParticle LiberaCustomPlace(LiberaParticle p)
 
 LiberaParticle LiberaCustomLoad(uint slot)
 {
-    return LiberaCustomPlace(LiberaGpuTopologyCustomParticles[slot]);
+    return LiberaCustomPlace(LiberaLoad_LiberaGpuTopologyCustomParticles(slot));
 }
 
 // #277: the particle as a built point shows it (gpu-topology's Drawn); ranks, rule outputs and links use the last step.
 LiberaParticle LiberaCustomDrawn(uint slot)
 {
-    return LiberaCustomPlace(LiberaGpuTopologyCustomDrawn[slot]);
+    return LiberaCustomPlace(LiberaLoad_LiberaGpuTopologyCustomDrawn(slot));
 }
 
 bool LiberaCustomAlive(uint slot)

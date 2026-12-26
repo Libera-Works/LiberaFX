@@ -11,6 +11,12 @@
 class FRDGBuilder;
 struct FLiberaGpuKernelPacket;
 
+// A buffer of whole particles. Its elements are the record's rows of 16 bytes, so every record size has the same kind of buffer.
+inline auto LiberaGpuParticlesDesc(uint32 count) -> FRDGBufferDesc
+{
+    return FRDGBufferDesc::CreateStructuredDesc(liberafx::gpu::kLbGpuParticleRowBytes, count * liberafx::gpu::kLbGpuParticleRows);
+}
+
 struct FLiberaGpuPool
 {
     uint64 Key = 0;

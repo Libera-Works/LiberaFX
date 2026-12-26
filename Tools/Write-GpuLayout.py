@@ -121,7 +121,10 @@ def render_cpp(rows, attributes) -> str:
     lines = [f"// {BANNER}", "// The GPU particle record (docs/design/particle-layout.md).", "#pragma once", "",
              "#include <array>", "#include <cstddef>", "#include <cstdint>", "#include <cstring>", "", "namespace liberafx::gpu {", "",
              f"inline constexpr std::uint32_t kLbGpuParticleStrideBytes = {stride(rows)}u;",
-             f"inline constexpr std::uint32_t kLbGpuParticleWords = {stride(rows) // LANE_BYTES}u;", "",
+             f"inline constexpr std::uint32_t kLbGpuParticleWords = {stride(rows) // LANE_BYTES}u;",
+             "// A particle buffer has rows of 16 bytes as its elements, so many for each particle.",
+             f"inline constexpr std::uint32_t kLbGpuParticleRowBytes = {ROW_LANES * LANE_BYTES}u;",
+             f"inline constexpr std::uint32_t kLbGpuParticleRows = {len(rows)}u;", "",
              "// Where each fixed attribute starts in the record, in bytes."]
     lines += [f"inline constexpr std::uint32_t kLbGpuParticle{item['id']}Offset = {item['offset']}u;" for item in attributes]
     lines += ["", "// The packet slot of each fixed attribute."]
@@ -160,6 +163,22 @@ def render_cpp(rows, attributes) -> str:
     lines += ["}"]
     lines += ["", "} // namespace liberafx::gpu", ""]
     return "\n".join(lines)
+
+
+def row_lines(rows, words: dict[str, str]) -> list[str]:
+    """The struct from and to the buffer's elements, rows of 16 bytes: a buffer of rows has one shape for every record."""
+    uint4, count = words["uint4"], len(rows)
+    lines = ["// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.",
+             f"#define LiberaParticle_ROWS {count}u",
+             "LiberaParticle LiberaParticleFromRows(" + ", ".join(f"{uint4} row{i}" for i in range(count)) + ")", "{", "    LiberaParticle p;"]
+    lines += [f"    p.{name} = " + (f"{words['asfloat']}(row{i});" if kind == "float4" else f"row{i};") for i, (name, kind) in enumerate(rows)]
+    lines += ["    return p;", "}",
+              "#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(" +
+              ", ".join(f"rows[(index) * LiberaParticle_ROWS + {i}u]" for i in range(count)) + ")",
+              "#define LiberaParticle_STORE(rows, index, value) " +
+              "; ".join(f"rows[(index) * LiberaParticle_ROWS + {i}u] = " +
+                        (f"{words['asuint']}((value).{name})" if kind == "float4" else f"(value).{name}") for i, (name, kind) in enumerate(rows))]
+    return lines
 
 
 def struct_lines(rows, attributes, float4: str, uint4: str) -> list[str]:
@@ -235,7 +254,7 @@ def slot_lines(attributes) -> list[str]:
 
 def render_lsl(rows, attributes) -> str:
     return "\n".join([f"// {BANNER}", "// The GPU particle record (docs/design/particle-layout.md).", *slot_lines(attributes),
-                      *struct_lines(rows, attributes, "float4", "uint4"), "", "LIBERA_DECLARATIONS", "",
+                      *struct_lines(rows, attributes, "float4", "uint4"), *row_lines(rows, HLSL), "", "LIBERA_DECLARATIONS", "",
                       *function_lines(rows, attributes, HLSL), ""])
 
 
@@ -252,7 +271,7 @@ def render_native_tests(rows, attributes) -> str:
 def render_hlsl(rows, attributes, guard: str) -> str:
     # Two guards, as in a generated shader that imports the .lsl: the struct comes before the resources, the functions after.
     return "\n".join([f"// {BANNER}", f"#ifndef {guard}_TYPES", f"#define {guard}_TYPES", *slot_lines(attributes),
-                      *struct_lines(rows, attributes, "float4", "uint4"), "#endif", f"#ifndef {guard}", f"#define {guard}",
+                      *struct_lines(rows, attributes, "float4", "uint4"), *row_lines(rows, HLSL), "#endif", f"#ifndef {guard}", f"#define {guard}",
                       *function_lines(rows, attributes, HLSL), "#endif", ""])
 
 
@@ -283,7 +302,11 @@ def render_unity(rows, attributes) -> str:
     lines = [f"// {BANNER}", "using System;", "using System.Runtime.InteropServices;", "using UnityEngine;", "", "namespace LiberaFx.Unity", "{",
              "    /// <summary>The GPU particle record (docs/design/particle-layout.md), in bytes.</summary>",
              "    internal static class LiberaGpuLayout", "    {", f"        internal const int ParticleStride = {stride(rows)};",
-             f"        internal const int ParticleWords = {stride(rows) // LANE_BYTES};"]
+             f"        internal const int ParticleWords = {stride(rows) // LANE_BYTES};",
+             "        /// <summary>A particle buffer has rows of 16 bytes as its elements, so many for each particle.</summary>",
+             f"        internal const int RowStride = {ROW_LANES * LANE_BYTES}, ParticleRows = {len(rows)};",
+             "        internal static ComputeBuffer NewParticles(int count) => new ComputeBuffer(checked(count * ParticleRows), RowStride);",
+             "        internal static int ParticleCount(ComputeBuffer buffer) => buffer.count / ParticleRows;"]
     lines += [f"        internal const int {item['id']}Offset = {item['offset']};" for item in attributes]
     lines += ["    }", "", "    /// <summary>One GPU particle, as ComputeBuffer.GetData and SetData copy it. Read and write the values; the rows can",
               "    /// change.</summary>", "    [StructLayout(LayoutKind.Sequential)]", "    public struct LiberaGpuParticle", "    {"]

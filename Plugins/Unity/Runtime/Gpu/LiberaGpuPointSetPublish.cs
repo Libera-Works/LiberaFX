@@ -94,7 +94,7 @@ namespace LiberaFx.Unity
         /// Points over its Events buffer (2 x capacity copies).</summary>
         internal void SnapshotParticles(ComputeBuffer particles)
         {
-            if (disposed || particles == null || particles.count < payload.slots) return;
+            if (disposed || particles == null || LiberaGpuLayout.ParticleCount(particles) < payload.slots) return;
             var chunks = Chunks(payload.slots);
             publish.SetInts(SourceId, (int)payload.slots, (int)payload.points, chunks, (int)payload.events);
             foreach (var kernel in new[] { countKernel, scanKernel, writeKernel })

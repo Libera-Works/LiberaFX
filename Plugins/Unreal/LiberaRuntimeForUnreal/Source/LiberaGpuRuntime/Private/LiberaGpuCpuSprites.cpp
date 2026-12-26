@@ -111,8 +111,8 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
     FRDGBufferRef particleBuffer = nullptr, customBuffer = nullptr, segmentOfBuffer = nullptr;
     if (frame.Parts.IsEmpty())
     {
-        particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteParticles"), sizeof(uint32) * words, count,
-            frame.Particles.GetData(), SIZE_T(count) * words * sizeof(uint32));
+        particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteParticles"), liberafx::gpu::kLbGpuParticleRowBytes,
+            count * liberafx::gpu::kLbGpuParticleRows, frame.Particles.GetData(), SIZE_T(count) * words * sizeof(uint32));
         if (!frame.Custom.IsEmpty())
             customBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteCustom"), sizeof(float), frame.Custom.Num(),
                 frame.Custom.GetData(), frame.Custom.Num() * sizeof(float));
@@ -129,7 +129,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
         const auto members = MakeShared<FParts, ESPMode::ThreadSafe>(frame.Parts);
         const auto& head = *frame.Parts[0];
         const auto customStride = head.Count > 0 ? head.Custom.Num() / head.Count : 0;
-        particleBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32) * words, count),
+        particleBuffer = graph.CreateBuffer(LiberaGpuParticlesDesc(count),
             TEXT("LiberaGpu.CpuSpriteParticles"));
         graph.QueueBufferUpload(particleBuffer, [members](void* data, uint32)
         {

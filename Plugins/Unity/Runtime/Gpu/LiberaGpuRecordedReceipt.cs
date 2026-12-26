@@ -59,8 +59,8 @@ namespace LiberaFx.Unity
             if (!ReferenceEquals(candidate.receipt, this))
                 throw new InvalidOperationException("Receipt does not belong to this particle generation.");
             const int kernel = 0;
-            shader.SetInt("_Capacity", candidate.particles.count);
-            shader.SetInt("_SpawnStart", (int)(start == candidate.particles.count ? 0u : start));
+            shader.SetInt("_Capacity", candidate.ParticleCount);
+            shader.SetInt("_SpawnStart", (int)(start == candidate.ParticleCount ? 0u : start));
             shader.SetInt("_SpawnCount", (int)count);
             shader.SetInt("_ExpectedPasses", unchecked((int)(phase == 0 ? 1u :
                 candidate.executionPasses+(phase==1 && rejectSealForVerification?1u:0u))));

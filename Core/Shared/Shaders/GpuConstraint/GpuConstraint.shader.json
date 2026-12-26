@@ -30,7 +30,7 @@
   "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
     // The GpuParticle buffer (80-byte particles). Only Finish writes it.
-    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle" },
+    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true },
     // The GpuParticle custom words (uint), CustomStride per particle.
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
     // Scratch: 5 * Capacity float4. Rows 0-1: pass p reads row (p - 1) & 1 (pass 0 predicts from Particles and
@@ -50,7 +50,7 @@
     { "name": "TopologyCounters", "kind": "buffer", "type": "uint" },
     // The system's GpuParticle Events buffer. With BreakEvents above 0 Solve writes each link it breaks here, into one of
     // the eight copies of the end with the lower spawn id (GpuPointSetParticles reads them); otherwise a stand-in.
-    { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle" }
+    { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true }
   ],
   // 128 bytes (Godot push constants).
   "constants": [

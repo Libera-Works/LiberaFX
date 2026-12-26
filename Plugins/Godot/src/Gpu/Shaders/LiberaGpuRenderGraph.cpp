@@ -70,6 +70,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
@@ -90,11 +104,12 @@ struct LiberaParticle
 // and op 18, which writes an output.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
 layout(set=0,binding=3,std430) buffer RegistersBlock { uint _Registers[]; };
 layout(set=0,binding=4,std430) writeonly buffer OutputsBlock { float _Outputs[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(set=0,binding=5,std140) uniform Parameters
 {
     uint Capacity;
@@ -236,7 +251,8 @@ float LiberaMathFLogKernel(float x)
     float f = split.y - 1.0;
     float s = f / (2.0 + f);
     float z = s * s;
-    float twoS = 2.0 * s;
+)LFX"
+R"LFX(    float twoS = 2.0 * s;
     float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
     return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
 }
@@ -270,8 +286,7 @@ vec2 LiberaMathReduce(float x)
     float n = floor(y * 0.636619772 + 0.5);
     float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
     float q = n - 4.0 * floor(n * 0.25);
-)LFX"
-R"LFX(    return vec2(r, q);
+    return vec2(r, q);
 }
 float LiberaMathKernelSin(float r)
 {
@@ -534,7 +549,8 @@ float LiberaGpuClamp(float x, float low, float high)
 float LiberaFormulaLerp(float x, float y, float t) { return x * (1.0 - t) + y * t; }
 float LiberaGpuLerp(float x, float y, float t)
 {
-    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0;
+)LFX"
+R"LFX(    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(t) ? LiberaFormulaLerp(x, y, t) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
 
@@ -818,7 +834,8 @@ vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
     float frequency = 1.0;
     float weight = 0.0;
     vec3 gradient = vec3(0.0, 0.0, 0.0);
-    for (int octave = 0; octave < octaves; octave++)
+)LFX"
+R"LFX(    for (int octave = 0; octave < octaves; octave++)
     {
         vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
         value += amplitude * n.x;
@@ -1035,7 +1052,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
         rotation = vec3(LiberaGpuWrapDegrees(LiberaMathAtan2(-a1.z, a2.z)), LiberaMathAtan2(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(LiberaMathAtan2(a0.y, a0.x)));
     vec3 scale = vec3(m0, m1, m2) * up;
-    if (!LiberaGpuIsFinite(scale)) return failure;
+)LFX"
+R"LFX(    if (!LiberaGpuIsFinite(scale)) return failure;
     // The angles must rebuild the matrix (Rz(yaw) Ry(-pitch) Rx(-roll), then the scale per column).
     vec3 angles = rotation * 0.017453292519943295;
     float sr = LiberaMathSin(angles.x);
@@ -1265,7 +1283,8 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
 vec4 LiberaGpuFloatInput(uvec4 bits, uint operand, uint resultType)
 {
     vec4 v = asfloat(bits);
-    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
+)LFX"
+R"LFX(    return LiberaGpuOperandType(operand) == 0u && resultType >= 4u ? v.xxxx : v;
 }
 
 float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRange, vec2 targetRange)
@@ -1470,7 +1489,7 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
 void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier, vec2 finish, float time)
 {
-    LiberaParticle p = _Particles[at];
+    LiberaParticle p = LiberaLoad__Particles(at);
     if (!LiberaParticleGetAlive(p))
     {
         // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)
@@ -1505,7 +1524,8 @@ void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2
             else if (aux == 19u) result = asuint(draw2);
             else if (aux == 20u) result = asuint(draw3);
             else if (aux == 21u) result = asuint(vec4(sizeScale, 0.0, 0.0, 0.0));
-            // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
+)LFX"
+R"LFX(            // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
             else if (aux == 22u) result = asuint(vec4(qualityTier == 0u ? 2.0 : float(min(qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(pc.ViewProjection);

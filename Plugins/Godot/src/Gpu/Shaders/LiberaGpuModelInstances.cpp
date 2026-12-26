@@ -70,15 +70,30 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Model Renderer instances. The Render Graph gives, in effect world space, a position, three
 // model axes and a per-axis scale (M = [x*sx, y*sy, z*sz, position]). The host instance transform
 // is EffectToHost * M * BasisInverse: the effect transform conjugated into host coordinates, as the
 // CPU Model Renderer converts its instances. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) writeonly buffer InstancesBlock { vec4 _Instances[]; };
 layout(set=0,binding=3,std430) readonly buffer OrderBlock { uvec2 _Order[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(set=0,binding=4,std140) uniform Parameters
 {
     uint Capacity;
@@ -205,7 +220,7 @@ void InstancesMain(uvec3 id)
     uvec4 more = pc.MoreSlots;
     // #168: instance i is the rank-th in draw order; with a Sort Mode the sorted table names its slot.
     uint slot = more.z != 0u ? _Order[i].y : i;
-    LiberaParticle p = _Particles[pc.ParticleBase + slot];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p))
     {
         _Instances[i * 4u]=zero; _Instances[i * 4u + 1u]=zero;
@@ -218,7 +233,8 @@ void InstancesMain(uvec3 id)
     vec3 scale = LiberaGpuModelOutput3(row, more.x);
     // Effect-space model columns.
     vec3 c0 = LiberaGpuModelOutput3(row, slots.y) * scale.x;
-    vec3 c1 = LiberaGpuModelOutput3(row, slots.z) * scale.y;
+)LFX"
+R"LFX(    vec3 c1 = LiberaGpuModelOutput3(row, slots.z) * scale.y;
     vec3 c2 = LiberaGpuModelOutput3(row, slots.w) * scale.z;
     vec4 color = vec4(_Outputs[row + more.y], _Outputs[row + more.y + 1u],
         _Outputs[row + more.y + 2u], _Outputs[row + more.y + 3u]);

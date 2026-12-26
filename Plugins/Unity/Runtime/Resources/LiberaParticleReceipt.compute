@@ -14,12 +14,26 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
 // FrameSelector is not a global active selector and does not publish on the CPU.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-StructuredBuffer<LiberaParticle> _SourceParticles;
-StructuredBuffer<LiberaParticle> _CandidateParticles;
+StructuredBuffer<uint4> _SourceParticles;
+StructuredBuffer<uint4> _CandidateParticles;
 StructuredBuffer<uint2> _SourceIds;
 StructuredBuffer<uint> _SourceReceipt;
 StructuredBuffer<uint> _ExecutionTrace;
@@ -37,8 +51,10 @@ uint _Phase;
 uint2 _Scope;
 uint2 _Nonce;
 uint2 _SourceNonce;
-uint LiberaCount__SourceParticles() { uint count, stride; _SourceParticles.GetDimensions(count, stride); return count; }
-uint LiberaCount__CandidateParticles() { uint count, stride; _CandidateParticles.GetDimensions(count, stride); return count; }
+LiberaParticle LiberaLoad__SourceParticles(uint index) { return LiberaParticle_LOAD(_SourceParticles, index); }
+LiberaParticle LiberaLoad__CandidateParticles(uint index) { return LiberaParticle_LOAD(_CandidateParticles, index); }
+uint LiberaCount__SourceParticles() { uint count, stride; _SourceParticles.GetDimensions(count, stride); return count / LiberaParticle_ROWS; }
+uint LiberaCount__CandidateParticles() { uint count, stride; _CandidateParticles.GetDimensions(count, stride); return count / LiberaParticle_ROWS; }
 uint LiberaCount__SourceIds() { uint count, stride; _SourceIds.GetDimensions(count, stride); return count; }
 uint LiberaCount__SourceReceipt() { uint count, stride; _SourceReceipt.GetDimensions(count, stride); return count; }
 uint LiberaCount__ExecutionTrace() { uint count, stride; _ExecutionTrace.GetDimensions(count, stride); return count; }
@@ -220,7 +236,7 @@ void SealMain(uint3 id)
         if (last.y > 0x7fffffffu) { LiberaReceiptFail(); return; }
        for (uint i = 0u; i < capacity; ++i)
         {
-            uint alive = LiberaParticleAliveWord(_SourceParticles[i]);
+            uint alive = LiberaParticleAliveWord(LiberaLoad__SourceParticles(i));
             uint2 identity = uint2(0u, 0u);
             if (bootstrap == 0u) identity = _SourceIds[i];
             // Legacy live particles have no stable identity: never invent one.
@@ -236,7 +252,7 @@ void SealMain(uint3 id)
        for (uint j = 0u; j < count; ++j)
         {
             uint i = (start + j) % capacity;
-            if (LiberaParticleGetAlive(_SourceParticles[i])) continue;
+            if (LiberaParticleGetAlive(LiberaLoad__SourceParticles(i))) continue;
             if (!LiberaReceiptAdvance(last)) { LiberaReceiptFail(); return; }
             _CandidateIds[i]=last;
             _ExpectedBirths[i]=1u;
@@ -266,8 +282,8 @@ void SealMain(uint3 id)
         uint2 trace = uint2(_ExecutionTrace[i * 2u], _ExecutionTrace[i * 2u + 1u]);
         uint planned = _ExpectedBirths[i];
         uint2 identity = _CandidateIds[i];
-        uint alive = LiberaParticleAliveWord(_CandidateParticles[i]);
-        uint sourceAlive = LiberaParticleAliveWord(_SourceParticles[i]);
+        uint alive = LiberaParticleAliveWord(LiberaLoad__CandidateParticles(i));
+        uint sourceAlive = LiberaParticleAliveWord(LiberaLoad__SourceParticles(i));
         uint expected = ((i + capacity - start) % capacity < count && sourceAlive == 0u) ? 1u : 0u;
         uint2 inherited = uint2(0u, 0u);
         if (bootstrap == 0u) inherited = _SourceIds[i];

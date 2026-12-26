@@ -70,12 +70,27 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // Spray from the water of a Fluid 3D (#399, docs/design/fluid-spray.md, section 4). One thread looks at a block of 4 x 4 x 4
 // cells and writes at most one point, so the points spread over the surface and their order never depends on the threads.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer PublishedBlock { vec4 _Published[]; };
-layout(set=0,binding=1,std430) writeonly buffer RecordsBlock { LiberaParticle _Records[]; };
+layout(set=0,binding=1,std430) writeonly buffer RecordsBlock { uvec4 _Records[]; };
+void LiberaStore__Records(uint index, LiberaParticle value) { LiberaParticle_STORE(_Records, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     mat4 DomainToEffect;
@@ -217,7 +232,8 @@ vec3 LiberaFluid3DSurfaceEventsAxis(vec3 axis)
     return (pc.DomainToEffect*vec4(axis, 0.0)).xyz;
 }
 
-vec3 LiberaFluid3DSurfaceEventsUnit(vec3 v)
+)LFX"
+R"LFX(vec3 LiberaFluid3DSurfaceEventsUnit(vec3 v)
 {
     float size = sqrt(dot(v, v));
     return size > 0.0 ? v / size : vec3(0.0, 0.0, 0.0);
@@ -341,7 +357,7 @@ void SprayMain(uvec3 id)
         LiberaParticleSetSeed(p, LiberaRandomWord(seed, block, 4u) >> 8u);
         LiberaParticleSetAlive(p, true);
     }
-    _Records[block]=p;
+    LiberaStore__Records(block,p);
 }
 void main()
 {

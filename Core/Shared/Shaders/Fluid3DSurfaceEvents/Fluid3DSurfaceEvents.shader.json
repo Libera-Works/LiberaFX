@@ -13,7 +13,7 @@
   "resources": [
     // Fluid3D's Published: at the cell index xyz velocity (m/s, effect axes), w the water fraction.
     { "name": "Published", "kind": "buffer", "type": "float4" },
-    { "name": "Records", "kind": "rwBuffer", "type": "LiberaParticle" }
+    { "name": "Records", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true }
   ],
   // 128 bytes: a push constant in Godot.
   "constants": [

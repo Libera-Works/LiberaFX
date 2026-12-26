@@ -226,7 +226,7 @@ namespace LiberaFx.Unity
             ReleaseFrameBuffers();
             ++generation;
             capacity = next;
-            particles = new ComputeBuffer(capacity, LiberaGpuLayout.ParticleStride);
+            particles = LiberaGpuLayout.NewParticles(capacity);
             custom = new ComputeBuffer(Math.Max(1, capacity * program.customStride), 4);
             registers = new ComputeBuffer(Math.Max(1, capacity * program.registers), 4); // #225: register words
             outputs = new ComputeBuffer(capacity * Math.Max(1, program.stride), 4);

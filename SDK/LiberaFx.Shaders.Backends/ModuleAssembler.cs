@@ -30,6 +30,20 @@ internal abstract class ShaderDialect
     /// <summary>The whole text of one stage, without what only another stage may contain.</summary>
     public virtual string ForStage(string body, ShaderStage stage) => body;
     public abstract IReadOnlyList<ShaderBinding> Declare(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage, ShaderKernel? kernel);
+    // A buffer of rows (ShaderResource.Rows) is read and written through one function each; only they use the macros of its type.
+    protected static string RowsLoad(string engine, string index) => $"LiberaLoad_{engine}({index})";
+    protected static string RowsStore(string engine, string index, string value) => $"LiberaStore_{engine}({index},{value})";
+    protected void DeclareRows(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage)
+    {
+        foreach (var resource in module.Resources.Where(item => item.Rows && (includeWritable || !item.IsWritable)))
+        {
+            var engine = ResourceName(module, resource);
+            if (!resource.IsWritable || usage.ReadWritable.Contains(resource.Name))
+                output.Append($"{resource.Type} LiberaLoad_{engine}(uint index) {{ return {resource.Type}_LOAD({engine}, index); }}\n");
+            if (resource.IsWritable)
+                output.Append($"void LiberaStore_{engine}(uint index, {resource.Type} value) {{ {resource.Type}_STORE({engine}, index, value); }}\n");
+        }
+    }
     public abstract string Entry(ShaderKernel kernel);
     public abstract string Varyings(ShaderPass pass);
     public abstract string RasterEntry(ShaderPass pass, ShaderStage stage);

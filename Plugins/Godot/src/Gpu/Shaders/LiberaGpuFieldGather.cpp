@@ -70,15 +70,30 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // Particle Field (#120, docs/design/field-kinds.md §10.6): gathers one GPU particle system into a Particle Field's
 // grid. Every live particle adds itself to the 8 cells around it with trilinear (cloud-in-cell) weights as
 // fixed-point integers; integer atomics make the sums independent of the order threads run in. The arithmetic is
 // liberafx::particle_field::scatter (Core/include/liberafx/engine/Fields/LbParticleField.h) line by line, so the CPU and the GPU
 // fill the same grid from the same grid coordinates. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer CellsBlock { uint _Cells[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     vec4 GridRow0;
@@ -223,12 +238,13 @@ void GatherMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Source.x) return;
-    LiberaParticle p = _Particles[slot];
+    LiberaParticle p = LiberaLoad__Particles(slot);
     if (!LiberaParticleGetAlive(p)) return;
     vec3 position = LiberaParticleGetPosition(p);
     if (!(isfinite(position.x) && isfinite(position.y) && isfinite(position.z))) return;
     vec4 h = vec4(position, 1.0);
-    vec3 g = vec3(dot(pc.GridRow0, h), dot(pc.GridRow1, h), dot(pc.GridRow2, h));
+)LFX"
+R"LFX(    vec3 g = vec3(dot(pc.GridRow0, h), dot(pc.GridRow1, h), dot(pc.GridRow2, h));
     uint channel = pc.Source.y;
     vec3 value = vec3(0.0, 0.0, 0.0);
     if (channel == 1u)
@@ -323,15 +339,30 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // Particle Field (#120, docs/design/field-kinds.md §10.6): gathers one GPU particle system into a Particle Field's
 // grid. Every live particle adds itself to the 8 cells around it with trilinear (cloud-in-cell) weights as
 // fixed-point integers; integer atomics make the sums independent of the order threads run in. The arithmetic is
 // liberafx::particle_field::scatter (Core/include/liberafx/engine/Fields/LbParticleField.h) line by line, so the CPU and the GPU
 // fill the same grid from the same grid coordinates. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer CellsBlock { uint _Cells[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     vec4 GridRow0;
@@ -476,12 +507,13 @@ void GatherMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Source.x) return;
-    LiberaParticle p = _Particles[slot];
+    LiberaParticle p = LiberaLoad__Particles(slot);
     if (!LiberaParticleGetAlive(p)) return;
     vec3 position = LiberaParticleGetPosition(p);
     if (!(isfinite(position.x) && isfinite(position.y) && isfinite(position.z))) return;
     vec4 h = vec4(position, 1.0);
-    vec3 g = vec3(dot(pc.GridRow0, h), dot(pc.GridRow1, h), dot(pc.GridRow2, h));
+)LFX"
+R"LFX(    vec3 g = vec3(dot(pc.GridRow0, h), dot(pc.GridRow1, h), dot(pc.GridRow2, h));
     uint channel = pc.Source.y;
     vec3 value = vec3(0.0, 0.0, 0.0);
     if (channel == 1u)

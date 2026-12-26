@@ -14,6 +14,20 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
@@ -34,7 +48,7 @@ struct LiberaParticle
 // and op 18, which writes an output.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-StructuredBuffer<LiberaParticle> _Particles;
+StructuredBuffer<uint4> _Particles;
 StructuredBuffer<uint> _CustomData;
 StructuredBuffer<uint4> _Instructions;
 RWStructuredBuffer<uint> _Registers;
@@ -49,6 +63,7 @@ uint _ParticleBase;
 float _FinishTime;
 float _FinishProgress;
 float4 _ViewProjection;
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -1406,7 +1421,7 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
 void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier, float2 finish, float time)
 {
-    LiberaParticle p = _Particles[at];
+    LiberaParticle p = LiberaLoad__Particles(at);
     if (!LiberaParticleGetAlive(p))
     {
         // #175: a dead slot's row is zero, so a reader of the whole Outputs buffer (the GPU Decal Renderer's readback)

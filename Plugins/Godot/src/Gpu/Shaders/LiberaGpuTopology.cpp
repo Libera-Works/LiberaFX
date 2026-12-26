@@ -70,6 +70,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
@@ -104,14 +118,16 @@ struct LiberaParticle
 // (~bits, 0 unreached).
 // Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
 // n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
-layout(set=0,binding=7,std430) readonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
+layout(set=0,binding=7,std430) readonly buffer DrawnBlock { uvec4 _Drawn[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Drawn(uint index) { return LiberaParticle_LOAD(_Drawn, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -195,7 +211,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 {
     vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
-    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
+)LFX"
+R"LFX(    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
@@ -225,8 +242,7 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
@@ -427,7 +443,8 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+)LFX"
+R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -662,7 +679,8 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
-// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
+)LFX"
+R"LFX(// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
 {
@@ -729,7 +747,7 @@ LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 
 LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    return LiberaTopologyPlace(_Particles[slot]);
+    return LiberaTopologyPlace(LiberaLoad__Particles(slot));
 }
 
 uint LiberaTopologyRuleId()
@@ -850,14 +868,14 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
-        else value = LiberaTopologyParticleValue(_Drawn[source], row);
+        else value = LiberaTopologyParticleValue(LiberaLoad__Drawn(source), row);
         _Points[pc.PointCapacity * 3u + index * rows + row]=value;
     }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaParticle p = LiberaTopologyPlace(_Drawn[slot]);
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -953,7 +971,8 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             vec4 head = _History[index];
             result.position = head.xyz;
             result.color = _History[index + 1u];
-            result.width = _History[index + 2u].x;
+)LFX"
+R"LFX(            result.width = _History[index + 2u].x;
             result.source = slot;
             result.recorded = index / 3u + 1u;
             return result;
@@ -1267,7 +1286,8 @@ void BuildMain(uvec3 id)
     else if (rule == 2u)
     {
         count = LiberaTopologyAlive(slot) ? 2u : 0u;
-    }
+)LFX"
+R"LFX(    }
     else
     {
         // A chain starts where the previous live slot does not link to this one.
@@ -1590,6 +1610,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
@@ -1624,14 +1658,16 @@ struct LiberaParticle
 // (~bits, 0 unreached).
 // Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
 // n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
-layout(set=0,binding=7,std430) readonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
+layout(set=0,binding=7,std430) readonly buffer DrawnBlock { uvec4 _Drawn[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Drawn(uint index) { return LiberaParticle_LOAD(_Drawn, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -1715,7 +1751,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 {
     vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
-    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
+)LFX"
+R"LFX(    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
@@ -1745,8 +1782,7 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
@@ -1947,7 +1983,8 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+)LFX"
+R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -2182,7 +2219,8 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
-// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
+)LFX"
+R"LFX(// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
 {
@@ -2249,7 +2287,7 @@ LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 
 LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    return LiberaTopologyPlace(_Particles[slot]);
+    return LiberaTopologyPlace(LiberaLoad__Particles(slot));
 }
 
 uint LiberaTopologyRuleId()
@@ -2370,14 +2408,14 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
-        else value = LiberaTopologyParticleValue(_Drawn[source], row);
+        else value = LiberaTopologyParticleValue(LiberaLoad__Drawn(source), row);
         _Points[pc.PointCapacity * 3u + index * rows + row]=value;
     }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaParticle p = LiberaTopologyPlace(_Drawn[slot]);
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -2473,7 +2511,8 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             vec4 head = _History[index];
             result.position = head.xyz;
             result.color = _History[index + 1u];
-            result.width = _History[index + 2u].x;
+)LFX"
+R"LFX(            result.width = _History[index + 2u].x;
             result.source = slot;
             result.recorded = index / 3u + 1u;
             return result;
@@ -2787,7 +2826,8 @@ void BuildMain(uvec3 id)
     else if (rule == 2u)
     {
         count = LiberaTopologyAlive(slot) ? 2u : 0u;
-    }
+)LFX"
+R"LFX(    }
     else
     {
         // A chain starts where the previous live slot does not link to this one.
@@ -3110,6 +3150,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
@@ -3144,14 +3198,16 @@ struct LiberaParticle
 // (~bits, 0 unreached).
 // Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
 // n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
-layout(set=0,binding=7,std430) readonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
+layout(set=0,binding=7,std430) readonly buffer DrawnBlock { uvec4 _Drawn[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Drawn(uint index) { return LiberaParticle_LOAD(_Drawn, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -3235,7 +3291,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 {
     vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
-    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
+)LFX"
+R"LFX(    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
@@ -3265,8 +3322,7 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
@@ -3467,7 +3523,8 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+)LFX"
+R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -3702,7 +3759,8 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
-// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
+)LFX"
+R"LFX(// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
 {
@@ -3769,7 +3827,7 @@ LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 
 LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    return LiberaTopologyPlace(_Particles[slot]);
+    return LiberaTopologyPlace(LiberaLoad__Particles(slot));
 }
 
 uint LiberaTopologyRuleId()
@@ -3890,14 +3948,14 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
-        else value = LiberaTopologyParticleValue(_Drawn[source], row);
+        else value = LiberaTopologyParticleValue(LiberaLoad__Drawn(source), row);
         _Points[pc.PointCapacity * 3u + index * rows + row]=value;
     }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaParticle p = LiberaTopologyPlace(_Drawn[slot]);
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -3993,7 +4051,8 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             vec4 head = _History[index];
             result.position = head.xyz;
             result.color = _History[index + 1u];
-            result.width = _History[index + 2u].x;
+)LFX"
+R"LFX(            result.width = _History[index + 2u].x;
             result.source = slot;
             result.recorded = index / 3u + 1u;
             return result;
@@ -4307,7 +4366,8 @@ void BuildMain(uvec3 id)
     else if (rule == 2u)
     {
         count = LiberaTopologyAlive(slot) ? 2u : 0u;
-    }
+)LFX"
+R"LFX(    }
     else
     {
         // A chain starts where the previous live slot does not link to this one.
@@ -4630,6 +4690,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
@@ -4664,14 +4738,16 @@ struct LiberaParticle
 // (~bits, 0 unreached).
 // Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
 // n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
-layout(set=0,binding=7,std430) readonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
+layout(set=0,binding=7,std430) readonly buffer DrawnBlock { uvec4 _Drawn[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Drawn(uint index) { return LiberaParticle_LOAD(_Drawn, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -4755,7 +4831,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 {
     vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
-    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
+)LFX"
+R"LFX(    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
@@ -4785,8 +4862,7 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
@@ -4987,7 +5063,8 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+)LFX"
+R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -5222,7 +5299,8 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
-// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
+)LFX"
+R"LFX(// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
 {
@@ -5289,7 +5367,7 @@ LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 
 LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    return LiberaTopologyPlace(_Particles[slot]);
+    return LiberaTopologyPlace(LiberaLoad__Particles(slot));
 }
 
 uint LiberaTopologyRuleId()
@@ -5410,14 +5488,14 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
-        else value = LiberaTopologyParticleValue(_Drawn[source], row);
+        else value = LiberaTopologyParticleValue(LiberaLoad__Drawn(source), row);
         _Points[pc.PointCapacity * 3u + index * rows + row]=value;
     }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaParticle p = LiberaTopologyPlace(_Drawn[slot]);
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -5513,7 +5591,8 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             vec4 head = _History[index];
             result.position = head.xyz;
             result.color = _History[index + 1u];
-            result.width = _History[index + 2u].x;
+)LFX"
+R"LFX(            result.width = _History[index + 2u].x;
             result.source = slot;
             result.recorded = index / 3u + 1u;
             return result;
@@ -5827,7 +5906,8 @@ void BuildMain(uvec3 id)
     else if (rule == 2u)
     {
         count = LiberaTopologyAlive(slot) ? 2u : 0u;
-    }
+)LFX"
+R"LFX(    }
     else
     {
         // A chain starts where the previous live slot does not link to this one.
@@ -6150,6 +6230,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
@@ -6184,14 +6278,16 @@ struct LiberaParticle
 // (~bits, 0 unreached).
 // Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
 // n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
-layout(set=0,binding=7,std430) readonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
+layout(set=0,binding=7,std430) readonly buffer DrawnBlock { uvec4 _Drawn[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Drawn(uint index) { return LiberaParticle_LOAD(_Drawn, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -6275,7 +6371,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 {
     vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
-    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
+)LFX"
+R"LFX(    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
@@ -6305,8 +6402,7 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
@@ -6507,7 +6603,8 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+)LFX"
+R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -6742,7 +6839,8 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
-// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
+)LFX"
+R"LFX(// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
 {
@@ -6809,7 +6907,7 @@ LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 
 LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    return LiberaTopologyPlace(_Particles[slot]);
+    return LiberaTopologyPlace(LiberaLoad__Particles(slot));
 }
 
 uint LiberaTopologyRuleId()
@@ -6930,14 +7028,14 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
-        else value = LiberaTopologyParticleValue(_Drawn[source], row);
+        else value = LiberaTopologyParticleValue(LiberaLoad__Drawn(source), row);
         _Points[pc.PointCapacity * 3u + index * rows + row]=value;
     }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaParticle p = LiberaTopologyPlace(_Drawn[slot]);
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -7033,7 +7131,8 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             vec4 head = _History[index];
             result.position = head.xyz;
             result.color = _History[index + 1u];
-            result.width = _History[index + 2u].x;
+)LFX"
+R"LFX(            result.width = _History[index + 2u].x;
             result.source = slot;
             result.recorded = index / 3u + 1u;
             return result;
@@ -7347,7 +7446,8 @@ void BuildMain(uvec3 id)
     else if (rule == 2u)
     {
         count = LiberaTopologyAlive(slot) ? 2u : 0u;
-    }
+)LFX"
+R"LFX(    }
     else
     {
         // A chain starts where the previous live slot does not link to this one.
@@ -7670,6 +7770,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
@@ -7704,14 +7818,16 @@ struct LiberaParticle
 // (~bits, 0 unreached).
 // Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
 // n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
 layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
-layout(set=0,binding=7,std430) readonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
+layout(set=0,binding=7,std430) readonly buffer DrawnBlock { uvec4 _Drawn[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Drawn(uint index) { return LiberaParticle_LOAD(_Drawn, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -7795,7 +7911,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 {
     vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
-    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
+)LFX"
+R"LFX(    else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
     else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
@@ -7825,8 +7942,7 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-)LFX"
-R"LFX(// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
 uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
 {
     return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
@@ -8027,7 +8143,8 @@ bool LiberaTopologyStripParallel(vec3 tangent, vec3 reference)
 // #301: the spare direction at a point with the unit tangent, after a point with the unit tangent before and the spare
 // direction carried: where the strip came from, made perpendicular to its direction here; without a turn, the carried
 // one (so a straight run keeps the turn before it). 0 when neither gives one. side = spare x reference then has the sign
-// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
+)LFX"
+R"LFX(// of the neighbour's own side (its tangent x reference) for any reference parallel to the tangent.
 vec3 LiberaTopologyStripSpareStep(vec3 carried, vec3 before, vec3 tangent)
 {
     vec3 turn = before - tangent * dot(before, tangent);
@@ -8262,7 +8379,8 @@ void LiberaRibbonSpareStore(uint i, vec3 spare)
 
 // Walks the strip [first, last] on one thread. A straight run takes the turn before it; one that starts the strip has
 // none and takes the first turn after it. A strip with no turn at all stores 0 (the draw's fixed axis, the same along it).
-// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
+)LFX"
+R"LFX(// #409: a Catmull-Rom strip swings before a turn, so its walk goes over the built points only, curvePieces apart (1: every
 // point), and the points added between two of them mix theirs.
 void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePieces)
 {
@@ -8329,7 +8447,7 @@ LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 
 LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    return LiberaTopologyPlace(_Particles[slot]);
+    return LiberaTopologyPlace(LiberaLoad__Particles(slot));
 }
 
 uint LiberaTopologyRuleId()
@@ -8450,14 +8568,14 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         vec4 value = vec4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = _History[LiberaTopologyRecordedIndex(recorded - 1u, row)];
-        else value = LiberaTopologyParticleValue(_Drawn[source], row);
+        else value = LiberaTopologyParticleValue(LiberaLoad__Drawn(source), row);
         _Points[pc.PointCapacity * 3u + index * rows + row]=value;
     }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaParticle p = LiberaTopologyPlace(_Drawn[slot]);
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -8553,7 +8671,8 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             vec4 head = _History[index];
             result.position = head.xyz;
             result.color = _History[index + 1u];
-            result.width = _History[index + 2u].x;
+)LFX"
+R"LFX(            result.width = _History[index + 2u].x;
             result.source = slot;
             result.recorded = index / 3u + 1u;
             return result;
@@ -8867,7 +8986,8 @@ void BuildMain(uvec3 id)
     else if (rule == 2u)
     {
         count = LiberaTopologyAlive(slot) ? 2u : 0u;
-    }
+)LFX"
+R"LFX(    }
     else
     {
         // A chain starts where the previous live slot does not link to this one.

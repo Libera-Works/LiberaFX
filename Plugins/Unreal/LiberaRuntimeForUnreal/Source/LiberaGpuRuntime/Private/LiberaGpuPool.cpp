@@ -143,7 +143,7 @@ auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint64 key, uint32 capacity, 
             if (list.IsEmpty()) GLiberaGpuPools.Remove(key);
             return nullptr;
         }
-        auto particles = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, grown * capacity), TEXT("LiberaGpu.PoolParticles"));
+        auto particles = graph.CreateBuffer(LiberaGpuParticlesDesc(grown * capacity), TEXT("LiberaGpu.PoolParticles"));
         auto custom = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, grown * customWords), TEXT("LiberaGpu.PoolCustom"));
         if (old > 0)
         {
@@ -199,7 +199,7 @@ void LiberaGpuTrimPools(FRHICommandListImmediate& commandList)
             auto size = pool.Slots();
             while (size > 1 && uint64(pool.End()) * 4 <= size) size /= 2;
             if (!graph) graph.Emplace(commandList);
-            auto particles = graph->CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, size * pool.Capacity), TEXT("LiberaGpu.PoolParticles"));
+            auto particles = graph->CreateBuffer(LiberaGpuParticlesDesc(size * pool.Capacity), TEXT("LiberaGpu.PoolParticles"));
             auto custom = graph->CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, size * pool.CustomWords), TEXT("LiberaGpu.PoolCustom"));
             AddCopyBufferPass(*graph, particles, 0, graph->RegisterExternalBuffer(pool.Particles), 0, uint64(size) * pool.Capacity * kLbGpuParticleStrideBytes);
             AddCopyBufferPass(*graph, custom, 0, graph->RegisterExternalBuffer(pool.CustomData), 0, uint64(size) * pool.CustomWords * 4);
@@ -220,7 +220,7 @@ auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuff
 {
     auto source = graph.RegisterExternalBuffer(buffer);
     if (base == 0) return source;
-    auto own = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, capacity), TEXT("LiberaGpu.SlotParticles"));
+    auto own = graph.CreateBuffer(LiberaGpuParticlesDesc(capacity), TEXT("LiberaGpu.SlotParticles"));
     AddCopyBufferPass(graph, own, 0, source, uint64(base) * kLbGpuParticleStrideBytes, uint64(capacity) * kLbGpuParticleStrideBytes);
     return own;
 }

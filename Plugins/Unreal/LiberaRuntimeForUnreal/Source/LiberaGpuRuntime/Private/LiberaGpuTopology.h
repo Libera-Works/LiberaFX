@@ -14,14 +14,14 @@
 // draw after the billboards. The CPU reads nothing back.
 
 #define LIBERA_GPU_TOPOLOGY_BUILD_PARAMETERS() \
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuTopologyParticles) \
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyParticles) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyHistory) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuTopologyMeta) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyPoints) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologySegments) \
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCounters) \
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuTopologyPointRows) \
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuTopologyDrawn) \
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyDrawn) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCapacity) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyRule) \
     SHADER_PARAMETER(uint32, LiberaGpuTopologyTrailPoints) \
@@ -68,7 +68,7 @@ LIBERA_GPU_TOPOLOGY_KERNEL(FLiberaGpuTopologyArgsCS)
 // Custom Topology (rule 7): Rank, Evaluate (the rule graph on the shared interpreter) and Build,
 // generated from Core/Shared/Shaders/GpuTopologyCustom; Args and the draw are GpuTopology's.
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuTopologyCustomParticles)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyCustomParticles)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyCustomInstructions)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomRegisters)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomRanks)
@@ -76,7 +76,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyCustomPoints)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomSegments)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomCounters)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuTopologyCustomDrawn)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyCustomDrawn)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomPointCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomSegmentCapacity)

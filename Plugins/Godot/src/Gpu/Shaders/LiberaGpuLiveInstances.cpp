@@ -70,13 +70,28 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // #295 the live instances of a GPU Sprite / Model renderer, first in the draw order and counted on the GPU
 // (docs/design/gpu-children.md §9). Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer LiveBlock { uint _Live[]; };
 layout(set=0,binding=2,std430) writeonly buffer OrderBlock { uvec2 _Order[]; };
 layout(set=0,binding=3,std430) buffer CountsBlock { uint _Counts[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -191,7 +206,7 @@ void MarkMain(uvec3 id)
     for (uint bit = 0u; bit < 32u; ++bit)
     {
         if (first + bit >= capacity) break;
-        if (LiberaParticleGetAlive(_Particles[pc.ParticleBase + first + bit])) bits |= 1u << bit;
+        if (LiberaParticleGetAlive(LiberaLoad__Particles(pc.ParticleBase + first + bit))) bits |= 1u << bit;
     }
     _Live[id.x]=bits;
 }
@@ -244,7 +259,8 @@ void CompactMain(uvec3 id)
     for (uint bit = 0u; bit < 32u; ++bit)
     {
         uint slot = first + bit;
-        if (slot >= capacity) break;
+)LFX"
+R"LFX(        if (slot >= capacity) break;
         if ((bits & (1u << bit)) != 0u)
         {
             _Order[live]=uvec2(0u, slot);
@@ -332,13 +348,28 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // #295 the live instances of a GPU Sprite / Model renderer, first in the draw order and counted on the GPU
 // (docs/design/gpu-children.md §9). Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer LiveBlock { uint _Live[]; };
 layout(set=0,binding=2,std430) writeonly buffer OrderBlock { uvec2 _Order[]; };
 layout(set=0,binding=3,std430) buffer CountsBlock { uint _Counts[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -453,7 +484,7 @@ void MarkMain(uvec3 id)
     for (uint bit = 0u; bit < 32u; ++bit)
     {
         if (first + bit >= capacity) break;
-        if (LiberaParticleGetAlive(_Particles[pc.ParticleBase + first + bit])) bits |= 1u << bit;
+        if (LiberaParticleGetAlive(LiberaLoad__Particles(pc.ParticleBase + first + bit))) bits |= 1u << bit;
     }
     _Live[id.x]=bits;
 }
@@ -506,7 +537,8 @@ void CompactMain(uvec3 id)
     for (uint bit = 0u; bit < 32u; ++bit)
     {
         uint slot = first + bit;
-        if (slot >= capacity) break;
+)LFX"
+R"LFX(        if (slot >= capacity) break;
         if ((bits & (1u << bit)) != 0u)
         {
             _Order[live]=uvec2(0u, slot);
@@ -594,13 +626,28 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // #295 the live instances of a GPU Sprite / Model renderer, first in the draw order and counted on the GPU
 // (docs/design/gpu-children.md §9). Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer LiveBlock { uint _Live[]; };
 layout(set=0,binding=2,std430) writeonly buffer OrderBlock { uvec2 _Order[]; };
 layout(set=0,binding=3,std430) buffer CountsBlock { uint _Counts[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -715,7 +762,7 @@ void MarkMain(uvec3 id)
     for (uint bit = 0u; bit < 32u; ++bit)
     {
         if (first + bit >= capacity) break;
-        if (LiberaParticleGetAlive(_Particles[pc.ParticleBase + first + bit])) bits |= 1u << bit;
+        if (LiberaParticleGetAlive(LiberaLoad__Particles(pc.ParticleBase + first + bit))) bits |= 1u << bit;
     }
     _Live[id.x]=bits;
 }
@@ -768,7 +815,8 @@ void CompactMain(uvec3 id)
     for (uint bit = 0u; bit < 32u; ++bit)
     {
         uint slot = first + bit;
-        if (slot >= capacity) break;
+)LFX"
+R"LFX(        if (slot >= capacity) break;
         if ((bits & (1u << bit)) != 0u)
         {
             _Order[live]=uvec2(0u, slot);
@@ -856,13 +904,28 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // #295 the live instances of a GPU Sprite / Model renderer, first in the draw order and counted on the GPU
 // (docs/design/gpu-children.md §9). Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer LiveBlock { uint _Live[]; };
 layout(set=0,binding=2,std430) writeonly buffer OrderBlock { uvec2 _Order[]; };
 layout(set=0,binding=3,std430) buffer CountsBlock { uint _Counts[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -977,7 +1040,7 @@ void MarkMain(uvec3 id)
     for (uint bit = 0u; bit < 32u; ++bit)
     {
         if (first + bit >= capacity) break;
-        if (LiberaParticleGetAlive(_Particles[pc.ParticleBase + first + bit])) bits |= 1u << bit;
+        if (LiberaParticleGetAlive(LiberaLoad__Particles(pc.ParticleBase + first + bit))) bits |= 1u << bit;
     }
     _Live[id.x]=bits;
 }
@@ -1030,7 +1093,8 @@ void CompactMain(uvec3 id)
     for (uint bit = 0u; bit < 32u; ++bit)
     {
         uint slot = first + bit;
-        if (slot >= capacity) break;
+)LFX"
+R"LFX(        if (slot >= capacity) break;
         if ((bits & (1u << bit)) != 0u)
         {
             _Order[live]=uvec2(0u, slot);

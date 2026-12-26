@@ -8,7 +8,7 @@
 
 #include "/LiberaGpu/Private/LiberaGpuLayout.generated.ush"
 
-StructuredBuffer<LiberaParticle> ParticleData;
+StructuredBuffer<uint4> ParticleData;
 #if LIBERA_GPU_SELECTED
 StructuredBuffer<uint> SelectedReceipt;
 StructuredBuffer<uint> SelectedSelector;
@@ -67,7 +67,7 @@ VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
         float2(-1, -1), float2(1, -1), float2(-1, 1),
         float2(-1, 1), float2(1, -1), float2(1, 1)
     };
-    LiberaParticle particle = ParticleData[instanceId];
+    LiberaParticle particle = LiberaParticle_LOAD(ParticleData, instanceId);
     float2 corner = corners[vertexId%6];
     float4 spriteUv=float4(0,0,1,1);float2 spriteOffset=0,spriteScale=1;float spriteAngle=0;
     if (SpriteEnabled!=0) LiberaSpriteSample(vertexId/6,LiberaParticleGetAge(particle),spriteUv,spriteOffset,spriteScale,spriteAngle);

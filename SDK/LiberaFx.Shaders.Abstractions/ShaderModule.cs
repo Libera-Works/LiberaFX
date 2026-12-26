@@ -17,6 +17,14 @@ public sealed record ShaderResource(string Name, ShaderResourceKind Kind, string
     /// <see cref="ShaderModule.CountsFile"/>. Entries of "samples" and "loads" with the same name are repeated with it.
     /// </summary>
     public string? Repeat { get; init; }
+    /// <summary>
+    /// A buffer of a struct that is made of 16-byte rows: the engine's buffer has uint4 elements, so buffers with different
+    /// numbers of rows an element can share a shader. The source gives the macros &lt;Type&gt;_ROWS (how many),
+    /// &lt;Type&gt;_LOAD(rows, index) and &lt;Type&gt;_STORE(rows, index, value) before LIBERA_DECLARATIONS; LIBERA_LOAD and LIBERA_STORE keep taking the struct.
+    /// </summary>
+    public bool Rows { get; init; }
+    /// <summary>The type of the elements in the engine's buffer.</summary>
+    public string? ElementType => Rows ? "uint4" : Type;
     public bool IsWritable => Kind is ShaderResourceKind.RwBuffer or ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D;
     public bool IsTexture => Kind is ShaderResourceKind.Texture2D or ShaderResourceKind.Texture3D;
     public bool IsImage => Kind is ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D;
@@ -270,6 +278,8 @@ public sealed record ShaderModule
         {
             if (resource.Kind is ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer && string.IsNullOrEmpty(resource.Type))
                 throw new InvalidDataException($"{path}: buffer '{resource.Name}' needs a type.");
+            if (resource.Rows && resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
+                throw new InvalidDataException($"{path}: '{resource.Name}' has rows but is not a buffer.");
             if (resource.IsImage && string.IsNullOrEmpty(resource.Format))
                 throw new InvalidDataException($"{path}: '{resource.Name}' needs a format (rgba16f, rgba32f).");
             if (resource.Sampler is { } sampler && Resources.SingleOrDefault(item => item.Name == sampler)?.Kind != ShaderResourceKind.Sampler)

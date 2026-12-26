@@ -166,7 +166,7 @@ namespace LiberaFx.Unity
             if (source == null) throw new InvalidOperationException("The GPU particle sort shader is missing from Resources.");
             var kernel = LiberaComputeClone.Of(source);
             var size = TableSize(capacity);
-            var particleBuffer = new ComputeBuffer(capacity, LiberaGpuLayout.ParticleStride);
+            var particleBuffer = LiberaGpuLayout.NewParticles(capacity);
             var outputBuffer = new ComputeBuffer(Math.Max(1, outputs.Length), 4);
             var order = new ComputeBuffer(size, 8);
             // #226 a Cells / Buckets case brings Core's plan (528 words).

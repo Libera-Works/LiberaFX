@@ -17,7 +17,7 @@
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle" },
+    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true },
     // Custom attributes: Instructions[3].y words per particle.
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
@@ -29,7 +29,7 @@
     // (Instructions[3].z) is 1, else one unused element. [i] = slot i at its Emit Event (op 69), [Capacity + i] =
     // slot i as it died; a copy's alive word is 1. The runtime clears the buffer (zeros, or the ClearEvents kernel)
     // before a frame's first step, after that frame's Point Set snapshot read it.
-    { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle" },
+    { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true },
     // Execution trace of a recorded frame, two words per slot (passes, births); [2 * Capacity] = failure flags.
     { "name": "Trace", "kind": "rwBuffer", "type": "uint" },
     // Four rows per texture slot, for Scene Depth: effect space to view space (rows 0-2), then (P00, P11, depth scale, 1 / width).

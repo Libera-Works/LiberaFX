@@ -44,8 +44,8 @@ namespace LiberaFx.Unity
                 if (publish.events != 0) copies = Math.Max(copies, publish.Copies);
             if (copies != 0)
             {
-                events = new ComputeBuffer(checked(program.capacity * copies), LiberaGpuLayout.ParticleStride);
-                events.SetData(new byte[checked(events.count * LiberaGpuLayout.ParticleStride)]);
+                events = LiberaGpuLayout.NewParticles(checked(program.capacity * copies));
+                events.SetData(new byte[checked(events.count * LiberaGpuLayout.RowStride)]);
                 clearEventsKernel = simulate.FindKernel("ClearEvents");
             }
         }
@@ -89,15 +89,15 @@ namespace LiberaFx.Unity
         {
             if (events == null) return;
             simulate.SetBuffer(clearEventsKernel, EventsId, events);
-            simulate.SetInt(CapacityId, events.count / 2); // the kernel clears 2 x Capacity copies; every step sets its own
-            simulate.Dispatch(clearEventsKernel, (events.count + 63) / 64, 1, 1);
+            simulate.SetInt(CapacityId, LiberaGpuLayout.ParticleCount(events) / 2); // the kernel clears 2 x Capacity copies; every step sets its own
+            simulate.Dispatch(clearEventsKernel, (LiberaGpuLayout.ParticleCount(events) + 63) / 64, 1, 1);
         }
 
         /// <summary>Tests (#175): snapshots one Event Points publish from the copies the last step recorded (without the
         /// per-frame clear) and reads those copies back, so a test compares the region with Core's reference.</summary>
         internal void SnapshotEventsForTest(LiberaGpuPointSetPublish publish, LiberaGpuParticle[] copies)
         {
-            if (events == null || publish.Payload.events == 0 || copies.Length != events.count)
+            if (events == null || publish.Payload.events == 0 || copies.Length != LiberaGpuLayout.ParticleCount(events))
                 throw new InvalidOperationException("The system records no Event Points of this size.");
             publish.SnapshotParticles(events);
             events.GetData(copies);
@@ -108,7 +108,7 @@ namespace LiberaFx.Unity
         ComputeBuffer EventsBinding => events ?? eventsStandIn;
 
         // The first broken link copy of that buffer, 0 when nobody reads broken links.
-        int BreakEvents => events != null && events.count == program.capacity * LiberaGpuPointSetPublishPayload.LinkEventCopies
+        int BreakEvents => events != null && LiberaGpuLayout.ParticleCount(events) == program.capacity * LiberaGpuPointSetPublishPayload.LinkEventCopies
             ? program.capacity * LiberaGpuPointSetPublishPayload.EventCopies : 0;
 
         /// <summary>Copies a snapshot into this system's World Field data (after its upload, before it steps).</summary>

@@ -14,6 +14,20 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as Topology sources (#82 W6-2): the GPU twin of the rules in
 // Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp. Trail keeps a short history per particle
@@ -48,14 +62,14 @@ struct LiberaParticle
 // (~bits, 0 unreached).
 // Surface Edges (#479): behind its three rows, PointRows holds (n, and how many particles were born, high and low 16 bits), then
 // n + 1 starts and the higher corners each of the n corners is joined to (point_set::packSurface), four numbers a vector.
-StructuredBuffer<LiberaParticle> LiberaGpuTopologyParticles;
+StructuredBuffer<uint4> LiberaGpuTopologyParticles;
 RWStructuredBuffer<float4> LiberaGpuTopologyHistory;
 RWStructuredBuffer<uint4> LiberaGpuTopologyMeta;
 RWStructuredBuffer<float4> LiberaGpuTopologyPoints;
 RWStructuredBuffer<uint> LiberaGpuTopologySegments;
 RWStructuredBuffer<uint> LiberaGpuTopologyCounters;
 StructuredBuffer<float4> LiberaGpuTopologyPointRows;
-StructuredBuffer<LiberaParticle> LiberaGpuTopologyDrawn;
+StructuredBuffer<uint4> LiberaGpuTopologyDrawn;
 uint LiberaGpuTopologyCapacity;
 uint LiberaGpuTopologyRule;
 uint LiberaGpuTopologyTrailPoints;
@@ -75,6 +89,8 @@ float4 LiberaGpuTopologyUv;
 float4 LiberaGpuTopologyTint;
 float4 LiberaGpuTopologyCenter;
 float4 LiberaGpuTopologyNeighbors;
+LiberaParticle LiberaLoad_LiberaGpuTopologyParticles(uint index) { return LiberaParticle_LOAD(LiberaGpuTopologyParticles, index); }
+LiberaParticle LiberaLoad_LiberaGpuTopologyDrawn(uint index) { return LiberaParticle_LOAD(LiberaGpuTopologyDrawn, index); }
 uint LiberaAtomicAdd_LiberaGpuTopologyCounters(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuTopologyCounters[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuTopologyCounters(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuTopologyCounters[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuTopologyCounters(uint index, uint value) { uint original; InterlockedOr(LiberaGpuTopologyCounters[index], value, original); return original; }
@@ -670,7 +686,7 @@ LiberaParticle LiberaTopologyPlace(LiberaParticle p)
 
 LiberaParticle LiberaTopologyLoad(uint slot)
 {
-    return LiberaTopologyPlace(LiberaGpuTopologyParticles[slot]);
+    return LiberaTopologyPlace(LiberaLoad_LiberaGpuTopologyParticles(slot));
 }
 
 uint LiberaTopologyRuleId()
@@ -791,14 +807,14 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         float4 value = float4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = LiberaGpuTopologyHistory[LiberaTopologyRecordedIndex(recorded - 1u, row)];
-        else value = LiberaTopologyParticleValue(LiberaGpuTopologyDrawn[source], row);
+        else value = LiberaTopologyParticleValue(LiberaLoad_LiberaGpuTopologyDrawn(source), row);
         LiberaGpuTopologyPoints[LiberaGpuTopologyPointCapacity * 3u + index * rows + row]=value;
     }
 }
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-    LiberaParticle p = LiberaTopologyPlace(LiberaGpuTopologyDrawn[slot]);
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad_LiberaGpuTopologyDrawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;

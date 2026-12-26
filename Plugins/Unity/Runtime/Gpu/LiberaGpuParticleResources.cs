@@ -62,7 +62,7 @@ namespace LiberaFx.Unity
         // for storage of its own.
         internal readonly LiberaGpuPool.Slot poolSlot;
         internal int ParticleBase => poolSlot?.ParticleBase ?? 0;
-        internal int ParticleCount => poolSlot?.chunk.pool.capacity ?? particles.count;
+        internal int ParticleCount => poolSlot?.chunk.pool.capacity ?? LiberaGpuLayout.ParticleCount(particles);
         internal int CustomBase => poolSlot == null ? 0 : poolSlot.ParticleBase * poolSlot.chunk.pool.customStride;
         internal int CustomCount => poolSlot == null ? custom.count : Math.Max(1, poolSlot.chunk.pool.capacity * poolSlot.chunk.pool.customStride);
         // Fresh per-recording evidence, never copied/reused as a prior receipt.
@@ -211,7 +211,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Inactive recording requires a current legacy source or a sealed receipt owner with a current root ticket.");
             var particleCount = ParticleCount;
             var customCount = CustomCount;
-            if (sourceDraw.sprite == null || particles.stride != LiberaGpuLayout.ParticleStride || custom.stride != 4 ||
+            if (sourceDraw.sprite == null || particles.stride != LiberaGpuLayout.RowStride || custom.stride != 4 ||
                 (mappings != null && mappings.stride != 16) || sourceDraw.sprite.stride != 16)
                 throw new InvalidOperationException("Particle payload layout is not initialized.");
             long bytes = checked((long)particleCount * LiberaGpuLayout.ParticleStride + (long)customCount * 4 +
@@ -229,7 +229,7 @@ namespace LiberaFx.Unity
             LiberaGpuParticleResources pending = null;
             try
             {
-                nextParticles = new ComputeBuffer(particleCount, LiberaGpuLayout.ParticleStride);
+                nextParticles = LiberaGpuLayout.NewParticles(particleCount);
                 nextCustom = new ComputeBuffer(customCount, 4);
                 if (mappings != null) nextMappings = new ComputeBuffer(mappings.count, 16);
                 nextSprite = new ComputeBuffer(sourceDraw.sprite.count, 16);

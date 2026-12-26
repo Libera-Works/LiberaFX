@@ -14,15 +14,30 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the live particles of one system,
 // in slot order, written as a Point Set region. Count counts each chunk's live slots, Scan turns the counts into
 // offsets, Write writes each chunk from its offset. The arithmetic is liberafx::gpu_point_set::publishParticles
 // (Core/Source/PointSets/LbGpuPointSetSource.cpp) line by line. Portable Libera shader source: see docs/design/shader-sdk.md.
-StructuredBuffer<LiberaParticle> LiberaGpuPointSetParticlesParticles;
+StructuredBuffer<uint4> LiberaGpuPointSetParticlesParticles;
 RWStructuredBuffer<uint> LiberaGpuPointSetParticlesRegion;
 RWStructuredBuffer<uint> LiberaGpuPointSetParticlesScratch;
 uint4 LiberaGpuPointSetParticlesSource;
+LiberaParticle LiberaLoad_LiberaGpuPointSetParticlesParticles(uint index) { return LiberaParticle_LOAD(LiberaGpuPointSetParticlesParticles, index); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -173,7 +188,7 @@ void CountMain(uint3 id)
     uint live = 0u;
     uint end = min(source.x, (chunk + 1u) * 64u);
     [loop] for (uint slot = chunk * 64u; slot < end; ++slot)
-        if (LiberaPointSetParticleTaken(LiberaGpuPointSetParticlesParticles[slot], slot, source)) live += 1u;
+        if (LiberaPointSetParticleTaken(LiberaLoad_LiberaGpuPointSetParticlesParticles(slot), slot, source)) live += 1u;
     LiberaGpuPointSetParticlesScratch[chunk]=live;
 }
 
@@ -207,7 +222,7 @@ void WriteMain(uint3 id)
     uint points = source.y;
     [loop] for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
     {
-        LiberaParticle p = LiberaGpuPointSetParticlesParticles[slot];
+        LiberaParticle p = LiberaLoad_LiberaGpuPointSetParticlesParticles(slot);
         if (!LiberaPointSetParticleTaken(p, slot, source)) continue;
         float3 velocity = LiberaParticleGetVelocity(p);
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);

@@ -70,6 +70,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
@@ -81,13 +95,14 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
 layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
 layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
 layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -258,7 +273,8 @@ float LiberaMetaballSampleDensity(int x, int y, int z, uint nx, uint ny, uint nz
     uint cx = uint(clamp(x, 0, int(nx) - 1));
     uint cy = uint(clamp(y, 0, int(ny) - 1));
     uint cz = uint(clamp(z, 0, int(nz) - 1));
-    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
+)LFX"
+R"LFX(    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
     return float(_Grid[idx * 5u]) / 4096.0;
 }
 
@@ -369,7 +385,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -448,7 +464,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -624,6 +640,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
@@ -635,13 +665,14 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
 layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
 layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
 layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -812,7 +843,8 @@ float LiberaMetaballSampleDensity(int x, int y, int z, uint nx, uint ny, uint nz
     uint cx = uint(clamp(x, 0, int(nx) - 1));
     uint cy = uint(clamp(y, 0, int(ny) - 1));
     uint cz = uint(clamp(z, 0, int(nz) - 1));
-    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
+)LFX"
+R"LFX(    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
     return float(_Grid[idx * 5u]) / 4096.0;
 }
 
@@ -923,7 +955,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -1002,7 +1034,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -1178,6 +1210,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
@@ -1189,13 +1235,14 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
 layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
 layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
 layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -1366,7 +1413,8 @@ float LiberaMetaballSampleDensity(int x, int y, int z, uint nx, uint ny, uint nz
     uint cx = uint(clamp(x, 0, int(nx) - 1));
     uint cy = uint(clamp(y, 0, int(ny) - 1));
     uint cz = uint(clamp(z, 0, int(nz) - 1));
-    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
+)LFX"
+R"LFX(    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
     return float(_Grid[idx * 5u]) / 4096.0;
 }
 
@@ -1477,7 +1525,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -1556,7 +1604,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -1732,6 +1780,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
@@ -1743,13 +1805,14 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
 layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
 layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
 layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -1920,7 +1983,8 @@ float LiberaMetaballSampleDensity(int x, int y, int z, uint nx, uint ny, uint nz
     uint cx = uint(clamp(x, 0, int(nx) - 1));
     uint cy = uint(clamp(y, 0, int(ny) - 1));
     uint cz = uint(clamp(z, 0, int(nz) - 1));
-    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
+)LFX"
+R"LFX(    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
     return float(_Grid[idx * 5u]) / 4096.0;
 }
 
@@ -2031,7 +2095,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -2110,7 +2174,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -2286,6 +2350,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
@@ -2297,13 +2375,14 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
 layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
 layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
 layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -2474,7 +2553,8 @@ float LiberaMetaballSampleDensity(int x, int y, int z, uint nx, uint ny, uint nz
     uint cx = uint(clamp(x, 0, int(nx) - 1));
     uint cy = uint(clamp(y, 0, int(ny) - 1));
     uint cz = uint(clamp(z, 0, int(nz) - 1));
-    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
+)LFX"
+R"LFX(    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
     return float(_Grid[idx * 5u]) / 4096.0;
 }
 
@@ -2585,7 +2665,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -2664,7 +2744,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -2840,6 +2920,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
@@ -2851,13 +2945,14 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
 layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
 layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
 layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -3028,7 +3123,8 @@ float LiberaMetaballSampleDensity(int x, int y, int z, uint nx, uint ny, uint nz
     uint cx = uint(clamp(x, 0, int(nx) - 1));
     uint cy = uint(clamp(y, 0, int(ny) - 1));
     uint cz = uint(clamp(z, 0, int(nz) - 1));
-    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
+)LFX"
+R"LFX(    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
     return float(_Grid[idx * 5u]) / 4096.0;
 }
 
@@ -3139,7 +3235,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -3218,7 +3314,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -3394,6 +3490,20 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU Metaball Renderer compute kernels: bounds reduction, Wyvill field splatting,
 // and Marching Cubes iso-surface extraction. Portable Libera shader source.
@@ -3405,13 +3515,14 @@ struct LiberaMetaballVertex
     vec4 uv0;
 };
 
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer OutputsBlock { float _Outputs[]; };
 layout(set=0,binding=2,std430) readonly buffer TriTableBlock { int _TriTable[]; };
 layout(set=0,binding=3,std430) buffer BoundsBlock { uint _Bounds[]; };
 layout(set=0,binding=4,std430) buffer GridBlock { uint _Grid[]; };
 layout(set=0,binding=5,std430) buffer DrawArgsBlock { uint _DrawArgs[]; };
 layout(set=0,binding=6,std430) writeonly buffer VerticesBlock { LiberaMetaballVertex _Vertices[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -3582,7 +3693,8 @@ float LiberaMetaballSampleDensity(int x, int y, int z, uint nx, uint ny, uint nz
     uint cx = uint(clamp(x, 0, int(nx) - 1));
     uint cy = uint(clamp(y, 0, int(ny) - 1));
     uint cz = uint(clamp(z, 0, int(nz) - 1));
-    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
+)LFX"
+R"LFX(    uint idx = LiberaMetaballGridIndex(cx, cy, cz, nx, ny);
     return float(_Grid[idx * 5u]) / 4096.0;
 }
 
@@ -3693,7 +3805,7 @@ void ReduceBoundsMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;
@@ -3772,7 +3884,7 @@ void SplatMain(uvec3 id)
     uint nz = _Bounds[10u];
     if (nx < 2u || ny < 2u || nz < 2u) return;
 
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     if (!LiberaParticleGetAlive(p)) return;
     uint row = i * pc.OutputStride;
     uvec4 slots = pc.Slots;

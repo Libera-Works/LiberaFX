@@ -14,20 +14,34 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies into each particle's link slots. A step (#469): Begin, the links of the first Constraint, Update,
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-RWStructuredBuffer<LiberaParticle> LiberaGpuConstraintParticles;
+RWStructuredBuffer<uint4> LiberaGpuConstraintParticles;
 RWStructuredBuffer<uint> LiberaGpuConstraintCustomData;
 RWStructuredBuffer<float4> LiberaGpuConstraintPositions;
 RWStructuredBuffer<uint> LiberaGpuConstraintLinks;
 StructuredBuffer<float4> LiberaGpuConstraintTopologyPoints;
 StructuredBuffer<uint> LiberaGpuConstraintTopologySegments;
 StructuredBuffer<uint> LiberaGpuConstraintTopologyCounters;
-RWStructuredBuffer<LiberaParticle> LiberaGpuConstraintEvents;
+RWStructuredBuffer<uint4> LiberaGpuConstraintEvents;
 uint LiberaGpuConstraintCapacity;
 uint LiberaGpuConstraintSpawnTotal;
 uint LiberaGpuConstraintCustomStride;
@@ -60,6 +74,10 @@ uint LiberaGpuConstraintFurther;
 uint LiberaGpuConstraintReserved1;
 uint LiberaGpuConstraintReserved2;
 uint LiberaGpuConstraintReserved3;
+LiberaParticle LiberaLoad_LiberaGpuConstraintParticles(uint index) { return LiberaParticle_LOAD(LiberaGpuConstraintParticles, index); }
+void LiberaStore_LiberaGpuConstraintParticles(uint index, LiberaParticle value) { LiberaParticle_STORE(LiberaGpuConstraintParticles, index, value); }
+LiberaParticle LiberaLoad_LiberaGpuConstraintEvents(uint index) { return LiberaParticle_LOAD(LiberaGpuConstraintEvents, index); }
+void LiberaStore_LiberaGpuConstraintEvents(uint index, LiberaParticle value) { LiberaParticle_STORE(LiberaGpuConstraintEvents, index, value); }
 uint LiberaAtomicAdd_LiberaGpuConstraintLinks(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuConstraintLinks[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuConstraintLinks(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuConstraintLinks[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuConstraintLinks(uint index, uint value) { uint original; InterlockedOr(LiberaGpuConstraintLinks[index], value, original); return original; }
@@ -181,7 +199,7 @@ bool LiberaConstraintSolving()
 
 bool LiberaConstraintAlive(uint slot)
 {
-    return LiberaParticleGetAlive(LiberaGpuConstraintParticles[slot]);
+    return LiberaParticleGetAlive(LiberaLoad_LiberaGpuConstraintParticles(slot));
 }
 
 // Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
@@ -227,7 +245,7 @@ float3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = LiberaGpuConstraintPass;
     if (passIndex != 0u) return LiberaGpuConstraintPositions[LiberaConstraintRow((passIndex - 1u) & 1u, slot)].xyz;
-    float3 updated = LiberaParticleGetPosition(LiberaGpuConstraintParticles[slot]);
+    float3 updated = LiberaParticleGetPosition(LiberaLoad_LiberaGpuConstraintParticles(slot));
     if (LiberaConstraintWord(slot, LiberaGpuConstraintIdOffset) == 0u) return updated;
     float3 start = LiberaConstraintStepStart(slot);
     if (!LiberaConstraintFinite(start)) return updated;
@@ -325,10 +343,10 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, float3 xi, 
     uint first = LiberaGpuConstraintBreakEvents + i * 8u;
     uint target = 8u;
     [loop] for (uint copy = 0u; copy < 8u; ++copy)
-        if (target == 8u && !LiberaParticleGetAlive(LiberaGpuConstraintEvents[first + copy])) target = copy;
+        if (target == 8u && !LiberaParticleGetAlive(LiberaLoad_LiberaGpuConstraintEvents(first + copy))) target = copy;
     if (target == 8u) return;
-    LiberaParticle a = LiberaGpuConstraintParticles[i];
-    LiberaParticle b = LiberaGpuConstraintParticles[j];
+    LiberaParticle a = LiberaLoad_LiberaGpuConstraintParticles(i);
+    LiberaParticle b = LiberaLoad_LiberaGpuConstraintParticles(j);
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetPosition(p, xi - d * 0.5);
     LiberaParticleSetVelocity(p, d * (-1.0 / len));
@@ -339,7 +357,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, float3 xi, 
     LiberaParticleSetRotation(p, float(idJ));
     LiberaParticleSetSeed(p, LiberaParticleGetSeed(a) * 1664525u + LiberaParticleGetSeed(b));
     LiberaParticleSetAlive(p, true);
-    LiberaGpuConstraintEvents[first + target]=p;
+    LiberaStore_LiberaGpuConstraintEvents(first + target,p);
 }
 
 
@@ -351,7 +369,7 @@ void BeginMain(uint3 id)
     uint capacity = LiberaGpuConstraintCapacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = LiberaGpuConstraintParticles[i];
+    LiberaParticle p = LiberaLoad_LiberaGpuConstraintParticles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, LiberaGpuConstraintIdOffset) == 0u)
     {
@@ -408,7 +426,7 @@ void SolveMain(uint3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    float3 updated = LiberaParticleGetPosition(LiberaGpuConstraintParticles[i]);
+    float3 updated = LiberaParticleGetPosition(LiberaLoad_LiberaGpuConstraintParticles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
     float h = LiberaGpuConstraintSubstepTime;
@@ -428,7 +446,7 @@ void SolveMain(uint3 id)
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
-            float captured = length(updated - LiberaParticleGetPosition(LiberaGpuConstraintParticles[j]));
+            float captured = length(updated - LiberaParticleGetPosition(LiberaLoad_LiberaGpuConstraintParticles(j)));
             if (!isfinite(captured)) continue;
             rest = captured;
             LiberaConstraintStoreWord(i, LiberaGpuConstraintRestOffset + link, asuint(rest));
@@ -500,7 +518,7 @@ void FinishMain(uint3 id)
     uint i = id.x;
     uint passIndex = LiberaGpuConstraintPass;
     if (i >= capacity) return;
-    LiberaParticle p = LiberaGpuConstraintParticles[i];
+    LiberaParticle p = LiberaLoad_LiberaGpuConstraintParticles(i);
     if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, LiberaGpuConstraintIdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = LiberaGpuConstraintTensionOffset != 0xffffffffu;
@@ -524,7 +542,7 @@ void FinishMain(uint3 id)
         if (LiberaConstraintFinite(velocity)) LiberaParticleSetVelocity(p, velocity);
     }
     LiberaParticleSetPosition(p, x);
-    LiberaGpuConstraintParticles[i]=p;
+    LiberaStore_LiberaGpuConstraintParticles(i,p);
     if (!tension) return;
     float most = asfloat(LiberaConstraintWord(i, LiberaGpuConstraintTensionOffset));
     float scaleI = LiberaConstraintRestScale(i);

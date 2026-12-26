@@ -15,7 +15,7 @@ int _UsePixelProgram;
 float _Emission;
 #if defined(LIBERA_GPU_SPRITE)
 #include "LiberaGpuLayout.generated.hlsl"
-StructuredBuffer<LiberaParticle> _LiberaParticles;
+StructuredBuffer<uint4> _LiberaParticles;
 uint _LiberaSpriteParts;
 #include "LiberaGpuParticleCustom.hlsl"
 // A selected (committed) GPU generation draws only once its receipt matches (LiberaGpuParticleRuntime.Selected).
@@ -90,7 +90,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
         uint instance = LiberaSpriteInstance();
 #if defined(LIBERA_GPU_SPRITE)
         uint slot = _LiberaSpriteSorted != 0u ? _LiberaSpriteSlots[instance] : instance / max(_LiberaSpriteParts, 1u);
-        LiberaParticle p = _LiberaParticles[_LiberaParticleBase + slot]; // #278 pool slot
+        LiberaParticle p = LiberaParticle_LOAD(_LiberaParticles, _LiberaParticleBase + slot); // #278 pool slot
         o.custom0 = float4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0);
         o.particleIndex.x = float(slot);
 #else

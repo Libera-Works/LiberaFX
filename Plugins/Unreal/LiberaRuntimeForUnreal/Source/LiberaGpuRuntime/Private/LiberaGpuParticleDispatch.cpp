@@ -134,7 +134,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             AddCopyBufferPass(graph, target, 0, graph.RegisterExternalBuffer(source), offset, bytes);
             return target;
         };
-        particles = copyAt(copySource->ParticleBuffer(), FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, Capacity),
+        particles = copyAt(copySource->ParticleBuffer(), LiberaGpuParticlesDesc(Capacity),
             TEXT("LiberaGpu.InactiveParticles"), uint64(copySource->ParticleBase()) * kLbGpuParticleStrideBytes, uint64(Capacity) * kLbGpuParticleStrideBytes);
         customData = copyAt(copySource->CustomBuffer(), FRDGBufferDesc::CreateStructuredDesc(4, customCount),
             TEXT("LiberaGpu.InactiveCustom"), uint64(copySource->ParticleBase()) * CustomFloatStride * 4, uint64(customCount) * 4);
@@ -143,7 +143,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);
         resourceOwner->CustomData = graph.ConvertToExternalBuffer(customData);
         resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
-        sourceParticles = copyAt(copySource->ParticleBuffer(), FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, Capacity),
+        sourceParticles = copyAt(copySource->ParticleBuffer(), LiberaGpuParticlesDesc(Capacity),
             TEXT("LiberaGpu.InactiveSource"), uint64(copySource->ParticleBase()) * kLbGpuParticleStrideBytes, uint64(Capacity) * kLbGpuParticleStrideBytes);
         identityIds = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(8, Capacity), TEXT("LiberaGpu.IdentityIds"));
         expectedBirths = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, Capacity), TEXT("LiberaGpu.ExpectedBirths"));
@@ -203,13 +203,13 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
 #if WITH_DEV_AUTOMATION_TESTS
             if (TestInitialParticles.Num() == int32(Capacity * kLbGpuParticleStrideBytes))
             {
-                particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TestParticles"), kLbGpuParticleStrideBytes, Capacity,
-                    TestInitialParticles.GetData(), TestInitialParticles.Num());
+                particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TestParticles"), liberafx::gpu::kLbGpuParticleRowBytes,
+                        Capacity * liberafx::gpu::kLbGpuParticleRows, TestInitialParticles.GetData(), TestInitialParticles.Num());
             }
             else
 #endif
             {
-                particles = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, Capacity), TEXT("LiberaGpu.Particles"));
+                particles = graph.CreateBuffer(LiberaGpuParticlesDesc(Capacity), TEXT("LiberaGpu.Particles"));
                 AddClearUAVPass(graph, graph.CreateUAV(particles), 0);
             }
             // #225: register words (MaximumRegisters is the largest kernel's word count), word-major.
@@ -293,7 +293,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     {
         if (!resourceOwner->Events)
         {
-            events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, uint32(Capacity) * eventCopies), TEXT("LiberaGpu.Events"));
+            events = graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity) * eventCopies), TEXT("LiberaGpu.Events"));
             resourceOwner->Events = graph.ConvertToExternalBuffer(events);
         }
         else
@@ -303,7 +303,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     else
     {
-        events = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleStrideBytes, 1), TEXT("LiberaGpu.NoEvents"));
+        events = graph.CreateBuffer(LiberaGpuParticlesDesc(1), TEXT("LiberaGpu.NoEvents"));
     }
     AddClearUAVPass(graph, graph.CreateUAV(events), 0u); ++GLiberaGpuPasses;
     // #212: SpawnState (its initial words on the first step) and whether this step takes the Event Points: the first

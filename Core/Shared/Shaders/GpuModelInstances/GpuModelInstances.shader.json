@@ -12,7 +12,7 @@
   "source": "GpuModelInstances.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/InstanceRows.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
     // OutputStride floats per particle, written by the Render Graph kernel.
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     { "name": "Instances", "kind": "rwBuffer", "type": "float4" },

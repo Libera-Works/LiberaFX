@@ -70,7 +70,7 @@ bool FLiberaGpuParticleSpriteTest::RunTest(const FString &parameters)
                     particle.Write(bytes);
                     FRDGBuilder graph(commandList);
                     const auto particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SpriteTestParticle"),
-                                                                  sizeof(bytes), 1, bytes, sizeof(bytes));
+                                                                  liberafx::gpu::kLbGpuParticleRowBytes, sizeof(bytes) / liberafx::gpu::kLbGpuParticleRowBytes, bytes, sizeof(bytes));
                     const auto timeline =
                         CreateStructuredBuffer(graph, TEXT("LiberaGpu.SpriteTestTimeline"), 16, values.Num() / 4,
                                                values.GetData(), values.Num() * sizeof(float));

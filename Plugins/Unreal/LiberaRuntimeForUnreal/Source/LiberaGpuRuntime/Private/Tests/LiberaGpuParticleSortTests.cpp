@@ -103,8 +103,8 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
         {
             FRHIGPUBufferReadback readback(TEXT("LiberaGpu.ParticleSortReadback"));
             FRDGBuilder graph(commandList);
-            const auto particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestParticles"), liberafx::gpu::kLbGpuParticleStrideBytes,
-                capacity, particles.GetData(), particles.Num());
+            const auto particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestParticles"), liberafx::gpu::kLbGpuParticleRowBytes,
+                capacity * liberafx::gpu::kLbGpuParticleRows, particles.GetData(), particles.Num());
             const auto outputBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestOutputs"), 4, outputs.Num(),
                 outputs.GetData(), outputs.Num() * 4);
             auto sorted = false;

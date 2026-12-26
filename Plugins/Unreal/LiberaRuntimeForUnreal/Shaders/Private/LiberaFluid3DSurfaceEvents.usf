@@ -14,17 +14,32 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // Spray from the water of a Fluid 3D (#399, docs/design/fluid-spray.md, section 4). One thread looks at a block of 4 x 4 x 4
 // cells and writes at most one point, so the points spread over the surface and their order never depends on the threads.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 StructuredBuffer<float4> LiberaFluid3DSurfaceEventsPublished;
-RWStructuredBuffer<LiberaParticle> LiberaFluid3DSurfaceEventsRecords;
+RWStructuredBuffer<uint4> LiberaFluid3DSurfaceEventsRecords;
 float4x4 LiberaFluid3DSurfaceEventsDomainToEffect;
 uint4 LiberaFluid3DSurfaceEventsCells;
 float4 LiberaFluid3DSurfaceEventsDomain;
 float4 LiberaFluid3DSurfaceEventsColor;
 float4 LiberaFluid3DSurfaceEventsRule;
+void LiberaStore_LiberaFluid3DSurfaceEventsRecords(uint index, LiberaParticle value) { LiberaParticle_STORE(LiberaFluid3DSurfaceEventsRecords, index, value); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -281,7 +296,7 @@ void SprayMain(uint3 id)
         LiberaParticleSetSeed(p, LiberaRandomWord(seed, block, 4u) >> 8u);
         LiberaParticleSetAlive(p, true);
     }
-    LiberaFluid3DSurfaceEventsRecords[block]=p;
+    LiberaStore_LiberaFluid3DSurfaceEventsRecords(block,p);
 }
 [numthreads(4,4,4)]
 void Spray(uint3 id : SV_DispatchThreadID)

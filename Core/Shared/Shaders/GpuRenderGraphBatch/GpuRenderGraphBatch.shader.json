@@ -12,7 +12,7 @@
   "source": "GpuRenderGraphBatch.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuRenderGraph/GpuRenderGraphEval.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
     { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint" },

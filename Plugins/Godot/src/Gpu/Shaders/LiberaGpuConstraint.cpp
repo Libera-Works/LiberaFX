@@ -70,20 +70,38 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies into each particle's link slots. A step (#469): Begin, the links of the first Constraint, Update,
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
 layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
 layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
 layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+void LiberaStore__Particles(uint index, LiberaParticle value) { LiberaParticle_STORE(_Particles, index, value); }
+LiberaParticle LiberaLoad__Events(uint index) { return LiberaParticle_LOAD(_Events, index); }
+void LiberaStore__Events(uint index, LiberaParticle value) { LiberaParticle_STORE(_Events, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -222,7 +240,8 @@ float LiberaConstraintInvMass(uint slot)
 // finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
-    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
+)LFX"
+R"LFX(    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
     return isfinite(s) ? max(s, 0.0) : 1.0;
 }
@@ -237,7 +256,7 @@ bool LiberaConstraintSolving()
 
 bool LiberaConstraintAlive(uint slot)
 {
-    return LiberaParticleGetAlive(_Particles[slot]);
+    return LiberaParticleGetAlive(LiberaLoad__Particles(slot));
 }
 
 // Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
@@ -266,8 +285,7 @@ float LiberaConstraintMaxDegree()
 // 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
-)LFX"
-R"LFX(    return row * pc.Capacity + slot;
+    return row * pc.Capacity + slot;
 }
 
 vec3 LiberaConstraintStepStart(uint slot)
@@ -284,7 +302,7 @@ vec3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = pc.Pass;
     if (passIndex != 0u) return _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, slot)].xyz;
-    vec3 updated = LiberaParticleGetPosition(_Particles[slot]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(slot));
     if (LiberaConstraintWord(slot, pc.IdOffset) == 0u) return updated;
     vec3 start = LiberaConstraintStepStart(slot);
     if (!LiberaConstraintFinite(start)) return updated;
@@ -382,10 +400,10 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     uint first = pc.BreakEvents + i * 8u;
     uint target = 8u;
     for (uint copy = 0u; copy < 8u; ++copy)
-        if (target == 8u && !LiberaParticleGetAlive(_Events[first + copy])) target = copy;
+        if (target == 8u && !LiberaParticleGetAlive(LiberaLoad__Events(first + copy))) target = copy;
     if (target == 8u) return;
-    LiberaParticle a = _Particles[i];
-    LiberaParticle b = _Particles[j];
+    LiberaParticle a = LiberaLoad__Particles(i);
+    LiberaParticle b = LiberaLoad__Particles(j);
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetPosition(p, xi - d * 0.5);
     LiberaParticleSetVelocity(p, d * (-1.0 / len));
@@ -396,7 +414,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     LiberaParticleSetRotation(p, float(idJ));
     LiberaParticleSetSeed(p, LiberaParticleGetSeed(a) * 1664525u + LiberaParticleGetSeed(b));
     LiberaParticleSetAlive(p, true);
-    _Events[first + target]=p;
+    LiberaStore__Events(first + target,p);
 }
 
 
@@ -408,7 +426,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -465,12 +483,13 @@ void SolveMain(uvec3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    vec3 updated = LiberaParticleGetPosition(_Particles[i]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
-    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
+)LFX"
+R"LFX(    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
     vec3 sum = vec3(0.0, 0.0, 0.0);
     bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
@@ -485,7 +504,7 @@ void SolveMain(uvec3 id)
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
-            float captured = length(updated - LiberaParticleGetPosition(_Particles[j]));
+            float captured = length(updated - LiberaParticleGetPosition(LiberaLoad__Particles(j)));
             if (!isfinite(captured)) continue;
             rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
@@ -504,8 +523,7 @@ void SolveMain(uvec3 id)
         }
         if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-)LFX"
-R"LFX(        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
+        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
@@ -558,7 +576,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -582,7 +600,7 @@ void FinishMain(uvec3 id)
         if (LiberaConstraintFinite(velocity)) LiberaParticleSetVelocity(p, velocity);
     }
     LiberaParticleSetPosition(p, x);
-    _Particles[i]=p;
+    LiberaStore__Particles(i,p);
     if (!tension) return;
     float most = asfloat(LiberaConstraintWord(i, pc.TensionOffset));
     float scaleI = LiberaConstraintRestScale(i);
@@ -794,20 +812,38 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies into each particle's link slots. A step (#469): Begin, the links of the first Constraint, Update,
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
 layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
 layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
 layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+void LiberaStore__Particles(uint index, LiberaParticle value) { LiberaParticle_STORE(_Particles, index, value); }
+LiberaParticle LiberaLoad__Events(uint index) { return LiberaParticle_LOAD(_Events, index); }
+void LiberaStore__Events(uint index, LiberaParticle value) { LiberaParticle_STORE(_Events, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -946,7 +982,8 @@ float LiberaConstraintInvMass(uint slot)
 // finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
-    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
+)LFX"
+R"LFX(    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
     return isfinite(s) ? max(s, 0.0) : 1.0;
 }
@@ -961,7 +998,7 @@ bool LiberaConstraintSolving()
 
 bool LiberaConstraintAlive(uint slot)
 {
-    return LiberaParticleGetAlive(_Particles[slot]);
+    return LiberaParticleGetAlive(LiberaLoad__Particles(slot));
 }
 
 // Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
@@ -990,8 +1027,7 @@ float LiberaConstraintMaxDegree()
 // 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
-)LFX"
-R"LFX(    return row * pc.Capacity + slot;
+    return row * pc.Capacity + slot;
 }
 
 vec3 LiberaConstraintStepStart(uint slot)
@@ -1008,7 +1044,7 @@ vec3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = pc.Pass;
     if (passIndex != 0u) return _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, slot)].xyz;
-    vec3 updated = LiberaParticleGetPosition(_Particles[slot]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(slot));
     if (LiberaConstraintWord(slot, pc.IdOffset) == 0u) return updated;
     vec3 start = LiberaConstraintStepStart(slot);
     if (!LiberaConstraintFinite(start)) return updated;
@@ -1106,10 +1142,10 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     uint first = pc.BreakEvents + i * 8u;
     uint target = 8u;
     for (uint copy = 0u; copy < 8u; ++copy)
-        if (target == 8u && !LiberaParticleGetAlive(_Events[first + copy])) target = copy;
+        if (target == 8u && !LiberaParticleGetAlive(LiberaLoad__Events(first + copy))) target = copy;
     if (target == 8u) return;
-    LiberaParticle a = _Particles[i];
-    LiberaParticle b = _Particles[j];
+    LiberaParticle a = LiberaLoad__Particles(i);
+    LiberaParticle b = LiberaLoad__Particles(j);
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetPosition(p, xi - d * 0.5);
     LiberaParticleSetVelocity(p, d * (-1.0 / len));
@@ -1120,7 +1156,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     LiberaParticleSetRotation(p, float(idJ));
     LiberaParticleSetSeed(p, LiberaParticleGetSeed(a) * 1664525u + LiberaParticleGetSeed(b));
     LiberaParticleSetAlive(p, true);
-    _Events[first + target]=p;
+    LiberaStore__Events(first + target,p);
 }
 
 
@@ -1132,7 +1168,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -1189,12 +1225,13 @@ void SolveMain(uvec3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    vec3 updated = LiberaParticleGetPosition(_Particles[i]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
-    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
+)LFX"
+R"LFX(    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
     vec3 sum = vec3(0.0, 0.0, 0.0);
     bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
@@ -1209,7 +1246,7 @@ void SolveMain(uvec3 id)
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
-            float captured = length(updated - LiberaParticleGetPosition(_Particles[j]));
+            float captured = length(updated - LiberaParticleGetPosition(LiberaLoad__Particles(j)));
             if (!isfinite(captured)) continue;
             rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
@@ -1228,8 +1265,7 @@ void SolveMain(uvec3 id)
         }
         if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-)LFX"
-R"LFX(        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
+        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
@@ -1282,7 +1318,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -1306,7 +1342,7 @@ void FinishMain(uvec3 id)
         if (LiberaConstraintFinite(velocity)) LiberaParticleSetVelocity(p, velocity);
     }
     LiberaParticleSetPosition(p, x);
-    _Particles[i]=p;
+    LiberaStore__Particles(i,p);
     if (!tension) return;
     float most = asfloat(LiberaConstraintWord(i, pc.TensionOffset));
     float scaleI = LiberaConstraintRestScale(i);
@@ -1518,20 +1554,38 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies into each particle's link slots. A step (#469): Begin, the links of the first Constraint, Update,
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
 layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
 layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
 layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+void LiberaStore__Particles(uint index, LiberaParticle value) { LiberaParticle_STORE(_Particles, index, value); }
+LiberaParticle LiberaLoad__Events(uint index) { return LiberaParticle_LOAD(_Events, index); }
+void LiberaStore__Events(uint index, LiberaParticle value) { LiberaParticle_STORE(_Events, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -1670,7 +1724,8 @@ float LiberaConstraintInvMass(uint slot)
 // finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
-    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
+)LFX"
+R"LFX(    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
     return isfinite(s) ? max(s, 0.0) : 1.0;
 }
@@ -1685,7 +1740,7 @@ bool LiberaConstraintSolving()
 
 bool LiberaConstraintAlive(uint slot)
 {
-    return LiberaParticleGetAlive(_Particles[slot]);
+    return LiberaParticleGetAlive(LiberaLoad__Particles(slot));
 }
 
 // Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
@@ -1714,8 +1769,7 @@ float LiberaConstraintMaxDegree()
 // 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
-)LFX"
-R"LFX(    return row * pc.Capacity + slot;
+    return row * pc.Capacity + slot;
 }
 
 vec3 LiberaConstraintStepStart(uint slot)
@@ -1732,7 +1786,7 @@ vec3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = pc.Pass;
     if (passIndex != 0u) return _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, slot)].xyz;
-    vec3 updated = LiberaParticleGetPosition(_Particles[slot]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(slot));
     if (LiberaConstraintWord(slot, pc.IdOffset) == 0u) return updated;
     vec3 start = LiberaConstraintStepStart(slot);
     if (!LiberaConstraintFinite(start)) return updated;
@@ -1830,10 +1884,10 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     uint first = pc.BreakEvents + i * 8u;
     uint target = 8u;
     for (uint copy = 0u; copy < 8u; ++copy)
-        if (target == 8u && !LiberaParticleGetAlive(_Events[first + copy])) target = copy;
+        if (target == 8u && !LiberaParticleGetAlive(LiberaLoad__Events(first + copy))) target = copy;
     if (target == 8u) return;
-    LiberaParticle a = _Particles[i];
-    LiberaParticle b = _Particles[j];
+    LiberaParticle a = LiberaLoad__Particles(i);
+    LiberaParticle b = LiberaLoad__Particles(j);
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetPosition(p, xi - d * 0.5);
     LiberaParticleSetVelocity(p, d * (-1.0 / len));
@@ -1844,7 +1898,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     LiberaParticleSetRotation(p, float(idJ));
     LiberaParticleSetSeed(p, LiberaParticleGetSeed(a) * 1664525u + LiberaParticleGetSeed(b));
     LiberaParticleSetAlive(p, true);
-    _Events[first + target]=p;
+    LiberaStore__Events(first + target,p);
 }
 
 
@@ -1856,7 +1910,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -1913,12 +1967,13 @@ void SolveMain(uvec3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    vec3 updated = LiberaParticleGetPosition(_Particles[i]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
-    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
+)LFX"
+R"LFX(    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
     vec3 sum = vec3(0.0, 0.0, 0.0);
     bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
@@ -1933,7 +1988,7 @@ void SolveMain(uvec3 id)
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
-            float captured = length(updated - LiberaParticleGetPosition(_Particles[j]));
+            float captured = length(updated - LiberaParticleGetPosition(LiberaLoad__Particles(j)));
             if (!isfinite(captured)) continue;
             rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
@@ -1952,8 +2007,7 @@ void SolveMain(uvec3 id)
         }
         if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-)LFX"
-R"LFX(        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
+        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
@@ -2006,7 +2060,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -2030,7 +2084,7 @@ void FinishMain(uvec3 id)
         if (LiberaConstraintFinite(velocity)) LiberaParticleSetVelocity(p, velocity);
     }
     LiberaParticleSetPosition(p, x);
-    _Particles[i]=p;
+    LiberaStore__Particles(i,p);
     if (!tension) return;
     float most = asfloat(LiberaConstraintWord(i, pc.TensionOffset));
     float scaleI = LiberaConstraintRestScale(i);
@@ -2242,20 +2296,38 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies into each particle's link slots. A step (#469): Begin, the links of the first Constraint, Update,
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
 layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
 layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
 layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+void LiberaStore__Particles(uint index, LiberaParticle value) { LiberaParticle_STORE(_Particles, index, value); }
+LiberaParticle LiberaLoad__Events(uint index) { return LiberaParticle_LOAD(_Events, index); }
+void LiberaStore__Events(uint index, LiberaParticle value) { LiberaParticle_STORE(_Events, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -2394,7 +2466,8 @@ float LiberaConstraintInvMass(uint slot)
 // finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
-    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
+)LFX"
+R"LFX(    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
     return isfinite(s) ? max(s, 0.0) : 1.0;
 }
@@ -2409,7 +2482,7 @@ bool LiberaConstraintSolving()
 
 bool LiberaConstraintAlive(uint slot)
 {
-    return LiberaParticleGetAlive(_Particles[slot]);
+    return LiberaParticleGetAlive(LiberaLoad__Particles(slot));
 }
 
 // Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
@@ -2438,8 +2511,7 @@ float LiberaConstraintMaxDegree()
 // 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
-)LFX"
-R"LFX(    return row * pc.Capacity + slot;
+    return row * pc.Capacity + slot;
 }
 
 vec3 LiberaConstraintStepStart(uint slot)
@@ -2456,7 +2528,7 @@ vec3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = pc.Pass;
     if (passIndex != 0u) return _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, slot)].xyz;
-    vec3 updated = LiberaParticleGetPosition(_Particles[slot]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(slot));
     if (LiberaConstraintWord(slot, pc.IdOffset) == 0u) return updated;
     vec3 start = LiberaConstraintStepStart(slot);
     if (!LiberaConstraintFinite(start)) return updated;
@@ -2554,10 +2626,10 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     uint first = pc.BreakEvents + i * 8u;
     uint target = 8u;
     for (uint copy = 0u; copy < 8u; ++copy)
-        if (target == 8u && !LiberaParticleGetAlive(_Events[first + copy])) target = copy;
+        if (target == 8u && !LiberaParticleGetAlive(LiberaLoad__Events(first + copy))) target = copy;
     if (target == 8u) return;
-    LiberaParticle a = _Particles[i];
-    LiberaParticle b = _Particles[j];
+    LiberaParticle a = LiberaLoad__Particles(i);
+    LiberaParticle b = LiberaLoad__Particles(j);
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetPosition(p, xi - d * 0.5);
     LiberaParticleSetVelocity(p, d * (-1.0 / len));
@@ -2568,7 +2640,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     LiberaParticleSetRotation(p, float(idJ));
     LiberaParticleSetSeed(p, LiberaParticleGetSeed(a) * 1664525u + LiberaParticleGetSeed(b));
     LiberaParticleSetAlive(p, true);
-    _Events[first + target]=p;
+    LiberaStore__Events(first + target,p);
 }
 
 
@@ -2580,7 +2652,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -2637,12 +2709,13 @@ void SolveMain(uvec3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    vec3 updated = LiberaParticleGetPosition(_Particles[i]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
-    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
+)LFX"
+R"LFX(    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
     vec3 sum = vec3(0.0, 0.0, 0.0);
     bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
@@ -2657,7 +2730,7 @@ void SolveMain(uvec3 id)
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
-            float captured = length(updated - LiberaParticleGetPosition(_Particles[j]));
+            float captured = length(updated - LiberaParticleGetPosition(LiberaLoad__Particles(j)));
             if (!isfinite(captured)) continue;
             rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
@@ -2676,8 +2749,7 @@ void SolveMain(uvec3 id)
         }
         if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-)LFX"
-R"LFX(        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
+        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
@@ -2730,7 +2802,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -2754,7 +2826,7 @@ void FinishMain(uvec3 id)
         if (LiberaConstraintFinite(velocity)) LiberaParticleSetVelocity(p, velocity);
     }
     LiberaParticleSetPosition(p, x);
-    _Particles[i]=p;
+    LiberaStore__Particles(i,p);
     if (!tension) return;
     float most = asfloat(LiberaConstraintWord(i, pc.TensionOffset));
     float scaleI = LiberaConstraintRestScale(i);
@@ -2966,20 +3038,38 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies into each particle's link slots. A step (#469): Begin, the links of the first Constraint, Update,
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
 layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
 layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
 layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+void LiberaStore__Particles(uint index, LiberaParticle value) { LiberaParticle_STORE(_Particles, index, value); }
+LiberaParticle LiberaLoad__Events(uint index) { return LiberaParticle_LOAD(_Events, index); }
+void LiberaStore__Events(uint index, LiberaParticle value) { LiberaParticle_STORE(_Events, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -3118,7 +3208,8 @@ float LiberaConstraintInvMass(uint slot)
 // finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
-    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
+)LFX"
+R"LFX(    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
     return isfinite(s) ? max(s, 0.0) : 1.0;
 }
@@ -3133,7 +3224,7 @@ bool LiberaConstraintSolving()
 
 bool LiberaConstraintAlive(uint slot)
 {
-    return LiberaParticleGetAlive(_Particles[slot]);
+    return LiberaParticleGetAlive(LiberaLoad__Particles(slot));
 }
 
 // Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
@@ -3162,8 +3253,7 @@ float LiberaConstraintMaxDegree()
 // 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
-)LFX"
-R"LFX(    return row * pc.Capacity + slot;
+    return row * pc.Capacity + slot;
 }
 
 vec3 LiberaConstraintStepStart(uint slot)
@@ -3180,7 +3270,7 @@ vec3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = pc.Pass;
     if (passIndex != 0u) return _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, slot)].xyz;
-    vec3 updated = LiberaParticleGetPosition(_Particles[slot]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(slot));
     if (LiberaConstraintWord(slot, pc.IdOffset) == 0u) return updated;
     vec3 start = LiberaConstraintStepStart(slot);
     if (!LiberaConstraintFinite(start)) return updated;
@@ -3278,10 +3368,10 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     uint first = pc.BreakEvents + i * 8u;
     uint target = 8u;
     for (uint copy = 0u; copy < 8u; ++copy)
-        if (target == 8u && !LiberaParticleGetAlive(_Events[first + copy])) target = copy;
+        if (target == 8u && !LiberaParticleGetAlive(LiberaLoad__Events(first + copy))) target = copy;
     if (target == 8u) return;
-    LiberaParticle a = _Particles[i];
-    LiberaParticle b = _Particles[j];
+    LiberaParticle a = LiberaLoad__Particles(i);
+    LiberaParticle b = LiberaLoad__Particles(j);
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetPosition(p, xi - d * 0.5);
     LiberaParticleSetVelocity(p, d * (-1.0 / len));
@@ -3292,7 +3382,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     LiberaParticleSetRotation(p, float(idJ));
     LiberaParticleSetSeed(p, LiberaParticleGetSeed(a) * 1664525u + LiberaParticleGetSeed(b));
     LiberaParticleSetAlive(p, true);
-    _Events[first + target]=p;
+    LiberaStore__Events(first + target,p);
 }
 
 
@@ -3304,7 +3394,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -3361,12 +3451,13 @@ void SolveMain(uvec3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    vec3 updated = LiberaParticleGetPosition(_Particles[i]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
-    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
+)LFX"
+R"LFX(    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
     vec3 sum = vec3(0.0, 0.0, 0.0);
     bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
@@ -3381,7 +3472,7 @@ void SolveMain(uvec3 id)
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
-            float captured = length(updated - LiberaParticleGetPosition(_Particles[j]));
+            float captured = length(updated - LiberaParticleGetPosition(LiberaLoad__Particles(j)));
             if (!isfinite(captured)) continue;
             rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
@@ -3400,8 +3491,7 @@ void SolveMain(uvec3 id)
         }
         if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-)LFX"
-R"LFX(        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
+        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
@@ -3454,7 +3544,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -3478,7 +3568,7 @@ void FinishMain(uvec3 id)
         if (LiberaConstraintFinite(velocity)) LiberaParticleSetVelocity(p, velocity);
     }
     LiberaParticleSetPosition(p, x);
-    _Particles[i]=p;
+    LiberaStore__Particles(i,p);
     if (!tension) return;
     float most = asfloat(LiberaConstraintWord(i, pc.TensionOffset));
     float scaleI = LiberaConstraintRestScale(i);
@@ -3690,20 +3780,38 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // GPU constraint solver kernels (#108, #193 stage C): Begin, Solve (one Jacobi XPBD iteration with accumulated
 // Lagrange multipliers; substeps re-predict positions), Finish, and the link kernels Reset, Gather and Link that turn
 // the link topologies into each particle's link slots. A step (#469): Begin, the links of the first Constraint, Update,
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
-layout(set=0,binding=0,std430) buffer ParticlesBlock { LiberaParticle _Particles[]; };
+layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
 layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
 layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
 layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
 layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
 layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { LiberaParticle _Events[]; };
+layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+void LiberaStore__Particles(uint index, LiberaParticle value) { LiberaParticle_STORE(_Particles, index, value); }
+LiberaParticle LiberaLoad__Events(uint index) { return LiberaParticle_LOAD(_Events, index); }
+void LiberaStore__Events(uint index, LiberaParticle value) { LiberaParticle_STORE(_Events, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -3842,7 +3950,8 @@ float LiberaConstraintInvMass(uint slot)
 // finite, as unwritten; a negative value counts as 0.
 float LiberaConstraintRestScale(uint slot)
 {
-    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
+)LFX"
+R"LFX(    if (pc.RestScaleOffset == 0xffffffffu) return 1.0;
     float s = asfloat(LiberaConstraintWord(slot, pc.RestScaleOffset));
     return isfinite(s) ? max(s, 0.0) : 1.0;
 }
@@ -3857,7 +3966,7 @@ bool LiberaConstraintSolving()
 
 bool LiberaConstraintAlive(uint slot)
 {
-    return LiberaParticleGetAlive(_Particles[slot]);
+    return LiberaParticleGetAlive(LiberaLoad__Particles(slot));
 }
 
 // Whether slot `slot` holds the live particle with spawn id + 1 = `idPlusOne`.
@@ -3886,8 +3995,7 @@ float LiberaConstraintMaxDegree()
 // 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
-)LFX"
-R"LFX(    return row * pc.Capacity + slot;
+    return row * pc.Capacity + slot;
 }
 
 vec3 LiberaConstraintStepStart(uint slot)
@@ -3904,7 +4012,7 @@ vec3 LiberaConstraintSource(uint slot)
 {
     uint passIndex = pc.Pass;
     if (passIndex != 0u) return _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, slot)].xyz;
-    vec3 updated = LiberaParticleGetPosition(_Particles[slot]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(slot));
     if (LiberaConstraintWord(slot, pc.IdOffset) == 0u) return updated;
     vec3 start = LiberaConstraintStepStart(slot);
     if (!LiberaConstraintFinite(start)) return updated;
@@ -4002,10 +4110,10 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     uint first = pc.BreakEvents + i * 8u;
     uint target = 8u;
     for (uint copy = 0u; copy < 8u; ++copy)
-        if (target == 8u && !LiberaParticleGetAlive(_Events[first + copy])) target = copy;
+        if (target == 8u && !LiberaParticleGetAlive(LiberaLoad__Events(first + copy))) target = copy;
     if (target == 8u) return;
-    LiberaParticle a = _Particles[i];
-    LiberaParticle b = _Particles[j];
+    LiberaParticle a = LiberaLoad__Particles(i);
+    LiberaParticle b = LiberaLoad__Particles(j);
     LiberaParticle p = LiberaParticleEmpty();
     LiberaParticleSetPosition(p, xi - d * 0.5);
     LiberaParticleSetVelocity(p, d * (-1.0 / len));
@@ -4016,7 +4124,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
     LiberaParticleSetRotation(p, float(idJ));
     LiberaParticleSetSeed(p, LiberaParticleGetSeed(a) * 1664525u + LiberaParticleGetSeed(b));
     LiberaParticleSetAlive(p, true);
-    _Events[first + target]=p;
+    LiberaStore__Events(first + target,p);
 }
 
 
@@ -4028,7 +4136,7 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -4085,12 +4193,13 @@ void SolveMain(uvec3 id)
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    vec3 updated = LiberaParticleGetPosition(_Particles[i]);
+    vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
-    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
+)LFX"
+R"LFX(    float omega = pc.Relaxation / LiberaConstraintMaxDegree();
     vec3 sum = vec3(0.0, 0.0, 0.0);
     bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
@@ -4105,7 +4214,7 @@ void SolveMain(uvec3 id)
         if (!LiberaConstraintHolds(j, partner + 1u)) continue;
         if (rest < -0.5)
         {
-            float captured = length(updated - LiberaParticleGetPosition(_Particles[j]));
+            float captured = length(updated - LiberaParticleGetPosition(LiberaLoad__Particles(j)));
             if (!isfinite(captured)) continue;
             rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
@@ -4124,8 +4233,7 @@ void SolveMain(uvec3 id)
         }
         if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-)LFX"
-R"LFX(        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
+        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
@@ -4178,7 +4286,7 @@ void FinishMain(uvec3 id)
     uint i = id.x;
     uint passIndex = pc.Pass;
     if (i >= capacity) return;
-    LiberaParticle p = _Particles[i];
+    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p) || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
     if (passIndex == 0u || !LiberaConstraintSolving()) return;
     bool tension = pc.TensionOffset != 0xffffffffu;
@@ -4202,7 +4310,7 @@ void FinishMain(uvec3 id)
         if (LiberaConstraintFinite(velocity)) LiberaParticleSetVelocity(p, velocity);
     }
     LiberaParticleSetPosition(p, x);
-    _Particles[i]=p;
+    LiberaStore__Particles(i,p);
     if (!tension) return;
     float most = asfloat(LiberaConstraintWord(i, pc.TensionOffset));
     float scaleI = LiberaConstraintRestScale(i);

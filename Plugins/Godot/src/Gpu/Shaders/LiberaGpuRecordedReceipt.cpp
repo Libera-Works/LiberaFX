@@ -70,12 +70,26 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // Actual-adapter prepare -> real simulation -> seal -> candidate-local finalize.
 // FrameSelector is not a global active selector and does not publish on the CPU.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer SourceParticlesBlock { LiberaParticle _SourceParticles[]; };
-layout(set=0,binding=1,std430) readonly buffer CandidateParticlesBlock { LiberaParticle _CandidateParticles[]; };
+layout(set=0,binding=0,std430) readonly buffer SourceParticlesBlock { uvec4 _SourceParticles[]; };
+layout(set=0,binding=1,std430) readonly buffer CandidateParticlesBlock { uvec4 _CandidateParticles[]; };
 layout(set=0,binding=2,std430) readonly buffer SourceIdsBlock { uvec2 _SourceIds[]; };
 layout(set=0,binding=3,std430) readonly buffer SourceReceiptBlock { uint _SourceReceipt[]; };
 layout(set=0,binding=4,std430) readonly buffer ExecutionTraceBlock { uint _ExecutionTrace[]; };
@@ -83,6 +97,8 @@ layout(set=0,binding=5,std430) buffer CandidateIdsBlock { uvec2 _CandidateIds[];
 layout(set=0,binding=6,std430) buffer ExpectedBirthsBlock { uint _ExpectedBirths[]; };
 layout(set=0,binding=7,std430) buffer ReceiptBlock { uint _Receipt[]; };
 layout(set=0,binding=8,std430) buffer FrameSelectorBlock { uint _FrameSelector[]; };
+LiberaParticle LiberaLoad__SourceParticles(uint index) { return LiberaParticle_LOAD(_SourceParticles, index); }
+LiberaParticle LiberaLoad__CandidateParticles(uint index) { return LiberaParticle_LOAD(_CandidateParticles, index); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -191,7 +207,7 @@ void LiberaReceiptFail()
 bool LiberaReceiptShapes()
 {
     uint capacity = pc.Capacity;
-    return uint(_SourceParticles.length()) >= capacity && uint(_CandidateParticles.length()) >= capacity &&
+    return uint(_SourceParticles.length()) / LiberaParticle_ROWS >= capacity && uint(_CandidateParticles.length()) / LiberaParticle_ROWS >= capacity &&
         uint(_CandidateIds.length()) >= capacity && uint(_ExpectedBirths.length()) >= capacity &&
         uint(_ExecutionTrace.length()) >= (capacity + 1u) * 2u && uint(_SourceReceipt.length()) >= 9u &&
         uint(_SourceIds.length()) >= (pc.Bootstrap != 0u ? 1u : capacity);
@@ -225,7 +241,8 @@ void SealMain(uvec3 id)
     uint phase = pc.Phase;
     uvec2 scope = pc.Scope;
     uvec2 nonce = pc.Nonce;
-    if (id.x != 0u || id.y != 0u || id.z != 0u) { if (phase != 2u) LiberaReceiptFail(); return; }
+)LFX"
+R"LFX(    if (id.x != 0u || id.y != 0u || id.z != 0u) { if (phase != 2u) LiberaReceiptFail(); return; }
     if (capacity == 0u || capacity > 1000000u || start >= capacity || count > capacity ||
         pc.ExpectedPasses == 0u || (scope.x | scope.y) == 0u || (nonce.x | nonce.y) == 0u ||
         (selector >> 1u) == 0u || (selector >> 1u) == 0x7fffffffu ||
@@ -253,8 +270,7 @@ void SealMain(uvec3 id)
         {
             uint parent = _SourceReceipt[6u];
             uvec2 parentNonce = uvec2(_SourceReceipt[7u], _SourceReceipt[8u]);
-)LFX"
-R"LFX(            if (_SourceReceipt[0u] != 1u || _SourceReceipt[1u] != scope.x || _SourceReceipt[2u] != scope.y ||
+            if (_SourceReceipt[0u] != 1u || _SourceReceipt[1u] != scope.x || _SourceReceipt[2u] != scope.y ||
                 (parent >> 1u) == 0u || LiberaReceiptNextSelector(parent) != selector || (parentNonce.x | parentNonce.y) == 0u ||
                 !LiberaReceiptIdEqual(parentNonce, pc.SourceNonce) || LiberaReceiptIdEqual(parentNonce, nonce))
             {
@@ -265,7 +281,7 @@ R"LFX(            if (_SourceReceipt[0u] != 1u || _SourceReceipt[1u] != scope.x 
         if (last.y > 0x7fffffffu) { LiberaReceiptFail(); return; }
        for (uint i = 0u; i < capacity; ++i)
         {
-            uint alive = LiberaParticleAliveWord(_SourceParticles[i]);
+            uint alive = LiberaParticleAliveWord(LiberaLoad__SourceParticles(i));
             uvec2 identity = uvec2(0u, 0u);
             if (bootstrap == 0u) identity = _SourceIds[i];
             // Legacy live particles have no stable identity: never invent one.
@@ -281,7 +297,7 @@ R"LFX(            if (_SourceReceipt[0u] != 1u || _SourceReceipt[1u] != scope.x 
        for (uint j = 0u; j < count; ++j)
         {
             uint i = (start + j) % capacity;
-            if (LiberaParticleGetAlive(_SourceParticles[i])) continue;
+            if (LiberaParticleGetAlive(LiberaLoad__SourceParticles(i))) continue;
             if (!LiberaReceiptAdvance(last)) { LiberaReceiptFail(); return; }
             _CandidateIds[i]=last;
             _ExpectedBirths[i]=1u;
@@ -311,8 +327,8 @@ R"LFX(            if (_SourceReceipt[0u] != 1u || _SourceReceipt[1u] != scope.x 
         uvec2 trace = uvec2(_ExecutionTrace[i * 2u], _ExecutionTrace[i * 2u + 1u]);
         uint planned = _ExpectedBirths[i];
         uvec2 identity = _CandidateIds[i];
-        uint alive = LiberaParticleAliveWord(_CandidateParticles[i]);
-        uint sourceAlive = LiberaParticleAliveWord(_SourceParticles[i]);
+        uint alive = LiberaParticleAliveWord(LiberaLoad__CandidateParticles(i));
+        uint sourceAlive = LiberaParticleAliveWord(LiberaLoad__SourceParticles(i));
         uint expected = ((i + capacity - start) % capacity < count && sourceAlive == 0u) ? 1u : 0u;
         uvec2 inherited = uvec2(0u, 0u);
         if (bootstrap == 0u) inherited = _SourceIds[i];

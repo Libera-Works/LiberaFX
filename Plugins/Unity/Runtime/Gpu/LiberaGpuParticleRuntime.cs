@@ -196,7 +196,7 @@ namespace LiberaFx.Unity
                 }
                 else
                 {
-                    particles = Buffer(capacity, LiberaGpuLayout.ParticleStride);
+                    particles = Buffer(checked(capacity * LiberaGpuLayout.ParticleRows), LiberaGpuLayout.RowStride);
                     particles.SetData(new LiberaGpuParticle[capacity]);
                     custom = Buffer(checked(capacity * metadata.customFloatStride), sizeof(uint));
                     custom.SetData(new uint[custom.count]);
@@ -225,8 +225,8 @@ namespace LiberaFx.Unity
                 nextWorld = Buffer(1, sizeof(uint));
                 nextMappings = Buffer(FieldMappingRowCount, 16);
                 nextTrace = Buffer(1, sizeof(uint));
-                nextEvents = Buffer(1, LiberaGpuLayout.ParticleStride);
-                nextEvents.SetData(new byte[80]);
+                nextEvents = Buffer(LiberaGpuLayout.ParticleRows, LiberaGpuLayout.RowStride);
+                nextEvents.SetData(new byte[LiberaGpuLayout.ParticleStride]);
                 nextWorld.SetData(new uint[1]);
                 nextMappings.SetData(NewFieldMappings());
                 nextTrace.SetData(new uint[1]);
@@ -881,7 +881,7 @@ namespace LiberaFx.Unity
             {
                 using var generation = AcquireSelectedFrame();
                 generation.snapshot.owner.MarkSubmitted();
-                var values = new LiberaGpuParticle[generation.snapshot.owner.particles.count];
+                var values = new LiberaGpuParticle[generation.snapshot.owner.ParticleCount];
                 generation.snapshot.owner.particles.GetData(values);
                 if (!generation.IsCurrent) throw new InvalidOperationException("Selected diagnostic generation was revoked.");
                 Array.Copy(values, destination, values.Length);

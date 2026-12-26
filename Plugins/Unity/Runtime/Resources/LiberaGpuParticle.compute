@@ -16,6 +16,20 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
@@ -52,12 +66,12 @@ struct LiberaParticle
 // World Fields (op 54; fluids and Flow Maps too), Scene Depth (op 55/56) and the recorded-frame trace.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-RWStructuredBuffer<LiberaParticle> _Particles;
+RWStructuredBuffer<uint4> _Particles;
 RWStructuredBuffer<uint> _CustomData;
 RWStructuredBuffer<uint> _Registers;
 StructuredBuffer<uint4> _Instructions;
 StructuredBuffer<uint> _WorldFieldData;
-RWStructuredBuffer<LiberaParticle> _Events;
+RWStructuredBuffer<uint4> _Events;
 RWStructuredBuffer<uint> _Trace;
 StructuredBuffer<float4> _FieldMappings;
 StructuredBuffer<float4> _Instances;
@@ -81,6 +95,9 @@ uint _QualityTier;
 uint _ParticleBase;
 float4 _EmitterPosition;
 float4 _EmitterRows[4];
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+void LiberaStore__Particles(uint index, LiberaParticle value) { LiberaParticle_STORE(_Particles, index, value); }
+void LiberaStore__Events(uint index, LiberaParticle value) { LiberaParticle_STORE(_Events, index, value); }
 uint LiberaAtomicAdd__Trace(uint index, uint value) { uint original; InterlockedAdd(_Trace[index], value, original); return original; }
 uint LiberaAtomicCompareExchange__Trace(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(_Trace[index], compare, value, original); return original; }
 uint LiberaAtomicOr__Trace(uint index, uint value) { uint original; InterlockedOr(_Trace[index], value, original); return original; }
@@ -3032,7 +3049,7 @@ bool LiberaGpuRecordsEvents()
 void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 {
     LiberaParticleSetAlive(p, true);
-    _Events[index]=p;
+    LiberaStore__Events(index,p);
 }
 
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
@@ -3197,7 +3214,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     uint local = sim.local;
     if (local >= capacity || i >= sim.stride || !sim.inStep) return;
     uint at = _ParticleBase + i;
-    LiberaParticle p = _Particles[at];
+    LiberaParticle p = LiberaLoad__Particles(at);
     float deltaTime = sim.deltaTime;
     uint birth = (local + capacity - LiberaGpuRangeStart(sim)) % capacity;
     bool bornNow = birth < LiberaGpuRangeCount(sim);
@@ -3230,7 +3247,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
         if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0))
         {
             LiberaParticleSetAlive(p, false);
-            _Particles[at]=p;
+            LiberaStore__Particles(at,p);
             // A death with its last values (the publisher skips a copy that is not finite, as the CPU does).
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
@@ -3329,7 +3346,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p))
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
-    _Particles[at]=p;
+    LiberaStore__Particles(at,p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
 }
@@ -3399,7 +3416,7 @@ void PrepareSpawnMain(uint3 id)
 void ClearEventsMain(uint3 id)
 {
     if (id.x >= _Capacity * 2u) return;
-    _Events[id.x]=LiberaParticleEmpty();
+    LiberaStore__Events(id.x,LiberaParticleEmpty());
 }
 [numthreads(64,1,1)]
 void Simulate(uint3 id : SV_DispatchThreadID)

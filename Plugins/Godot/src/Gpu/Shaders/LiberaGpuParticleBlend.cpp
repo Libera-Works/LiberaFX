@@ -70,14 +70,31 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 // #250 fixed-step render interpolation: each slot drawn between its previous step and its last step by Alpha. A slot
 // that holds another particle than before (dead then, dead now, another seed, or younger: the slot was reused) draws
 // its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime, Custom0 (size.w) and
 // the seed / alive words are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
-layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaParticle _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer PreviousBlock { LiberaParticle _Previous[]; };
-layout(set=0,binding=2,std430) writeonly buffer DrawnBlock { LiberaParticle _Drawn[]; };
+layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
+layout(set=0,binding=1,std430) readonly buffer PreviousBlock { uvec4 _Previous[]; };
+layout(set=0,binding=2,std430) writeonly buffer DrawnBlock { uvec4 _Drawn[]; };
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Previous(uint index) { return LiberaParticle_LOAD(_Previous, index); }
+void LiberaStore__Drawn(uint index, LiberaParticle value) { LiberaParticle_STORE(_Drawn, index, value); }
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
@@ -170,8 +187,8 @@ void BlendMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    LiberaParticle p = _Particles[pc.ParticleBase + i];
-    LiberaParticle q = _Previous[i];
+    LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
+    LiberaParticle q = LiberaLoad__Previous(i);
     if (LiberaParticleGetAlive(p) && LiberaParticleGetAlive(q) && LiberaParticleGetSeed(q) == LiberaParticleGetSeed(p) &&
         LiberaParticleGetAge(q) <= LiberaParticleGetAge(p))
     {
@@ -182,7 +199,7 @@ void BlendMain(uvec3 id)
         LiberaParticleSetSize(p, LiberaBlend2(LiberaParticleGetSize(q), LiberaParticleGetSize(p), alpha));
         LiberaParticleSetRotation(p, LiberaBlend1(LiberaParticleGetRotation(q), LiberaParticleGetRotation(p), alpha));
     }
-    _Drawn[i]=p;
+    LiberaStore__Drawn(i,p);
 }
 void main()
 {

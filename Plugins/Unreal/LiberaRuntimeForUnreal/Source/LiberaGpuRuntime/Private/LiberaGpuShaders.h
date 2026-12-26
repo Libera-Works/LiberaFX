@@ -79,14 +79,14 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Core/Shared/Shaders/GpuParticle (gpu-particle). Binding budget (GpuParticle.shader.json):
         // 8 of SM5's 64 SRVs (4 read-only buffers, 4 textures) and 6 of its 8 UAVs.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuParticles)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuParticles)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuCustomData)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRegisters)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuInstructions)
         // W6-1: the effect's World Field bindings (world_field::pack), read by op 54.
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuWorldFieldData)
         // #175 GPU Event Points: 2 x capacity particle copies when the packets record events; a stand-in otherwise.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuEvents)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuEvents)
         // Recorded frames: two words per slot (passes, births) + failure flags; a stand-in otherwise.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTrace)
         // #212 SpawnState (16 words): the ring PrepareSpawn decides; a stand-in without an event spawn.
@@ -145,8 +145,8 @@ class FLiberaGpuRecordedReceiptCS : public FGlobalShader
     DECLARE_GLOBAL_SHADER(FLiberaGpuRecordedReceiptCS);
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRecordedReceiptCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuReceiptSourceParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuReceiptCandidateParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuReceiptSourceParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuReceiptCandidateParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint2>, LiberaGpuReceiptSourceIds)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuReceiptSourceReceipt)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuReceiptExecutionTrace)
@@ -280,7 +280,7 @@ class FLiberaGpuBillboardVS : public FGlobalShader
     class FSelected : SHADER_PERMUTATION_BOOL("LIBERA_GPU_SELECTED");
     using FPermutationDomain = TShaderPermutationDomain<FSelected>;
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, ParticleData)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, ParticleData)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, SelectedReceipt)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, SelectedSelector)
         SHADER_PARAMETER(uint32, ExpectedSelector)
@@ -334,7 +334,7 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRenderGraphCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Core/Shared/Shaders/GpuRenderGraph (gpu-render-graph).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuRenderParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderCustomData)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderInstructions)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRenderRegisters)
@@ -364,7 +364,7 @@ class FLiberaGpuRenderGraphBatchCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRenderGraphBatchCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Core/Shared/Shaders/GpuRenderGraphBatch (gpu-render-graph-batch).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuRenderBatchParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderBatchParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderBatchCustomData)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderBatchInstructions)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRenderBatchRegisters)

@@ -25,12 +25,10 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
     public override string ResourceName(ShaderModule module, ShaderResource resource) => resource.BindingName ??
         (inlineSamplers && resource.Kind == ShaderResourceKind.Sampler ? name(module, resource.Name) + "_linear_clamp" : name(module, resource.Name));
     public override string ConstantName(ShaderModule module, ShaderConstant constant) => name(module, constant.Name);
-    public override string Load(ShaderModule module, ShaderResource resource, string index) => resource.Kind switch
-    {
-        _ => $"{ResourceName(module, resource)}[{index}]"
-    };
+    public override string Load(ShaderModule module, ShaderResource resource, string index) =>
+        resource.Rows ? RowsLoad(ResourceName(module, resource), index) : $"{ResourceName(module, resource)}[{index}]";
     public override string Store(ShaderModule module, ShaderResource resource, string coord, string value) =>
-        $"{ResourceName(module, resource)}[{coord}]={value}";
+        resource.Rows ? RowsStore(ResourceName(module, resource), coord, value) : $"{ResourceName(module, resource)}[{coord}]={value}";
     public override string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod) =>
         $"{ResourceName(module, resource)}.SampleLevel({ResourceName(module, module.Resource(resource.Sampler ?? throw new InvalidDataException($"'{resource.Name}' has no sampler.")))},{uv},{lod})";
     public override string Splat4(string value) => $"((float4)({value}))";
@@ -46,8 +44,8 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
             var engine = ResourceName(module, resource);
             output.Append(resource.Kind switch
             {
-                ShaderResourceKind.Buffer => $"StructuredBuffer<{resource.Type}> {engine};",
-                ShaderResourceKind.RwBuffer => $"RWStructuredBuffer<{resource.Type}> {engine};",
+                ShaderResourceKind.Buffer => $"StructuredBuffer<{resource.ElementType}> {engine};",
+                ShaderResourceKind.RwBuffer => $"RWStructuredBuffer<{resource.ElementType}> {engine};",
                 ShaderResourceKind.Texture2D => $"Texture2D<float4> {engine};",
                 ShaderResourceKind.RwTexture2D => $"RWTexture2D<float4> {engine};",
                 ShaderResourceKind.Texture3D => $"Texture3D<float4> {engine};",
@@ -62,10 +60,11 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
             output.Append($"{constant.Type} {engine}{(constant.ArrayLength > 0 ? $"[{constant.ArrayLength}]" : "")};\n");
             bindings.Add(new(constant.Name, engine, -1));
         }
+        DeclareRows(module, output, includeWritable, usage);
         foreach (var resource in module.Resources.Where(item => usage.Counted.Contains(item.Name)))
         {
             var engine = ResourceName(module, resource);
-            output.Append($"uint LiberaCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count; }}\n");
+            output.Append($"uint LiberaCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count{(resource.Rows ? $" / {resource.Type}_ROWS" : "")}; }}\n");
         }
         foreach (var resource in module.Resources.Where(item => usage.Atomic.Contains(item.Name)))
         {
@@ -133,19 +132,21 @@ internal sealed class GlslDialect(bool material, bool include = false) : ShaderD
         ShaderResourceKind.RwTexture2D => $"imageLoad({ResourceName(module, resource)},ivec2({index}))",
         ShaderResourceKind.Texture3D => $"texelFetch({ResourceName(module, resource)},ivec3({index}),0)",
         ShaderResourceKind.RwTexture3D => $"imageLoad({ResourceName(module, resource)},ivec3({index}))",
+        _ when resource.Rows => RowsLoad(ResourceName(module, resource), index),
         _ => $"{ResourceName(module, resource)}[{index}]"
     };
     public override string Store(ShaderModule module, ShaderResource resource, string coord, string value) => resource.Kind switch
     {
         ShaderResourceKind.RwTexture2D => $"imageStore({ResourceName(module, resource)},ivec2({coord}),{value})",
         ShaderResourceKind.RwTexture3D => $"imageStore({ResourceName(module, resource)},ivec3({coord}),{value})",
+        _ when resource.Rows => RowsStore(ResourceName(module, resource), coord, value),
         _ => $"{ResourceName(module, resource)}[{coord}]={value}"
     };
     public override string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod) =>
         $"textureLod({ResourceName(module, resource)},{uv},float({lod}))";
     public override string Splat4(string value) => $"vec4({value})";
     public override string Transform(string matrix, string vector) => $"({matrix}*{vector})";
-    public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length())";
+    public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length()){(resource.Rows ? $" / {resource.Type}_ROWS" : "")}";
     public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
         $"atomicAdd({ResourceName(module, resource)}[{index}],{value})";
     public override string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value) =>
@@ -277,7 +278,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
             output.Append(resource.Kind switch
             {
                 ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer =>
-                    $"layout(set=0,binding={slot},std430) {access}buffer {resource.Name}Block {{ {MapLanguage(resource.Type!)} {engine}[]; }};",
+                    $"layout(set=0,binding={slot},std430) {access}buffer {resource.Name}Block {{ {MapLanguage(resource.ElementType!)} {engine}[]; }};",
                 ShaderResourceKind.Texture2D => $"layout(set=0,binding={slot}) uniform sampler2D {engine};",
                 ShaderResourceKind.Texture3D => $"layout(set=0,binding={slot}) uniform sampler3D {engine};",
                 ShaderResourceKind.RwTexture3D => $"layout(set=0,binding={slot},{kernel?.FormatOf(resource) ?? resource.Format}) uniform {access}image3D {engine};",
@@ -285,6 +286,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
             }).Append('\n');
             bindings.Add(new(resource.Name, engine, slot++));
         }
+        if (!material) DeclareRows(module, output, includeWritable, usage);
         if (module.Constants.Count != 0)
         {
             if (material)

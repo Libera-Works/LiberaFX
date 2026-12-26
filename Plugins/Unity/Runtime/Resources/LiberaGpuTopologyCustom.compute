@@ -16,6 +16,20 @@ struct LiberaParticle
     float4 sizeRotation; // Size xy, Rotation z, Custom0 w
     uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
 };
+// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
+#define LiberaParticle_ROWS 5u
+LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint4 row4)
+{
+    LiberaParticle p;
+    p.positionAge = asfloat(row0);
+    p.velocityLifetime = asfloat(row1);
+    p.color = asfloat(row2);
+    p.sizeRotation = asfloat(row3);
+    p.seedAlive = row4;
+    return p;
+}
+#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
+#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
 #endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
@@ -36,7 +50,7 @@ struct LiberaParticle
 // CPU particles. Rank and the Nearest Point search scan every slot (the host limits the capacity).
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-StructuredBuffer<LiberaParticle> _Particles;
+StructuredBuffer<uint4> _Particles;
 StructuredBuffer<uint4> _Instructions;
 RWStructuredBuffer<uint> _Registers;
 RWStructuredBuffer<uint> _Ranks;
@@ -44,7 +58,7 @@ RWStructuredBuffer<float> _Outputs;
 RWStructuredBuffer<float4> _Points;
 RWStructuredBuffer<uint> _Segments;
 RWStructuredBuffer<uint> _Counters;
-StructuredBuffer<LiberaParticle> _Drawn;
+StructuredBuffer<uint4> _Drawn;
 uint _Capacity;
 uint _PointCapacity;
 uint _SegmentCapacity;
@@ -59,6 +73,8 @@ float4 _Uv;
 float4 _Tint;
 float4 _Inputs[32];
 float4 _PointRows[3];
+LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Drawn(uint index) { return LiberaParticle_LOAD(_Drawn, index); }
 uint LiberaAtomicAdd__Counters(uint index, uint value) { uint original; InterlockedAdd(_Counters[index], value, original); return original; }
 uint LiberaAtomicCompareExchange__Counters(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(_Counters[index], compare, value, original); return original; }
 uint LiberaAtomicOr__Counters(uint index, uint value) { uint original; InterlockedOr(_Counters[index], value, original); return original; }
@@ -1476,13 +1492,13 @@ LiberaParticle LiberaCustomPlace(LiberaParticle p)
 
 LiberaParticle LiberaCustomLoad(uint slot)
 {
-    return LiberaCustomPlace(_Particles[slot]);
+    return LiberaCustomPlace(LiberaLoad__Particles(slot));
 }
 
 // #277: the particle as a built point shows it (gpu-topology's Drawn); ranks, rule outputs and links use the last step.
 LiberaParticle LiberaCustomDrawn(uint slot)
 {
-    return LiberaCustomPlace(_Drawn[slot]);
+    return LiberaCustomPlace(LiberaLoad__Drawn(slot));
 }
 
 bool LiberaCustomAlive(uint slot)

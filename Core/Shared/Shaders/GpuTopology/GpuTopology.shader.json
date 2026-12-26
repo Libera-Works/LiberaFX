@@ -9,7 +9,7 @@
   "source": "GpuTopology.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, (width, emitted, 0, 0)).
     // emitted (#149): the trail's length up to this point since it began (Tile (World) U origin; wrapped into
     // [0, repeat length) when UvMode is 4 and Uv.y is 0). #341: behind them, the value rows recorded with each point.
@@ -35,7 +35,7 @@
     // #277: the particles the built points show: a fixed-step effect's between its last two steps (gpu-particle-blend), else
     // Particles again. Only Build reads it; links, order, neighbours and Trail history come from Particles.
     // Bindings: 8 storage buffers (Unreal and Unity: 3 SRVs and 5 UAVs, of 64 and 8).
-    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle" }
+    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
