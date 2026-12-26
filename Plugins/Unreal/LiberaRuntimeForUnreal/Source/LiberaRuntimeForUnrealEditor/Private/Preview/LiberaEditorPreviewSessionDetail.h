@@ -66,6 +66,8 @@
 #include "Misc/AutomationTest.h"
 #endif
 
+namespace LiberaCompilingMaterials { LIBERARUNTIMEFORUNREAL_API void PrepareMaster(UMaterial& material); } // private in the runtime module
+
 namespace LiberaEditorPreviewDetail
 {
     const FName kLbPreviewTabId(TEXT("LiberaFxPreview"));
@@ -239,7 +241,9 @@ namespace LiberaEditorPreviewDetail
         color->DefaultValue = FLinearColor::White;
         material->GetExpressionCollection().AddExpression(color);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
+        material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true); // models draw as instances; set later, it would compile again
         material->PostEditChange();
+        LiberaCompilingMaterials::PrepareMaster(*material); // #518: nothing is drawn with it before its shaders are there
         return material;
     }
 
