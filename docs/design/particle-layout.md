@@ -158,8 +158,12 @@ and 0 for a dead one. Cleared memory is dead, as today. Inside a step, Alive sta
 it work as before. Without this, the record would be 80 bytes again and stage 4 would save nothing.
 
 Places that need care:
-- **An event copy of a particle that dies** with a Lifetime of 0 or less, or not finite: store Lifetime 1 and Age 0, and test
-  that the event reader sees the same values as today.
+- **An event copy** (agreed with #347): the lane of Lifetime holds the mask of the event's names, the lane of Age holds the fraction
+  `life > 0 ? clamp(age / life, 0, 1) : 0`, as the publisher calculates it today. So a particle that dies with a Lifetime of 0 or less, or not
+  finite, needs no rule of its own. The mask is stored as a float value (1.0 to 255.0) and not as bits: the bits of small numbers are
+  floats that a GPU may take for 0, and the copy would look free.
+- **An event copy always has all four rows** (64 bytes), whatever the program stores: a broken link writes Velocity, Rotation, Color and Size
+  too. A link needs no mark, because its spawn numbers start at 1. The spray of water must write a mask of 1; today it sets only Alive.
 - **CPU particles uploaded** for sprites and topology: the upload must write a Lifetime above 0 for a living particle. To be
   checked: which readers use the uploaded Lifetime as a value.
 - **Verification code** that compares the word with exactly 1.
@@ -233,7 +237,7 @@ default), load a named value, store a row. No shader writes a row number or a by
 | Constraints (#193) | row 0, Velocity, its reserved words. A project shader (#326) includes the generated file |
 | Topology, Field gather and reduce, Point Set publish, sort | rows 0 and 1; V, C or one named value only when asked for |
 | Blending (fixed step) | all rows, but it blends only the fixed values, as today |
-| Events (#212) | two records of the same layout for each slot |
+| Events (#212) | two records with all four rows for each slot (§3.3) |
 | Live list (#309) | row 1 only (Lifetime) |
 | Godot materials | still read a texture with today's shape (5 texels, then named words). The publish pass unpacks the record, so the Godot materials change little |
 
