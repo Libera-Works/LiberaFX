@@ -99,7 +99,7 @@ func expect(what: String, project: String, source: String, library: String, revi
 	var libraries := libraries_of(project)
 	check(libraries.size() == 1 and "res://" + libraries[0] == library, "%s: one library, at %s: %s" % [what, library, libraries])
 	var output := []
-	OS.execute(OS.get_executable_path(), ["--headless", "--path", project, "-s", "res://look.gd", "--", "res://" + source], output, true)
+	load("res://liberafx_test_child.gd").run(["--headless", "--path", project, "-s", "res://look.gd", "--", "res://" + source], output)
 	var said := "\n".join(output)
 	var line := ""
 	for each in said.split("\n"):
@@ -115,7 +115,7 @@ const LOOK := "extends SceneTree\nfunc _initialize() -> void:\n\tvar effect: Res
 
 func import_project(project: String) -> void:
 	var output := []
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", project, "--import"], output, true)
+	var code: int = load("res://liberafx_test_child.gd").run(["--headless", "--path", project, "--import"], output)
 	print("--- import %s (%d)\n%s" % [project.get_file(), code, "\n".join(output)])
 
 

@@ -89,10 +89,10 @@ func rounds() -> void:
 
 func quits_clean(kind: String) -> void:
 	var output := []
-	var code := OS.execute(OS.get_executable_path(), ["--path", ProjectSettings.globalize_path("res://"), "--verbose",
+	var code: int = load("res://liberafx_test_child.gd").run(["--path", ProjectSettings.globalize_path("res://"), "--verbose",
 		"--rendering-method", RenderingServer.get_current_rendering_method(),
 		"--rendering-driver", RenderingServer.get_current_rendering_driver_name(), "--fixed-fps", "60",
-		"--script", "res://leftovers_smoke.gd", "--", "child", kind], output, true)
+		"--script", "res://leftovers_smoke.gd", "--", "child", kind], output)
 	var text := "".join(output)
 	check(code == 0 and text.contains("CHILD played " + kind), "%s: the game plays it and ends with 0: %d" % [kind, code])
 	var left := {}

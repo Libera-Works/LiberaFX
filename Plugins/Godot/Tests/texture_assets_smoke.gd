@@ -81,7 +81,7 @@ func compatibility() -> void:
 	expect("Compatibility", project, [FIRST], EFFECT, FIRST, true)
 	write(project, "play.gd", PLAY)
 	var output := []
-	OS.execute(OS.get_executable_path(), ["--path", project, "-s", "res://play.gd", "--", "res://" + EFFECT], output, true)
+	load("res://liberafx_test_child.gd").run(["--path", project, "-s", "res://play.gd", "--", "res://" + EFFECT], output)
 	if not check("\n".join(output).contains("PLAYS gl_compatibility 2"), "Compatibility: the effect plays from the file"):
 		print("\n".join(output))
 	var written := FileAccess.get_file_as_bytes(project.path_join(FIRST))
@@ -109,7 +109,7 @@ func effect_moved() -> void:
 	var settings_text := FileAccess.get_file_as_string(project.path_join("project.godot"))
 	replace(project, "project.godot", "\"res://addons/liberafx/plugin.cfg\"", "\"res://addons/liberafx/plugin.cfg\", \"res://addons/mover/plugin.cfg\"")
 	var output := []
-	OS.execute(OS.get_executable_path(), ["--path", project, "--editor", "--quit-after", "100000"], output, true)
+	load("res://liberafx_test_child.gd").run(["--path", project, "--editor", "--quit-after", "100000"], output)
 	print("--- the editor moves the effect\n%s" % "\n".join(output))
 	write(project, "project.godot", settings_text)
 	check("\n".join(output).contains("MOVED"), "The editor has moved the effect")
@@ -265,7 +265,7 @@ func open_editor() -> void:
 	expect("before the editor opens", project, [FIRST], "effects/fire2.lfxp", FIRST, true)
 	put(project, EFFECT, changed)
 	var output := []
-	var code := OS.execute(OS.get_executable_path(), ["--path", project, "--editor", "--windowed", "--quit-after", "600"], output, true)
+	var code: int = load("res://liberafx_test_child.gd").run(["--path", project, "--editor", "--windowed", "--quit-after", "600"], output)
 	var said := "\n".join(output)
 	print("--- the editor was open (%d)\n%s" % [code, said])
 	check(not said.contains("liberafx_editor_plugin.gd"), "No error of the plugin in the open editor")
@@ -388,7 +388,7 @@ func expect(what: String, project: String, files: Array, effect: String, used: S
 	files.sort()
 	check(found == files, "%s: the files are %s: %s" % [what, files, found])
 	var output := []
-	OS.execute(OS.get_executable_path(), ["--path", project, "-s", "res://look.gd", "--", "res://" + effect, str(texture)], output, true)
+	load("res://liberafx_test_child.gd").run(["--path", project, "-s", "res://look.gd", "--", "res://" + effect, str(texture)], output)
 	var said := "\n".join(output)
 	var line := ""
 	for each in said.split("\n"):
@@ -455,7 +455,7 @@ func import_project(project: String, headless := false) -> String:
 	var arguments := ["--path", project, "--import"]
 	if headless:
 		arguments.push_front("--headless")
-	var code := OS.execute(OS.get_executable_path(), arguments, output, true)
+	var code: int = load("res://liberafx_test_child.gd").run(arguments, output)
 	print("--- import %s (%d)\n%s" % [project.get_file(), code, "\n".join(output)])
 	return "\n".join(output)
 

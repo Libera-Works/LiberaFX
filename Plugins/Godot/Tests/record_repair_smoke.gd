@@ -207,7 +207,7 @@ func import_project(project: String, headless := false) -> String:
 
 func godot(arguments: Array, headless: bool) -> String:
 	var output := []
-	var code := OS.execute(OS.get_executable_path(), (["--headless"] if headless else []) + arguments, output, true)
+	var code: int = load("res://liberafx_test_child.gd").run((["--headless"] if headless else []) + arguments, output)
 	print("--- godot %s (%d)\n%s" % [arguments, code, "\n".join(output)])
 	return "\n".join(output)
 

@@ -21,7 +21,7 @@ func _initialize() -> void:
 	for script in ["globals_picker_editor.gd", "liberafx_globals_inspector.gd"]:
 		write(folder, "addons/picker/" + script, FileAccess.get_file_as_string("res://" + script))
 	var output := []
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--editor", "--path", folder], output, true)
+	var code: int = load("res://liberafx_test_child.gd").run(["--headless", "--editor", "--path", folder], output)
 	var said := "\n".join(output)
 	if code != 0 or not said.contains("GLOBALS_PICKER_EDITOR_OK"):
 		print(said)

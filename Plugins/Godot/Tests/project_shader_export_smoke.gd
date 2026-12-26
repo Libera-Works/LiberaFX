@@ -42,12 +42,12 @@ func export_and_look(folder: String, filter: String, plugin: bool) -> String:
 	write(folder, "addons/liberafx/liberafx_export_plugin.gd", FileAccess.get_file_as_string("res://liberafx_export_plugin.gd"))
 	var pack := folder + ".pck"
 	var output := []
-	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", folder, "--export-pack", "pack", pack], output, true)
+	var code: int = load("res://liberafx_test_child.gd").run(["--headless", "--path", folder, "--export-pack", "pack", pack], output)
 	if not FileAccess.file_exists(pack):
 		print("\n".join(output))
 		return "no pack (%d)" % code
 	output.clear()
-	OS.execute(OS.get_executable_path(), ["--headless", "--main-pack", pack], output, true)
+	load("res://liberafx_test_child.gd").run(["--headless", "--main-pack", pack], output)
 	var said := "\n".join(output)
 	if said.contains("IGNORED=true"):
 		return "a profile of a folder that Godot ignores is in the game"

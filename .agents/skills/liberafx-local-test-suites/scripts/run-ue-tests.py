@@ -178,7 +178,7 @@ def run_editor(options: argparse.Namespace, tests: str, log: Path, more: list[st
     log.unlink(missing_ok=True)   # an editor that cannot start must not be judged by the log of an earlier run
     editor = engine_run.start(command, env=engine_run.environment(captures))
     memory = memory_watch.MemoryWatch(editor.pid, ue_automation_log.RunningTest(log), log.with_suffix('.memory.csv'))
-    ended = engine_run.wait(editor, 0, memory)
+    ended = engine_run.say_end(f'editor ({log.name})', engine_run.wait(editor, 0, memory))
     lines = test_skips.read_log(log) if log.is_file() else []
     return Run(log, ended, ue_automation_log.read_automation_log(lines, ended.code), memory)
 

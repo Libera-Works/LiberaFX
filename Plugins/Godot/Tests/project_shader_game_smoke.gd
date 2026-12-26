@@ -102,12 +102,12 @@ func play(folder: String, interpreter: bool) -> String:
 		file.close()
 	var pack := folder + ".pck"
 	var output := []
-	OS.execute(OS.get_executable_path(), ["--headless", "--path", folder, "--export-pack", "pack", pack], output, true)
+	load("res://liberafx_test_child.gd").run(["--headless", "--path", folder, "--export-pack", "pack", pack], output)
 	if not FileAccess.file_exists(pack):
 		return "no pack\n" + "\n".join(output)
 	output.clear()
 	# The library is found beside the game, here in the bin folder of the project this test runs in.
-	OS.execute(OS.get_executable_path(), ["--rendering-method", "mobile", "--fixed-fps", "60", "--main-pack", pack], output, true)
+	load("res://liberafx_test_child.gd").run(["--rendering-method", "mobile", "--fixed-fps", "60", "--main-pack", pack], output)
 	return "\n".join(output)
 
 

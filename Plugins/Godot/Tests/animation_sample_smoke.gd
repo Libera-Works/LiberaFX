@@ -33,14 +33,14 @@ func _initialize() -> void:
 
 	var failed := 0
 	var output := []
-	OS.execute(OS.get_executable_path(), ["--headless", "--path", project, "--import"], output, true)
+	load("res://liberafx_test_child.gd").run(["--headless", "--path", project, "--import"], output)
 	print("--- import\n", "\n".join(output))
 	if "ERROR" in "\n".join(output):
 		failed += 1
 		push_error("FAIL: the add-on and its sample import without an error")
 	for rate: String in ["60", "30", "47"]:
 		output = []
-		var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", project, "--fixed-fps", rate, "--script", "res://play.gd", "--", blade["Id"]], output, true)
+		var code: int = load("res://liberafx_test_child.gd").run(["--headless", "--path", project, "--fixed-fps", rate, "--script", "res://play.gd", "--", blade["Id"]], output)
 		var said := "\n".join(output)
 		print("--- %s frames a second (%d)\n%s" % [rate, code, said])
 		if code != 0 or not "PASS" in said or "ERROR" in said:

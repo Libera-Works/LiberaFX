@@ -57,6 +57,12 @@ def script_error(errors: Path) -> bool:
     return b'SCRIPT ERROR' in errors.read_bytes()
 
 
+def child_crash(log: Path) -> str:
+    """How another Godot that the smoke started (Tests/liberafx_test_child.gd) crashed, or ''."""
+    codes = re.findall(rb'^ENDED child: exit (-?\d+)', log.read_bytes(), re.MULTILINE)
+    return next((f'; a child {note}' for code in codes if (note := crash_dialogs.crash_note(int(code)))), '')
+
+
 def first_errors(errors: Path) -> list[str]:
     return [line for line in test_skips.read_log(errors) if re.match(r'(SCRIPT |USER )?ERROR: ', line)][:8]
 
@@ -127,7 +133,7 @@ class Runner:
         errors = Path(f'{log}.err')
         with open(log, 'wb') as out, open(errors, 'wb') as err:
             process = engine_run.start(command, stdout=out, stderr=err, env=engine_run.environment(variables))
-            return engine_run.wait(process, seconds, watch=Watch(log, errors))
+            return engine_run.say_end(log.stem, engine_run.wait(process, seconds, watch=Watch(log, errors)))
 
     def run_smoke(self, name: str) -> None:
         entry = self.smokes[name]
@@ -202,6 +208,8 @@ class Runner:
             result.result, result.detail = 'FAIL', f'exit 0, but a script error ended some of its checks; {log}.err'
         elif said_fail(log, Path(f'{log}.err')):   # a check failed, and the smoke forgot to end with another code
             result.result, result.detail = 'FAIL', f'exit 0, but it printed FAIL; {log}'
+        if result.result == 'FAIL':
+            result.detail += child_crash(log)
         test_captures.complete_capture(folder, result.result == 'FAIL')
         skip = engine_run.first_skip(log, name) if result.result == 'PASS' else None
         if driver == 'd3d12':

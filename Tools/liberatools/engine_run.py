@@ -41,6 +41,12 @@ class Exit:
         return f'exit {self.code}' + (f' ({note})' if note else '')
 
 
+def say_end(what: str, ended: Exit) -> Exit:
+    """#569: every engine process leaves its exit code in the log, also 0: one that dies without a word leaves nothing else."""
+    print(f'ENDED {what}: {ended.text()}' + (f', stopped: {ended.why}' if ended.why else ''), flush=True)
+    return ended
+
+
 def open_output() -> None:
     """Every line goes out at once, also into a pipe, and a character the console lacks does not end the run."""
     for stream in (sys.stdout, sys.stderr):

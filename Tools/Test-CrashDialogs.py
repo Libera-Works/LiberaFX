@@ -36,6 +36,7 @@ def main() -> None:
         return
     check(note(-1073741819) == access_violation and note(0xC0000005) == access_violation, 'access violation name, signed and unsigned')
     check(note(0) == '' and note(1) == '' and note(-1) == '', 'exits 0, 1 and -1 are no crash')
+    check('0xC06D007F (a DLL that is loaded late lacks a function)' in note(-1066598273), '#569: a function that a late DLL lacks')
 
     crash_dialogs.disable_crash_dialogs()
     check(crash_dialogs.error_mode() & 0x8003 == 0x8003, 'this process has the mode')

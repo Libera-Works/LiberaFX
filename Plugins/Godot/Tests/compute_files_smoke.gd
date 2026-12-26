@@ -103,7 +103,7 @@ func start(what: String, more: Array = []) -> Dictionary:
 	var words := ["--path", ProjectSettings.globalize_path("res://"), "--rendering-method", RenderingServer.get_current_rendering_method(),
 		"--rendering-driver", RenderingServer.get_current_rendering_driver_name(), "--fixed-fps", "60",
 		"--script", "res://compute_files_smoke.gd", "--", "child"]
-	var code := OS.execute(OS.get_executable_path(), words + more, output, true)
+	var code: int = load("res://liberafx_test_child.gd").run(words + more, output)
 	var text := "".join(output)
 	for line in text.split("\n"):
 		if line.begins_with("CHILD "):

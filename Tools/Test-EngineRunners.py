@@ -162,7 +162,7 @@ def godot_silence(root: Path, arguments: list) -> None:
     """A smoke that printed FAIL has failed, also with exit code 0. When it then writes nothing more it is ended; one that goes on, or is only slow, is not."""
     bench = Bench(root / 'bench', 'run-godot-smokes', [
         {'when': 'bad.gd', 'out': ['FAIL one: two'], 'sleep': 60},
-        {'when': 'crash.gd', 'err': 'ERROR: FAIL: three', 'sleep': 60},
+        {'when': 'crash.gd', 'out': ['ENDED child: exit -1073741819 (0xC0000005): --path x'], 'err': 'ERROR: FAIL: three', 'sleep': 60},
         {'when': 'skipped.gd', 'out': ['FAIL first'], 'later': ['ok a', 'ok b', 'ok c', 'FAIL last'], 'exit': 1},
         {'when': 'good.gd', 'out': ['FAIL one', 'the end'], 'image': True},
         {'when': 'plain.gd', 'out': ['no FAIL at the start of a line'], 'sleep': 8}])
@@ -175,6 +175,9 @@ def godot_silence(root: Path, arguments: list) -> None:
         'bad mobile': ('FAIL', silent), 'crash mobile': ('FAIL', silent), 'skipped mobile': ('FAIL', '^exit 1; '), 'plain mobile': ('PASS', '^$'),
         'good mobile': ('FAIL', '^exit 0, but it printed FAIL; ')})
     check((root / 'captures/godot/FAIL_good.mobile').is_dir(), 'Godot: the captures of a smoke with exit code 0 that printed FAIL say so')
+    if processes.WINDOWS:   # #569
+        check('a child crashed: exception 0xC0000005' in results(root / 'out', 'Smoke')['crash mobile']['Detail'], 'Godot: the crash of a child is named')
+    check('ENDED plain.mobile: exit 0\n' in text and 'ENDED skipped.mobile: exit 1\n' in text and 'ENDED bad.mobile: exit' in text, f'Godot: every exit code is told: {text}')
     check('FAIL last' in text, f'Godot: a smoke that goes on after its first FAIL tells the rest: {text[-300:]}')
     check(time.monotonic() - begin < 50, 'Godot: the silent smokes were not waited for')
 
@@ -292,6 +295,7 @@ def unity(root: Path) -> None:
     write(output / 'logs/Second.Run.stale-result.txt', 'of an earlier run')
     code, text = bench.run(*arguments, LIBERAFX_TEST_CAPTURES=str(root / 'captures'))
     check(code == 1, 'Unity: a run with failures ends with 1')
+    check('ENDED Bad.Run: exit 2\n' in text and 'ENDED Good.Run: exit 0\n' in text, f'Unity: every exit code is told: {text}')
     expect('Unity', results(output, 'Method'), {
         '(shader warm-up)': ('PASS', '12 kernels'), 'N.Good.Run': ('PASS', '^$'), 'N.Second.Run': ('PASS', '^$'), 'N.Bad.Run': ('FAIL', '^exit 2; '),
         'N.AfterBad.Run': ('FAIL', 'needs N.Bad.Run to pass first'), 'N.Fresh.Run': ('PASS', '^$'), 'N.Skip.Run': ('SKIP', '^{gpu:rt} none$'),
@@ -400,6 +404,7 @@ def unreal(root: Path) -> None:
     bench.play([{'when': '.', 'out': unreal_log({'Libera.A': 'Success'})}])
     code, text = bench.run(*arguments, '--filter', 'Libera.A')
     check(code == 0, f'Unreal: one good test passes: {text}')
+    check('ENDED editor (ue.log): exit 0\n' in text, f'Unreal: the exit code is told, also 0: {text}')
     # The editor is watched: the peak and its test are printed, and it is stopped before the machine is out of memory.
     started = unreal_log({'Libera.A': 'Success'}) + ['L: Test Started. Name={n} Path={Libera.Big}', '']
     bench.play([{'when': '.', 'sleep': 2.5, 'out': started}])

@@ -164,7 +164,7 @@ class Runner:
 
     @staticmethod
     def wait(process: subprocess.Popen, log: Path, seconds: int, watch: Callable[[], str] | None = None) -> Exit:
-        return engine_run.wait(process, seconds, watch, at_timeout=lambda: 'shaders' if compiling_shaders(process.pid, log) else '')
+        return engine_run.say_end(log.stem, engine_run.wait(process, seconds, watch, at_timeout=lambda: 'shaders' if compiling_shaders(process.pid, log) else ''))
 
     def add(self, result: Result, name: str) -> None:
         self.results.append(result)

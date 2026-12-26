@@ -13,7 +13,8 @@ _NO_DIALOGS = 0x0001 | 0x0002 | 0x8000   # SEM_FAILCRITICALERRORS | SEM_NOGPFAUL
 _NAMES = {
     0xC0000005: 'access violation', 0xC0000409: 'stack buffer overrun / fast fail', 0xC00000FD: 'stack overflow',
     0xC000001D: 'illegal instruction', 0xC0000094: 'integer divide by zero', 0xC0000374: 'heap corruption',
-    0xC0000135: 'DLL not found', 0xC0000139: 'entry point not found'}
+    0xC0000135: 'DLL not found', 0xC0000139: 'entry point not found',
+    0xC06D007E: 'a DLL that is loaded late was not found', 0xC06D007F: 'a DLL that is loaded late lacks a function'}
 
 
 def disable_crash_dialogs() -> None:
