@@ -61,6 +61,8 @@ The main session never waits for everything to finish. The parts that used to st
   when changed later. Faster or more convenient is RC中 or リリース後, unless it is the most common use (#336). Judge a newly
   found issue by this, so that RC前 does not grow without end. Take RC中 after RC前.
 - **While a release is being prepared (user, 2026-12-25)**: what is newly found gets **リリース後**, except a crash, lost data or a wrong picture. *Why:* otherwise the list grows faster than it is worked off.
+- **One heavy item is always in work**, whatever its label, in parts that land on their own (user, 2026-12-26). One agent has this lane; its next part starts when the last one is handed in. *Why:* heavy issues that wait for their label pile up before the release.
+- **What is half done is finished before the RC** (user, 2026-12-26). It comes before new heavy work, and an issue's boxes are compared with the code first: they lag behind.
 - **Roots first (user, 2026-12-19).** 今やる still comes before RC前. Inside each label, take the issue that others build on, or whose change would make their work be done again, before the ones that depend on it. A 今やる issue that only waits (a failure that has not come back, an answer from the user) holds nothing up: go on to RC前 issues whose prerequisites are in. Judge prerequisites by the code and the design document's stage table, not by the issue's check boxes or comments, which lag behind.
 - **The particle record is one piece of work**: #225 part B (declared layout) and #291 stage 1b (the layout generated from one definition) rewrite the same shaders and readers, so one agent does them together, before #309, #277 and #293.
 - When reporting progress, quote the 今やる count, not the total.
