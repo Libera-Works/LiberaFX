@@ -219,7 +219,8 @@ struct Pass final {
         if (rid.is_valid()) return rid;
         auto raster = Ref<RDPipelineRasterizationState>{};
         raster.instantiate();
-        raster->set_cull_mode(program == Light ? RD::POLYGON_CULL_BACK : RD::POLYGON_CULL_DISABLED); // its far side is the front face here
+        // FakeLight.shader.json, "cull": "front". Only the far side of a ball is drawn, so it also works from inside (#558).
+        raster->set_cull_mode(program == Light ? RD::POLYGON_CULL_FRONT : RD::POLYGON_CULL_DISABLED);
         auto multisample = Ref<RDPipelineMultisampleState>{};
         multisample.instantiate();
         multisample->set_sample_count(samples);
@@ -332,7 +333,8 @@ struct Pass final {
             if (!draw(rd, Copy, false, copy, picture, {{Picture, picture}}, c, 3, false) ||
                 !draw(rd, Normals, manySamples, normals, picture, {{SceneDepth, depth}, {SceneNormal, normalSource}}, c, 3, false) ||
                 !draw(rd, Light, manySamples, sum, picture, {{SceneDepth, depth}, {SmallNormal, normals}}, c, count * kLbBallVertices, true) ||
-                !draw(rd, Resolve, manySamples, target, copy, {{SceneDepth, depth}, {Picture, copy}, {Sum, sum}}, c, 3, false))
+                !draw(rd, Resolve, manySamples, target, copy,
+                    {{SceneDepth, depth}, {SceneNormal, normalSource}, {Picture, copy}, {SmallNormal, normals}, {Sum, sum}}, c, 3, false))
                 return;
         }
     }

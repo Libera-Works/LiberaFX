@@ -4,9 +4,14 @@ extends SceneTree
 # along x, each a light of brightness 2 and radius 3 m, 1 m above a grey floor. All five are lights, although the card allows three
 # engine lights. Every pixel of the floor is compared with the formula of docs/design/light-renderer.md (sections 3 and 7.2), for each
 # size of the sum, from above without perspective and at a slant with it. Hidden, freed or in another world there is no light.
+# The slanting camera then stands outside, at the border of and inside the lights, and its near plane cuts them (#558). A box in the
+# light shows the edges: half the size may not look different from the full size there.
 # With MSAA Forward+ draws the same, and Mobile makes engine lights and says so once.
 const SIZE := 512
 const FLOOR := -1.0
+# Of the box in the light. Measured before and after #558: 64 and 1 (Mobile 36 and 8), with MSAA 211 and 154.
+const EDGE_PIXELS := 20
+const EDGE_PIXELS_MSAA := 180
 var failures := 0
 var world: World3D
 var views: Array[SubViewport] = []
@@ -65,6 +70,8 @@ func run() -> void:
 	lit((await look(effect, "fake-shown"))[0], dark[0], views[0].get_camera_3d(), "shown again")
 	check(log.notes.is_empty(), "a fake light that is drawn needs no note: %s" % [log.notes])
 
+	await inside(effect, "")
+
 	for item in views:
 		item.msaa_3d = Viewport.MSAA_4X
 	effect.visible = false
@@ -77,8 +84,11 @@ func run() -> void:
 	else:
 		for index in 2:
 			lit(smooth[index], dark[index], views[index].get_camera_3d(), "MSAA, camera %d" % index)
+		await inside(effect, "MSAA, ")
+		await edges(effect, quality, "MSAA, ")
 	for item in views:
 		item.msaa_3d = Viewport.MSAA_DISABLED
+	await edges(effect, quality, "")
 	effect.free()
 	dark = await look(null, "fake-gone")
 	# Past the time after which the targets are freed, then a new light makes them again.
@@ -93,6 +103,54 @@ func run() -> void:
 	if failures == 0:
 		print("PASS: fake lights light the floor as the formula says, in every size of the sum")
 	quit(1 if failures > 0 else 0)
+
+
+# The lights stand at x -3 to 1, y 0 and reach 3 m.
+func inside(effect: Variant, label: String) -> void:
+	var camera := views[1].get_camera_3d()
+	var before := camera.global_transform
+	var near := camera.near
+	for case in [["outside", Vector3(-1, 2, 7), 0.05], ["at the border of the middle light", Vector3(-1, 0.5, sqrt(8.75)), 0.05],
+			["inside", Vector3(-1, 0.6, 1.2), 0.05], ["in a light", Vector3(-1, 0.3, 0.1), 0.05],
+			["cut by the near plane", Vector3(-1, 1, 3.5), 1.5], ["inside, cut by the near plane", Vector3(-1, 1.5, 1), 1.5]]:
+		camera.near = case[2]
+		camera.look_at_from_position(case[1], Vector3(-0.7, FLOOR, -1))
+		effect.visible = false
+		var dark := await look(effect, "fake-inside-none")
+		effect.visible = true
+		var seen := await look(effect, "fake-inside")
+		lit(seen[1], dark[1], camera, "%scamera %s" % [label, case[0]])
+	camera.near = near
+	camera.global_transform = before
+
+
+# A box between the lights: along its edges the sides are equally far from the camera but not equally lit.
+func edges(effect: Variant, quality: Variant, label: String) -> void:
+	var box := MeshInstance3D.new()
+	box.mesh = BoxMesh.new()
+	box.mesh.size = Vector3(1.6, 0.8, 1.6)
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.7, 0.7, 0.7)
+	grey.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	box.material_override = grey
+	box.position = Vector3(-0.5, FLOOR + 0.4, 1.6)
+	box.rotation_degrees.y = 35
+	views[0].add_child(box)
+	quality.set_fake_light_resolution(1.0)
+	var whole: Image = (await look(effect, "fake-edges-100"))[1]
+	quality.set_fake_light_resolution(0.5)
+	var half: Image = (await look(effect, "fake-edges-50"))[1]
+	quality.set_fake_light_resolution(0.0)
+	box.free()
+	var wrong := 0
+	for y in SIZE:
+		for x in SIZE:
+			var one := whole.get_pixel(x, y)
+			var other := half.get_pixel(x, y)
+			if absf(one.r - other.r) > 0.1 * maxf(one.r, other.r) + 0.02:
+				wrong += 1
+	print("%sedges: %d pixels of the half size differ from the full size" % [label, wrong])
+	check(wrong < (EDGE_PIXELS if label.is_empty() else EDGE_PIXELS_MSAA), "%sedges: %d pixels of the half size differ from the full size" % [label, wrong])
 
 
 func view(of: World3D, from_above: bool) -> void:

@@ -469,6 +469,40 @@ ivec2 LiberaFakeLightChosen(ivec2 small)
     return ivec2(min(small.x * n + offset, last.x), min(small.y * n + offset, last.y));
 }
 
+// The normal of the surface at a pixel of the picture, in camera space.
+vec3 LiberaFakeLightNormal(ivec2 at)
+{
+    if (pc.Options.x > 0.5)
+    {
+        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+        return vec3(stored.x, stored.y, -stored.z) / max(length(stored), 0.0001);
+    }
+    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
+    vec3 place = LiberaFakeLightPlace(at);
+    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
+    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
+    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
+    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
+    vec4 screen = pc.Screen;
+    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
+    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
+    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
+    normal = normal / max(length(normal), 0.0000000001);
+    return dot(normal, place) > 0.0 ? -normal : normal;
+}
+
+ivec2 LiberaFakeLightTexel(vec2 first, int index)
+{
+    vec4 small = pc.Small;
+    return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
+}
+
+vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+{
+    vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+    return normal / max(length(normal), 0.0001);
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings result;
@@ -492,25 +526,8 @@ NormalsVaryings NormalsVertexMain(uint vertexId)
 
 vec4 NormalsPixelMain(NormalsVaryings varyings)
 {
-    ivec2 at = LiberaFakeLightChosen(ivec2(varyings.position.xy));
-    if (pc.Options.x > 0.5)
-    {
-        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-        float size = max(length(stored), 0.0001);
-        return vec4(vec3(stored.x, stored.y, -stored.z) / size * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
-    }
-    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
-    vec3 place = LiberaFakeLightPlace(at);
-    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
-    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
-    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
-    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
-    vec4 screen = pc.Screen;
-    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
-    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
-    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
-    normal = normal / max(length(normal), 0.0000000001);
-    return vec4((dot(normal, place) > 0.0 ? -normal : normal) * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
+    vec3 normal = LiberaFakeLightNormal(LiberaFakeLightChosen(ivec2(varyings.position.xy)));
+    return vec4(normal * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
 }
 
 // A ball of 8 x 5 quads that is large enough to hold the round one: its flat sides are nearer by cos(pi/8) cos(pi/10).
@@ -542,8 +559,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
-    vec3 normal = texelFetch(_SmallNormal,ivec2(small),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-    normal = normal / max(length(normal), 0.0001);
+    vec3 normal = LiberaFakeLightSmallNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -564,19 +580,31 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
     else
     {
-        // The four small pixels around, weighted by how close their distance is to this pixel's own.
+        // The four small pixels around, weighted by how close their distance is to this pixel's own. Where they do not face
+        // one way there is a crease, whose two sides are equally far: there the pixel's own normal chooses the side (#558).
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+)LFX"
+R"LFX(        bool crease = alike < 0.95;
+        vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
         {
             ivec2 side = ivec2(index % 2, index / 2);
-            ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
+            ivec2 texel = LiberaFakeLightTexel(first, index);
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
             float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
+            if (crease)
+            {
+                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                weight = weight * (facing * facing * facing * facing + 0.0001);
+            }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
         }
@@ -584,8 +612,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) ;
     float stored = pc.Options.y;
-)LFX"
-R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) out vec2 libera_uv;
 void main()
@@ -1064,6 +1091,40 @@ ivec2 LiberaFakeLightChosen(ivec2 small)
     return ivec2(min(small.x * n + offset, last.x), min(small.y * n + offset, last.y));
 }
 
+// The normal of the surface at a pixel of the picture, in camera space.
+vec3 LiberaFakeLightNormal(ivec2 at)
+{
+    if (pc.Options.x > 0.5)
+    {
+        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+        return vec3(stored.x, stored.y, -stored.z) / max(length(stored), 0.0001);
+    }
+    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
+    vec3 place = LiberaFakeLightPlace(at);
+    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
+    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
+    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
+    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
+    vec4 screen = pc.Screen;
+    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
+    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
+    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
+    normal = normal / max(length(normal), 0.0000000001);
+    return dot(normal, place) > 0.0 ? -normal : normal;
+}
+
+ivec2 LiberaFakeLightTexel(vec2 first, int index)
+{
+    vec4 small = pc.Small;
+    return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
+}
+
+vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+{
+    vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+    return normal / max(length(normal), 0.0001);
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings result;
@@ -1087,25 +1148,8 @@ NormalsVaryings NormalsVertexMain(uint vertexId)
 
 vec4 NormalsPixelMain(NormalsVaryings varyings)
 {
-    ivec2 at = LiberaFakeLightChosen(ivec2(varyings.position.xy));
-    if (pc.Options.x > 0.5)
-    {
-        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-        float size = max(length(stored), 0.0001);
-        return vec4(vec3(stored.x, stored.y, -stored.z) / size * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
-    }
-    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
-    vec3 place = LiberaFakeLightPlace(at);
-    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
-    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
-    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
-    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
-    vec4 screen = pc.Screen;
-    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
-    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
-    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
-    normal = normal / max(length(normal), 0.0000000001);
-    return vec4((dot(normal, place) > 0.0 ? -normal : normal) * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
+    vec3 normal = LiberaFakeLightNormal(LiberaFakeLightChosen(ivec2(varyings.position.xy)));
+    return vec4(normal * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
 }
 
 // A ball of 8 x 5 quads that is large enough to hold the round one: its flat sides are nearer by cos(pi/8) cos(pi/10).
@@ -1137,8 +1181,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
-    vec3 normal = texelFetch(_SmallNormal,ivec2(small),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-    normal = normal / max(length(normal), 0.0001);
+    vec3 normal = LiberaFakeLightSmallNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -1159,19 +1202,31 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
     else
     {
-        // The four small pixels around, weighted by how close their distance is to this pixel's own.
+        // The four small pixels around, weighted by how close their distance is to this pixel's own. Where they do not face
+        // one way there is a crease, whose two sides are equally far: there the pixel's own normal chooses the side (#558).
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+)LFX"
+R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+        bool crease = alike < 0.95;
+        vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
         {
             ivec2 side = ivec2(index % 2, index / 2);
-            ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
+            ivec2 texel = LiberaFakeLightTexel(first, index);
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
             float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
+            if (crease)
+            {
+                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                weight = weight * (facing * facing * facing * facing + 0.0001);
+            }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
         }
@@ -1179,8 +1234,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) discard;
     float stored = pc.Options.y;
-)LFX"
-R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;
@@ -1661,6 +1715,40 @@ ivec2 LiberaFakeLightChosen(ivec2 small)
     return ivec2(min(small.x * n + offset, last.x), min(small.y * n + offset, last.y));
 }
 
+// The normal of the surface at a pixel of the picture, in camera space.
+vec3 LiberaFakeLightNormal(ivec2 at)
+{
+    if (pc.Options.x > 0.5)
+    {
+        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+        return vec3(stored.x, stored.y, -stored.z) / max(length(stored), 0.0001);
+    }
+    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
+    vec3 place = LiberaFakeLightPlace(at);
+    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
+    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
+    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
+    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
+    vec4 screen = pc.Screen;
+    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
+    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
+    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
+    normal = normal / max(length(normal), 0.0000000001);
+    return dot(normal, place) > 0.0 ? -normal : normal;
+}
+
+ivec2 LiberaFakeLightTexel(vec2 first, int index)
+{
+    vec4 small = pc.Small;
+    return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
+}
+
+vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+{
+    vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+    return normal / max(length(normal), 0.0001);
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings result;
@@ -1684,25 +1772,8 @@ NormalsVaryings NormalsVertexMain(uint vertexId)
 
 vec4 NormalsPixelMain(NormalsVaryings varyings)
 {
-    ivec2 at = LiberaFakeLightChosen(ivec2(varyings.position.xy));
-    if (pc.Options.x > 0.5)
-    {
-        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-        float size = max(length(stored), 0.0001);
-        return vec4(vec3(stored.x, stored.y, -stored.z) / size * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
-    }
-    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
-    vec3 place = LiberaFakeLightPlace(at);
-    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
-    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
-    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
-    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
-    vec4 screen = pc.Screen;
-    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
-    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
-    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
-    normal = normal / max(length(normal), 0.0000000001);
-    return vec4((dot(normal, place) > 0.0 ? -normal : normal) * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
+    vec3 normal = LiberaFakeLightNormal(LiberaFakeLightChosen(ivec2(varyings.position.xy)));
+    return vec4(normal * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
 }
 
 // A ball of 8 x 5 quads that is large enough to hold the round one: its flat sides are nearer by cos(pi/8) cos(pi/10).
@@ -1734,8 +1805,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
-    vec3 normal = texelFetch(_SmallNormal,ivec2(small),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-    normal = normal / max(length(normal), 0.0001);
+    vec3 normal = LiberaFakeLightSmallNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -1756,19 +1826,31 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
     else
     {
-        // The four small pixels around, weighted by how close their distance is to this pixel's own.
+        // The four small pixels around, weighted by how close their distance is to this pixel's own. Where they do not face
+        // one way there is a crease, whose two sides are equally far: there the pixel's own normal chooses the side (#558).
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+)LFX"
+R"LFX(        bool crease = alike < 0.95;
+        vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
         {
             ivec2 side = ivec2(index % 2, index / 2);
-            ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
+            ivec2 texel = LiberaFakeLightTexel(first, index);
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
             float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
+            if (crease)
+            {
+                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                weight = weight * (facing * facing * facing * facing + 0.0001);
+            }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
         }
@@ -1776,8 +1858,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) ;
     float stored = pc.Options.y;
-)LFX"
-R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) out vec2 libera_uv;
 void main()
@@ -2256,6 +2337,40 @@ ivec2 LiberaFakeLightChosen(ivec2 small)
     return ivec2(min(small.x * n + offset, last.x), min(small.y * n + offset, last.y));
 }
 
+// The normal of the surface at a pixel of the picture, in camera space.
+vec3 LiberaFakeLightNormal(ivec2 at)
+{
+    if (pc.Options.x > 0.5)
+    {
+        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+        return vec3(stored.x, stored.y, -stored.z) / max(length(stored), 0.0001);
+    }
+    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
+    vec3 place = LiberaFakeLightPlace(at);
+    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
+    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
+    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
+    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
+    vec4 screen = pc.Screen;
+    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
+    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
+    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
+    normal = normal / max(length(normal), 0.0000000001);
+    return dot(normal, place) > 0.0 ? -normal : normal;
+}
+
+ivec2 LiberaFakeLightTexel(vec2 first, int index)
+{
+    vec4 small = pc.Small;
+    return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
+}
+
+vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+{
+    vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+    return normal / max(length(normal), 0.0001);
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings result;
@@ -2279,25 +2394,8 @@ NormalsVaryings NormalsVertexMain(uint vertexId)
 
 vec4 NormalsPixelMain(NormalsVaryings varyings)
 {
-    ivec2 at = LiberaFakeLightChosen(ivec2(varyings.position.xy));
-    if (pc.Options.x > 0.5)
-    {
-        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-        float size = max(length(stored), 0.0001);
-        return vec4(vec3(stored.x, stored.y, -stored.z) / size * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
-    }
-    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
-    vec3 place = LiberaFakeLightPlace(at);
-    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
-    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
-    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
-    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
-    vec4 screen = pc.Screen;
-    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
-    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
-    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
-    normal = normal / max(length(normal), 0.0000000001);
-    return vec4((dot(normal, place) > 0.0 ? -normal : normal) * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
+    vec3 normal = LiberaFakeLightNormal(LiberaFakeLightChosen(ivec2(varyings.position.xy)));
+    return vec4(normal * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
 }
 
 // A ball of 8 x 5 quads that is large enough to hold the round one: its flat sides are nearer by cos(pi/8) cos(pi/10).
@@ -2329,8 +2427,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
-    vec3 normal = texelFetch(_SmallNormal,ivec2(small),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-    normal = normal / max(length(normal), 0.0001);
+    vec3 normal = LiberaFakeLightSmallNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -2351,19 +2448,31 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
     else
     {
-        // The four small pixels around, weighted by how close their distance is to this pixel's own.
+        // The four small pixels around, weighted by how close their distance is to this pixel's own. Where they do not face
+        // one way there is a crease, whose two sides are equally far: there the pixel's own normal chooses the side (#558).
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+)LFX"
+R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+        bool crease = alike < 0.95;
+        vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
         {
             ivec2 side = ivec2(index % 2, index / 2);
-            ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
+            ivec2 texel = LiberaFakeLightTexel(first, index);
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
             float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
+            if (crease)
+            {
+                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                weight = weight * (facing * facing * facing * facing + 0.0001);
+            }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
         }
@@ -2371,8 +2480,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) discard;
     float stored = pc.Options.y;
-)LFX"
-R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;
@@ -2853,6 +2961,40 @@ ivec2 LiberaFakeLightChosen(ivec2 small)
     return ivec2(min(small.x * n + offset, last.x), min(small.y * n + offset, last.y));
 }
 
+// The normal of the surface at a pixel of the picture, in camera space.
+vec3 LiberaFakeLightNormal(ivec2 at)
+{
+    if (pc.Options.x > 0.5)
+    {
+        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+        return vec3(stored.x, stored.y, -stored.z) / max(length(stored), 0.0001);
+    }
+    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
+    vec3 place = LiberaFakeLightPlace(at);
+    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
+    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
+    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
+    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
+    vec4 screen = pc.Screen;
+    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
+    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
+    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
+    normal = normal / max(length(normal), 0.0000000001);
+    return dot(normal, place) > 0.0 ? -normal : normal;
+}
+
+ivec2 LiberaFakeLightTexel(vec2 first, int index)
+{
+    vec4 small = pc.Small;
+    return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
+}
+
+vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+{
+    vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+    return normal / max(length(normal), 0.0001);
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings result;
@@ -2876,25 +3018,8 @@ NormalsVaryings NormalsVertexMain(uint vertexId)
 
 vec4 NormalsPixelMain(NormalsVaryings varyings)
 {
-    ivec2 at = LiberaFakeLightChosen(ivec2(varyings.position.xy));
-    if (pc.Options.x > 0.5)
-    {
-        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-        float size = max(length(stored), 0.0001);
-        return vec4(vec3(stored.x, stored.y, -stored.z) / size * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
-    }
-    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
-    vec3 place = LiberaFakeLightPlace(at);
-    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
-    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
-    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
-    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
-    vec4 screen = pc.Screen;
-    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
-    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
-    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
-    normal = normal / max(length(normal), 0.0000000001);
-    return vec4((dot(normal, place) > 0.0 ? -normal : normal) * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
+    vec3 normal = LiberaFakeLightNormal(LiberaFakeLightChosen(ivec2(varyings.position.xy)));
+    return vec4(normal * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
 }
 
 // A ball of 8 x 5 quads that is large enough to hold the round one: its flat sides are nearer by cos(pi/8) cos(pi/10).
@@ -2926,8 +3051,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
-    vec3 normal = texelFetch(_SmallNormal,ivec2(small),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-    normal = normal / max(length(normal), 0.0001);
+    vec3 normal = LiberaFakeLightSmallNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -2948,19 +3072,31 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
     else
     {
-        // The four small pixels around, weighted by how close their distance is to this pixel's own.
+        // The four small pixels around, weighted by how close their distance is to this pixel's own. Where they do not face
+        // one way there is a crease, whose two sides are equally far: there the pixel's own normal chooses the side (#558).
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+)LFX"
+R"LFX(        bool crease = alike < 0.95;
+        vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
         {
             ivec2 side = ivec2(index % 2, index / 2);
-            ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
+            ivec2 texel = LiberaFakeLightTexel(first, index);
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
             float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
+            if (crease)
+            {
+                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                weight = weight * (facing * facing * facing * facing + 0.0001);
+            }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
         }
@@ -2968,8 +3104,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) ;
     float stored = pc.Options.y;
-)LFX"
-R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) flat out uint libera_which;
 void main()
@@ -3448,6 +3583,40 @@ ivec2 LiberaFakeLightChosen(ivec2 small)
     return ivec2(min(small.x * n + offset, last.x), min(small.y * n + offset, last.y));
 }
 
+// The normal of the surface at a pixel of the picture, in camera space.
+vec3 LiberaFakeLightNormal(ivec2 at)
+{
+    if (pc.Options.x > 0.5)
+    {
+        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+        return vec3(stored.x, stored.y, -stored.z) / max(length(stored), 0.0001);
+    }
+    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
+    vec3 place = LiberaFakeLightPlace(at);
+    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
+    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
+    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
+    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
+    vec4 screen = pc.Screen;
+    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
+    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
+    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
+    normal = normal / max(length(normal), 0.0000000001);
+    return dot(normal, place) > 0.0 ? -normal : normal;
+}
+
+ivec2 LiberaFakeLightTexel(vec2 first, int index)
+{
+    vec4 small = pc.Small;
+    return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
+}
+
+vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+{
+    vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+    return normal / max(length(normal), 0.0001);
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings result;
@@ -3471,25 +3640,8 @@ NormalsVaryings NormalsVertexMain(uint vertexId)
 
 vec4 NormalsPixelMain(NormalsVaryings varyings)
 {
-    ivec2 at = LiberaFakeLightChosen(ivec2(varyings.position.xy));
-    if (pc.Options.x > 0.5)
-    {
-        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-        float size = max(length(stored), 0.0001);
-        return vec4(vec3(stored.x, stored.y, -stored.z) / size * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
-    }
-    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
-    vec3 place = LiberaFakeLightPlace(at);
-    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
-    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
-    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
-    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
-    vec4 screen = pc.Screen;
-    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
-    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
-    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
-    normal = normal / max(length(normal), 0.0000000001);
-    return vec4((dot(normal, place) > 0.0 ? -normal : normal) * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
+    vec3 normal = LiberaFakeLightNormal(LiberaFakeLightChosen(ivec2(varyings.position.xy)));
+    return vec4(normal * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
 }
 
 // A ball of 8 x 5 quads that is large enough to hold the round one: its flat sides are nearer by cos(pi/8) cos(pi/10).
@@ -3521,8 +3673,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
-    vec3 normal = texelFetch(_SmallNormal,ivec2(small),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-    normal = normal / max(length(normal), 0.0001);
+    vec3 normal = LiberaFakeLightSmallNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -3543,19 +3694,31 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
     else
     {
-        // The four small pixels around, weighted by how close their distance is to this pixel's own.
+        // The four small pixels around, weighted by how close their distance is to this pixel's own. Where they do not face
+        // one way there is a crease, whose two sides are equally far: there the pixel's own normal chooses the side (#558).
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+)LFX"
+R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+        bool crease = alike < 0.95;
+        vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
         {
             ivec2 side = ivec2(index % 2, index / 2);
-            ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
+            ivec2 texel = LiberaFakeLightTexel(first, index);
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
             float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
+            if (crease)
+            {
+                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                weight = weight * (facing * facing * facing * facing + 0.0001);
+            }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
         }
@@ -3563,8 +3726,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) discard;
     float stored = pc.Options.y;
-)LFX"
-R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) flat in uint libera_which;
 layout(location=0) out vec4 libera_target;
@@ -4045,6 +4207,40 @@ ivec2 LiberaFakeLightChosen(ivec2 small)
     return ivec2(min(small.x * n + offset, last.x), min(small.y * n + offset, last.y));
 }
 
+// The normal of the surface at a pixel of the picture, in camera space.
+vec3 LiberaFakeLightNormal(ivec2 at)
+{
+    if (pc.Options.x > 0.5)
+    {
+        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+        return vec3(stored.x, stored.y, -stored.z) / max(length(stored), 0.0001);
+    }
+    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
+    vec3 place = LiberaFakeLightPlace(at);
+    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
+    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
+    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
+    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
+    vec4 screen = pc.Screen;
+    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
+    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
+    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
+    normal = normal / max(length(normal), 0.0000000001);
+    return dot(normal, place) > 0.0 ? -normal : normal;
+}
+
+ivec2 LiberaFakeLightTexel(vec2 first, int index)
+{
+    vec4 small = pc.Small;
+    return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
+}
+
+vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+{
+    vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+    return normal / max(length(normal), 0.0001);
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings result;
@@ -4068,25 +4264,8 @@ NormalsVaryings NormalsVertexMain(uint vertexId)
 
 vec4 NormalsPixelMain(NormalsVaryings varyings)
 {
-    ivec2 at = LiberaFakeLightChosen(ivec2(varyings.position.xy));
-    if (pc.Options.x > 0.5)
-    {
-        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-        float size = max(length(stored), 0.0001);
-        return vec4(vec3(stored.x, stored.y, -stored.z) / size * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
-    }
-    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
-    vec3 place = LiberaFakeLightPlace(at);
-    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
-    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
-    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
-    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
-    vec4 screen = pc.Screen;
-    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
-    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
-    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
-    normal = normal / max(length(normal), 0.0000000001);
-    return vec4((dot(normal, place) > 0.0 ? -normal : normal) * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
+    vec3 normal = LiberaFakeLightNormal(LiberaFakeLightChosen(ivec2(varyings.position.xy)));
+    return vec4(normal * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
 }
 
 // A ball of 8 x 5 quads that is large enough to hold the round one: its flat sides are nearer by cos(pi/8) cos(pi/10).
@@ -4118,8 +4297,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
-    vec3 normal = texelFetch(_SmallNormal,ivec2(small),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-    normal = normal / max(length(normal), 0.0001);
+    vec3 normal = LiberaFakeLightSmallNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -4140,19 +4318,31 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
     else
     {
-        // The four small pixels around, weighted by how close their distance is to this pixel's own.
+        // The four small pixels around, weighted by how close their distance is to this pixel's own. Where they do not face
+        // one way there is a crease, whose two sides are equally far: there the pixel's own normal chooses the side (#558).
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+)LFX"
+R"LFX(        bool crease = alike < 0.95;
+        vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
         {
             ivec2 side = ivec2(index % 2, index / 2);
-            ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
+            ivec2 texel = LiberaFakeLightTexel(first, index);
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
             float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
+            if (crease)
+            {
+                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                weight = weight * (facing * facing * facing * facing + 0.0001);
+            }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
         }
@@ -4160,8 +4350,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) ;
     float stored = pc.Options.y;
-)LFX"
-R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) out vec2 libera_uv;
 void main()
@@ -4640,6 +4829,40 @@ ivec2 LiberaFakeLightChosen(ivec2 small)
     return ivec2(min(small.x * n + offset, last.x), min(small.y * n + offset, last.y));
 }
 
+// The normal of the surface at a pixel of the picture, in camera space.
+vec3 LiberaFakeLightNormal(ivec2 at)
+{
+    if (pc.Options.x > 0.5)
+    {
+        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+        return vec3(stored.x, stored.y, -stored.z) / max(length(stored), 0.0001);
+    }
+    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
+    vec3 place = LiberaFakeLightPlace(at);
+    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
+    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
+    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
+    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
+    vec4 screen = pc.Screen;
+    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
+    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
+    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
+    normal = normal / max(length(normal), 0.0000000001);
+    return dot(normal, place) > 0.0 ? -normal : normal;
+}
+
+ivec2 LiberaFakeLightTexel(vec2 first, int index)
+{
+    vec4 small = pc.Small;
+    return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
+}
+
+vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+{
+    vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
+    return normal / max(length(normal), 0.0001);
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings result;
@@ -4663,25 +4886,8 @@ NormalsVaryings NormalsVertexMain(uint vertexId)
 
 vec4 NormalsPixelMain(NormalsVaryings varyings)
 {
-    ivec2 at = LiberaFakeLightChosen(ivec2(varyings.position.xy));
-    if (pc.Options.x > 0.5)
-    {
-        vec3 stored = texelFetch(_SceneNormal,ivec2(at),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-        float size = max(length(stored), 0.0001);
-        return vec4(vec3(stored.x, stored.y, -stored.z) / size * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
-    }
-    // From the depth: to each side the neighbour that is nearer in distance, so an edge does not bend the normal.
-    vec3 place = LiberaFakeLightPlace(at);
-    vec3 right = LiberaFakeLightPlace(at + ivec2(1, 0)) - place;
-    vec3 left = place - LiberaFakeLightPlace(at - ivec2(1, 0));
-    vec3 down = LiberaFakeLightPlace(at + ivec2(0, 1)) - place;
-    vec3 up = place - LiberaFakeLightPlace(at - ivec2(0, 1));
-    vec4 screen = pc.Screen;
-    bool useRight = at.x < 1 || (at.x < int(screen.x) - 1 && abs(right.z) < abs(left.z));
-    bool useDown = at.y < 1 || (at.y < int(screen.y) - 1 && abs(down.z) < abs(up.z));
-    vec3 normal = cross(useRight ? right : left, useDown ? down : up);
-    normal = normal / max(length(normal), 0.0000000001);
-    return vec4((dot(normal, place) > 0.0 ? -normal : normal) * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
+    vec3 normal = LiberaFakeLightNormal(LiberaFakeLightChosen(ivec2(varyings.position.xy)));
+    return vec4(normal * 0.5 + vec3(0.5, 0.5, 0.5), 1.0);
 }
 
 // A ball of 8 x 5 quads that is large enough to hold the round one: its flat sides are nearer by cos(pi/8) cos(pi/10).
@@ -4713,8 +4919,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
-    vec3 normal = texelFetch(_SmallNormal,ivec2(small),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
-    normal = normal / max(length(normal), 0.0001);
+    vec3 normal = LiberaFakeLightSmallNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -4735,19 +4940,31 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     if (small.x < 1.5) light = texelFetch(_Sum,ivec2(pixel),0).xyz;
     else
     {
-        // The four small pixels around, weighted by how close their distance is to this pixel's own.
+        // The four small pixels around, weighted by how close their distance is to this pixel's own. Where they do not face
+        // one way there is a crease, whose two sides are equally far: there the pixel's own normal chooses the side (#558).
         float here = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(pixel),0).x);
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
+        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
+)LFX"
+R"LFX(            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+        bool crease = alike < 0.95;
+        vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
        for (int index = 0; index < 4; ++index)
         {
             ivec2 side = ivec2(index % 2, index / 2);
-            ivec2 texel = ivec2(clamp(int(first.x) + side.x, 0, int(small.y) - 1), clamp(int(first.y) + side.y, 0, int(small.z) - 1));
+            ivec2 texel = LiberaFakeLightTexel(first, index);
             float there = LiberaFakeLightDistance(texelFetch(_SceneDepth,ivec2(LiberaFakeLightChosen(texel)),0).x);
             float weight = (side.x == 1 ? part.x : 1.0 - part.x) * (side.y == 1 ? part.y : 1.0 - part.y) + 0.001;
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
+            if (crease)
+            {
+                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                weight = weight * (facing * facing * facing * facing + 0.0001);
+            }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
             total += weight;
         }
@@ -4755,8 +4972,7 @@ vec4 ResolvePixelMain(ResolveVaryings varyings)
     }
     if (max(light.x, max(light.y, light.z)) <= 0.0) discard;
     float stored = pc.Options.y;
-)LFX"
-R"LFX(    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
+    return vec4(light * LiberaFakeLightSurface(texelFetch(_Picture,ivec2(pixel),0).xyz / stored) * stored, 0.0);
 }
 layout(location=0) in vec2 libera_uv;
 layout(location=0) out vec4 libera_target;
