@@ -672,13 +672,13 @@ CPU · [Direct Draw](direct-draw.md)
 </div>
 <div class="doc-card" markdown="1">
 
-![ReferencePortal](../images/samples/ReferencePortal.jpg){: loading="lazy"}
+![SparkPortal](../images/samples/SparkPortal.jpg){: loading="lazy"}
 
-ReferencePortal
+SparkPortal
 {: .doc-card-title}
 
-うずが回り、ふちがゆれるポータル。  
-CPU
+火花でできたポータル。やわらかく曲がる火の輪が開き、向こうに別の場所が見えます。  
+CPU + GPU · [Point Set](point-sets.md) · [Procedural Resources](procedural-resources.md)
 {: .doc-card-desc}
 
 </div>

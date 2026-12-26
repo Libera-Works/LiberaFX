@@ -672,13 +672,13 @@ CPU · [Direct Draw](direct-draw.md)
 </div>
 <div class="doc-card" markdown="1">
 
-![ReferencePortal](images/samples/ReferencePortal.jpg){: loading="lazy"}
+![SparkPortal](images/samples/SparkPortal.jpg){: loading="lazy"}
 
-ReferencePortal
+SparkPortal
 {: .doc-card-title}
 
-A portal with a turning spiral and a ragged rim.  
-CPU
+A portal made of sparks: a soft ring of fire opens, and another place is seen through it.  
+CPU + GPU · [Point Set](point-sets.md) · [Procedural Resources](procedural-resources.md)
 {: .doc-card-desc}
 
 </div>
