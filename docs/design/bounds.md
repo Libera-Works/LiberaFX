@@ -50,11 +50,11 @@ draw stays inside this box" (GPU particles, whose positions the CPU never sees) 
 - Draw Matrix: the box is in the scope owner's space, not the draw matrix's. A renderer whose Draw Matrix moves far from
   the owner needs a larger box (or `Auto`). This keeps one space for sorting and culling.
 
-## 2. Who computes Auto
+## 2. Who computes the box
 
-The engine glue, as today: it has the instance data it uploads, after the Render Graph. The runtime core does not add an
-ABI function for it before RC; a core helper (`bounds of these outputs`) is additive later. Auto = the union of the
-drawn instances' positions, grown by the padding (the glue may add the instance's own size when it knows it).
+Core, once for all engines (user, 2026-12-26; [culling-in-core.md](culling-in-core.md)): the box of every draw and the test against the views. The
+plugin gives the views and draws. Not built yet: today the engine glue computes Auto from the instances that it uploads, as the box of their positions grown
+by the padding.
 
 ## 3. With draw order (#130)
 
