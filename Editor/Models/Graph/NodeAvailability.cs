@@ -95,22 +95,25 @@ public static class NodeAvailability
     public static bool Carries(NodePlace place, string portType) =>
         !(NodePlaces.IsPure(place) && portType == "Signal") &&
         (place != NodePlace.GpuRender && !NodePlaces.IsGpuStage(place) || GpuRenderTypes.Contains(portType) || GraphEnumBranchSchema.IsEnumPort(portType) ||
-            portType == "Comment"); // a block carries nothing
+            portType == "Comment" || // a block carries nothing
+            portType == "Location" && NodePlaces.IsGpuStage(place)); // #562: four numbers, between the Point Set nodes of a kernel
 
     /// <summary>The first port type of <paramref name="definition"/> that <paramref name="place"/> cannot carry, or null.</summary>
     public static string? UncarriedType(GraphNodeDefinition definition, NodePlace place)
     {
+        // #562: a pin beside the values does not take a node away from a kernel. No wire fits on it there: a wire that chooses a Point Set,
+        // and the Signal of a Compare, whose Condition is a value.
+        var stage = NodePlaces.IsGpuStage(place);
         IEnumerable<(string? Type, GraphPortCategory? Category)> ports =
         [
             (definition.PortType, definition.PortCategory),
-            .. (definition.InputPorts ?? []).Select(port => (port.PortType, port.Category)),
-            .. (definition.OutputPorts ?? []).Select(port => (port.PortType, port.Category))
+            .. (definition.InputPorts ?? []).Where(port => !stage || port.PortType != SelectSchema.PointSetType).Select(port => (port.PortType, port.Category)),
+            .. (definition.OutputPorts ?? []).Where(port => !stage || port.Category != GraphPortCategory.Signal).Select(port => (port.PortType, port.Category))
         ];
         foreach (var (type, category) in ports)
         {
             var effective = category == GraphPortCategory.Signal ? "Signal" : type ?? definition.PortType;
-            // A kernel that does not read a pin does not need its type (Location of Particle Stage Input); reading it is an error of its own.
-            if (!Carries(place, effective) && !(NodePlaces.IsGpuStage(place) && effective == "Location" && definition.PortType != "Location")) return effective;
+            if (!Carries(place, effective)) return effective;
         }
         return null;
     }

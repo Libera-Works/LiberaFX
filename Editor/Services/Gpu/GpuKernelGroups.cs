@@ -98,8 +98,24 @@ public static partial class GpuKernelGroups
     {
         var problems = GpuCompiler.Validate(program).Where(problem => problem.Code == "Group").ToArray();
         if (problems.Length > 0) throw new GpuValidationException(problems);
-        return program with { Kernels = program.Kernels.Select(kernel => GpuGroupCards.HasAny(kernel) ? Expand(child, program, kernel) : kernel).ToList() };
+        var kernels = program.Kernels.Select(kernel => GpuGroupCards.HasAny(kernel) ? Expand(child, program, kernel) : kernel).ToList();
+        var made = program with { Kernels = kernels, Attributes = [.. program.Attributes, .. Goals(program, kernels)] };
+        var known = made.Attributes.Select(attribute => attribute.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var node in kernels.SelectMany(kernel => kernel.Nodes))
+            if (node is { Op: GpuOp.ReadAttribute, Attribute: { } name } && node.Id.StartsWith(GroupPrefix, StringComparison.Ordinal) && !known.Contains(name))
+                throw new InvalidDataException($"A Graph Group reads the attribute '{name}', which this particle does not have. Add it to the attributes of the particle.");
+        return made;
     }
+
+    // #562: a CPU particle keeps its goals as soon as something reads one. A group that reads one adds the attribute, which records
+    // the place and the colour of the birth (GpuGoalLowering).
+    private static IEnumerable<AttributeDeclaration> Goals(GpuProgram program, IReadOnlyList<KernelGraph> kernels) =>
+        new[] { new AttributeDeclaration(GpuGoalLowering.HomeAttribute, GpuType.Float3), new(GpuGoalLowering.TargetAttribute, GpuType.Float3),
+            new(GpuGoalLowering.SourceColorAttribute, GpuType.Float4), new(GpuGoalLowering.TargetColorAttribute, GpuType.Float4) }
+        .Where(goal => program.Attributes.All(known => known.Id != goal.Id) &&
+            kernels.Any(kernel => kernel.Nodes.Any(node => node.Op == GpuOp.ReadAttribute && node.Attribute == goal.Id && node.Id.StartsWith(GroupPrefix, StringComparison.Ordinal))));
+
+    private const string GroupPrefix = "__group_";
 
     private static Dictionary<string, GpuType> Types(KernelGraph kernel) => kernel.Nodes.ToDictionary(node => node.Id, node => node.Type, StringComparer.Ordinal);
 
@@ -182,9 +198,9 @@ public static partial class GpuKernelGroups
         // Once more without the borders of groups, which hide that a branch only gives a value. Then only what is read.
         graph = Read(FixedChoiceLowering.Again(graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() }, running), sinks.Keys);
         var emitter = new List<GpuNode>();
-        graph = EmitterInputs(graph, program, $"__group_{card.Id}_", sources, emitter);
+        graph = EmitterInputs(CurveNodes.Expand(graph), program, $"{GroupPrefix}{card.Id}_", sources, emitter);
         graph = Read(GraphPolymorphism.Lower(ParticleRandomLowering.Lower(graph, place)), sinks.Keys);
-        var (made, values) = GpuRenderGraph.TranslateKernelNodes(group, graph, $"__group_{card.Id}_", sources, sinks);
+        var (made, values) = GpuRenderGraph.TranslateKernelNodes(group, graph, $"{GroupPrefix}{card.Id}_", sources, sinks);
         foreach (var (output, stand) in ends) results[output] = values[stand];
         return Spread([.. emitter, .. made], sinks.Keys.Select(sink => values[sink]), sources.Values.Where(source => source.Item2 == GpuType.Float).Select(source => source.Item1).ToHashSet(StringComparer.Ordinal));
     }

@@ -106,7 +106,7 @@ internal static class NodeAvailabilityTests
             }
         }
         Require(wrong.Count == 0, "Node places mark nodes usable where their value types cannot flow:\n" + string.Join("\n", wrong));
-        // #360: Particle Stage Input is offered in a kernel although a kernel cannot carry its Location; reading that pin is the error.
+        // #360: Particle Stage Input is offered in a kernel although a GPU particle has no Location; reading that pin is the error.
         Require(NodeAvailability.IsUsable(GraphNodeDefinition.Find(new("CpuParticleAttributesInput"))!, NodePlace.GpuUpdate), "Particle Stage Input is offered in a kernel's group.");
     }
 

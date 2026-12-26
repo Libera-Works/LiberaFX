@@ -647,7 +647,7 @@ public static partial class GpuRenderGraph
             "Float" or "Bool" or "Int32" => GpuType.Float,
             "FloatX2" => GpuType.Float2,
             "FloatX3" => GpuType.Float3,
-            "FloatX4" or "Color" => GpuType.Float4,
+            "FloatX4" or "Color" or "Location" => GpuType.Float4, // #562: a Location only in a kernel, whose nodes read it
             _ when GraphEnumBranchSchema.IsEnumPort(portType) => GpuType.Float, // #360: the value's number
             _ => throw new InvalidDataException($"'{node}' uses {portType}, which a GPU Render Graph cannot evaluate.")
         };

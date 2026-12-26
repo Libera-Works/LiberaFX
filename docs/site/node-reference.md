@@ -496,7 +496,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Condition `condition`: `Bool`, Event `event`: `Signal`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
 - **Settings and defaults:**
   - Operation `operation` (`CompareOperator`): < (0) — Options: < / <= / == / != / >= / >
   - Mode `mode` (`CompareMode`): False to True (0) — Options: False to True / True Each Update
@@ -3006,7 +3006,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Count `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - Count `domain` (`string`): `"vertex"`
@@ -3036,7 +3036,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** U `u`: `Float`, Point Set `pointSet`: `PointSet`, Curve number `curve`: `Float`
 - **Outputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Normal `normal`: `FloatX3`, Binormal `binormal`: `FloatX3`, Curve Matrix `matrix`: `Matrix`, Location `location`: `Location`, Scale `scale`: `FloatX3`, Length `length`: `Float`, Roll `roll`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
@@ -3049,7 +3049,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Point Set `pointSet`: `PointSet`
 - **Outputs:** Point count `pointCount`: `Float`, Triangle count `primitiveCount`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
 
@@ -3060,7 +3060,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, Binormal `Binormal`: `FloatX3`, Scale `Scale`: `FloatX3`, Bone Indices `BoneIndices`: `FloatX4`, Bone Weights `BoneWeights`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
 
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
@@ -3069,7 +3069,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
 - **Settings and defaults:**
   - Attribute `attribute` (`string`): `""`
   - Type `type` (`string`): `"Float"`
@@ -3081,7 +3081,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Index `index`: `Float`, Point Set `pointSet`: `PointSet`, Curve number `curve`: `Float`
 - **Outputs:** Location `location`: `Location`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - Pick `domain` (`string`): `"surface"`
@@ -3129,7 +3129,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`, Start Color `startColor`: `Color`, Target Color `targetColor`: `Color`
 - **Outputs:** Position `position`: `FloatX3`, Progress `progress`: `Float`, Color `color`: `Color`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 - **Settings and defaults:**
   - Arrival Time `arrivalTime` (`float`): `1`
   - Easing `ease` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
@@ -3338,7 +3338,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Acceleration `acceleration`: `FloatX3`, Delta `delta`: `Float`
 - **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -3446,7 +3446,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 - **Also found by:** `read attribute`, `get attribute`, `custom data`, `カスタム属性`, `属性を読む`
 - **Settings and defaults:**
   - Attribute `attribute` (`string`): `""`
@@ -3588,7 +3588,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Index `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 
 <span id="node-cpuparticlespring"></span>
 #### Spring
@@ -3597,7 +3597,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Target `target`: `FloatX3`, Stiffness `stiffness`: `Float`, Damping Ratio `dampingRatio`: `Float`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Delta `delta`: `Float`
 - **Outputs:** Acceleration `acceleration`: `FloatX3`, Velocity `velocity`: `FloatX3`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 - **Settings and defaults:**
   - Goal `goal` (`ParticleGoalSource`): Home (1) — Options: Target / Home
   - Stiffness `stiffness` (`float`): `20`
@@ -3646,7 +3646,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Density `density`: `Float`, Temperature `temperature`: `Float`, Color `color`: `Color`, Channels `channels`: `FloatX4`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
 
@@ -3886,7 +3886,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Center `center`: `FloatX3`, Half Size (m) `halfSize`: `FloatX3`, Inside (0 or 1) `inside`: `Float`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -3906,7 +3906,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Point `point`: `FloatX3`, Normal `normal`: `FloatX3`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -3944,7 +3944,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Center `center`: `FloatX3`, Sphere Radius (m) `sphereRadius`: `Float`, Inside (0 or 1) `inside`: `Float`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU kernel
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`

@@ -29,7 +29,7 @@ Read in the code, not tried in an engine.
 | Ribbon | Points have no velocity, rotation or attributes of the author | `GpuRenderGraph.cs:616` | M, shader | 6 |
 | Ribbon | Links to a material only for Custom0 to Custom2 | `ParticleMaterialBindings.cs:54` | S, after #225 | 6 |
 | Render Particle ID | An error, though the kernels know it | `GpuRenderGraph.cs:479` | S, shader | 5 |
-| Particle Stage Input in a module | Orientation, Target, Home and the like are errors | `GpuRenderGraph.Kernels.cs:78` | S | 4 |
+| Particle ID | The slot from 0, used again; on the CPU the number of the birth from 1. So Read Particle By ID is not in modules yet | `GpuParticle.lsl`, uniform 12 | S, shader | 4 |
 | Emit from Shape | A setting of the Spawn step, without Normal and Location | `Model.cs`, `GpuSpawnShapeSettings` | M | 9 |
 | Vertex Animation on a model | An error | `GpuProgramDelivery.cs:870` | planned in `docs/design/vat-model.md`, section 3 (work of #351) | #351 |
 | Matrix pin of a Constraint Shape | An error | `CpuParticleCompilation.Constraints.cs:168` | M | later |
@@ -80,15 +80,16 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | 1 | Nodes that only miss a row in the translation; noise in modules; F-Curve in the Render Graph | **done** 2026-12-26 | no | no |
 | 2 | Quaternion and matrix nodes, made of the operators that are there | **done** 2026-12-26 | no | no |
 | 3 | Inputs from the Effect Graph; Rate, ages and phase on the same way (#561, section 3) | L | yes | yes |
-| 4 | Collision, Compare, variables, Point Sets, World Field and named attributes in modules | M | no | no |
+| 4 | Collision, Compare, Integrate Motion, Spring, Arrive, Point Sets, World Field and named attributes in modules | **done** 2026-12-26 | no | no |
+| 4b | Variables, Collide Scene Depth, Read Particle By ID in modules; one meaning of Particle ID | S | yes | no |
 | 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | M | yes | yes |
 | 6 | Ribbon: Width and Tint, attributes and velocity of points | M to L | yes | perhaps |
 | 7 | Warm-up | L | no | no |
 | 8 | Light Renderer for GPU particles | L | yes | yes |
 | 9 | Random Int; Emit from Shape with Normal and Location | M | yes | no |
 
-Emit from Shape is in 141 of the 354 CPU particles, so its part of item 9 comes before items 6 to 8. Integrate Motion is in 258; it is one
-row and goes with item 4. #361 as it is planned takes no line of the group "another name" away; section 4 does.
+Emit from Shape is in 141 of the 354 CPU particles, so its part of item 9 comes before items 6 to 8. Integrate Motion is in 258; it came
+with item 4. #361 as it is planned takes no line of the group "another name" away; section 4 does.
 
 Whole numbers are Floats on the GPU (item 1): there is no operator that makes an Int of a Float, and a new one would be a shader change. They are exact up to 16,777,216.
 
@@ -245,7 +246,7 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 136 | 27 | 15 | 11 | 12 |
+| Nodes in Spawn and Update | 152 | 11 | 15 | 11 | 12 |
 | Operators of a kernel | 55 | 25 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
@@ -256,7 +257,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | Settings, pins and Render Outputs of the cards that both have | 121 | 5 | 1 | 0 | 5 |
 | Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
 | Standard modules | 69 | 0 | 0 | 0 | 1 |
-| **Together** | 561 | 95 | 37 | 12 | 27 |
+| **Together** | 577 | 79 | 37 | 12 | 27 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -271,17 +272,9 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| stage | `CollideBox`, `CollidePlane`, `CollideSphere` | CPU | The kernel operator Collide Shape. Not in a module. |
 | stage | `CollideSceneDepth` | CPU | The kernel operators Collide (Scene Depth) and Scene Depth. Not in a module. |
-| stage | `Compare` | CPU | The kernel operators Greater Than and Less Than. Its Event is a Signal. Not in a module. |
-| stage | `CpuParticleArrive` | CPU | The kernel operators Arrive, Arrive Progress and Arrive Color. |
-| stage | `CpuParticleReadAttribute` | CPU | The kernel reads an attribute by its name. Not in a module. |
 | stage | `CpuParticleReadById` | CPU | The kernel operators Read Attribute by ID and Particle Found. |
-| stage | `CpuParticleSpawnIndex` | CPU | Read Uniform, Spawn Index. |
-| stage | `CpuParticleSpring` | CPU | The kernel operator Spring. |
-| stage | `CpuParticleWorldField` | CPU | The kernel operator World Field. |
-| stage | `PointSetCount`, `PointSetCurveSample`, `PointSetInfo`, `PointSetRead`, `PointSetReadAttribute`, `PointSetSample` | CPU | The kernel operators Point Set Sample, Read Point Attributes and Point Set Count. Not in a module. |
-| stage | `PointSetCurveFollow` | CPU | Has to be built of Point Set Sample, the age and Kill. |
+| stage | `PointSetCurveFollow` | CPU | It moves the particle after a Signal. Sample Curve and Particle Age give the place; a kernel ends a particle with Lifetime 0. |
 | stage | `PreviousValue`, `ReadVariable`, `SetVariable`, `Variable` | CPU | The kernel operators Variable, Read Variable and Set Variable. Not in a module. |
 
 ### Item 5: Noise, random numbers and times in the Render Graph (#479)
@@ -331,7 +324,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | --- | --- | --- | --- |
 | stage | `CpuParticleAttributesOutput` | CPU | The kernel writes each attribute; the frame of the stage writes several at once. |
 | stage | `CpuParticleEmitEvent` | CPU | The kernel operator Emit Event, with a condition where this one has a Signal. |
-| stage | `CpuParticleIntegrateMotion`, `CpuParticleMove` | CPU | The modules Euler Velocity Step and Euler Position Step, which work on both. |
+| stage | `CpuParticleMove` | CPU | The modules Euler Velocity Step and Euler Position Step, which work on both. |
 | stage | `CpuParticleSetAttribute` | CPU | The kernel writes an attribute by its name. |
 | stage | `CpuParticleSetMaterial` | CPU | The links from an attribute to a material parameter on the renderer. |
 | kernel | `Arrive`, `ArriveColor`, `ArriveProgress` | GPU | The node Arrive. |

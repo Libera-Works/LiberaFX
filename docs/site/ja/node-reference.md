@@ -496,7 +496,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** Condition `condition`: `Bool`, Event `event`: `Signal`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - 演算 `operation` (`CompareOperator`): < (0) — 選択肢: < / <= / == / != / >= / >
   - モード `mode` (`CompareMode`): FalseからTrue (0) — 選択肢: FalseからTrue / Trueの更新ごと
@@ -3006,7 +3006,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 数 `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 数える要素 `domain` (`string`): `"vertex"`
@@ -3036,7 +3036,7 @@ title: 標準ノード図鑑
 
 - **入力:** U `u`: `Float`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 法線 `normal`: `FloatX3`, 従法線 `binormal`: `FloatX3`, 曲線の Matrix `matrix`: `Matrix`, Location `location`: `Location`, スケール `scale`: `FloatX3`, 長さ `length`: `Float`, ロール `roll`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
@@ -3049,7 +3049,7 @@ title: 標準ノード図鑑
 
 - **入力:** Point Set `pointSet`: `PointSet`
 - **出力:** 点の数 `pointCount`: `Float`, 三角形の数 `primitiveCount`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
 
@@ -3060,7 +3060,7 @@ title: 標準ノード図鑑
 
 - **入力:** Location `location`: `Location`
 - **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, 従法線 `Binormal`: `FloatX3`, スケール `Scale`: `FloatX3`, ボーン番号 `BoneIndices`: `FloatX4`, ボーンの重み `BoneWeights`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
 
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
@@ -3069,7 +3069,7 @@ title: 標準ノード図鑑
 
 - **入力:** Location `location`: `Location`
 - **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - 属性 `attribute` (`string`): `""`
   - 型 `type` (`string`): `"Float"`
@@ -3081,7 +3081,7 @@ title: 標準ノード図鑑
 
 - **入力:** 番号 `index`: `Float`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** Location `location`: `Location`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 選び方 `domain` (`string`): `"surface"`
@@ -3129,7 +3129,7 @@ title: 標準ノード図鑑
 
 - **入力:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, 時間 `time`: `Float`, Start Color `startColor`: `Color`, Target Color `targetColor`: `Color`
 - **出力:** 位置 `position`: `FloatX3`, Progress `progress`: `Float`, 色 `color`: `Color`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - Arrival Time `arrivalTime` (`float`): `1`
   - イージング `ease` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
@@ -3338,7 +3338,7 @@ title: 標準ノード図鑑
 
 - **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Acceleration `acceleration`: `FloatX3`, Delta `delta`: `Float`
 - **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -3446,7 +3446,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 - **検索でも見つかる語:** `read attribute`, `get attribute`, `custom data`, `カスタム属性`, `属性を読む`
 - **設定と既定値:**
   - 属性 `attribute` (`string`): `""`
@@ -3588,7 +3588,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Index `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 
 <span id="node-cpuparticlespring"></span>
 #### Spring
@@ -3597,7 +3597,7 @@ title: 標準ノード図鑑
 
 - **入力:** Target `target`: `FloatX3`, Stiffness `stiffness`: `Float`, Damping Ratio `dampingRatio`: `Float`, 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, Delta `delta`: `Float`
 - **出力:** 加速度 `acceleration`: `FloatX3`, 速度 `velocity`: `FloatX3`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - 目標 `goal` (`ParticleGoalSource`): 生まれた位置 (1) — 選択肢: 目標 / 生まれた位置
   - Stiffness `stiffness` (`float`): `20`
@@ -3646,7 +3646,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Density `density`: `Float`, Temperature `temperature`: `Float`, Color `color`: `Color`, Channels `channels`: `FloatX4`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - Field `field` (`string`): `""`
 
@@ -3886,7 +3886,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 半径（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Center `center`: `FloatX3`, Half Size（m） `halfSize`: `FloatX3`, Inside（0 か 1） `inside`: `Float`
 - **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 速度 `velocity` (`vector3`): `[0, 0, 0]`
@@ -3906,7 +3906,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 半径（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Point `point`: `FloatX3`, 法線 `normal`: `FloatX3`
 - **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 速度 `velocity` (`vector3`): `[0, 0, 0]`
@@ -3944,7 +3944,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 半径（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Center `center`: `FloatX3`, 球の半径（m） `sphereRadius`: `Float`, Inside（0 か 1） `inside`: `Float`
 - **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU カーネル
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 速度 `velocity` (`vector3`): `[0, 0, 0]`

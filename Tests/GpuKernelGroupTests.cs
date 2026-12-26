@@ -139,6 +139,34 @@ internal static class GpuKernelGroupTests
             var node = Node(kind);
             return ([degrees, matrix, node, point, split], [.. wires, new(matrix.Id, node.Id, "matrix", "value"), new(node.Id, point.Id, "matrix", "value")], split, lane);
         });
+        // #562: what a particle does with the world and with its goal. A place that falls through the shape, with the velocity of the fall.
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Falls(string kind, string pin, string lane, params (string, string, object)[] parameters) => Line(-5, 1.5, from =>
+        {
+            var (place, node, split) = (Node("ComposeVector3", ("x", "float", 0.3), ("z", "float", 0.2)), Node(kind, [("velocity", "vector3", new[] { 0.5, -4, 0.25 }), ("friction", "float", 0.3), .. parameters]), Node("BreakVector3"));
+            GraphConnectionSnapshot[] wires = [new(from.Node.Id, place.Id, "y", from.Port), new(place.Id, node.Id, "position", Port(place))];
+            return pin == "hit" ? ([place, node], wires, node, pin) : ([place, node, split], [.. wires, new(node.Id, split.Id, "a", pin)], split, lane);
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Compared(int operation) => Group(input =>
+        {
+            var node = Node("Compare", ("operation", "enum:e9778c40-209b-4ce8-918d-35c000000010", operation));
+            var (limit, number) = (Node("Float", ("value", "float", 0.25)), Node("BoolToFloat"));
+            return ([node, limit, number], [new(input.Id, node.Id, "a"), new(limit.Id, node.Id, "b", Port(limit)), new(node.Id, number.Id, "a", "condition")], number, Port(number));
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Goal(string kind, string pin, string output, string lane, double scale, double offset, params (string, string, object)[] parameters) => Line(scale, offset, from =>
+        {
+            var (vector, ends, node) = (Node("ComposeVector3", ("y", "float", 2d), ("z", "float", -1d)), Node("FloatX3", ("value", "vector3", new[] { 3d, -2, 0.5 })), Node(kind, parameters));
+            var number = pin is "time" or "arrivalTime";
+            var split = Node("BreakVector3");
+            GraphConnectionSnapshot[] wires = [new(from.Node.Id, number ? node.Id : vector.Id, number ? pin : "x", from.Port), .. number ? [] : new GraphConnectionSnapshot[] { new(vector.Id, node.Id, pin, Port(vector)) },
+                new(ends.Id, node.Id, "target", Port(ends)), .. pin is not "position" ? new GraphConnectionSnapshot[] { new(ends.Id, node.Id, kind == "CpuParticleSpring" ? "position" : "start", Port(ends)) } : []];
+            return output == "progress" ? ([vector, ends, node], wires, node, output) : ([vector, ends, node, split], [.. wires, new(node.Id, split.Id, "a", output)], split, lane);
+        });
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Moves(string output) => Line(3, -1, from =>
+        {
+            var (fall, up, delta, node, split) = (Node("FloatX3", ("value", "vector3", new[] { 1d, -9.8, 0 })), Node("ComposeVector3", ("x", "float", 0.5)), Node("Float", ("value", "float", 0.05)), Node("CpuParticleIntegrateMotion"), Node("BreakVector3"));
+            return ([fall, up, delta, node, split], [new(from.Node.Id, up.Id, "y", from.Port), new(up.Id, node.Id, "position", Port(up)), new(up.Id, node.Id, "velocity", Port(up)), new(fall.Id, node.Id, "acceleration", Port(fall)),
+                new(delta.Id, node.Id, "delta", Port(delta)), new(node.Id, split.Id, "a", output)], split, "y");
+        });
         var cases = new List<(string Label, (GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) Case, bool Wired)>
         {
             ("Add", One("Add", "a", ("b", "float", 2d)), true), ("Multiply without a wire", One("Multiply", "a", ("b", "float", 3d)), false),
@@ -175,18 +203,30 @@ internal static class GpuKernelGroupTests
         };
         cases.AddRange(Enumerable.Range(0, 6).SelectMany(order => new[] { "x", "y", "z" }.Select(lane => ($"Transform, order {order} {lane}", Placed("Point", order, lane), true))));
         cases.AddRange(new[] { "x", "y", "z" }.SelectMany(lane => new[] { "MatrixInverse", "ToMatrix4x4", "ExtractTRMatrix" }.Select(kind => ($"{kind} {lane}", Placed(kind, 0, lane), true))));
+        cases.AddRange(Enumerable.Range(0, 6).Select(operation => ($"Compare {operation}", Compared(operation), true)));
+        cases.AddRange(new[] { ("value", "y"), ("velocity", "x"), ("velocity", "y"), ("hit", "") }.SelectMany(of => new (string, (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot), bool)[]
+        {
+            ($"Collide Plane {of}", Falls("CollidePlane", of.Item1, of.Item2, ("point", "vector3", new[] { 0, -0.5, 0 }), ("normal", "vector3", new[] { 0.2, 1, 0 })), true),
+            ($"Collide Sphere {of}", Falls("CollideSphere", of.Item1, of.Item2, ("center", "vector3", new[] { 0, -1.5, 0 })), true),
+            ($"Collide Box {of}", Falls("CollideBox", of.Item1, of.Item2, ("center", "vector3", new[] { 0, -1.5, 0 })), true),
+            ($"Collide Box, inside {of}", Falls("CollideBox", of.Item1, of.Item2, ("inside", "float", 1d)), true)
+        }));
+        cases.AddRange([("Spring", Goal("CpuParticleSpring", "velocity", "acceleration", "x", 8, -2, ("stiffness", "float", 30d), ("dampingRatio", "float", 0.4)), true),
+            ("Spring, velocity", Goal("CpuParticleSpring", "position", "velocity", "x", 8, -2), true), ("Arrive", Goal("CpuParticleArrive", "time", "position", "y", 3, -0.4, ("arrivalTime", "float", 0.9)), true),
+            ("Integrate Motion", Moves("position"), true), ("Integrate Motion, velocity", Moves("velocity"), true),
+            ("Arrive, progress", Goal("CpuParticleArrive", "arrivalTime", "progress", "", 1, -0.1), true)]);
         using var native = new GroupInputDefaultTests.NativeLibraryScope();
         foreach (var (label, item, wired) in cases)
         {
             var program = Expanded(Particle(item, wired)).Program;
             Require(!GpuGroupCards.HasAny(program), label + ": the card is replaced.");
-            var kernel = program.Kernels.Single(one => one.Id == "update");
+            var kernel = GpuCompiler.Lower(program).Kernels.Single(one => one.Id == "update");
             var graph = Cpu(item, wired);
             var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
             var seed = CoreValues.ParticleSeed(CoreValues.InstanceSystemSeed(1, 0), FirstId(native.Handle, graph, system.Id));
             VariableTests.Steps(native.Handle, graph, label, 40, (frame, lane) =>
             {
-                var gpu = Evaluate(kernel, new() { ["Age"] = [lane(1)], ["Seed"] = [BitConverter.UInt32BitsToSingle(seed)] }, new() { ["time"] = [(float)(frame * Frame)] });
+                var gpu = Evaluate(kernel, new() { ["Age"] = [lane(1)], ["Size"] = [1, 1], ["Velocity"] = [0, 0, 0], ["Seed"] = [BitConverter.UInt32BitsToSingle(seed)] }, new() { ["time"] = [(float)(frame * Frame)], ["deltaTime"] = [frame == 0 ? 0 : (float)Frame] });
                 Require(Math.Abs(gpu - lane(0)) <= Math.Max(2e-5, Math.Abs(lane(0)) * 2e-5), $"{label}, step {frame}: CPU {lane(0)}, GPU {gpu}.");
             });
             _ = GpuCompiler.Compile(program);
@@ -309,13 +349,13 @@ internal static class GpuKernelGroupTests
             {
                 var name = $"{definition.TypeName}.{port.Id}";
                 var portType = definition.GetOutputPortType(port.Id)!;
-                var node = Made(definition.TypeName);
+                var node = Named(definition.TypeName);
                 (GraphNodeSnapshot Node, string Input, string? Output, string Type)? next = null;
                 if (GpuKernelGroups.Type(portType) is null)
                 {
                     // A matrix does not leave a group: a node that takes it and gives a number shows it.
                     next = usable.SelectMany(item => (item.InputPorts ?? []).Where(input => item.GetInputPortType(input.Id) is { } taken && (taken == portType || taken == "Matrix" && portType.StartsWith(taken, StringComparison.Ordinal))).SelectMany(input => (item.OutputPorts ?? [])
-                        .Where(output => GpuKernelGroups.Type(item.GetOutputPortType(output.Id)) is not null).Select(output => ((GraphNodeSnapshot, string, string?, string)?)(Made(item.TypeName), input.Id, output.Id, item.GetOutputPortType(output.Id)!)))).FirstOrDefault();
+                        .Where(output => GpuKernelGroups.Type(item.GetOutputPortType(output.Id)) is not null).Select(output => ((GraphNodeSnapshot, string, string?, string)?)(Named(item.TypeName), input.Id, output.Id, item.GetOutputPortType(output.Id)!)))).FirstOrDefault();
                     if (next is null && portType == "Location") continue; // a place in the scene is no number: no kernel has it
                     if (next is null) { failed.Add($"{name}: nothing takes {portType}"); continue; }
                     portType = next.Value.Type;
@@ -327,9 +367,27 @@ internal static class GpuKernelGroupTests
                     ? new([node, reader.Node, output], [new(node.Id, reader.Node.Id, reader.Input, port.Id), new(reader.Node.Id, output.Id, null, reader.Output)])
                     : new([node, output], [new(node.Id, output.Id, null, port.Id)]) };
                 count++;
-                var refused = definition.TypeName == "CpuParticleAttributesInput" && port.Id is "seed" or "location" or "target" or "targetColor" or "home" or "sourceColor" or "invMass" or "restScale" or "tension" or "orientation" ||
+                var refused = definition.TypeName == "CpuParticleAttributesInput" && port.Id is "seed" or "location" ||
                     definition.TypeName == "CpuParticleEmitterInput" && port.Id == "rate";
-                try { _ = GpuCompiler.Compile(Expanded(Particle((group, output, output), false, type: type)).Program); if (refused) failed.Add(name + " is accepted."); }
+                // An attribute that not every particle has: the author adds it to the list of the card.
+                (string Name, GpuType Type)? own = definition.TypeName == "CpuParticleReadAttribute" ? ("Heat", GpuType.Float) : definition.TypeName != "CpuParticleAttributesInput" ? null : port.Id switch
+                {
+                    "orientation" => ("Orientation", GpuType.Float4), "invMass" => ("InvMass", GpuType.Float), "restScale" => ("RestScale", GpuType.Float), "tension" => ("Tension", GpuType.Float), _ => null
+                };
+                try
+                {
+                    var particle = Particle((group, output, output), false, type: type);
+                    if (own is { } attribute)
+                    {
+                        try { _ = Expanded(particle); failed.Add($"{name}: a particle without the attribute {attribute.Name} is accepted."); }
+                        catch (InvalidDataException error) when (error.Message.Contains($"'{attribute.Name}'", StringComparison.Ordinal)) { }
+                        var state = GpuParticleEditorService.ReadState(particle);
+                        particle = GpuParticleEditorService.WithState(particle, state with { Program = state.Program with { Attributes = [.. state.Program.Attributes, new(attribute.Name, attribute.Type)] } });
+                    }
+                    var program = Expanded(particle).Program;
+                    _ = GpuCompiler.Compile(program);
+                    if (refused) failed.Add(name + " is accepted.");
+                }
                 catch (InvalidDataException error) when (refused && error.Message.Contains(port.Id == "seed" && definition.TypeName == "CpuParticleAttributesInput" ? "Seed" : port.Id, StringComparison.Ordinal)) { }
                 catch (Exception error) when (error is InvalidDataException or GpuValidationException) { failed.Add($"{name}: {error.Message}"); }
             }
@@ -646,6 +704,16 @@ internal static class GpuKernelGroupTests
     }
 
     /// <summary>A node, with keys when it is an F-Curve. The table of a curve is the same instruction in the VM and the kernel; here its keys are compared.</summary>
+    /// <summary>A node that names what it reads.</summary>
+    private static GraphNodeSnapshot Named(string kind) => kind switch
+    {
+        "CpuParticleWorldField" => Node(kind, ("field", "string", "Wind")),
+        "CpuParticleReadAttribute" => Node(kind, ("attribute", "string", "Heat"), ("type", "string", "Float")),
+        "PointSetReadAttribute" => Node(kind, ("attribute", "string", "Heat"), ("type", "string", "Float")),
+        "PointSetSample" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" => Node(kind, ("pointSet", "string", "Shape")),
+        _ => Made(kind)
+    };
+
     private static GraphNodeSnapshot Made(string kind, params (string, string, object)[] parameters) => Node(kind, parameters) with
     {
         Curve = kind != "FloatFCurve" ? null : new([new(Guid.NewGuid(), 0.1, 1, 0, 2, CurveInterpolation.Cubic), new(Guid.NewGuid(), 0.3, 4, -1, 0, CurveInterpolation.Linear),

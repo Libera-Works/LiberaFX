@@ -50,6 +50,7 @@ public static partial class GpuRenderGraph
             Add("CpuParticleAge", t => t.Output(t.Builder.Attribute("Age", GpuType.Float)));
             Add("DeltaTime", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "deltaTime"), "value"));
             Add("CpuParticleAttributesInput", StageInput);
+            AddParticleNodes(Add);
             foreach (var (name, op, type) in new[] { ("GradientNoise", GpuOp.GradientNoise3D, GpuType.Float), ("Fbm", GpuOp.Fbm, GpuType.Float), ("Turbulence", GpuOp.Turbulence, GpuType.Float), ("CurlNoise", GpuOp.CurlNoise, GpuType.Float3) })
                 Add(name, t => t.Output(t.Emit(type, op, t.Noise(op != GpuOp.GradientNoise3D))));
             Add("RandomFloat", t => t.Output(t.Range("min", "max", GpuType.Float, t.Random(0)), "value"));
@@ -73,13 +74,19 @@ public static partial class GpuRenderGraph
         private static readonly (string Port, string Attribute, GpuType Type)[] StageAttributes =
         [
             ("position", "Position", GpuType.Float3), ("velocity", "Velocity", GpuType.Float3), ("color", "Color", GpuType.Float4), ("size", "Size", GpuType.Float2),
-            ("life", "Lifetime", GpuType.Float), ("age", "Age", GpuType.Float), ("rotation", "Rotation", GpuType.Float), ("seed", "Seed", GpuType.UInt)
+            ("life", "Lifetime", GpuType.Float), ("age", "Age", GpuType.Float), ("rotation", "Rotation", GpuType.Float), ("seed", "Seed", GpuType.UInt),
+            // #562: these a GPU particle has when its list of attributes names them; the four goals come by themselves (GpuKernelGroups).
+            ("home", GpuGoalLowering.HomeAttribute, GpuType.Float3), ("target", GpuGoalLowering.TargetAttribute, GpuType.Float3),
+            ("sourceColor", GpuGoalLowering.SourceColorAttribute, GpuType.Float4), ("targetColor", GpuGoalLowering.TargetColorAttribute, GpuType.Float4),
+            ("orientation", GpuOrientation.Attribute, GpuType.Float4), ("invMass", GpuConstraints.InvMassAttribute, GpuType.Float),
+            ("restScale", GpuConstraints.RestScaleAttribute, GpuType.Float), ("tension", GpuConstraints.TensionAttribute, GpuType.Float)
         ];
         // Only the pins that are read; one that a GPU particle does not have is an error that names it.
         private static void StageInput(Translation t)
         {
             foreach (var port in t.ReadPorts)
                 if (StageAttributes.FirstOrDefault(item => item.Port == port) is { Port: not null } known) t.Output(t.Builder.Attribute(known.Attribute, known.Type), port);
+                else if (ParticleAttributeSchema.Read(t.Node.Parameters).FirstOrDefault(item => ParticleAttributeSchema.PinId(item.Name) == port) is { } own) t.Output(t.Builder.Named(own.Name, own.Type, t.Node), port);
                 else if (port is "stepDelta" or "id") t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: port == "id" ? "particleId" : "deltaTime"), port);
                 else throw new InvalidDataException($"'{t.Node.Name}' reads '{port}', which a GPU particle does not have. Give the group an input pin and wire the attribute in.");
         }

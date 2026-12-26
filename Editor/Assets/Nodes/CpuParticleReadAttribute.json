@@ -18,7 +18,8 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": {
-    "cpuStage": "usable"
+    "cpuStage": "usable",
+    "gpuStage": "usable"
   },
   "inputPorts": [],
   "outputPorts": [

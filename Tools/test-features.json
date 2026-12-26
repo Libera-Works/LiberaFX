@@ -4096,6 +4096,7 @@
         "Editor/Services/Gpu/GpuRenderGraph.CpuSprite.cs",
         "Editor/Services/Gpu/GpuRenderGraph.Nodes.cs",
         "Editor/Services/Gpu/GpuRenderGraph.Rotations.cs",
+        "Editor/Services/Gpu/GpuRenderGraph.Particle.cs",
         "Core/include/liberafx/engine/Renderer/LbCpuSpriteGpu.h", "Core/include/liberafx/engine/Renderer/LbCpuSpritePrepare.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Sprite/LbUnrealCpuSpriteGpu.cpp", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Sprite/LbUnrealCpuSpritePrepare.cpp",
         "Editor/Services/Samples/RenderNodeAuthoring.cs",

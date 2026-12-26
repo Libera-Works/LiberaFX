@@ -304,7 +304,13 @@ Select the card and choose **Settings of this use** to set the values that this 
 
 The text of a kernel with a Graph Group shows the nodes that run. You cannot edit it as text.
 
-A group in a kernel cannot have Signals or variables. **Particle Stage Input** gives position, velocity, color, size, rotation, life, age, step delta and ID. Wire any other attribute into a pin of the group.
+A group in a kernel cannot have Signals or variables. **Particle Stage Input** gives position, velocity, color, size, rotation, life, age, step delta and ID, and the goals **Home**, **Target**, **Source Color** and **Target Color**. **Orientation**, **InvMass**, **RestScale**, **Tension** and your own attributes can be read when the particle has them in its list of attributes.
+
+Collide Plane, Collide Sphere, Collide Box, Compare, Integrate Motion, Spring, Arrive, World Field, Read Attribute, Spawn Index and the Point Set nodes work there too, with these limits:
+
+* A Point Set or a World Field is chosen by its name in the node, not by a wire.
+* **Compare** gives its **Condition**. Its Signals do not run.
+* Collide Scene Depth, Read Particle By ID and Follow Curve do not work there.
 
 Whole numbers (the **Int** nodes) are exact up to 16,777,216 there, and a larger one is rounded. On a CPU particle they go up to 2,147,483,647, and an overflow is an error. The **Seed** and **Octaves** of a noise must be numbers, not values that the kernel computes.
 
