@@ -393,7 +393,7 @@ public static partial class ParticleSamples
             if (velocity is not { } moving) return;
             var turned = G.Add("TransformDirection", "Turn with the emitter");
             G.Wire(emitter, turned, "matrix", "matrix");
-            G.Wire(moving, turned, "direction", G.Node(moving).Kind.Value == "RandomVector3" ? "value" : null);
+            G.Wire(moving, turned, "direction", G.Node(moving).Kind.Value is "RandomVector3" or "ComposeVector3" ? "value" : null);
             Set("velocity", turned, "value");
         }
 

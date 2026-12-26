@@ -241,21 +241,7 @@ public static partial class ParticleSamples
                     "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面のすぐ上にやわらかい丸い光があり、縁から光の粒が上がります。");
                 break;
             case "ReferencePortal":
-                var portalOwner = root.Add(OwnerMatrixLowering.KindName, "Owner Matrix");
-                AddCircle(root, "Portal rim", shape: 20, radius: 1.4, color: [2.2, .6, 3.5], degreesPerSecond: 60, upright: true, owner: portalOwner);
-                AddUprightGlow(root, "Portal depth", radius: 1.3, height: 1.6, color: [.22, .05, .6], owner: portalOwner);
-                AddCircle(root, "Portal swirl", shape: 19, radius: 1.25, color: [.8, .3, 2.5], degreesPerSecond: -120, upright: true, owner: portalOwner);
-                AddCircle(root, "Slower swirl", shape: 19, radius: 1.25, color: [1.1, .25, 1.6], degreesPerSecond: -75, upright: true, owner: portalOwner);
-                AddLayer(root, new Layer("Drawn-in motes")
-                {
-                    Rate = 60, Shape = EmitShape.Circle, ShapeSize = [1.8], ShapeCenter = [0, 1.6, 0], RadialSpeed = (-1.6, -1.1),
-                    Life = (.9, 1.2), Size = [.05, .05], SizeOverLife = (1, .2), ColorStart = [1.4, .8, 4, 1], ColorEnd = [3, 1.2, 4, 1],
-                    Alpha = [(0, 0), (.3, 1), (1, 0)]
-                });
-                root.Comment("Reference · Portal (looping)\nAn upright rim and two swirls (Direct Draw of procedural Flame Ring and " +
-                    "Swirl) turning against each other in front of a soft glow, with motes drawn into the centre.\n" +
-                    "ポータル。立てたリングと 2 つの渦が、やわらかい光の前で逆向きに回り、光の粒が中心へ吸い込まれます。");
-                break;
+                return SparkPortal();
             case "ReferenceTrail":
                 AddReferenceTrail(root);
                 root.Comment("Reference · Trail (looping)\nA glowing head circles and bobs (position from Instance Age). Ribbon " +
