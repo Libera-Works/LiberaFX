@@ -85,6 +85,10 @@ public static partial class GpuRenderGraph
                     case "CpuParticleSetLife": Write("Lifetime", GpuType.Float, t.Input("value", GpuType.Float), condition); break;
                     case "CpuParticleSetAge": Write("Age", GpuType.Float, t.Input("value", GpuType.Float), condition); break;
                     case "CpuParticleCustomWrite": Write($"Custom_{t.Default("slot", 1)[0]:0}", GpuType.Float, t.Input("value", GpuType.Float), condition); break;
+                    case ParticleAttributeSchema.SetKind:
+                        var own = Named(node);
+                        Write(own.Id, own.Type, t.Input("value", own.Type), condition);
+                        break;
                     case "CpuParticleMove":
                         var delta = Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "deltaTime");
                         var velocity = Emit(GpuOp.Add, GpuType.Float3, [Read("Velocity", GpuType.Float3), Emit(GpuOp.Mul, GpuType.Float3, [t.Input("acceleration", GpuType.Float3), delta])]);
@@ -95,7 +99,7 @@ public static partial class GpuRenderGraph
                         var name = CpuParticleCompilation.ParameterText(node, "parameterName", "Parameter");
                         var kind = CpuParticleCompilation.ParameterText(node, "type", "Float");
                         var taken = PortType(kind, node.Name);
-                        Write("Material_" + name, taken, t.Input("value", taken), condition);
+                        Write(MaterialValue(name), taken, t.Input("value", taken), condition);
                         break;
                     case "CpuParticleEmitEvent":
                         Raw(new() { Op = GpuOp.EmitEvent, Type = GpuType.Float, Inputs = [condition is null ? Scalar(1) : Emit(GpuOp.Select, GpuType.Float, [condition, Scalar(1), Scalar(0)])] });
@@ -144,8 +148,16 @@ public static partial class GpuRenderGraph
             _ => null
         };
 
+        /// <summary>A value for the material is an attribute with the parameter's name: the material finds it by that.</summary>
+        private string MaterialValue(string name) => ParticleAttributeSchema.Read(renderer.Parameters).All(own => own.Name != name) ? GpuKernelGroups.AttributeId(name)
+            : throw new InvalidDataException($"a custom attribute and a material parameter that it sets are both named '{name}'. Give the attribute another name.");
+
+        private static (string Id, GpuType Type) Named(GraphNodeSnapshot node) => ParticleAttributeSchema.NameOf(node.Parameters) is { Length: > 0 } name
+            ? (GpuKernelGroups.AttributeId(name), GpuKernelGroups.AttributeType(ParticleAttributeSchema.TypeOf(node.Parameters)))
+            : throw new InvalidDataException($"'{node.Name}' names no custom attribute: choose one of its particle's.");
+
         private static (string, GpuType)? Own(GraphNodeSnapshot node, string pin) => ParticleAttributeSchema.Read(node.Parameters)
-            .FirstOrDefault(item => ParticleAttributeSchema.PinId(item.Name) == pin) is { } own ? (own.Name, own.Type == "Bool" ? GpuType.Float : PortType(own.Type, node.Name)) : null;
+            .FirstOrDefault(item => ParticleAttributeSchema.PinId(item.Name) == pin) is { } own ? (GpuKernelGroups.AttributeId(own.Name), GpuKernelGroups.AttributeType(own.Type)) : null;
 
         private string StageRead(string attribute, GpuType type)
         {
@@ -153,7 +165,9 @@ public static partial class GpuRenderGraph
             return Attribute(attribute, type);
         }
 
-        private static string? StageValue(Translation t, string port) => StageAttribute(port) is var (attribute, type) ? t.Builder.StageRead(attribute, type) : null;
+        private static string? StageValue(Translation t, string port) => (StageAttribute(port) ?? Own(t.Node, port)) is var (attribute, type) ? t.Builder.StageRead(attribute, type) : null;
+
+        private static string StageNamed(Translation t) => t.Builder.StageRead(Named(t.Node).Id, Named(t.Node).Type);
 
         private static void AddStageNodes(Action<string, Action<Translation>> add)
         {

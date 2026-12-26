@@ -1,0 +1,129 @@
+using System.Text.Json;
+using LiberaFx.Converter.Gpu;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Sprite;
+
+namespace LiberaFx.Converter.Cpu;
+
+/// <summary>
+/// #562 (docs/design/cpu-gpu-parity.md §4): a Particle card with Runs on = GPU becomes a GPU particle with kernels, when an effect is
+/// compiled. Its Spawn and Update graphs become the kernels and its renderer cards the ones that draw GPU particles, with the same ids and
+/// Render Graphs. Everything behind this step knows a GPU particle only, so a package has no trace of the way it was made.
+/// </summary>
+public static class RunsOnLowering
+{
+    public static GraphSnapshot Lower(GraphSnapshot graph)
+    {
+        if (!Uses(graph)) return graph;
+        // The shapes are looked up by name in the effect that a card is in.
+        return EffectNodeSchema.EachEffect(graph, (own, _) => Visit(EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu), []));
+    }
+
+    private static bool Uses(GraphSnapshot graph) => graph.Nodes.Any(node => RunsOnSetting.OnGpu(node) || node.ChildGraph is { } child && Uses(child));
+
+    private static GraphSnapshot Visit(GraphSnapshot graph, IReadOnlyList<Guid> path) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => RunsOnSetting.OnGpu(node) ? Particle(node, path)
+            : node.ChildGraph is { } child ? node with { ChildGraph = Visit(child, [.. path, node.Id]) } : node).ToArray()
+    };
+
+    private static GraphNodeSnapshot Particle(GraphNodeSnapshot card, IReadOnlyList<Guid> path)
+    {
+        InvalidDataException Refuse(GraphNodeSnapshot node, string why) =>
+            NodeAvailability.NodeError($"'{card.Name}' runs on the GPU: '{node.Name}' {why} Node {node.Id:D}.", node.Id, [.. path, card.Id]);
+        var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
+        var program = Program(card, path);
+        var flow = program.Flow.Where(step => step.Kind != FlowKind.RenderSprite).ToList();
+        var settings = new Dictionary<string, GpuRendererSettings>(StringComparer.Ordinal);
+        var nodes = new List<GraphNodeSnapshot>();
+        if (Inputs(card.ChildGraph!).FirstOrDefault() is { } input)
+            throw Refuse(input, "is a value of the Effect Graph, which GPU particles do not read yet (#561). Run the card on the CPU.");
+        foreach (var node in card.ChildGraph!.Nodes)
+        {
+            if (CpuParticleSchema.IsStage(node.Kind)) continue; // a kernel now
+            if (GraphNodeDefinition.Find(node.Kind) is not { RendererTarget: "Cpu" } renderer) { nodes.Add(Shared(node, program)); continue; }
+            var kind = RendererKind(renderer.TypeName) ?? throw Refuse(node, "does not draw GPU particles.");
+            var parameters = Links(node, program, Refuse);
+            if (!RibbonRendererSchema.Is(kind))
+            {
+                var step = node.Id.ToString("N");
+                flow.Add(new() { Id = step, Kind = FlowKind.RenderSprite });
+                settings.Add(step, Settings(node, kind));
+                parameters = [.. parameters, new(GpuRenderGraph.FlowIdParameter, "string", JsonSerializer.SerializeToElement(step))];
+            }
+            nodes.Add(node with { Kind = kind, Parameters = parameters, ChildGraph = Shared(node with { ChildGraph = RenderGraphSchema.Retarget(node.ChildGraph, kind) }, program).ChildGraph });
+        }
+        var child = card.ChildGraph with { Nodes = nodes.ToArray() };
+        // What a GPU particle has in its program, or has no use for.
+        var kept = (card.Parameters ?? []).Where(parameter => parameter.Id is not (RunsOnSetting.ParameterId or ParticleAttributeSchema.List or
+            "capacity" or "seed" or "rate" or "burst" or "queueCapacity" or "liberafxCpuSpriteTopology")).ToArray();
+        var state = GpuParticleEditorService.WithEmissionDefaults(new GpuEditorState { Program = program with { Flow = flow }, RendererSettings = settings }, child);
+        return GpuKernelGroups.Expand(GpuParticleEditorService.WithState(
+            card with { Kind = definition.Kind, PortType = definition.PortType, PortCategory = definition.PortCategory, Parameters = kept, ChildGraph = child }, state));
+    }
+
+    private static GpuProgram Program(GraphNodeSnapshot card, IReadOnlyList<Guid> path)
+    {
+        try
+        {
+            var program = GpuKernelGroups.LowerStages(card, (uint)CpuParticleCompilation.Parameter(card, "seed").GetDouble(), CpuParticleCompilation.Parameter(card, "capacity").GetUInt32());
+            var missing = ParticleAttributeSchema.Read(card.Parameters).Select(item => new AttributeDeclaration(GpuKernelGroups.AttributeId(item.Name), GpuKernelGroups.AttributeType(item.Type)))
+                .Where(item => program.Attributes.All(known => known.Id != item.Id));
+            return program with { Id = "gpu_" + card.Id.ToString("N"), Attributes = [.. program.Attributes, .. missing] };
+        }
+        catch (InvalidDataException error) when (!NodeAvailability.TryGetNode(error, out _, out _))
+        {
+            throw NodeAvailability.NodeError($"'{card.Name}' cannot run on the GPU: {error.Message}", card.Id, path);
+        }
+    }
+
+    /// <summary>The pins of the card that only a CPU particle has: values and Signals between the Effect Graph and a stage.</summary>
+    private static IEnumerable<GraphNodeSnapshot> Inputs(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
+        CpuParticleSchema.IsBoundary(node.Kind) && !CpuParticleSchema.IsRendererInput(node.Kind) ? [node] : node.ChildGraph is { } child ? Inputs(child) : []);
+
+    private static GraphNodeKind? RendererKind(string name) => name switch
+    {
+        "CpuParticleSpriteDraw" => GpuRenderGraph.SpriteRendererKind,
+        "CpuParticleModelDraw" => GpuRenderGraph.ModelRendererKind,
+        "CpuParticleMetaballRenderer" => GpuRenderGraph.MetaballRendererKind,
+        "CpuParticleDecalRenderer" => GpuRenderGraph.DecalRendererKind,
+        "CpuParticleRibbonRenderer" => new("GpuParticleRibbonRenderer"),
+        _ => null
+    };
+
+    private static GpuRendererSettings Settings(GraphNodeSnapshot node, GraphNodeKind kind)
+    {
+        JsonElement? Value(string id) => node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value;
+        var sprite = kind == GpuRenderGraph.SpriteRendererKind;
+        return new(SizeScale: sprite && Value("drawScale") is { ValueKind: JsonValueKind.Number } scale ? scale.GetDouble() : 1,
+            SpriteAnimation: sprite ? SpriteAnimationData.Deserialize(Value("spriteData") ?? default) : null,
+            SpriteComposition: sprite ? SpriteCompositionData.Deserialize(Value("compositionData") ?? default) : null,
+            Renderer: kind == GpuRenderGraph.ModelRendererKind ? GpuSpriteRenderer.Model : kind == GpuRenderGraph.MetaballRendererKind ? GpuSpriteRenderer.Metaball
+                : kind == GpuRenderGraph.DecalRendererKind ? GpuSpriteRenderer.Decal : GpuSpriteRenderer.Sprite) { Name = node.Name };
+    }
+
+    /// <summary>The parameters of a renderer: the ones of a sprite's pictures are settings now, and a material link names an attribute by its key.</summary>
+    private static IReadOnlyList<NodeParameterSnapshot> Links(GraphNodeSnapshot node, GpuProgram program, Func<GraphNodeSnapshot, string, InvalidDataException> refuse)
+    {
+        var parameters = (node.Parameters ?? []).Where(parameter => parameter.Id is not ("spriteData" or "compositionData" or "spriteLibrary" or "drawScale" or "topologyId")).ToArray();
+        var links = ParticleMaterialBindings.ReadAll(parameters);
+        if (links.All(link => ParticleAttributeSchema.NameIn(link.Attribute) is null)) return parameters;
+        links = [.. links.Select(link => ParticleAttributeSchema.NameIn(link.Attribute) is not { } name ? link : link with
+        {
+            Attribute = ParticleMaterialBindings.GpuAttribute(program.Attributes.FirstOrDefault(item => item.Id == GpuKernelGroups.AttributeId(name))
+                ?? throw refuse(node, $"has a material link to '{name}', which the particle does not have."))
+        })];
+        return [.. parameters.Where(parameter => parameter.Id != ParticleMaterialBindings.ParameterId),
+            new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.WriteAll(links))];
+    }
+
+    /// <summary>The cards that read a custom attribute by its name, in Render Graphs and topologies.</summary>
+    private static GraphNodeSnapshot Shared(GraphNodeSnapshot node, GpuProgram program)
+    {
+        if (RenderParticleCustomSchema.Is(node.Kind) && RenderParticleCustomSchema.Name(node.Parameters) is { Length: > 0 } name &&
+            program.Attributes.FirstOrDefault(item => item.Id == GpuKernelGroups.AttributeId(name)) is { } attribute)
+            return node with { Parameters = RenderParticleCustomSchema.Choose(node.Parameters, attribute.Id, attribute.Type) };
+        return node.ChildGraph is { } child ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(item => Shared(item, program)).ToArray() } } : node;
+    }
+}

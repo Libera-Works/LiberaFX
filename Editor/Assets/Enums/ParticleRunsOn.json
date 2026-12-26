@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "typeId": "5620416a-c9f0-4b3f-9a52-000000000562",
+  "namespace": "LiberaFx",
+  "name": "ParticleRunsOn",
+  "values": [
+    { "value": 0, "name": "Cpu", "displayNameKey": "RunsOn.Cpu" },
+    { "value": 1, "name": "Gpu", "displayNameKey": "RunsOn.Gpu" }
+  ]
+}

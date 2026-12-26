@@ -13,7 +13,7 @@ public static partial class GpuRenderGraph
         {
             add("CpuParticleSpawnIndex", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "spawnIndex")));
             add("CpuParticleId", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: GpuBirthNumber.Uniform)));
-            add("CpuParticleReadAttribute", t => t.Output(t.Builder.Named(ParticleAttributeSchema.NameOf(t.Node.Parameters), ParticleAttributeSchema.TypeOf(t.Node.Parameters), t.Node)));
+            add("CpuParticleReadAttribute", t => t.Output(t.Builder._stage ? StageNamed(t) : t.Builder.Named(ParticleAttributeSchema.NameOf(t.Node.Parameters), ParticleAttributeSchema.TypeOf(t.Node.Parameters), t.Node)));
             add("CpuParticleIntegrateMotion", t =>
             {
                 var delta = t.Input("delta", GpuType.Float);

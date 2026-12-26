@@ -11,6 +11,13 @@ public static partial class GpuKernelGroups
     internal static GraphSnapshot PrepareStages(GraphSnapshot document) =>
         EmitShapeLowering.Lower((ParticleAttributeLowering.Lower(VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(document))))));
 
+    /// <summary>The attribute of a GPU particle that keeps the custom attribute <paramref name="name"/> of a Particle card: the same name, if it is free there.</summary>
+    internal static string AttributeId(string name) => ParticleAbi.IsBuiltinAttribute(name) || name is "Orientation" or "Location" or "Target" or "TargetColor" or "Home" or "SourceColor" or "InvMass" or "RestScale" or "Tension" ||
+        name.StartsWith("Custom_", StringComparison.Ordinal) || name.StartsWith("Material_", StringComparison.Ordinal) || name.StartsWith("Edge_", StringComparison.Ordinal) ? name + " (custom)" : name;
+
+    /// <summary>A Bool is the number 0 or 1, as on the CPU.</summary>
+    internal static GpuType AttributeType(string type) => type == "Bool" ? GpuType.Float : Type(type) ?? throw new InvalidDataException($"A custom attribute of the type {type} does not exist on the GPU.");
+
     internal static GpuProgram LowerStages(GraphNodeSnapshot particle, uint seed, uint capacity)
     {
         var graphs = new[] { "CpuParticleSpawn", "CpuParticleUpdate" }.Select(name => Flat(particle.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == name).ChildGraph!)).ToArray();

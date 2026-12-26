@@ -1,5 +1,9 @@
 {
   "Births.Spread": "動いた道に沿って発生させる",
+  "RunsOn.Setting": "動かす場所",
+  "RunsOn.Cpu": "CPU",
+  "RunsOn.Gpu": "GPU",
+  "RunsOn.Description": "このカードのパーティクルを計算する場所です。GPU はとても多い粒に向きます。Signal と、エフェクトグラフの値を使うには CPU が要ります。切り替えても、カードの中のグラフはそのまま残ります。",
   "LifeEnds.When": "寿命が来たら",
   "LifeEnds.Disappear": "消える",
   "LifeEnds.Stay": "エフェクトの終わりまで残る",

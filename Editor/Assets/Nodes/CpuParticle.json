@@ -52,6 +52,7 @@
       "defaultValue": null,
       "hidden": true
     },
+    { "id": "runsOn", "name": "Runs on", "displayNameKey": "RunsOn.Setting", "descriptionKey": "RunsOn.Description", "type": "enum:5620416a-c9f0-4b3f-9a52-000000000562", "defaultValue": 0 },
     {
       "id": "capacity",
       "name": "Capacity",

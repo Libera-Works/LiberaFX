@@ -17,7 +17,10 @@ namespace LiberaFx.Converter.Cpu;
 /// </summary>
 internal static class EmitShapeLowering
 {
-    public static GraphSnapshot Lower(GraphSnapshot root)
+    public static GraphSnapshot Lower(GraphSnapshot root) => Lower(root, null);
+
+    /// <summary><paramref name="only"/>: the containers whose cards are lowered now (null = all of the document); the others keep theirs.</summary>
+    internal static GraphSnapshot Lower(GraphSnapshot root, Func<GraphNodeSnapshot, bool>? only)
     {
         RefuseOwnShapes(root);
         if (!Uses(root)) return root;
@@ -40,7 +43,7 @@ internal static class EmitShapeLowering
             }
             return source;
         }
-        var lowered = Graph(root, Source);
+        var lowered = Graph(root, Source, only, only is null);
         if (filled.Count != 0) lowered = Fill(lowered, filled);
         return replaced.Count == 0 ? lowered : DropUnread(lowered, replaced);
     }
@@ -91,16 +94,17 @@ internal static class EmitShapeLowering
         node.KindDomain == "GpuParticle" && GpuParticleEditorService.ReadState(node).Program.Flow.Any(step => step.SpawnShape?.PointSet is { Length: > 0 }) ||
         node.ChildGraph is { } child && Uses(child));
 
-    private static GraphSnapshot Graph(GraphSnapshot graph, Func<string, string, EmitPick, EmitSource> find)
+    private static GraphSnapshot Graph(GraphSnapshot graph, Func<string, string, EmitPick, EmitSource> find, Func<GraphNodeSnapshot, bool>? only, bool inside)
     {
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
         for (var index = 0; index < nodes.Count; index++)
         {
             var node = nodes[index];
-            if (node.KindDomain == "GpuParticle") nodes[index] = node = Gpu(node, find);
-            if (node.ChildGraph is { } child) nodes[index] = node with { ChildGraph = Graph(child, find) };
+            if (inside && node.KindDomain == "GpuParticle") nodes[index] = node = Gpu(node, find);
+            if (node.ChildGraph is { } child) nodes[index] = node with { ChildGraph = Graph(child, find, only, inside || only!(node)) };
         }
+        if (!inside) return graph with { Nodes = nodes.ToArray() };
         foreach (var node in nodes.Where(node => node.Kind.Value == EmitShapes.NodeKind).ToArray())
         {
             nodes.Remove(node);
