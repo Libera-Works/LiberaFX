@@ -717,6 +717,13 @@ internal static class Program
             LiberaFx.Tests.HostPointSetTests.Run();
             return;
         }
+        if (args is ["--particle-parity"] or ["--particle-parity", "write" or "list"])
+        {
+            InitializeIsolatedUi();
+            if (args is [_, "list"]) LiberaFx.Tests.ParticleParityTests.List();
+            else LiberaFx.Tests.ParticleParityTests.Run(write: args.Length > 1);
+            return;
+        }
         if (args is ["--node-places-export"])
         {
             InitializeIsolatedUi();

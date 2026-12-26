@@ -6369,12 +6369,15 @@
         "Tools/Write-NodeAvailability.py",
         "docs/design/node-availability.md",
         "Tests/NodeAvailabilityTests.cs",
-        "Tests/NodePlacesExportTests.cs"
+        "Tests/NodePlacesExportTests.cs",
+        "Tests/ParticleParityTests.cs",
+        "Tests/Fixtures/ParticleParity/particle-parity.json",
+        "docs/design/cpu-gpu-parity.md"
       ],
       "dependsOn": ["graph-model", "builtin-nodes", "graph-editor", "render-graph"],
       "ui": ["--node-availability"],
       "tests": {
-        "dotnet": ["--node-availability", "--node-places-export"]
+        "dotnet": ["--node-availability", "--node-places-export", "--particle-parity"]
       },
       "smoke": {
         "dotnet": ["--node-availability"]

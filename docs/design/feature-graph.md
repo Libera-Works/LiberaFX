@@ -905,13 +905,13 @@ Where each node is usable (node JSON places): menus, paste red frames, wire type
 
 - Depends on: `graph-model`, `builtin-nodes`, `graph-editor`, `render-graph`
 - Used by: nothing
-- Files: `Editor/Models/Graph/NodePlaces.cs`, `Editor/Models/Graph/NodeAvailability.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs`, `Tools/Write-NodeAvailability.py`, `docs/design/node-availability.md`, `Tests/NodeAvailabilityTests.cs`, `Tests/NodePlacesExportTests.cs`
+- Files: `Editor/Models/Graph/NodePlaces.cs`, `Editor/Models/Graph/NodeAvailability.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs`, `Tools/Write-NodeAvailability.py`, `docs/design/node-availability.md`, `Tests/NodeAvailabilityTests.cs`, `Tests/NodePlacesExportTests.cs`, `Tests/ParticleParityTests.cs`, `Tests/Fixtures/ParticleParity/particle-parity.json`, `docs/design/cpu-gpu-parity.md`
 - Translations: `NodeAvailability.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--node-availability` (smoke) |
-| Logic | .NET | `--node-places-export` |
+| Logic | .NET | `--node-places-export`, `--particle-parity` |
 
 #### Groups and Modules (`graph-groups`)
 
