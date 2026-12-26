@@ -144,6 +144,26 @@ The CLI is not a Unity AssetDatabase, Unreal commandlet or Godot importer.
 Use your engine's build tooling after conversion. A fresh staging directory
 also prevents deleted or renamed effects from lingering in distribution.
 
+## Bring files of an earlier version into today's form {#upgrade}
+
+`convert` and `batch` read projects of an earlier version and leave them as they are. **`upgrade`** converts the files themselves:
+
+```powershell
+.\LiberaFxConverter.exe upgrade "C:\FX\Source" --check
+.\LiberaFxConverter.exe upgrade "C:\FX\Source" --report "C:\FX\upgrade.json"
+```
+
+- It takes one file, or a folder with everything below it: projects, modules (`.lfxgroup`) and the Point Set and Sprite Animation
+  libraries. The earlier revisions of modules are converted, too.
+- All steps of the Undo histories are converted for good. The last line says how many.
+- Each original stays beside its file, as `<name>.v<version>.lfxproj~`. See
+  [Open a project from an earlier version](authoring.md#open-a-project-from-an-earlier-version).
+- `--check` writes nothing. `--report` writes a JSON file with every file and every note.
+- The program ends with 0 when all is in today's form, and with 1 when a file failed, when a node could not be converted, or when
+  `--check` found something old. Such a node is a closed card in the project; the file is written all the same, because nothing is lost.
+
+Convert a shared folder only when the whole team has the new version: an older one cannot read the files afterwards.
+
 ## Bake fields, SDFs, flow maps and point sets
 
 Use `bake` from the command line to generate baked `.lfxbake` data or Flow Map PNGs without opening the editor:

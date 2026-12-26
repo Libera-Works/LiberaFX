@@ -37,7 +37,8 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
         // A record 'with' may replace compressed bytes or metadata; never copy decoded caches.
     }
 
-    public static UndoHistoryArchive Compress(IReadOnlyList<GraphSnapshot> states, CancellationToken cancellationToken = default,
+    /// <param name="states">Null for a state that is lost: its place stays, and it reads as damaged.</param>
+    public static UndoHistoryArchive Compress(IReadOnlyList<GraphSnapshot?> states, CancellationToken cancellationToken = default,
         bool recent = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -51,8 +52,15 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
             Span<byte> header = stackalloc byte[HeaderBytes];
             for (var index = 0; index < states.Count; index++)
             {
-                var whole = index % WholeEvery == 0;
-                var state = GraphSharing.Share(before, states[index]);
+                if (states[index] is not { } given)
+                {
+                    header.Clear(); // no check value is zero
+                    counted.Write(header);
+                    before = null;
+                    continue;
+                }
+                var whole = before is null || index % WholeEvery == 0;
+                var state = GraphSharing.Share(before, given);
                 var data = whole ? JsonSerializer.SerializeToUtf8Bytes(state, GraphSharing.Json)
                     : JsonSerializer.SerializeToUtf8Bytes(GraphChange.Between(before!, state), GraphSharing.Json);
                 if (whole) header.Clear(); // the check values start again
@@ -100,19 +108,18 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
     }
 
     /// <summary>#564: this block with all its states in today's form, under the same identity. It takes time.</summary>
-    /// <param name="converted">Called after each state, on the thread of the caller.</param>
-    internal UndoHistoryArchive Renew(Action? converted = null) => Old is not { } old ? this : With(old.ReadAll().Select(json =>
+    /// <param name="converted">Called after each state, on the thread of the caller, with false when it is lost.</param>
+    internal UndoHistoryArchive Renew(Action<bool>? converted = null) => Old is not { } old ? this : With(old.ReadAll().Select(json =>
     {
-        converted?.Invoke();
-        return Typed(json);
+        var state = Typed(json);
+        converted?.Invoke(state is not null);
+        return state;
     }).ToArray());
 
     private UndoHistoryArchive With(GraphSnapshot?[] states)
     {
         if (states.All(state => state is null)) return this;
-        // The place of a damaged state stays, so that the others keep theirs; no entry reads it.
-        var filler = states.First(state => state is not null)!;
-        var block = Compress(states.Select(state => state ?? filler).ToArray());
+        var block = Compress(states);
         return this with { UncompressedBytes = block.UncompressedBytes, Data = block.Data, Version = block.Version };
     }
     internal long MemoryBytes

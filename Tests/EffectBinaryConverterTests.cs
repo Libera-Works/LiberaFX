@@ -114,6 +114,13 @@ internal static class EffectBinaryConverterTests
         File.WriteAllText(Path.Combine(source, "kept.v1.lfxproj~"), "the original of a converted project is no project (#564)");
         Invoke(executable, ["batch", source, output], expectedSuccess: true);
         RequireExport(output, effect, "A folder converts its own projects.");
+        // #564: these projects are in today's form, so there is nothing to upgrade.
+        var report = Path.Combine(directory, "upgrade.json");
+        Invoke(executable, ["upgrade", source, "--check", "--report", report], expectedSuccess: true);
+        using (var upgraded = System.Text.Json.JsonDocument.Parse(File.ReadAllText(report)))
+            Require(upgraded.RootElement.GetProperty("files").EnumerateArray().Select(file => file.GetProperty("State").GetString()).ToArray() is ["Current", "Current"], "upgrade --check does not name the two projects.");
+        Invoke(executable, ["upgrade", Path.Combine(directory, "nowhere")], expectedSuccess: false);
+        Invoke(executable, ["upgrade", source, "--unknown"], expectedSuccess: false);
         RequireExport(Path.Combine(output, "below", "deeper"), effect, "A folder converts the projects of the folders below it, into the same folders.");
 
         var written = Directory.GetFiles(output, "*.lfxp", SearchOption.AllDirectories);

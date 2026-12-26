@@ -261,6 +261,7 @@
     <Compile Include="..\..\Editor\Models\Project\ProjectDependencies.cs" Link="Models\ProjectDependencies.cs" />
     <Compile Include="..\..\Editor\Models\FormatVersions.cs" Link="Models\FormatVersions.cs" />
     <Compile Include="..\..\Editor\Services\Project\FileConversion.cs" Link="Services\FileConversion.cs" />
+    <Compile Include="..\..\Editor\Services\Project\FileUpgrade.cs" Link="Services\FileUpgrade.cs" />
     <Compile Include="..\..\Editor\Services\Project\ProjectDocumentReader.cs" Link="Services\ProjectDocumentReader.cs" />
     <Compile Include="..\..\Editor\Services\Project\CardSize.cs" Link="Services\CardSize.cs" />
     <Compile Include="..\..\Editor\Services\Project\GraphColumns.cs" Link="Services\GraphColumns.cs" />

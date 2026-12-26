@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Project;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -46,7 +47,7 @@ public sealed class ProjectFileMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_open_project", Destructive = false, OpenWorld = false)]
-    [Description("Open and activate an absolute local .lfxproj path without a file dialog. Preserves other open documents and their unsaved edits. Reopening an already open file activates it without discarding changes. Validates the project and restores its full history. When the file was in the form of an earlier version, converted in the answer says what changed, what to check and which nodes could not be converted. Unavailable to graph-scoped chat requests.")]
+    [Description("Open and activate an absolute local .lfxproj path without a file dialog. Preserves other open documents and their unsaved edits. Reopening an already open file activates it without discarding changes. Validates the project and restores its full history. converted in the answer: the file was from an earlier version; tell the user its lines. Unavailable to graph-scoped chat requests.")]
     public static Task<string> Open(MainViewModel documents,
         [Description("Absolute local .lfxproj file path. Relative paths, network shares and URIs are rejected.")] string path) =>
         Execute(() => documents.OpenLocalProjectAsync(path));
@@ -65,6 +66,42 @@ public sealed class ProjectFileMcpTools
                     "version that this file still holds. Change the effect first, or save it to another path.");
             return documents.SaveLocalProjectAsync(path, overwrite);
         });
+
+    [McpServerTool(Name = "libera_files_upgrade", Destructive = true, OpenWorld = false)]
+    [Description("Convert files of an earlier version on disk: a project, module or library, or a folder with all below it. Only looks unless write=true. In the help: what is kept, and what the answer says.")]
+    [McpToolHelp("Convert files of an earlier version of LIBERA FX on disk for good: a project (.lfxproj), a module (.lfxgroup) or a library (.lfxpoints, .lfxsprite), or all of them in a folder and below it, with every step of their Undo histories. Without write=true nothing is written, and the answer says what would be. Each original is kept beside its file as <name>.v<version>.<extension>~. A file that is open in the editor is not written: save it there. The answer counts the files and the undo steps, and details (at most 200) names each file that changed or failed; its lines are the nodes to check and those that could not be converted. Such a node stays in the project as a closed card with everything it had. An older version of LIBERA FX cannot read a converted file, so ask before you convert a shared folder. Unavailable to graph-scoped chat requests.")]
+    public static async Task<string> Upgrade(MainViewModel documents,
+        [Description("Absolute local path.")] string path,
+        [Description("Permission to write the files.")] bool write = false)
+    {
+        ChatMcpExecution.RequireProjectFileAccess();
+        try
+        {
+            if (!Path.IsPathFullyQualified(path) || new Uri(Path.GetFullPath(path)).IsUnc) throw new ArgumentException("Supply an absolute local path, not a relative path or network share.");
+            var open = await Dispatcher.UIThread.InvokeAsync(() => documents.Documents.Select(document => document.Workspace.ProjectFilePath).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase));
+            var files = await Task.Run(() => FileUpgrade.RunAsync(path, write, file => open.Contains(file) ? "It is open in the editor. Save it there, or close it first." : null));
+            return JsonSerializer.Serialize(new
+            {
+                files = files.Count,
+                current = files.Count(file => file.State == UpgradeState.Current),
+                written = files.Count(file => file.KeptAs is not null),
+                historySteps = files.Sum(file => file.HistorySteps),
+                // The files that need no word are only counted.
+                details = files.Where(file => file.State != UpgradeState.Current || file.HasSealedNodes).Take(200).Select(file => new
+                {
+                    path = file.Path, state = file.State.ToString(), error = file.Error, keptAs = file.KeptAs, historySteps = file.HistorySteps, lostSteps = file.LostSteps,
+                    changed = file.Notes.Count(note => note.Kind == LiberaFx.Conversion.ConversionNoteKind.Changed), lines = Lines(file.Notes)
+                })
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException or UriFormatException)
+        {
+            throw new McpException(ex.Message);
+        }
+    }
+
+    private static IEnumerable<object> Lines(IEnumerable<LiberaFx.Conversion.ConversionNote> notes) =>
+        notes.Where(note => note.Kind != LiberaFx.Conversion.ConversionNoteKind.Changed).Select(note => new { kind = note.Kind.ToString(), path = note.Path, nodeId = note.NodeId, text = note.Text });
 
     private static async Task<string> Execute(Func<Task<GraphDocumentViewModel>> action)
     {
@@ -87,7 +124,7 @@ public sealed class ProjectFileMcpTools
                     {
                         fromVersion = converted.FromVersion,
                         changed = converted.Result.Notes.Count(note => note.Kind == LiberaFx.Conversion.ConversionNoteKind.Changed),
-                        lines = converted.Result.Notes.Where(note => note.Kind != LiberaFx.Conversion.ConversionNoteKind.Changed).Select(note => new { kind = note.Kind.ToString(), path = note.Path, nodeId = note.NodeId, text = note.Text })
+                        lines = Lines(converted.Result.Notes)
                     } : null,
                     historyNote = document.HistoryNote // undo steps that were left out when it was opened
                 });

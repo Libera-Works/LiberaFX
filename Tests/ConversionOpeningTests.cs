@@ -25,7 +25,7 @@ internal static class ConversionOpeningTests
     }
 
     /// <summary>Float cards whose name starts with "old" are the old form. The value 13 cannot be converted.</summary>
-    private sealed class NameStep(bool repaired = false) : IConversionStep
+    internal sealed class NameStep(bool repaired = false) : IConversionStep
     {
         public string Id => "names";
         public string Title => "The name is a new one.";
@@ -69,7 +69,7 @@ internal static class ConversionOpeningTests
         return (node.Name, node.Parameters!.Single(item => item.Id == "value").Value.GetDouble());
     }
 
-    private static T Wait<T>(Task<T> task)
+    internal static T Wait<T>(Task<T> task)
     {
         while (!task.IsCompleted) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
         return task.GetAwaiter().GetResult();

@@ -790,6 +790,7 @@ internal static class Program
             InitializeIsolatedUi();
             LiberaFx.Tests.ConversionChainTests.Run();
             LiberaFx.Tests.ConversionOpeningTests.Run(pictures.FirstOrDefault());
+            LiberaFx.Tests.ConversionUpgradeTests.Run();
             LiberaFx.Tests.ConversionHistoryTests.Run(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"));
             return;
         }

@@ -31,6 +31,7 @@ internal static class Converter
         }
         if (args is ["parameters", .. var parameterOptions]) return ParametersCommand.Run(parameterOptions);
         if (args is ["globals", .. var globalOptions]) return GlobalsCommand.Run(globalOptions);
+        if (args is ["upgrade", var upgradeInput, .. var upgradeOptions]) return await UpgradeCommand.RunAsync(upgradeInput, upgradeOptions);
         if (args is ["bake", var bakeInput, var bakeOutput, .. var bakeOptions])
         {
             try { return await BakeAsync(Path.GetFullPath(bakeInput), Path.GetFullPath(bakeOutput), bakeOptions); }
@@ -264,6 +265,8 @@ internal static class Converter
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --sdf <SDF Field name> [--project <project.lfxsettings>] [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --point-set <Point Set name> [--native <library>] [--project <project.lfxsettings>] [--force]");
         writer.WriteLine("Bake: runs the effect headless from 0 s at 1/60 s steps and writes the Simulation Field's velocity grid as an LFBK file; settings default to the node's Bake values.");
+        writer.WriteLine("       LiberaFxConverter upgrade <file or folder> [--check] [--report <file.json>]");
+        writer.WriteLine("Upgrade: brings projects, modules and libraries of an earlier version into today's form, with their Undo histories, and keeps each original beside the new file as <name>.v<N>.<extension>~. --check writes nothing and ends with 1 when something is old.");
         writer.WriteLine("       LiberaFxConverter batch --list <effects.txt> <output-directory> [options]");
         writer.WriteLine("       LiberaFxConverter batch-list <effects.txt> <output-directory> [options]");
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");
@@ -274,7 +277,7 @@ internal static class Converter
         writer.WriteLine("--trust-pack <pack id>=<sha256> (repeatable) allows the DLL of a node pack to run, when its content has this SHA-256. A DLL is a program; without this option none runs, whatever the project says.");
         writer.WriteLine("Linked groups use the latest library versions by default. --embedded-groups explicitly uses frozen embedded versions.");
         writer.WriteLine("The standard modules need no option. A --groups copy of one is accepted when equal and refused when different.");
-        writer.WriteLine("Source projects and group libraries are never modified.");
+        writer.WriteLine("Only upgrade modifies source projects and group libraries.");
         writer.WriteLine("All effect exports use .lfxp packages, including simple graphs, lifecycle and runtime Signal timeline keys.");
         writer.WriteLine("Soft Point Set libraries are written as .lfxpts files beside the package; an output named *.lfxbundle writes one bundle per engine (the effect and its .lfxpts files; the engine binds them on import).");
         writer.WriteLine("Mapped .lfxrm: [--resource-map <file>] --binding-snapshot <file> --target-engine <engine> --target-project <guid>");

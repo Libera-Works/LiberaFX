@@ -56,7 +56,7 @@ public sealed partial class UndoRedoManager
         var (done, all) = (0, blocks.Sum(block => block.Count));
         foreach (var block in blocks)
         {
-            var renewed = await Task.Run(() => block.Renew(() => { if (++done % 10 == 0) progress.Report((done, all)); }));
+            var renewed = await Task.Run(() => block.Renew(_ => { if (++done % 10 == 0) progress.Report((done, all)); }));
             foreach (var node in _nodesById.Values.Where(node => node.Archive?.Id == block.Id)) node.Archive = renewed;
         }
     }

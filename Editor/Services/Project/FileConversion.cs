@@ -12,6 +12,14 @@ public static class FileConversion
     public static ConvertedFile Convert(ReadOnlyMemory<byte> file) =>
         Chain.HasSteps ? Chain.Convert(file) : new(file, Chain.CurrentVersion, new(false, []));
 
+    /// <summary>Copies the file as it was beside the new one, once. The engines and our own tools leave a name that ends with ~ alone.</summary>
+    public static string KeepOriginal(string path, int version)
+    {
+        var kept = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, $"{Path.GetFileNameWithoutExtension(path)}.v{version}{Path.GetExtension(path)}~");
+        if (!File.Exists(kept)) File.Copy(path, kept);
+        return kept;
+    }
+
     internal static async Task<ReadOnlyMemory<byte>> ReadAllAsync(Stream stream)
     {
         if (stream is MemoryStream memory && memory.TryGetBuffer(out var buffer)) return buffer.AsMemory((int)memory.Position);

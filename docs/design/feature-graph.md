@@ -836,7 +836,7 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 
 - Depends on: `format-versions`, `project-files`
 - Used by: nothing
-- Files: `Conversion/**`, `Tests/ConversionChainTests.cs`, `Tests/ConversionHistoryTests.cs`, `Tests/ConversionOpeningTests.cs`, `Editor/Services/Project/FileConversion.cs`, `Editor/Services/Project/GraphClipboard.cs`, `Editor/ViewModels/Main/MainViewModel.Conversion.cs`, `Editor/Views/Windows/ConversionReportWindow.cs`, `Editor/Assets/Translations/Conversion.*.json`, `Tests/Fixtures/ConversionPairs/**`, `docs/design/file-conversion.md`
+- Files: `Conversion/**`, `Tests/ConversionChainTests.cs`, `Tests/ConversionHistoryTests.cs`, `Tests/ConversionOpeningTests.cs`, `Editor/Services/Project/FileConversion.cs`, `Editor/Services/Project/GraphClipboard.cs`, `Editor/Services/Project/FileUpgrade.cs`, `Converter/Cli/UpgradeCommand.cs`, `Tests/ConversionUpgradeTests.cs`, `Editor/ViewModels/Main/MainViewModel.Conversion.cs`, `Editor/Views/Windows/ConversionReportWindow.cs`, `Editor/Assets/Translations/Conversion.*.json`, `Tests/Fixtures/ConversionPairs/**`, `docs/design/file-conversion.md`
 - Translations: `Conversion.*`
 
 | Layer | Kind | Tests |

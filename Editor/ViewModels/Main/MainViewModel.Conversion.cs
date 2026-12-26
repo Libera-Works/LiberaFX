@@ -1,6 +1,7 @@
 using LiberaFx.Conversion;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
@@ -34,13 +35,11 @@ public sealed partial class MainViewModel
             new Progress<(int Done, int All)>(at => SetFileStatus("Messages.ConvertingHistory", at.Done, at.All)));
     }
 
-    /// <summary>The file as it was, beside the new one, the first time that a converted project is saved over it. The engines and our own tools
-    /// leave a name that ends with ~ alone.</summary>
+    /// <summary>The first time that a converted project is saved over its file.</summary>
     private static void KeepOriginal(GraphDocumentViewModel document, string? path)
     {
         if (document.Converted is not { } conversion || path is null || !File.Exists(path) ||
             document.FileKey != new Uri(Path.GetFullPath(path)).AbsoluteUri) return;
-        var kept = Path.Combine(Path.GetDirectoryName(path)!, $"{Path.GetFileNameWithoutExtension(path)}.v{conversion.FromVersion}{Path.GetExtension(path)}~");
-        if (!File.Exists(kept)) File.Copy(path, kept);
+        FileConversion.KeepOriginal(path, conversion.FromVersion);
     }
 }

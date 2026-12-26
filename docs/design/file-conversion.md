@@ -1,6 +1,6 @@
 # Opening files of earlier versions: the chain of steps (#564)
 
-Status: decided 2026-12-26. Built: the frame and opening in the editor (items 1 and 2 of the order of work); no step yet. The interface is agreed with the author of the first step (#562).
+Status: decided 2026-12-26. Built: the frame, opening in the editor, and `upgrade` (items 1 to 3 of the order of work); no step yet. The interface is agreed with the author of the first step (#562).
 What a file holds and which numbers it has: [format-versions.md](format-versions.md).
 
 ## In one paragraph
@@ -148,7 +148,8 @@ back to it.**
 LiberaFxConverter upgrade <file or folder> [--check] [--report <file.json>]
 ```
 
-Projects and groups below the folder are converted and saved in place, each through a temporary file and with the kept original.
+Projects and groups below the folder are converted and saved in place, each through a temporary file and with the kept original,
+and each result is opened once in memory before it is written.
 All old blocks of the Undo history are converted too, and the report says how many.
 `--check` writes nothing and ends with 1 when something is old. A file with sealed cards is written as well, because nothing is lost;
 the report names each card, and the program ends with 1. MCP gets the same call.
