@@ -16,7 +16,7 @@ title: 最初の噴水を作る
 
 ### 1. 自分用のコピーを開く
 
-**ファイル → 開く** で `Assets/Samples/CpuFountain.lfxproj` を開き、**ファイル → 名前を付けて保存** で `MyFountain.lfxproj` として保存します。
+**ウィンドウ → ローカルプロジェクト** で `CpuFountain` をダブルクリックして開き、**ファイル → 名前を付けて保存** で `MyFountain.lfxproj` として保存します。
 ドキュメントはルートのカードで開くので、**Effect Graph** のカードで **グラフを編集** を選びます。
 Effect Graph には `Fountain`（CPU Particle）、`Glow texture`、`Glow material`、`Owner Matrix`（親の行列）と説明のコメントがあります。
 
@@ -40,7 +40,7 @@ CPU パーティクルの **パーティクル上限** は放出量ではあり�
 
 1. 階層バーで Flow に戻り、**生成（Spawn）→ グラフを編集** を押します。
 2. `Upward velocity` ノードを選びます。
-3. `b` の Y を `7.4` から `5` にします。X と Z は `0` のままです。
+3. **B** の Y を `7.4` から `5` にします。X と Z は `0` のままです。
 
 **確認：** 噴水が低くなります。どのエンジンでも Y が上です。
 広がり方は `Spread` で変えます。X と Z が横、Y が上下のばらつきです。一度に 1 つずつ変えてください。
@@ -101,7 +101,7 @@ Flow に戻り、**生成（Spawn）→ グラフを編集** を押します。*
 
 ### 5. 見た目を決めて再生する
 
-Effect Graph に **Procedural Texture** と **Procedural Material** を置きます。テクスチャをダブルクリックして丸いグローを選び、出力をマテリアルの **テクスチャ 0**（Texture 0）につなぎます。マテリアルは CPU Particle の **CPU Sprite Renderer: Material** ピンにつなぎます。描画（レンダラー）にはテクスチャのピンがなく、テクスチャは必ずマテリアルを通して渡します。
+Effect Graph に **Procedural Texture** と **Procedural Material** を置きます。置いたばかりのテクスチャは、もう丸いグローになっています（絵を変えるときはダブルクリックします）。その出力をマテリアルの **テクスチャ 0**（Texture 0）につなぎます。マテリアルは CPU Particle の **CPU Sprite Renderer: Material** ピンにつなぎます。描画（レンダラー）にはテクスチャのピンがなく、テクスチャは必ずマテリアルを通して渡します。
 
 再生しているアクターに噴水を付いていかせるには、**親の行列**（Owner Matrix）ノードを置き、CPU Particle の **Emitter 行列** につなぎます。つながないと、パーティクルはワールドの原点で生まれます。
 保存し、接続したエンジンのプレビューで再生します。

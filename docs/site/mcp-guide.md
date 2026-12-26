@@ -18,12 +18,12 @@ http://127.0.0.1:8765/mcp
 
 The server binds to loopback only. Run the MCP client on the same computer as LIBERA FX; another machine or a remote/cloud client cannot reach this endpoint through the editor's network listener. Every request must include the `X-LiberaFx-Token` header. Browser-origin requests are blocked.
 
-1. In LIBERA FX, choose **View → MCP connection...**. The **MCP Connection** panel displays the active **Streamable HTTP endpoint** and the `X-LiberaFx-Token`.
+1. In LIBERA FX, choose **Window → MCP connection...**. The **MCP Connection** panel displays the active **Streamable HTTP endpoint** and the `X-LiberaFx-Token`.
 2. Select **Show token**, then use the adjacent **Copy** button. **Copy connection settings** copies the address and the token together, as the entry that most clients take (`mcpServers`): paste it into the client's own settings file on this computer. Treat the token like a password: do not paste it into a chat, source file, shared configuration, or log. A new editor launch creates a new token.
-3. If you need a different port, open **Edit → Settings... → Servers**, change **MCP port**, then select **Save server settings**. Changes take effect after restarting LIBERA FX. Re-open **View → MCP connection...** and use the endpoint shown there.
+3. If you need a different port, open **Edit → Settings... → Servers**, change **MCP port**, then select **Save server settings**. Changes take effect after restarting LIBERA FX. Re-open **Window → MCP connection...** and use the endpoint shown there.
 4. The same panel contains the **AI operator skill** card. **Bundled SKILL.md** shows the included skill (`Skills/liberafx-operator/SKILL.md` in the editor folder). Enter your AI client's skills directory (an absolute path; a `liberafx-operator` subfolder is added) and select **Install / update**. Turn on **Replace existing SKILL.md and keep a backup** to update an older copy. Reload the client's skills afterwards. The skill teaches an AI how an effect is organized (root cards, names between graphs, Owner Matrix placement, renderers and materials) and how to verify results; it does not replace MCP authentication.
 
-Japanese UI labels are **表示 → MCP 接続...**, **トークンを表示**, **コピー**, **編集 → 設定... → サーバー**, **MCP ポート**, **サーバー設定を保存**, **同梱 SKILL.md**, **AI 操作用スキル**, and **導入 / 更新**.
+Japanese UI labels are **ウィンドウ → MCP 接続...**, **トークンを表示**, **コピー**, **編集 → 設定... → サーバー**, **MCP ポート**, **サーバー設定を保存**, **同梱 SKILL.md**, **AI 操作用スキル**, and **導入 / 更新**.
 
 ![Server settings panel showing MCP port configuration](images/editor/settings-servers-en.png)
 
@@ -89,7 +89,7 @@ The tool list comes from the editor; a client discovers it with `tools/list`, an
 
 ## AI Chat inside the editor
 
-**View → AI Chat** uses the same server with a smaller set of tools: reading and editing the active graph (`libera_graph_read`, node types and ports, `libera_graph_create_node`, `libera_graph_connect_nodes`, `libera_graph_set_parameter`, `libera_graph_apply_plan`, `libera_graph_enter` / `libera_graph_up`, layout and others) and the three documentation tools. Read-only tools, including `libera_docs_list`, `libera_docs_search` and `libera_docs_read`, run without asking. Every tool that changes the graph or the editing level asks for your confirmation first. Opening and saving files, Undo/Redo, samples, assets and preview control are not available in the chat; use the editor itself or an external MCP client.
+**Window → AI Chat** uses the same server with a smaller set of tools: reading and editing the active graph (`libera_graph_read`, node types and ports, `libera_graph_create_node`, `libera_graph_connect_nodes`, `libera_graph_set_parameter`, `libera_graph_apply_plan`, `libera_graph_enter` / `libera_graph_up`, layout and others) and the three documentation tools. Read-only tools, including `libera_docs_list`, `libera_docs_search` and `libera_docs_read`, run without asking. Every tool that changes the graph or the editing level asks for your confirmation first. Opening and saving files, Undo/Redo, samples, assets and preview control are not available in the chat; use the editor itself or an external MCP client.
 
 ## Client configuration examples
 

@@ -578,7 +578,7 @@ Profiling and native feedback
   Protocol 3 peers advertising profiling/values accept bounded LFXP Control frames
   and send complete paged profile snapshots and bound native values back to the
   editor. No recursive graph walking is used to retrieve watched values.
-  View > Native preview profiler displays complete snapshots and native returned
+  Window > Native preview profiler displays complete snapshots and native returned
   values, with explicit ns-to-ms conversion. Partial pages are not complete data.
   MCP exposes libera_preview_clients, libera_preview_telemetry,
   libera_preview_profile_control, libera_preview_watch_values and the undoable

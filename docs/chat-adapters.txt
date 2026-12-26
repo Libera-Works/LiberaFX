@@ -16,7 +16,7 @@ Samples\ProviderUiChecks runs the linked chat/crash UI regressions in an
 isolated test profile, using an in-process synthetic provider and the actual
 authenticated loopback MCP server. It is not a test of a live AI provider.
 
-Open View > AI Chat. One owned chat window follows the current editor; closing
+Open Window > AI Chat. One owned chat window follows the current editor; closing
 the application revokes/cancels its active turn and clears memory-only UI state.
 The optional independent Samples\Extensions.Chat\Extensions.Chat.csproj references
 only LiberaFx.Extensions.Abstractions. Build and install it explicitly through the

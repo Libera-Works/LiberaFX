@@ -45,7 +45,7 @@ The bundled `ProceduralShockwave.lfxproj` is a finished example: a **Procedural 
 2. Double-click the Direct Draw to open its cards. Use **+ Add Renderer** to add a **Direct Model Renderer**, and **Remove** on the sprite card if you do not need it.
 3. Back in the Effect Graph the Direct Draw now has a **Model** and a **Material** pin. Connect a model:
    * a **Procedural Model** (no engine asset needed; see [Procedural resources](procedural-resources.md)), or
-   * an **Engine Model**: select it, then drag a model from **View → Content** (*Connected engine assets*) onto it or assign it in the Inspector. Its material slots and their parameters then show in the Inspector. Listing engine assets needs a connected engine.
+   * an **Engine Model**: select it, then drag a model from **Window → Content** (*Connected engine assets*) onto it or assign it in the Inspector. Its material slots and their parameters then show in the Inspector. Listing engine assets needs a connected engine.
 4. Connect a material to **Material**: a **Procedural Material** or an **Engine Material** (assigned the same way). Renderers take textures only through a material.
 5. Connect **Owner Matrix** to **Draw Matrix** so the model follows the object that plays the effect. Unconnected, the Draw Matrix is the world origin.
 6. Play the preview in a connected engine viewer.

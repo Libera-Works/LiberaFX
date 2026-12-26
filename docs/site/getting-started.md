@@ -27,7 +27,8 @@ For engine SDK setup, see [SDK installation](engine-integration.md).
 
 ## 2. Open a sample and save a copy
 
-1. Choose **File → Open** and open `Assets/Samples/CpuFountain.lfxproj` from the package.
+1. Choose **Window → Local projects**. It lists all samples of the editor. Type `CpuFountain` in the search box and double-click the sample.
+   (With **File → Open**, the samples are in the folder `Assets/Samples` beside the editor.)
 2. Choose **File → Save As** and save a copy in your working folder.
 3. The document opens on its root cards (**Attribute Graph**, **World Graph**, **Effect Graph**,
    **Local Graph** and **Draw**). On the **Effect Graph** card, choose **Edit Graph**.

@@ -56,7 +56,7 @@ default). Every engine asset slot (a model, a material slot, a texture parameter
 Set mesh) holds one asset per target engine:
 
 - **Pick from the connected engine.** Under each asset parameter the inspector lists the target engines with the
-  asset each one has, and a pick button (open icon), enabled while that engine is connected. It opens **View → Content** on that
+  asset each one has, and a pick button (open icon), enabled while that engine is connected. It opens **Window → Content** on that
   engine; choosing an asset there (or with **Assign to selected target**) sets it for that engine. With three engines connected you set three assets, with one connected only that one, and with none an
   asset cannot be set. What is already set stays.
 - The editor stores each engine's own reference: an Unreal object path, a Unity GUID and local file ID, a Godot
@@ -111,7 +111,7 @@ the `.lfxproj` in your team's authoring folder. In Unreal open
 
 On Windows, a single valid local editor is discovered; with multiple instances,
 use **Select Libera** to choose explicitly. Manual fallback: in LIBERA FX open
-**View → Preview connections**, click **Copy manual connection information**,
+**Window → Preview connections**, click **Copy manual connection information**,
 then click **Paste Connection** in Unreal's preview header.
 Keep this temporary invitation private. Restarting LIBERA FX requires reconnecting.
 
@@ -137,7 +137,7 @@ Godot also the certificate) there.
 
 ### 3. Obtain the engine's resources
 
-In LIBERA FX open **View → Content → Connected engine assets**. Select the
+In LIBERA FX open **Window → Content → Connected engine assets**. Select the
 intended Unreal peer, search by name/type, and select a result to obtain its
 thumbnail and material details. **Add model** adds an Engine Model with a
 Direct Draw that draws it; **Add sprite** adds a Direct Draw that draws the
@@ -157,7 +157,7 @@ export rule above.
 Edit the graph, connect compatible pins and change the timeline/playback.
 The connected Unreal preview receives compiled data and renders in its isolated
 scene; it does not edit your gameplay level. Watch **Preview connections** and
-**View → Log** for compilation, binding or shader failures. Check actual motion
+**Window → Log** for compilation, binding or shader failures. Check actual motion
 and pixels in Unreal, not just a connection indicator.
 
 For GPU authoring, follow [GPU particles](gpu-particles.md) or
@@ -223,7 +223,7 @@ running on this PC and connects; with several LIBERA FX editors open, choose one
 with **Select LIBERA FX**. **Connect on startup** reconnects when the Unity
 editor starts. Manual fallback (and other platforms, see
 [platform scope](#platform-scope)): open **Advanced: Paste Connection**, use
-**View → Preview connections → Copy manual connection information** in LIBERA FX,
+**Window → Preview connections → Copy manual connection information** in LIBERA FX,
 click **Paste Connection**, then **Connect**.
 
 The effect plays in the Scene view, among the scene you are editing, without
@@ -240,13 +240,13 @@ the invitation in assets, scripts, logs or source control.
 
 ### 3. Obtain exact Unity resource bindings
 
-Unity exposes `Assets/` and `Packages/` to **View → Content**, and also supports mapped **Resource identity** live authoring:
+Unity exposes `Assets/` and `Packages/` to **Window → Content**, and also supports mapped **Resource identity** live authoring:
 
 1. Choose **Tools → LiberaFx → Resources → Initialize or Resolve Project Identity**.
    If this is a clone, deliberately keep the shared identity or fork it.
 2. Select a saved Mesh, Texture2D or Material in Unity and choose
    **Copy Selected Asset Binding** in the same Resources menu.
-3. In LIBERA FX open **View → Content → Resource identity**, select the Unity
+3. In LIBERA FX open **Window → Content → Resource identity**, select the Unity
    editor, and **Read project identity**. Choose the node and resource location,
    paste the exact GUID/local-file-ID binding, and **Query this exact binding**.
 4. On success, use **Register and assign selected location**. For materials,
@@ -331,7 +331,7 @@ The package's `res://` meshes, textures and materials are bound as in the game.
 Restarting LIBERA FX requires reconnecting.
 
 Manual fallback (and other platforms, see [platform scope](#platform-scope)):
-click **Advanced**, use **View → Preview connections → Copy manual connection
+click **Advanced**, use **Window → Preview connections → Copy manual connection
 information** and **Copy public TLS certificate for Godot** in LIBERA FX, paste
 them with **Paste Invitation** and **Paste Certificate**, then click **Connect**.
 Keep the invitation private.
@@ -341,7 +341,7 @@ To preview inside a running scene instead, use the script connection in step 4.
 ### 3. Bind resources in Godot
 
 A `.lfxp` imported as `LiberaFxPackage` resolves the `res://` resources it names
-(assets picked in **View → Content**, or Resource identity mappings exported
+(assets picked in **Window → Content**, or Resource identity mappings exported
 for this project). Map any other key on the `LiberaFxEffect` node's
 **Mesh Bindings**, **Texture Bindings** and **Material Bindings**, or from a
 script while it is stopped:
@@ -356,7 +356,7 @@ Unreal imports. Replace them with the exact identities in your effect.
 Use `set_material_binding(identity, material)` for material overrides.
 A missing binding rejects playback; no placeholder is substituted.
 While connected (the **LIBERA FX** panel or the script connection below), Godot also serves `res://` browsing to
-**View → Content** and asset mapping to **View → Content → Resource identity**.
+**Window → Content** and asset mapping to **Window → Content → Resource identity**.
 
 ### 4. Preview in a running scene (script connection)
 

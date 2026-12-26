@@ -1,6 +1,6 @@
 LIBERA FX crash drafts and report providers
 
-View > Crash reports opens local drafts. Recoverable drafts are also presented
+Window > Crash report drafts and destinations opens local drafts. Recoverable drafts are also presented
 on the next normal startup. Saving, editing, excluding diagnostics, cancelling,
 and deleting a draft are local operations. No report is sent automatically.
 Check the selected tracker, repository/project and visibility, review the

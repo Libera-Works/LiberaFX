@@ -66,7 +66,7 @@ The client always requests explicit restart for replacement, waits at most
 15 seconds by default, and reports non-Ok as failure. A timeout does NOT prove
 the operation failed; list before retrying create. It never automatically
 retries mutations. The helper is optional. The editor has a Live Game Instances panel
-(a dockable panel, View → Live Game Instances; MainViewModel.LiveGame.cs
+(a dockable panel, Window → Live Game Instances; MainViewModel.LiveGame.cs
 creates it) with explicit folder selection, development-editing consent,
 process/session display, live list and target selection, refresh, explicit
 "Apply active graph — Restart", disconnect and cancellation. It is separate from

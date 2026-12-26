@@ -35,7 +35,7 @@ To see the effect in an engine, ask the user to click **Connect to LIBERA FX**
 Preview window, which plays the effect in the Scene view; Godot: the LIBERA FX
 bottom panel, which plays the effect in the editor's 3D viewport). In Unity and
 Godot **Place at** puts it at the world origin or on the selected object. On Windows it finds LIBERA FX on the same PC; elsewhere
-the user pastes the invitation from **View → Preview connections**. Never ask
+the user pastes the invitation from **Window → Preview connections**. Never ask
 for the invitation or certificate text yourself.
 
 ## Explain features from the documentation

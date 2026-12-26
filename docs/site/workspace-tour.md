@@ -9,8 +9,8 @@ Then try [Build your first fountain](first-fountain.md).
 
 ## 1. Open a sample and save your own copy
 
-1. Choose **File → Open**.
-2. Open `Assets/Samples/CpuFountain.lfxproj` from the editor distribution.
+1. Choose **Window → Local projects**. It lists all samples of the editor.
+2. Type `CpuFountain` in the search box and double-click the sample.
 3. Choose **File → Save As** and save a copy in your own working folder.
 4. The document opens on its root cards. On the **Effect Graph** card, select **Edit Graph**.
 
@@ -71,7 +71,7 @@ An operation that sets a particle attribute needs a Signal connection as well as
 
 Content lists reusable resources; the Node List lists graph-building tools.
 
-1. Choose **View → Content**.
+1. Choose **Window → Content**.
 2. Select **Project and local resources**.
 3. Choose **Local folder**, then use the folder button to select `Assets/Samples`.
 4. Click Refresh and select `CpuFountain`.

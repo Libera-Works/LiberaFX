@@ -81,7 +81,7 @@ and destinations. Use the exact IDs returned by the graph.
 | Screen | Where to find it | How to use it |
 | --- | --- | --- |
 | Local projects | **Window → Local projects** | Find local effect project files and open them as documents. Use Settings for team/project profiles, which control node and group directories. |
-| Content / engine assets | **View → Content** | Browse assets for the selected source or project. Where supported, drag a typed asset onto a compatible graph target or assign it through the inspector. A matching filename does not establish a binding. |
+| Content / engine assets | **Window → Content** | Browse assets for the selected source or project. Where supported, drag a typed asset onto a compatible graph target or assign it through the inspector. A matching filename does not establish a binding. |
 | Resources | **Window → Resources** | Inspect the active effect's resources and their engine references; use the resource action appropriate to the selected item. |
 | Asset References | From an asset or resource's reference action | Inspect use sites before replacing a binding. Separate reported references from assets that merely look similar across sources. |
 | Resource Identity | From resource or binding details | Inspect the binding's source and engine identifier. Preserve portable identity rather than substituting a machine-specific file path. |
@@ -95,13 +95,13 @@ and destinations. Use the exact IDs returned by the graph.
 | Screen | Where to find it | How to use it |
 | --- | --- | --- |
 | Debug (engine connection) | **Window → Debug** | Check preview transport and client status. The runtime debugger area can start or disconnect a supported CPU debug session, toggle breakpoints, and pause, step, resume, or locate the current node. Keep debug invitations private. |
-| Preview connections | **View → Preview connections** | Manage authorized preview connections and inspect connected clients. A connected client or accepted transfer is not proof of rendering. Preview invitations are separate from debugger invitations. |
-| Native preview profiler | **View → Native preview profiler** | Inspect timing samples and cost/history charts from the native preview. These timings do not benchmark other engines or target platforms. |
-| Live Game Instances | **View → Live Game Instances** | Work with a connected, opted-in game session. Check the target instance and connection state before sending changes; this is separate from ordinary asset export. |
-| Log | **View → Log** | Read recent editor messages when graph compilation, resource binding, or preview does not behave as expected. Check for private paths before sharing logs. |
-| Crash report drafts and destinations | **View → Crash report drafts and destinations** | Review locally available crash information before choosing what to copy or share. |
-| MCP connection | **View → MCP connection...** | Inspect the local editor tool connection and setup information, and install the bundled AI operator skill. Keep connection credentials private. AI clients can read these guides through MCP; see [Connect an MCP client](mcp-guide.md). |
-| AI Chat | **View → AI Chat** | Configure a supported chat connection, review graph context or attached references, and inspect any proposed edit before approving it. Sending a prompt and approving a graph edit are distinct actions. Reading the graph and the bundled guides runs without asking; every graph edit asks first. |
+| Preview connections | **Window → Preview connections** | Manage authorized preview connections and inspect connected clients. A connected client or accepted transfer is not proof of rendering. Preview invitations are separate from debugger invitations. |
+| Native preview profiler | **Window → Native preview profiler** | Inspect timing samples and cost/history charts from the native preview. These timings do not benchmark other engines or target platforms. |
+| Live Game Instances | **Window → Live Game Instances** | Work with a connected, opted-in game session. Check the target instance and connection state before sending changes; this is separate from ordinary asset export. |
+| Log | **Window → Log** | Read recent editor messages when graph compilation, resource binding, or preview does not behave as expected. Check for private paths before sharing logs. |
+| Crash report drafts and destinations | **Window → Crash report drafts and destinations** | Review locally available crash information before choosing what to copy or share. |
+| MCP connection | **Window → MCP connection...** | Inspect the local editor tool connection and setup information, and install the bundled AI operator skill. Keep connection credentials private. AI clients can read these guides through MCP; see [Connect an MCP client](mcp-guide.md). |
+| AI Chat | **Window → AI Chat** | Configure a supported chat connection, review graph context or attached references, and inspect any proposed edit before approving it. Sending a prompt and approving a graph edit are distinct actions. Reading the graph and the bundled guides runs without asking; every graph edit asks first. |
 
 ## Settings, layouts, and dialogs
 

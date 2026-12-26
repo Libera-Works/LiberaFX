@@ -67,7 +67,7 @@
   "Panels.HelpEditing": "Editing",
   "Panels.HelpEditingDescription": "Select nodes to edit their parameters. Use the Edit menu for undo, redo, appearance, and shortcut settings. Comments can contain text and images.",
   "Panels.HelpConnections": "Connections",
-  "Panels.HelpConnectionsDescription": "View / MCP connection shows the connection information for external tools. Keep access tokens private.",
+  "Panels.HelpConnectionsDescription": "Window → MCP connection shows the connection information for external tools. Keep access tokens private.",
   "Panels.HelpDevelopmentNotice": "LIBERA FX is under development; some node types are not yet supported by the runtime.",
   "Panels.ColorEditorTitle": "Choose color",
   "Panels.ColorEditorSubtitle": "HSV picker  ·  HDR RGBA",

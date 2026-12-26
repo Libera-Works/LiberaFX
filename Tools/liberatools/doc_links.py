@@ -1,4 +1,5 @@
 """The local links and images in the documentation: README.md, the README.md of each top folder and docs/**/*.md."""
+import json
 import os
 import re
 import subprocess
@@ -126,4 +127,38 @@ def dead_anchors(repository: Path) -> list[str]:
             known = places.get(other) if name else places[page]
             if known is not None and urllib.parse.unquote(anchor) not in known:
                 found.append(f'{shown}: no section #{anchor} in {name or page.name}')
+    return found
+
+
+_MENU_TAG, _MENU_PATH = re.compile(r'<(/?)MenuItem\b([^>]*?)(/?)>', re.DOTALL), re.compile(r'\*\*(File|Edit|View|Window|Help|ファイル|編集|表示|ウィンドウ|ヘルプ) → ([^*→]+?)(?: →[^*]*)?\*\*')
+# Menus of the game engines, not of our editor.
+_ENGINE_MENUS = {'Window → LIBERA FX', 'Window → LIBERA FX Preview', 'Edit → Plugins'}
+
+
+def unknown_menus(repository: Path) -> list[str]:
+    """The menu paths of the manual (**Window → Content**) that the editor's main menu does not have, in English or Japanese."""
+    texts: list[dict[str, str]] = []
+    for language in ('en', 'ja'):
+        texts.append({})
+        for file in (repository / 'Editor/Assets/Translations').glob(f'*.{language}.json'):
+            texts[-1].update(json.loads(file.read_text(encoding='utf-8-sig')))
+    plain = lambda text: re.sub(r'\(_\w\)|_|\.\.\.$|…$', '', text.strip()).casefold()
+    known, open_menus = {item.casefold() for item in _ENGINE_MENUS}, []
+    for closing, attributes, alone in _MENU_TAG.findall((repository / 'Editor/Views/Windows/MainWindow.axaml').read_text(encoding='utf-8')):
+        if closing:
+            open_menus.pop()
+            continue
+        header = re.search(r'Header="\{DynamicResource Text\.([^}]*)\}"', attributes)
+        names = [plain(text.get(header[1], '')) if header else '' for text in texts]
+        if len(open_menus) == 1:
+            known |= {f'{menu} → {name}' for menu, name in zip(open_menus[0], names)}
+        if not alone:
+            open_menus.append(names)
+    found = []
+    for document in documents(repository):
+        if 'docs/site/' not in document.as_posix() or 'releases' in document.parts:
+            continue
+        for menu, items in _MENU_PATH.findall(document.read_text(encoding='utf-8')):
+            found += [f'{document.relative_to(repository).as_posix()}: the editor has no menu {menu} → {item}'
+                      for item in items.split(' / ') if f'{menu.casefold()} → {plain(item)}' not in known]
     return found

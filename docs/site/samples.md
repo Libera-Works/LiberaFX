@@ -6,7 +6,7 @@ title: Samples
 
 These effects come with the editor. Find one that is close to what you want, open it, and change it.
 
-Open a sample with **File → Open** from `Assets/Samples` in the editor package. The note **Sample guide** in its Effect Graph says how it is made. An AI client can put a sample into your graph with [`libera_create_particle_sample`](mcp-guide.md).
+**Window → Local projects** lists them all: double-click one to open it. (With **File → Open**, they are in `Assets/Samples` beside the editor.) The note **Sample guide** in its Effect Graph says how it is made. An AI client can put a sample into your graph with [`libera_create_particle_sample`](mcp-guide.md).
 
 Below each sample stands whether its particles run on the **CPU** or the **GPU**, and the pages that explain it. The pictures are from Godot; the other engines draw the same effects with their own light and materials.
 

@@ -16,7 +16,7 @@ First explore the bundled sample, then build a simple version from an empty grap
 
 ### 1. Open your own copy
 
-Choose **File → Open**, open `Assets/Samples/CpuFountain.lfxproj`, then **Save As** `MyFountain.lfxproj`.
+Choose **Window → Local projects**, double-click `CpuFountain`, then **Save As** `MyFountain.lfxproj`.
 The document opens on its root cards; on the **Effect Graph** card, choose **Edit Graph**.
 The Effect Graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow material`, `Owner Matrix` and a guide comment.
 
@@ -40,7 +40,7 @@ See [Continuous, one-shot or on a Signal](cpu-particles.md#continuous-or-burst).
 
 1. Use the breadcrumb to return to the Flow, and choose **Spawn → Edit Graph**.
 2. Select the node named `Upward velocity`.
-3. Change the Y component of `b` from `7.4` to `5`; keep X and Z at `0`.
+3. Change the Y component of **B** from `7.4` to `5`; keep X and Z at `0`.
 
 **Check:** the fountain reaches a lower height. Y is up in the effect, for every engine.
 `Spread` controls how far the particles fly apart: X and Z sideways, Y up and down. Change one setting at a time.
@@ -102,7 +102,7 @@ Open **Update → Edit Graph**. **Integrate Motion** moves the particles; its **
 
 ### 5. Choose the appearance and play
 
-In the Effect Graph, add a **Procedural Texture** and a **Procedural Material**. Double-click the texture to pick a round glow and connect its output to the material's **Texture 0**. Connect the material to the CPU Particle's **CPU Sprite Renderer: Material** pin. Renderers have no texture pin; textures always reach them through a material.
+In the Effect Graph, add a **Procedural Texture** and a **Procedural Material**. A new texture is already a round glow; double-click it to change the picture. Connect its output to the material's **Texture 0**. Connect the material to the CPU Particle's **CPU Sprite Renderer: Material** pin. Renderers have no texture pin; textures always reach them through a material.
 
 To make the fountain follow the actor that plays it, add an **Owner Matrix** node and connect it to the CPU Particle's **Emitter Matrix**. Without it, the particles are born at the world origin.
 Save, then play in the connected engine preview.
