@@ -5,6 +5,7 @@ extends SceneTree
 
 const GpuParticles := preload("res://gpu_particles.generated.gd")
 const FRAMES := 45
+var few := false
 
 
 func _initialize() -> void:
@@ -20,6 +21,10 @@ func run() -> void:
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
 	var number := 0
+	# The first play would start outside of a frame and be a step behind the others.
+	for frame in 3:
+		await process_frame
+	few = not FileAccess.file_exists("res://stage-trial/010.txt")
 	while FileAccess.file_exists("res://stage-trial/%03d.txt" % number):
 		await pair("%03d" % number)
 		number += 1
@@ -43,53 +48,86 @@ func play(path: String, gpu: bool) -> Variant:
 
 func pair(name: String) -> void:
 	var system := FileAccess.get_file_as_string("res://stage-trial/%s.txt" % name).strip_edges()
-	var one: Variant = play("res://stage-trial/%s-cpu.lfxp" % name, false)
-	var two: Variant = play("res://stage-trial/%s-gpu.lfxp" % name, true)
-	if one != null and two != null:
-		for frame in FRAMES:
-			await process_frame
-			if frame == 5:
-				compare(name, "early", one, two, system)
-		compare(name, "late", one, two, system)
-	for player in [one, two]:
-		if player != null:
-			player.queue_free()
+	# One after the other: two that play together would gather each other's World Fields.
+	var cpu := await looks("res://stage-trial/%s-cpu.lfxp" % name, system)
+	var gpu := await looks("res://stage-trial/%s-gpu.lfxp" % name, "")
+	for n in mini(cpu.size(), gpu.size()):
+		compare(name, ["early", "late"][n], cpu[n], gpu[n])
+
+
+# With a few pairs only, the first particles step by step.
+func follow(path: String, frame: int, player: Variant, system: String) -> void:
+	if system != "":
+		var cpu: PackedFloat64Array = player.call("_test_read_cpu_particles", system)
+		for n in mini(2, cpu.size() / 10):
+			print("STEP\t%s\t%d\t%s" % [path.get_file(), frame, cpu.slice(n * 10, n * 10 + 4)])
+		return
+	var read: Dictionary = player.call("_test_read_gpu_particles", 0)
+	var state: PackedByteArray = (read["state"] as PackedFloat32Array).to_byte_array()
+	for slot in 2:
+		if GpuParticles.alive(state, slot):
+			print("STEP\t%s\t%d\t%s %s age %s" % [path.get_file(), frame, slot + 1, GpuParticles.position(state, slot), GpuParticles.age(state, slot)])
+
+
+func looks(path: String, system: String) -> Array:
+	var player: Variant = play(path, system == "")
+	if player == null:
+		return []
+	var found := []
+	for frame in FRAMES:
+		await process_frame
+		if few and frame < 14:
+			follow(path, frame, player, system)
+		if frame == 5 or frame == FRAMES - 1:
+			found.append(player.call("_test_read_gpu_particles", 0) if system == "" else player.call("_test_read_cpu_particles", system))
+	player.queue_free()
 	await process_frame
+	for frame in (150 if few else 0): # the fields of the World that linger
+		await process_frame
+	return found
 
 
-func compare(name: String, when: String, one: Variant, two: Variant, system: String) -> void:
-	var cpu: PackedFloat64Array = one.call("_test_read_cpu_particles", system)
-	var read: Dictionary = two.call("_test_read_gpu_particles", 0)
+# Particle n of the CPU is slot (n - 1) of the GPU's ring, so each is compared with itself.
+func compare(name: String, when: String, cpu: PackedFloat64Array, read: Dictionary) -> void:
 	if read.get("result", -1) != 0:
-		print("PAIR\t", name, "\t", when, "\tno readback: ", read.get("error", ""), " ", two.get_gpu_error())
+		print("PAIR\t", name, "\t", when, "\tno readback: ", read.get("error", ""))
 		return
 	var state: PackedByteArray = (read["state"] as PackedFloat32Array).to_byte_array()
-	var gpu: Array[int] = []
-	for index in int(read["capacity"]):
+	var capacity := int(read["capacity"])
+	var alive := 0
+	for index in capacity:
 		if GpuParticles.alive(state, index):
-			gpu.append(index)
+			alive += 1
 	var count := cpu.size() / 10
-	var worst := 0.0
-	var worst_color := 0.0
-	var worst_size := 0.0
+	var worst := [0.0, 0.0, 0.0]
+	var detail := ["", "", ""]
 	var looked := 0
-	for n in range(0, count, maxi(1, count / 200)):
-		var place := Vector3(cpu[n * 10 + 1], cpu[n * 10 + 2], cpu[n * 10 + 3])
-		var best := INF
-		var found := -1
-		for index in gpu:
-			var distance := place.distance_squared_to(GpuParticles.position(state, index))
-			if distance < best:
-				best = distance
-				found = index
-		if found < 0:
+	var lost := 0
+	var gone := []
+	for n in count:
+		var id := int(cpu[n * 10])
+		var slot := (id - 1) % capacity
+		if not GpuParticles.alive(state, slot):
+			lost += 1
+			gone.append([id, GpuParticles.age(state, slot), GpuParticles.lifetime(state, slot)])
 			continue
 		looked += 1
-		worst = maxf(worst, sqrt(best) / maxf(1.0, place.length()))
-		var color := GpuParticles.color(state, found)
+		var place := Vector3(cpu[n * 10 + 1], cpu[n * 10 + 2], cpu[n * 10 + 3])
+		var there := GpuParticles.position(state, slot)
+		var color := GpuParticles.color(state, slot)
+		var size := GpuParticles.size(state, slot)
+		var differs := [place.distance_to(there) / maxf(1.0, place.length()), 0.0, 0.0]
 		for lane in 4:
-			worst_color = maxf(worst_color, absf(color[lane] - cpu[n * 10 + 4 + lane]) / maxf(1.0, absf(cpu[n * 10 + 4 + lane])))
-		var size := GpuParticles.size(state, found)
+			differs[1] = maxf(differs[1], absf(color[lane] - cpu[n * 10 + 4 + lane]) / maxf(1.0, absf(cpu[n * 10 + 4 + lane])))
 		for lane in 2:
-			worst_size = maxf(worst_size, absf(size[lane] - cpu[n * 10 + 8 + lane]) / maxf(1.0, absf(cpu[n * 10 + 8 + lane])))
-	print("PAIR\t%s\t%s\tcpu %d gpu %d looked %d position %s color %s size %s" % [name, when, count, gpu.size(), looked, worst, worst_color, worst_size])
+			differs[2] = maxf(differs[2], absf(size[lane] - cpu[n * 10 + 8 + lane]) / maxf(1.0, absf(cpu[n * 10 + 8 + lane])))
+		for what in 3:
+			if differs[what] > worst[what]:
+				worst[what] = differs[what]
+				detail[what] = "id %d age %s life %s cpu %s gpu %s %s %s" % [id, GpuParticles.age(state, slot), GpuParticles.lifetime(state, slot), cpu.slice(n * 10 + 1, n * 10 + 10), there, color, size]
+	print("PAIR\t%s\t%s\tcpu %d gpu %d looked %d position %s color %s size %s" % [name, when, count, alive, looked, worst[0], worst[1], worst[2]])
+	for what in 3:
+		if worst[what] > 1e-3:
+			print("WORST\t%s\t%s\t%s\t%s" % [name, when, ["position", "color", "size"][what], detail[what]])
+	if lost > 0 or alive != count:
+		print("LOST\t%s\t%s\t%d of the CPU's are not alive on the GPU: %s" % [name, when, lost, gone.slice(0, 4)])

@@ -37,38 +37,9 @@ public static partial class GpuKernelGroups
         }
         return program with
         {
-            Attributes = [.. program.Attributes, new(Born, GpuType.Float), .. attributes.Select(item => new AttributeDeclaration(item.Key, item.Value))], Kernels = [BornNow(kernels[0]), AtBirth(kernels[1])],
+            Attributes = [.. program.Attributes, .. attributes.Select(item => new AttributeDeclaration(item.Key, item.Value))], Kernels = kernels,
             Flow = [new() { Id = "f0", Kind = FlowKind.Spawn, Kernel = "spawn" }, new() { Id = "f1", Kind = FlowKind.Update, Kernel = "update" }, new() { Id = "f2", Kind = FlowKind.RenderSprite }]
         };
-    }
-
-    private const string Born = "__born";
-
-    private static KernelGraph BornNow(KernelGraph spawn) => spawn with
-    {
-        Nodes = [.. spawn.Nodes, new() { Id = "born_one", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] }], Writes = [.. spawn.Writes, new("born_write", Born, "born_one")]
-    };
-
-    // A CPU particle's first Update, in the step of its birth, has a time step of 0; a GPU particle's has the whole step. The kernel takes it back.
-    private static KernelGraph AtBirth(KernelGraph update)
-    {
-        var nodes = new List<GpuNode>();
-        string Add(string id, GpuOp op, GpuType type, params string[] inputs) { nodes.Add(new() { Id = "born_" + id, Op = op, Type = type, Inputs = [.. inputs] }); return "born_" + id; }
-        nodes.Add(new() { Id = "born_flag", Op = GpuOp.ReadAttribute, Type = GpuType.Float, Attribute = Born });
-        nodes.Add(new() { Id = "born_step", Op = GpuOp.ReadUniform, Type = GpuType.Float, Uniform = "deltaTime" });
-        nodes.Add(new() { Id = "born_aged", Op = GpuOp.ReadAttribute, Type = GpuType.Float, Attribute = "Age" });
-        nodes.Add(new() { Id = "born_none", Op = GpuOp.Constant, Type = GpuType.Float, Value = [0] });
-        var first = Add("first", GpuOp.GreaterThan, GpuType.Bool, "born_flag", "born_none");
-        var delta = Add("delta", GpuOp.Select, GpuType.Float, first, "born_none", "born_step");
-        var age = Add("age", GpuOp.Add, GpuType.Float, "born_aged", delta); // a kernel that writes Age counts it itself
-        var instead = update.Nodes.Where(node => node is { Op: GpuOp.ReadUniform, Uniform: "deltaTime" } or { Op: GpuOp.ReadAttribute, Attribute: "Age" })
-            .ToDictionary(node => node.Id, node => node.Uniform is null ? age : delta, StringComparer.Ordinal);
-        string To(string id) => instead.GetValueOrDefault(id, id);
-        nodes.AddRange(update.Nodes.Where(node => !instead.ContainsKey(node.Id)).Select(node => node with { Inputs = [.. node.Inputs.Select(To)] }));
-        var writes = update.Writes.Select(write => write with { Value = To(write.Value) }).ToList();
-        if (writes.All(write => write.Attribute != "Age")) writes.Add(new("born_age_write", "Age", age));
-        writes.Add(new("born_write", Born, "born_none"));
-        return update with { Nodes = nodes, Writes = writes };
     }
 
     private static GraphSnapshot Flat(GraphSnapshot stage)

@@ -122,16 +122,7 @@ public static partial class GpuRenderGraph
                 var signal = byId[edge.SourceNodeId].PortCategory == GraphPortCategory.Signal || from.OutputPorts?.FirstOrDefault(port => port.Id == edge.SourcePortId)?.Category == GraphPortCategory.Signal;
                 if (signal && !fired.Contains(edge)) throw new InvalidDataException($"a Signal from {from.TypeName}");
             }
-            if (spawn && !written.ContainsKey("Lifetime")) Write("Lifetime", GpuType.Float, Scalar(2), null); // what a CPU particle starts with; a GPU particle has 1
             return new(_nodes, [.. written.Select((item, index) => new AttributeWrite($"w{index}", item.Key, item.Value))], _custom);
-        }
-
-        private string Raw(GpuNode node)
-        {
-            var id = NextId();
-            _nodes.Add(node with { Id = id });
-            _types[id] = node.Type;
-            return id;
         }
 
         private static GpuType? GpuParticleAttribute(string name) => name switch
@@ -168,18 +159,8 @@ public static partial class GpuRenderGraph
             Add("CpuParticleSize", t => t.Output(t.Builder.Attribute("Size", GpuType.Float2)));
             Add("CpuParticleLife", t => t.Output(t.Builder.Attribute("Lifetime", GpuType.Float)));
             Add("CpuParticleStepDelta", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "deltaTime")));
-            Add("CpuParticleId", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "particleId")));
-            Add("CpuParticleSpawnIndex", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "spawnIndex")));
             Add("CpuParticleSeed", t => t.Output(t.Builder.Attribute("Seed", GpuType.UInt)));
             Add("CpuParticleCustomRead", t => t.Output(t.Builder.StageRead($"Custom_{t.Default("slot", 1)[0]:0}", GpuType.Float)));
-            Add("CpuParticleIntegrateMotion", t =>
-            {
-                var delta = t.Input("delta", GpuType.Float);
-                string V(GpuOp op, string a, string b) => t.Emit(GpuType.Float3, op, a, b);
-                var velocity = V(GpuOp.Add, t.Input("velocity", GpuType.Float3), V(GpuOp.Mul, t.Input("acceleration", GpuType.Float3), delta));
-                t.Output(velocity, "velocity");
-                t.Output(V(GpuOp.Add, t.Input("position", GpuType.Float3), V(GpuOp.Mul, velocity, delta)), "position");
-            });
             string Turn(Translation t, string draw, GpuOp op) => t.Emit(GpuType.Float, op, t.Emit(GpuType.Float, GpuOp.Mul, draw, t.Scalar(2 * Math.PI)));
             Add("CpuParticleEmitterRuntimeSphere", t => Shape(t, "radius", draw =>
             {
@@ -192,70 +173,7 @@ public static partial class GpuRenderGraph
             Add("CpuParticleEmitterRuntimeBox", t => Shape(t, "extent", draw => t.Emit(GpuType.Float3, GpuOp.Compose, [.. Enumerable.Range(0, 3).Select(axis =>
                 t.Emit(GpuType.Float, GpuOp.Sub, t.Emit(GpuType.Float, GpuOp.Mul, draw((uint)axis), t.Scalar(2)), t.Scalar(1)))])));
             Add("CpuParticleEmitterRuntimeCircle", t => Shape(t, "radius", draw => t.Emit(GpuType.Float3, GpuOp.Compose, Turn(t, draw(0), GpuOp.Cos), Turn(t, draw(0), GpuOp.Sin), t.Scalar(0))));
-            Add("Compare", t =>
-            {
-                string a = t.Input("a", GpuType.Float), b = t.Input("b", GpuType.Float), one = t.Scalar(1), none = t.Scalar(0);
-                string If(GpuOp op, string yes, string no) => t.Emit(GpuType.Float, GpuOp.Select, t.Emit(GpuType.Bool, op, a, b), yes, no);
-                t.Output((int)t.Default("operation", 1)[0] switch
-                {
-                    0 => If(GpuOp.LessThan, one, none), 1 => If(GpuOp.GreaterThan, none, one), 2 => If(GpuOp.LessThan, none, If(GpuOp.GreaterThan, none, one)),
-                    3 => If(GpuOp.LessThan, one, If(GpuOp.GreaterThan, one, none)), 4 => If(GpuOp.LessThan, none, one), _ => If(GpuOp.GreaterThan, one, none)
-                }, "condition");
-            });
-            Add("PointSetCount", t => t.Output(PointCount(t, CpuParticleCompilation.ParameterText(t.Node, "pointSet", "").Trim(), CpuParticleCompilation.ParameterText(t.Node, "domain", "vertex") == "vertex" ? 0 : 1)));
-            Add("CollidePlane", t => Collide(t, GpuCollideLowering.Plane, t.Input("point", GpuType.Float3), t.Input("normal", GpuType.Float3)));
-            Add("CollideSphere", t => Collide(t, GpuCollideLowering.Sphere, t.Input("center", GpuType.Float3), t.Input("sphereRadius", GpuType.Float3)));
-            Add("CollideBox", t => Collide(t, GpuCollideLowering.Box, t.Input("center", GpuType.Float3), t.Input("halfSize", GpuType.Float3)));
             Add("CollideSceneDepth", t => throw new InvalidDataException("scene depth collision"));
-            Add("CpuParticleWorldField", t =>
-            {
-                var field = CpuParticleCompilation.ParameterText(t.Node, "field", "").Trim();
-                foreach (var port in t.ReadPorts)
-                {
-                    var selector = GpuWorldFields.Outputs[port.Length == 0 ? "influence" : port];
-                    t.Output(t.Builder.Raw(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [t.Builder.Attribute("Position", GpuType.Float3)], Resource = field, ComponentIndex = selector }), port);
-                }
-            });
-            Add("PointSetSample", t =>
-            {
-                if (t.Source("pointSet") is not null) throw new InvalidDataException("a Point Set that comes by a wire");
-                var domain = GpuPointSets.Domains.ToList().IndexOf(CpuParticleCompilation.ParameterText(t.Node, "domain", "surface"));
-                var number = domain == 3 ? t.Default("duration", 1)[0] : t.Default("stream", 1)[0];
-                var inputs = new List<string> { Index(t, domain) };
-                if (GpuPointSets.IsCurvePick(domain) && (t.Source("curve") is not null || t.Default("curve", 1)[0] != 0)) inputs.Add(t.Input("curve", GpuType.Float));
-                t.Output(t.Builder.Raw(new() { Op = GpuOp.PointSetSample, Type = GpuType.Float4, Inputs = inputs, Resource = CpuParticleCompilation.ParameterText(t.Node, "pointSet", "").Trim(),
-                    ComponentIndex = domain, Value = domain == 3 || number != 0 ? [number] : [] }));
-            });
-            Add("PointSetRead", t =>
-            {
-                foreach (var port in t.ReadPorts)
-                {
-                    var column = GpuPointSets.Attributes.ToList().IndexOf(port);
-                    t.Output(t.Builder.Raw(new() { Op = GpuOp.PointSetRead, Type = GpuPointSets.AttributeType(column), Inputs = [t.Input("location", GpuType.Float4)], ComponentIndex = column }), port);
-                }
-            });
-            Add("PointSetReadAttribute", t => t.Output(t.Builder.Raw(new() { Op = GpuOp.PointSetRead, Type = GpuPointSets.UserType(PointAttributeReadSchema.Width(t.Node.Parameters)),
-                Inputs = [t.Input("location", GpuType.Float4)], Resource = PointAttributeReadSchema.Name(t.Node.Parameters) })));
-            Add("PointSetInfo", t =>
-            {
-                foreach (var port in t.ReadPorts)
-                    t.Output(t.Builder.Raw(new() { Op = GpuOp.PointSetCount, Type = GpuType.Float, Resource = CpuParticleCompilation.ParameterText(t.Node, "pointSet", "").Trim(), ComponentIndex = port == "pointCount" ? 0 : 1 }), port);
-            });
-        }
-
-        private static string PointCount(Translation t, string set, int domain) =>
-            t.Builder.Emit(GpuOp.Add, GpuType.Float, [t.Builder.Raw(new() { Op = GpuOp.PointSetCount, Type = GpuType.Float, Resource = set, ComponentIndex = domain }), t.Scalar(0)]);
-
-        // Index mode, as LowerIndexMode for the CPU.
-        private static string Index(Translation t, int domain)
-        {
-            var index = t.Input("index", GpuType.Float);
-            var mode = CpuParticleCompilation.ParameterText(t.Node, "indexMode", "wrap");
-            if (mode == "wrap" || domain > 1 || t.Source("index") is null && t.Default("index", 1)[0] < 0) return index;
-            string F(GpuOp op, params string[] inputs) => t.Emit(GpuType.Float, op, inputs);
-            var count = PointCount(t, CpuParticleCompilation.ParameterText(t.Node, "pointSet", "").Trim(), domain);
-            if (mode == "clamp") return F(GpuOp.Min, index, F(GpuOp.Sub, count, t.Scalar(1)));
-            return F(GpuOp.Floor, F(GpuOp.Div, F(GpuOp.Mul, index, count), F(GpuOp.Max, PointCount(t, CpuParticleCompilation.ParameterText(t.Node, "fitTo", "").Trim(), domain), t.Scalar(1))));
         }
 
         // The places in a shape that has a formula, with the CPU's random numbers (GpuEmitterShapeLowering).
@@ -266,18 +184,6 @@ public static partial class GpuRenderGraph
             t.Output(t.Emit(GpuType.Float3, GpuOp.Add, t.Input("center", GpuType.Float3), offset), "value");
             if (t.ReadPorts.Contains("")) t.Output(t.Emit(GpuType.Float3, GpuOp.Add, t.Input("center", GpuType.Float3), offset), "");
             if (t.ReadPorts.Contains("normal")) t.Output(t.Emit(GpuType.Float3, GpuOp.Normalize, offset), "normal");
-        }
-
-        private static void Collide(Translation t, int shape, string center, string size)
-        {
-            var inside = shape != GpuCollideLowering.Plane && (t.Source("inside") is null ? t.Default("inside", 1)[0] > 0.5 : throw new InvalidDataException("Inside of a collision by a wire"));
-            var settings = t.Emit(GpuType.Float3, GpuOp.Compose, t.Input("radius", GpuType.Float), t.Input("bounce", GpuType.Float), t.Input("friction", GpuType.Float));
-            string[] inputs = [t.Input("position", GpuType.Float3), t.Input("velocity", GpuType.Float3), settings, center, size];
-            foreach (var port in t.ReadPorts)
-            {
-                var selector = port switch { "velocity" => 1, "hit" => 2, _ => 0 };
-                t.Output(t.Builder.Raw(new() { Op = GpuOp.CollideShape, Type = GpuCollideLowering.Type(selector), Inputs = [.. inputs], Value = [shape, inside ? 1 : 0], ComponentIndex = selector }), port);
-            }
         }
     }
 }

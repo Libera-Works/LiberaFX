@@ -111,11 +111,12 @@ internal static class StageTrialTests
         var workspace = new ViewModels.Graph.GraphWorkspaceViewModel(new Models.Commands.UndoRedoManager());
         var id = GpuParticleEditorService.Create(workspace).Id;
         var card = workspace.CreateSnapshot().Nodes.Single(node => node.Id == id);
-        var emission = particle.ChildGraph!.Nodes.Where(node => node.Kind.Value.Contains("Emission", StringComparison.Ordinal)).ToArray();
-        var child = card.ChildGraph! with { Nodes = [.. card.ChildGraph.Nodes.Where(node => !node.Kind.Value.Contains("Emission", StringComparison.Ordinal)), .. emission] };
+        static bool Shared(GraphNodeSnapshot node) => new[] { "Emission", "Constraint", "Connect" }.Any(part => node.Kind.Value.Contains(part, StringComparison.Ordinal));
+        var emission = particle.ChildGraph!.Nodes.Where(node => Shared(node)).ToArray();
+        var child = card.ChildGraph! with { Nodes = [.. card.ChildGraph.Nodes.Where(node => !Shared(node)), .. emission] };
         var state = GpuParticleEditorService.ReadState(card);
         state = GpuParticleEditorService.WithEmissionDefaults(state with { Program = program with { Id = state.Program.Id, Flow = [.. program.Flow.Select((step, index) => index == 2 ? state.Program.Flow.Single(item => item.Kind == FlowKind.RenderSprite) : step)] } }, child);
-        card = GpuParticleEditorService.WithState(card, state) with { ChildGraph = child };
+        card = GpuParticleEditorService.WithState(card, state) with { ChildGraph = child, Name = particle.Name };
         var gpu = document with { Nodes = [.. document.Nodes.Select(node => node.Id == particle.Id ? card : node)] };
         byte[] Package(GraphSnapshot graph) => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         var (one, two) = (Package(document), Package(gpu));
@@ -201,11 +202,11 @@ internal static class StageTrialTests
             (_program, _id) = (program, id);
             foreach (var attribute in program.Attributes) _state[attribute.Id] = new uint[4];
             void Set(string name, params float[] value) => _state[name] = Four(value.Select(BitConverter.SingleToUInt32Bits));
-            Set("Lifetime", 1); Set("Color", 1, 1, 1, 1); Set("Size", 1, 1);
+            Set("Lifetime", 2); Set("Color", 1, 1, 1, 1); Set("Size", 1, 1);
             foreach (var name in new[] { "Position", "Velocity", "Age", "Rotation" }) Set(name);
             _state["Seed"] = [CoreValues.ParticleSeed(CoreValues.InstanceSystemSeed(seed, 0), id), 0, 0, 0];
             Step("spawn", time, 0, index);
-            Update(time, time > 0 ? Frame : 0); // in the same step, as the GPU does it
+            Update(time, 0); // in the same step, with a step of 0
         }
 
         public void Update(double time, double delta)
@@ -231,7 +232,7 @@ internal static class StageTrialTests
             var values = new Dictionary<string, (uint Type, uint[] Words)>(StringComparer.Ordinal);
             float[] Uniform(string name) => name switch
             {
-                "deltaTime" => [(float)delta], "time" => [(float)time], "particleId" => [_id], "spawnIndex" => [spawnIndex is { } index ? index : -1],
+                "deltaTime" => [(float)delta], "time" => [(float)time], "particleId" or "birthNumber" => [_id], "spawnIndex" => [spawnIndex is { } index ? index : -1],
                 "emitterRow0" or "emitterDeltaRow0" => [1, 0, 0, 0], "emitterRow1" or "emitterDeltaRow1" => [0, 1, 0, 0], "emitterRow2" or "emitterDeltaRow2" => [0, 0, 1, 0], "emitterRow3" or "emitterDeltaRow3" => [0, 0, 0, 1],
                 "emitterPosition" or "emitterDeltaPosition" => [0, 0, 0], "qualityTier" => [2],
                 "isFinishing" or "timeSinceFinish" or "finishProgress" => [0], _ => throw new InvalidDataException($"uniform {name}")
@@ -250,6 +251,7 @@ internal static class StageTrialTests
                         words = Four(Enumerable.Range(0, width).Select(lane => node.Value[node.Value.Count == width ? lane : 0]).Select(number => type is 1 or 2 ? (uint)(long)number : type == 3 ? number != 0 ? 1u : 0u : Bits(number)));
                         break;
                     case GpuOp.ReadAttribute: words = _state.TryGetValue(node.Attribute!, out var state) ? state : new uint[4]; break;
+                    case GpuOp.ReadUniform when node.Uniform == GpuBirthNumber.WholeUniform: words = Four([(uint)_id]); break;
                     case GpuOp.ReadUniform: words = Four(Uniform(node.Uniform!).Select(BitConverter.SingleToUInt32Bits)); break;
                     case GpuOp.Random: words = Four([Bits(CoreValues.RandomUnit(inputs[0].Words[0], inputs.Length > 1 ? inputs[1].Words[0] : 0, inputs.Length > 2 ? inputs[2].Words[0] : 0))]); break;
                     case GpuOp.Reroute: words = inputs[0].Words; break;
