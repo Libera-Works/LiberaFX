@@ -37,7 +37,9 @@ struct FLiberaGpuModule
     }; \
     IMPLEMENT_GLOBAL_SHADER(F##Module##Kernel##WorkCS, Path, #Kernel, SF_Compute);
 
-const FLiberaGpuModule& LiberaGpuParticleSortModule(); // Modules/LiberaGpuParticleSortModule.generated.cpp
+// Modules/*.generated.cpp
+const FLiberaGpuModule& LiberaGpuParticleSortModule();
+const FLiberaGpuModule& LiberaGpuParametersModule();
 
 // A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null.
 struct FLiberaGpuWorkInput

@@ -2,6 +2,7 @@
 // constants, and that every binding names a resource of the list. What the kernels do is checked in the engines (gpu-particle-sort.json).
 #include "../TestCheck.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <cstdio>
 #include <cstring>
@@ -117,6 +118,44 @@ int main()
     input.mode = 1;
     input.count = 1;
     LIBERAFX_CHECK(work::addParticleSort(builder, input, 0, 1) == work::kLbUnbound && builder.view().resourceCount == 0);
+
+    // Material parameters: three blocks from channel 20, so block 1 is World Offset (24) and block 2 World Direction (28). The constants
+    // themselves are checked in MaterialParameterConstantsTests.
+    liberafx::draw::MaterialParameterBlock blocks[] = {{-5, {1, 2, 3, 4}}, {8, {}}, {-1, {9, 9, 9, 9}}};
+    const float rows[9] = {0, 100, 0, 0, 0, 100, -100, 0, 0};
+    auto pass = liberafx::draw::MaterialParameterPass{};
+    pass.blocks = blocks;
+    pass.blockCount = 3;
+    pass.firstChannel = 20;
+    pass.capacity = 100;
+    pass.outputStride = 12;
+    pass.parts = 3;
+    pass.ordered = true;
+    pass.effectToHost = rows;
+    pass.effectToHostStride = 3;
+    auto constants = liberafx::draw::MaterialParameterConstants{};
+    LIBERAFX_CHECK(liberafx::draw::materialParameterConstants(pass, constants));
+    builder.reset();
+    const auto channels = work::addInstanceParameters(builder, pass, 0, 1);
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 1 && list.resourceCount == 3 && list.bindingCount == 3 && list.bindings[2] == channels);
+    LIBERAFX_CHECK(list.resources[0].external == 0 && list.resources[1].external == 1);
+    LIBERAFX_CHECK(list.resources[channels].stride == 16 && list.resources[channels].count == 900);
+    LIBERAFX_CHECK(list.dispatches[0].kernel == 1 && list.dispatches[0].groups[0] == 5 && list.dispatches[0].constantsSize == 752);
+    LIBERAFX_CHECK(std::memcmp(list.data + list.dispatches[0].constants, &constants, sizeof constants) == 0);
+    // Only constants (their offset ~0 has every bit), or a Vertex Animation: the plain kernel. No blocks: nothing.
+    blocks[1].offset = -1;
+    builder.reset();
+    work::addInstanceParameters(builder, pass, 0, 1);
+    LIBERAFX_CHECK(builder.view().dispatches[0].kernel == 0);
+    blocks[0].offset = 5;
+    pass.animation = 0;
+    builder.reset();
+    work::addInstanceParameters(builder, pass, 0, 1);
+    LIBERAFX_CHECK(builder.view().dispatches[0].kernel == 0);
+    pass.blockCount = 0;
+    builder.reset();
+    LIBERAFX_CHECK(work::addInstanceParameters(builder, pass, 0, 1) == work::kLbUnbound && builder.view().dispatchCount == 0);
     std::puts("GPU work lists: ok");
     return 0;
 }

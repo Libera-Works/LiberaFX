@@ -15,10 +15,12 @@
 #define LIBERA_RUNTIME_CORE_API
 #endif
 
+namespace liberafx::draw { struct MaterialParameterPass; } // Renderer/LbDrawDescription.h
+
 namespace liberafx::gpu_work {
 
 // The shader modules (Core/Shared/Shaders) whose kernels a list may name.
-enum class Module : std::uint32_t { ParticleSort = 0 };
+enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4 };
@@ -88,5 +90,12 @@ LIBERA_RUNTIME_CORE_API void sortPlanWords(const GpuParticleSortPlan& plan, std:
 // Adds the passes. particles and outputs: external buffers. Returns the resource that holds (key, slot) by rank, or kLbUnbound when there is
 // nothing to sort (no sort mode, or fewer than two slots): the slots are then drawn as they are.
 LIBERA_RUNTIME_CORE_API auto addParticleSort(Builder& builder, const SortInput& input, std::uint32_t particles, std::uint32_t outputs) -> std::uint32_t;
+
+// ---- The material parameters of every instance of a draw (#300, #375; GpuInstanceParameters.lsl) ----
+
+// Adds the pass. outputs and order: external buffers. Returns the resource with the draw's blocks, float4 each, for every instance, or kLbUnbound
+// when the draw passes no parameters (draw::materialParameterConstants).
+LIBERA_RUNTIME_CORE_API auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order)
+    -> std::uint32_t;
 
 } // namespace liberafx::gpu_work

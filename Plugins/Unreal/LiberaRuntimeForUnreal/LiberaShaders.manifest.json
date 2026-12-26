@@ -1074,6 +1074,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInstanceParameters.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuInstanceParametersModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Outputs",

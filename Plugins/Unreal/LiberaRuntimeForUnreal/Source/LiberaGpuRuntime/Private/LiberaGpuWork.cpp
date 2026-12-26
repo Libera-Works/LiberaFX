@@ -8,8 +8,11 @@ namespace
 {
 const FLiberaGpuModule& ModuleOf(uint32 index)
 {
-    check(index == uint32(liberafx::gpu_work::Module::ParticleSort));
-    return LiberaGpuParticleSortModule();
+    switch (liberafx::gpu_work::Module(index))
+    {
+    case liberafx::gpu_work::Module::InstanceParameters: return LiberaGpuParametersModule();
+    default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
+    }
 }
 
 // The buffers and views of one list, each made when it is first used.

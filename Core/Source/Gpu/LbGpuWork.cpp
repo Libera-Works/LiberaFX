@@ -1,8 +1,11 @@
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <initializer_list>
 
 namespace liberafx::gpu_work {
 namespace gpu_work_detail {
@@ -35,6 +38,42 @@ auto resource(Builder& builder, const Resource& value) -> std::uint32_t
 }
 
 auto groupsFor(std::uint32_t threads) noexcept -> std::uint32_t { return (std::max(threads, 1u) + 63u) / 64u; }
+
+auto given(Builder& builder, std::uint32_t external, Module module, std::uint32_t slot) -> std::uint32_t
+{
+    auto value = Resource{};
+    value.external = external;
+    value.module = static_cast<std::uint32_t>(module);
+    value.slot = slot;
+    return resource(builder, value);
+}
+
+auto made(Builder& builder, std::uint32_t stride, std::uint32_t count, Module module, std::uint32_t slot) -> std::uint32_t
+{
+    auto value = Resource{};
+    value.stride = stride;
+    value.count = count;
+    value.module = static_cast<std::uint32_t>(module);
+    value.slot = slot;
+    return resource(builder, value);
+}
+
+// The one dispatch of a step whose kernels run 64 threads a group, one thread an instance.
+template <typename Constants>
+void addStep(Builder& builder, Module module, std::uint32_t kernel, Stage stage, std::initializer_list<std::uint32_t> bindings,
+    const Constants& constants, std::uint32_t instances)
+{
+    auto item = Dispatch{};
+    item.module = static_cast<std::uint32_t>(module);
+    item.kernel = kernel;
+    item.stage = static_cast<std::uint32_t>(stage);
+    item.bindings = static_cast<std::uint32_t>(builder.bindings.size());
+    builder.bindings.insert(builder.bindings.end(), bindings);
+    item.constants = append(builder.data, &constants, sizeof constants);
+    item.constantsSize = sizeof constants;
+    item.groups[0] = groupsFor(instances);
+    builder.dispatches.push_back(item);
+}
 
 } // namespace gpu_work_detail
 
@@ -185,6 +224,20 @@ auto addParticleSort(Builder& builder, const SortInput& input, std::uint32_t par
             dispatch(StepKernel, groups, append(builder.data, &constants, sizeof constants));
         }
     return keys;
+}
+
+auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order) -> std::uint32_t
+{
+    auto constants = draw::MaterialParameterConstants{}; // GpuInstanceParameters.shader.json
+    if (!draw::materialParameterConstants(pass, constants)) return kLbUnbound;
+    auto world = false;
+    for (auto block = 0u; block < constants.blocks; ++block)
+        world = world || (constants.offsets[block] != 0xffffffffu && (constants.offsets[block] & draw::kLbWorldPortBit) != 0);
+    const auto instances = pass.capacity * pass.parts;
+    const auto outputResource = given(builder, outputs, Module::InstanceParameters, 0), orderResource = given(builder, order, Module::InstanceParameters, 1);
+    const auto channels = made(builder, 16, instances * constants.blocks, Module::InstanceParameters, 2);
+    addStep(builder, Module::InstanceParameters, world ? 1 : 0, Stage::InstanceParameters, {outputResource, orderResource, channels}, constants, instances);
+    return channels;
 }
 
 } // namespace liberafx::gpu_work
