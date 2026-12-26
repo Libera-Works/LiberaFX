@@ -3,11 +3,6 @@
 namespace liberafx::gpu::shaders {
 const char* const kLbVertexAnimation =
 R"LFX(
-// Vertex animation (#351, docs/design/vertex-animation.md, sections 4 and 5). A texel is four fractions, 0 to 1. Core writes the
-// texture in the engine's own axes (LbVertexAnimation.h), so nothing here knows about axes; boxMin and boxSize are in its units.
-// The engines call LiberaVertexAnimationMove; how one of them reads a texel is the "loads" entry of the .shader.json (#574).
-// Compiled as C++ by liberafx_vertex_animation_tests. Portable Libera shader source: see docs/design/shader-sdk.md.
-
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -59,6 +54,11 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// Vertex animation (#351, docs/design/vertex-animation.md, sections 4 and 5). A texel is four fractions, 0 to 1. Core writes the
+// texture in the engine's own axes (LbVertexAnimation.h), so nothing here knows about axes; boxMin and boxSize are in its units.
+// The engines call LiberaVertexAnimationMove; how one of them reads a texel is the "loads" entry of the .shader.json (#574).
+// Compiled as C++ by liberafx_vertex_animation_tests. Portable Libera shader source: see docs/design/shader-sdk.md.
+
 
 // The frame at a place in the animation, 0 to 1, that the Render Graph has worked out. A loop goes on beyond 1 and below 0, and
 // its 1 is its first frame again. Without a loop the first and the last frame stay.

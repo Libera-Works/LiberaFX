@@ -303,8 +303,7 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-)LFX"
-R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -568,12 +567,12 @@ void MarchMain(uvec3 id)
         if (dst + 3u > pc.MaxVertices) break;
         _Vertices[dst]=LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso);
         _Vertices[dst + 1u]=LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso);
-        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
+)LFX"
+R"LFX(        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
     }
 }
 
-)LFX"
-R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
@@ -890,8 +889,7 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-)LFX"
-R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -1155,12 +1153,12 @@ void MarchMain(uvec3 id)
         if (dst + 3u > pc.MaxVertices) break;
         _Vertices[dst]=LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso);
         _Vertices[dst + 1u]=LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso);
-        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
+)LFX"
+R"LFX(        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
     }
 }
 
-)LFX"
-R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
@@ -1477,8 +1475,7 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-)LFX"
-R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -1742,12 +1739,12 @@ void MarchMain(uvec3 id)
         if (dst + 3u > pc.MaxVertices) break;
         _Vertices[dst]=LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso);
         _Vertices[dst + 1u]=LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso);
-        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
+)LFX"
+R"LFX(        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
     }
 }
 
-)LFX"
-R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
@@ -2064,8 +2061,7 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-)LFX"
-R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -2329,12 +2325,12 @@ void MarchMain(uvec3 id)
         if (dst + 3u > pc.MaxVertices) break;
         _Vertices[dst]=LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso);
         _Vertices[dst + 1u]=LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso);
-        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
+)LFX"
+R"LFX(        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
     }
 }
 
-)LFX"
-R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
@@ -2651,8 +2647,7 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-)LFX"
-R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -2916,12 +2911,12 @@ void MarchMain(uvec3 id)
         if (dst + 3u > pc.MaxVertices) break;
         _Vertices[dst]=LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso);
         _Vertices[dst + 1u]=LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso);
-        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
+)LFX"
+R"LFX(        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
     }
 }
 
-)LFX"
-R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
@@ -3238,8 +3233,7 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-)LFX"
-R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -3503,12 +3497,12 @@ void MarchMain(uvec3 id)
         if (dst + 3u > pc.MaxVertices) break;
         _Vertices[dst]=LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso);
         _Vertices[dst + 1u]=LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso);
-        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
+)LFX"
+R"LFX(        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
     }
 }
 
-)LFX"
-R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
@@ -3825,8 +3819,7 @@ vec3 LiberaMetaballVertexNormal(uint x, uint y, uint z, uint nx, uint ny, uint n
     float gy = LiberaMetaballSampleDensity(ix, iy - 1, iz, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy + 1, iz, nx, ny, nz);
     float gz = LiberaMetaballSampleDensity(ix, iy, iz - 1, nx, ny, nz) - LiberaMetaballSampleDensity(ix, iy, iz + 1, nx, ny, nz);
     float len = sqrt(gx * gx + gy * gy + gz * gz);
-)LFX"
-R"LFX(    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
+    return len > 1e-5 ? vec3(gx / len, gy / len, gz / len) : vec3(0.0, 1.0, 0.0);
 }
 
 vec3 LiberaMetaballToHostPos(vec3 p)
@@ -4090,12 +4083,12 @@ void MarchMain(uvec3 id)
         if (dst + 3u > pc.MaxVertices) break;
         _Vertices[dst]=LiberaMetaballInterpEdge(id, uint(e0), origin, voxel, nx, ny, nz, iso);
         _Vertices[dst + 1u]=LiberaMetaballInterpEdge(id, uint(e1), origin, voxel, nx, ny, nz, iso);
-        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
+)LFX"
+R"LFX(        _Vertices[dst + 2u]=LiberaMetaballInterpEdge(id, uint(e2), origin, voxel, nx, ny, nz, iso);
     }
 }
 
-)LFX"
-R"LFX(// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
+// Runs after March: the vertex count every thread reserved may exceed MaxVertices (a full surface
 // keeps reserving); clamp it to the whole triangles that were written.
 void FinalizeDrawMain(uvec3 id)
 {
