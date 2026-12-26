@@ -12,7 +12,12 @@ namespace liberafx::math
 //   word(seed, sample, stream) = mix(seed ^ mix(sample + 0x9e3779b9) ^ mix(stream + 0x85ebca6b))
 //   unit(seed, sample, stream) = (word >> 8) * 2^-24, in [0, 1), exact in binary32 and binary64
 // word: LbSeeds.h.
-auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream = 0) noexcept -> double;
+// These two run for every particle and frame, so they are inline.
+inline auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream = 0) noexcept -> double
+{
+    // 24 bits, so the value is the same in a binary32 GPU register (#213).
+    return static_cast<double>(random_rule::LiberaRandomUnit(seed, sampleIndex, stream));
+}
 // A Random node's Node Seed (#213, 0..kLbNodeSeedMax) picks the node's own sequence: its draws use stream
 // nodeSeed × 65536 + lane (lane 0-2 for components, more for rejected integer draws), so Node Seed 0 is the plain rule
 // and the GPU writes the same draw as random(seed, sample, nodeSeed * 65536u + lane).
@@ -47,11 +52,16 @@ constexpr auto spawnedInstanceSeed(std::uint64_t spawnSeed, std::uint32_t seedOf
 
 // A particle's Seed: 24 bits (exact in a binary32 register), from the system Seed and the particle's id, the 1-based
 // order of its birth in the system. The GPU computes the same number for the same birth order.
-auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept -> std::uint32_t;
+inline auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept -> std::uint32_t
+{
+    return random_rule::LiberaParticleSeed(systemSeed ^ static_cast<std::uint32_t>(id >> 32), static_cast<std::uint32_t>(id));
+}
 // Built-in draws of a particle use these Sample Indices with the particle's Seed (reserved; a Random node never
 // needs them): the emitter shape (streams 0-2), the Point Set sample (stream 3 × stream setting + 0..2) and the
 // particle's random value (stream 0: UV0.y of Particle Points, material value standard[3], Render Particle Seed).
 inline constexpr std::uint32_t kLbRandomShapeSample = 0xffffff01u;
 inline constexpr std::uint32_t kLbRandomPointSetSample = 0xffffff02u;
 inline constexpr std::uint32_t kLbRandomParticleSample = 0xffffff03u;
+// A particle's random value, 0 to 1, from its seed: exact in binary32 (#213).
+inline auto particleRandom(std::uint32_t seed) noexcept -> float { return static_cast<float>(randomUnit(seed, kLbRandomParticleSample)); }
 }

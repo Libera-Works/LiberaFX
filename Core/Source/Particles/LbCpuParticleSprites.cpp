@@ -3,7 +3,6 @@
 #include "../Host/LbSpawnableHostInternal.h"
 #include "../Renderer/Sprite/LbCpuSpriteUpload.h"
 #include "LbCpuParticlesInternal.h"
-#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <algorithm>
 #include <cstring>
@@ -79,12 +78,13 @@ auto CpuParticleWorld::readSprites(const std::uint8_t systemId[16], std::size_t 
     };
     count = std::min(count, system.live - first);
     const auto& data = system.particleData;
+    const auto blends = blend < 1 && system.renderPrevious;
     for (auto index = std::size_t{}; index < count; ++index) {
         const auto slot = system.activeIndices[first + index];
         const auto id = data.id[slot];
         const auto columns = ColumnSource{system, slot, upload.materialRandoms
-            ? gpu_point_set::particleRandom(cpu_particle_detail::particleSeed(system.seed, id)) : cpuSpriteRandom01(id)};
-        const auto* previous = cpu_particle_detail::renderPreviousFor(system, slot, blend);
+            ? math::particleRandom(cpu_particle_detail::particleSeed(system.seed, id)) : cpuSpriteRandom01(id)};
+        const auto* previous = blends ? cpu_particle_detail::renderPreviousFor(system, slot, blend) : nullptr;
         if (!previous) {
             write(columns, data.position[0][slot], data.position[1][slot], data.position[2][slot], data.size[0][slot], data.size[1][slot]);
             continue;

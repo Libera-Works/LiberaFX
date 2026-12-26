@@ -64,7 +64,7 @@ auto segmentLength(const TopologyPoint* points, std::uint32_t start) noexcept ->
 using namespace lb_gpu_point_set_source_detail;
 
 auto particleRandom(std::uint32_t seed) noexcept -> float {
-    return static_cast<float>(math::randomUnit(seed, math::kLbRandomParticleSample)); // #213: exact in binary32
+    return math::particleRandom(seed);
 }
 
 auto particleVertex(const double* position, const double* velocity, double age, double life, std::uint32_t key, const double* size,

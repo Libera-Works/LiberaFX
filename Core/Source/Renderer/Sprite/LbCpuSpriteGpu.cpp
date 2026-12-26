@@ -13,13 +13,6 @@ auto renderParticleSeed(std::uint64_t id) noexcept -> double
     return static_cast<double>(value >> 11) * 0x1.0p-53;
 }
 
-auto cpuSpriteRandom01(std::uint64_t id) noexcept -> float
-{
-    auto x = id * 0x9E3779B97F4A7C15ull;
-    x ^= x >> 31;
-    return static_cast<float>((x >> 40) & 0xFFFFFFu) / 16777215.0f;
-}
-
 auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuProgram& program, const RenderParticle* particles,
     std::size_t count, const double* custom, std::size_t customSlots, std::uint32_t* particleWords,
     float* customWords, const float* randoms) noexcept -> Result

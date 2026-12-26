@@ -18,7 +18,12 @@ namespace liberafx {
 LIBERA_RUNTIME_CORE_API auto renderParticleSeed(std::uint64_t id) noexcept -> double;
 
 // The CPU sprite instance random (system channel 19 of a non-procedural CPU sprite, the same in every engine).
-LIBERA_RUNTIME_CORE_API auto cpuSpriteRandom01(std::uint64_t id) noexcept -> float;
+inline auto cpuSpriteRandom01(std::uint64_t id) noexcept -> float
+{
+    auto x = id * 0x9E3779B97F4A7C15ull;
+    x ^= x >> 31;
+    return static_cast<float>((x >> 40) & 0xFFFFFFu) / 16777215.0f;
+}
 
 // Packs count particles: particleWords gets gpu::gpuUploadWords(program.particleLayout) words each (Layout.json, upload: the
 // rows the packet reads; the place of the seed holds the instance random: randoms[index] when given (a procedural sprite's
