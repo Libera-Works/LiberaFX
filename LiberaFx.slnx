@@ -16,6 +16,7 @@
   <Folder Name="/Conversion/">
     <Project Path="Conversion/LiberaFx.Conversion/LiberaFx.Conversion.csproj" />
     <Project Path="Conversion/LiberaFx.Conversion.Contracts/LiberaFx.Conversion.Contracts.csproj" />
+    <Project Path="Conversion/Steps/GpuKernelsToNodes/LiberaFx.Conversion.GpuKernelsToNodes.csproj" />
   </Folder>
   <Folder Name="/SDK/">
     <Project Path="SDK/LiberaFx.Extensions.Abstractions/LiberaFx.Extensions.Abstractions.csproj" />

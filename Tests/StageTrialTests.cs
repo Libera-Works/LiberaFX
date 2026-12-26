@@ -189,16 +189,21 @@ internal static class StageTrialTests
     }
 
     /// <summary>One GPU particle: its kernels run with the GPU interpreter's own operations.</summary>
-    private sealed class Twin
+    internal sealed class Twin
     {
         private readonly GpuProgram _program;
         private readonly Dictionary<string, uint[]> _state = new(StringComparer.Ordinal);
         private readonly ulong _id;
         public bool Alive = true;
+        /// <summary>Where the emitter stands, and whether what is outside the particle gives made-up numbers in place of an error.</summary>
+        private readonly double[] _emitter;
+        private readonly bool _pretend;
+        public IReadOnlyDictionary<string, uint[]> State => _state;
         public int Apart;
 
-        public Twin(GpuProgram program, uint seed, ulong id, ulong index, double time)
+        public Twin(GpuProgram program, uint seed, ulong id, ulong index, double time, double[]? emitter = null, bool pretend = false)
         {
+            (_emitter, _pretend) = (emitter ?? [0, 0, 0], pretend);
             (_program, _id) = (program, id);
             foreach (var attribute in program.Attributes) _state[attribute.Id] = new uint[4];
             void Set(string name, params float[] value) => _state[name] = Four(value.Select(BitConverter.SingleToUInt32Bits));
@@ -233,8 +238,9 @@ internal static class StageTrialTests
             float[] Uniform(string name) => name switch
             {
                 "deltaTime" => [(float)delta], "time" => [(float)time], "particleId" or "birthNumber" => [_id], "spawnIndex" => [spawnIndex is { } index ? index : -1],
-                "emitterRow0" or "emitterDeltaRow0" => [1, 0, 0, 0], "emitterRow1" or "emitterDeltaRow1" => [0, 1, 0, 0], "emitterRow2" or "emitterDeltaRow2" => [0, 0, 1, 0], "emitterRow3" or "emitterDeltaRow3" => [0, 0, 0, 1],
-                "emitterPosition" or "emitterDeltaPosition" => [0, 0, 0], "qualityTier" => [2],
+                "emitterRow0" => [1, 0, 0, (float)_emitter[0]], "emitterRow1" => [0, 1, 0, (float)_emitter[1]], "emitterRow2" => [0, 0, 1, (float)_emitter[2]],
+                "emitterDeltaRow0" => [1, 0, 0, 0], "emitterDeltaRow1" => [0, 1, 0, 0], "emitterDeltaRow2" => [0, 0, 1, 0], "emitterRow3" or "emitterDeltaRow3" => [0, 0, 0, 1],
+                "emitterPosition" => [.. _emitter.Select(value => (float)value)], "emitterDeltaPosition" => [0, 0, 0], "qualityTier" => [2],
                 "isFinishing" or "timeSinceFinish" or "finishProgress" => [0], _ => throw new InvalidDataException($"uniform {name}")
             };
             (uint Type, uint[] Words) Value(string key)
@@ -254,6 +260,13 @@ internal static class StageTrialTests
                     case GpuOp.ReadUniform when node.Uniform == GpuBirthNumber.WholeUniform: words = Four([(uint)_id]); break;
                     case GpuOp.ReadUniform: words = Four(Uniform(node.Uniform!).Select(BitConverter.SingleToUInt32Bits)); break;
                     case GpuOp.Random: words = Four([Bits(CoreValues.RandomUnit(inputs[0].Words[0], inputs.Length > 1 ? inputs[1].Words[0] : 0, inputs.Length > 2 ? inputs[2].Words[0] : 0))]); break;
+                    case GpuOp.WorldField or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount or GpuOp.CollideShape when _pretend:
+                        var text = $"{node.Op} {node.Resource} {node.ComponentIndex} {string.Join(' ', node.Value)} {node.RadiusFromSize} " +
+                            string.Join(' ', inputs.Select(input => string.Join(',', input.Words.Take(Math.Max(1, (int)input.Type - 2)))));
+                        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text));
+                        words = Four(Enumerable.Range(0, Math.Max(1, ParticleAbi.FloatComponentCount(node.Type))).Select(lane => Bits(hash[lane] / 256d)));
+                        break;
+                    case GpuOp.EmitEvent: words = Four([Bits(BitConverter.UInt32BitsToSingle(inputs[0].Words[0]) > 0.5 ? 1 : 0)]); break;
                     case GpuOp.Reroute: words = inputs[0].Words; break;
                     default:
                         uint[] instruction = [(uint)node.Op | type << 16, 0, ~0u, ~0u, ~0u, ~0u, (uint)(node.ComponentIndex ?? 0), 0], operands = new uint[16];
@@ -266,7 +279,9 @@ internal static class StageTrialTests
                 return values[key] = (type, words);
             }
             var written = kernel.Writes.Select(write => (write.Attribute, Value(write.Value).Words)).ToArray();
+            var events = _pretend ? kernel.Nodes.Where(node => node.Op == GpuOp.EmitEvent).Select(node => Value(node.Id).Words).ToArray() : [];
             foreach (var (attribute, words) in written) _state[attribute] = words;
+            foreach (var words in events) _state["event"] = words;
         }
     }
 }

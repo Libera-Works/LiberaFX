@@ -11,6 +11,9 @@ internal static class KernelNodes
     /// type a pin has that of the operator. <paramref name="Out"/> is the output pin; null is the pin without a name.</summary>
     internal sealed record Form(string Kind, string Name, string PortType, string[] Pins, string? Out = "value");
 
+    internal const string CompareCard = "e9778c40-209b-4ce8-918d-35c000000001", CompareOperation = "enum:e9778c40-209b-4ce8-918d-35c000000010",
+        CompareMode = "enum:e9778c40-209b-4ce8-918d-35c000000011";
+
     internal static int Width(string type) => type switch { "Float" or "Int" or "UInt" or "Bool" => 1, "Float2" => 2, "Float3" => 3, "Float4" => 4,
         _ => throw new CouldNotConvertException($"a kernel uses the type {type}") };
 

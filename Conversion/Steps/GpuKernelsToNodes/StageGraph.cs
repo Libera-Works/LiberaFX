@@ -46,8 +46,9 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
         if (IsSpawn && writes.All(write => write.Attribute != "Position")) Wire(Placed(null, EmitterPosition()), output, "position");
         foreach (var node in _operators.Values.Where(node => Op(node) == "EmitEvent"))
         {
-            var compare = Add("Compare", "Emits an event", "Float", [KernelNodes.Parameter("operation", 5, "int"), KernelNodes.Parameter("mode", 1, "int"), KernelNodes.Parameter("b", 0.5)]);
-            Give(Of(Input(node, 0)), compare, "a", 1);
+            var compare = Compare("Emits an event", [KernelNodes.Parameter("operation", 5, KernelNodes.CompareOperation), KernelNodes.Parameter("mode", 1, KernelNodes.CompareMode)]);
+            Give(Of(Input(node, 0)), compare, "a", 1, false);
+            Wire(Constant([0.5]), compare, "b");
             Wire(new(1, null, compare, "event"), Add("CpuParticleEmitEvent", "Emit Event", "Signal", category: "Signal"), "signal");
         }
         var last = _column.Values.Max() + 1;
@@ -66,12 +67,13 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
         var kind = (string?)shape?["kind"] ?? "Point";
         if (string.IsNullOrEmpty(set))
             return kind == "Point" ? position : throw new CouldNotConvertException($"particles come from the shape {kind} of the Spawn step");
-        var follows = turned && from is not null && (string?)_operators[from]["uniform"] == "emitterPosition" || turned && from is null;
-        if (turned && !follows) throw new CouldNotConvertException("particles come from a turned shape and the Spawn kernel places them itself");
+        var atEmitter = from is null || (string?)_operators[from]["uniform"] == "emitterPosition";
         var emit = Add("EmitFromShape", "Emit from Shape", "FloatX3",
-            [KernelNodes.Parameter("pointSet", set), KernelNodes.Parameter("pick", (string?)shape!["picked"] ?? "surface"), KernelNodes.Parameter("followEmitter", follows)]);
+            [KernelNodes.Parameter("pointSet", set), KernelNodes.Parameter("pick", (string?)shape!["picked"] ?? "surface"), KernelNodes.Parameter("followEmitter", turned)]);
         var place = new Value(3, null, emit, "position");
-        return follows ? place : Node(new("AddVector3", "Add", "FloatX3", ["a", "b"], null), 3, position, place);
+        if (turned && atEmitter) return place;
+        if (turned) place = Node(new("SubtractVector3", "From the emitter", "FloatX3", ["a", "b"], null), 3, place, EmitterPosition());
+        return Node(new("AddVector3", "Add", "FloatX3", ["a", "b"], null), 3, position, place);
     }
 
     private static string Op(JsonObject node) { var op = (string)node["op"]!; return op.StartsWith("libera.nodes.gpu/", StringComparison.Ordinal) ? op[17..] : op; }
@@ -108,9 +110,9 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
                 return Lane(whole, lane);
             case "Random": return Random(inputs);
             case "LessThan" or "GreaterThan":
-                var compare = Add("Compare", "Compare", "Float", [KernelNodes.Parameter("operation", op == "LessThan" ? 0 : 5, "int")]);
-                Give(Of(inputs[0]), compare, "a", 1);
-                Give(Of(inputs[1]), compare, "b", 1);
+                var compare = Compare("Compare", [KernelNodes.Parameter("operation", op == "LessThan" ? 0 : 5, KernelNodes.CompareOperation)]);
+                Give(Of(inputs[0]), compare, "a", 1, false);
+                Give(Of(inputs[1]), compare, "b", 1, false);
                 return new(1, null, compare, "condition", true);
             case "Select":
                 var select = Add("Select", "Select", KernelNodes.PortType(KernelNodes.Width(type)), [KernelNodes.Parameter("inputCount", 2, "int")]);
@@ -328,6 +330,9 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
         Place(node, 0);
         return node;
     }
+
+    // Files name this card by its id.
+    private JsonObject Compare(string name, IReadOnlyList<JsonObject> parameters) => Add(KernelNodes.CompareCard, name, "Float", parameters);
 
     // A number goes on the pin; a number for a wider pin is spread, as the operator did.
     private void Give(Value value, JsonObject node, string pin, int width, bool pinHasNumber = true)

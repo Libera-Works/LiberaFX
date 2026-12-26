@@ -724,6 +724,12 @@ internal static class Program
             LiberaFx.Tests.HostPointSetTests.Run();
             return;
         }
+        if (args is ["--kernel-conversion", ..])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.KernelConversionTests.Run(args.ElementAtOrDefault(1), args.ElementAtOrDefault(2));
+            return;
+        }
         if (args is ["--particle-parity"] or ["--particle-parity", "write" or "list"])
         {
             InitializeIsolatedUi();

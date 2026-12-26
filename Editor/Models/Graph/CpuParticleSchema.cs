@@ -209,6 +209,8 @@ public static class CpuParticleSchema
                 throw new InvalidDataException("Particle Input Material and Particle Input Model must be directly inside a CPU / GPU Particle or Direct Draw.");
             if (IsStage(node.Kind) || IsRenderer(node.Kind))
             {
+                // #562: a GPU particle has the same stages; its kernels are made of them.
+                if (IsStage(node.Kind) && parent == Services.Gpu.GpuParticleEditorService.Kind) continue;
                 if (parent is null || !IsContainer(parent.Value) && !DirectDrawSchema.IsNode(parent.Value))
                 {
                     throw new InvalidDataException("CPU Particle stages, Sprite Draw, and Particle Input Material must be directly inside CpuParticle.");

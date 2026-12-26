@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\LiberaFx.Conversion.Contracts\LiberaFx.Conversion.Contracts.csproj" />
+    <ProjectReference Include="..\Steps\GpuKernelsToNodes\LiberaFx.Conversion.GpuKernelsToNodes.csproj" />
   </ItemGroup>
 </Project>
