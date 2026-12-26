@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 488 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 489 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -25,7 +25,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
     - [Instance events and age (3)](#family-16-scope)
     - [Spawnable inputs (8)](#family-16-inputs)
     - [Spawnable outputs (8)](#family-16-outputs)
-  - [Logic (16)](#family-8)
+  - [Logic (17)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (7)](#family-13)
@@ -477,6 +477,18 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Also found by:** `&&`, `all`, `both`, `かつ`, `論理積`, `すべて`, `両方`
 
+<span id="node-branch"></span>
+#### Branch
+
+`Branch` — Sends each Signal to True or to False, by the condition at the moment it arrives. Every Signal goes one way, with the values it carries, also when several arrive in one step. To choose by the quality level, wire Quality Tier to a Compare and its Condition to this node.
+
+- **Inputs:** Signal `signal`: `Signal`, Condition `condition`: `Bool`
+- **Outputs:** True `whenTrue`: `Signal`, False `whenFalse`: `Signal`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Also found by:** `if`, `condition`, `gate`, `quality branch`, `分岐`, `条件`, `もし`, `品質による分岐`
+- **Settings and defaults:**
+  - Condition `condition` (`bool`): `true`
+
 <span id="node-compare"></span>
 #### Compare
 
@@ -512,7 +524,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 <span id="node-qualitybranch"></span>
 #### Quality Branch
 
-`QualityBranch` — Compares the immutable Host quality snapshot for this game tick only when a Signal arrives. Exactly one branch executes. Missing quality returns NotReady; unknown or unsupported quality is an explicit error. No default tier is inferred.
+`QualityBranch` — An older card: use Branch with a Compare of Quality Tier in new effects. When a Signal arrives, sends it to True or False by comparing the game's quality tier. Without a tier from the game, the profile's default, then the project's, else High.
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** Last comparison (0/1) `condition`: `Float`, True `whenTrue`: `Signal`, False `whenFalse`: `Signal`

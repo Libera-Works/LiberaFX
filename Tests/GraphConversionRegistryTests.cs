@@ -128,7 +128,8 @@ public static class GraphConversionRegistryTests
             var stage = GraphNodeDefinition.Find(new(kind.StartsWith("CpuParticleSet", StringComparison.Ordinal) ? "CpuParticleAttributesOutput" : "CpuParticleAttributesInput"))!;
             Require(stage.Keywords.Contains(definition.Name), $"The search for '{definition.Name}' finds {stage.Name}.");
         }
-        Require(hidden.Except(attributes).ToHashSet().SetEquals(["BoolToFloat", "ColorToVector4", "FloatToInt32", "Int32ToFloat", "ScalarToVector2", "ScalarToVector3",
+        // Branch stands for Quality Branch (BranchTests).
+        Require(hidden.Except(attributes).Except(["QualityBranch"]).ToHashSet().SetEquals(["BoolToFloat", "ColorToVector4", "FloatToInt32", "Int32ToFloat", "ScalarToVector2", "ScalarToVector3",
                 "ScalarToVector4", "Vector2ToVector3", "Vector2ToVector4", "Vector3ToVector2", "Vector3ToVector4", "Vector4ToColor",
                 "Vector4ToVector2", "Vector4ToVector3"]),
             "Only conversions that a wire inserts by itself may be left out of the lists: " + string.Join(", ", hidden.Order()));

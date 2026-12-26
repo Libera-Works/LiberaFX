@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 488 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 489 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -25,7 +25,7 @@ title: 標準ノード図鑑
     - [インスタンスのイベントと経過時間 (3)](#family-16-scope)
     - [Spawnable の入力 (8)](#family-16-inputs)
     - [Spawnable の出力 (8)](#family-16-outputs)
-  - [ロジック (16)](#family-8)
+  - [ロジック (17)](#family-8)
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (7)](#family-13)
@@ -477,6 +477,18 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **検索でも見つかる語:** `&&`, `all`, `both`, `かつ`, `論理積`, `すべて`, `両方`
 
+<span id="node-branch"></span>
+#### 分岐
+
+`Branch` — 届いた Signal を、届いた時点の条件で「真」か「偽」の一方へ送ります。1 ステップに複数届いても、それぞれが持っている値と一緒に一方へ進みます。品質で分けるには、品質ティアを数値比較につなぎ、その条件をここへつなぎます。
+
+- **入力:** Signal `signal`: `Signal`, 条件 `condition`: `Bool`
+- **出力:** 真 `whenTrue`: `Signal`, 偽 `whenFalse`: `Signal`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **検索でも見つかる語:** `if`, `condition`, `gate`, `quality branch`, `分岐`, `条件`, `もし`, `品質による分岐`
+- **設定と既定値:**
+  - 条件 `condition` (`bool`): `true`
+
 <span id="node-compare"></span>
 #### 数値比較
 
@@ -512,7 +524,7 @@ title: 標準ノード図鑑
 <span id="node-qualitybranch"></span>
 #### 品質による分岐
 
-`QualityBranch` — Signal の到着時に、そのゲーム tick の不変な Host 品質値を比較し、一方の枝だけを実行します。品質未提供は NotReady、未知・未対応は明示エラーで、既定品質は推測しません。
+`QualityBranch` — 以前からのカードです。新しいエフェクトでは、品質ティアを数値比較につなぎ、分岐を使います。Signal が届いたとき、ゲームの品質ティアと比べて一方へ送ります。ゲームが渡さなければ、プロファイルの既定、次にプロジェクトの既定、それもなければ High です。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** Last comparison (0/1) `condition`: `Float`, True `whenTrue`: `Signal`, False `whenFalse`: `Signal`

@@ -90,6 +90,7 @@ A node can say otherwise: open its **Advanced** settings and set **Precision**. 
 | ATan2 | about 5e-7 | about 2.4 times |
 | Pow | about 2e-6 (relative) for results from 0.0001 to 10,000, at most 2e-5 | about 2.2 times |
 
+- An effect file does not hold the project's choice: when you copy only the `.lfxproj` to another project, it follows the choice there. A node with a **Precision** of its own keeps it.
 - Nobody sees a difference of 1e-6 in motion, wobble or a shape. Set a node to Exact when its value adds up over many frames, or when your game compares it with a number of its own.
 - Both formulas give the same bits on every CPU (x64 and ARM64) and in every graph.
 - Fast angles go up to 65,536 radians. Beyond that they are less accurate, but still the same everywhere.

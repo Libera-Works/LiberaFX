@@ -1,4 +1,4 @@
-# Value logic: And, Or, Xor, Not, Select (#359)
+# Value logic: And, Or, Xor, Not, Select, Branch (#359, #361)
 
 A Bool is a value that stays, like a number; a Signal is an event of one update. The two stay separate types. Signals have
 **Signal AND** and **Signal OR** ([logical-signals.md](../logical-signals.md)); Bools have the four nodes of this page.
@@ -84,3 +84,37 @@ particles run in blocks whose members may choose differently, and nodes with a s
   A GPU kernel has no such wire: pick a Location on each set and choose between the Locations with a Select.
 - `Tests/SelectNodeTests.cs` compares numbers in and out of range, both settings and every type on the CPU, and the same
   numbers in a lowered kernel, with the rule above.
+
+# Branch (#361)
+
+**Branch** sends a Signal to True or to False by a Bool. It took the place of Quality Branch in the lists; the search
+finds it by "Quality Branch" too.
+
+## Contract
+
+- Every Signal goes one way, with the values it carries, also when several arrive in one step.
+- The condition is the one at the moment the Signal arrives. A value that a Signal of the same step changed counts, also the
+  one the Signal carries. A Signal that the game sends comes between two steps and reads what the last step worked out, as
+  everything does that it starts. Without a wire, the checkbox on the card.
+- Usable wherever Signals are: Effect Graphs, Spawnable Groups, Graph Groups, Emission and the stages of CPU particles.
+
+## Implementation
+
+`Converter/Cpu/BranchLowering.cs` makes one Signal node for each way that has a wire, and one condition node. Each way gets
+a **branch guard**, the record that keeps nodes behind an Enum Select closed: Core looks at the guard when a Signal
+arrives and drops the Signal when the condition has the other value. The condition node is an EnumValue instruction with
+the number 0 or 1. So Core, the package format and the batches of CPU particles have nothing new. Behind an Enum Select
+the guard has the one of the case as its parent, and both must be open. Without a wire on the condition there is no guard:
+the way that is not taken gets no Signal at all.
+
+Two ways that look simpler are different, and `Tests/BranchTests.cs` keeps the proof:
+
+- **Compare or Not with Signal AND** passes one Signal in a step and swallows the others, because Signal AND sends at most once
+  in an update.
+- **Quality Branch as a Branch with Quality Tier** is not the same node: its output Last comparison is a number that stays 0
+  until the first Signal and then keeps the result of the last one, and a quality that the host calls unknown stops the
+  effect with an error, where Quality Tier says High. So old cards stay Quality Branch and play as before; only the lists leave it out
+  (`GraphConversionRegistry.IsNeverListed`).
+
+For the order, the count and the values of the Signals, the test compares Branch with Quality Branch, which is one operation
+of Core.

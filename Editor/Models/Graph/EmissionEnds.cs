@@ -19,7 +19,7 @@ public static class EmissionEnds
     {
         ["Signal"] = null, ["Reroute"] = null, ["NamedRerouteDeclaration"] = null, ["NamedRerouteUsage"] = null,
         ["GroupInputSignal"] = null, ["GroupOutputSignal"] = null,
-        ["Delay"] = ["signal"], ["Sequence"] = ["signal"], ["QualityBranch"] = ["signal"], ["SignalCaptureVector4"] = ["signal"],
+        ["Delay"] = ["signal"], ["Sequence"] = ["signal"], ["QualityBranch"] = ["signal"], ["Branch"] = ["signal"], ["SignalCaptureVector4"] = ["signal"],
         ["SignalOr"] = ["a", "b"], ["SignalAnd"] = ["a", "b"], ["EmissionBurst"] = ["signal"]
     };
 

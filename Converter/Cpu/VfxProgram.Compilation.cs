@@ -112,6 +112,7 @@ public sealed partial class VfxProgram
         graph = RenderProgramBindings.LowerGpuBursts(graph);
         graph = GpuDiscontinuityLowering.ComposeRows(graph);
         renderConfiguration = RenderProgramBindings.CreateSceneForPackage(graph, 0, resourceContext, options);
+        (graph, var branches) = BranchLowering.Lower(graph); // #361
         graph = SequenceSchema.Lower(graph);
         var nodes = Flatten(graph)
             .Where(node => node.Kind != GraphNodeKind.Comment && node.Kind != GraphNodeKind.GraphGroup &&
@@ -125,6 +126,6 @@ public sealed partial class VfxProgram
         var byId = nodes.ToDictionary(node => node.Id);
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
         // #144: one compile path for every program; matrix nodes compile as typed operations.
-        return CompileWithCustomNodes(graph, nodes, definitions, gameIoPorts, signalTypeOverrides, matrixTypes);
+        return CompileWithCustomNodes(graph, nodes, definitions, gameIoPorts, signalTypeOverrides, branches, matrixTypes);
     }
 }

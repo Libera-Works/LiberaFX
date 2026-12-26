@@ -49,7 +49,7 @@ Rules:
 
 - The existing tiers: Low, Medium, High, Ultra, Cinematic (`HostQualityTier`), plus "not provided".
 - Set with the existing ABI (`libera_instance_set_quality`, `libera_spawnable_host_set_quality`); the profile's `defaultTier` applies when the game sets nothing.
-- **Live:** the tier is part of the world context read every step. Scalability nodes re-evaluate when it changes. Quality Branch keeps its signal semantics (it compares when a signal arrives).
+- **Live:** the tier is part of the world context read every step. Scalability nodes re-evaluate when it changes. Quality Branch keeps its signal semantics (it compares when a signal arrives); since #361 no list offers it, and Branch with a Compare of Quality Tier is what authors use ([value-logic.md](value-logic.md)).
 - Godot passes the real tier (today it always passes "not provided").
 
 ## Scalability node

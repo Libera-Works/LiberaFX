@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "e9778c40-209b-4ce8-918d-35c000000111",
+  "namespace": "LiberaFx",
+  "kind": "Branch",
+  "name": "Branch",
+  "displayNameKey": "ValueLogic.Node.Branch",
+  "descriptionKey": "ValueLogic.Description.Branch",
+  "groupNameKey": "Editor.NodeGroup.Logic",
+  "group": "Logic",
+  "keywords": ["if", "condition", "gate", "quality branch", "分岐", "条件", "もし", "品質による分岐"],
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" },
+  "inputPorts": [
+    { "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" },
+    { "id": "condition", "name": "Condition", "displayNameKey": "ValueLogic.Port.Condition", "portType": "Bool", "category": "Parameter" }
+  ],
+  "outputPorts": [
+    { "id": "whenTrue", "name": "True", "displayNameKey": "ValueLogic.Port.True", "portType": "Signal", "category": "Signal" },
+    { "id": "whenFalse", "name": "False", "displayNameKey": "ValueLogic.Port.False", "portType": "Signal", "category": "Signal" }
+  ],
+  "parameters": [
+    { "id": "condition", "name": "Condition", "displayNameKey": "ValueLogic.Port.Condition", "type": "bool", "defaultValue": true }
+  ]
+}

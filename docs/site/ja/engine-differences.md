@@ -129,7 +129,7 @@ title: エンジンごとの違い
 ## 補足 {#notes}
 
 * **品質とLOD：** どのエンジンでもレンダーターゲットのスロットはシーン全体で 1 枚のテクスチャなので、その下のカードはどれかのカメラの帯が描画している間はスロットに描画されます。Unreal と Unity はデカールも同じように配置します。Godot のデカールは他のカードと同じくカメラごとに描画されます。Godot で LOD 帯を持てるのは、予約したレイヤー 1 つにつきカメラ 1 台です（`libera_fx/lod/view_layer_count`、既定 8、レイヤー 1〜20 の範囲内）。LOD Fade（切り替え時間、#249）は、ビューごとにそのビューの値になります（[複数のビューでの LOD Fade](quality-lod.md#lod-fade-views)）。デカールはどのエンジンでもフェードせず、境目ですぐに切り替わります。Unreal で必要なときだけ描く Scene Capture に自分の LOD Fade を持たせるには **Always Persist Rendering State** が要ります。
-* **品質による分岐（Godot）：** ゲームが渡すティア（`LiberaFxQuality.set_tier`、またはプレイヤー自身の `quality_tier_override`）と比べます。渡されていなければ、どのエンジンでも同じく、プロファイルの既定ティア、次にプロジェクトの既定ティア、それもなければ High です。
+* **品質ティアと品質による分岐（Godot）：** ゲームが渡すティア（`LiberaFxQuality.set_tier`、またはプレイヤー自身の `quality_tier_override`）を使います。渡されていなければ、どのエンジンでも同じく、プロファイルの既定ティア、次にプロジェクトの既定ティア、それもなければ High です。
 * **ライブプレビュー：** 3つのエンジンとも、Windows では **Connect to LIBERA FX** がこの PC の LIBERA FX を見つけます。
   ほかのプラットフォームでは招待情報を貼り付けます（[対応プラットフォーム](production-workflow.md#platform-scope)）。
   Unreal は LIBERA FX Preview タブに、Godot はエディターの 3D ビューポートに、Unity は Scene ビューに描きます。

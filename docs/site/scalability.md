@@ -28,7 +28,7 @@ Add **Scalability** (group Logic) where a number may drop on weaker hardware: a 
 - Before the game provides a tier, **High** is used.
 - **Quality Tier** (also in Logic) outputs the tier as a number: 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic. Use it with comparisons when one number is not enough.
 - Buffers keep their largest size. Lowering the tier uses less of them; it never reallocates.
-- **Quality Branch** still exists for one-off decisions made when a Signal arrives.
+- For a decision about a Signal, wire **Quality Tier** to a **Compare** and its **Condition** to a [**Branch**](signals-and-lifecycle.md). A **Quality Branch** of an older effect keeps working.
 
 ### In GPU particles
 

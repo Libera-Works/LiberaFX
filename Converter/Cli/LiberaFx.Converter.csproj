@@ -190,6 +190,7 @@
     <Compile Include="..\Cpu\PackNodeLowering.cs" Link="Services\PackNodeLowering.cs" />
     <Compile Include="..\Cpu\TwoPointTransformLowering.cs" Link="Services\TwoPointTransformLowering.cs" />
     <Compile Include="..\Cpu\ValueLogicLowering.cs" Link="Services\ValueLogicLowering.cs" />
+    <Compile Include="..\Cpu\BranchLowering.cs" Link="Services\BranchLowering.cs" />
     <Compile Include="..\Cpu\SelectLowering.cs" Link="Services\SelectLowering.cs" />
     <Compile Include="..\Cpu\VariableLowering.cs" Link="Services\VariableLowering.cs" />
     <Compile Include="..\Cpu\FixedChoiceLowering.cs" Link="Services\FixedChoiceLowering.cs" />

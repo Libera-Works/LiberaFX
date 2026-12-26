@@ -1,6 +1,6 @@
 {
   "Lifecycle.QualityBranch": "品質による分岐",
-  "Lifecycle.QualityHelp": "Signal の到着時に、そのゲーム tick の不変な Host 品質値を比較し、一方の枝だけを実行します。品質未提供は NotReady、未知・未対応は明示エラーで、既定品質は推測しません。",
+  "Lifecycle.QualityHelp": "以前からのカードです。新しいエフェクトでは、品質ティアを数値比較につなぎ、分岐を使います。Signal が届いたとき、ゲームの品質ティアと比べて一方へ送ります。ゲームが渡さなければ、プロファイルの既定、次にプロジェクトの既定、それもなければ High です。",
   "Lifecycle.SignalCapture": "Signal 値を取得（Vector4）",
   "Lifecycle.SignalCaptureHelp": "到着ごとに有限・無単位の利用者定義数値 4 個を取得します。値は後続入力、Signal は実行経路へ接続します。FIFO 分岐でも到着単位の所有スナップショットを保持し、エンジンオブジェクトやポインターは保持しません。単値・法線・色の意味には明示変換や Break を使います。同一インスタンス内の文脈であり、別インスタンスや非同期メッセージではありません。",
   "Lifecycle.PresetName": "開始／ループ／終了",

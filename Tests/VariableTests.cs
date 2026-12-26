@@ -96,7 +96,7 @@ internal static class VariableTests
     }
 
     /// <summary>A particle whose Update sends the color it reads; a Compare fires once, when the particle is 0.5 seconds old.</summary>
-    private static GraphSnapshot Particle(Func<GraphNodeSnapshot, GraphNodeSnapshot, (GraphNodeSnapshot[] Nodes, GraphConnectionSnapshot[] Edges)> content) =>
+    internal static GraphSnapshot Particle(Func<GraphNodeSnapshot, GraphNodeSnapshot, (GraphNodeSnapshot[] Nodes, GraphConnectionSnapshot[] Edges)> content) =>
         ParticleGoalTests.Edit(ParticleGoalTests.Container(), update: stage =>
         {
             GraphNodeSnapshot Of(string kind) => stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == kind);

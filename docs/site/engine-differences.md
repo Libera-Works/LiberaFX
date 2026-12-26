@@ -175,7 +175,7 @@ table, look there.
 
 ## Notes {#notes}
 
-* **Quality Branch, Godot:** the branch compares the tier the game passes
+* **Quality Tier and Quality Branch, Godot:** they use the tier the game passes
   (`LiberaFxQuality.set_tier`, or a player's own `quality_tier_override`; without one,
   the profile's default tier, then the project's default tier, else High, as in
   every engine).

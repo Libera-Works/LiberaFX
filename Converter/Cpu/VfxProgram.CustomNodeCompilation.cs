@@ -10,6 +10,7 @@ public sealed partial class VfxProgram
         IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> definitions,
         IReadOnlyList<GameIoPort> gameIoPorts,
         IReadOnlyDictionary<Guid, Guid>? signalTypeOverrides,
+        IReadOnlyDictionary<Guid, BranchLowering.Guard> branches,
         IReadOnlyDictionary<Guid, string>? matrixTypes = null)
     {
         matrixTypes ??= new Dictionary<Guid, string>();
@@ -119,6 +120,11 @@ public sealed partial class VfxProgram
                     }
                 }
             }
+        }
+        foreach (var (nodeId, guard) in branches) // #361: the condition is there before the ways
+        {
+            if (!precedence.TryGetValue(guard.Condition, out var ways)) precedence.Add(guard.Condition, ways = []);
+            ways.Add(nodeId);
         }
         if (guardsByNode.Values.Any(guards => guards.Count > 1))
             throw new InvalidDataException("A node cannot belong to multiple Enum execution regions; nest independent branches in separate groups.");
@@ -303,6 +309,13 @@ public sealed partial class VfxProgram
                     1, 0, 0, 0, 0, 0, -1, -1, new double[4], new double[4]);
                 if (phase)
                     enumValueCode.Add(new(node.Id, Guid.Parse("4a94e882-39e8-4efb-92c7-180000000030"), -1, 0));
+                continue;
+            }
+            if (node.Kind.Value == BranchLowering.ConditionKind)
+            {
+                var condition = Input(node, definition, "value", 1, out _, out _);
+                typedCode[index] = new(node.Id, VfxOpcode.EnumValue, 1, 1, 0, 0, 0, 0, condition, -1, new double[4], new double[4]);
+                enumValueCode.Add(new(node.Id, definition.TypeId, condition, 0));
                 continue;
             }
             if (GraphEnumBranchSchema.TryGetValueDefinition(node.Kind, out var enumValueDefinition))
@@ -785,6 +798,13 @@ public sealed partial class VfxProgram
                 guard.IncludesDefault, -1));
             branchGuardByNode.Add(nodeId, guardId);
             typedCode[indices[nodeId]] = typedCode[indices[nodeId]] with { BranchGuardId = guardId };
+        }
+        // #361: a way of a Branch is open while its condition has its value, and behind an Enum Select also only in its case.
+        foreach (var (nodeId, guard) in branches)
+        {
+            branchGuards.Add(new(indices[guard.Condition], definitions[byId[guard.Condition].Kind].TypeId, [guard.Value], [], false,
+                branchGuardByNode.TryGetValue(nodeId, out var parent) ? parent : -1));
+            typedCode[indices[nodeId]] = typedCode[indices[nodeId]] with { BranchGuardId = branchGuards.Count - 1 };
         }
         foreach (var node in order.Where(item => item.Kind == GraphEnumBranchSchema.BranchTime.Kind))
             if (!branchGuardByNode.ContainsKey(node.Id))

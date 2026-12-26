@@ -62,9 +62,10 @@ public sealed class GraphConversionRegistry
 
     /// <summary>
     /// Whether every list for choosing a node leaves this one out: a variant of a family of types, another type of an input or
-    /// output card, or a node for one attribute of a particle, which Particle Stage Input and Particle Stage Output have as a pin (#361).
+    /// output card, a node for one attribute of a particle, which Particle Stage Input and Particle Stage Output have as a pin, or
+    /// Quality Branch: Branch with a Compare of Quality Tier takes its place (#361).
     /// </summary>
-    public static bool IsNeverListed(GraphNodeKind kind) => GraphPolymorphism.IsHiddenVariant(kind) || BoundaryTypes.IsVariant(kind) || kind.Value is
+    public static bool IsNeverListed(GraphNodeKind kind) => GraphPolymorphism.IsHiddenVariant(kind) || BoundaryTypes.IsVariant(kind) || kind.Value is "QualityBranch" or
         "CpuParticlePosition" or "CpuParticleVelocity" or "CpuParticleColor" or "CpuParticleSize" or
         "CpuParticleLife" or "CpuParticleAge" or "CpuParticleId" or "CpuParticleSeed" or "CpuParticleStepDelta" or
         "CpuParticleSetPosition" or "CpuParticleSetVelocity" or "CpuParticleSetColor" or

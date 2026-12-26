@@ -8,8 +8,9 @@ named connections, copy, project persistence and Undo/Redo use the normal graph
 commands; no engine SDK type is stored in the graph.
 
 Quality is an explicit host snapshot, immutable during a job, published at the
-next game tick/job boundary. Unprovided returns NotReady; Unknown/Unsupported and
-invalid tiers return InvalidValueType. There is no implicit default quality.
+next game tick/job boundary. Unprovided reads as High (#146); Unknown/Unsupported and
+invalid tiers return InvalidValueType. No list offers Quality Branch since #361: Branch
+([value-logic.md](value-logic.md)) with a Compare of Quality Tier is what authors use.
 Low/Medium/High/Ultra/Cinematic are ordered 0..4. Equal/not-equal and ordered
 comparisons select exactly one callback; the other is never invoked. HostPolicy,
 EngineEffects and PlatformPolicy identify the provenance, not interchangeable

@@ -1,6 +1,6 @@
 {
   "Lifecycle.QualityBranch": "Quality Branch",
-  "Lifecycle.QualityHelp": "Compares the immutable Host quality snapshot for this game tick only when a Signal arrives. Exactly one branch executes. Missing quality returns NotReady; unknown or unsupported quality is an explicit error. No default tier is inferred.",
+  "Lifecycle.QualityHelp": "An older card: use Branch with a Compare of Quality Tier in new effects. When a Signal arrives, sends it to True or False by comparing the game's quality tier. Without a tier from the game, the profile's default, then the project's, else High.",
   "Lifecycle.SignalCapture": "Capture Signal Value (Vector4)",
   "Lifecycle.SignalCaptureHelp": "Captures four finite, unitless user-defined numbers on each arrival. Wire its value to downstream inputs and its Signal to their execution path. Per-arrival owned snapshots survive FIFO branches; no engine object or pointer is retained. Use explicit conversions/Break for scalar, normal or color semantics. This is same-instance Signal context, not a cross-instance or asynchronous message.",
   "Lifecycle.PresetName": "Start / Loop / End",
