@@ -406,6 +406,8 @@ namespace LiberaFx.Unity
         }
 
         internal bool Built => built;
+        /// <summary>#549: its particles are gone: nothing is built until the next step.</summary>
+        internal void Forget() => built = false;
         // #479 Surface Edges: the Point Set (-1 none), the particles born up to this step, and the packed surface behind the rows of
         // PointRows (point_set::packSurface), which goes up when it changes.
         internal int SurfaceSet => draw.surfaceSet;

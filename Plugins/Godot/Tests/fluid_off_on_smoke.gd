@@ -6,9 +6,10 @@ extends "res://fluid_2d_gpu_smoke.gd"
 # off for one step only, while downloads of the steps before are still on their way. What the first step after that asks
 # for comes two frames later at the earliest, so nothing may come until then. "particles-stop-points.lfxp" and
 # "particles-stop-grid.lfxp" are the same for GPU particles that World Fields collect and that a Particle Field gathers; they
-# are born once, so the CPU may read nothing of them from the moment they are off. Fixtures: CommentImageSmokeTests
-# --world-field-fixtures <dir>. Requires LIBERAFX_GODOT_TEST_HOOKS.
+# are born once, so the CPU may read nothing of them from the moment they are off. "particles-stop-sets.lfxp" is
+# the same for the Point Sets that they publish. Fixtures: CommentImageSmokeTests --world-field-fixtures <dir>. Requires LIBERAFX_GODOT_TEST_HOOKS.
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
 const ROUNDS := 5
 
 var player: Variant
@@ -53,6 +54,10 @@ func run() -> void:
 	# The Crystal counts itself and the one point of the GPU particles; the reader of the Particle Field is inside them.
 	if not await seen(viewport, "particles-stop-points", 1.0) or not await seen(viewport, "particles-stop-grid", 0.0):
 		return
+	var briefly: bool = await sets(viewport, 1)
+	var longer: bool = await sets(viewport, 10)
+	if not check(briefly and longer, "particles-stop-sets: nothing of what it was before comes back"):
+		return
 	set_tier(-1)
 	print("PASS: a Godot fluid that is off and on again gives the CPU nothing old")
 	quit(0)
@@ -82,6 +87,45 @@ func cpu_reads(name: String) -> float:
 	var id := FileAccess.get_file_as_string("res://%s.txt" % name).strip_edges()
 	var values: PackedFloat64Array = player.call("_test_read_cpu_particles", id)
 	return values[7] if values.size() >= 10 else -1.0
+
+
+# The points, the lines and the events that GPU particles publish as Point Sets, as a particle of the CPU and one of the GPU
+# count them: 16 of each while they are on, none from the moment they are off (the CPU: one frame later).
+func sets(viewport: Variant, frames: int) -> bool:
+	const NAME := "particles-stop-sets"
+	player = load_player(viewport)
+	set_tier(2)
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % NAME)) == 0, "%s plays: %s" % [NAME, player.get_gpu_error()]):
+		return false
+	player.set_process_internal(false)
+	if not await step(2, 30):
+		return false
+	var before := set_counts(NAME)
+	if not await step(2, 1): # asks for the download that is late
+		return false
+	var off: Array[String] = []
+	var on: Array[String] = []
+	var gone := true
+	for frame in range(frames + 20):
+		if not await step(0 if frame < frames else 2, 1):
+			return false
+		var counts := set_counts(NAME)
+		(off if frame < frames else on).append(counts)
+		gone = gone and (counts.ends_with("/ 0 0 0") if frame == 0 else counts == "0 0 0 / 0 0 0")
+	print("%s, the points, lines and events of the CPU / the GPU: on %s; off %s; on again %s" % [NAME, before, ", ".join(off), ", ".join(on)])
+	player.stop()
+	player.queue_free()
+	return check(before == "16 16 16 / 16 16 16", "%s: all are read while they are on (%s)" % [NAME, before]) and gone
+
+
+func set_counts(name: String) -> String:
+	var cpu: PackedFloat64Array = player.call("_test_read_cpu_particles", FileAccess.get_file_as_string("res://%s.txt" % name).strip_edges())
+	for index in 2:
+		var gpu: Dictionary = player.call("_test_read_gpu_particles", index)
+		if gpu.get("result", -1) == 0 and gpu["capacity"] == 1 and cpu.size() >= 10:
+			var color := GpuParticles.color(gpu["state"].to_byte_array(), 0)
+			return "%d %d %d / %d %d %d" % [cpu[4], cpu[5], cpu[6], color.x, color.y, color.z]
+	return "not read"
 
 
 func step(tier: int, frames: int) -> bool:

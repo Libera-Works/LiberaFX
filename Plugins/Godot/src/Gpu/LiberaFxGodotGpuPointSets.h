@@ -52,7 +52,7 @@ struct GpuPointSetSnapshot {
     };
     std::vector<Install> installs;
     std::atomic<bool> readBack{false}; // main thread: a CPU reader reads the set
-    std::array<bool, Ring> pending{};
+    std::array<bool, Ring> pending{}, forgotten{}; // forgotten: in flight, and of a source that was switched off since
     std::mutex lock;
     std::vector<std::uint32_t> latest;
     bool fresh = false;
@@ -63,6 +63,9 @@ struct GpuPointSetSnapshot {
     void received(std::uint32_t slot, const std::uint32_t* words, std::size_t count);
     // Main thread: the newest region, once.
     auto consume(std::vector<std::uint32_t>& out) -> bool;
+    // Main thread (#549): the source is switched off and begins anew later, so no region that it had before comes back.
+    // `out`: the region of a source with nothing in it.
+    void forget(std::vector<std::uint32_t>& out);
 };
 
 // #399 (docs/design/fluid-spray.md): a Point Set that a water fills: particle records on the GPU, one for each block of its grid,
@@ -96,6 +99,9 @@ auto setupPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPip
 auto recordPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines,
     std::vector<Emitter>& emitters, const std::vector<GpuFluidPointSet*>& fluids) -> bool;
 void releaseFluidPointSet(godot::RenderingDevice& device, GpuFluidPointSet& fluid);
+
+// Render thread (#549), when a system stops: its sets are empty for the GPU readers, and so are the lines it built.
+auto clearPointSetPublishes(godot::RenderingDevice& device, Emitter& emitter) -> bool;
 
 // Render thread: Count -> Scan -> Write of one snapshot (also used by the verification hooks).
 auto recordPointSetSnapshot(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines,

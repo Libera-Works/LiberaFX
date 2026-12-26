@@ -6,6 +6,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuEffectAsset.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "DynamicRHI.h"
 #include "RenderingThread.h"
 #include "Engine/Texture2D.h"
@@ -355,7 +356,8 @@ bool FLiberaFlowMapTest::RunTest(const FString&)
 // What a step makes on the GPU can reach the CPU two ticks later at the earliest: the next step finds the read-back, and the tick after
 // it takes it. So nothing may come in the first two ticks after the fluid is on again. "particles-stop-points.lfxp" and
 // "particles-stop-grid.lfxp" (#549) are the same for GPU particles that World Fields collect and that a Particle Field gathers; they are
-// born once, so the CPU may read nothing of them from the moment they are off. Fixtures: `--world-field-fixtures`.
+// born once, so the CPU may read nothing of them from the moment they are off. "particles-stop-sets.lfxp" is the same for
+// the Point Sets that they publish. Fixtures: `--world-field-fixtures`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFluidOffAndOnTest, "Libera.Runtime.FluidOffAndOn",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -372,52 +374,75 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
     const auto previousTier = GetLiberaQualityTier();
     auto worlds = 0;
     enum class ERead { FluidGrid, Points, ParticleGrid };
-    // without: what the CPU particle of <name>.txt reads when there are no GPU particles; more while they are on.
-    const auto play = [&](const TCHAR* name, ERead what, double without = -1)
+    UWorld* world = nullptr;
+    AActor* actor = nullptr;
+    ULiberaEffectComponent* component = nullptr;
+    const auto tick = [&](int32 tier, int32 frames)
+    {
+        SetLiberaQualityTier(tier);
+        for (auto frame = 0; frame < frames; ++frame)
+        {
+            component->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 30.f);
+            LiberaTestFrame::EndAndWaitForGpu();
+        }
+    };
+    const auto start = [&](const TCHAR* name)
     {
         auto bytes = TArray<uint8>{};
-        if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp"))))) return;
+        if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp"))))) return false;
         auto* asset = NewObject<ULiberaSpawnableAsset>();
-        if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return;
+        if (!TestEqual(TEXT("Package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
             .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
             .ShouldSimulatePhysics(false).SetTransactional(false);
-        auto* world = UWorld::CreateWorld(EWorldType::Game, false, FName(*FString::Printf(TEXT("LiberaFluidOffWorld%d"), ++worlds)), nullptr, true, ERHIFeatureLevel::Num, &init);
-        if (!TestNotNull(TEXT("Isolated world"), world)) return;
-        auto* actor = world->SpawnActor<AActor>();
+        world = UWorld::CreateWorld(EWorldType::Game, false, FName(*FString::Printf(TEXT("LiberaFluidOffWorld%d"), ++worlds)), nullptr, true, ERHIFeatureLevel::Num, &init);
+        if (!TestNotNull(TEXT("Isolated world"), world)) return false;
+        actor = world->SpawnActor<AActor>();
         auto* root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
-        auto* component = NewObject<ULiberaEffectComponent>(actor);
+        component = NewObject<ULiberaEffectComponent>(actor);
         component->bAutoPlay = false;
         component->Package = asset;
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
-        const auto tick = [&](int32 tier, int32 frames)
-        {
-            SetLiberaQualityTier(tier);
-            for (auto frame = 0; frame < frames; ++frame)
-            {
-                component->TickComponent(1.f / 30.f, LEVELTICK_All, nullptr);
-                FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.f / 30.f);
-                LiberaTestFrame::EndAndWaitForGpu();
-            }
-        };
         SetLiberaQualityTier(2);
-        TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
-        auto reader = FString{};
+        return TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
+    };
+    const auto stop = [&](const TCHAR* name)
+    {
+        TestTrue(FString::Printf(TEXT("%s has no error (%s)"), name, *component->LastError), component->LastError.IsEmpty());
+        component->Stop();
+        component->DestroyComponent();
+        world->DestroyWorld(false);
+    };
+    const auto readerOf = [&](const TCHAR* name, FGuid& system)
+    {
+        auto id = FString{};
+        return TestTrue(TEXT("Read the id"), FFileHelper::LoadFileToString(id, *FPaths::Combine(directory, FString(name) + TEXT(".txt")))) &&
+            TestTrue(TEXT("The id parses"), FGuid::Parse(id.TrimStartAndEnd(), system));
+    };
+    // The colour of the first particle of a CPU system.
+    const auto read = [&](const FGuid& system, FVector4& color)
+    {
+        auto* playback = actor->FindComponentByClass<ULiberaSpawnableComponent>();
+        auto particle = uint64{};
+        double x, y, z, sx, sy;
+        return TestNotNull(TEXT("The effect's playback"), playback) && TestEqual(TEXT("Read the particle"),
+            playback->ReadCpuParticleAt(system, 0, particle, x, y, z, color.X, color.Y, color.Z, color.W, sx, sy), ELiberaRuntimeResult::Ok);
+    };
+    // without: what the CPU particle of <name>.txt reads when there are no GPU particles; more while they are on.
+    const auto play = [&](const TCHAR* name, ERead what, double without = -1)
+    {
+        if (!start(name)) return;
         auto system = FGuid{};
-        if (without >= 0 && !(TestTrue(TEXT("Read the id"), FFileHelper::LoadFileToString(reader, *FPaths::Combine(directory, FString(name) + TEXT(".txt")))) &&
-            TestTrue(TEXT("The id parses"), FGuid::Parse(reader.TrimStartAndEnd(), system)))) return;
+        if (without >= 0 && !readerOf(name, system)) return;
         const auto seen = [&](bool on, const TCHAR* when)
         {
-            if (without < 0) return;
-            auto* playback = actor->FindComponentByClass<ULiberaSpawnableComponent>();
-            auto particle = uint64{};
-            double x, y, z, r, g, b, a, sx, sy;
-            if (!TestNotNull(TEXT("The effect's playback"), playback) ||
-                !TestEqual(TEXT("Read the particle"), playback->ReadCpuParticleAt(system, 0, particle, x, y, z, r, g, b, a, sx, sy), ELiberaRuntimeResult::Ok)) return;
-            TestTrue(FString::Printf(TEXT("%s, %s: the CPU reads %f"), name, when, a), on ? a > without + .01 : a == without);
+            auto color = FVector4{};
+            if (without < 0 || !read(system, color)) return;
+            TestTrue(FString::Printf(TEXT("%s, %s: the CPU reads %f"), name, when, color.W), on ? color.W > without + .01 : color.W == without);
         };
         tick(2, 60);
         seen(true, TEXT("on"));
@@ -463,16 +488,56 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
             if (what == ERead::Points && without >= 0) // only a read-back with points in it is counted, and none is born again
                 TestEqual(FString::Printf(TEXT("%s: no points after that"), name), delivered(fluids[index]), off[index]);
             else TestTrue(TEXT("Then it is read back again"), delivered(fluids[index]) > off[index]);
-        TestTrue(FString::Printf(TEXT("%s has no error (%s)"), name, *component->LastError), component->LastError.IsEmpty());
-        component->Stop();
-        component->DestroyComponent();
-        world->DestroyWorld(false);
+        stop(name);
+    };
+    // The points, the lines and the events that GPU particles publish as Point Sets, as a particle of the CPU and one of the GPU count them: 16 of
+    // each while they are on, none from the moment they are off (the CPU: one frame later).
+    const auto sets = [&](int32 frames)
+    {
+        const auto* name = TEXT("particles-stop-sets");
+        auto system = FGuid{};
+        if (!readerOf(name, system) || !start(name)) return;
+        ULiberaGpuEffectRuntime* watch = nullptr;
+        auto objects = TArray<UObject*>{};
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+        for (auto* object : objects)
+            if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && runtime->GetPointSetPublishCount() == 0) watch = runtime;
+        const auto counts = [&](int32 tier)
+        {
+            tick(tier, 1);
+            auto cpu = FVector4{};
+            auto bytes = TArray<uint8>{};
+            auto report = FString{};
+            if (!watch || !read(system, cpu) || !watch->ReadParticlesForTest(1, bytes, report)) return FString(TEXT("not read: ")) + report;
+            const auto gpu = liberafx::gpu::readGpuParticle(bytes.GetData(), 0);
+            return FString::Printf(TEXT("%.0f %.0f %.0f / %.0f %.0f %.0f"), cpu.X, cpu.Y, cpu.Z, gpu.color[0], gpu.color[1], gpu.color[2]);
+        };
+        tick(2, 30);
+        const auto before = counts(2);
+        auto off = TArray<FString>{}, on = TArray<FString>{};
+        for (auto frame = 0; frame < frames; ++frame) off.Add(counts(0));
+        for (auto frame = 0; frame < 20; ++frame) on.Add(counts(2));
+        AddInfo(FString::Printf(TEXT("%s, the points, lines and events of the CPU / the GPU: on %s; off %s; on again %s"), name, *before,
+            *FString::Join(off, TEXT(", ")), *FString::Join(on, TEXT(", "))));
+        TestEqual(TEXT("All are read while they are on"), before, FString(TEXT("16 16 16 / 16 16 16")));
+        TestTrue(FString::Printf(TEXT("The GPU counts none at once: %s"), *off[0]), off[0].EndsWith(TEXT("/ 0 0 0")));
+        off.RemoveAt(0);
+        off.Append(on);
+        for (const auto& value : off)
+            if (value != TEXT("0 0 0 / 0 0 0"))
+            {
+                AddError(FString::Printf(TEXT("%s: something of what it was before is read after it was off, %d frames: %s"), name, frames, *value));
+                break;
+            }
+        stop(name);
     };
     play(TEXT("fluid-stop-grid"), ERead::FluidGrid);
     play(TEXT("fluid-stop-points"), ERead::Points);
     // #549: GPU particles. The Crystal counts itself and their one point; the other reads a Particle Field of them.
     play(TEXT("particles-stop-points"), ERead::Points, 1);
     play(TEXT("particles-stop-grid"), ERead::ParticleGrid, 0);
+    sets(1);
+    sets(10);
     SetLiberaQualityTier(previousTier);
     return !HasAnyErrors();
 }

@@ -91,6 +91,11 @@ public:
 
     // Game thread: the newest read-back region (Desc.RegionWords words), once.
     bool Consume(TArray<uint32>& words);
+    // #549: the source is switched off and begins anew later: an empty set for the GPU readers, and no region that it had
+    // before comes back. Stop: game thread, before the render thread's Forget; `words` is the region of a source with
+    // nothing in it. Consume gives nothing between the two.
+    void Stop(TArray<uint32>& words);
+    void Forget(FRDGBuilder& graph);
 
 private:
     FRDGBufferRef Snapshot(FRDGBuilder& graph, TRefCountPtr<FRDGPooledBuffer>& stored, uint32 words, const TCHAR* name);
@@ -100,12 +105,14 @@ private:
     TRefCountPtr<FRDGPooledBuffer> Region, Scratch;
     TUniquePtr<FRHIGPUBufferReadback> Readbacks[Ring];
     bool bPending[Ring] = {};
+    bool bForgotten[Ring] = {}; // in flight, and of a source that was switched off since
     uint32 Enqueued[Ring] = {};
     uint32 Sequence = 0;
     // Shared with the game thread under Lock.
     FCriticalSection Lock;
     TArray<uint32> Words;
     bool bFresh = false;
+    bool bStopping = false;
 };
 
 // Render thread: the world field data of a reader, uploaded only up to Core's first GPU-written word (pack header word

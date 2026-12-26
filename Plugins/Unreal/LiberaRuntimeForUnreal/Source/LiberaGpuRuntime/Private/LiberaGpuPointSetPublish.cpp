@@ -27,15 +27,18 @@ void FLiberaGpuPointSetPublish::TakeReadbacks()
         if (bPending[index] && Readbacks[index]->IsReady() && (newest < 0 || Enqueued[index] > Enqueued[newest])) newest = index;
     if (newest < 0) return;
     const auto bytes = Desc.RegionWords * 4u;
-    if (const auto* data = static_cast<const uint32*>(Readbacks[newest]->Lock(bytes)))
+    if (!bForgotten[newest])
     {
-        FScopeLock scope(&Lock);
-        Words = TArray<uint32>(data, int32(Desc.RegionWords));
-        bFresh = true;
+        if (const auto* data = static_cast<const uint32*>(Readbacks[newest]->Lock(bytes)))
+        {
+            FScopeLock scope(&Lock);
+            Words = TArray<uint32>(data, int32(Desc.RegionWords));
+            bFresh = true;
+        }
+        Readbacks[newest]->Unlock();
     }
-    Readbacks[newest]->Unlock();
     for (int32 index = 0; index < Ring; ++index)
-        if (bPending[index] && Enqueued[index] <= Enqueued[newest]) bPending[index] = false;
+        if (bPending[index] && Enqueued[index] <= Enqueued[newest]) bPending[index] = bForgotten[index] = false;
 }
 
 void FLiberaGpuPointSetPublish::AddSnapshotPasses(FRDGBuilder& graph, FRDGBufferRef particles, const FLiberaGpuTopology* topology,
@@ -123,10 +126,28 @@ bool FLiberaGpuPointSetPublish::AddInstallPass(FRDGBuilder& graph, FRDGBufferRef
 bool FLiberaGpuPointSetPublish::Consume(TArray<uint32>& words)
 {
     FScopeLock scope(&Lock);
-    if (!bFresh) return false;
+    if (!bFresh || bStopping) return false;
     words = Words;
     bFresh = false;
     return true;
+}
+
+void FLiberaGpuPointSetPublish::Stop(TArray<uint32>& words)
+{
+    auto region = std::vector<uint32>{};
+    if (Desc.Topology < 0) liberafx::gpu_point_set::publishParticles(nullptr, 0, Desc.Points, region, Desc.Events);
+    else liberafx::gpu_point_set::publishTopology(nullptr, 0, nullptr, 0, Desc.Slots, Desc.Points, Desc.Primitives, region);
+    words = TArray<uint32>(region.data(), int32(region.size()));
+    FScopeLock scope(&Lock);
+    bStopping = true;
+}
+
+void FLiberaGpuPointSetPublish::Forget(FRDGBuilder& graph)
+{
+    if (Region) AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(Region)), 0u);
+    for (int32 index = 0; index < Ring; ++index) bForgotten[index] = bPending[index];
+    FScopeLock scope(&Lock);
+    bFresh = bStopping = false;
 }
 
 FRDGBufferRef AddLiberaGpuWorldFieldUpload(FRDGBuilder& graph, const TArray<uint32>* words,

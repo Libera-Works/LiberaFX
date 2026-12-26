@@ -251,6 +251,9 @@ public:
     static void RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes);
     void SetPointSetReadBack(int32 index, bool readBack);
     bool ConsumePointSet(int32 index, TArray<uint32>& words);
+    // #549: the system is switched off (quality tier) and begins anew later: the set is empty for its GPU readers, `words`
+    // is the empty region for the CPU's, and nothing that it had before comes back.
+    void StopPointSet(int32 index, TArray<uint32>& words);
     // Tests: the CPU hand-offs Core accepted (counted by the caller) and the readbacks queued, per publish.
     void CountPointSetHandOff(int32 index);
     int32 GetPointSetHandOffs(int32 index) const;

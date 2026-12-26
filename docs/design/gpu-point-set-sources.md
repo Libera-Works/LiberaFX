@@ -90,6 +90,7 @@ Every engine keeps one World Field data copy per GPU system (it writes the consu
 1. **Snapshot** (each source, before any system of the scope steps this frame): `GpuPointSetParticles` (or `GpuPointSetTopology` over the built topology) runs Count → Scan → Write into the source's persistent snapshot buffer (`regionWords + scratchWords` words). Count and Write take a chunk of 64 slots per thread; Scan is one thread over the chunks, so the order is deterministic without atomics.
 2. **Install** (each GPU system of the scope that has World Field data, after its upload, before it steps): `GpuPointSetInstall` copies the snapshot's region into that system's buffer at the set's region and writes header words 0, 1 and 10. It finds the block (word 26) and the header itself; a reader without the block or the set does nothing.
 3. **Readback** (only when `…_gpu_point_set_read_back` says so): an async copy of the snapshot's region, ring of 3; the owner thread hands finished regions to `…_set_gpu_point_set` before the next advance.
+4. **Stop** (#549: a GPU system set to Stop, in the first frame in which its quality tier is off): its sets are empty for as long as it is off. The snapshot is cleared and not made again, the CPU readers get an empty region at once, and a read-back that is on its way is dropped. The lines and events of the last step are forgotten too, so the first snapshot after it is on again holds nothing of what was before.
 
 Per engine:
 
@@ -109,6 +110,7 @@ Per engine:
 - .NET `--gpu-point-set-sources`: the node accepts GPU systems and GPU topologies, package kinds 9/10 and flags, `pointSetPublishes` and publish-only topology draws, errors (Weight, Point Attributes, another scope, too many), the card note, and a native host: the block reservation, word 27, a hand-over region read by a CPU particle system.
 - Engines: `gpu-point-set-source.lfxp` (a GPU system publishes 16 particles, a GPU reader copies point i, a CPU reader copies point i through the readback): Unreal `Libera.Runtime.GpuPointSetSource`, Godot `gpu_point_set_source_smoke.gd`, Unity `LiberaGpuPointSetSourceVerification`.
   - Readback latency (#228): Godot and Unity run real frames, where the asynchronous readback arrives later when the machine is busy (Unity: frame 3–4 alone, 9 seen while other engines built). Their checks therefore wait until Swarm Points has been handed over at least twice and report the first frame, with a 240-frame budget that only catches a readback that never comes. Unreal blocks until the GPU is idle after each test frame, so its 6-frame bound does not depend on load and stays.
+  - A source that stops (#549): `particles-stop-sets.lfxp` (points, lines and events, read on the CPU and on the GPU) in Unreal `Libera.Runtime.FluidOffAndOn`, Godot `fluid_off_on_smoke.gd` and Unity `LiberaFluidOffAndOnVerification`.
 
 ## 7. Progress
 

@@ -92,6 +92,24 @@ bool ULiberaGpuEffectRuntime::ConsumePointSet(int32 index, TArray<uint32>& words
     return State && State->PointSetPublishes.IsValidIndex(index) && State->PointSetPublishes[index]->Consume(words);
 }
 
+void ULiberaGpuEffectRuntime::StopPointSet(int32 index, TArray<uint32>& words)
+{
+    check(IsInGameThread());
+    if (!State || !State->PointSetPublishes.IsValidIndex(index)) return;
+    State->PointSetPublishes[index]->Stop(words);
+    ENQUEUE_RENDER_COMMAND(LiberaGpuStopPointSet)([state = State, index](FRHICommandListImmediate& commands)
+    {
+        const auto& publish = state->PointSetPublishes[index];
+        FRDGBuilder graph(commands);
+        publish->Forget(graph);
+        // What the last step left for the next snapshot: the lines it built and the events it recorded.
+        if (state->Topologies.IsValidIndex(publish->Desc.Topology)) state->Topologies[publish->Desc.Topology].bBuilt = false;
+        const auto& events = state->ParticleResources->Events;
+        if (publish->Desc.Events != 0 && events) AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(events)), 0u);
+        graph.Execute();
+    });
+}
+
 void ULiberaGpuEffectRuntime::CountPointSetHandOff(int32 index)
 {
     if (index < 0 || index >= 64) return;

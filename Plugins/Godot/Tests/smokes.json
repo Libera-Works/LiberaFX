@@ -2636,6 +2636,14 @@
         {
           "from": "wf/particles-stop-grid.txt",
           "to": "particles-stop-grid.txt"
+        },
+        {
+          "from": "wf/particles-stop-sets.lfxp",
+          "to": "particles-stop-sets.lfxp"
+        },
+        {
+          "from": "wf/particles-stop-sets.txt",
+          "to": "particles-stop-sets.txt"
         }
       ],
       "repoFiles": [
@@ -2653,7 +2661,7 @@
       "args": [],
       "timeoutSeconds": 180,
       "testHooks": true,
-      "$comment": "#549: a fluid that is off for one step and on again gives CPU Fields nothing that was still on its way."
+      "$comment": "#549: a fluid that is off for one step and on again gives CPU Fields nothing that was still on its way; the same for GPU particles and their Point Sets."
     },
     "gpu_fluid_smoke": {
       "files": [

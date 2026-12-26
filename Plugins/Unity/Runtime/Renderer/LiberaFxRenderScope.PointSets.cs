@@ -37,16 +37,19 @@ namespace LiberaFx.Unity
             {
                 if (!gpu || gpu.PointSetPublishCount == 0) continue;
                 any = true;
+                var stopped = gpuDrawTransforms.TryGetValue(gpu, out var prepared) && SystemStopped(host, gpu, prepared.nodeId);
+                if (stopped && !gpu.QualityStopped) gpu.StopPointSets(); // #549: its sets are empty from now on
                 // Regions read back in earlier frames reach CPU readers before the next advance (2-3 frames late).
                 for (var index = 0; index < gpu.PointSetPublishCount; ++index)
                 {
                     var publish = gpu.PointSetPublish(index);
-                    if (!publish.Consume(out var words)) continue;
+                    if (!publish.Consume(out var words) || !host.GpuPointSetReadBack(scopeContainer, scopeInstance, publish.Set)) continue;
                     var result = host.SetGpuPointSet(scopeContainer, scopeInstance, publish.Set, words);
                     publish.RecordHandOff(result);
                     if (result != NativeResult.Ok)
                         throw new InvalidOperationException("Cannot hand a GPU Point Set to its CPU readers: " + result + ".");
                 }
+                if (stopped) continue;
                 gpu.SnapshotPointSets();
                 for (var index = 0; index < gpu.PointSetPublishCount; ++index)
                 {

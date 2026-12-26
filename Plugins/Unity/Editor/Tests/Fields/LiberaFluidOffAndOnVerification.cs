@@ -13,6 +13,7 @@ namespace LiberaFx.Unity.Editor
     /// a Field reads, "fluid-stop-points.lfxp" a Fluid 3D whose dense cells World Fields collect; in both the fluids are off on Low.
     /// "particles-stop-points.lfxp" and "particles-stop-grid.lfxp" are the same for GPU particles that World Fields collect and that a
     /// Particle Field gathers; they are born once, so the CPU may read nothing of them from the moment they are off.
+    /// "particles-stop-sets.lfxp" is the same for the Point Sets that they publish.
     /// The step before the fluid goes off asks for a read-back, which is fetched only after that. Fixtures: CommentImageSmokeTests
     /// --world-field-fixtures DIR; set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES=DIR. Exits the Editor (0 = pass).
     /// </summary>
@@ -37,6 +38,7 @@ namespace LiberaFx.Unity.Editor
                 // The Crystal counts itself and the one point of the GPU particles; the reader of the Particle Field is inside them.
                 Seen(directory, "particles-stop-points", value => value == 2, value => value == 1);
                 Seen(directory, "particles-stop-grid", value => value > .01, value => value == 0);
+                Require(Sets(directory, 1) & Sets(directory, 10), "particles-stop-sets: nothing of what it was before comes back");
                 Debug.Log("PASS: a Unity fluid that is off and on again gives the CPU nothing old");
             }
             catch (Exception error)
@@ -110,6 +112,35 @@ namespace LiberaFx.Unity.Editor
                 }
             effect.Stop();
             UnityEngine.Object.DestroyImmediate(owner);
+        }
+
+        // The points, the lines and the events that GPU particles publish as Point Sets, as a particle of the CPU and one of the GPU count them:
+        // 16 of each while they are on, none from the moment they are off (the CPU: one frame later), as none is born again.
+        static bool Sets(string directory, int frames)
+        {
+            const string name = "particles-stop-sets";
+            var owner = Play(directory, name);
+            var reader = new NativeSignal(File.ReadAllText(Path.Combine(directory, name + ".txt")).Trim()).Id;
+            var watch = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>(true).Single(gpu => gpu.PointSetPublishCount == 0);
+            var seen = new LiberaGpuParticle[watch.Capacity];
+            string Counts(int tier)
+            {
+                Step(tier);
+                AsyncGPUReadback.WaitAllRequests();
+                Require(effect.InspectCpuParticle(reader, 0, out var particle) == NativeResult.Ok, name + ": the reader can be read.");
+                watch.ReadbackForDiagnostics(seen);
+                return $"{particle.ColorR:0} {particle.ColorG:0} {particle.ColorB:0} / {seen[0].Color.x:0} {seen[0].Color.y:0} {seen[0].Color.z:0}";
+            }
+            var counts = "";
+            for (var frame = 0; frame < 30; ++frame) counts = Counts(2);
+            Step(2); // asks for the read-back that is late
+            var off = Enumerable.Range(0, frames).Select(_ => Counts(0)).ToArray();
+            var on = Enumerable.Range(0, 20).Select(_ => Counts(2)).ToArray();
+            Debug.Log($"{name}, the points, lines and events of the CPU / the GPU: on {counts}; off {string.Join(", ", off)}; on again {string.Join(", ", on)}");
+            Require(counts == "16 16 16 / 16 16 16", $"{name}: all are read while they are on: {counts}");
+            effect.Stop();
+            UnityEngine.Object.DestroyImmediate(owner);
+            return off[0].EndsWith("/ 0 0 0") && off.Skip(1).Concat(on).All(value => value == "0 0 0 / 0 0 0");
         }
 
         static void Step(int tier)

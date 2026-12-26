@@ -5,19 +5,23 @@
 bool FLiberaSpawnableRenderState::FImpl::PublishGpuPointSets(FInstance& instance)
 {
     auto runtimes = TArray<ULiberaGpuEffectRuntime*, TInlineAllocator<8>>{};
+    auto stopping = TArray<bool, TInlineAllocator<8>>{}; // #549: off since this frame, and empty from now on
     auto sources = 0;
     for (auto index = 0; index < instance.Gpu.Num(); ++index)
     {
         if (!instance.GpuRuntimeIsFluid.IsValidIndex(index) || instance.GpuRuntimeIsFluid[index] || !instance.Gpu[index].IsValid())
             continue;
         runtimes.Add(instance.Gpu[index].Get());
+        stopping.Add(!runtimes.Last()->IsQualityStopped() && instance.GpuRuntimeNodeIds.IsValidIndex(index) &&
+            Owner.IsGpuSystemStopped(instance.Container, instance.GpuRuntimeNodeIds[index]));
         sources += instance.Gpu[index]->GetPointSetPublishCount();
     }
     if (sources == 0) return true;
     // Set indices are the scope's Point Set table: every GPU reader of the scope installs every source of the scope.
     const auto scope = instance.Container.IsValid() ? instance.Id : 0;
-    for (auto* runtime : runtimes)
+    for (auto system = 0; system < runtimes.Num(); ++system)
     {
+        auto* runtime = runtimes[system];
         runtime->SetPointSetScope(runtimes);
         for (auto index = 0; index < runtime->GetPointSetPublishCount(); ++index)
         {
@@ -29,7 +33,9 @@ bool FLiberaSpawnableRenderState::FImpl::PublishGpuPointSets(FInstance& instance
             // Read back only while a CPU reader reads the set; a region arrives 2-3 frames after its snapshot.
             runtime->SetPointSetReadBack(index, wanted);
             auto words = TArray<uint32>{};
-            if (!runtime->ConsumePointSet(index, words) || !wanted) continue;
+            if (stopping[system]) runtime->StopPointSet(index, words);
+            else if (!runtime->ConsumePointSet(index, words)) continue;
+            if (!wanted) continue;
             const auto result = Owner.SetGpuPointSet(instance.Container, scope, set, words.GetData(), words.Num());
             if (result != ELiberaRuntimeResult::Ok)
                 return Fail(TEXT("Core rejected a read-back GPU Point Set region."), result);

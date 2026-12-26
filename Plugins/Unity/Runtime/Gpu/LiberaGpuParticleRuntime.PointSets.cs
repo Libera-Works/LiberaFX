@@ -69,13 +69,28 @@ namespace LiberaFx.Unity
                     publish.SnapshotParticles(publish.Payload.events != 0 ? events : resources.particles);
                 }
             }
-            // #175: the snapshots read what the last frame recorded; this frame's steps start from no events.
-            if (events != null)
+            ClearEvents(); // #175: the snapshots read what the last frame recorded; this frame's steps start from no events.
+        }
+
+        /// <summary>#549: the system is switched off and begins anew later: its sets are empty for the readers on the GPU and on the
+        /// CPU, and nothing that it had before comes back.</summary>
+        internal void StopPointSets()
+        {
+            if (!IsConfigured || resources == null) return;
+            foreach (var publish in pointSetPublishes)
             {
-                simulate.SetBuffer(clearEventsKernel, EventsId, events);
-                simulate.SetInt(CapacityId, events.count / 2); // the kernel clears 2 x Capacity copies; every step sets its own
-                simulate.Dispatch(clearEventsKernel, (events.count + 63) / 64, 1, 1);
+                publish.Stop();
+                if (publish.Payload.IsTopology) topologies[(int)publish.Payload.topology].Forget();
             }
+            ClearEvents();
+        }
+
+        void ClearEvents()
+        {
+            if (events == null) return;
+            simulate.SetBuffer(clearEventsKernel, EventsId, events);
+            simulate.SetInt(CapacityId, events.count / 2); // the kernel clears 2 x Capacity copies; every step sets its own
+            simulate.Dispatch(clearEventsKernel, (events.count + 63) / 64, 1, 1);
         }
 
         /// <summary>Tests (#175): snapshots one Event Points publish from the copies the last step recorded (without the

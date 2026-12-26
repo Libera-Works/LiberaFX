@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace liberafx::godot_adapter::gpu_detail {
 
@@ -158,8 +159,9 @@ auto particleBindings(const RID& particles, const GpuPointSetSnapshot& snapshot)
 void GpuPointSetSnapshot::received(std::uint32_t slot, const std::uint32_t* words, std::size_t count)
 {
     std::lock_guard<std::mutex> guard(lock);
+    const auto dropped = slot < Ring && std::exchange(forgotten[slot], false);
     if (slot < Ring) pending[slot] = false;
-    if (count < config.regionWords) return;
+    if (dropped || count < config.regionWords) return;
     latest.assign(words, words + config.regionWords);
     fresh = true;
 }
@@ -170,6 +172,28 @@ auto GpuPointSetSnapshot::consume(std::vector<std::uint32_t>& out) -> bool
     if (!fresh) return false;
     out = latest;
     fresh = false;
+    return true;
+}
+
+void GpuPointSetSnapshot::forget(std::vector<std::uint32_t>& out)
+{
+    if (config.particles()) gpu_point_set::publishParticles(nullptr, 0, config.points, out, config.events);
+    else gpu_point_set::publishTopology(nullptr, 0, nullptr, 0, config.slots, config.points, config.primitives, out);
+    std::lock_guard<std::mutex> guard(lock);
+    forgotten = pending;
+    fresh = false;
+}
+
+auto clearPointSetPublishes(RenderingDevice& device, Emitter& emitter) -> bool
+{
+    auto& resources = emitter.particleResources();
+    for (const auto& snapshot : resources.pointSetSnapshots)
+    {
+        if (device.buffer_clear(snapshot->region, 0, snapshot->config.regionWords * 4u) != OK) return false;
+        if (snapshot->config.particles()) continue;
+        const auto& counters = resources.topologies[snapshot->config.topology].counters;
+        if (device.buffer_clear(counters, 0, 32) != OK) return false;
+    }
     return true;
 }
 
@@ -284,6 +308,11 @@ auto recordPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines
         {
             auto& snapshot = *shared;
             any = true;
+            if (source.qualityStopped) // #549: an empty set for as long as it is off
+            {
+                if (!source.stopCleared && !clearPointSetPublishes(device, source)) return false;
+                continue;
+            }
             // The source as it was at the end of the previous frame: nothing of this frame has stepped yet.
             if (!recordPointSetSnapshot(device, pipelines, snapshot)) return false;
             if (!snapshot.readBack.load()) continue;
@@ -385,8 +414,10 @@ auto handOffPointSets(SpawnableHost& host, std::vector<Emitter>& emitters, Strin
             if (asked != Result::Ok && asked != Result::InvalidHandle)
                 return fail(error, "Cannot ask whether CPU readers read a GPU Point Set", asked);
             snapshot.readBack.store(asked == Result::Ok && wanted);
-            // Regions arrive 2-3 frames late; one nobody reads any more is dropped.
-            if (!snapshot.consume(region) || !snapshot.readBack.load()) continue;
+            // Regions arrive 2-3 frames late; one nobody reads any more is dropped. #549: a source that stops hands an empty one.
+            if (emitter.qualityStopped && !emitter.stopCleared) snapshot.forget(region);
+            else if (!snapshot.consume(region)) continue;
+            if (!snapshot.readBack.load()) continue;
             const auto handed = host.setGpuPointSet(scope, snapshot.config.set, region.data(), region.size());
             if (handed != Result::Ok)
                 return fail(error, "Cannot hand a read-back GPU Point Set to CPU readers", handed);

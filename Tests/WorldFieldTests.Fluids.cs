@@ -136,10 +136,72 @@ internal static partial class WorldFieldTests
         density = Reader("ReadDensity", density, "Density", ("force", "x"), ("force", "y"), ("force", "z"), ("influence", null));
         density = OwnerPlaced(Staying(density with { Nodes = [.. density.Nodes, GatherSparks()], AutoDestroyWhenIdle = false }));
         WriteStoppingParticles(directory, "grid", density, density.Nodes.Single(node => node.Name == "ReadDensity").Id);
+        // particles-stop-sets.lfxp: the same for Point Sets. The 16 particles of the GPU's Swarm are the points of one set, their chain the lines of
+        // another and the event that each fires in every step a third. The CPU's ReadSets and the GPU's WatchSets (its only particle) have the three
+        // numbers of points as red, green and blue.
+        var sets = ParticleSamples.GpuPointSetSources();
+        var echo = sets.Nodes.Single(node => node.Name == "Echo").Id;
+        const string fired = "Swarm events";
+        var events = Node(PointSetTable.EventsKind, Parameter("system", "string", ParticleSamples.GpuPointSetSwarm), Parameter("events", "string", "emitted"));
+        var eventsOut = Node(PointSetTable.OutputKind, Parameter("name", "string", fired));
+        var readSets = System("ReadSets", (_, _, _, _) => { }, (_, output, nodes, edges) =>
+        {
+            var points = Node("PointSetInfo", Parameter("pointSet", "string", ParticleSamples.GpuPointSetPoints));
+            var lines = Node("PointSetInfo", Parameter("pointSet", "string", ParticleSamples.GpuPointSetLines));
+            var emitted = Node("PointSetInfo", Parameter("pointSet", "string", fired));
+            var rgba = Node("ComposeVector4");
+            var color = Node("Vector4ToColor");
+            nodes.AddRange([points, lines, emitted, rgba, color]);
+            edges.AddRange([new(points.Id, rgba.Id, "r", "pointCount"), new(lines.Id, rgba.Id, "g", "pointCount"),
+                new(emitted.Id, rgba.Id, "b", "pointCount"), new(rgba.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color")]);
+        });
+        sets = Staying(sets with
+        {
+            Nodes = [.. sets.Nodes.Where(node => node.Name != "Echo").Select(node => node.Name switch
+            {
+                ParticleSamples.GpuPointSetCopy => WithUpdate(node, 1, $$"""
+                    @Color = float4(pointSetCount("{{ParticleSamples.GpuPointSetPoints}}:points"), pointSetCount("{{ParticleSamples.GpuPointSetLines}}:points"),
+                        pointSetCount("{{fired}}:points"), 1);
+                    @Velocity = float3(0, 0, 0);
+                    """) with { Name = "WatchSets" },
+                ParticleSamples.GpuPointSetSwarm => WithUpdate(node, 16, "let fired = emitEvent(1); @Velocity = float3(0, 0, 0);"),
+                "Attribute Graph" => node with
+                {
+                    ChildGraph = node.ChildGraph! with
+                    {
+                        Nodes = [.. node.ChildGraph.Nodes, events, eventsOut],
+                        Connections = [.. node.ChildGraph.Connections, new(events.Id, eventsOut.Id, "model", "points")]
+                    }
+                },
+                _ => node
+            }), readSets],
+            Connections = [.. sets.Connections.Where(edge => edge.SourceNodeId != echo && edge.TargetNodeId != echo)], AutoDestroyWhenIdle = false
+        });
+        WriteStoppingParticles(directory, "sets", sets, readSets.Id, ParticleSamples.GpuPointSetSwarm);
+    }
+
+    // A GPU Particle with another Update and as many particles.
+    private static GraphNodeSnapshot WithUpdate(GraphNodeSnapshot system, int particles, string update)
+    {
+        var state = GpuParticleEditorService.ReadState(system);
+        state = state with
+        {
+            Program = state.Program with
+            {
+                Capacity = particles == 1 ? 1u : state.Program.Capacity, InitialBurst = (uint)particles,
+                Kernels = [state.Program.Kernels[0], GpuDsl.Compile(update, "update", KernelStage.Update)]
+            }
+        };
+        return system with
+        {
+            ChildGraph = new GraphSnapshot([ParticleEmission.Create(system.Id, 0, particles)], []),
+            Parameters = [.. system.Parameters!.Where(item => item.Id != GpuParticleEditorService.ParameterId),
+                new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]
+        };
     }
 
     // The effect with its GPU Particle set to Stop and off on Low, and the id of the CPU system that a test reads.
-    private static void WriteStoppingParticles(string directory, string name, GraphSnapshot graph, Guid reader)
+    private static void WriteStoppingParticles(string directory, string name, GraphSnapshot graph, Guid reader, string? system = null)
     {
         // Only what draws has a row in Quality Profiles: the renderer card that a new GPU Particle has.
         graph = RibbonTestGraphs.Direct(graph with
@@ -147,7 +209,7 @@ internal static partial class WorldFieldTests
             Nodes = [.. graph.Nodes.Select(node => node.Kind.Value != "GpuParticle" ? node
                 : node with { ChildGraph = GpuRenderGraph.Synchronize(node.ChildGraph, GpuParticleEditorService.ReadState(node), node.Id) })]
         });
-        var gpu = DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Select(place => place.Row.Node).First(node => node.Kind.Value == "GpuParticle");
+        var gpu = DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Select(place => place.Row.Node).First(node => node.Kind.Value == "GpuParticle" && (system is null || node.Name == system));
         graph = DrawLevelsEdits.SetTierOn(DrawLevelsEdits.SetStop(graph, gpu.Id, true), gpu.Id, 0, false);
         File.WriteAllBytes(Path.Combine(directory, $"particles-stop-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         File.WriteAllText(Path.Combine(directory, $"particles-stop-{name}.txt"), $"{reader:D}");

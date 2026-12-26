@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
         readonly ComputeShader publish, install;
         readonly int countKernel, scanKernel, writeKernel, installKernel;
         GraphicsBuffer region, scratch;
-        int pending;
+        int pending, run; // run: the times it was stopped
         uint[] newest = Array.Empty<uint>();
         bool fresh, disposed, snapshotted;
 
@@ -149,13 +149,29 @@ namespace LiberaFx.Unity
             if (disposed || !snapshotted || pending >= Ring || !SystemInfo.supportsAsyncGPUReadback) return; // never wait
             ++pending;
             ++ReadbackRequests;
-            AsyncGPUReadback.Request(region, Received);
+            var asked = run;
+            AsyncGPUReadback.Request(region, request => Received(request, asked));
         }
 
-        void Received(AsyncGPUReadbackRequest request)
+        /// <summary>#549: the source is switched off and begins anew later: an empty region for the GPU readers and, by the next
+        /// Consume, for the CPU's; no region that it had before comes back.</summary>
+        internal void Stop()
+        {
+            if (disposed) return;
+            ++run;
+            // As the kernels write it for a source with nothing in it (Core gpu_point_set::decode checks this header).
+            newest = new uint[payload.regionWords];
+            newest[3] = payload.points;
+            newest[4] = payload.primitives;
+            newest[5] = payload.IsTopology ? 1u : payload.events == LiberaGpuPointSetPublishPayload.EventLinks ? 2u : 0u;
+            region.SetData(newest);
+            fresh = true;
+        }
+
+        void Received(AsyncGPUReadbackRequest request, int asked)
         {
             --pending;
-            if (disposed || request.hasError) return;
+            if (disposed || asked != run || request.hasError) return;
             var data = request.GetData<uint>();
             if (data.Length < payload.regionWords) return;
             if (newest.Length != payload.regionWords) newest = new uint[payload.regionWords];
