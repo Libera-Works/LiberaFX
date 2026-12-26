@@ -39,7 +39,7 @@ internal static class SparkPortalTests
         ProceduralTexturePreviewFrame Window(float part, int size)
         {
             var recipe = ProceduralResourceSchema.ReadEffective(material);
-            Set("View", 0, .5f * part); Set("View", 1, .6f * part); Set("View", 2, .045f); Set("View", 3, -.08f); // the moon is close to the edge of the half ring
+            Set("View", 0, .5f * part); Set("View", 2, .045f); Set("View", 3, -.08f); // the moon is close to the edge of the half ring
             Set("Brightness, hole and size", 2, part);
             for (var color = 0; color < 3; color++) Set("Color of the fire", color, 0); // the light of the ring goes with the ring
             return ProceduralTexturePreview.Render(ProceduralGraph.WithRecipe(material, recipe), 0, default, size, [noise]);

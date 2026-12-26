@@ -128,7 +128,12 @@ public static partial class ParticleSamples
             Heat = [(0, 1), (.4, .7), (.75, .42), (1, 0)]
         }, thrown);
         PortalLights(root, fire);
-        root.Comment("SparkPortal · a portal of sparks (looping)\nA ring of sparks.\n火花の輪のポータル。");
+        root.Comment("SparkPortal · a portal made of sparks (looping)\n" +
+            "A point of fire draws a circle, the ring catches and widens, stays open and closes with a last throw of sparks. Most sparks are GPU particles; two small CPU layers keep the ring where GPU particles are left out. " +
+            "The other place is one Procedural Material, drawn as seen from the camera.\n" +
+            "Wobble (Input Property) is how soft the ring is: 0 is a circle, 1 is very soft.\n" +
+            "火の点が円を描き、輪に火がついて広がり、開いたあと、最後に火花を飛ばして閉じます。火花のほとんどは GPU パーティクルです。GPU パーティクルが出ない環境では、CPU の小さな 2 層が輪を残します。向こうの景色は 1 つの Procedural Material で、カメラから見た窓として描きます。\n" +
+            "Wobble（Input Property）が輪のやわらかさです。0 は円、1 はとてもやわらかい輪です。");
         return root.Graph;
     }
 
@@ -531,11 +536,13 @@ public static partial class ParticleSamples
         second = s.Add(1, "Bends, 3 and 4 lobes", [], [0, 0, 0, 0]);
         var place = s.Add(19, "From the middle", [0, Number("Middle", .5, .5)]);
         var way = s.Add(71, "Which way", [place], mode: "2");
-        var (c, n) = (Channel("Cos", way, 0), Channel("Sin", way, 1));
-        var turned = s.Add(40, "Sin and cos", [n, c]);
-        // (cos 2, sin 2) = cos · (cos, sin) + sin · (−sin, cos), and so on for 3 and 4.
-        uint Next(string name, uint before) => s.Add(17, name, [Times(name + ": one", before, s.Add(40, name + ": cos", [c, c])), Times(name + ": other", Times(name + ": turned", s.Add(40, name + ": swapped", [Channel(name + ": s", before, 1), Channel(name + ": c", before, 0)]), Number(name + ": sign", -1, 1)), s.Add(40, name + ": sin", [n, n]))]);
-        var two = Next("2 lobes", way); var three = Next("3 lobes", two); var four = Next("4 lobes", three);
+        // (cos 2, sin 2) = cos · (cos, sin) + sin · (−sin, cos), and so on: `before` turned by the angle of `by`. 4 lobes come from 2, so that the first way need not be kept.
+        uint Next(string name, uint before, uint by)
+        {
+            var across = s.Add(40, name + ": across", [Times(name + ": −sin", Channel(name + ": s", before, 1), Number(name + ": sign", -1, -1, -1, -1)), Channel(name + ": c", before, 0)]);
+            return s.Add(17, name, [Times(name + ": one", before, Channel(name + ": cos", by, 0)), Times(name + ": other", across, Channel(name + ": sin", by, 1))]);
+        }
+        var two = Next("2 lobes", way, way); var three = Next("3 lobes", two, way); var four = Next("4 lobes", two, two);
         uint Both(string name, uint a, uint b) => s.Add(41, name, [Channel(name + " x", a, 0), Channel(name + " y", a, 1), Channel(name + " z", b, 0)]);
         // 1 + the bends; the fourth number of each comes by itself.
         var bend = s.Add(17, "All bends", [s.Add(17, "Bends 1 and 2", [s.Add(68, "Three of them", [Both("Waves 1 and 2", way, two), first], mode: "3"), Times("The fourth", Channel("sin 2", two, 1), Channel("Fourth bend", first, 3))]),
@@ -624,7 +631,7 @@ public static partial class ParticleSamples
         var down = Do(root, "Divide", "Look down", ("a", Do(root, "Subtract", "Above the middle", ("a", new(parts, "y")), ("b", PortalHeight))), ("b", away));
         var wide = Do(root, "Multiply", "Width of the window", ("a", shape.Radius), ("b", 2 * reach));
         var far = Do(root, "Divide", "Far view", ("a", wide), ("b", away));
-        var near = Do(root, "Add", "Near view", ("a", far), ("b", Do(root, "Divide", "Nearer things", ("a", wide), ("b", 14))));
+        var near = Do(root, "Add", "Nearer things, how much wider", ("a", Do(root, "Divide", "Metres in front ÷ 14", ("a", away), ("b", 14))), ("b", 1));
         var noise = root.AddProcedural("ProceduralTexture", "Clouds, stars and ridges", PortalPlaceNoise());
         var full = Do(root, "Divide", "Part of the full size", ("a", shape.Radius), ("b", PortalRadius));
         var recipe = PortalPlace(reach, out var window, out var look, out var first, out var second);
@@ -664,10 +671,10 @@ public static partial class ParticleSamples
         var opens = s.Add(1, "Brightness, hole and size", [], [1, -.5f, 1, 0]);
         plain = Times("Distance, of the full ring", plain, Channel("Part of the full size", opens, 2));
         var place = Times("Bent at the edge", Times("Upright", Less("Place in the window", 0, Number(.5, .5)), Number(1, -1)), s.Curve("Bend", plain, (0, 1), (.6, 1), (.8, .96), (1, .85)));
-        var view = s.Add(1, "View", [], [.5f, .6f, 0, 0]);
+        var view = s.Add(1, "View", [], [.5f, 1.2f, 0, 0]);
         var aside = s.Add(40, "Look aside and down", [Channel("Aside", view, 2), Channel("Down", view, 3)]);
         var far = Plus("Far", Times("Far, wide", place, Channel("Far view", view, 0)), aside);
-        var near = Plus("Near", Times("Near, wide", place, Channel("Near view", view, 1)), aside);
+        var near = Plus("Near", Times("Near, wide", Less("Far, from the middle", far, aside), Channel("Near things, wider", view, 1)), aside); // from "Far", so that the place need not be kept
         uint Noise(string name, uint at, double across, double up, double x, double y, int turns = 0, float seconds = 60)
         {
             var uv = Plus(name + ": place", Times(name + ": size", at, Number(across, up)), Number(x, y));
@@ -683,6 +690,13 @@ public static partial class ParticleSamples
         var clouds = Channel("Clouds", Noise("Cloud noise", far, .55, 1.9, 0, .2, 1, 90), 0);
         sky = Mix("Sky with clouds", sky, s.Ramp("Color of the clouds", up, [(.5f, .06f, .12f, .17f, 1), (.7f, .012f, .028f, .06f, 1)], "linear"), Times("Cover", s.Curve("Torn clouds", clouds, (.45, 0), (.62, .55), (.8, .85)), Same(.9)));
 
+        // What the edge does to the picture, in one value, so that distance and clouds need not be kept or computed again: the opacity, and the light of the fire.
+        // The hole spreads from the burning rim to the middle, with a torn edge.
+        var around = Less("Clouds around 0", clouds, Same(.5));
+        var edge = s.Lines("Edge of the window", Plus("Uneven edge", from, Times("How uneven", around, Same(.12))), false, (0, 1), (.9, 1), (.97, 0), (1, 0));
+        var spreads = s.Add(26, "Spreads from the rim", [Less("Outside of the hole", Plus("Torn", from, Times("How torn", around, Same(.55))), Channel("Hole", opens, 1))], [0, .3f]);
+        var rim = s.Add(40, "Opacity and fire", [Times("Opens", edge, spreads), s.Curve("Near the ring", from, (.55, 0), (.8, .07), (.95, .45))]);
+
         uint Ridge(uint behind, string name, uint at, double size, double x, double high, double foot, double soft, uint color)
         {
             var height = Channel(name + ": height", Noise(name, s.Add(3, name + ": only across", [at], [1, 0]), size, 0, x, x * 1.7), 2);
@@ -696,11 +710,8 @@ public static partial class ParticleSamples
         var ground = Misty("Near rocks", near, (.0015f, .0025f, .004f), (.003f, .006f, .011f), .6f, .8f);
         scene = Ridge(scene, "Near rocks", near, .8, .31, .15, -.235, .006, ground);
         // The fire of the ring on what is close to the edge.
-        scene = Plus("Fire at the edge", scene, Times("Fire light", Number(.9, .24, .035, 0, "Color of the fire"), s.Curve("Near the ring", from, (.55, 0), (.8, .07), (.95, .45))));
-        var edge = s.Lines("Edge of the window", Plus("Uneven edge", from, Times("How uneven", Less("Around 0", clouds, Same(.5)), Same(.12))), false, (0, 1), (.9, 1), (.97, 0), (1, 0));
-        // It spreads from the burning rim to the middle, with a torn edge.
-        var spreads = s.Add(26, "Spreads from the rim", [Less("Outside of the hole", Plus("Torn", from, Times("How torn", Less("Clouds around 0", clouds, Same(.5)), Same(.55))), Channel("Hole", opens, 1))], [0, .3f]);
-        var recipe = s.Material(s.Add(29, "Only inside", [Times("Gets bright", scene, Channel("Brightness", opens, 0)), Times("Opens", edge, spreads)]), "alpha");
+        scene = Plus("Fire at the edge", scene, Times("Fire light", Number(.9, .24, .035, 0, "Color of the fire"), Channel("Fire here", rim, 1)));
+        var recipe = s.Material(s.Add(29, "Only inside", [Times("Gets bright", scene, Channel("Brightness", opens, 0)), Channel("Opacity", rim, 0)]), "alpha");
         look = recipe.Operations[opens - 1].Id;
         recipe.Operations[opens - 1] = recipe.Operations[opens - 1] with { Exposed = 7 };
         foreach (var step in new[] { first, second }) recipe.Operations[step - 1] = recipe.Operations[step - 1] with { Exposed = 15 };
