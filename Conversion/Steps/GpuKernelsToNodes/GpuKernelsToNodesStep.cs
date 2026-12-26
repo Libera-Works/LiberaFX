@@ -22,6 +22,7 @@ public sealed class GpuKernelsToNodesStep : IConversionStep
         var nodes = inside["Nodes"]!.AsArray();
         var owner = Guid.Parse((string)node["Id"]!);
         JsonObject? Group(Guid id) => nodes.FirstOrDefault(item => Guid.TryParse((string?)item!["Id"], out var one) && one == id)?.AsObject();
+        var noLifetime = kernels["spawn"]["writes"]!.AsArray().All(write => (string?)write!["attribute"] != "Lifetime");
         var moved = new HashSet<string>(StringComparer.Ordinal);
         var stages = new List<JsonObject>();
         foreach (var (id, kind, name, y) in new[] { ("spawn", "CpuParticleSpawn", "Spawn", 276), ("update", "CpuParticleUpdate", "Update", 414) })
@@ -39,6 +40,8 @@ public sealed class GpuKernelsToNodesStep : IConversionStep
         program["kernels"] = new JsonArray();
         program.Remove("transformEmitterShape");
         foreach (var step in program["flow"]!.AsArray()) step!.AsObject().Remove("spawnShape");
+        // The default went from 1 to 2 seconds while every file said version 1, and no file says which build saved it last.
+        if (noLifetime) level.Report(node, ConversionNoteKind.PleaseCheck, "Its Spawn gives no Lifetime, so its particles live 2 seconds. In older builds it was 1 second: write 1 as the Life in Spawn if they live too long now.");
         level.Report(node, ConversionNoteKind.Changed, "Its Spawn and Update kernels are graphs now.");
     }
 

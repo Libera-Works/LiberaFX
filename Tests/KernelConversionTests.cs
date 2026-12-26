@@ -27,7 +27,7 @@ internal static class KernelConversionTests
             var json = JsonNode.Parse(text)!.AsObject();
             var result = ConversionChain.Default.ConvertGraph(json, 1);
             if (!result.Changed && result.Notes.Count == 0) continue;
-            foreach (var note in result.Notes.Where(note => note.Kind != ConversionNoteKind.Changed)) { refused++; Console.WriteLine($"{note.Kind}\t{name}\t{note.Path}\t{note.Text}"); }
+            foreach (var note in result.Notes.Where(note => note.Kind == ConversionNoteKind.CouldNotConvert)) { refused++; Console.WriteLine($"{note.Kind}\t{name}\t{note.Path}\t{note.Text}"); }
             if (folder is not null) File.WriteAllText(Path.Combine(folder, Path.GetFileName(file)), json.ToJsonString());
             if (result.Notes.Any(note => note.Kind == ConversionNoteKind.CouldNotConvert)) continue;
             var (old, made) = (Load(text), Load(json.ToJsonString()));
@@ -44,8 +44,24 @@ internal static class KernelConversionTests
                 Console.WriteLine($"{verdict}\t{name}\t{note.Path}");
             }
         }
+        if (only is null) AsksAboutLifetime(root);
         Console.WriteLine($"Kernels as graphs: {same} the same, {different} not, {refused} refused.");
         if (different > 0) throw new InvalidOperationException("The conversion of kernels changes particles.");
+    }
+
+    /// <summary>A Spawn kernel without a Lifetime may mean 1 or 2 seconds, so the conversion writes none and asks.</summary>
+    private static void AsksAboutLifetime(string root)
+    {
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "Editor/Assets/Samples/GpuPointSetBand.lfxproj")))!.AsObject();
+        foreach (var node in json["Nodes"]!.AsArray().Where(node => (string?)node!["Kind"] == "GpuParticle"))
+        {
+            var writes = node!["Parameters"]!.AsArray().First(item => (string?)item!["Id"] == "gpuState")!["Value"]!["program"]!["kernels"]!.AsArray()
+                .First(kernel => (string?)kernel!["id"] == "spawn")!["writes"]!.AsArray();
+            writes.Remove(writes.First(write => (string?)write!["attribute"] == "Lifetime"));
+        }
+        var notes = ConversionChain.Default.ConvertGraph(json, 1).Notes;
+        if (notes.Count(note => note.Kind == ConversionNoteKind.PleaseCheck && note.Text.Contains("Lifetime", StringComparison.Ordinal)) != 1 || json.ToJsonString().Contains("\"TargetPortId\":\"life\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("The conversion must ask about a missing Lifetime and write none.");
     }
 
     private static GraphSnapshot Load(string text)

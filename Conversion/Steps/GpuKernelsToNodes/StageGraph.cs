@@ -41,8 +41,6 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
             if (value.Width != width) throw new CouldNotConvertException($"the value of '{attribute}' has {value.Width} numbers, not {width}");
             Wire(value.Number is null ? value : Constant(value.Number), output, pin);
         }
-        // An old particle whose Spawn kernel gave no Lifetime lived 1 second; now it would be 2.
-        if (IsSpawn && writes.All(write => write.Attribute != "Lifetime")) Wire(Constant([1]), output, "life");
         if (IsSpawn && writes.All(write => write.Attribute != "Position")) Wire(Placed(null, EmitterPosition()), output, "position");
         foreach (var node in _operators.Values.Where(node => Op(node) == "EmitEvent"))
         {
