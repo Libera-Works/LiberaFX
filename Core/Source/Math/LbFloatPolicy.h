@@ -12,8 +12,11 @@
 #include <limits>
 
 #if defined(__clang__)
-// Order matters: float_control(precise, on) also sets contraction back to "on".
+// Order matters: float_control(precise, on) also sets contraction back to "on". WebAssembly does not have it and warns (#407); its
+// flag -fno-fast-math says the same.
+#if !defined(__wasm__)
 #pragma float_control(precise, on)
+#endif
 #pragma clang fp contract(off)
 #elif defined(_MSC_VER)
 #pragma float_control(precise, on)

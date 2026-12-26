@@ -46,7 +46,8 @@ LEFT_OUT = {'liberafx_fluid3d_events_tests': 'it takes over 30 s alone, longer t
 THREADS = 'it starts threads, and a web page has none'
 LEFT_OUT_OF_THE_WEB = {
     **{f'liberafx_{name}_tests': THREADS for name in ('execution_debugger', 'scope_record', 'stop', 'state_signal', 'gpu_verification_interop',
-        'prepared_execution', 'metaball_surface', 'render_queue', 'spawnable_host_pool', 'profile_recorder', 'thread_provider', 'runtime')},
+        'prepared_execution', 'metaball_surface', 'render_queue', 'spawnable_host_pool', 'profile_recorder', 'thread_provider', 'runtime',
+        'deliveries', 'view_boxes')},
     **{f'liberafx_{name}_generated': 'it runs a Python program and no Core' for name in ('gpu_layout', 'vm_operations', 'vm_formulas')},
     'liberafx_live_game_tests': 'the Live Preview talks to a game through files, which a web page does not have',
     'liberafx_unity_struct_sizes_tests': 'it compares with the sizes that C# has with pointers of 64 bits'}

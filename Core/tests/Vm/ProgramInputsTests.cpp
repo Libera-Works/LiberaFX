@@ -66,14 +66,17 @@ auto now(void*, Job job, void* data) noexcept -> bool
     return true;
 }
 
+// The work of a program wants 16; std::max_align_t has 8 on the web.
+struct alignas(16) Block final { double values[2]; };
+
 struct Running final
 {
-    std::vector<std::max_align_t> work, defaults;
+    std::vector<Block> work, defaults;
     Instance instance;
 
     Running(const Program& program, bool copies)
-        : work(program.workBytes() / sizeof(std::max_align_t) + 1),
-          defaults(program.parameterValueCount() * sizeof(double) / sizeof(std::max_align_t) + 1)
+        : work(program.workBytes() / sizeof(Block) + 1),
+          defaults(program.parameterValueCount() * sizeof(double) / sizeof(Block) + 1)
     {
         LIBERAFX_CHECK(instance.initialize(program, reinterpret_cast<double*>(work.data()), (program.workBytes() + 7) / 8,
             copies ? reinterpret_cast<double*>(defaults.data()) : nullptr, copies ? program.parameterValueCount() : 0) == Result::Ok);
