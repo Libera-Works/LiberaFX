@@ -24,6 +24,7 @@
   "EngineWhy.decalUrp": "The URP renderer needs the Decal feature. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.",
   "EngineWhy.decalNeedsUrp": "Unity's decals need URP.",
   "EngineWhy.decalGodot": "With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.",
+  "EngineWhy.decalGodotEight": "Godot draws at most 8 decals on one mesh here: more need a floor of several meshes. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.",
   "EngineWhy.decalFluidGodot": "The decal draws without the fluid.",
   "EngineWhy.fakeLightIsEngineLight": "A Fake Light is an engine light there.",
   "EngineWhy.fakeLightMsaa": "While MSAA is on, a Fake Light is an engine light.",

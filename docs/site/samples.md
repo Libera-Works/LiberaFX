@@ -1129,7 +1129,7 @@ GPU · [Point Set](point-sets.md)
 GpuDecalLights
 {: .doc-card-title}
 
-Rings of light that run over the ground: the GPU Decal Renderer.  
+Rings of light that run over the ground: the GPU Decal Renderer. In Godot's Mobile renderer a floor of one mesh shows only 8 of the 40 decals.  
 GPU · [Decal](decal-renderer.md)
 {: .doc-card-desc}
 

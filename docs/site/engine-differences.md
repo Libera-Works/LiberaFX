@@ -95,14 +95,14 @@ handled, so it is not grey for that renderer either.
 | [Procedural Texture that moves](procedural-resources.md) | ✓ | ✓ | ✗ (5) | ✓ | ✓ | ✓ | ✓ | ✗ (5) |
 | [Procedural Material](procedural-resources.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ✓ | ✓ | ✓ (6) | ✓ | ✓ | ✓ | ✓ |
-| [Decals](decal-renderer.md) | △ (7) | △ (7) | △ (7) | △ (8) | ✗\* (9) | △ (10) | △ (10) | △ (10) |
-| [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ✓ | ✗\* (1) | ✓ | ✗\* (9) | ✗ (11) | ✗ (11) | ✗\* (11) |
-| [Lights](light-renderer.md) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✗\* (12) | ✓ | △ (13) | △ (14) |
+| [Decals](decal-renderer.md) | △ (7) | △ (7) | △ (7) | △ (8) | ✗\* (9) | △ (10) | △ (11) | △ (11) |
+| [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ✓ | ✗\* (1) | ✓ | ✗\* (9) | ✗ (12) | ✗ (12) | ✗\* (12) |
+| [Lights](light-renderer.md) | ✗\* (13) | ✗\* (13) | ✗\* (13) | ✗\* (13) | ✗\* (13) | ✓ | △ (14) | △ (15) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ✓ | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
-| [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (15) | ✓ | ✓ | △ (16) | ✗\* |
-| [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
-| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (17) | △ (17) | ✗\* | ✓ (15) | ✓ | ✓ | △ (18) | ✗ |
-| [Distortion](render-targets.md) | ✓ | ✓ | ✗ | ✓ (15) | ✓ | ✓ | ✓ | ✗ |
+| [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (16) | ✓ | ✓ | △ (17) | ✗\* |
+| [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (16) | ✓ | ✓ | ✓ | ✗ |
+| [Render Target: models, ribbons and metaballs](render-targets.md) | △ (18) | △ (18) | ✗\* | ✓ (16) | ✓ | ✓ | △ (19) | ✗ |
+| [Distortion](render-targets.md) | ✓ | ✓ | ✗ | ✓ (16) | ✓ | ✓ | ✓ | ✗ |
 
 1. Needs Shader Model 5.
 2. The material must be a shader that includes libera_metaball.gdshaderinc. Any other material gets the built-in look.
@@ -114,14 +114,15 @@ handled, so it is not grey for that renderer either.
 8. The URP renderer needs the Decal feature. An Engine Material takes the decal's color only through a property named _LiberaDecalColor.
 9. Unity's decals need URP.
 10. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
-11. The decal draws without the fluid.
-12. Not made there yet.
-13. While MSAA is on, a Fake Light is an engine light.
-14. A Fake Light is an engine light there.
-15. The URP renderer needs the LIBERA FX Post Process feature.
-16. Light above 2 is cut.
-17. Only unlit or translucent materials draw into the target.
-18. Negative values and the depth test need Forward+.
+11. Godot draws at most 8 decals on one mesh here: more need a floor of several meshes. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
+12. The decal draws without the fluid.
+13. Not made there yet.
+14. While MSAA is on, a Fake Light is an engine light.
+15. A Fake Light is an engine light there.
+16. The URP renderer needs the LIBERA FX Post Process feature.
+17. Light above 2 is cut.
+18. Only unlit or translucent materials draw into the target.
+19. Negative values and the depth test need Forward+.
 <!-- renderer-table:end -->
 
 The marks are [the same as above](#marks). Where a part is not drawn (✗), the other
@@ -361,7 +362,9 @@ table, look there.
   tell surfaces facing away from the box, so a Max angle of 90 or more
   projects on every surface in the box; Godot takes a StandardMaterial3D's
   albedo, normal and emission textures and its albedo color, not its shader.
-  For the same reason a Godot decal cannot show the texture of a
+  Its Mobile and Compatibility renderers draw at most
+  [8 decals on one mesh](decal-renderer.md#eight-decals); split a large floor to show more.
+  For the same reason as its shader a Godot decal cannot show the texture of a
   [Fluid 2D](fluid.md): it draws without it, and a warning says so once.
   A LIBERA FX screen-space decal that works the same everywhere is planned
   (#173).

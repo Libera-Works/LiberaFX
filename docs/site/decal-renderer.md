@@ -79,14 +79,33 @@ A decal draws into the scene only, not into a [Render Texture target](render-tar
 
 Some settings do not exist in every engine; see [Engine differences](engine-differences.md#notes). The Unity built-in render pipeline has no decals: a Decal renderer draws nothing there and logs a warning once.
 
+### Godot: 8 decals on one mesh in Mobile and Compatibility {#eight-decals}
+
+Godot's **Mobile** and **Compatibility** renderers draw at most **8 decals on one mesh**. The others are missing, and nothing says so. Forward+ has no such limit for one mesh. This is a [rule of Godot](https://docs.godotengine.org/en/stable/tutorials/3d/using_decals.html#limitations) and counts the decals of all effects and of the scene together.
+
+What helps:
+
+* **Split a large floor** into several meshes. Each piece shows 8 decals of its own. A decal that touches two pieces counts for both, so make the pieces about as large as the area that 4 to 6 decals cover.
+* **Use fewer, larger decals**, or a flat Procedural Model a little above the ground.
+* In Compatibility one view shows at most 64 decals. The project setting **Rendering → Limits → OpenGL → Max Decals** changes it.
+
+For example the 40 decals of **GpuDecalLights** in the Mobile renderer:
+
+| Floor of 10 × 10 m | Decals that show |
+| --- | --- |
+| One mesh | 8 |
+| 2 × 2 meshes | 32 |
+| 4 × 4 meshes | 39, a few of them cut off at the edge of a mesh |
+| 8 × 8 meshes | 40 |
+
 ## GPU particles
 
 A **GPU Decal Renderer** card works like the CPU card: the same box, Max angle and Material rules. The GPU runs its Render Graph, then the engine reads the boxes back to the CPU and places its decals there, because engine decals are CPU objects. So:
 
 * The decals follow the particles **a few frames late** (usually 2–3). The read-back never waits: when the GPU is busy, the decals keep last frame's place for one more frame.
 * The readback copies one row of floats per particle slot every frame, so keep the Particle capacity to what you need.
-* The sample **GpuDecalLights** makes a floor of 40 lights: each GPU particle is a square on the ground, and rings of light run outward over them.
+* The sample **GpuDecalLights** makes a floor of 40 lights: each GPU particle is a square on the ground, and rings of light run outward over them. In Godot's Mobile renderer a floor of one mesh shows only 8 of them ([Engines](#eight-decals)).
 
 ## Cost
 
-Every decal is one engine decal, so a CPU or GPU Decal Renderer is limited to 65,536 particles, and a few hundred decals is a sensible budget. Large boxes that overlap a lot of the screen cost the most.
+Every decal is one engine decal, so a CPU or GPU Decal Renderer is limited to 65,536 particles, and a few hundred decals is a sensible budget. Godot's Mobile and Compatibility renderers show [8 on one mesh](#eight-decals). Large boxes that overlap a lot of the screen cost the most.

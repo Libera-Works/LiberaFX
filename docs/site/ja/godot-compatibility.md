@@ -4,11 +4,12 @@ title: Godot の Compatibility レンダラーで再生できるもの
 
 # Godot の Compatibility レンダラーで再生できるもの
 
-Forward+ と Mobile では、どのエフェクトも再生できます。**Compatibility** は OpenGL で描画し、コンピュートシェーダーがないため、エフェクトの一部が動きません。
+Forward+ と Mobile では、どのエフェクトも再生できます（Mobile のデカールは、1 つのメッシュに 8 枚まで）。**Compatibility** は OpenGL で描画し、コンピュートシェーダーがないため、エフェクトの一部が動きません。
 
 | エフェクトの部分 | Compatibility では |
 | --- | --- |
 | CPU パーティクル：スプライト、リボン、モデル、メタボール、ライト | 再生します |
+| CPU パーティクルと Direct Draw のデカール | 再生します。[1 つのメッシュに 8 枚まで](decal-renderer.md#eight-decals)、1 つの画面に 64 枚までです。8 枚の上限は Mobile にもあります |
 | Procedural Model と Procedural Material | 再生します |
 | ファイルのある Procedural Texture（インポートが作ったもの、または自分で差し替えたもの） | 再生します |
 | ファイルのない Procedural Texture | **エフェクトが始まりません** |

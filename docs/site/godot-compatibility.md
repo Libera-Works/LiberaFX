@@ -4,12 +4,13 @@ title: "What plays in Godot's Compatibility renderer"
 
 # What plays in Godot's Compatibility renderer
 
-Forward+ and Mobile play every effect. **Compatibility** draws with OpenGL and has no compute shaders, so some parts of an
+Forward+ and Mobile play every effect; Mobile shows at most 8 decals on one mesh. **Compatibility** draws with OpenGL and has no compute shaders, so some parts of an
 effect cannot run there.
 
 | Part of the effect | In Compatibility |
 | --- | --- |
 | CPU particles: sprites, ribbons, models, metaballs, lights | Plays |
+| Decals of CPU particles and of a Direct Draw | Play, at most [8 on one mesh](decal-renderer.md#eight-decals) and 64 in one view. Mobile has the limit of 8 too |
 | Procedural Models and Procedural Materials | Play |
 | Procedural Texture that a file shows (made by the import, or your own replacement) | Plays |
 | Procedural Texture without a file | **The effect does not start** |
