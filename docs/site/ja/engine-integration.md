@@ -281,7 +281,8 @@ Unreal の単位と軸に変換します（[単位](engine-differences.md#units)
 compute シェーダーを使う最初のエフェクトは、グラフィックスドライバーがそのシェーダーを使えるようになるまで待ちます。
 Direct3D 12 では Godot がシェーダーを 1 つずつドライバー向けに変換し、待ち時間のほとんどがこの変換です。Vulkan ではわずかです。
 
-- GPU を使うエフェクトの `prewarm()` を、ゲームの読み込み中に呼んでください。待ち時間が読み込み画面の中に収まります。
+- GPU を使うエフェクトの `prewarm()` を、ゲームの読み込み中に呼んでください。この compute シェーダーの待ち時間は、
+  読み込み画面の中に収まります。描画用のシェーダーは含みません。
 - プラグインは変換したシェーダーを `user://libera_fx/compute_shaders` に残します。次にゲームを起動したときは変換しません。
   プレイヤーの PC での最初の起動と、Godot・プラグインのシェーダー・グラフィックスドライバーを更新したあとの最初の起動では、変換します。
 - 30 日間どの起動でも使わなかったファイルは消します。フォルダーに書き込めないときは、エラーを出さずに起動のたびに変換します。
@@ -435,8 +436,8 @@ LIBERA FX が自分でスレッドを作ることはありません。
 
 | エンジン | ロード中の準備 | 準備前に設定する項目 |
 | --- | --- | --- |
-| Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。 | `LiberaFxEffect` コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
-| Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、再生に使うメモリは再生するときに作ります。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
+| Unity | シーンに設定済みのエフェクトは `Awake` で準備。動的に割り当てる場合は `Prewarm()` を呼びます。シェーダーのコンパイルはしません。[その PC で初めて出すとき](#first-show)は、ゲームが数秒止まることがあります。 | `LiberaFxEffect` コンポーネントの `usePreparedHosts`、`preparedHostCapacity`、`preparationWorkers`、`useSharedSimulation`。 |
+| Unreal | ゲームの読み込み中に、Libera Effect コンポーネントの `Prewarm` を呼びます。呼ばない場合、再生に使うメモリは再生するときに作ります。シェーダーの準備はしません（[くわしく](#first-show)）。 | `Libera Runtime\|Performance` の **Use Prepared Hosts**、**Prepared Host Capacity**、**Preparation Workers**、**Use Shared Simulation**。 |
 | Godot | シーンツリー内の `LiberaFxEffect` に **Package** を割り当てて `prewarm(capacity, workers)` を呼びます。 | `play()` より前に同時再生数を予約します。通常の処理は共有実行します。GPU パーティクルと、CPU のスプライト・モデルが使う compute シェーダーもここで作り、すべてのエフェクトで共有します。呼ばないと最初の `play()` で作るため、その間ゲームが待ちます。Direct3D 12 では、GPU を使うエフェクトについてゲームの読み込み中に呼んでください（[理由](#godot-first-gpu-play)）。 |
 
 ここでの容量は、パーティクル数ではなく**エフェクトの同時再生数**です。
@@ -487,6 +488,19 @@ LIBERA FX が自分でスレッドを作ることはありません。
 バイト数は準備済みホストのランタイムによる推定値で、ホスト間で共有するパッケージのバイト数は含みません。
 
 <a id="many-small-effects"></a>
+
+#### その PC で初めて出すとき {#first-show}
+
+グラフィックスドライバーは、シェーダーを初めて使うときにコンパイルし、結果をディスクに残します。そのため、ある PC でゲームを
+初めて起動したときは、エフェクトが初めて出る瞬間にゲームが止まることがあります。ドライバーやゲームのシェーダーを更新したあとも同じです。
+再生領域を先に準備しても、この停止はなくなりません。
+
+- **Unity：** ビルドしたゲームを 1 台の PC で測りました（Direct3D 11 と 12）。いちばん長いフレームは 1.4〜8.5 秒、次の起動からは 0.2 秒以下です。
+  今の `Prewarm()` では変わりません。
+- **Godot：** `prewarm()` が compute シェーダーを先に作ります。そのあとに残る停止の長さは、ゲームを一度も起動していない PC では、まだ測っていません。
+- **Unreal：** まだ測っていません。
+
+解決するまでは、読み込み画面の裏で、それぞれのエフェクトを一度再生してください。ゲームと同じ描画設定のカメラに映る場所に置きます。
 
 ### 小さなエフェクトを大量に出す(弾、ヒット、取得物)
 

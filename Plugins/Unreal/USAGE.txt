@@ -15,7 +15,7 @@ Prepared/shared simulation
   component plays on an ordinary host. GetPreparedPoolStatistics and
   `stat LiberaFX` show the world's prepared hosts, idle hosts, KiB and refusals.
   Prewarm prepares them while the game loads; without it they are made when an
-  effect plays. The game-world
+  effect plays. It does not prepare shaders. The game-world
   service joins bounded UE tasks after actor ticks, then publishes rendering.
   See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.
 - While the editor compiles the shaders of a material, nothing is drawn with it. The Output Log and

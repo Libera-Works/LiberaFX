@@ -3,7 +3,10 @@ LiberaFx native Runtime -> Unity adapter
 
 Prepared/shared simulation: scene components prepare assigned effects in Awake
 when Use Prepared Hosts is enabled. Call Prewarm during loading for dynamic
-assets. Configure Prepared Host Capacity before preparation. A shared late-frame manager joins bounded simulation workers
+assets. Prewarm does not compile shaders: the first show of an effect on a PC can stop the
+game for seconds while the graphics driver compiles them (#579). Until that is solved, play
+each effect once behind the loading screen, in view of a camera with the game's render settings.
+Configure Prepared Host Capacity before preparation. A shared late-frame manager joins bounded simulation workers
 before publishing rendering. Manual preview/debug paths stay immediate.
 See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.
 Prepared Host Capacity defaults to 16 per package/options pool (#153; saved

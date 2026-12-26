@@ -121,7 +121,9 @@ remain stable so retirement/reuse preserves observable order and particle IDs.
 `LiberaFxEffect` exposes `usePreparedHosts`, `preparedHostCapacity`,
 `preparationWorkers` and `useSharedSimulation` in its inspector. Assigned scene
 effects are prepared in `Awake`, once per package content/options combination.
-For dynamically configured effects, call `Prewarm()` during loading.
+For dynamically configured effects, call `Prewarm()` during loading. It prepares
+hosts only: no shader is compiled, so the first show on a PC still stops for the
+driver (#579).
 Unprepared and unsupported packages use ordinary host creation. A pool starts
 with 16 hosts and grows in chunks up to the profile's `preparedHostPool`
 (default 1024) within `preparedPoolMemoryMiB` (#153); past those it reports
@@ -148,6 +150,7 @@ The Libera Effect component exposes **Use Prepared Hosts**, **Prepared Host
 Capacity**, **Preparation Workers** and **Use Shared Simulation** under
 `Libera Runtime|Performance`. Call the Blueprint **Prewarm** action
 while the game loads; without it, playback memory is created when an effect plays.
+It does not prepare shaders.
 
 Game-world components gather simulation after publishing frame inputs. A shared
 world service joins UE task jobs at `OnWorldPostActorTick`, then publishes events

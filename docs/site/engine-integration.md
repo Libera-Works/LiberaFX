@@ -303,7 +303,8 @@ a burst at time 0 is already born, as in Unreal and Unity.
 The first effect that needs a compute shader waits until the graphics driver has it. On Direct3D 12, Godot first
 translates each one for the driver, and that is most of the wait; on Vulkan it is a small part.
 
-- Call `prewarm()` for your GPU effects while the game loads. The wait then falls into the loading screen.
+- Call `prewarm()` for your GPU effects while the game loads. The wait for these
+  compute shaders then falls into the loading screen. Shaders that draw are not part of it.
 - The plugin keeps the translated shaders in `user://libera_fx/compute_shaders`, so the next start of the game does not
   translate them again. The first start on a player's PC still does, and so does the first one after an update of
   Godot, of the plugin's shaders or of the graphics driver.
@@ -483,8 +484,8 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
-| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the `LiberaFxEffect` component. |
-| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, playback memory is created when an effect plays. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
+| Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. This does not compile shaders: [the first show on a PC can stop the game](#first-show) for seconds. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the `LiberaFxEffect` component. |
+| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, playback memory is created when an effect plays. It does not prepare shaders ([more](#first-show)). | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
 | Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. On Direct3D 12 call it for your GPU effects while the game loads ([why](#godot-first-gpu-play)). |
 
 Capacity means simultaneous effect playbacks, not the number of particles.
@@ -538,6 +539,21 @@ Bytes are the runtime's estimate of the prepared hosts; the package bytes they
 share are not counted.
 
 <a id="many-small-effects"></a>
+
+#### The first show on a PC {#first-show}
+
+The graphics driver compiles a shader when it is used for the first time, and keeps the result on the disk. So the first
+start of a game on a PC can stop when an effect appears for the first time, and again after an update of the driver or of
+the game's shaders. Preparing playbacks does not remove this stop.
+
+- **Unity:** measured in a built game on one PC (Direct3D 11 and 12): 1.4 to 8.5 seconds for the longest frame, 0.2 seconds
+  or less at the next start. `Prewarm()` changes nothing about it today.
+- **Godot:** `prewarm()` makes the compute shaders ahead. What is left of the stop after it has not been measured on a PC
+  that never ran the game.
+- **Unreal:** not measured yet.
+
+Until this is solved, play each effect once behind your loading screen, in view of a camera with the game's own render
+settings.
 
 ### Many small effects (bullets, hits, pickups)
 
