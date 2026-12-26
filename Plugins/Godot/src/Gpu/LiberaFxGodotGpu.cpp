@@ -1,7 +1,7 @@
 // PackageGpuRenderer: attachment, events and the per-frame advance (creation: LiberaFxGodotGpuCreate.cpp).
 #include "../Renderer/LiberaFxGodotSurface.h"
 #include "liberafx/engine/Host/LbFrameInputs.h"
-#include "LiberaFxGodotGpuSpatial.h"
+#include "LiberaFxGodotGpuImpl.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
@@ -20,23 +20,6 @@ PackageGpuRenderer::PackageGpuRenderer(std::shared_ptr<Impl> impl) noexcept
 
 PackageGpuRenderer::~PackageGpuRenderer()
 {
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
-    if (spatialControl_)
-    {
-        spatialControl_->cancelled = true;
-        if (spatialControl_->session)
-        {
-            spatialControl_->session->revoke(); // No engine calls/reentry while cancelling.
-        }
-        if (!spatialControl_->busy)
-        {
-            spatialControl_->session.reset();
-        }
-        // An in-flight private call pins the control/Impl and tears down its
-        // session at the outermost boundary, never on a deleted owner's stack.
-        spatialControl_.reset();
-    }
-#endif
     impl_->stop();
 }
 
@@ -99,12 +82,6 @@ auto PackageGpuRenderer::outputTexture(const std::array<std::uint8_t, 16>& produ
 
 auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitter, String& error) -> Result
 {
-        if (emitter.privateValidation || emitter.particleReceipt.is_valid() || emitter.writeSealed ||
-            emitter.sourceTicket.origin)
-        {
-            return fail(error, "Selected GPU spatial draw requires final scene-consumer tracking and a host clock transaction; attachment rejected",
-                Result::NotReady);
-        }
         auto& resourceOwner = emitter.particleResources();
         if (emitter.decal)
         {
@@ -883,10 +860,10 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (emitter.qualityStopped) continue; // #231: cleared above, not simulated
             if (impl_->batchedEmitters[index]) continue; // #274: stepped in its template's pool
             if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
-                    nullptr, nullptr, false, &impl_->constraintPipelines, &impl_->topologyPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
+                    &impl_->constraintPipelines, &impl_->topologyPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
             {
                 if (list >= 0) device.compute_list_end();
-                return fail(error, "Cannot record the GPU simulation: its generation is sealed or retired, or its Constraint links failed",
+                return fail(error, "Cannot record the GPU simulation: its Constraint links failed",
                     Result::NotReady);
             }
         }

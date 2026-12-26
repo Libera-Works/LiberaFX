@@ -23,56 +23,12 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
     }
     auto error = String{};
     const auto result = runOnRenderThread([&]() {
-        if (!emitter.privateValidation && emitter.particleReceipt.is_valid())
-        {
-            // Production generation retirement is not supported.
-            return Result::NotReady;
-        }
-        const auto frozenWitness = std::find_if(emitter.frozenFlowMaps.begin(), emitter.frozenFlowMaps.end(),
-            [](const RID& texture) { return texture.is_valid(); });
-        if (emitter.privateValidation && (emitter.particles.is_valid() || frozenWitness != emitter.frozenFlowMaps.end()))
-        {
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
-            // Godot 4.7 buffer_get_data calls _flush_and_stall_for_all_frames,
-            // including real driver fence waits. NOT force_sync or an
-            // independent asynchronous sentinel. No new CPU consumers may
-            // exist here: the final main-thread owner/lease is closing.
-            // A frozen FlowMap can precede particle allocation; it is also
-            // a real witness for uploads during partial setup failure.
-            const auto completed = emitter.particles.is_valid() ? device->buffer_get_data(emitter.particles, 0, 4)
-                : device->texture_get_data(*frozenWitness, 0);
-            if (completed.size() < 4)
-            {
-                // Fail closed: leave native RIDs allocated, no reuse.
-                return Result::NotReady;
-            }
-            ++strictRetirementsCompleted;
-#else
-            // A production generation must supply asynchronous completion;
-            // never promote the validation-only blocking drain to playback.
-            return Result::NotReady;
-#endif
-        }
-        if (emitter.receiptUniforms.is_valid() && device->uniform_set_is_valid(emitter.receiptUniforms))
-        {
-            device->free_rid(emitter.receiptUniforms);
-        }
-        emitter.receiptUniforms = RID{};
         releaseTopologies(*device, emitter.topologies);
         releaseMetaball(*device, emitter.metaballSurface);
         releaseConstraints(*device, emitter.constraintSolver);
         releaseFieldReadback(*device, emitter.fieldReadback);
         releaseParticleFields(*device, emitter.particleGathers);
         releasePointSetPublishes(*device, emitter.pointSetSnapshots);
-        for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
-            &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
-        {
-            if (resource->is_valid())
-            {
-                device->free_rid(*resource);
-                *resource = RID{};
-            }
-        }
         // Godot frees a uniform set with any resource it references: free only live sets.
         for (auto& kernel : emitter.kernelResources) {
             if (kernel.uniforms.is_valid() && device->uniform_set_is_valid(kernel.uniforms)) {
@@ -169,20 +125,6 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.customStorage);
             emitter.customStorage = RID{};
         }
-        for (auto& texture : emitter.frozenFlowMaps)
-        {
-            if (texture.is_valid())
-            {
-                device->free_rid(texture);
-                texture = RID{};
-            }
-        }
-        if (emitter.executionTrace.is_valid())
-        {
-            device->free_rid(emitter.executionTrace);
-            emitter.executionTrace = RID{};
-        }
-        emitter.executionPasses = 0;
         if (emitter.output.is_valid())
         {
             device->free_rid(emitter.output);
@@ -195,7 +137,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         // Never call a stale/global device from this thread on shutdown.
         UtilityFunctions::push_error("Godot GPU emitter cleanup could not reach the render thread: ", error);
     }
-    emitter.flowMaps = {}; // Borrowed normal inputs OR the just-freed private snapshots.
+    emitter.flowMaps = {}; // borrowed
     emitter.fieldMappingData = PackedByteArray{};
     emitter.outputTexture.unref();
     emitter.material.unref();

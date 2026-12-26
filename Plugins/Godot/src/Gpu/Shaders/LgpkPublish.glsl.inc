@@ -10,14 +10,6 @@ layout(set = 0, binding = 2, std430) readonly buffer CustomBuffer { uint customV
 // Render Graph output rows (renderer bindings v5), copied into render_state for the billboard.
 layout(set = 0, binding = 5, std430) readonly buffer RenderOutputBuffer { float renderOutputs[]; };
 layout(set = 0, binding = 6, rgba32f) uniform writeonly image2D renderOutput;
-#ifdef LIBERA_GPU_SELECTED_IMAGE
-layout(set = 0, binding = 3, std430) readonly buffer ReceiptBuffer { uint receipt[]; };
-layout(set = 0, binding = 4, std430) readonly buffer SelectorBuffer { uint frameSelector[]; };
-// Every uint is two EXACT 16-bit integers in float channels, never one float.
-vec4 packHeader(uint a, uint b) {
-    return vec4(float(a & 65535u), float(a >> 16u), float(b & 65535u), float(b >> 16u));
-}
-#endif
 layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride;
     uint renderStride; uint renderTexels; uint particleBase; uint pad1; } publish;
 // A particle's random value: LiberaParticleRandom of Core/Shared/Shaders/GpuShared/Random.lsl (#213).
@@ -42,25 +34,6 @@ void main() {
         }
         imageStore(renderOutput, renderBase + ivec2(int(texel), 0), value);
     }
-#ifdef LIBERA_GPU_SELECTED_IMAGE
-    uint source = receipt[6];
-    uint target = (((source >> 1u) + 1u) << 1u) | ((source & 1u) ^ 1u);
-    bool ready = receipt[0] == 1u && (source >> 1u) != 0u &&
-        (source >> 1u) != 0x7fffffffu && frameSelector[0] == target;
-    if (index == 0u) {
-        imageStore(particleOutput, ivec2(0, 0), ready ? packHeader(receipt[0], receipt[1]) : vec4(0.0));
-        imageStore(particleOutput, ivec2(1, 0), ready ? packHeader(receipt[2], receipt[3]) : vec4(0.0));
-        imageStore(particleOutput, ivec2(2, 0), ready ? packHeader(receipt[4], receipt[5]) : vec4(0.0));
-        imageStore(particleOutput, ivec2(3, 0), ready ? packHeader(receipt[6], receipt[7]) : vec4(0.0));
-        imageStore(particleOutput, ivec2(4, 0), ready ? packHeader(receipt[8], frameSelector[0]) : vec4(0.0));
-    }
-    base.y += 1;
-    if (!ready) {
-        for (uint block = 0u; block < publish.stride; ++block)
-            imageStore(particleOutput, base + ivec2(int(block), 0), vec4(0.0));
-        return;
-    }
-#endif
     LiberaParticle p = particles[publish.particleBase + index];
     imageStore(particleOutput, base, vec4(LiberaParticleGetPosition(p), LiberaParticleGetAge(p)));
     imageStore(particleOutput, base + ivec2(1,0), vec4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p)));

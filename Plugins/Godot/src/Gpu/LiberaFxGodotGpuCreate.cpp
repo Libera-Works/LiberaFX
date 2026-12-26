@@ -1,7 +1,7 @@
 // PackageGpuRenderer::create: builds the GPU renderer (programs, emitters, resources) from a package.
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "LiberaFxGodotShaderCache.h"
-#include "LiberaFxGodotGpuSpatial.h"
+#include "LiberaFxGodotGpuImpl.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"

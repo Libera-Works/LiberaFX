@@ -348,7 +348,6 @@ public:
     String get_gpu_error() const { return Thread::is_main_thread() ? gpuError_ : String{}; }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-    Dictionary _test_selected_gpu_spatial(std::int64_t operation);
 
     Dictionary _test_read_gpu_particles(std::int64_t emitter);
 

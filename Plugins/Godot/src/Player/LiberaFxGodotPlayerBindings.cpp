@@ -308,8 +308,6 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("clear_material_binding", "asset_identity"), &LiberaFxEffect::clear_material_binding);
     godot::ClassDB::bind_method(godot::D_METHOD("get_gpu_error"), &LiberaFxEffect::get_gpu_error);
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-    godot::ClassDB::bind_method(godot::D_METHOD("_test_selected_gpu_spatial", "operation"),
-        &LiberaFxEffect::_test_selected_gpu_spatial);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_particles", "emitter"),
         &LiberaFxEffect::_test_read_gpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_topology", "emitter", "topology"),

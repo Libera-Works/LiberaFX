@@ -42,7 +42,7 @@ namespace liberafx::godot_adapter::gpu_runtime_detail {
 
 // Can this system live in a pool: batching on (setGpuBatching: systems set up while it is off keep buffers of their own),
 // batchable, no verification capture, its packets still at hand (setupEmitter, before they are uploaded and cleared).
-auto canPoolEmitter(const Emitter& emitter, bool captureExecution, bool copySource) noexcept -> bool;
+auto canPoolEmitter(const Emitter& emitter) noexcept -> bool;
 // A cleared slot for the emitter (its packets compared on a key match): sets particles, customStorage, poolPlace and
 // particleBase. False when the device cannot allocate a chunk.
 auto allocateGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter, std::uint32_t registerCount,
@@ -52,9 +52,8 @@ void releaseGpuPoolSlot(godot::RenderingDevice& device, EmitterResources& resour
 // Zeroes the slot's particles (a quality-stopped system).
 auto clearGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter) -> bool;
 
-// A system's own particles / custom data (readbacks of the test hooks): its slot when pooled, else its whole buffer. Render thread.
+// A system's own particles (readbacks of the test hooks): its slot when pooled, else its whole buffer. Render thread.
 auto readOwnParticles(godot::RenderingDevice& device, const EmitterResources& resources) -> godot::PackedByteArray;
-auto readOwnCustom(godot::RenderingDevice& device, const EmitterResources& resources) -> godot::PackedByteArray;
 
 inline constexpr double kLbGpuPoolHoldSeconds = 2.0;
 // Render thread: frees the chunks empty for the hold (and pools left without one).

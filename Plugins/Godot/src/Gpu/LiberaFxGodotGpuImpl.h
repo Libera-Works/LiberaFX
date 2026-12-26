@@ -1,5 +1,5 @@
 // PackageGpuRenderer::Impl: the shared device objects and emitters of one package. Methods live in
-// LiberaFxGodotGpuImpl.cpp (release, stop) and LiberaFxGodotGpuSelected.cpp (test hooks).
+// LiberaFxGodotGpuImpl.cpp (release, stop).
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuBatch.h"
@@ -24,12 +24,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     // never free them here.
     godot::RID shader;
     godot::RID pipeline;
-    godot::RID traceShader;
-    godot::RID tracePipeline;
-    godot::RID receiptShader, receiptPipeline;
     godot::RID publishShader;
     godot::RID publishPipeline;
-    godot::RID selectedPublishShader, selectedPublishPipeline;
     godot::RID renderShader, renderPipeline;
     godot::RID modelShader, modelPipeline; // gpu-model-instances (GPU Model Renderer)
     godot::RID spriteShader, spritePipeline; // gpu-sprite-instances (GPU Sprite Renderer)
@@ -52,11 +48,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID fieldSampler;
     godot::RID emptyField;
     godot::PackedByteArray parameters;
-    godot::PackedByteArray receiptPush;
-    std::uint64_t strictRetirementsCompleted = 0;
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
-    std::atomic<std::uint64_t> spatialConsumersCreated{0}, spatialConsumersCompleted{0}, spatialRetirementsUnproved{0};
-#endif
     std::vector<Emitter> emitters;
     // #274: the template pools (render thread) and this frame's rounds.
     std::vector<GpuBatchRound> batchRounds;
@@ -91,32 +82,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     void releaseViewVariants(EmitterResources& resources);
     void freeViewVariants(godot::RenderingDevice& device, EmitterResources& resources);
 
-    struct RecordedConsumerLease final {
-        std::shared_ptr<const Emitter> owner;
-        gpu::GenerationTicket ticket;
-
-        auto isCurrent() const -> bool
-        {
-            return owner && ticket.isCurrent() && owner->sourceTicket.origin == owner->scopeEpoch &&
-                owner->sourceTicket.isCurrent();
-        }
-    };
-
-    // Main-thread acquisition and final release only. The render task borrows
-    // this const lease while runOnRenderThread drains CPU command recording.
-    // No asynchronous draw/slot-reuse completion is inferred from its expiry.
-    auto acquireRecordedConsumer(const std::shared_ptr<Emitter>& generation) const -> RecordedConsumerLease
-    {
-        if (!Thread::is_main_thread() || stopping || !generation || !generation->writeSealed ||
-            !generation->epoch || generation->sourceTicket.origin != generation->scopeEpoch ||
-            !generation->sourceTicket.isCurrent())
-        {
-            return {};
-        }
-        const auto ticket = gpu::captureGeneration(generation->epoch);
-        return ticket.isCurrent() ? RecordedConsumerLease{generation, ticket} : RecordedConsumerLease{};
-    }
-
     Impl()
     {
         queue.instantiate();
@@ -145,10 +110,6 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
         };
         return emitter;
     }
-
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
-#include "LiberaFxGodotGpuSelected.h"
-#endif
 
     void releaseResources(EmitterResources& emitter);
 

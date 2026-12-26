@@ -156,21 +156,6 @@ Dictionary LiberaFxEffect::_test_shader_cache()
     return out;
 }
 
-Dictionary LiberaFxEffect::_test_selected_gpu_spatial(std::int64_t operation)
-{
-    auto fields = Dictionary{};
-    if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || operation < 0 || operation > 22)
-    {
-        fields["result"] = code(Result::NotReady);
-        return fields;
-    }
-    auto detail = String{};
-    const auto result = playback_->gpu->testSelectedSpatial(static_cast<std::uint32_t>(operation), fields, detail);
-    fields["result"] = code(result);
-    fields["error"] = detail;
-    return fields;
-}
-
 Dictionary LiberaFxEffect::_test_read_gpu_particles(std::int64_t emitter)
 {
     auto fields = Dictionary{};

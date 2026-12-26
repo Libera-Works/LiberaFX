@@ -45,18 +45,6 @@ using namespace godot;
 using namespace gpu_detail;
 using liberafx::gpu::Fluid2DSettings;
 
-auto makeParticleMaterialShader(bool selectedImage) -> Ref<Shader>
-{
-    auto shader = Ref<Shader>{};
-    shader.instantiate();
-    shader->set_code(String("shader_type spatial;\n"
-        "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform, blend_mix;\n") +
-        (selectedImage ? "#define LIBERA_GPU_SELECTED_IMAGE 1\n" : "") +
-        kLbParticleCustomSource + procedural_shader::kLbMaterial + kLbParticleSpriteSource +
-        liberafx::gpu::shaders::kLbParticleSprite + kLbBillboardSource);
-    return shader;
-}
-
 auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
 {
     auto uniform = Ref<RDUniform>{};
@@ -103,7 +91,6 @@ auto verifyEmitterOwnership() -> bool
         ok = ok && config.kernels[0].packet[0] == 17;
         first.cursor = 3;
         first.frame = 9;
-        first.selectedPresentation = true;
         const auto firstTicket = gpu::captureGeneration(first.epoch);
         const auto firstScope = gpu::captureGeneration(first.scopeEpoch);
         auto sibling = Emitter(config);
@@ -112,15 +99,15 @@ auto verifyEmitterOwnership() -> bool
             !sibling.particles.is_valid() && !sibling.publishUniforms.is_valid() &&
             sibling.cursor == 0 && sibling.frame == 0 && sibling.kernels[0].packet[0] == 17 &&
             &consumer == &first.particleResources() && &consumer != &sibling.particleResources() &&
-            sibling.epoch != first.epoch && sibling.scopeEpoch != first.scopeEpoch && !sibling.selectedPresentation;
+            sibling.epoch != first.epoch && sibling.scopeEpoch != first.scopeEpoch;
         auto moved = Emitter(std::move(first));
-        ok = ok && !first.cleanup && first.visualId == 0 && !first.selectedPresentation &&
-            moved.visualId == 1 && moved.selectedPresentation && firstTicket.isCurrent();
+        ok = ok && !first.cleanup && first.visualId == 0 &&
+            moved.visualId == 1 && firstTicket.isCurrent();
         auto replacement = make(2);
         replacement = std::move(moved);
         ok = ok && releases[2] == 1 && !moved.cleanup && moved.visualId == 0 &&
             replacement.visualId == 1 && replacement.capacity == 4 && replacement.seed == 123 &&
-            replacement.cursor == 3 && replacement.frame == 9 && replacement.selectedPresentation;
+            replacement.cursor == 3 && replacement.frame == 9;
         replacement.releaseOwned();
         replacement.releaseOwned();
         ok = ok && releases[1] == 1 && !firstTicket.isCurrent() && firstScope.isCurrent();
@@ -212,35 +199,10 @@ auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& 
     return Result::Ok;
 }
 
-auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, kLbMaxFlowResources>& source,
-    std::array<RID, kLbMaxFlowResources>& frozen, String& error) -> Result
-{
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot) {
-        if (!source[slot].is_valid()) {
-            continue;
-        }
-        const auto data = device.texture_get_data(source[slot], 0);
-        const auto format = device.texture_get_format(source[slot]);
-        if (data.is_empty() || format.is_null()) {
-            return fail(error, "Frozen FlowMap input is unavailable", Result::NotReady);
-        }
-        auto view = Ref<RDTextureView>{};
-        view.instantiate();
-        auto images = TypedArray<PackedByteArray>{};
-        images.append(data);
-        frozen[slot] = device.texture_create(format, view, images);
-        if (!frozen[slot].is_valid()) {
-            return fail(error, "Could not freeze the actual FlowMap input texture", Result::NotReady);
-        }
-    }
-    return Result::Ok;
-}
-
 auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool
 {
     const auto& resourceOwner = emitter.particleResources();
-    if (resourceOwner.writeSealed || !gpu::generationOpen(resourceOwner.epoch) ||
-        !gpu::generationOpen(resourceOwner.scopeEpoch))
+    if (!gpu::generationOpen(resourceOwner.epoch) || !gpu::generationOpen(resourceOwner.scopeEpoch))
     {
         return false;
     }
@@ -308,7 +270,7 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
     bindings.append(storageUniform(3, packet));
     bindings.append(storageUniform(4, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : standIns[0]));
     bindings.append(storageUniform(5, resourceOwner.events));
-    bindings.append(storageUniform(6, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[1]));
+    bindings.append(storageUniform(6, standIns[1]));
     bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage));
     bindings.append(storageUniform(8, resourceOwner.fieldMappingStorage)); // #274 Instances: not read by one system
     for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
@@ -371,14 +333,9 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
 
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
     const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
-    const std::array<RID, 2>& standIns, Emitter& emitter, String& error,
-    const EmitterResources* copySource, bool captureExecution) -> Result
+    const std::array<RID, 2>& standIns, Emitter& emitter, String& error) -> Result
 {
     auto& resourceOwner = emitter.particleResources();
-    if (resourceOwner.writeSealed)
-    {
-        return fail(error, "Cannot reinitialize a sealed GPU generation", Result::NotReady);
-    }
     auto initial = PackedByteArray{};
     const auto bytes = emitter.capacity * kLbParticleStride;
     if (initial.resize(bytes) != OK) {
@@ -387,19 +344,10 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     initial.fill(0);
     // One SSA register file shared by the Spawn and Update packets (the larger one decides).
     resourceOwner.registerCount = 1;
-    if (copySource)
-    {
-        resourceOwner.registerCount = copySource->registerCount;
-    }
-    else
-    {
-        for (const auto& kernel : emitter.kernels)
-        {
-            resourceOwner.registerCount = std::max(resourceOwner.registerCount, packetRegisters(kernel.packet));
-        }
-    }
+    for (const auto& kernel : emitter.kernels)
+        resourceOwner.registerCount = std::max(resourceOwner.registerCount, packetRegisters(kernel.packet));
     // #278: a batchable system lives in a slot of the shared pool of its program content (LiberaFxGodotGpuPool.h).
-    const auto pooled = gpu_runtime_detail::canPoolEmitter(emitter, captureExecution, copySource != nullptr) &&
+    const auto pooled = gpu_runtime_detail::canPoolEmitter(emitter) &&
         gpu_runtime_detail::allocateGpuPoolSlot(device, emitter, resourceOwner.registerCount, resourceOwner);
     if (!pooled)
     {
@@ -472,41 +420,18 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     }
     resourceOwner.spawnState = createSpawnState(device, emitter); // #212
     if (!resourceOwner.spawnState.is_valid()) return fail(error, "Could not allocate the GPU spawn state", Result::InsufficientWork);
-    if (captureExecution)
-    {
-        auto trace = PackedByteArray{};
-        const auto traceBytes = (emitter.capacity + 1u) * 8u;
-        if (trace.resize(traceBytes) != OK)
-        {
-            return fail(error, "Could not stage execution evidence", Result::InsufficientWork);
-        }
-        trace.fill(0);
-        resourceOwner.executionTrace = device.storage_buffer_create(traceBytes, trace);
-        if (!resourceOwner.executionTrace.is_valid())
-        {
-            return fail(error, "Could not allocate execution evidence", Result::NotReady);
-        }
-    }
     for (auto index = std::size_t{}; index < emitter.kernels.size(); ++index) {
         auto& kernel = emitter.kernels[index];
         auto& resources = resourceOwner.kernelResources[index];
-        resources.packetBytes = copySource ? copySource->kernelResources[index].packetBytes
-            : static_cast<std::uint32_t>(kernel.packet.size());
+        resources.packetBytes = static_cast<std::uint32_t>(kernel.packet.size());
         if (resources.packetBytes == 0)
         {
             return fail(error, "LGPK packet storage size is unavailable", Result::NotReady);
         }
-        resources.storage = device.storage_buffer_create(resources.packetBytes,
-            copySource ? PackedByteArray{} : kernel.packet);
+        resources.storage = device.storage_buffer_create(resources.packetBytes, kernel.packet);
         if (!resources.storage.is_valid()) {
             return fail(error, "Could not upload LGPK packet " + kernel.id, Result::NotReady);
         }
-        if (copySource && device.buffer_copy(copySource->kernelResources[index].storage,
-            resources.storage, 0, 0, resources.packetBytes) != OK)
-        {
-            return fail(error, "Could not copy LGPK packet " + kernel.id, Result::NotReady);
-        }
-        resourceOwner.boundTrace = captureExecution;
         resources.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, standIns, resourceOwner, resources.storage);
         if (!resources.uniforms.is_valid()) {
             return fail(error, "Could not bind LGPK packet " + kernel.id, Result::NotReady);
@@ -561,10 +486,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
             return fail(error, "Could not bind the GPU Render Graph", Result::NotReady);
         }
     }
-    resourceOwner.selectedPresentation = captureExecution && emitter.privateSelectionFixture;
-    const auto usage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-        (copySource ? RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT : 0) |
-        (resourceOwner.selectedPresentation ? RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT : 0);
+    const auto usage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT;
     if (!device.texture_is_format_supported_for_usage(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, usage))
     {
         return fail(error, "GPU particle presentation requires RGBA32Float storage and sampling", Result::UnsupportedBinary);
@@ -578,13 +500,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
     format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
     format->set_width(emitter.presentationStride * emitter.presentationColumns);
-    const auto height = (emitter.capacity + emitter.presentationColumns - 1u) / emitter.presentationColumns +
-        (resourceOwner.selectedPresentation ? 1u : 0u);
-    if (resourceOwner.selectedPresentation &&
-        height > std::uint64_t(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
-    {
-        return fail(error, "Selected particle header exceeds the device texture height", Result::InsufficientWork);
-    }
+    const auto height = (emitter.capacity + emitter.presentationColumns - 1u) / emitter.presentationColumns;
     format->set_height(height);
     format->set_depth(1);
     format->set_array_layers(1);
@@ -597,13 +513,8 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         return fail(error, "Could not allocate GPU particle presentation texture", Result::InsufficientWork);
     }
-    if (resourceOwner.selectedPresentation &&
-        device.texture_clear(resourceOwner.output, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK)
-    {
-        return fail(error, "Could not clear selected presentation and padding", Result::NotReady);
-    }
     // Render Graph rows for the billboard material: ceil(stride / 4) texels per particle in the
-    // same column layout as the particle state (no selected header row).
+    // same column layout as the particle state.
     const auto renderTexels = std::max(1u, (emitter.renderStride + 3u) / 4u);
     const auto renderWidth = std::uint64_t{renderTexels} * emitter.presentationColumns;
     if (renderWidth > std::uint64_t(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
@@ -680,26 +591,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         return fail(error, "Could not bind GPU particle presentation texture", Result::NotReady);
     }
-    if (copySource)
-    {
-        // RenderingDevice tracks transfer/compute dependencies. These calls
-        // record work; OK does not mean GPU completion or a topology receipt.
-        // #278: a pooled source's slot.
-        const auto customSlotBytes = std::uint64_t{emitter.capacity} * emitter.customFloatStride * 4u;
-        if (device.buffer_copy(copySource->particles, resourceOwner.particles, copySource->particleBase * kLbParticleStride, 0,
-                bytes) != OK ||
-            device.buffer_copy(copySource->customStorage, resourceOwner.customStorage,
-                static_cast<std::uint32_t>(copySource->particleBase * std::uint64_t{emitter.customFloatStride} * 4u), 0,
-                static_cast<std::uint32_t>(copySource->pooled() ? std::max<std::uint64_t>(4, customSlotBytes) : customBytes)) != OK ||
-            device.buffer_copy(copySource->fieldMappingStorage, resourceOwner.fieldMappingStorage, 0, 0, kLbFieldMappingBytes) != OK)
-        {
-            return fail(error, "Could not copy inactive particle payload", Result::NotReady);
-        }
-        resourceOwner.fieldMappingData = copySource->fieldMappingData;
-        // The logical presentation is regenerated by the existing publish
-        // shader after simulation, not shared with the visible Texture2DRD.
-    }
-    else if (!publishParticleTexture(device, publishPipeline, emitter))
+    if (!publishParticleTexture(device, publishPipeline, emitter))
     {
         return fail(error, "Could not initialize GPU particle presentation", Result::NotReady);
     }
@@ -736,10 +628,6 @@ auto updateFieldMappings(Emitter& emitter, Node3D* root, const Transform3D& cons
 auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Transform3D* drawTransform) -> Result
 {
     auto& resourceOwner = emitter.particleResources();
-    if (resourceOwner.writeSealed)
-    {
-        return fail(error, "Unpublished GPU generations cannot update live presentation", Result::NotReady);
-    }
     auto matrix = std::array<float, 12>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     if (emitter.hasMatrix) {
         for (auto row = 0u; row < 4; ++row) {
@@ -789,16 +677,6 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     {
         const auto units = host.coordinateBasis().unitsPerMetre;
         resourceOwner.material->set_shader_parameter("libera_metres_per_unit", units > 0.0 ? 1.0 / units : 1.0);
-    }
-    if (resourceOwner.material.is_valid() && resourceOwner.selectedPresentation) // The diagnostics billboard only.
-    {
-        const auto origin = effectOriginOf(host);
-        auto placedBasis = Transform3D{}, placedDraw = Transform3D{};
-        effectToHost(host.coordinateBasis(), Transform3D{}, placedBasis, origin.data());
-        effectToHost(host.coordinateBasis(), Transform3D(basis, Vector3(matrix[3], matrix[7], matrix[11])), placedDraw, origin.data());
-        resourceOwner.material->set_shader_parameter("effect_to_host", placedBasis);
-        resourceOwner.material->set_shader_parameter("draw_matrix", placedDraw);
-        resourceOwner.material->set_shader_parameter("draw_is_world", true);
     }
     // #92: topologies are built in effect world and drawn under the coordinate basis only. #286: one Draw Matrix per
     // point, the drawer's: a Direct Draw's card builds with its own Draw Matrix alone, any other with this system's.
@@ -865,12 +743,11 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     return Result::Ok;
 }
 
-auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, bool recordEmptyStep,
-    GpuParticleStep& out) -> bool
+auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, GpuParticleStep& out) -> bool
 {
     const auto localTime = std::max(0.0, elapsed - emitter.startTime);
     const auto localDelta = std::min(delta, localTime);
-    if (localDelta == 0 && emitter.pendingBurst == 0 && !recordEmptyStep)
+    if (localDelta == 0 && emitter.pendingBurst == 0)
     {
         return false;
     }
@@ -901,16 +778,11 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
 
 auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitter& emitter,
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
-    double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t),
-    void* prepareContext, bool recordEmptyStep, const GpuConstraintPipelines* constraints,
+    double spawnPerSecond, const GpuConstraintPipelines* constraints,
     const GpuTopologyPipelines* topologies, const RID& interpreterPipeline, const GpuEventSpawnPipeline* eventSpawnPipeline) -> bool
 {
-    if (resourceOwner.writeSealed)
-    {
-        return false;
-    }
     auto step = GpuParticleStep{};
-    if (!prepareParticleStep(emitter, elapsed, delta, spawnPerSecond, recordEmptyStep, step))
+    if (!prepareParticleStep(emitter, elapsed, delta, spawnPerSecond, step))
     {
         return true;
     }
@@ -942,36 +814,19 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitt
             constraintStep, static_cast<float>(elapsed), resourceOwner.particles, resourceOwner.customStorage, emitter.topologyDraws,
             resourceOwner.topologies);
     };
-    if (beforeSimulation)
-    {
-        beforeSimulation(prepareContext, count);
-    }
     for (auto i = 0u; i < 16; ++i)
     {
         putFloat(parameters + 64 + i * 4, emitter.emitterTransform[i]);
     }
-    const auto traced = resourceOwner.executionTrace.is_valid();
-    if (traced)
-    {
-        putWord(parameters + 36, emitter.capacity + 1u);
-    }
-    const auto beginPass = [&]()
-    {
-        if (traced)
-        {
-            putWord(parameters + 32, ++resourceOwner.executionPasses);
-        }
-        device.compute_list_set_push_constant(list, uniforms, kLbPushConstantBytes);
-    };
+    const auto beginPass = [&]() { device.compute_list_set_push_constant(list, uniforms, kLbPushConstantBytes); };
     const auto groups = (emitter.capacity + 63) / 64;
     // #212: the GPU decides the range from the installed Event Points (SpawnCount 0xffffffff from here).
-    const auto eventSpawn = !traced && eventSpawnPipeline &&
+    const auto eventSpawn = eventSpawnPipeline &&
         recordPrepareSpawn(device, list, *eventSpawnPipeline, emitter, resourceOwner, uniforms, count, interpreterPipeline);
     if (count != 0 || eventSpawn)
     {
-        // #309: a host range takes one thread a spawn; a range decided on the GPU and a recorded frame (it counts every
-        // slot) take one a slot.
-        const auto range = gpuLiveOnly() && !eventSpawn && !traced;
+        // #309: a host range takes one thread a spawn; a range decided on the GPU takes one a slot.
+        const auto range = gpuLiveOnly() && !eventSpawn;
         const auto spawnGroups = range ? (liberafx::gpu_batch::spawnThreads(count, emitter.capacity) + 63) / 64 : groups;
         device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[0].uniforms, 0);
         if (range) putWord(parameters + 32, liberafx::gpu_batch::kLbSpawnRangePass);

@@ -6,8 +6,6 @@
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotProcedural.h"
 #include "LiberaProceduralMaterialShader.h"
-#include "Shaders/LiberaParticleSprite.h"
-#include "Shaders/LiberaGpuRecordedReceipt.h"
 #include "Shaders/LiberaGpuParticle.h"
 #include "Shaders/LiberaGpuRenderGraph.h"
 #include "Shaders/LiberaGpuModelInstances.h"
@@ -23,8 +21,6 @@
 #include "LiberaFxGodotFluid2D.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-#include "liberafx/engine/Gpu/LbGpuVerificationHost.h"
-#include "liberafx/engine/Gpu/LbGpuVerificationTopology.h"
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
@@ -75,12 +71,6 @@
 
 namespace liberafx::godot_adapter {
 namespace gpu_runtime_detail {
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
-// Generated from the shader SDK module GpuRecordedReceipt. The generated headers only declare the texts (their
-// .cpp holds them), so these names are references, not copies.
-inline constexpr auto& kLbRecordedReceiptSource = liberafx::gpu::shaders::kLbRecordedReceipt;
-#endif
-
 using namespace godot;
 using namespace gpu_detail;
 using liberafx::gpu::Fluid2DSettings;
@@ -127,21 +117,12 @@ void main()
     if (texel % 4u == 0u) imageStore(slots, ivec2(int(instance % 1024u), int(instance / 1024u)), vec4(float(drawn[instance])));
 }
 )GLSL";
-constexpr auto kLbBillboardSource =
-#include "Shaders/LgpkBillboard.gdshader.inc"
-;
-constexpr auto kLbParticleSpriteSource =
-#include "Shaders/ParticleSprite.gdshader.inc"
-    ;
 constexpr auto kLbPublishSource =
 #include "Shaders/LgpkPublish.glsl.inc"
 ;
 constexpr auto kLbParticleCustomSource =
 #include "Shaders/LgpkParticleCustom.gdshader.inc"
 ;
-
-auto makeParticleMaterialShader(bool selectedImage) -> Ref<Shader>;
-
 
 auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>;
 
@@ -153,10 +134,6 @@ auto verifyEmitterOwnership() -> bool;
 
 // The texels of a texture as RGBA32F (at most 4096 x 4096), which the caller owns: a Flow Map Field fills its grid from it.
 auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& rid, std::uint64_t& bytesUsed, String& error) -> Result;
-
-// Private candidates freeze the actual texels of the slots, not a borrowed RID.
-auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, kLbMaxFlowResources>& source,
-    std::array<RID, kLbMaxFlowResources>& frozen, String& error) -> Result;
 
 auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool;
 
@@ -178,8 +155,7 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
 // standIns: zeroed WorldFieldData and Trace buffers for kernels that do not use them.
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
     const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
-    const std::array<RID, 2>& standIns, Emitter& emitter, String& error,
-    const EmitterResources* copySource = nullptr, bool captureExecution = false) -> Result;
+    const std::array<RID, 2>& standIns, Emitter& emitter, String& error) -> Result;
 
 // Main thread, each frame after publishParticles: the depth picture and its mapping for the Scene Depth slots of this frame.
 auto updateFieldMappings(Emitter& emitter, godot::Node3D* root, const godot::Transform3D& consumer, String& error) -> Result;
@@ -209,20 +185,16 @@ struct GpuParticleStep
     std::uint32_t spawnStart = 0, count = 0, spawnTotal = 0;
     float delta = 0, time = 0;
 };
-auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, bool recordEmptyStep,
-    GpuParticleStep& out) -> bool;
+auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, GpuParticleStep& out) -> bool;
 
-// Record both real interpreter stages against one acquired payload owner.
-// CPU clocks still advance under the existing mode; this is not a transaction.
+// Records Spawn and Update of one system.
 // constraints (#108, #469): with ready pipelines and the emitter's solver resources, Begin and the first links are recorded before
 // Update and the Constraints after it; their link topologies (topologies) end `list` and begin another (below 0 when that
 // failed); interpreterPipeline (the pipeline the caller bound) is
-// rebound after them. Null: no solver passes (verification copies).
+// rebound after them. Null: no solver passes.
 auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitter& emitter,
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
-    double spawnPerSecond, void (*beforeSimulation)(void*, std::uint32_t) = nullptr,
-    void* prepareContext = nullptr, bool recordEmptyStep = false,
-    const GpuConstraintPipelines* constraints = nullptr, const GpuTopologyPipelines* topologies = nullptr, const RID& interpreterPipeline = RID{},
+    double spawnPerSecond, const GpuConstraintPipelines* constraints = nullptr, const GpuTopologyPipelines* topologies = nullptr, const RID& interpreterPipeline = RID{},
     const GpuEventSpawnPipeline* eventSpawnPipeline = nullptr) -> bool;
 
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own

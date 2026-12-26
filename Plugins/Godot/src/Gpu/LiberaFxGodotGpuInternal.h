@@ -245,7 +245,6 @@ struct EmitterResources {
         swap(kernelResources, other.kernelResources);
         swap(customStorage, other.customStorage);
         swap(flowMaps, other.flowMaps);
-        swap(frozenFlowMaps, other.frozenFlowMaps);
         swap(registers, other.registers);
         swap(registerCount, other.registerCount);
         swap(renderStorage, other.renderStorage);
@@ -277,7 +276,6 @@ struct EmitterResources {
         swap(worldFieldCapacity, other.worldFieldCapacity);
         swap(sceneDepthGeneration, other.sceneDepthGeneration);
         swap(sceneDepthStale, other.sceneDepthStale);
-        swap(boundTrace, other.boundTrace);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
         swap(poolPlace, other.poolPlace);
@@ -294,29 +292,8 @@ struct EmitterResources {
         swap(visualId, other.visualId);
         swap(viewVariants, other.viewVariants);
         swap(retiredViewVariants, other.retiredViewVariants);
-        swap(executionTrace, other.executionTrace);
-        swap(executionPasses, other.executionPasses);
         swap(epoch, other.epoch);
         swap(scopeEpoch, other.scopeEpoch);
-        swap(privateValidation, other.privateValidation);
-        swap(sourceTicket, other.sourceTicket);
-        swap(writeSealed, other.writeSealed);
-        swap(identityIds, other.identityIds);
-        swap(expectedBirths, other.expectedBirths);
-        swap(particleReceipt, other.particleReceipt);
-        swap(receiptUniforms, other.receiptUniforms);
-        swap(emptyIdentity, other.emptyIdentity);
-        swap(emptyReceipt, other.emptyReceipt);
-        swap(recordedScope, other.recordedScope);
-        swap(recordedNonce, other.recordedNonce);
-        swap(recordedParentNonce, other.recordedParentNonce);
-        swap(recordedSourceSelector, other.recordedSourceSelector);
-        swap(frameSelector, other.frameSelector);
-        swap(recordedStart, other.recordedStart);
-        swap(recordedCount, other.recordedCount);
-        swap(privateSelectionFixture, other.privateSelectionFixture);
-        swap(selectedPresentation, other.selectedPresentation);
-        swap(verificationHost, other.verificationHost);
         swap(topologies, other.topologies);
         swap(metaballSurface, other.metaballSurface);
         swap(decals, other.decals);
@@ -334,10 +311,8 @@ struct EmitterResources {
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
     godot::RID customStorage;
-    // The textures by resource slot (invalid = unused): the depth picture of a Scene Depth slot, which is borrowed;
-    // private candidates bind their own frozenFlowMaps copies, which alone carry release authority.
+    // The textures by resource slot (invalid = unused): the depth picture of a Scene Depth slot, which is borrowed.
     std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
-    std::array<godot::RID, kLbMaxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
     godot::RID registers; // Simulation registers (#225): capacity x registerCount words, word-major.
     std::uint32_t registerCount = 0;
     // Render Graph (renderer bindings): packet, registers, output rows, parameters (UBO) and the
@@ -380,7 +355,6 @@ struct EmitterResources {
     // Scene Depth (W7c): the depth texture generation the kernels bind; stale = rebind before dispatch.
     std::uint64_t sceneDepthGeneration = 0;
     bool sceneDepthStale = false;
-    bool boundTrace = false; // The kernels bind executionTrace (verification capture).
     godot::RID particles;
     // #250 fixed-step render interpolation (EmitterConfig::renderBlend): the particles copied just before the last step
     // of an advance (valid once copied) and the particles every draw-side kernel reads: their mix with the last step by
@@ -418,30 +392,14 @@ struct EmitterResources {
     std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.
     std::vector<std::shared_ptr<GpuParticleGatherState>> particleGathers; // One per EmitterConfig::particleFields.
     std::vector<std::shared_ptr<GpuPointSetSnapshot>> pointSetSnapshots; // One per EmitterConfig::pointSetPublishes (#140).
-    godot::RID executionTrace;
-    std::uint32_t executionPasses = 0;
     // Physical owner and logical scope have independent revocation domains.
     // Resources never own logical cancellation authority. The controller's
     // stop/removal path closes scopeEpoch explicitly before releasing resources.
     std::shared_ptr<gpu::GenerationEpoch> epoch;
     std::shared_ptr<gpu::GenerationEpoch> scopeEpoch;
-    bool privateValidation = false;
-    gpu::GenerationTicket sourceTicket;
-    bool writeSealed = false;
-    godot::RID identityIds, expectedBirths, particleReceipt, receiptUniforms, emptyIdentity, emptyReceipt;
-    std::uint64_t recordedScope = 0, recordedNonce = 0, recordedParentNonce = 0;
-    std::uint32_t recordedSourceSelector = 2;
-    godot::RID frameSelector; // Candidate-local uint[1], never a global active cell.
-    std::uint32_t recordedStart = 0, recordedCount = 0;
-    bool privateSelectionFixture = false;
-    bool selectedPresentation = false; // Private header row; ordinary image ABI unchanged.
-    // Opaque immutable CPU-only Host pin; never copied with emitter settings.
-    // Assigned before private GPU recording, retained through resource cleanup.
-    std::shared_ptr<const void> verificationHost;
 };
 
-// Copyable scheduling snapshot: no RID, visual object or cleanup authority.
-// Inactive recording advances only its private copy of this state.
+// The state of births and clock: no RID, visual object or cleanup authority.
 struct EmitterFrame {
     // #135: false = the emitter was not in view for 2 frames: present skips its Render Graph and instance writes.
     bool buildRender = true;

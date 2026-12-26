@@ -140,9 +140,6 @@ public:
     // #175 GPU decals of the emitter: active, queued, received and the active Decal nodes' global positions and sizes
     // (the box edges' lengths: X, Y = projection depth, Z).
     auto testReadDecals(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result;
-    // Private opaque offscreen scene. Returns CPU copies/statistics only, NEVER
-    // native RIDs, nodes, materials or texture wrappers. Not authored playback.
-    auto testSelectedSpatial(std::uint32_t operation, godot::Dictionary& fields, godot::String& error) -> Result;
     auto testReadFluidFields(godot::Dictionary& fields, godot::String& error) -> Result;
     auto testReadFluid3D(godot::Dictionary& fields, godot::String& error) -> Result;
     // Fluid Field sources (field-kinds.md §7.1): kind, tag, grids received, newest fastest cell.
@@ -162,11 +159,6 @@ private:
     // #278 prototype B runs it after the world's pools (LiberaFxGodotGpuWorldBatch.h).
     auto finishAdvanceOnRenderThread(double elapsed,
         const std::function<Result(godot::RenderingDevice&, godot::String&)>& present, godot::String& error) -> Result;
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
-    struct SpatialVerification;
-    struct SpatialControl;
-    std::shared_ptr<SpatialControl> spatialControl_;
-#endif
     explicit PackageGpuRenderer(std::shared_ptr<Impl> impl) noexcept;
     std::shared_ptr<Impl> impl_;
 };

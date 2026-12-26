@@ -142,9 +142,9 @@ auto addChunk(RenderingDevice& device, GpuPool& pool) -> GpuPoolChunk*
 }
 } // namespace
 
-auto canPoolEmitter(const Emitter& emitter, bool captureExecution, bool copySource) noexcept -> bool
+auto canPoolEmitter(const Emitter& emitter) noexcept -> bool
 {
-    if (!gpuBatching() || captureExecution || copySource || emitter.privateValidation || emitter.privateSelectionFixture ||
+    if (!gpuBatching() ||
         emitter.batchFallback != static_cast<std::uint8_t>(liberafx::gpu_batch::Fallback::None) || emitter.capacity == 0 ||
         emitter.kernels.size() != 2)
         return false;
@@ -299,16 +299,6 @@ auto readOwnParticles(RenderingDevice& device, const EmitterResources& resources
     if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.particles);
     const auto& pool = *resources.poolPlace.chunk->pool;
     return device.buffer_get_data(resources.particles, resources.particleBase * kLbParticleStride, pool.capacity * kLbParticleStride);
-}
-
-auto readOwnCustom(RenderingDevice& device, const EmitterResources& resources) -> PackedByteArray
-{
-    finishRecordedWork(device);
-    if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.customStorage);
-    const auto& pool = *resources.poolPlace.chunk->pool;
-    const auto words = std::max<std::uint64_t>(1, customWords(pool));
-    return device.buffer_get_data(resources.customStorage, static_cast<std::uint32_t>(resources.poolPlace.slot * customWords(pool) * 4u),
-        static_cast<std::uint32_t>(words * 4u));
 }
 
 auto gpuPoolTotals() noexcept -> GpuPoolTotals

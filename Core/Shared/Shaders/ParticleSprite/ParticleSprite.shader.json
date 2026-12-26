@@ -14,8 +14,7 @@
     "material": {
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaParticleSprite.ush", "guard": "LIBERA_PARTICLE_SPRITE_INCLUDED" },
-        "unity": { "path": "Runtime/LiberaParticleSprite.hlsl", "guard": "LIBERA_PARTICLE_SPRITE_INCLUDED" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaParticleSprite.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "particleSprite" }
+        "unity": { "path": "Runtime/LiberaParticleSprite.hlsl", "guard": "LIBERA_PARTICLE_SPRITE_INCLUDED" }
       }
     }
   }

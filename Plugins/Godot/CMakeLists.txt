@@ -144,9 +144,6 @@ add_library(liberafx_godot SHARED
     src/Renderer/Ribbon/LiberaFxGodotRibbonMaterial.cpp
     src/Gpu/LiberaFxGodotGpuStatistics.cpp
     src/Gpu/LiberaFxGodotGpuImpl.cpp
-    src/Gpu/LiberaFxGodotGpuSelected.cpp
-    src/Gpu/LiberaFxGodotGpuRecorded.cpp
-    src/Gpu/LiberaFxGodotGpuSpatial.cpp
     src/Gpu/LiberaFxGodotGpuTestHooks.cpp
     src/Gpu/LiberaFxGodotGpuPayload.cpp
     src/Gpu/LiberaFxGodotGpuWords.cpp

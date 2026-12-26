@@ -169,7 +169,7 @@ auto canJoinGpuBatch(const Emitter& emitter) noexcept -> bool
     const auto& owner = emitter.particleResources();
     return gpuBatching() && owner.pooled() &&
         emitter.batchFallback == static_cast<std::uint8_t>(liberafx::gpu_batch::Fallback::None) &&
-        !emitter.qualityStopped && !owner.writeSealed && !owner.executionTrace.is_valid() &&
+        !emitter.qualityStopped &&
         owner.worldFieldWords == 0 && emitter.constraints.empty() && emitter.eventSpawnPerEvent == 0 &&
         emitter.capacity > 0 && owner.kernelResources[0].storage.is_valid() && owner.kernelResources[1].storage.is_valid();
 }
@@ -219,7 +219,7 @@ auto prepareGpuBatchCandidates(RenderingDevice& device, const RID& shader, const
             auto& emitter = *candidate.emitter;
             auto step = GpuParticleStep{};
             batched[index] = true; // stepped here, or nothing to step this frame
-            if (!prepareParticleStep(emitter, candidate.elapsed, candidate.delta, candidate.spawnPerSecond, false, step)) continue;
+            if (!prepareParticleStep(emitter, candidate.elapsed, candidate.delta, candidate.spawnPerSecond, step)) continue;
             const auto slot = emitter.particleResources().poolPlace.slot;
             first = std::min(first, slot);
             last = std::max(last, slot);
