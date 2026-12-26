@@ -103,13 +103,18 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     }
     const float scale = FMath::Clamp(Slot.Scale, 0.0625f, 1.0f);
     const FIntPoint sceneExtent = kLbSceneDepth->Desc.Extent;
-    const FIntPoint extent(FMath::Max(FMath::CeilToInt(sceneExtent.X * scale), 1), FMath::Max(FMath::CeilToInt(sceneExtent.Y * scale), 1));
     const FIntRect rect = Scaled(viewRect, scale);
+    FIntPoint extent(FMath::Max(FMath::CeilToInt(sceneExtent.X * scale), 1), FMath::Max(FMath::CeilToInt(sceneExtent.Y * scale), 1));
     OutRect = rect;
-    // #132 In Use: the view's texture from its previous frame, kept while its extent and format still match.
-    if (Kept && (Kept->Desc.Extent != extent || Kept->Desc.Format != Slot.Format))
+    // #132 In Use: the view's texture from its previous frame, kept while the view still fits into it. The scene textures
+    // are no measure: any other, larger view makes them grow, and this view would lose what it has drawn.
+    if (Kept && (Kept->Desc.Extent.X < rect.Max.X || Kept->Desc.Extent.Y < rect.Max.Y || Kept->Desc.Format != Slot.Format))
     {
         Kept = nullptr;
+    }
+    if (Kept)
+    {
+        extent = Kept->Desc.Extent; // the depth of the meshes goes with it
     }
     RDG_EVENT_SCOPE(Graph, "Libera.RenderTarget %s", *Slot.Slot.ToString());
 

@@ -119,7 +119,7 @@ struct FLiberaRenderTargetSlotPass
 
 /** Render thread, after translucency (PrePostProcessPass_RenderThread). Creates the slot's texture for this view
     (the scene colour's extent × Scale, cleared to the slot's clear value), or loads Kept (an In Use slot's texture
-    from this view's previous frame, used when its extent and format still match), and draws Draws in order into the
+    from this view's previous frame, used while the view fits into it and its format matches), and draws Draws in order into the
     view's rect × Scale with the slot's blend (or each draw's override) and depth test. Returns null when nothing drew
     and nothing was kept (nothing to clear or consume). OutRect is the view's rect in the slot texture. */
 LIBERAGPURUNTIME_API FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneView& View,

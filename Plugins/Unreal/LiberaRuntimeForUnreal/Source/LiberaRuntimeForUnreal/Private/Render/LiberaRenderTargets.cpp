@@ -231,7 +231,7 @@ FRDGTextureRef FLiberaRenderTargetRegistry::Render(FRDGBuilder& Graph, const FSc
         {
             Kept.Remove(keepKey);
         }
-        else if (const auto* stored = keeps ? Kept.Find(keepKey) : nullptr; stored && stored->Texture)
+        else if (const auto* stored = keeps ? Kept.Find(keepKey) : nullptr; stored && stored->Texture && stored->Scale == slot.Pass.Scale)
         {
             kept = Graph.RegisterExternalTexture(stored->Texture, TEXT("Libera.RenderTarget.Kept"));
         }
@@ -242,6 +242,7 @@ FRDGTextureRef FLiberaRenderTargetRegistry::Render(FRDGBuilder& Graph, const FSc
             auto& stored = Kept.FindOrAdd(keepKey);
             stored.Texture = Graph.ConvertToExternalTexture(texture);
             stored.Frame = frame;
+            stored.Scale = slot.Pass.Scale;
         }
         if (slot.Texture)
             AddLiberaRenderTargetCopyPass(Graph, View, texture, rect, slot.Texture->GetRenderTargetTexture(), slot.Pass.Clear);

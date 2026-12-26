@@ -31,7 +31,10 @@
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaPostProcessController.h"
 #include "Render/LiberaRenderTargets.h"
+#include "Render/LiberaRenderTargetPass.h"
+#include "RenderGraphUtils.h"
 #include "RenderingThread.h"
+#include "SceneView.h"
 #include "ShaderCompiler.h"
 #include "ImageUtils.h"
 #include "ImageCore.h"
@@ -122,6 +125,40 @@ int32 CountDifferent(const TArray<FFloat16Color>& a, const TArray<FFloat16Color>
     }
     return count;
 }
+
+// The slot's texture can be larger than the view (a kept one stays when the view gets smaller), with old content around the
+// view's part: green stands for the part, red for the rest. Returns how many texels of the copy are not green.
+int32 CountOutsideTheView(FIntRect part, int32 size)
+{
+    auto* target = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+    target->InitCustomFormat(size, size, PF_FloatRGBA, true);
+    target->UpdateResourceImmediate();
+    auto* resource = target->GameThread_GetRenderTargetResource();
+    FSceneViewFamilyContext family(FSceneViewFamily::ConstructionValues(resource, nullptr, FEngineShowFlags(ESFIM_Game)));
+    FSceneViewInitOptions init;
+    init.ViewFamily = &family;
+    init.SetViewRectangle(FIntRect(0, 0, size, size));
+    init.ViewOrigin = FVector::ZeroVector;
+    init.ViewRotationMatrix = FMatrix::Identity;
+    init.ProjectionMatrix = FMatrix::Identity;
+    const auto view = MakeUnique<FSceneView>(init);
+    ENQUEUE_RENDER_COMMAND(LiberaRenderTargetPart)([View = view.Get(), resource, part](FRHICommandListImmediate& commandList)
+    {
+        FRDGBuilder graph(commandList);
+        const auto slot = graph.CreateTexture(FRDGTextureDesc::Create2D(FIntPoint(64, 48), PF_FloatRGBA, FClearValueBinding::Black,
+            TexCreate_ShaderResource | TexCreate_RenderTargetable), TEXT("Libera.Test.Slot"));
+        AddClearRenderTargetPass(graph, slot, FLinearColor(1, 0, 0, 1));
+        AddClearRenderTargetPass(graph, slot, FLinearColor(0, 1, 0, 1), part);
+        AddLiberaRenderTargetCopyPass(graph, *View, slot, part, resource->GetRenderTargetTexture(), FLinearColor::Black);
+        graph.Execute();
+    });
+    FlushRenderingCommands();
+    auto pixels = TArray<FFloat16Color>{};
+    if (!resource->ReadFloat16Pixels(pixels) || pixels.Num() != size * size) return -1;
+    auto count = 0;
+    for (const auto& pixel : pixels) count += pixel.R.GetFloat() != 0 || pixel.G.GetFloat() != 1;
+    return count;
+}
 }
 
 bool FLiberaRenderTargetTest::RunTest(const FString&)
@@ -138,6 +175,13 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     if (!TestTrue(TEXT("The plugin ships the Distortion slot"),
             GetLiberaRenderTargetSlots().ContainsByPredicate([](const auto& slot) { return slot.Name == DistortionSlot; })))
         return false;
+    for (const auto size : {20, 31, 256}) // the size of the view's part, and stretched
+    {
+        TestEqual(*FString::Printf(TEXT("A copy of %d texels reads the view's part of the slot only"), size),
+            CountOutsideTheView(FIntRect(0, 0, 20, 20), size), 0);
+        TestEqual(*FString::Printf(TEXT("A copy of %d texels reads the part of a view in the middle only"), size),
+            CountOutsideTheView(FIntRect(7, 5, 27, 25), size), 0);
+    }
     // The slot list parser: the editor's rules.
     {
         TArray<FLiberaRenderTargetSlotDefinition> slots;
@@ -373,6 +417,40 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
             const auto again = slotCoverage(slot, largestSlot);
             AddInfo(FString::Printf(TEXT("In Use: largest |RG| %f, then %f (%d slot pixels)"), first, largestSlot, again));
             TestTrue(TEXT("In Use keeps the slot while drawn into (Add accumulates)"), covered > 20 && largestSlot > first * 1.5f);
+            {
+                // Another, much larger view for one frame (the engine's scene textures grow with it): this view's slot is still its own.
+                const auto kept = largestSlot;
+                auto* other = NewObject<USceneCaptureComponent2D>(capture);
+                auto* wide = NewObject<UTextureRenderTarget2D>(capture);
+                wide->InitCustomFormat(2560, 2048, PF_FloatRGBA, true);
+                wide->UpdateResourceImmediate();
+                other->TextureTarget = wide;
+                other->bCaptureEveryFrame = other->bCaptureOnMovement = false;
+                other->CaptureSource = ESceneCaptureSource::SCS_FinalColorHDR;
+                other->bAlwaysPersistRenderingState = true;
+                other->RegisterComponentWithWorld(world);
+                other->SetWorldLocationAndRotation(eye, look);
+                other->CaptureScene();
+                FlushRenderingCommands();
+                other->DestroyComponent();
+                if (!TestTrue(TEXT("Capture In Use after a larger view"), capturePixels(scene, slot))) return false;
+                slotCoverage(slot, largestSlot);
+                AddInfo(FString::Printf(TEXT("In Use after a larger view: largest |RG| %f, before %f"), largestSlot, kept));
+                TestTrue(TEXT("In Use keeps the slot when a larger view draws in between"), largestSlot > kept * 1.2f);
+                // This view itself is larger for a frame: its slot begins again; and is kept when the view is small again.
+                view->TextureTarget = wide;
+                view->CaptureScene();
+                FlushRenderingCommands();
+                const auto large = slotTexture->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(slot);
+                float largestWide = 0, largestSmall = 0;
+                slotCoverage(slot, largestWide);
+                view->TextureTarget = target;
+                if (!TestTrue(TEXT("Capture In Use in a small view after a large one"), large && capturePixels(scene, slot))) return false;
+                const auto small = slotCoverage(slot, largestSmall);
+                AddInfo(FString::Printf(TEXT("In Use: largest |RG| %f in the large view, then %f in the small one (%d slot pixels)"),
+                    largestWide, largestSmall, small));
+                TestTrue(TEXT("In Use: a small view after a large one still draws into its slot"), small > 20 && largestSmall > 1e-3f);
+            }
             // Nothing draws any more: cleared once (scene as before play).
             effect->Stop();
             tick(1);

@@ -523,8 +523,16 @@ Where this record speaks of a composite or a consumer, §5 replaces it.
   (`LiberaRenderTargetMeshes.usf`: emissive → RGB, opacity → A; unlit or translucent Surface materials on the local
   or instanced static mesh vertex factory only, others logged once and skipped) through `AddSimpleMeshPass`, with
   the hardware depth test against scene depth (a point-sampled copy when the slot is scaled), interleaved with sprite
-  draws in `target.order`. In Use: each (slot, view key) keeps its pooled texture while draws exist and drops it when
-  none, so the slot clears once and the consumer stops (views without a view state behave as Every Frame);
+  draws in `target.order`. In Use: each (slot, view key) keeps its pooled texture while draws exist, the view fits
+  into it, and format and scale stay the same; it drops the texture when nothing draws, so the slot clears once and the
+  consumer stops (views without a view state behave as Every Frame). In Unreal the texture is as large as the scene
+  textures and not as the view: with a dynamic resolution the view changes its size between frames, and a texture of the
+  view's size would be new, and empty, each time; the engine sizes its own scene textures in the same way. The scene
+  textures also grow with any other, larger view, so their size does not decide whether a slot is kept. Two things follow.
+  The texture can be larger than the view, with old content around the view's part: the copy to the registered texture
+  reads the texels of that part only (no filter), and everything else reads that copy. And a view that was large once keeps
+  the large texture until nothing draws into the slot, or until the view has not been drawn for 120 frames: it does not
+  shrink before. The content is not scaled when the view changes its size;
   `SetLiberaRenderTargetSlots` replaces the slot list (tests). A GPU ribbon draws there as a surface;
   without a material, whose strip pass draws into the scene only, with the unlit vertex color (`builtin:slot-ribbon`). Test: `Libera.Runtime.RenderTargets` (the `--render-target-fixtures` mesh
   fixtures, host bindings to an unlit material, the Direct / GPU metaball fixtures with the built-in unlit surface,

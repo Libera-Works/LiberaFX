@@ -67,6 +67,7 @@ private:
     {
         TRefCountPtr<IPooledRenderTarget> Texture;
         uint64 Frame = 0;
+        float Scale = 1.0f; // of the slot; at another one the content would be in the wrong place
     };
 
     uint64 LastKey = 0;
