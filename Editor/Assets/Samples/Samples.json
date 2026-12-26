@@ -13,6 +13,7 @@
       "ToonFlame": { "en": "The same flame as DarkFlame, painted in a few clear steps of colour.", "ja": "DarkFlame と同じ炎を、はっきりした数段の色で塗ります。", "pages": ["flame-picture", "procedural-resources"], "picture": 2 },
       "SimpleFlame": { "en": "A flame out of only a few nodes, to see how one picture becomes a fire.", "ja": "ほんの数ノードの炎。1 枚の絵が火になる仕組みが分かります。", "pages": ["simple-flame"], "picture": 1 },
       "CandleFlame": { "en": "The small flame of a candle. The noise in its picture flows upward and makes it flicker.", "ja": "ろうそくの小さな炎。絵の中のノイズが上へ流れて、ゆらめきます。", "pages": ["simple-flame"], "picture": 1 },
+      "FlameInWind": { "en": "A flame and its smoke that a gust bends to the side: a Procedural Material reads the air of a Fluid 2D.", "ja": "突風で横へなびく炎と煙。Procedural Material が、Fluid 2D の空気の流れを読みます。", "pages": ["simple-flame", "fluid"], "picture": 2 },
       "FireBreath": { "en": "A stream of fire that burns until the game calls Finish.", "ja": "ゲームが Finish を呼ぶまで、吹き続ける炎の息。", "pages": ["breath-and-lightning"], "picture": 2 },
       "FootstepDust": { "en": "A puff of dust under a foot. An animation starts it at each step.", "ja": "足もとの小さな土ぼこり。アニメーションが、足をつくたびに出します。", "pages": ["animations-and-cutscenes"], "picture": 1 } } },
     { "id": "beams", "en": "Beams and trails", "ja": "ビームと軌跡", "samples": {

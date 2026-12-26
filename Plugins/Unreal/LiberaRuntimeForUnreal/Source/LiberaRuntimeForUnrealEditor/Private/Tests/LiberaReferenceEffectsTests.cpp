@@ -87,12 +87,12 @@ bool FLiberaReferenceEffectsTest::RunTest(const FString &)
     }
     TArray<FString> files;
     IFileManager::Get().FindFiles(files, *FPaths::Combine(directory, TEXT("Reference*.lfxp")), true, false);
-    files.Append({TEXT("SimpleFlame.lfxp"), TEXT("CandleFlame.lfxp")}); // a material that reads a random number which Spawn gave to it
+    files.Append({TEXT("SimpleFlame.lfxp"), TEXT("CandleFlame.lfxp"), TEXT("FlameInWind.lfxp")}); // a material that reads a random number which Spawn gave to it; #488: one that reads a fluid
     files.Add(TEXT("CpuToonSmoke.lfxp")); // #468: models whose material gets values of its own from Update
     files.Add(TEXT("CpuWaterMagic.lfxp")); // #489: metaballs that burst after 3.95 s, then drops out of models as well
     files.Add(TEXT("GpuRibbonSleeve.lfxp")); // GPU dust that reads the Fields of a Trail nobody draws; a ribbon that is weaker close to the camera
     files.Sort();
-    if (!TestTrue(FString::Printf(TEXT("The 17 packages are present (found %d)"), files.Num()), files.Num() >= 17))
+    if (!TestTrue(FString::Printf(TEXT("The 18 packages are present (found %d)"), files.Num()), files.Num() >= 18))
         return false;
     auto init = UWorld::InitializationValues()
                     .AllowAudioPlayback(false)

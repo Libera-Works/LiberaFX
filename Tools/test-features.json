@@ -3148,6 +3148,9 @@
         "Plugins/Unity/Runtime/Resources/LiberaFluid2D*",
         "Tests/Fluid2DAuthoringTests.cs",
         "Tests/Fluid2DPlaceFixtures.cs",
+        "Converter/Cpu/FluidPicture.cs",
+        "Tests/FluidMaterialTests.cs",
+        "Tests/FluidMaterialFixtures.cs",
         "Tests/FluidInspectorRoutingTests.cs",
         "Tests/ResourcePlanAuthoringTests.cs",
         "Core/tests/Gpu/Fluid2DContractTests.cpp",
@@ -3161,7 +3164,7 @@
       "dependsOn": ["gpu-particles", "shader-sdk", "world-field"],
       "ui": ["--fluid-2d"],
       "tests": {
-        "dotnet": ["--fluid-2d"],
+        "dotnet": ["--fluid-2d", "--fluid-material"],
         "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_contract_fixture_tests"],
         "unreal": [
           "Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer",
@@ -6604,7 +6607,7 @@
       "id": "flame-samples",
       "title": "Flame Samples",
       "group": "authoring",
-      "summary": "Two flames drawn by image nodes on sprites (#357), one soft and one in flat colours: filled at the foot over their whole loop, checked in pixels and in pictures.",
+      "summary": "Flames drawn by image nodes on sprites (#357), soft, in flat colours, as a candle, and bent by the air of a fluid (#488): filled at the foot over their whole loop, checked in pixels and in pictures.",
       "paths": [
         "Editor/Services/Samples/ParticleSamples.Flames.cs",
         "Editor/Services/Samples/FlamePicture.cs",
@@ -6616,6 +6619,8 @@
         "Editor/Services/Samples/SmallFlamePicture.cs",
         "Editor/Assets/Samples/SimpleFlame.lfxproj",
         "Editor/Assets/Samples/CandleFlame.lfxproj",
+        "Editor/Services/Samples/ParticleSamples.FlameInWind.cs",
+        "Editor/Assets/Samples/FlameInWind.lfxproj",
         "Tests/SmallFlameTests.cs",
         "docs/site/simple-flame.md",
         "docs/site/ja/simple-flame.md",

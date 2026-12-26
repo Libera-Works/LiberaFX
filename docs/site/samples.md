@@ -148,6 +148,18 @@ CPU · [Make a flame from a glow](simple-flame.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![FlameInWind](images/samples/FlameInWind.jpg){: loading="lazy"}
+
+FlameInWind
+{: .doc-card-title}
+
+A flame and its smoke that a gust bends to the side: a Procedural Material reads the air of a Fluid 2D.  
+CPU + GPU · [Make a flame from a glow](simple-flame.md) · [Fluid](fluid.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![FireBreath](images/samples/FireBreath.jpg){: loading="lazy"}
 
 FireBreath

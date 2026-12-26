@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 namespace LiberaFx.Services.Samples;
 
 /// <summary>
-/// The materials of the samples SimpleFlame and CandleFlame.
+/// The materials of the samples SimpleFlame, CandleFlame and FlameInWind.
 /// </summary>
 internal static class SmallFlamePicture
 {
@@ -41,6 +41,41 @@ internal static class SmallFlamePicture
         s.Block("3. It cools as it rises", "Less heat is left higher up, so the tongues get thin and end in points. The Color Ramp makes colours of the heat.\n上へ行くほど熱が減るので、炎の舌は細くなり、先がとがります。最後のグラデーションが、熱を色に変えます。");
         var cooled = s.Add(19, "Cooled", [torn, s.Curve("Cooler above", up, (0, 0), (.3, .03), (.6, .2), (.85, .52), (1, 1))]);
         return (s.Material(upTo switch { 1 => glow, 2 => torn, 3 => cooled, _ => s.Ramp("Colours", cooled, Fire, "linear") }, "additive"), s);
+    }
+
+    // #488 FlameInWind: the flame of SimpleFlame, and the air of a Fluid 2D bends it. The sprite is twice as wide, so that the flame has room to lean.
+    public const float AirWidth = 6, AirHeight = 2.4f, WindyWidth = 2.2f, WindyHeight = 1.3f, WindyMiddle = .58f;
+
+    internal static (ProceduralRecipe Recipe, PictureSteps Steps) WindySteps()
+    {
+        var s = new PictureSteps(43);
+        s.Block("1. The flame of SimpleFlame", "A glow that two rising noises pull apart: open the sample SimpleFlame for these steps. Only the sprite is twice as wide here, so that the flame has room to lean.\n上へ流れる 2 つのノイズが、丸い光を引っぱります。ここの手順は、サンプル SimpleFlame で見てください。違うのは、炎が傾く場所を空けるために、スプライトの幅が 2 倍なことだけです。");
+        var sprite = s.Add(0, "UV", []);
+        var uv = s.Add(3, "UV from the base", [sprite], [2, -1, 0, 0]);
+        var up = s.Add(4, "Up", [uv], [0, 1, 0]);
+        var own = s.Add(17, "Own place in the noise", [uv, s.ParticleValue(Place)]);
+        var sway = Rising(s, own, "Sway", "perlin", .125f, 2, 8, 8.9f, 9);
+        var tongues = Rising(s, own, "Tongues", "fbm", .125f, 4, 6, 6.3f, 4, 2);
+        var glow = s.Curve("Glow", s.Add(5, "Ball", [s.Add(3, "Wider than high", [uv], [1, 1.9f, 0, 0])], [.5f, .13f, 2.3f]), (0, 1), (.25, .84), (.5, .56), (.75, .26), (1, 0));
+        var loose = s.Curve("Loose at the top", up, (0, 0), (.2, 0), (.5, .45), (1, 1));
+        var torn = s.Displace("Torn", s.Displace("Swayed", glow, sway, loose, .2f, 0), s.Add(4, "Up more than down", [tongues], [1, 0, .3f]), loose, 1, 90);
+        s.Block("2. The wind bends it", "Air is the FieldOutput of the Fluid 2D: how fast the air moves, in metres a second. Displace reads it as Velocity of a fluid, so the flame goes where the air goes. Bends more above keeps the foot in its place. Gone at the sides: a gale would push the flame out of its sprite, and there it fades instead of being cut. Place in the air finds the sprite in the picture of the fluid, which is larger.\n「Air」は Fluid 2D の FieldOutput で、空気の速さ（メートル毎秒）です。Displace がこれを「速度（流体の）」として読むので、炎は空気の流れる方へ動きます。「Bends more above」が足元を止めます。強い風は炎をスプライトの外まで押すので、「Gone at the sides」が端で薄くし、切れて見えないようにします。流体の絵はスプライトより大きいので、「Place in the air」で場所を合わせます。");
+        var air = s.Texture("Air", s.Add(3, "Place in the air", [sprite], [WindyWidth / AirWidth, WindyHeight / AirHeight, 0, .5f - WindyMiddle / AirHeight]));
+        var bent = s.Add(ProceduralResourceSchema.DisplaceKind, "Bent by the wind", [torn, air, s.Curve("Bends more above", up, (0, 0), (.1, 0), (.5, .5), (1, 1.1))], [.2f], "velocity");
+        var whole = s.Add(18, "Never cut off", [bent, s.Curve("Gone at the sides", s.Add(4, "Across", [sprite], [1, 0, 0]), (0, 0), (.02, 0), (.16, 1), (.84, 1), (.98, 0), (1, 0))]);
+        s.Block("3. It cools as it rises", "As in SimpleFlame: thinner above, and a Color Ramp makes colours of the heat.\nSimpleFlame と同じです。上ほど細くなり、グラデーションが熱を色に変えます。");
+        var cooled = s.Add(19, "Cooled", [whole, s.Curve("Cooler above", up, (0, 0), (.3, .03), (.6, .2), (.85, .52), (1, 1))]);
+        return (s.Material(s.Ramp("Colours", cooled, Fire, "linear"), "additive"), s);
+    }
+
+    /// <summary>The colour of the same fluid, as large as the fluid is. It is seen above the flame, and gone before the edge of the fluid.</summary>
+    internal static ProceduralRecipe WindySmoke()
+    {
+        var s = new PictureSteps(44);
+        var sprite = s.Add(0, "UV", []);
+        var above = s.Curve("Only above the flame", s.Add(4, "Down", [sprite], [0, 1, 0]), (0, 0), (.02, 0), (.25, 1), (.55, 1), (.78, 0), (1, 0));
+        var inside = s.Curve("Gone before the edge", s.Add(4, "Across", [sprite], [1, 0, 0]), (0, 0), (.08, 0), (.25, 1), (.72, 1), (.93, 0), (1, 0));
+        return s.Material(s.Add(18, "Smoke that is seen", [s.Texture("Smoke of the fluid", sprite), s.Add(18, "Where it is seen", [above, inside])]), "alpha");
     }
 
     public static ProceduralRecipe Candle() => CandleSteps().Recipe;

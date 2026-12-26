@@ -148,6 +148,18 @@ CPU · [光の玉から炎を作る](simple-flame.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![FlameInWind](../images/samples/FlameInWind.jpg){: loading="lazy"}
+
+FlameInWind
+{: .doc-card-title}
+
+突風で横へなびく炎と煙。Procedural Material が、Fluid 2D の空気の流れを読みます。  
+CPU + GPU · [光の玉から炎を作る](simple-flame.md) · [Fluid](fluid.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![FireBreath](../images/samples/FireBreath.jpg){: loading="lazy"}
 
 FireBreath

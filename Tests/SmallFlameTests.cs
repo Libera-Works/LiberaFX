@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
 using LiberaFx.Services.Samples;
@@ -5,7 +7,7 @@ using LiberaFx.Services.Samples;
 namespace LiberaFx.Tests;
 
 /// <summary>
-/// The samples SimpleFlame and CandleFlame, whose flame is only a material: its light over half a minute, by the preview's native runtime. The first
+/// The samples SimpleFlame, CandleFlame and FlameInWind, whose flame is only a material: its light over half a minute, by the preview's native runtime. The first
 /// trial had a foot that shrank to a stem, holes and rings in its tongues, and flames cut off by the sprite's edge. A folder gets the picture of the page.
 /// </summary>
 internal static class SmallFlameTests
@@ -16,6 +18,7 @@ internal static class SmallFlameTests
     {
         Simple();
         Candle();
+        Windy();
         Effects();
         if (folder is not null) Steps(folder);
         Console.WriteLine("small flames: ok");
@@ -60,6 +63,35 @@ internal static class SmallFlameTests
         Moves(frames, "CandleFlame");
     }
 
+    // #488: still air leaves the flame in the middle, wind moves its top and not its foot, and a gust does not push it out of its sprite.
+    private static void Windy()
+    {
+        var recipe = SmallFlamePicture.WindySteps().Recipe;
+        var still = Light(recipe, 60, .27);
+        var (top, foot) = (Middles(still, .5f, .7f), Middles(still, .86f, .94f));
+        foreach (var (wind, least) in new[] { (1f, .03), (-1f, .03), (2.2f, .07) })
+        {
+            var frames = Light(recipe, 60, .27, wind);
+            foreach (var frame in frames) Border(frame, $"FlameInWind at {wind} m/s");
+            var (moved, stays) = ((Middles(frames, .5f, .7f) - top) * Math.Sign(wind), Math.Abs(Middles(frames, .86f, .94f) - foot));
+            Console.WriteLine($"FlameInWind at {wind} m/s: the upper part goes {moved:0.000} of the sprite with the wind, the foot {stays:0.000}");
+            Require(moved > least && stays < moved / 3, "The wind bends the flame its own way, and the foot stays.");
+        }
+        foreach (var frame in still) Border(frame, "FlameInWind in still air");
+        Require(Math.Abs(top - .5) < .03, $"In still air the flame stands in the middle ({top:0.000}).");
+        Moves(still, "FlameInWind");
+
+        // Where the light of these lines is, from the left edge to the right.
+        static double Middles(float[][] frames, float from, float to)
+        {
+            double sum = 0, light = 0;
+            foreach (var frame in frames)
+                for (var y = (int)(Size * from); y < Size * to; ++y)
+                    for (var x = 0; x < Size; ++x) { sum += At(frame, x, y).Red * (x + .5) / Size; light += At(frame, x, y).Red; }
+            return sum / light;
+        }
+    }
+
     private static void Effects()
     {
         foreach (var name in new[] { ParticleSamples.SimpleFlameName, ParticleSamples.CandleFlameName })
@@ -72,6 +104,11 @@ internal static class SmallFlameTests
             var told = spawn.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSetMaterial");
             Require(told.Parameters!.Single(value => value.Id == "parameterName").Value.GetString() == SmallFlamePicture.Place, name + " gives each copy its own part of the noise.");
         }
+        var windy = ParticleSamples.Create(ParticleSamples.FlameInWindName);
+        var fluid = GraphLayers.LocalField(windy)!.ChildGraph!.Nodes.Single(node => node.Kind == Services.Gpu.GpuParticleEditorService.FluidKind);
+        var state = JsonSerializer.Deserialize<Services.Gpu.GpuEditorState>(fluid.Parameters!.Single(value => value.Id == Services.Gpu.GpuParticleEditorService.ParameterId).Value, Services.Gpu.GpuParticleEditorService.Json)!;
+        Require(!windy.AutoDestroyWhenIdle && state.GeneratedConsumers is { Count: 2 } drawn && drawn.All(item => windy.Nodes.Any(node => node.Id == item.TargetNodeId && ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial")),
+            "FlameInWind loops, and its fluid is drawn by its two materials.");
     }
 
     // The picture of the page: the glow, pulled by the noises, cooled, coloured.
@@ -89,15 +126,19 @@ internal static class SmallFlameTests
         File.WriteAllBytes(Path.Combine(folder, "simple-flame-steps.png"), ProceduralPictureFile.ToPng(new(width, size, pixels, false)));
     }
 
-    private static float[][] Light(ProceduralRecipe recipe, int count, double step)
+    private static unsafe float[][] Light(ProceduralRecipe recipe, int count, double step, float wind = 0)
     {
+        // Every texture is the field of a fluid whose air moves to the side.
+        ProceduralPixelEvaluator.SampleTexture air = (_, _, _, _, result) => { new Span<float>((void*)result, 4).Clear(); ((float*)result)[0] = wind; return 0; };
+        var sampler = Marshal.GetFunctionPointerForDelegate(air);
         var bytes = Convert.FromBase64String(ProceduralTexturePreview.Key(Material(recipe)));
         var frames = new float[count][];
         Parallel.For(0, count, at =>
         {
             using var program = new ProceduralPixelEvaluator(bytes, new float[ProceduralPixelEvaluator.ParticleValues]);
-            program.Draw(Size, Size, 0, Size, at * step, frames[at] = new float[Size * Size * 4]);
+            program.Draw(Size, Size, 0, Size, at * step, frames[at] = new float[Size * Size * 4], sampler);
         });
+        GC.KeepAlive(air);
         return frames;
     }
 

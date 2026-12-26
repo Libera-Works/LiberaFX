@@ -12,10 +12,11 @@ A round glow does not look like fire. Let two noises that rise pull it apart, an
 
 ![The same candle at three moments: the flame stands, leans to the left and leans to the right](images/candle-flame.jpg)
 
-There are two samples in `Assets/Samples`. In both, the flame is only a **Procedural Material** on a sprite.
+There are three samples in `Assets/Samples`. In all of them, the flame is only a **Procedural Material** on a sprite.
 
 - `CandleFlame.lfxproj` is the candle in the picture, ready to stand on a table.
 - `SimpleFlame.lfxproj` is the recipe itself: small and easy to read, and the four steps below follow it. For a full fire with sparks and smoke, open `ReferenceFire.lfxproj` ([how it is made](first-fire.md)).
+- `FlameInWind.lfxproj` is *SimpleFlame* [in moving air](#in-the-wind).
 
 ## The four steps {#steps}
 
@@ -60,9 +61,22 @@ A noise that rises comes back after some time. The sprite therefore shows only a
 
 Put the effect where the wick comes out of the wax. The wax, the wick and the light on the table belong to your scene: a warm point light that hardly flickers does more for the candle than any change of the flame.
 
+## The flame in the wind {#in-the-wind}
+
+![The same flame and its smoke at four moments: upright in calm air, then bent to the right by a gust](images/flame-in-wind.jpg)
+
+*FlameInWind* has one step more than *SimpleFlame*. A [Fluid 2D](fluid.md) moves the air around the flame, and a Displace step bends the flame with that air:
+
+- The fluid *Air and smoke* is 6 m wide. The World Field *Breeze* blows on it from the left, and slow eddies in the fluid make gusts and calm moments. Its **Display** settings give `FieldOutput` to *Flame material* and `ColorOutput` to *Smoke material*.
+- In *Flame material*, the Texture node *Air* reads how fast the air moves. *Place in the air* finds the sprite in the larger fluid.
+- *Bent by the wind* is a **Displace** that reads its map as **Velocity (of a fluid)**. The Curve *Bends more above* is its mask, so the foot stays where it is.
+- *Smoke material* shows the color of the same fluid. So the smoke goes where the flame points.
+
+The sprite is twice as wide as in *SimpleFlame*: a bent flame needs room. More wind: **Strength** of *Breeze* up. A flame that bends more: **Strength** of *Bent by the wind* up. Look at it along +Z; [from behind it leans the other way](fluid.md#bend-a-picture).
+
 ## What it costs {#cost}
 
-The engine works out the material for each pixel that a sprite covers. A far flame costs next to nothing, a flame that fills the screen costs most. *SimpleFlame* has 21 nodes and *CandleFlame* 25, with two noises each. There is no texture, so the flame stays sharp when the camera comes near, and it needs no graphics memory of its own.
+The engine works out the material for each pixel that a sprite covers. A far flame costs next to nothing, a flame that fills the screen costs most. *SimpleFlame* has 21 nodes and *CandleFlame* 25, with two noises each. There is no texture, so the flame stays sharp when the camera comes near, and it needs no graphics memory of its own. *FlameInWind* also needs its fluid, 216 × 88 cells in each frame, so use it for one large fire and not for every torch.
 
 ## Nodes or a flipbook? {#flipbook}
 
