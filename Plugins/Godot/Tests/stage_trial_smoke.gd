@@ -51,8 +51,12 @@ func pair(name: String) -> void:
 	# One after the other: two that play together would gather each other's World Fields.
 	var cpu := await looks("res://stage-trial/%s-cpu.lfxp" % name, system)
 	var gpu := await looks("res://stage-trial/%s-gpu.lfxp" % name, "")
+	var first := true
 	for n in mini(cpu.size(), gpu.size()):
-		compare(name, ["early", "late"][n], cpu[n], gpu[n])
+		var apart: float = compare(name, "step %d" % n if few else ["early", "late"][n], cpu[n], gpu[n], first)
+		if few and first and apart > 1e-5:
+			print("FIRST\t%s\tstep %d: position %s" % [name, n, apart])
+			first = false
 
 
 # With a few pairs only, the first particles step by step.
@@ -78,20 +82,20 @@ func looks(path: String, system: String) -> Array:
 		await process_frame
 		if few and frame < 14:
 			follow(path, frame, player, system)
-		if frame == 5 or frame == FRAMES - 1:
+		if few or frame == 5 or frame == FRAMES - 1:
 			found.append(player.call("_test_read_gpu_particles", 0) if system == "" else player.call("_test_read_cpu_particles", system))
 	player.queue_free()
 	await process_frame
-	for frame in (150 if few else 0): # the fields of the World that linger
+	for frame in (1000 if few else 0): # the wind that an effect leaves in the World fades within 15 seconds
 		await process_frame
 	return found
 
 
 # Particle n of the CPU is slot (n - 1) of the GPU's ring, so each is compared with itself.
-func compare(name: String, when: String, cpu: PackedFloat64Array, read: Dictionary) -> void:
+func compare(name: String, when: String, cpu: PackedFloat64Array, read: Dictionary, tell := true) -> float:
 	if read.get("result", -1) != 0:
 		print("PAIR\t", name, "\t", when, "\tno readback: ", read.get("error", ""))
-		return
+		return 0.0
 	var state: PackedByteArray = (read["state"] as PackedFloat32Array).to_byte_array()
 	var capacity := int(read["capacity"])
 	var alive := 0
@@ -127,7 +131,8 @@ func compare(name: String, when: String, cpu: PackedFloat64Array, read: Dictiona
 				detail[what] = "id %d age %s life %s cpu %s gpu %s %s %s" % [id, GpuParticles.age(state, slot), GpuParticles.lifetime(state, slot), cpu.slice(n * 10 + 1, n * 10 + 10), there, color, size]
 	print("PAIR\t%s\t%s\tcpu %d gpu %d looked %d position %s color %s size %s" % [name, when, count, alive, looked, worst[0], worst[1], worst[2]])
 	for what in 3:
-		if worst[what] > 1e-3:
+		if worst[what] > (1e-5 if few else 1e-3) and tell:
 			print("WORST\t%s\t%s\t%s\t%s" % [name, when, ["position", "color", "size"][what], detail[what]])
 	if lost > 0 or alive != count:
 		print("LOST\t%s\t%s\t%d of the CPU's are not alive on the GPU: %s" % [name, when, lost, gone.slice(0, 4)])
+	return worst[0]
