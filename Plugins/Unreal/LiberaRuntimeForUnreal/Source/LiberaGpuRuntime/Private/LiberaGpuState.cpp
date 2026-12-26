@@ -400,7 +400,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
         {
             TShaderMapRef<FLiberaFluidFieldGridCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
             AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridDispatch, uniforms, fields, output,
-                FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGrid"), worldFields);
+                FluidField->Source.Dims.X, FluidField->Source.Dims.Y, TEXT("LiberaFluid.FieldGrid"), worldFields);
             FluidField->Enqueue(graph, free, cells, matrix);
             if (bFluidTextureWhole.load() && frame.substeps != 0) FluidServed |= kLbFluidReadByCpu;
         }
@@ -408,7 +408,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
         {
             TShaderMapRef<FLiberaFluidFieldGridGpuCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
             AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridGpuDispatch, uniforms, fields, output,
-                FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGridGpu"), worldFields);
+                FluidField->Source.GpuDims[0], FluidField->Source.GpuDims[1], TEXT("LiberaFluid.FieldGridGpu"), worldFields);
             FluidField->GridMade(graph, cells, matrix);
             if (bFluidTextureWhole.load() && frame.substeps != 0) FluidServed |= kLbFluidReadByGpu;
         }

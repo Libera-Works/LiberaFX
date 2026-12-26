@@ -157,19 +157,25 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     {
         const auto constants = makeFluid3DConstants(Settings, 0, Time);
         const auto cells = fields[int32(Fluid3DField::Divergence)];
+        // One thread for each cell of the coarse grid, not of the fluid's.
+        const auto groupsOf = [](uint32 x, uint32 y, uint32 z)
+        {
+            return FIntVector(FMath::DivideAndRoundUp(x, 4u), FMath::DivideAndRoundUp(y, 4u), FMath::DivideAndRoundUp(z, 4u));
+        };
+        const auto& grid = fluidField->Source;
         auto matrix = std::array<double, 16>{};
         for (auto row = 0; row < 4; ++row)
             for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = DomainToEffect.M[row][column];
         if (free >= 0)
         {
-            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parametersFor(kLbFluid3DFieldGridDispatch, constants), groups,
-                TEXT("FieldGrid"));
+            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parametersFor(kLbFluid3DFieldGridDispatch, constants),
+                groupsOf(grid.Dims.X, grid.Dims.Y, grid.Dims.Z), TEXT("FieldGrid"));
             fluidField->Enqueue(graph, free, cells, matrix);
         }
         if (fluidField->ReadByGpu())
         {
-            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridGpuCS>(graph, parametersFor(kLbFluid3DFieldGridGpuDispatch, constants), groups,
-                TEXT("FieldGridGpu"));
+            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridGpuCS>(graph, parametersFor(kLbFluid3DFieldGridGpuDispatch, constants),
+                groupsOf(grid.GpuDims[0], grid.GpuDims[1], grid.GpuDims[2]), TEXT("FieldGridGpu"));
             fluidField->GridMade(graph, cells, matrix);
         }
     }
