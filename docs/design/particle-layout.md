@@ -242,8 +242,18 @@ default), load a named value, store a row. No shader writes a row number or a by
 - **Pools (#278)** are keyed by the program content. The layout comes from the program, so all slots of one pool have the
   same layout. Two programs with different layouts never share a pool; today two different programs do not share one either.
 - **Batches of GPU systems (#274)** are batches inside a pool, so they need nothing new.
-- **Batches of CPU sprites (#265)** mix effects in one buffer. They use one fixed upload layout: all four rows and one named
-  word (the instance random value). That is 80 bytes as now.
+- **Uploaded CPU particles (#394, design, not built)** use the record of §3.1 with only the rows that the draw reads. Rows 0 and 1
+  are always there. Row V is there when the Render Graph's packet reads Velocity or Rotation, row C when it reads Color. A usual
+  sprite has rows 0, 1 and C: 48 bytes instead of 80, or 64 with Velocity or Rotation. Core works the rows out from the packet when it
+  loads the program, so the package does not change.
+  - **The instance random value** takes the lane of Seed in row 1. The seed of a CPU particle is never read there: its Render Graph
+    reads Seed from `CustomData`. So the word of Custom1 is free, which stage 3c needs.
+  - **Alive:** only living particles are uploaded, close together. A bit in the layout word says so, and the kernel does not look at
+    Lifetime. So a living CPU particle with a Lifetime of 0 keeps its value.
+  - **Batches of several effects (#265):** all members of a batch run the same Render Graph packet, because its hash is part of the
+    batch key. So they have the same rows, and the number of batches does not change. Nothing new goes into the key.
+  - **The kernels** load a particle through one generated function that knows the layout word (§3.5) and fills today's local struct.
+    Until stage 4, GPU particles keep the record of 80 bytes: a value of the layout word means "the old record".
 - **CPU particles** keep their columns. The CPU and GPU sides share names, types and defaults, not bytes.
 
 ### 3.7 Other layouts we looked at
@@ -435,6 +445,12 @@ Before the first release we keep every format at version 1 and have no readers f
   (question 1). No bundled sample or past asset has one (searched by its type id).
 - **Past assets:** the 18 frozen GPU projects are not edited. Their `expected.json` holds the package
   size and hash (in its `info` part), which change; recording them again follows the rules of [past-assets.md](past-assets.md).
+- **After the first release (read from the code, not tried):** the record can still change without breaking packages. A packet names the
+  fixed attributes by slot number and has no byte offset of the record. Two checks tie a package to 80 bytes: `particleStride` in its
+  metadata, and the number 80 in the text of the instruction table hash. A later Core can accept both as they are and work out the
+  rows from the write instructions, as it must for checking anyway. So stage 4 can be made by loading. Stages 3c and 5 are harder:
+  the slots of Custom0..2 go, and named attributes are stored as word numbers in instructions, material links and the solver's data.
+  Each of these places needs a translation at load. If stages 3c and 5 are wanted, before the release is cheaper.
 - **Custom engines** that read the buffer themselves must use the new header and the C ABI function. We write this in the
   release notes and in `site/custom-engine.md`.
 
@@ -525,6 +541,8 @@ the two branches above.
 - The speed of the new record. Only §4.5 and §4.6 are measured; every other speed sentence is an expectation.
 - The "only read" column does not know the fixed readers (§4.1).
 - How uploaded CPU particles with a Lifetime of 0 or less behave today.
+- One kernel for both records before stage 4 (§3.6): a buffer whose elements have 80 bytes cannot be read as rows of 16 bytes in every
+  engine. Either the GPU pools become buffers of rows too, or the kernels get one variant more until stage 4.
 - Whether the shader SDK can write one lane of a `uint4` row in all three engines. The plan does not need it; it would save the
   read before a small write.
 - Godot kernels with more than 128 bytes of constants: we suppose they use a uniform buffer.
