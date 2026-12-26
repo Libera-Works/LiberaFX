@@ -301,6 +301,63 @@ Measured first (Unreal 5.9, 100 Fountain effects, ~100k live particles, steady s
   the GPU (each effect is its own draw with its own GPU sprite work, #265); one effect plus points stays at the cost of an
   empty scene up to 500 places.
 
+### 10a. On a par with the engine's own particles (#394)
+
+**Goal (user, 2026-12-26):** in Unreal, many effects cost the same as with the engine's own CPU particles, whole frame and game
+thread, within 10 %. A project lead has to be able to decide for LIBERA FX.
+
+**What is compared.** 500 fountains with 1 or 1,000 live particles each (`Tools/Benchmarks/Unreal/LiberaEngineComparison`):
+
+- `same` (new): the engine's own particles as the *same* fountain. `CreateAssets` builds it from `engine-fountain-spec.json`: same
+  lifetime, size, speeds, gravity, fade, rate, additive blend, one texture times the particle colour. In a picture of 500 x 1,000 its
+  mean colour is within 2 % of ours and it lights the same share of the pixels (37.7 % and 37.6 %).
+- The template column (kept, so that old numbers stay readable): the engine's fountain template, which has another look. It costs more on the
+  GPU than the same fountain (3.7 against 2.8 ms with 500,000 particles, on a shared machine), so it hid a part of the gap there.
+- `effects`, `points`, `signals`: ours, as before. `-corelimit=7` runs all of them with 6 worker threads.
+
+**Measured on a quiet machine** (builds of 2026-12-23, template column, 30 worker threads, ms per frame, 500 x 1,000):
+
+| | Whole frame | Game thread | Render thread | GPU |
+| --- | --- | --- | --- | --- |
+| Engine's own particles (template) | 13.4 | 9.4 | 13.4 | 3.5 |
+| 500 effects | 18.9 | 18.5 | 17.2 | 7.1 |
+| 1 effect, 500 Signals | 14.3 | 12.6 | 14.3 | 7.2 |
+
+**Where the time without a name went.** 4.9 ms of the 500 effects and 3.2 ms of the Signals were the own time of the engine's
+"send all end of frame updates". Scopes on every part of an effect's completion now name it. No part is large by itself: it is
+work of 1 to 4 µs that is done once for each effect or each draw. Shares of the completion of 500 x 1 effects (traced on a shared
+machine: only the shares count):
+
+| Part, once for each | Share |
+| --- | --- |
+| draw: the Procedural Material written into the draw's material | 20 % |
+| effect: what `StageUpdate` does around the draws (scopes, visibility, views, LOD) | 21 % |
+| draw: frame, member and batch key | 20 % |
+| effect: statistics | 10 % |
+| draw: the Render View | 8 % |
+| effect: `Procedural->Update` | 8 % |
+| effect: broadcast and events | 7 % |
+| effect: the rest | 5 % |
+
+**Done:**
+
+- A draw's Procedural Material is written only when the binding changed (`FLiberaProceduralScope::BindMaterial`). It was about 14
+  parameter writes for each draw and frame, each one a search by name.
+- A CPU sprite carries the 96 bytes of material values for each particle only when its material reads them: a Custom value, or the
+  time of a particle's own effect. Colour, age, lifetime and Random come with the instance anyway. That is 46 % of the bytes that
+  the preparation writes, and one more copy of them on the render thread. Core packs the same particle words either way
+  (`CpuSpritePrepareDraw::materialRandoms`).
+- The batch key mixes eight bytes at once instead of a CRC of each value. The traces show no clear gain: most of its time is the
+  first look at the material's values in the frame.
+
+Before and after the second step, traced on a shared machine (so only a hint): the game thread waits 3.2 ms instead of 6.1 ms for the
+preparation of 500 x 1,000 effects, and 3.3 instead of 5.5 ms with Signals. `Libera.Runtime.DrawBatching` checks that a material that
+stays the same is not written again, that values nobody reads are not made, and that the pictures of batched and separate draws are the same.
+
+**Tried and dropped:** arrays that are kept from frame to frame. A small program showed that new pages would cost 143 ms of summed
+thread time a frame against 54 ms with kept memory, close to the 145 ms that the trace shows. But the counter of the process shows
+almost no page fault in the steady state: the editor's allocator keeps the pages. (A packaged game has another allocator; not measured.)
+
 ## 11. Godot: compute shaders compiled once per process (#268, as built)
 
 Every `shader_compile_spirv_from_source` in the Godot integration goes through `cachedSpirv`

@@ -35,6 +35,7 @@
 - **GPU children of one template are processed together**, not per instance (#274). A group of one goes straight to the plain path.
 - **One GPU pool across effects and packages, keyed by program content** (#278 stage 2, option B, 2026-12-17). No case may get slower than unbatched.
 - **Draws of the same template are batched across effects** (#265); no case may get slower, and statistics must keep counting batched draws.
+- **Many effects in Unreal are on a par with the engine's own particles** (#394, user 2026-12-26): whole frame and game thread within 10 % of the engine's own particles, for the same fountain (`same` in the scaling comparison, `docs/design/thread-provider.md` §10a). The other rules stay: every graph gains equally, no case gets slower, one effect included. *Why:* faster may be hard, but without parity a project lead cannot decide for LIBERA FX.
 - **Stopping an effect or tearing down its world releases its GPU and render work at once**, not when garbage collection runs (#274 follow-up, 2026-12-17). A level change must not leak.
 
 ## Values, determinism and time (#144)
