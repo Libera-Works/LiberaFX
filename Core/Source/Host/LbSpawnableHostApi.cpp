@@ -592,6 +592,18 @@ auto SpawnableHost::scopeAge(const SpawnableScope &scope, double &seconds) const
   return Result::Ok;
 }
 
+auto SpawnableHost::deliveries() const noexcept -> std::uint32_t {
+  const auto &host = *impl_;
+  auto marks = std::uint32_t{};
+  if (host.eventCount || host.pendingForceEventHead < host.pendingForceEvents.size()) marks |= kLbDeliveryEvents;
+  // An open step of Signal properties is closed by the read (popGameIoEvent), also when no event waits.
+  const auto *properties = host.signalProperties();
+  if ((host.gameIo && host.gameIo->queuedEvents()) || !host.childGameEvents.empty() || (properties && properties->isOpen()))
+    marks |= kLbDeliveryGameIo;
+  if (hasWaitingGlobalSignals()) marks |= kLbDeliveryGlobals;
+  return marks;
+}
+
 auto SpawnableHost::popEvent(SpawnableHostEvent &out) noexcept -> bool {
   auto &host = *impl_;
   if (host.eventCount) host.readSinceAsked = true;

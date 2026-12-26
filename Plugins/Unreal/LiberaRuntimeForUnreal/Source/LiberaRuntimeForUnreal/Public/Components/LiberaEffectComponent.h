@@ -592,6 +592,8 @@ private:
     // The settings that may change while it plays.
     void SyncSettings();
     void SyncPackageState();
+    friend class ULiberaSpawnableComponent; // Mirrors
+    bool Mirrors(const ULiberaSpawnableComponent& playback) const;
     void ReleasePackagePlayback();
     void ReleaseGpuPlayback();
     UFUNCTION()

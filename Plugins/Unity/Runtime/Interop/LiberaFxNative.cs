@@ -983,6 +983,9 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_child_value(Alive, container, instance, node, out value);
                 }
 
+                /// <summary>#394: false when neither PopEvent nor PopGameIoEvent would give anything or do anything.</summary>
+                public bool HasDeliveries => Native.libera_spawnable_host_deliveries(Alive, out var marks) != NativeResult.Ok || marks != 0;
+
                 public NativeResult PopEvent(out SpawnableHostEvent value)
                 {
                     var result = Native.libera_spawnable_host_next_event(Alive, out var item, out var has);

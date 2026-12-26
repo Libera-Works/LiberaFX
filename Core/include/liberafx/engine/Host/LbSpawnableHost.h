@@ -139,6 +139,9 @@ struct FixedStepInfo final {
 
 // #290: the most seconds SpawnableHost::advanceBy takes in one call; more is given in several calls.
 inline constexpr double kLbAdvanceByMaximumSeconds = 10;
+// SpawnableHost::deliveries(): popEvent has something / popGameIoEvent has something or closes a step of Signal properties /
+// handOverGlobalSignals has something. The other bits are free for the engine's own marks.
+inline constexpr std::uint32_t kLbDeliveryEvents = 1, kLbDeliveryGameIo = 2, kLbDeliveryGlobals = 4;
 
 // Owner-thread lifecycle and routing host for one engine-neutral package.
 // Rendering and engine object operations remain the adapter's responsibility.
@@ -473,6 +476,9 @@ public:
     // for the part of a frame before this time and must not sample emission
     // inputs (rate, burst) for a frame that starts at or after it.
     Result scopeEmissionEnd(const SpawnableScope& scope, double& endTime) const;
+    // What waits for the game (#394): kLbDelivery bits, 0 = popEvent, popGameIoEvent and handOverGlobalSignals would do nothing.
+    // Engines visit an effect after an advance only when it has one. Reads no queue; between advances, or on the lane of the host.
+    std::uint32_t deliveries() const noexcept;
     bool popEvent(SpawnableHostEvent& out) noexcept;
     bool popGameIoEvent(NamedIoEvent& out) noexcept;
     // An Output Property as it was when the event's Signal was sent (docs/design/game-api.md §8): the effect's, or for an
@@ -697,6 +703,7 @@ private:
     friend struct GlobalGameIoReader;
     friend class StateSignals;
     NamedIo::GlobalImpl* globalPorts() const noexcept;
+    bool hasWaitingGlobalSignals() const noexcept;
     Result advanceWithGlobals(double at, double delta);
     // #289: the world that advanced this host (it keeps the hosts for game-tag operations); the host leaves it when it is
     // released to a pool or destroyed.

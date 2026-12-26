@@ -7,6 +7,7 @@
 #include "LiberaLibraryAsset.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "Components/LiberaEffectComponent.h"
 #include "LiberaAssetOverride.h"
 #include "LiberaLibraryBinding.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
@@ -656,7 +657,7 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_Broadcast);
         const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Broadcast);
-        OnSharedFrameCompleted.Broadcast();
+        if (const auto* effect = PublicEffect(); !effect || !effect->Mirrors(*this)) OnSharedFrameCompleted.Broadcast();
     };
     LastSimulationBatchSize = batchSize;
     auto result=static_cast<liberafx::Result>(status);
@@ -790,6 +791,11 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
     {
         states->DeliverStates(); // #352: that it is hidden or paused comes before its Signals
         if (HostGeneration != generation) return;
+    }
+    if (!NativeHost->deliveries()) // #394: most effects, in most frames
+    {
+        bGameIoWaiting = !withGameIo && (bGameIoWaiting || !bRootFinished);
+        return;
     }
     auto hostEvents = TArray<FLiberaSpawnableHostEvent>{};
     auto gameIoEvents = TArray<FLiberaGameIoEvent>{};

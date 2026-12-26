@@ -14,6 +14,11 @@ namespace LiberaFx.Unity
         /// only up to the first advance after it was popped.</summary>
         private void DrainEvents(NativeSpawnableHost current, bool afterAdvance = false)
         {
+            if (!current.HasDeliveries)
+            {
+                if (eventDrainDepth == 0) cancelledBatchScopes.Clear();
+                return;
+            }
             ++eventDrainDepth;
             try
             {

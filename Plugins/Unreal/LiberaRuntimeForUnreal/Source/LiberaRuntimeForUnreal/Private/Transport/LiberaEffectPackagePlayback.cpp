@@ -151,6 +151,13 @@ void ULiberaEffectComponent::ReportOwnerJump(int32 Kind)
     if (Package && PackagePlayback) PackagePlayback->ReportOwnerJump(Kind);
 }
 
+// #394: true when SyncPackageState would change nothing, as after almost every frame of a playing effect.
+bool ULiberaEffectComponent::Mirrors(const ULiberaSpawnableComponent& playback) const
+{
+    return PackagePlayback == &playback && playback.bIsPlaying && !playback.IsOver() && LastResult == playback.LastResult &&
+        LastError.Equals(playback.LastError) && IsComponentTickEnabled() && !playback.IsComponentTickEnabled();
+}
+
 void ULiberaEffectComponent::SyncPackageState()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_SyncState);

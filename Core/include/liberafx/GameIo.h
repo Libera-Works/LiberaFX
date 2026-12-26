@@ -125,6 +125,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_i
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property(
     LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width);
+/* What waits in host for the game: 1 next_event has something, 2 next_game_io_event has something (or closes a step), 4 global
+   Output Signals wait for hand_over. 0: none of these calls would do anything, so an engine can leave the effect alone. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_deliveries(LiberaSpawnableHostHandle host, uint32_t* outMarks);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_game_io_event(
     LiberaSpawnableHostHandle host, LiberaGameIoEvent* outEvent, uint32_t* hasEvent);
 /* An Output Property as it was at the end of the step in which the event's Output Signal was sent: get_game_property

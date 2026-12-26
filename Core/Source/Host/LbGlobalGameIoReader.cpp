@@ -124,6 +124,12 @@ void SpawnableHost::setGlobalSender(std::uint64_t sender) noexcept
     if (auto* ports = globalPorts()) ports->sender = sender;
 }
 
+auto SpawnableHost::hasWaitingGlobalSignals() const noexcept -> bool
+{
+    const auto* ports = globalPorts();
+    return ports && ports->reader && !ports->waiting.empty();
+}
+
 auto SpawnableHost::handOverGlobalSignals() noexcept -> Result
 {
     if (impl_->operationActive) return Result::Busy;

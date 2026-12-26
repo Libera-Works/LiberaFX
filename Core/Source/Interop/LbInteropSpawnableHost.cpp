@@ -828,6 +828,20 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_event(
   });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_deliveries(
+    LiberaSpawnableHostHandle host, uint32_t *outMarks) {
+  if (!outMarks)
+    return LIBERA_INVALID_ARGUMENT;
+  *outMarks = 0;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native)
+      return LIBERA_INVALID_HANDLE;
+    *outMarks = native->deliveries();
+    return LIBERA_OK;
+  });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_game_io_event(
     LiberaSpawnableHostHandle host, LiberaGameIoEvent *outEvent,
     uint32_t *hasEvent) {
