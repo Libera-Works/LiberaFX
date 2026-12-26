@@ -71,6 +71,8 @@ The main session never waits for everything to finish. The parts that used to st
 
 ### 1.5 Close a batch when it gets long (user, 2026-12-17)
 
+**Foundation first, and no engine left behind for a date** (user, 2026-12-26). Before the RC, make what exists firm: parity of CPU and GPU, files that last, speed, equal pictures. A feature that draws lands when Unreal, Unity and Godot all have it, or when its table already said that an engine does not. A date (a demo, somebody trying the tool) decides only which finished work is in that build. It never makes a piece of work smaller, and the work goes on past it.
+
 A batch grows while it runs (bugs found on the way, new decisions). When it has run for about half a day or holds many more changes than it started with, close it: land only the items that are nearly done, move the rest (and new design work) to the next batch, run the full suite, push. A long batch delays every issue in it and makes the full run harder to read.
 ### 1.6 Local CI: agents hand in, one runner tests (user, 2026-12-19)
 
