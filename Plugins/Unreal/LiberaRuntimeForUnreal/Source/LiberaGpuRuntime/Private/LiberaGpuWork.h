@@ -42,6 +42,8 @@ const FLiberaGpuModule& LiberaGpuParticleSortModule();
 const FLiberaGpuModule& LiberaGpuParametersModule();
 const FLiberaGpuModule& LiberaGpuSpriteModule();
 const FLiberaGpuModule& LiberaGpuModelModule();
+const FLiberaGpuModule& LiberaGpuRenderModule();
+const FLiberaGpuModule& LiberaGpuRenderBatchModule();
 
 // A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null.
 struct FLiberaGpuWorkInput
@@ -50,9 +52,10 @@ struct FLiberaGpuWorkInput
     FRDGBufferSRVRef View = nullptr;
 };
 
-// Records the list and returns its buffers by resource index. Render thread.
+// Records the list and returns its buffers by resource index. Render thread. profile: goes before the names of its passes.
 TArray<FRDGBufferRef, TInlineAllocator<8>> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
-    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages);
+    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile = nullptr,
+    ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel);
 
 // Records a dispatch whose parameters the caller has filled. Used by the stages too.
 void DispatchLiberaGpuWork(FRHIComputeCommandList& commands, const TShaderRef<FShader>& shader, const FShaderParametersMetadata* metadata,

@@ -327,64 +327,6 @@ class FLiberaGpuBillboardPS : public FGlobalShader
     }
 };
 
-// Evaluates a GPU renderer's Render Graph (Render-stage register packet) for one view.
-class FLiberaGpuRenderGraphCS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuRenderGraphCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRenderGraphCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Core/Shared/Shaders/GpuRenderGraph (gpu-render-graph).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderCustomData)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderInstructions)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRenderRegisters)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuRenderOutputs)
-        SHADER_PARAMETER(uint32, LiberaGpuRenderCapacity)
-        SHADER_PARAMETER(uint32, LiberaGpuRenderParticleBase) // #278: the system's first particle in its pool
-        SHADER_PARAMETER(uint32, LiberaGpuRenderParticleLayout) // #394: 0 or the layout word of uploaded CPU particles
-        SHADER_PARAMETER(uint32, LiberaGpuRenderOutputStride)
-        SHADER_PARAMETER(float, LiberaGpuRenderTime)
-        SHADER_PARAMETER(float, LiberaGpuRenderSizeScale)
-        SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuRenderRows, [8])
-        SHADER_PARAMETER(uint32, LiberaGpuRenderQualityTier)
-        SHADER_PARAMETER(FVector4f, LiberaGpuRenderViewProjection)
-        SHADER_PARAMETER(float, LiberaGpuRenderFinishTime)
-        SHADER_PARAMETER(float, LiberaGpuRenderFinishProgress)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-
-// #265 (docs/design/draw-batching.md): the Render Graph of a draw batch, several effects' draws of one program in one
-// dispatch, each particle with its member's segment (LiberaGpuCpuSpriteSegmentVectors float4 per member).
-class FLiberaGpuRenderGraphBatchCS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuRenderGraphBatchCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuRenderGraphBatchCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Core/Shared/Shaders/GpuRenderGraphBatch (gpu-render-graph-batch).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderBatchParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderBatchCustomData)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderBatchInstructions)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRenderBatchRegisters)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuRenderBatchOutputs)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuRenderBatchSegments)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderBatchSegmentOf)
-        SHADER_PARAMETER(uint32, LiberaGpuRenderBatchCapacity)
-        SHADER_PARAMETER(uint32, LiberaGpuRenderBatchOutputStride)
-        SHADER_PARAMETER(float, LiberaGpuRenderBatchTime)
-        SHADER_PARAMETER(FVector4f, LiberaGpuRenderBatchViewProjection)
-        SHADER_PARAMETER(uint32, LiberaGpuRenderBatchPositionSlot)
-        SHADER_PARAMETER(uint32, LiberaGpuRenderBatchParticleLayout) // #394: 0 or the layout word of uploaded CPU particles
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-
 /// Per-view inputs of a GPU renderer's Render Graph. View and Draw are row-major
 /// column-vector matrices in effect world space; EffectToHost converts the outputs.
 struct FLiberaGpuRenderView

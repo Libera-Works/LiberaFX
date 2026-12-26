@@ -1807,6 +1807,9 @@
       "moduleVersion": 4,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuRenderGraphBatch.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuRenderGraphBatchModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1880,6 +1883,9 @@
       "moduleVersion": 8,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuRenderGraph.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuRenderGraphModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",

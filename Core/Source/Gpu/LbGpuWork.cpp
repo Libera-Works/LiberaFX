@@ -39,6 +39,25 @@ struct ModelInstancesConstants {
 };
 static_assert(sizeof(SpriteInstancesConstants) == 160 && sizeof(ModelInstancesConstants) == 144);
 
+// GpuRenderGraph.shader.json and GpuRenderGraphBatch.shader.json.
+struct RenderGraphConstants {
+    std::uint32_t capacity, outputStride;
+    float time, sizeScale;
+    float rows[8][4];
+    std::uint32_t qualityTier, particleBase;
+    float finishTime, finishProgress;
+    float projection[4];
+    std::uint32_t particleLayout, padding[3];
+};
+struct RenderGraphBatchConstants {
+    std::uint32_t capacity, outputStride;
+    float time;
+    std::uint32_t padding;
+    float projection[4];
+    std::uint32_t positionSlot, particleLayout, end[2];
+};
+static_assert(sizeof(RenderGraphConstants) == 192 && sizeof(RenderGraphBatchConstants) == 48);
+
 template <typename T>
 auto append(std::vector<std::uint8_t>& data, const T* values, std::size_t bytes) -> std::uint32_t
 {
@@ -270,6 +289,36 @@ auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& 
     const auto channels = made(builder, 16, instances * constants.blocks, Module::InstanceParameters, 2);
     addStep(builder, Module::InstanceParameters, world ? 1 : 0, Stage::InstanceParameters, {outputResource, orderResource, channels}, constants, instances);
     return channels;
+}
+
+auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const RenderGraphBuffers& buffers) -> std::uint32_t
+{
+    if (!input.packet || input.packetSize < 64 || input.outputStride == 0 || input.count == 0) return kLbUnbound;
+    auto registerCount = 0u;
+    for (auto byte = 0u; byte < 4; ++byte) registerCount |= static_cast<std::uint32_t>(input.packet[16 + byte]) << byte * 8;
+    if (registerCount == 0 || static_cast<std::uint64_t>(input.count) * registerCount > 256ull * 1024 * 1024) return kLbUnbound;
+    const auto module = buffers.segments != kLbUnbound ? Module::RenderGraphBatch : Module::RenderGraph;
+    const auto particles = given(builder, buffers.particles, module, 0);
+    const auto custom = buffers.customData != kLbUnbound ? given(builder, buffers.customData, module, 1) : zeros(builder, 4, module, 1);
+    const auto program = given(builder, buffers.program, module, 2);
+    const auto registers = made(builder, 4, input.count * registerCount, module, 3); // #225: words
+    const auto outputs = made(builder, 4, input.count * input.outputStride, module, 4);
+    builder.resources[outputs].clear = 1;
+    if (buffers.segments != kLbUnbound)
+    {
+        const auto segments = given(builder, buffers.segments, module, 5), segmentOf = given(builder, buffers.segmentOf, module, 6);
+        auto constants = RenderGraphBatchConstants{input.count, input.outputStride, input.time, 0, {}, input.positionSlot, input.particleLayout, {}};
+        std::memcpy(constants.projection, input.projection, sizeof constants.projection);
+        addStep(builder, module, 0, Stage::RenderGraph, {particles, custom, program, registers, outputs, segments, segmentOf}, constants, input.count);
+        return outputs;
+    }
+    auto constants = RenderGraphConstants{input.count, input.outputStride, input.time, input.sizeScale, {}, input.qualityTier, input.particleBase,
+        input.finishTime, input.finishProgress, {}, input.particleLayout, {}};
+    std::memcpy(constants.rows[0], input.view, sizeof input.view);
+    std::memcpy(constants.rows[4], input.draw, sizeof input.draw);
+    std::memcpy(constants.projection, input.projection, sizeof constants.projection);
+    addStep(builder, module, 0, Stage::RenderGraph, {particles, custom, program, registers, outputs}, constants, input.count);
+    return outputs;
 }
 
 auto addSpriteInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers) -> SpriteResources

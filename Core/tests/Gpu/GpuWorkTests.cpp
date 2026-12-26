@@ -196,6 +196,49 @@ int main()
     list = builder.view();
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 4 && list.dispatches[0].groups[0] == 2);
     LIBERAFX_CHECK(whole({65, 14, 512, 0, 0, 3, 6, -1, 13, 9, 1, 0}, 144));
+
+    // A Render Graph with 6 registers and 14 outputs, alone and as a batch.
+    auto packet = std::vector<std::uint8_t>(64);
+    packet[16] = 6;
+    auto graph = work::RenderGraphInput{};
+    graph.count = 100;
+    graph.particleBase = 512;
+    graph.particleLayout = 77;
+    graph.outputStride = 14;
+    graph.positionSlot = 2;
+    graph.qualityTier = 3;
+    graph.packet = packet.data();
+    graph.packetSize = packet.size();
+    graph.time = 1.5f;
+    graph.finishProgress = 0.25f;
+    graph.view[15] = 8;
+    graph.draw[15] = 9;
+    graph.projection[3] = 0.1f;
+    const auto wordAt = [&](std::uint32_t at) { return word(list, list.dispatches[0], at); };
+    const auto floatAt = [&](std::uint32_t at) {
+        auto value = 0.0f;
+        std::memcpy(&value, list.data + list.dispatches[0].constants + at * 4, 4);
+        return value;
+    };
+    builder.reset();
+    const auto rowsOut = work::addRenderGraph(builder, graph, {0, 1});
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 5 && list.bindings[4] == rowsOut && list.dispatches[0].groups[0] == 2);
+    LIBERAFX_CHECK(list.resources[rowsOut].count == 1400 && list.resources[rowsOut].clear == 1 && list.resources[list.bindings[3]].count == 600);
+    LIBERAFX_CHECK(list.resources[list.bindings[1]].dataSize == 4 && list.resources[list.bindings[2]].external == 1);
+    LIBERAFX_CHECK(list.dispatches[0].constantsSize == 192 && wordAt(0) == 100 && wordAt(1) == 14 && floatAt(2) == 1.5f && floatAt(3) == 1);
+    LIBERAFX_CHECK(floatAt(19) == 8 && floatAt(35) == 9 && wordAt(36) == 3 && wordAt(37) == 512 && floatAt(39) == 0.25f);
+    LIBERAFX_CHECK(floatAt(43) == 0.1f && wordAt(44) == 77);
+    builder.reset();
+    work::addRenderGraph(builder, graph, {0, 1, 2, 3, 4});
+    list = builder.view();
+    LIBERAFX_CHECK(list.bindingCount == 7 && list.resources[list.bindings[1]].external == 2 && list.resources[list.bindings[6]].external == 4);
+    LIBERAFX_CHECK(list.dispatches[0].constantsSize == 48 && floatAt(7) == 0.1f && wordAt(8) == 2 && wordAt(9) == 77);
+    builder.reset();
+    packet[16] = 0;
+    LIBERAFX_CHECK(work::addRenderGraph(builder, graph, {0, 1}) == work::kLbUnbound);
+    packet[18] = 255; // too many registers
+    LIBERAFX_CHECK(work::addRenderGraph(builder, graph, {0, 1}) == work::kLbUnbound && builder.view().resourceCount == 0);
     std::puts("GPU work lists: ok");
     return 0;
 }

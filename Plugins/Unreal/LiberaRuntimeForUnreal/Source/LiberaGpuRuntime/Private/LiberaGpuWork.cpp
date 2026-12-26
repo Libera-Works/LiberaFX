@@ -13,6 +13,8 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::InstanceParameters: return LiberaGpuParametersModule();
     case liberafx::gpu_work::Module::SpriteInstances: return LiberaGpuSpriteModule();
     case liberafx::gpu_work::Module::ModelInstances: return LiberaGpuModelModule();
+    case liberafx::gpu_work::Module::RenderGraph: return LiberaGpuRenderModule();
+    case liberafx::gpu_work::Module::RenderGraphBatch: return LiberaGpuRenderBatchModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }
@@ -46,6 +48,7 @@ struct FLiberaGpuWorkBuffers
             Buffers.Add(resource.dataSize
                 ? CreateStructuredBuffer(graph, name, resource.stride, resource.count, list.data + resource.dataOffset, resource.dataSize)
                 : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(resource.stride, resource.count), name));
+            if (resource.clear) AddClearUAVFloatPass(graph, static_cast<FRDGBufferUAVRef>(View(index, true)), 0.0f);
         }
     }
 
@@ -75,10 +78,10 @@ void DispatchLiberaGpuWork(FRHIComputeCommandList& commands, const TShaderRef<FS
 }
 
 TArray<FRDGBufferRef, TInlineAllocator<8>> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
-    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages)
+    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile, ERHIFeatureLevel::Type featureLevel)
 {
     if (list.dispatchCount == 0) return {};
-    const auto* shaders = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+    const auto* shaders = GetGlobalShaderMap(featureLevel);
     auto buffers = FLiberaGpuWorkBuffers(graph, list, inputs);
     for (auto index = 0u; index < list.dispatchCount; ++index)
     {
@@ -104,7 +107,8 @@ TArray<FRDGBufferRef, TInlineAllocator<8>> AddLiberaGpuWork(FRDGBuilder& graph, 
             stages->AddWork(ELiberaGpuStage(dispatch.stage), int32(dispatch.step), module, shader, parameters, groups);
             continue;
         }
-        graph.AddPass(FRDGEventName(1, module.Kernels[int32(dispatch.kernel)].Name), module.Parameters, parameters, ERDGPassFlags::Compute,
+        const auto* name = module.Kernels[int32(dispatch.kernel)].Name;
+        graph.AddPass(profile ? RDG_EVENT_NAME("%s.%s", profile, name) : FRDGEventName(1, name), module.Parameters, parameters, ERDGPassFlags::Compute,
             [shader, metadata = module.Parameters, parameters, groups](FRDGAsyncTask, FRHIComputeCommandList& commands)
             {
                 DispatchLiberaGpuWork(commands, shader, metadata, parameters, groups);

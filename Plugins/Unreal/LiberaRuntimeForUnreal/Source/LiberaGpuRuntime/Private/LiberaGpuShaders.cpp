@@ -30,8 +30,6 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaFluidWaterNormalCS, "/LiberaGpu/Private/LiberaFlu
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidSharpenWaterCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "SharpenWater", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlaneVS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfaceVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlanePS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfacePS", SF_Pixel);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuRenderGraphCS, "/LiberaGpu/Private/LiberaGpuRenderGraph.usf", "Render", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuRenderGraphBatchCS, "/LiberaGpu/Private/LiberaGpuRenderGraphBatch.usf", "Render", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuBillboardVS, "/LiberaGpu/Private/LiberaGpuBillboard.usf", "MainVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuBillboardPS, "/LiberaGpu/Private/LiberaGpuBillboard.usf", "MainPS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyTrailCS, "/LiberaGpu/Private/LiberaGpuTopologyBuild.usf", "Trail", SF_Compute);

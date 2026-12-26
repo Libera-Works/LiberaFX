@@ -20,7 +20,7 @@ namespace liberafx::draw { struct MaterialParameterPass; } // Renderer/LbDrawDes
 namespace liberafx::gpu_work {
 
 // The shader modules (Core/Shared/Shaders) whose kernels a list may name.
-enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3 };
+enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4 };
@@ -33,6 +33,7 @@ struct Resource {
     std::uint32_t stride = 0, count = 0;
     std::uint32_t module = 0, slot = 0;       // the module and its resource that it is made for: its debug name
     std::uint32_t dataOffset = 0, dataSize = 0; // its first contents, in List::data; size 0: none
+    std::uint32_t clear = 0;                  // 1: starts as zeros
 };
 
 struct Dispatch {
@@ -97,6 +98,32 @@ LIBERA_RUNTIME_CORE_API auto addParticleSort(Builder& builder, const SortInput& 
 // when the draw passes no parameters (draw::materialParameterConstants).
 LIBERA_RUNTIME_CORE_API auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order)
     -> std::uint32_t;
+
+// ---- The Render Graph of a renderer, for one camera (GpuRenderGraph.lsl, GpuRenderGraphBatch.lsl) ----
+
+struct RenderGraphInput {
+    std::uint32_t structSize = sizeof(RenderGraphInput);
+    std::uint32_t count = 0;                  // particles
+    std::uint32_t particleBase = 0, particleLayout = 0; // as in SortInput
+    std::uint32_t outputStride = 0, positionSlot = 0;
+    std::uint32_t qualityTier = 0;            // tier + 1; 0: not given
+    std::uint64_t packetSize = 0;
+    const std::uint8_t* packet = nullptr;     // the program, which the buffer "program" holds too
+    float time = 0, sizeScale = 1, finishTime = 0, finishProgress = 0;
+    float view[16] = {}, draw[16] = {};       // row-major; view as in SortInput
+    float projection[4] = {};
+};
+
+// The external buffers, by index.
+struct RenderGraphBuffers {
+    std::uint32_t particles = 0, program = 0;
+    std::uint32_t customData = kLbUnbound;    // none: one zero
+    std::uint32_t segments = kLbUnbound, segmentOf = kLbUnbound; // #265: both, for a batch of several effects' draws
+};
+
+// Adds the pass. Returns the resource with outputStride floats for each particle, or kLbUnbound when the program is not one, there are no
+// particles or the registers need more than 1 GiB.
+LIBERA_RUNTIME_CORE_API auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const RenderGraphBuffers& buffers) -> std::uint32_t;
 
 // ---- The instances of a sprite or model renderer (GpuSpriteInstances.lsl, GpuModelInstances.lsl) ----
 
