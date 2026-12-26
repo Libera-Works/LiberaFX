@@ -68,7 +68,7 @@ public static partial class ParticleSamples
             Life = (.12, .36), Held = (.3, .6), Speed = (6.5, 10.5), Outward = (-.6, .5), Tuft = .8, Scatter = .045, Width = .009, Stretch = 3.4, Drag = 0, Gravity = -2, Light = .45,
             Heat = [(0, .95), (.5, .68), (1, .3)]
         }, rim, follows);
-        Layer(new("Tufts", 8192, 15500)
+        Layer(new("Tufts", 12288, 15500)
         {
             Life = (.14, .52), Held = (0, .06), Speed = (3.6, 7.5), Outward = (-.4, 2.8), Tuft = 3.6, Scatter = .06, Width = .0085, Stretch = 4, Drag = 2.2, Noise = 16, Light = .5,
             Heat = [(0, .78), (.2, .5), (.6, .3), (1, 0)]
@@ -226,11 +226,12 @@ public static partial class ParticleSamples
         var spawn = new FireStage(update: false);
         spawn.AtEmitter(null, null);
         spawn.Init((1e6, 1e6), [.1, .1], 0, [1, 1, 1, 1]);
+        spawn.Set("rotation", spawn.G.Add("CpuParticleSpawnIndex", "Which light"), "value"); // nothing is drawn at a light, so its rotation can carry the number
         var update = new FireStage(update: true);
         var u = update.G;
         var r = Do(u, "CpuParticleInputFloat", "Radius"); var strong = Do(u, "CpuParticleInputFloat", "Light");
         var age = new Val(update.In, "age");
-        var number = Do(u, "CpuParticleId", "Which light");
+        var number = new Val(update.In, "rotation");
         var turn = Do(u, "Mad", "Angle", ("a", number), ("b", Math.Tau / count), ("c", Do(u, "Multiply", "Goes round", ("a", age), ("b", 2.2))));
         var emitter = u.Add("CpuParticleEmitterInput", "Emitter input");
         var place = Do(u, "ComposeVector3", "On the ring", ("x", Do(u, "Multiply", "x", ("a", Do(u, "Cos", "Cos", ("a", turn))), ("b", r))),
@@ -239,14 +240,14 @@ public static partial class ParticleSamples
         update.Set("position", placed, "value");
         var noise = Do(u, "Fbm", "Flicker", ("position", Do(u, "ComposeVector3", "Own flicker", ("x", Do(u, "Multiply", "Quick", ("a", age), ("b", 7))), ("y", Do(u, "Multiply", "Far from the others", ("a", number), ("b", 3.7))), ("z", 0))), ("octaves", 2));
         var now = Do(u, "Multiply", "Light now", ("a", strong), ("b", Do(u, "Mad", "Between dark and bright", ("a", noise), ("b", .9), ("c", 1))));
-        var warm = Do(u, "ComposeVector4", "Color of the fire", ("r", 1), ("g", .42), ("b", .1), ("a", now));
+        var warm = Do(u, "ComposeVector4", "Color of the fire", ("r", 1), ("g", .34), ("b", .06), ("a", now));
         var color = u.Add("Vector4ToColor", "Color"); u.Wire(warm.Node, color, "a", "value");
         update.Set("color", color, null);
         var particle = new Builder();
         particle.AddChild("ParticleEmission", "Emission", ParticleEmission.Create(Guid.NewGuid(), 0, count).ChildGraph!);
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.G.Graph);
         particle.AddChild("CpuParticleUpdate", "Update", u.Graph);
-        particle.AddChild(LightRenderer.TypeName, "Light of the ring", PortalLightRender(brightness: 1.1, reach: 6));
+        particle.AddChild(LightRenderer.TypeName, "Light of the ring", PortalLightRender(brightness: 1.15, reach: 4.6));
         var node = root.AddChild("CpuParticle", "Fire light", particle.Graph, ("capacity", "int", count));
         Feed(root, node, CpuParticleSchema.PortId(r.Node), radius); Feed(root, node, CpuParticleSchema.PortId(strong.Node), fire);
     }
@@ -273,7 +274,7 @@ public static partial class ParticleSamples
         uint Fire(string name, float around, float outward, int turns, float seconds) =>
             steps.Add(28, name, [steps.Texture(name + ": noise", steps.Add(ProceduralResourceSchema.ScrollUvKind, name + ": runs round", [steps.Add(3, name + ": size", [polar], [around, outward])], [turns, 0, seconds]))], [0]);
         var torn = steps.Add(17, "Two noises", [Fire("Large patches", 1, .5f, 4, 3.8f), Fire("Small patches", 3, 1.2f, 13, 3.8f)]);
-        var band = steps.Lines("Across the band", from, false, (0, 0), (.54, 0), (.62, .05), (.65, .4), (.667, .75), (.695, .45), (.77, .2), (.9, .05), (1, 0));
+        var band = steps.Lines("Across the band", from, false, (0, 0), (.54, 0), (.62, .05), (.65, .4), (.667, .75), (.695, .42), (.75, .16), (.84, .03), (.92, 0), (1, 0));
         var wide = steps.Add(18, "Uneven band", [band, steps.Lines("How uneven", steps.Add(18, "Half", [torn, steps.Add(1, "Half of both", [], [.5f, .5f, .5f, .5f])]), false, (0, .05), (.3, .12), (.5, .5), (.7, 1.1), (1, 1.5))]);
         var strong = steps.Add(1, "Strength", [], [1, 1, 1, 1]);
         var light = steps.Add(18, "Light", [wide, steps.Add(28, "Strength now", [strong], [0])]);
