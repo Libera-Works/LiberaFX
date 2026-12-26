@@ -65,12 +65,34 @@ internal static class ConversionChainTests
         }
     }
 
+    /// <summary>Makes one node of two: the node that "pair" names goes, and the report says so.</summary>
+    private sealed class JoinStep(bool repaired = false) : IConversionStep
+    {
+        public string Id => "join";
+        public string Title => "Joined.";
+        public bool IsOldForm(JsonObject node) => (string?)node["Kind"] == "Old";
+
+        public void Convert(GraphLevel level, JsonObject node)
+        {
+            node["Kind"] = "New";
+            if ((string?)node["pair"] is { } pair && level.Nodes.FirstOrDefault(item => (string?)item!["Id"] == pair) is JsonObject other)
+            {
+                level.Report(other, ConversionNoteKind.Changed, "It is a part of the other one now.");
+                level.Nodes.Remove(other);
+                node["joined"] = true;
+            }
+            if (!repaired && node["trouble"] is not null) throw new CouldNotConvertException("It cannot be joined.");
+        }
+    }
+
     public static void Run()
     {
         WalksEveryDepth();
         RunsInOrder();
         Seals();
         TriesAgain();
+        Joins();
+        ManyFail();
         Copies();
         ReaderKeepsTheCard();
         ReferencesNothing();
@@ -207,6 +229,45 @@ internal static class ConversionChainTests
         chain = new ConversionChain([new TestStep("a", "Old", "Middle", repaired: true), new TestStep("b", "Middle", "New", repaired: true)], []);
         var done = Parse(chain.Convert(Bytes(third)).Bytes);
         Require(Kind(done, 0) == "New" && Kind(done, 2) == "Old", "the card does not go through both steps alone.");
+    }
+
+    // A step may take a neighbour in, also one that it has not converted yet, or one that is a sealed card.
+    private static void Joins()
+    {
+        JsonObject One(Guid id, string name, Guid? pair, string? trouble = null)
+        {
+            var node = Node(id, "Old", name, trouble: trouble);
+            if (pair is { } other) node["pair"] = other.ToString("D");
+            return node;
+        }
+        var firstTakes = Practice(new JoinStep()).Convert(Bytes(Graph(One(First, "A", Second), One(Second, "B", First))));
+        Require(Parse(firstTakes.Bytes)["Nodes"]!.AsArray().Single() is { } a && (string?)a["Name"] == "A" && a["joined"] is not null &&
+            firstTakes.Result.Notes.Single() is { Path: "B", Text: "It is a part of the other one now." }, "a node that is gone was converted after all.");
+        var secondTakes = Parse(Practice(new JoinStep()).Convert(Bytes(Graph(One(First, "A", null), One(Second, "B", First)))).Bytes);
+        Require((string?)secondTakes["Nodes"]!.AsArray().Single()!["Name"] == "B", "the second node does not take the first one in.");
+        foreach (var firstFails in new[] { false, true })
+        {
+            var made = Parse(Practice(new JoinStep()).Convert(Bytes(Graph(One(First, "A", firstFails ? Second : null, firstFails ? "yes" : null), One(Second, "B", firstFails ? null : First, firstFails ? null : "yes")))).Bytes);
+            Require(made["Nodes"]!.AsArray().Count == 2 && SealedNode.Is(Kind(made, firstFails ? 0 : 1)) && Kind(made, firstFails ? 1 : 0) == "New", "a join that fails takes the other node with it.");
+        }
+        var cards = Practice(new JoinStep()).Convert(Bytes(Graph(One(First, "A", Second, "yes"), One(Second, "B", First, "yes")))).Bytes;
+        Require(Kind(Parse(cards), 0) != "New" && Kind(Parse(cards), 1) != "New", "both cards have to wait.");
+        Require((string?)Parse(Practice(new JoinStep(repaired: true)).Convert(cards).Bytes)["Nodes"]!.AsArray().Single()!["Name"] == "A", "a card that was taken in was opened after all.");
+    }
+
+    private static void ManyFail()
+    {
+        var file = Bytes(Graph(Enumerable.Range(0, 500).Select(index =>
+        {
+            var node = Node(GraphLevel.NewId("many", First, index.ToString()), "Old", "N" + index, trouble: index % 5 == 0 ? null : "refuse");
+            node["Parameters"] = new JsonArray(Enumerable.Range(0, 8).Select(item => (JsonNode)new JsonObject { ["Id"] = "p" + item, ["Type"] = "float", ["Value"] = item }).ToArray());
+            return node;
+        }).ToArray()));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var result = Practice(new TestStep()).Convert(file).Result;
+        Console.WriteLine($"500 nodes in one graph, 400 of them sealed: {clock.ElapsedMilliseconds} ms.");
+        Require(result.Notes.Count(note => note.Kind == ConversionNoteKind.CouldNotConvert) == 400 && result.Notes.Count == 500, "not every node was handled once.");
+        Require(clock.Elapsed.TotalSeconds < 20, "many failures take far too long."); // about one second; the limit is for a busy machine
     }
 
     private static void Copies()

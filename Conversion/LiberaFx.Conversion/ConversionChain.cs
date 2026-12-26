@@ -85,27 +85,23 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
                 if (isOld) old.Add((id, before, notes));
             }
             if (old.Count == 0) return changed;
-            // When a node cannot be converted, the level starts again from here without it: so nothing of the attempt is left.
-            var start = Contents(graph);
-            var innerNotes = Notes.ToArray();
+            // When a node cannot be converted, the level goes back to this copy, with a card for the node, and the nodes since then are
+            // converted again: so nothing of the attempt is left. The next copy is made behind them, so each node is converted twice at most.
+            var (start, startNotes, first) = (Contents(graph), Notes.ToArray(), 0);
             var failed = new Dictionary<Guid, string>();
-            while (true)
+            for (int index = 0, copyAt = -1; index < old.Count; index++)
             {
-                string? failure = null;
-                foreach (var (id, _, _) in old)
-                {
-                    if (failed.ContainsKey(id)) continue;
-                    failure = Convert(step, graph, owner, path, id);
-                    if (failure is null) continue;
-                    failed[id] = failure;
-                    break;
-                }
-                if (failure is null) break;
+                if (index == copyAt) (start, startNotes, first) = (Contents(graph), Notes.ToArray(), index);
+                var id = old[index].Id;
+                // A step may join two nodes: the other one is gone then, with a line of the report.
+                if (failed.ContainsKey(id) || Find(graph, id) is not { } node || Convert(step, graph, owner, path, node) is not { } failure) continue;
+                failed[id] = failure;
+                RawGraph.Replace(start["Nodes"]!.AsArray(), Find(start, id)!, SealedNode.Seal(old[index].Before!, from, step.Id, failure));
                 Restore(graph, start);
                 Notes.Clear();
-                Notes.AddRange(innerNotes);
-                foreach (var (id, before, _) in old)
-                    if (failed.ContainsKey(id)) RawGraph.Replace(graph["Nodes"]!.AsArray(), Find(graph, id), SealedNode.Seal(before!, from, step.Id, failed[id]));
+                Notes.AddRange(startNotes);
+                if (index > first) copyAt = index + 1;
+                index = first - 1;
             }
             foreach (var (id, before, _) in old)
                 if (failed.TryGetValue(id, out var reason))
@@ -120,9 +116,9 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
         }
 
         // Null, or why it did not work.
-        private string? Convert(IConversionStep step, JsonObject graph, JsonObject? owner, string path, Guid id)
+        private string? Convert(IConversionStep step, JsonObject graph, JsonObject? owner, string path, JsonObject node)
         {
-            var node = Find(graph, id);
+            var id = RawGraph.Id(node);
             var ids = RawGraph.Nodes(graph).Select(RawGraph.Id).ToArray();
             var wires = RawGraph.Wires(graph, id);
             var name = Path(path, node);
@@ -155,7 +151,8 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
             var changed = false;
             foreach (var id in RawGraph.Nodes(graph).Select(RawGraph.Id).ToArray())
             {
-                var card = Find(graph, id); // a card that fails puts copies of all nodes in the graph
+                // Looked for each time: a card that fails puts copies of all nodes in the graph, and one that opens may take another node in.
+                if (Find(graph, id) is not { } card) continue;
                 if (SealedNode.Is(card)) changed |= _cards.Contains(id) && TryCard(graph, owner, path, card);
                 else if (card["ChildGraph"] is JsonObject child) changed |= TryAgain(child, card, Path(path, card));
             }
@@ -202,7 +199,7 @@ public sealed class ConversionChain(IReadOnlyList<IConversionStep> numbered, IRe
             catch (Exception ex) when (ex is not OutOfMemoryException) { return true; }
         }
 
-        private static JsonObject Find(JsonObject graph, Guid id) => RawGraph.Nodes(graph).First(node => RawGraph.Id(node) == id);
+        private static JsonObject? Find(JsonObject graph, Guid id) => RawGraph.Nodes(graph).FirstOrDefault(node => RawGraph.Id(node) == id);
 
         private static string Path(string path, JsonObject node)
         {

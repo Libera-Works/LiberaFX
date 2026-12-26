@@ -55,7 +55,8 @@ For a GPU particle the step reaches the node, the program in its `gpuState` and 
 3. **"Could not convert" seals the whole node** as it was before the step, with its inner graphs. The rest of the file goes on.
 4. **Order is kept** (nodes, connections, kernels), and fields that nobody knows are kept.
 5. **Ids of nodes and of pins that can be seen from outside stay.** The frame compares them before and after, and
-   treats a node as not converted if one is gone without a report line.
+   treats a node as not converted if one is gone without a report line. With a line, a step may join two nodes; the one that is gone
+   is not converted again, also when it was an old node or a sealed card itself.
 6. A node that cannot be converted is a sealed card in an Undo state, too. Only a state that cannot be read at all is left out, and
    the report says how many. The project opens in any case.
 
