@@ -37,17 +37,18 @@ namespace LiberaFx.Unity
                 for (var axis = 0; axis < 3; ++axis) draw[axis, 3] -= (float)fieldOrigin[axis];
                 gpu.SetParticleFieldDraw(draw);
                 var program = FieldSourceId(prepared.nodeId);
+                var stopped = SystemStopped(host, gpu, prepared.nodeId);
                 for (var index = 0; index < gpu.ParticleFieldCount; ++index)
                     HandOffParticleField(host, ParticleFieldSourceId(program, gpu.ParticleFieldGather(index).Field),
-                        gpu.ParticleFieldGather(index));
+                        gpu.ParticleFieldGather(index), stopped);
             }
         }
 
-        private void HandOffParticleField(NativeInstance.NativeSpawnableHostBase host, uint source, LiberaGpuParticleFieldGather gather)
+        private void HandOffParticleField(NativeInstance.NativeSpawnableHostBase host, uint source, LiberaGpuParticleFieldGather gather, bool stopped)
         {
             particleFieldHost = host;
             var registered = particleFieldSources.TryGetValue(source, out var flowing);
-            var collected = registered && host.ParticleFieldSourceCollected(source);
+            var collected = registered && !stopped && host.ParticleFieldSourceCollected(source);
             gather.Enabled = collected;
             var fresh = gather.Consume(out var cells);
             var flows = fresh && collected && cells.Length == gather.Words;

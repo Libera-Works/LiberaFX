@@ -1148,8 +1148,10 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
         {
             InvalidateParticleScope();
             ENQUEUE_RENDER_COMMAND(LiberaGpuClearStoppedParticles)(
-                [resources = State->ParticleResources](FRHICommandListImmediate& commands)
+                [state = State, resources = State->ParticleResources](FRHICommandListImmediate& commands)
                 {
+                    if (state->FieldReadback) state->FieldReadback->Forget(); // its points
+                    for (const auto& field : state->ParticleFields) field->Forget(); // its grids
                     if (!resources->ParticleBuffer()) return; // never dispatched: already empty
                     resources->PreviousParticles = nullptr; // #250: nothing to mix with any more
                     resources->bBlended = false;

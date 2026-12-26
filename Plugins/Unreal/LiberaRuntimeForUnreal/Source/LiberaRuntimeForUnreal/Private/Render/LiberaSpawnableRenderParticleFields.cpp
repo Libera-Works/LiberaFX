@@ -4,7 +4,7 @@
 #include "liberafx/engine/Fields/LbParticleField.h"
 
 bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(FInstance& instance, ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6],
-    const double* fieldDraw)
+    const double* fieldDraw, bool stopped)
 {
     // #377: the boxes count from where the Fields of the system's effect stand.
     const auto instanceId = instance.Container.IsValid() ? instance.Id : 0;
@@ -34,7 +34,7 @@ bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(FInstance& instan
         // Registered with an empty grid first, so the next advance can tell whether the Field takes the source;
         // the system gathers and reads back only while it does.
         const auto registered = ParticleFieldSources.Contains(source);
-        const auto collected = registered && Owner.IsParticleFieldSourceCollected(source);
+        const auto collected = registered && !stopped && Owner.IsParticleFieldSourceCollected(source);
         gpu.SetParticleFieldGather(index, collected, rows);
         auto cells = TArray<uint32>{};
         auto latency = int32{};

@@ -2620,6 +2620,22 @@
         {
           "from": "wf/fluid-stop-points.lfxp",
           "to": "fluid-stop-points.lfxp"
+        },
+        {
+          "from": "wf/particles-stop-points.lfxp",
+          "to": "particles-stop-points.lfxp"
+        },
+        {
+          "from": "wf/particles-stop-points.txt",
+          "to": "particles-stop-points.txt"
+        },
+        {
+          "from": "wf/particles-stop-grid.lfxp",
+          "to": "particles-stop-grid.lfxp"
+        },
+        {
+          "from": "wf/particles-stop-grid.txt",
+          "to": "particles-stop-grid.txt"
         }
       ],
       "repoFiles": [

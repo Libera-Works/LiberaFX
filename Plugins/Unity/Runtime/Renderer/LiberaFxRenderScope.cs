@@ -299,9 +299,7 @@ namespace LiberaFx.Unity
         private bool HoldStopped(NativeInstance.NativeSpawnableHostBase host, LiberaGpuParticleRuntime gpu, float delta)
         {
             if (host == null || !gpuDrawTransforms.TryGetValue(gpu, out var prepared)) return false;
-            if (!gpuSystemIds.TryGetValue(gpu, out var system))
-                gpuSystemIds[gpu] = system = new NativeSignal(prepared.nodeId).Id;
-            if (!host.GpuSystemStopped(rootScope ? null : containerId, system))
+            if (!SystemStopped(host, gpu, prepared.nodeId))
             {
                 gpu.QualityStopped = false;
                 return false;
@@ -309,6 +307,12 @@ namespace LiberaFx.Unity
             ConsumeBurst(gpu);
             gpu.HoldStopped(delta);
             return true;
+        }
+
+        private bool SystemStopped(NativeInstance.NativeSpawnableHostBase host, LiberaGpuParticleRuntime gpu, string nodeId)
+        {
+            if (!gpuSystemIds.TryGetValue(gpu, out var system)) gpuSystemIds[gpu] = system = new NativeSignal(nodeId).Id;
+            return host.GpuSystemStopped(rootScope ? null : containerId, system);
         }
 
         public void Update(NativeInstance.NativeSpawnableHostBase host, double effectTime)
@@ -815,7 +819,7 @@ namespace LiberaFx.Unity
                 var source = FieldSourceId(prepared.nodeId);
                 fieldSourceHost = host;
                 var registered = fieldSources.TryGetValue(source, out var hasPoints);
-                var collected = registered && host.GpuFieldSourceCollected(source);
+                var collected = registered && !SystemStopped(host, gpu, prepared.nodeId) && host.GpuFieldSourceCollected(source); // stopped: it has no points
                 gpu.SetFieldReduceEnabled(collected);
                 var fresh = gpu.ConsumeFieldPoints(out var points, out var ids);
                 if (registered) PlaceFieldSource(host, source, prepared.drawMatrixRowNodeBytes); // follows a moving Draw Matrix

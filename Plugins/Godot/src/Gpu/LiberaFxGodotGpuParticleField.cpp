@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace liberafx::godot_adapter::gpu_detail {
 
@@ -59,10 +60,22 @@ auto wholeNumber(double value, double minimum, double maximum) -> bool
 void GpuParticleGatherState::received(std::uint32_t slot, const std::uint32_t* values, std::size_t count)
 {
     std::lock_guard<std::mutex> guard(lock);
-    if (slot < Ring) pending[slot] = false;
+    if (slot < Ring)
+    {
+        pending[slot] = false;
+        if (std::exchange(forgotten[slot], false)) return;
+    }
     if (count < words()) return;
     grid.assign(values, values + words());
     fresh = true;
+    ++deliveries;
+}
+
+void GpuParticleGatherState::forget()
+{
+    std::lock_guard<std::mutex> guard(lock);
+    forgotten = pending;
+    fresh = false;
 }
 
 auto GpuParticleGatherState::consume(std::vector<std::uint32_t>& out) -> bool
@@ -212,7 +225,7 @@ auto ParticleFieldHandOff::handOff(SpawnableHost& host, const std::vector<Partic
         const auto& config = state.config;
         seen.insert(source);
         const auto known = registered.count(source) != 0;
-        const auto collected = known && host.particleFieldSourceCollected(source);
+        const auto collected = known && !item.stopped && host.particleFieldSourceCollected(source);
         if (!state.originKnown && host.fieldOrigin(item.scope, state.origin.data()) != Result::Ok)
             return fail(error, "Cannot read where the Fields of GPU particles stand", Result::NotReady);
         state.originKnown = true;

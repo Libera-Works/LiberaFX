@@ -669,7 +669,8 @@ struct FLiberaSpawnableRenderState::FImpl
     bool PublishFluidField(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, uint32 source, const double* fieldDraw, bool stopped);
     // Particle Field sources (#120): registered, seen this frame, holding a read-back grid.
     TSet<uint32> ParticleFieldSources, ParticleFieldSourcesSeen, ParticleFieldSourcesWithCells;
-    bool PublishParticleFields(FInstance& instance, ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6], const double* fieldDraw);
+    bool PublishParticleFields(FInstance& instance, ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6], const double* fieldDraw,
+        bool stopped);
     void RetireParticleFieldSources();
     // #140 (LiberaSpawnableRenderPointSets.cpp): gives every GPU particle runtime of the instance the scope's GPU Point Set
     // sources, switches each source's readback on while a CPU reader reads it and hands read-back regions to Core.

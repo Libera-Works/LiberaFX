@@ -66,6 +66,7 @@ struct FLiberaGpuParticleFieldReadback
     TUniquePtr<FRHIGPUBufferReadback> Readbacks[Ring];
     uint32 Enqueued[Ring] = {};
     bool bPending[Ring] = {};
+    bool bForgotten[Ring] = {}; // in flight, and of particles that were switched off since
     uint32 Step = 0;
     // Shared with the game thread under Lock.
     FCriticalSection Lock;
@@ -84,6 +85,9 @@ struct FLiberaGpuParticleFieldReadback
     // customStride words a particle): takes finished readbacks, then clears, gathers and queues a copy while enabled.
     void AddPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef customData, int32 capacity,
         uint32 customStride, const TCHAR* profileName);
+
+    // Render thread: the particles are switched off and begin anew later, so no grid that they had before comes back.
+    void Forget();
 
     // Game thread: the newest grid (4 words a cell), once.
     bool Consume(TArray<uint32>& cells, int32& latency);

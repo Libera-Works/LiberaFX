@@ -842,6 +842,8 @@ namespace LiberaFx.Unity
                 state.BeginMutation();
                 ClearParticles(state);
                 billboardSubmission?.Clear();
+                fieldReadback?.Stop(); // its points
+                foreach (var gather in particleFieldGathers) gather.Stop(); // its grids
                 constraintSpawnTotal = 0;
                 ResetEventSpawn();
                 cursor = 0;

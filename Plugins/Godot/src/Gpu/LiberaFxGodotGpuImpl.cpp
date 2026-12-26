@@ -211,7 +211,7 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
     for (auto& emitter : emitters)
         if (emitter.fieldReadback)
             items.push_back({fieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId), &emitter.fieldSource.tags,
-                emitter.fieldReadback, emitter.renderRows.data() + 16, fieldSourceScope(emitter.containerId, emitter.instanceId)});
+                emitter.fieldReadback, emitter.renderRows.data() + 16, fieldSourceScope(emitter.containerId, emitter.instanceId), emitter.qualityStopped});
     for (auto& item : items)
     {
         const auto source = item.id;
@@ -264,7 +264,7 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
     for (auto& emitter : emitters)
         for (const auto& gather : emitter.particleGathers)
             particleItems.push_back({particleFieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId, gather->config.field), gather,
-                fieldSourceScope(emitter.containerId, emitter.instanceId)});
+                fieldSourceScope(emitter.containerId, emitter.instanceId), emitter.qualityStopped});
     if (const auto particles = particleFieldHandOff.handOff(host, particleItems, error); particles != Result::Ok) return particles;
     // Fluid Field (field-kinds.md §7.1): each tagged fluid's newest coarse grid.
     auto fluidItems = fluids ? fluids->fluidFieldSources() : std::vector<FluidFieldSource>{};

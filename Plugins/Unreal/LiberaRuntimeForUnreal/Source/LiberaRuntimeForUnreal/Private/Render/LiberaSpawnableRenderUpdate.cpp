@@ -530,7 +530,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
                 const uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
                     instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
-                if (!PublishParticleFields(*instance, *gpu, key, fieldDraw)) return false;
+                if (!PublishParticleFields(*instance, *gpu, key, fieldDraw, stopped)) return false;
             }
             if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                     instance->Container, instance->Id, drawTransform, connected))

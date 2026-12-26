@@ -145,6 +145,8 @@ public:
     auto testReadFluid3D(godot::Dictionary& fields, godot::String& error) -> Result;
     // Fluid Field sources (field-kinds.md §7.1): kind, tag, grids received, newest fastest cell.
     void testFluidFields(godot::Array& out) const;
+    // GPU particles that Fields read (#549): grids received by a Particle Field, points received by World Fields.
+    void testParticleFields(godot::Array& out) const;
     auto testDisableFluidSourceAndZeroForces(godot::String& error) -> Result;
     auto testSetFluidPressureIterations(std::uint32_t iterations, godot::String& error) -> Result;
     auto testSetFluidDrawMatrix(const godot::PackedFloat64Array& values,

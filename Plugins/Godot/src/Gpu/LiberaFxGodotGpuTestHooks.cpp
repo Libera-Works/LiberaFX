@@ -481,6 +481,26 @@ void PackageGpuRenderer::testFluidFields(godot::Array& out) const
     if (impl_->volumes) impl_->volumes->testFluidFields(out);
 }
 
+void PackageGpuRenderer::testParticleFields(godot::Array& out) const
+{
+    if (!impl_) return;
+    for (const auto& emitter : impl_->emitters)
+    {
+        for (const auto& gather : emitter.particleGathers)
+        {
+            auto item = godot::Dictionary{};
+            std::lock_guard<std::mutex> guard(gather->lock);
+            item["grids"] = gather->deliveries;
+            out.append(item);
+        }
+        if (!emitter.fieldReadback) continue;
+        auto item = godot::Dictionary{};
+        std::lock_guard<std::mutex> guard(emitter.fieldReadback->lock);
+        item["points"] = emitter.fieldReadback->deliveries;
+        out.append(item);
+    }
+}
+
 auto PackageGpuRenderer::testReadFluid3D(godot::Dictionary& fields, godot::String& error) -> Result
 {
     if (!impl_ || !impl_->volumes) return fail(error, "Test package has no Fluid 3D renderer", Result::NotReady);

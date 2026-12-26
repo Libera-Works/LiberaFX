@@ -24,6 +24,13 @@ bool FLiberaGpuParticleFieldReadback::Consume(TArray<uint32>& cells, int32& late
     return true;
 }
 
+void FLiberaGpuParticleFieldReadback::Forget()
+{
+    for (int32 index = 0; index < Ring; ++index) bForgotten[index] = bPending[index];
+    FScopeLock scope(&Lock);
+    bFresh = false;
+}
+
 void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef customData,
     int32 capacity, uint32 customStride, const TCHAR* profileName)
 {
@@ -32,6 +39,11 @@ void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRe
     for (int32 index = 0; index < Ring; ++index)
     {
         if (!bPending[index] || !Readbacks[index]->IsReady()) continue;
+        if (bForgotten[index])
+        {
+            bPending[index] = bForgotten[index] = false;
+            continue;
+        }
         if (const auto* data = static_cast<const uint32*>(Readbacks[index]->Lock(bytes)))
         {
             FScopeLock scope(&Lock);

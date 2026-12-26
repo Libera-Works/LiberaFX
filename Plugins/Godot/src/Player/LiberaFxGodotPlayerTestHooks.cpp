@@ -408,6 +408,14 @@ Array LiberaFxEffect::_test_fluid_fields()
     return out;
 }
 
+// GPU particles that Fields read (#549): one {grids} per Particle Field that gathers them, one {points} per system World Fields collect.
+Array LiberaFxEffect::_test_particle_fields()
+{
+    auto out = Array{};
+    if (Thread::is_main_thread() && playback_ && playback_->gpu) playback_->gpu->testParticleFields(out);
+    return out;
+}
+
 void LiberaFxEffect::_test_lose_fluid_readbacks(int count)
 {
     gpu_detail::loseFluidReadbacks = count;

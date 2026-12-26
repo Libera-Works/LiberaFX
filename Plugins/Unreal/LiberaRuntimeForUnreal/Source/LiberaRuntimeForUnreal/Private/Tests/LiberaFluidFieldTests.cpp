@@ -353,7 +353,9 @@ bool FLiberaFlowMapTest::RunTest(const FString&)
 // #391: a fluid that was off begins anew, so nobody on the CPU may get what it was before. "fluid-stop-grid.lfxp" is the effect of
 // Libera.Runtime.FluidField, "fluid-stop-points.lfxp" a Fluid 3D whose dense cells World Fields collect; in both the fluids are off on Low.
 // What a step makes on the GPU can reach the CPU two ticks later at the earliest: the next step finds the read-back, and the tick after
-// it takes it. So nothing may come in the first two ticks after the fluid is on again. Fixtures: `--world-field-fixtures`.
+// it takes it. So nothing may come in the first two ticks after the fluid is on again. "particles-stop-points.lfxp" and
+// "particles-stop-grid.lfxp" (#549) are the same for GPU particles that World Fields collect and that a Particle Field gathers; they are
+// born once, so the CPU may read nothing of them from the moment they are off. Fixtures: `--world-field-fixtures`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFluidOffAndOnTest, "Libera.Runtime.FluidOffAndOn",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -369,7 +371,9 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
     }
     const auto previousTier = GetLiberaQualityTier();
     auto worlds = 0;
-    const auto play = [&](const TCHAR* name, bool points)
+    enum class ERead { FluidGrid, Points, ParticleGrid };
+    // without: what the CPU particle of <name>.txt reads when there are no GPU particles; more while they are on.
+    const auto play = [&](const TCHAR* name, ERead what, double without = -1)
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp"))))) return;
@@ -401,24 +405,48 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
         };
         SetLiberaQualityTier(2);
         TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
+        auto reader = FString{};
+        auto system = FGuid{};
+        if (without >= 0 && !(TestTrue(TEXT("Read the id"), FFileHelper::LoadFileToString(reader, *FPaths::Combine(directory, FString(name) + TEXT(".txt")))) &&
+            TestTrue(TEXT("The id parses"), FGuid::Parse(reader.TrimStartAndEnd(), system)))) return;
+        const auto seen = [&](bool on, const TCHAR* when)
+        {
+            if (without < 0) return;
+            auto* playback = actor->FindComponentByClass<ULiberaSpawnableComponent>();
+            auto particle = uint64{};
+            double x, y, z, r, g, b, a, sx, sy;
+            if (!TestNotNull(TEXT("The effect's playback"), playback) ||
+                !TestEqual(TEXT("Read the particle"), playback->ReadCpuParticleAt(system, 0, particle, x, y, z, r, g, b, a, sx, sy), ELiberaRuntimeResult::Ok)) return;
+            TestTrue(FString::Printf(TEXT("%s, %s: the CPU reads %f"), name, when, a), on ? a > without + .01 : a == without);
+        };
         tick(2, 60);
+        seen(true, TEXT("on"));
         auto fluids = TArray<ULiberaGpuEffectRuntime*>{};
         auto objects = TArray<UObject*>{};
         GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
         for (auto* object : objects)
             if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() &&
-                (points ? runtime->GetFieldSource() != nullptr : runtime->GetFluidField() != nullptr)) fluids.Add(runtime);
-        TestEqual(FString::Printf(TEXT("%s: the fluids that are read"), name), fluids.Num(), points ? 1 : 2);
-        const auto delivered = [&](const ULiberaGpuEffectRuntime* fluid) { return points ? fluid->GetFieldPointDeliveries() : fluid->GetFluidFieldDeliveries(); };
+                (what == ERead::Points ? runtime->GetFieldSource() != nullptr : what == ERead::ParticleGrid ? runtime->GetParticleFieldCount() > 0 :
+                    runtime->GetFluidField() != nullptr)) fluids.Add(runtime);
+        TestEqual(FString::Printf(TEXT("%s: the fluids that are read"), name), fluids.Num(), what == ERead::FluidGrid ? 2 : 1);
+        const auto delivered = [&](const ULiberaGpuEffectRuntime* fluid) 
+        {
+            return what == ERead::Points ? fluid->GetFieldPointDeliveries() : what == ERead::ParticleGrid ? fluid->GetParticleFieldDeliveries() :
+                fluid->GetFluidFieldDeliveries();
+        };
         auto played = TArray<int32>{}, off = TArray<int32>{};
         for (const auto* fluid : fluids) played.Add(delivered(fluid));
         tick(0, 5);
+        seen(false, TEXT("off"));
         for (const auto* fluid : fluids)
         {
             TestTrue(TEXT("The fluid is off on Low"), fluid->IsQualityStopped());
             off.Add(delivered(fluid));
         }
-        tick(2, 2);
+        tick(2, 1);
+        seen(false, TEXT("the first tick after"));
+        tick(2, 1);
+        seen(false, TEXT("the second tick after"));
         for (auto index = 0; index < fluids.Num(); ++index)
         {
             const auto early = delivered(fluids[index]) - off[index];
@@ -427,16 +455,24 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
             TestTrue(TEXT("It is read back while it is on"), played[index] > 0);
             TestEqual(FString::Printf(TEXT("%s, fluid %d: nothing of what it was before comes back"), name, index), early, 0);
         }
+        tick(2, 1);
+        seen(false, TEXT("the third tick after"));
         tick(2, 60);
+        seen(false, TEXT("long after")); // none is born again
         for (auto index = 0; index < fluids.Num(); ++index)
-            TestTrue(TEXT("Then it is read back again"), delivered(fluids[index]) > off[index]);
+            if (what == ERead::Points && without >= 0) // only a read-back with points in it is counted, and none is born again
+                TestEqual(FString::Printf(TEXT("%s: no points after that"), name), delivered(fluids[index]), off[index]);
+            else TestTrue(TEXT("Then it is read back again"), delivered(fluids[index]) > off[index]);
         TestTrue(FString::Printf(TEXT("%s has no error (%s)"), name, *component->LastError), component->LastError.IsEmpty());
         component->Stop();
         component->DestroyComponent();
         world->DestroyWorld(false);
     };
-    play(TEXT("fluid-stop-grid"), false);
-    play(TEXT("fluid-stop-points"), true);
+    play(TEXT("fluid-stop-grid"), ERead::FluidGrid);
+    play(TEXT("fluid-stop-points"), ERead::Points);
+    // #549: GPU particles. The Crystal counts itself and their one point; the other reads a Particle Field of them.
+    play(TEXT("particles-stop-points"), ERead::Points, 1);
+    play(TEXT("particles-stop-grid"), ERead::ParticleGrid, 0);
     SetLiberaQualityTier(previousTier);
     return !HasAnyErrors();
 }

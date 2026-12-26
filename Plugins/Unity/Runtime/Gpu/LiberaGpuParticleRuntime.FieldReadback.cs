@@ -16,6 +16,7 @@ namespace LiberaFx.Unity
         }
 
         internal bool IsFieldSource => fieldReadback != null;
+        internal int FieldPointDeliveries => fieldReadback?.Deliveries ?? 0;
 
         /// <summary>Reduce and read back only while a Field collects the source's tags.</summary>
         internal void SetFieldReduceEnabled(bool enabled)

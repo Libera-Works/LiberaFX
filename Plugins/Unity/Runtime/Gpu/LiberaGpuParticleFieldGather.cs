@@ -44,7 +44,7 @@ namespace LiberaFx.Unity
         readonly Vector4[] rows = { new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, 1, 0) };
         GraphicsBuffer cells;
         ComputeBuffer noCustom; // channels 0 and 1 never read CustomData, but it must be bound
-        int pending;
+        int pending, run; // run: the times it was stopped
         uint[] newest = Array.Empty<uint>();
         bool fresh, disposed;
 
@@ -113,18 +113,30 @@ namespace LiberaFx.Unity
             gather.SetVector(ScaleId, new Vector4((float)payload.cell, 0, 0, 0));
             gather.Dispatch(gatherKernel, (count + 63) / 64, 1, 1);
             ++pending;
-            AsyncGPUReadback.Request(cells, Received);
+            var asked = run;
+            AsyncGPUReadback.Request(cells, request => Received(request, asked));
         }
 
-        void Received(AsyncGPUReadbackRequest request)
+        void Received(AsyncGPUReadbackRequest request, int asked)
         {
             --pending;
-            if (disposed || request.hasError) return;
+            if (disposed || asked != run || request.hasError) return;
             var data = request.GetData<uint>();
             if (data.Length < words) return;
             if (newest.Length != words) newest = new uint[words];
             for (var index = 0; index < words; ++index) newest[index] = data[index];
             fresh = true;
+            ++Deliveries;
+        }
+
+        /// <summary>Grids received (tests).</summary>
+        internal int Deliveries { get; private set; }
+
+        /// <summary>The particles are switched off and begin anew later: no grid that they had before comes back.</summary>
+        internal void Stop()
+        {
+            ++run;
+            fresh = false;
         }
 
         /// <summary>The newest read-back grid (4 fixed-point words a cell, x fastest), once.</summary>

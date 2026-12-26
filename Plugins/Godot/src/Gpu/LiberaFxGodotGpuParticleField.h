@@ -46,16 +46,19 @@ struct GpuParticleGatherState {
     bool originKnown = false; // main thread
     // Render thread (record) and download callbacks, under lock.
     godot::RID cells, uniforms;
-    std::array<bool, Ring> pending{};
+    std::array<bool, Ring> pending{}, forgotten{}; // forgotten: in flight, and of particles that were switched off since
     std::mutex lock;
     std::vector<std::uint32_t> grid;
     bool fresh = false;
+    int deliveries = 0; // grids received (tests)
 
     auto words() const -> std::uint32_t { return config.cellCount() * 4u; }
     // A finished grid; called from download callbacks.
     void received(std::uint32_t slot, const std::uint32_t* values, std::size_t count);
     // Main thread: the newest grid, once.
     auto consume(std::vector<std::uint32_t>& out) -> bool;
+    // The particles are switched off and begin anew later: no grid that they had before comes back.
+    void forget();
 };
 
 // The shared gather pipeline (GpuFieldGather's Gather kernel; the grid is cleared with buffer_clear).
@@ -84,6 +87,7 @@ struct ParticleFieldHandOffItem {
     std::uint32_t id = 0;
     std::shared_ptr<GpuParticleGatherState> state;
     SpawnableScope scope{}; // #377: whose source it is
+    bool stopped = false; // #549: its particles are switched off, so its grid is empty
 };
 
 // Main thread: registers, enables, refreshes and removes the GPU Particle Field sources of a package.

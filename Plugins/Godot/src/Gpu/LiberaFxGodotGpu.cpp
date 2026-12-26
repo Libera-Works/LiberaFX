@@ -839,6 +839,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * kLbParticleStride) != OK)
                 return fail(error, "Could not clear a stopped GPU system", Result::NotReady);
             emitter.particleResources().previousValid = false; // #250: nothing left to mix with
+            if (emitter.fieldReadback) forgetFieldReadback(*emitter.fieldReadback); // its points
+            for (const auto& gather : emitter.particleGathers) gather->forget(); // its grids
             emitter.remainder = 0;
             emitter.cursor = 0;
             emitter.constraintSpawnTotal = 0;

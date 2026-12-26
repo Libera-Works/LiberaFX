@@ -122,6 +122,35 @@ internal static partial class WorldFieldTests
                 graph = DrawLevelsEdits.SetTierOn(graph, row, 0, false);
             File.WriteAllBytes(Path.Combine(directory, $"fluid-stop-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         }
+        // #549 particles-stop-points.lfxp: four GPU particles, born once and set to Stop and off on Low; the Crystal beside them counts itself
+        // and their one point. When they are on again none is born, so a second one then is old. The .txt has the Crystal's id.
+        var particles = GpuKi();
+        var crystal = Staying(Crystal()).Nodes.Single(node => node.Name == "Crystal");
+        var both = OwnerPlaced(WithField(particles with { Nodes = [.. particles.Nodes, crystal], AutoDestroyWhenIdle = false },
+            WithFlag(Field("WorldFieldCollectParticles", "Ki", ["Ki"], ("radius", 4.5d)), excludeSelf: false)));
+        WriteStoppingParticles(directory, "points", both, crystal.Id);
+        // particles-stop-grid.lfxp: the same for a Particle Field, which the CPU's ReadDensity reads (its influence is above zero while the three
+        // GPU particles are on).
+        var density = Fields([Kind(WorldFieldTable.GatherKind, "Density", ("system", "Sparks"), ("channel", 0d), ("extent", new[] { 4d, 4, 4 }), ("cell", 1d),
+            ("fullDensity", 2d))]);
+        density = Reader("ReadDensity", density, "Density", ("force", "x"), ("force", "y"), ("force", "z"), ("influence", null));
+        density = OwnerPlaced(Staying(density with { Nodes = [.. density.Nodes, GatherSparks()], AutoDestroyWhenIdle = false }));
+        WriteStoppingParticles(directory, "grid", density, density.Nodes.Single(node => node.Name == "ReadDensity").Id);
+    }
+
+    // The effect with its GPU Particle set to Stop and off on Low, and the id of the CPU system that a test reads.
+    private static void WriteStoppingParticles(string directory, string name, GraphSnapshot graph, Guid reader)
+    {
+        // Only what draws has a row in Quality Profiles: the renderer card that a new GPU Particle has.
+        graph = RibbonTestGraphs.Direct(graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node.Kind.Value != "GpuParticle" ? node
+                : node with { ChildGraph = GpuRenderGraph.Synchronize(node.ChildGraph, GpuParticleEditorService.ReadState(node), node.Id) })]
+        });
+        var gpu = DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).Select(place => place.Row.Node).First(node => node.Kind.Value == "GpuParticle");
+        graph = DrawLevelsEdits.SetTierOn(DrawLevelsEdits.SetStop(graph, gpu.Id, true), gpu.Id, 0, false);
+        File.WriteAllBytes(Path.Combine(directory, $"particles-stop-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllText(Path.Combine(directory, $"particles-stop-{name}.txt"), $"{reader:D}");
     }
 
     private static void Fluid(GraphSnapshot graph, string kind, out GraphNodeSnapshot node) =>
