@@ -88,8 +88,11 @@ LiberaResult FLiberaGpuTopologyCompute::Run(const LiberaTopologyComputeFrame& Fr
             return buffer;
         };
         if (copy->Particles.IsEmpty()) copy->Particles.AddZeroed(); // a buffer needs one element
+        // The shader reads rows of 16 bytes (#394): with the stride of a whole particle it reads the wrong ones and finds no particle.
+        constexpr auto row = sizeof(FVector4f);
+        static_assert(sizeof(LiberaTopologyComputeParticle) % row == 0);
         auto particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyComputeParticles"),
-            sizeof(LiberaTopologyComputeParticle), copy->Particles.Num(), copy->Particles.GetData(),
+            row, copy->Particles.Num() * uint32(sizeof(LiberaTopologyComputeParticle) / row), copy->Particles.GetData(),
             copy->Particles.Num() * sizeof(LiberaTopologyComputeParticle));
         auto history = persistent(state->History, copy->HistoryCount, TEXT("LiberaGpu.TopologyComputeHistory"));
         auto meta = persistent(state->Meta, copy->MetaCount, TEXT("LiberaGpu.TopologyComputeMeta"));
