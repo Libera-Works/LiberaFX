@@ -73,13 +73,13 @@ struct FLiberaFluid3DLight
 {
     // The scene's light with `towards` in host axes; from the game thread with each placement.
     liberafx::gpu::Fluid3DSceneLight Scene;
-    // Set after a step: the smoke moved.
-    bool bSmokeMoved = true;
+    // The version of the plan that the grid was made from; 0 after a step: the smoke moved.
+    uint32 MadeFrom = 0;
 
     // False: this fluid is not lit. True: LightGrid holds the light on the smoke, and Plan its draw constants.
     bool Update(FRDGBuilder& graph, const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
         FRDGTextureRef fields, FRDGTextureRef heat, FRDGTextureRef& lightGrid);
-    void Reset() { Grid.SafeRelease(); bSmokeMoved = true; }
+    void Reset() { Grid.SafeRelease(); MadeFrom = 0; }
 
     liberafx::gpu::Fluid3DLightPlan Plan;
 

@@ -29,10 +29,10 @@ namespace LiberaFx.Unity
         readonly LiberaFluid3DSettings settings;
         readonly LiberaFxEffect effect;
         readonly int embersKernel, lightKernel;
-        readonly Vector4[] grid = new Vector4[7], draw = new Vector4[5];
         ComputeShader compute;
+        NativeFluid3DLightPlan plan;
+        uint madeFrom; // the plan's version that the grid was made from; 0 after a step: the smoke moved
         RenderTexture lightGrid, embers, unwritten, unwrittenGrid;
-        bool smokeMoved = true;
 
         /// <summary>Null when the settings have no light. effect: its Fluid Light, when it names one, is the light.</summary>
         internal static LiberaFluid3DLight Create(LiberaFluid3DSettings settings, Transform owner)
@@ -46,7 +46,8 @@ namespace LiberaFx.Unity
         internal static long Bytes(LiberaFluid3DSettings settings)
         {
             if (settings.light.source == 0 || settings.model == 2) return 0;
-            var plan = Plan(settings, default);
+            var plan = default(NativeFluid3DLightPlan);
+            Update(settings, default, Matrix4x4.identity, ref plan);
             return 8L * plan.cells[0] * plan.cells[1] * plan.cells[2] * (plan.embers != 0 ? 2 : 1);
         }
 
@@ -60,7 +61,7 @@ namespace LiberaFx.Unity
             compute.hideFlags = HideFlags.DontSave;
             embersKernel = compute.FindKernel("Embers");
             lightKernel = compute.FindKernel("Light");
-            var plan = Plan(settings, default);
+            Update(settings, default, Matrix4x4.identity, ref plan);
             int x = (int)plan.cells[0], y = (int)plan.cells[1], z = (int)plan.cells[2];
             lightGrid = LiberaFluid3DVolumeSource.Volume(x, y, z, "LiberaFluid3D.LightGrid");
             if (plan.embers != 0) embers = LiberaFluid3DVolumeSource.Volume(x, y, z, "LiberaFluid3D.Embers");
@@ -69,42 +70,31 @@ namespace LiberaFx.Unity
             unwrittenGrid = LiberaFluid3DVolumeSource.Volume(1, 1, 1, "LiberaFluid3D.LightUnwrittenGrid");
         }
 
-        static NativeFluid3DLightPlan Plan(LiberaFluid3DSettings settings, NativeFluid3DSceneLight scene)
+        static void Update(LiberaFluid3DSettings settings, NativeFluid3DSceneLight scene, Matrix4x4 domainToWorld, ref NativeFluid3DLightPlan plan)
         {
             var native = settings.Native();
-            NativeFluid.Require(NativeFluid.libera_fluid3d_light(ref native, ref scene, out var plan), "libera_fluid3d_light");
-            return plan;
+            var box = stackalloc double[16];
+            for (var lane = 0; lane < 16; ++lane) box[lane] = domainToWorld[lane / 4, lane % 4];
+            plan.structSize = (uint)sizeof(NativeFluid3DLightPlan);
+            NativeFluid.Require(NativeFluid.libera_fluid3d_light(ref native, ref scene, box, ref plan), "libera_fluid3d_light");
         }
 
-        internal void SmokeMoved() => smokeMoved = true;
+        internal void SmokeMoved() => madeFrom = 0;
 
         /// <summary>The light of now for a draw of the fluid: the grid (made again when needed) and the constants.</summary>
         internal void Bind(MaterialPropertyBlock properties, LiberaFluid3DVolumeSource volume, Matrix4x4 domainToWorld)
         {
-            var scene = default(NativeFluid3DSceneLight);
-            if (settings.light.source == 1)
+            var scene = settings.light.source == 1 ? LiberaSceneLight.Read(effect ? effect.FluidLight : null) : default;
+            Update(settings, scene, domainToWorld, ref plan);
+            fixed (float* draw = plan.draw)
+                for (var index = 0; index < DrawIds.Length; index++) properties.SetVector(DrawIds[index], Vector(draw, index));
+            if (madeFrom != plan.version)
             {
-                scene = LiberaSceneLight.Read(effect ? effect.FluidLight : null);
-                var towards = domainToWorld.inverse.MultiplyVector(new Vector3(scene.towards[0], scene.towards[1], scene.towards[2]));
-                scene.towards[0] = towards.x;
-                scene.towards[1] = towards.y;
-                scene.towards[2] = towards.z;
-            }
-            var plan = Plan(settings, scene);
-            var changed = smokeMoved;
-            for (var index = 0; index < grid.Length; index++)
-            {
-                var value = Vector(plan.grid, index);
-                if (!grid[index].Equals(value)) changed = true;
-                grid[index] = value;
-            }
-            for (var index = 0; index < draw.Length; index++) properties.SetVector(DrawIds[index], draw[index] = Vector(plan.draw, index));
-            if (changed)
-            {
-                for (var index = 0; index < grid.Length; index++) compute.SetVector(GridIds[index], grid[index]);
+                fixed (float* grid = plan.grid)
+                    for (var index = 0; index < GridIds.Length; index++) compute.SetVector(GridIds[index], Vector(grid, index));
                 if (embers) Dispatch(embersKernel, volume, null, embers, unwrittenGrid);
                 Dispatch(lightKernel, volume, embers, unwritten, lightGrid);
-                smokeMoved = false;
+                madeFrom = plan.version;
             }
             properties.SetTexture(GridTextureId, lightGrid);
         }

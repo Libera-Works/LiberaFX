@@ -241,6 +241,52 @@ auto plan() -> void
     s.light.directionX = s.light.directionY = s.light.directionZ = 0;
     LIBERAFX_CHECK(!validFluid3DSettings(s));
 }
+
+// From frame to frame: another version only when the grid must be made again.
+auto again() -> void
+{
+    using namespace liberafx::gpu;
+    auto s = Fluid3DSettings{};
+    s.light.source = 1;
+    auto scene = Fluid3DSceneLight{3, {0, 1, 0}, {1, 1, 1}, {0.1f, 0.1f, 0.1f}};
+    double box[]{2, 0, 0, 5, 0, 2, 0, 6, 0, 0, 2, 7, 0, 0, 0, 1};
+    auto plan = Fluid3DLightPlan{};
+    const auto next = [&] { LIBERAFX_CHECK(updateFluid3DLight(s, scene, box, plan)); return plan.version; };
+    LIBERAFX_CHECK(next() == 1 && plan.grid[3][1] == 1 && plan.draw[0][1] == 1);
+    LIBERAFX_CHECK(next() == 1 && next() == 1); // nothing changed
+    box[3] = -40;                               // the fluid flies
+    scene.sun[0] = 3;                           // another colour is the draw's
+    scene.ambient[2] = 0.5f;
+    s.light.shadowStrength = 2;
+    LIBERAFX_CHECK(next() == 1 && plan.draw[1][0] == 3 && plan.draw[1][3] == 2 && plan.draw[2][2] == 0.5f);
+    scene.towards[0] = 1; // the light turns
+    LIBERAFX_CHECK(next() == 2 && near(plan.grid[3][0], std::sqrt(0.5f), 1.e-6f) && next() == 2);
+    // The fluid turns by a quarter about Z: its X points along the world's Y.
+    box[0] = 0, box[1] = -2, box[4] = 2, box[5] = 0;
+    LIBERAFX_CHECK(next() == 3 && near(plan.grid[3][0], std::sqrt(0.5f), 1.e-6f) && near(plan.grid[3][1], -std::sqrt(0.5f), 1.e-6f));
+    scene.sun[0] = scene.sun[1] = scene.sun[2] = 0; // the light goes out
+    LIBERAFX_CHECK(next() == 4 && plan.grid[3][3] == 0);
+    s.light.coarse = 1;
+    LIBERAFX_CHECK(next() == 5 && plan.cells[0] == 16);
+    // Its own light stands with the box: the scene and the place do not matter.
+    s.light.source = 2;
+    LIBERAFX_CHECK(next() == 6);
+    box[0] = 1;
+    scene.towards[2] = 9;
+    LIBERAFX_CHECK(next() == 6);
+    // A flat box, or no number: the last answer stays.
+    s.light.source = 1;
+    box[0] = box[1] = 0;
+    LIBERAFX_CHECK(!updateFluid3DLight(s, scene, box, plan) && plan.version == 6);
+    box[0] = std::nan("");
+    LIBERAFX_CHECK(!updateFluid3DLight(s, scene, box, plan) && plan.version == 6);
+    plan.version = ~0u; // 0 is no version
+    s.light.source = 2;
+    s.light.coarse = 0;
+    LIBERAFX_CHECK(next() == 1);
+    s.light.source = 0;
+    LIBERAFX_CHECK(!updateFluid3DLight(s, scene, box, plan) && plan.version == 0 && plan.cells[0] == 0);
+}
 } // namespace fluid3d_light_tests
 
 int main()
@@ -248,6 +294,7 @@ int main()
     fluid3d_light_tests::shadow();
     fluid3d_light_tests::glow();
     fluid3d_light_tests::opacity();
+    fluid3d_light_tests::again();
     fluid3d_light_tests::waterWall();
     fluid3d_light_tests::phase();
     fluid3d_light_tests::off();

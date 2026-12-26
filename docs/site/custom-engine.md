@@ -310,6 +310,8 @@ Do not parse the GPU program JSON yourself: `readGpuPayload` / `libera_gpu_paylo
 
 A Procedural Material can [read a fluid](fluid.md#bend-a-picture). `LiberaProceduralResource.textureOutputs` says for each texture slot what feeds it: 0 is a Procedural Texture, `LIBERA_GPU_OUTPUT_DYE` and `LIBERA_GPU_OUTPUT_FIELD` are the live pictures of the Fluid 2D that `textureProducers` names. Bind the textures as your fluid made them, the field with its sign (a float format), after the fluid's step of the frame. The program turns them the right way round itself. While the fluid is off or has no texture yet, bind a black, transparent one: that is still air. A draw whose material reads the dye may then be left out; one that reads only the field must stay.
 
+A Fluid 3D can [take the light of the scene](fluid.md#light). Find your main directional light, and give it to `updateFluid3DLight` / `libera_fluid3d_light` with the matrix of the fluid's box, once per frame and lit fluid. Core answers with every constant, the size of the light grid and a `version`. Keep that plan with the fluid. Run the `Light` pass again when `version` is not the number your grid was made from, or when the fluid has made a step. A fluid that is not lit needs none of this.
+
 ### CPU particle topologies on compute (optional) {#topology-backend}
 
 A host created with `LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`

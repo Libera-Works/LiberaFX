@@ -171,7 +171,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     }
     if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
         AddVolumeTextureCopy(graph, fields[int32(Fluid3DField::Published)]);
-    Light.bSmokeMoved = true;
+    Light.MadeFrom = 0;
     for (auto index = 0; index < kLbFluid3DFieldCount; ++index)
         Fields[index] = graph.ConvertToExternalBuffer(fields[index]);
 }

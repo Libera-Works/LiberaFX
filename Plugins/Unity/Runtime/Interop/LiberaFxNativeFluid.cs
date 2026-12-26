@@ -46,6 +46,7 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeFluid3DLightPlan
     {
+        public uint structSize, version;
         public fixed uint cells[3];
         public uint embers;
         public fixed float grid[7 * 4], draw[5 * 4];
@@ -182,7 +183,7 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_fluid3d_nodes(ref NativeFluid3DSettings settings, out NativeFluid3DNodes nodes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid3d_light(ref NativeFluid3DSettings settings, ref NativeFluid3DSceneLight scene,
-            out NativeFluid3DLightPlan plan);
+            double* boxToWorld, ref NativeFluid3DLightPlan plan);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid_grid_bytes(ref NativeFluidGridKey key, out ulong bytes);
@@ -236,7 +237,7 @@ namespace LiberaFx.Unity
         {
             Check<NativeFluid2DSettings>(508); Check<NativeFluid3DSettings>(664); Check<NativeFluidDispatch>(20);
             Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(608); Check<NativeFluid3DConstants>(272);
-            Check<NativeFluid3DLight>(88); Check<NativeFluid3DSceneLight>(40); Check<NativeFluid3DLightPlan>(208);
+            Check<NativeFluid3DLight>(88); Check<NativeFluid3DSceneLight>(40); Check<NativeFluid3DLightPlan>(216);
             Check<NativeFluid3DNodes>(512); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);
         }
 

@@ -1,7 +1,8 @@
 #pragma once
 
 // How a Fluid 3D is lit (docs/design/fluid-3d-light.md, #349): the size of its light grid and the constants of the SDK modules
-// fluid-3d-light (the grid) and fluid-3d-volume-lit (the draw). An engine only finds the scene's light; the numbers are made here.
+// fluid-3d-light (the grid) and fluid-3d-volume-lit (the draw). An engine only finds the scene's light and says where
+// the box stands; the numbers, and whether the grid must be made again, are answered here.
 
 #include "liberafx/engine/Fields/LbFluid3D.h"
 
@@ -16,12 +17,13 @@ namespace liberafx::gpu {
 inline constexpr std::uint32_t kLbFluid3DSunKnown = 1, kLbFluid3DAmbientKnown = 2;
 struct Fluid3DSceneLight {
     std::uint32_t known = 0;         // kLbFluid3DSunKnown | kLbFluid3DAmbientKnown; what is not known comes from the fluid's own light
-    float towards[3] = {0, 1, 0};    // to the light, along the axes of the fluid's box (any length)
+    float towards[3] = {0, 1, 0};    // to the light, any length: along the world's axes for updateFluid3DLight, the box's for makeFluid3DLight
     float sun[3] = {0, 0, 0};        // 0 0 0: the scene has no directional light
     float ambient[3] = {0, 0, 0};    // the light from all around
 };
 
 struct Fluid3DLightPlan {
+    std::uint32_t version = 0;          // of the grid: another number when it must be made again; 0: never given out
     std::uint32_t cells[3] = {0, 0, 0}; // texels of LightGrid (and Embers), RGBA16F
     std::uint32_t embers = 0;           // 1: dispatch the Embers kernel before Light; 0: bind a stand-in as Embers
     // fluid-3d-light: Grid, Domain, LightCells, LightDirection, Look, FireColor, Glow.
@@ -29,7 +31,7 @@ struct Fluid3DLightPlan {
     // What fluid-3d-volume-lit has after the constants of fluid-3d-volume: SunDirection, Sun, Ambient, ShadowColor, SmokeColor.
     std::array<std::array<float, 4>, 5> draw{};
 };
-static_assert(sizeof(Fluid3DLightPlan) == 16 + 12 * 16, "The light plan has no padding.");
+static_assert(sizeof(Fluid3DLightPlan) == 20 + 12 * 16, "The light plan has no padding.");
 
 inline constexpr std::uint32_t kLbFluid3DLightAxis = 64, kLbFluid3DLightCells = 32768;
 inline constexpr float kLbFluid3DShadowSteps = 32, kLbFluid3DFireLightSteps = 6;
@@ -105,6 +107,37 @@ inline auto makeFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& 
     plan.draw[3] = {light.shadowR, light.shadowG, light.shadowB, 0};
     plan.draw[4] = {light.smokeR, light.smokeG, light.smokeB, 0};
     out = plan;
+    return true;
+}
+
+// The light of a fluid for this frame; `plan` is the fluid's own and holds what the last call answered. A grid stays good while
+// plan.version is the one it was made from and the smoke has not moved. boxToWorld: 4 x 4, row-major, column vectors.
+// False: this fluid is not lit (an empty plan), or a value is no number or the box is flat (the plan stays as it was).
+inline auto updateFluid3DLight(const Fluid3DSettings& s, const Fluid3DSceneLight& scene, const double* boxToWorld, Fluid3DLightPlan& plan) noexcept -> bool
+{
+    if (!fluid3DLit(s))
+    {
+        if (plan.version != 0) plan = {};
+        return false;
+    }
+    auto from = scene;
+    if (s.light.source == 1 && scene.known & kLbFluid3DSunKnown)
+    {
+        const auto* m = boxToWorld;
+        const auto cofactor = [&](int row, int column) {
+            const auto r1 = (row + 1) % 3, r2 = (row + 2) % 3, c1 = (column + 1) % 3, c2 = (column + 2) % 3;
+            return m[r1 * 4 + c1] * m[r2 * 4 + c2] - m[r1 * 4 + c2] * m[r2 * 4 + c1];
+        };
+        const auto determinant = m[0] * cofactor(0, 0) + m[1] * cofactor(0, 1) + m[2] * cofactor(0, 2);
+        if (!std::isfinite(determinant) || determinant == 0) return false;
+        for (auto k = 0; k < 3; ++k)
+            from.towards[k] = static_cast<float>((cofactor(0, k) * scene.towards[0] + cofactor(1, k) * scene.towards[1] + cofactor(2, k) * scene.towards[2]) / determinant);
+    }
+    auto next = Fluid3DLightPlan{};
+    if (!makeFluid3DLight(s, from, next)) return false;
+    const auto same = plan.version != 0 && next.grid == plan.grid && next.embers == plan.embers && std::equal(next.cells, next.cells + 3, plan.cells);
+    next.version = same ? plan.version : std::max(plan.version + 1, 1u);
+    plan = next;
     return true;
 }
 

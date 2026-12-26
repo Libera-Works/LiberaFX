@@ -314,20 +314,24 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const L
 /* The light of the engine's scene for one fluid. Colours are linear: what a white matte surface that faces the light shows. */
 typedef struct LiberaFluid3DSceneLight {
     uint32_t known;   /* 1 towards and sun, 2 ambient, 3 both; what is not known comes from the fluid's own light */
-    float towards[3]; /* to the light, along the axes of the fluid's box (any length) */
+    float towards[3]; /* to the light, along the world's axes (any length) */
     float sun[3];     /* 0 0 0: the scene has no directional light */
     float ambient[3]; /* the light from all around */
 } LiberaFluid3DSceneLight;
 /* What a lit fluid needs for a frame: the light grid (an RGBA16F 3D texture, shader module fluid-3d-light) and the constants. */
 typedef struct LiberaFluid3DLightPlan {
+    uint32_t structSize;
+    uint32_t version;  /* of the grid: dispatch Light when it is not the number that the grid was made from, or after a step */
     uint32_t cells[3]; /* texels of the light grid; all 0: this fluid is not lit */
     uint32_t embers;   /* 1: a second texture of this size; dispatch Embers into it before Light. 0: bind a stand-in */
     float grid[7][4];  /* Grid, Domain, LightCells, LightDirection, Look, FireColor, Glow */
     float draw[5][4];  /* fluid-3d-volume-lit: SunDirection, Sun, Ambient, ShadowColor, SmokeColor */
 } LiberaFluid3DLightPlan;
-/* A fluid that is not lit (light off, or water) gives a plan of zeros. */
+/* The light of one fluid in this frame. Keep the plan with the fluid: a call reads what the last one answered. Before the first
+   call all of it is 0 but structSize. boxToWorld: 4 x 4, row-major, column vectors. A fluid that is not lit (light off, or water)
+   gives a plan of zeros; after LIBERA_INVALID_ARGUMENT (a value that is no number, a flat box) the plan is as before. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_light(const LiberaFluid3DSettings* settings,
-    const LiberaFluid3DSceneLight* scene, LiberaFluid3DLightPlan* outPlan);
+    const LiberaFluid3DSceneLight* scene, const double boxToWorld[16], LiberaFluid3DLightPlan* plan);
 
 /* ---- Fluid Field: the coarse grid a fluid reduces for World Fields ---- */
 

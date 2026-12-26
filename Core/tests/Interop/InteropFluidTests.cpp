@@ -111,16 +111,25 @@ void fluid3d()
     require(std::memcmp(&nodes, coreNodes.data(), sizeof(nodes)) == 0 && nodes.vectors[2][3] == 0); // node 1 feeds 2
     // #349: a fluid that is not lit gives zeros, a lit one Core's plan.
     auto light = LiberaFluid3DLightPlan{};
-    light.cells[0] = 7;
+    light.structSize = sizeof(light);
+    light.version = light.cells[0] = 7;
+    // A box that is turned by a quarter about X: the world's Y is its Z.
+    const double box[16] = {1, 0, 0, 5, 0, 0, 1, 6, 0, -1, 0, 7, 0, 0, 0, 1};
     const auto sceneLight = LiberaFluid3DSceneLight{3, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}};
-    require(libera_fluid3d_light(&settings, &sceneLight, &light) == LIBERA_OK && light.cells[0] == 0);
+    require(libera_fluid3d_light(&settings, &sceneLight, box, &light) == LIBERA_OK && light.cells[0] == 0 && light.version == 0);
     native.model = 0;
     native.light.source = 1;
     settings = mirror<LiberaFluid3DSettings>(native);
     auto coreLight = gpu::Fluid3DLightPlan{};
-    require(gpu::makeFluid3DLight(native, {3, {0, 1, 0}, {1, 1, 1}, {0, 0, 0}}, coreLight));
-    require(libera_fluid3d_light(&settings, &sceneLight, &light) == LIBERA_OK && std::memcmp(&light, &coreLight, sizeof(light)) == 0);
-    require(libera_fluid3d_light(&settings, nullptr, &light) == LIBERA_INVALID_ARGUMENT);
+    require(gpu::makeFluid3DLight(native, {3, {0, 0, 1}, {1, 1, 1}, {0, 0, 0}}, coreLight));
+    coreLight.version = 1;
+    for (auto frame = 0; frame < 2; ++frame)
+        require(libera_fluid3d_light(&settings, &sceneLight, box, &light) == LIBERA_OK && std::memcmp(&light.version, &coreLight, sizeof(coreLight)) == 0);
+    require(libera_fluid3d_light(&settings, &sceneLight, nullptr, &light) == LIBERA_INVALID_ARGUMENT);
+    auto small = light;
+    small.structSize = sizeof(light) - 1;
+    require(libera_fluid3d_light(&settings, &sceneLight, box, &small) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid3d_light(&settings, nullptr, box, &light) == LIBERA_INVALID_ARGUMENT);
     auto grid = LiberaFluidFieldGrid{};
     grid.structSize = sizeof(grid);
     require(libera_fluid3d_field_grid(&settings, LIBERA_FLUID_READ_BY_CPU, &grid) == LIBERA_OK && grid.dims[0] * grid.dims[1] * grid.dims[2] <= 32768);

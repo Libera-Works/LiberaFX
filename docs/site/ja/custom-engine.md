@@ -316,6 +316,8 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 Procedural Material は[流体を読めます](fluid.md#bend-a-picture)。`LiberaProceduralResource.textureOutputs` が、テクスチャのスロットごとに中身を示します。0 は Procedural Texture、`LIBERA_GPU_OUTPUT_DYE` と `LIBERA_GPU_OUTPUT_FIELD` は、`textureProducers` が指す Fluid 2D の今の絵です。流体が作ったテクスチャを、そのフレームのステップの後に、そのまま渡してください。FIELD には符号があるので、浮動小数の形式が必要です。向きはプログラムが自分で合わせます。流体がオフのときや、まだテクスチャがないときは、黒くて透明なテクスチャを渡します。これが「動かない空気」です。DYE を読むマテリアルの描画は、そのとき省いてかまいません。FIELD だけを読む描画は残してください。
 
+Fluid 3D は[シーンの光を受けられます](fluid.md#light)。メインの平行光を探し、流体の箱の行列といっしょに `updateFluid3DLight` / `libera_fluid3d_light` へ渡します。光を受ける流体ごとに、1 フレームに 1 回です。Core は、シェーダーの定数すべて、光の格子の大きさ、`version` を返します。この結果は流体ごとに持っておいてください。`version` が、格子を作ったときの番号と違うとき、または流体が 1 ステップ進んだときに、`Light` のパスをもう一度実行します。光を受けない流体には、どれも要りません。
+
 ### CPU パーティクルの Topology を compute で作る（任意） {#topology-backend}
 
 `LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`（C++ では `SpawnableHostOptions::topologyBackend`）で作ったホストは、リボンのアダプターごとに実行役を渡すと、CPU パーティクルの Topology を GPU パーティクルと同じ compute カーネル（`GpuTopology` モジュール）で作ります。渡し方は `libera_ribbon_adapter_set_topology_compute` に `LiberaTopologyComputeExecutor`（`Renderer.h`）を渡します。Core はアダプターの更新の中でそれを呼び、`LiberaTopologyComputeFrame` を渡します。中身は、アップロードする粒、バッファの大きさ、128 バイトの定数ブロック、ディスパッチの並び（カーネル、ルールのワード、回数。それぞれ `ceil(capacity / 64)` グループ）です。粒のバッファは `Particles` と `Drawn` の両方にバインドします。`keepState` が 1 なら History と Meta を前回から残し、先に Counters を 0 にしてから並びを実行し、戻る前に Counters と使われた Points を `LiberaTopologyComputeReadback` に入れて返します。Core はそこから、CPU と同じ帯を作ります。実行役がないときや失敗したときは CPU で作ります。どちらで作ったかと理由は `libera_ribbon_adapter_topology_status`（`libera_topology_fallback_name`）でわかります。

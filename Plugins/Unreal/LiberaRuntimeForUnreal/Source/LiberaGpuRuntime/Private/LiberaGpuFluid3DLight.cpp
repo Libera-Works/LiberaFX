@@ -11,20 +11,12 @@ bool FLiberaFluid3DLight::Update(FRDGBuilder& graph, const liberafx::gpu::Fluid3
     FRDGTextureRef fields, FRDGTextureRef heat, FRDGTextureRef& lightGrid)
 {
     using namespace liberafx::gpu;
-    if (!fluid3DLit(settings)) return false;
-    // To the light: from host axes into the axes of the box (column vectors: domainToHost has the axes in its columns).
-    auto scene = Scene;
-    const auto hostToDomain = FMatrix44d(domainToHost).Inverse();
-    for (auto row = 0; row < 3; ++row)
-        scene.towards[row] = float(hostToDomain.M[row][0] * Scene.towards[0] + hostToDomain.M[row][1] * Scene.towards[1] +
-            hostToDomain.M[row][2] * Scene.towards[2]);
-    auto plan = Fluid3DLightPlan{};
-    if (!makeFluid3DLight(settings, scene, plan)) return false;
+    const auto box = FMatrix44d(domainToHost); // column vectors, as Core has them
+    if (!updateFluid3DLight(settings, Scene, &box.M[0][0], Plan)) return false;
+    const auto& plan = Plan;
     const auto size = FIntVector(int32(plan.cells[0]), int32(plan.cells[1]), int32(plan.cells[2]));
     const auto kept = Grid.IsValid() && Grid->GetDesc().GetSize() == size;
-    const auto same = kept && !bSmokeMoved && plan.grid == Plan.grid;
-    Plan = plan;
-    if (same)
+    if (kept && MadeFrom == plan.version)
     {
         lightGrid = graph.RegisterExternalTexture(Grid);
         return true;
@@ -67,6 +59,6 @@ bool FLiberaFluid3DLight::Update(FRDGBuilder& graph, const liberafx::gpu::Fluid3
     FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaFluid3D.Light"), TShaderMapRef<FLiberaFluid3DLightCS>(shaders),
         parameters(embers, unwrittenEmbers, lightGrid), groups);
     if (!kept) Grid = graph.ConvertToExternalTexture(lightGrid);
-    bSmokeMoved = false;
+    MadeFrom = plan.version;
     return true;
 }

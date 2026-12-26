@@ -60,6 +60,7 @@ struct VolumeState final {
     std::shared_ptr<fluid3d::VolumeDraw> draw;
     // The light the grid was made with: it is made again after a step or when this changes.
     liberafx::gpu::Fluid3DLightPlan light{};
+    std::uint32_t lightMade = 0; // the version of `light` that the grid was made from
     // #399: frames that stepped since the start (the random step of the spray), and whether the last records may hold points.
     std::uint32_t steppedFrames = 0;
     bool sprayed = false;
@@ -157,20 +158,22 @@ struct PackageFluid3DRenderer::Impl {
     }
 
     // The light on this fluid now; true when the grid must be made again. domainToWorld is invertible.
-    auto lightChanged(VolumeState& state, const Transform3D& domainToWorld) -> bool
+    void updateLight(VolumeState& state, const Transform3D& domainToWorld)
     {
-        if (!liberafx::gpu::fluid3DLit(state.program.settings)) return false;
+        if (!liberafx::gpu::fluid3DLit(state.program.settings)) return;
         auto scene = liberafx::gpu::Fluid3DSceneLight{};
         auto* node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner)));
         auto* viewport = node && node->is_inside_tree() ? node->get_viewport() : nullptr;
         if (state.program.settings.light.source == 1 && viewport) scene = fluid3d::sceneLight(*node, *viewport);
-        const auto towards = domainToWorld.basis.inverse().xform(Vector3(scene.towards[0], scene.towards[1], scene.towards[2]));
-        for (auto k = 0; k < 3; ++k) scene.towards[k] = static_cast<float>(towards[k]);
-        auto plan = liberafx::gpu::Fluid3DLightPlan{};
-        if (!liberafx::gpu::makeFluid3DLight(state.program.settings, scene, plan)) return false;
-        const auto changed = plan.grid != state.light.grid;
-        state.light = plan;
-        return changed;
+        const auto& b = domainToWorld.basis.rows;
+        const double box[]{b[0][0], b[0][1], b[0][2], 0, b[1][0], b[1][1], b[1][2], 0, b[2][0], b[2][1], b[2][2], 0, 0, 0, 0, 1};
+        liberafx::gpu::updateFluid3DLight(state.program.settings, scene, box, state.light);
+    }
+
+    void makeLight(VolumeState& state)
+    {
+        bridge->dispatchLight(state.resources, state.light);
+        state.lightMade = state.light.version;
     }
 
     // The points that the water throws in this frame; seconds 0 clears what the last frame left.
@@ -347,7 +350,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             return fail(detail, "Fluid 3D placement must be invertible", Result::InvalidArgument);
         state->domainToWorld = domainToWorld;
         state->domainRelative = domainRelative;
-        const auto relight = impl_->lightChanged(*state, domainToWorld);
+        impl_->updateLight(*state, domainToWorld);
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
         state->draw->update(domainToWorld, visible && !stopped, state->light.draw);
@@ -369,7 +372,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         const auto lit = state->light.cells[0] != 0;
         if (state->started && frame.substeps == 0)
         {
-            if (lit && relight) impl_->bridge->dispatchLight(state->resources, state->light);
+            if (lit && state->lightMade != state->light.version) impl_->makeLight(*state);
             const auto cleared = impl_->spray(host, *state, unit, 0, detail);
             if (cleared != Result::Ok) return cleared;
             continue;
@@ -428,7 +431,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, words, columns);
         const auto sprayed = impl_->spray(host, *state, columns, static_cast<double>(frame.stepDelta) * frame.substeps, detail);
         if (sprayed != Result::Ok) return sprayed;
-        if (lit) impl_->bridge->dispatchLight(state->resources, state->light);
+        if (lit) impl_->makeLight(*state);
     }
     return Result::Ok;
 }
