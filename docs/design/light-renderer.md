@@ -358,6 +358,9 @@ pixels; 2560 × 1440 at 1/2 and 1/3; and one series in which the render size fal
 - With the engine's resolved depth, single lights and the sum both draw **dark outlines** around every bar. The likely cause: at an edge that depth fits neither surface.
 - **What works in Forward+:** the small pixels read the first sample of the multisampled depth, and the end pass runs **once per sample** and writes the multisampled picture. Each sample then takes the light of its own
   surface, and the bars look like under the engine's light. Only the sum can do this at a small price; its time was not measured.
+- **Limit: edges at 1/2 with MSAA 4× are less exact than without** (#558, one box between lights, Forward+). 154 pixels differ from the full size with MSAA and 1 without; before the last pass weighed the normals it was 211 and 64.
+  The likely cause, read from the code and not measured: the small pixels hold the light of the first sample only, while the last pass runs for each sample. At an edge a sample can lie on a surface that none of its four small
+  pixels has seen, and then it takes the light of the other surface. That the normals come from the depth with MSAA is not enough to explain it: Mobile without MSAA does that too, and 8 pixels differ there.
 - **Mobile with MSAA is open:** before translucent objects nothing appeared, neither single lights nor the sum, and the engine warns that it cannot resolve the depth there. To try: the pass after translucent
   objects. If that fails too, the card makes engine lights there, as in Compatibility.
 
