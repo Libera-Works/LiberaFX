@@ -13,6 +13,8 @@ struct FLiberaProceduralMaterialBinding
     int32 Result = 0; // a register, or -1 - n for constant row n
     float Time = 0, Emission = 1;
     float Surface = -2; // procedural_adapter::surfaceValue (#343)
+    float MetresPerUnit = 0; // of the effect's basis (#162)
+    bool operator==(const FLiberaProceduralMaterialBinding&) const = default;
 };
 class LIBERAGPURUNTIME_API FLiberaProceduralGpu final
 {

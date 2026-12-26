@@ -35,6 +35,7 @@
 #include "Camera/CameraComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -200,6 +201,8 @@ class FRunner
         auto command = FString{};
         if (!FParse::Value(FCommandLine::Get(), option, command, false)) return;
         command.ReplaceInline(TEXT("+"), TEXT(" "));
+        // The viewport first: "HighResShot+1280x720" (a picture of each column) is its command.
+        if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Exec(&world, *command, *GLog)) return;
         if (GEngine) GEngine->Exec(&world, *command);
     }
 

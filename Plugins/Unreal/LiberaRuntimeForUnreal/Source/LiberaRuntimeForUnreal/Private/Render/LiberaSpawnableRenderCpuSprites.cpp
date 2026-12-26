@@ -192,6 +192,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnCpuSprite(const FCpuParticleDraw& 
     auto* material = MakeSpriteMaterial(system);
     if (!material) return Fail(TEXT("Could not create a CPU Sprite material."));
     batch.Material.Reset(material);
+    batch.BoundProcedural.Reset();
     auto evaluator = std::unique_ptr<liberafx::RenderGraphEvaluator>{};
     if (!system.RenderGraph || liberafx::RenderGraphEvaluator::create(system.RenderGraph, evaluator) != liberafx::Result::Ok)
         return Fail(TEXT("Could not create the CPU Sprite Render Graph evaluator."));
@@ -210,7 +211,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_BindMaterial);
         if (!instance.Procedural->BindMaterial(system.ProceduralMaterial, batch.Material.Get(),
-                CVarLiberaTimePerParticle.GetValueOnGameThread() != 0)) // #300
+                CVarLiberaTimePerParticle.GetValueOnGameThread() != 0, &batch.BoundProcedural)) // #300
             return Fail(TEXT("Cannot bind CPU Sprite procedural material."));
     }
     // Simulation space -> host world: the authored Draw Matrix. Unconnected means identity, the host world

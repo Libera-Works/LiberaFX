@@ -160,6 +160,8 @@ struct FBatch
     // #256: the material and particle values texture the material parameters were last set to (set again only on change).
     const UMaterialInstanceDynamic* BoundValuesMaterial = nullptr;
     const UTexture2D* BoundValuesTexture = nullptr;
+    // #394: what the Procedural Material last gave Material (FLiberaProceduralScope::BindMaterial).
+    TOptional<FLiberaProceduralMaterialBinding> BoundProcedural;
     // #249 (quality-lod.md §8.2.8): while views see different LOD Fades, the render data of variants 1.. (variant 0 is
     // this batch), each drawn only in its views; released once the views agree again.
     TArray<TUniquePtr<FBatch>> FadeVariants;

@@ -57,7 +57,10 @@ public:
     bool GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const;
     // timePerParticle: the draw carries the local time in its particle values (LiberaSpriteMaterials::SetLocalTime), not in
     // the material, so effects of any age draw with equal materials (#300).
-    bool BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material, bool timePerParticle = false) const;
+    // last: what the caller's material got from its last call; an equal binding then writes nothing (#394: a material that
+    // does not change cost each draw about twenty parameter writes a frame). Reset it with the material.
+    bool BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material, bool timePerParticle = false,
+        TOptional<FLiberaProceduralMaterialBinding>* last = nullptr) const;
     float LocalTime() const; // of the last Update: the scope's age in effect time
 private:
     struct FImpl;

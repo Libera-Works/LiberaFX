@@ -408,26 +408,33 @@ bool FLiberaProceduralScope::GetMaterialBinding(const FString& resourceId, FLibe
     return true;
 }
 float FLiberaProceduralScope::LocalTime() const { return Impl->LocalTime; }
-bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material, bool timePerParticle) const
+bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material, bool timePerParticle,
+    TOptional<FLiberaProceduralMaterialBinding>* last) const
 {
     auto binding = FLiberaProceduralMaterialBinding{};
     if (!material || !GetMaterialBinding(resourceId, binding))
     {
         return false;
     }
-    material->SetTextureParameterValue(TEXT("PixelProgram"), binding.Program);
-    material->SetScalarParameterValue(TEXT("PixelCount"), binding.Count);
-    material->SetScalarParameterValue(TEXT("PixelOutput"), binding.Result);
-    material->SetScalarParameterValue(TEXT("PixelTime"),
-        timePerParticle && Impl->Resources.find(resourceId)->second->Native->usesTime() ? -1.0f : binding.Time);
-    material->SetScalarParameterValue(TEXT("Emission"), binding.Emission);
-    if (binding.Surface >= 0) material->SetScalarParameterValue(TEXT("Cutoff"), binding.Surface); // #343: a masked material's
+    if (timePerParticle && Impl->Resources.find(resourceId)->second->Native->usesTime()) binding.Time = -1;
     // #162: Depth / Camera Fade read host-unit depths; the master turns them into metres with the effect's basis.
     if (const auto* owner = Impl->Owner.Get())
     {
         const auto units = owner->EffectCoordinateBasis().unitsPerMetre;
-        material->SetScalarParameterValue(TEXT("MetresPerUnit"), units > 0 ? static_cast<float>(1.0 / units) : 0.01f);
+        binding.MetresPerUnit = units > 0 ? static_cast<float>(1.0 / units) : 0.01f;
     }
+    // The material keeps the textures it shows alive, so an equal address is the same texture.
+    if (last && last->IsSet() && **last == binding) return true;
+    if (last) *last = binding;
+    static const FName program(TEXT("PixelProgram")), count(TEXT("PixelCount")), result(TEXT("PixelOutput")), time(TEXT("PixelTime")),
+        emission(TEXT("Emission")), cutoff(TEXT("Cutoff")), metres(TEXT("MetresPerUnit"));
+    material->SetTextureParameterValue(program, binding.Program);
+    material->SetScalarParameterValue(count, binding.Count);
+    material->SetScalarParameterValue(result, binding.Result);
+    material->SetScalarParameterValue(time, binding.Time);
+    material->SetScalarParameterValue(emission, binding.Emission);
+    if (binding.Surface >= 0) material->SetScalarParameterValue(cutoff, binding.Surface); // #343: a masked material's
+    if (binding.MetresPerUnit > 0) material->SetScalarParameterValue(metres, binding.MetresPerUnit);
     for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
     {
         material->SetTextureParameterValue(LiberaProceduralMaterial::TextureParameter(slot), binding.Textures[slot]);
