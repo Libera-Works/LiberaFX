@@ -84,12 +84,25 @@ one copy, and the engine puts a barrier around each.
 
 ## 4. Next (decided 2026-12-26)
 
-1. **Fewer bytes, ordinary memory, one copy.** One pass over the simulation's columns writes only the rows that the draw reads, dense:
+1. **Fewer bytes, ordinary memory, one copy (done).** One pass over the simulation's columns writes only the rows that the draw reads, dense:
    the layout is in `particle-layout.md` §3.6 (#225), and the kernels read it through that note's generated functions. This does not depend on the
-   driver and serves all three engines. Evaluate and build become one pass for plain sprites at the same time, so that the kernels change once.
+   driver and serves all three engines. Evaluate and build stay two passes: joined they were tried and are slower on integrated graphics (below).
+   Preparing on one thread, natively, on a PC that was in use (best frame, old and new program in turn): 200 effects with 1,000 particles
+   25.6 → 16.5 ns for each particle; 500 effects with 1 particle about 600 → 62 ns for each effect, because the large buffers on the stack
+   are gone. In Unreal the frame time is not measured yet: that needs a quiet machine.
 2. **A small proof with cached system memory** that the GPU copies by itself: the threads write it at the speed of ordinary memory and
    no thread copies. The engine's interface has no such buffer, so it needs Direct3D 12 code of our own. It is taken only if it clearly
    beats step 1, measured in the engine's process.
+
+Our kernels (render graph of a batch, then sprite instances) with 413,500 particles of the fountain, ms, best of 40, in a Direct3D 12 program
+of its own on a PC that was in use (2026-12-26). Every variant wrote the same bits.
+
+| | Radeon RX 6700 XT | Integrated graphics |
+| --- | --- | --- |
+| Elements of 80 bytes (before) | 0.968 | 15.19 |
+| Rows with a layout word (step 1) | 0.935 | 14.37 |
+| Step 1, both passes joined | 0.908 | 18.55 |
+| Joined, registers held in the shader | 0.808 | 17.59 |
 
 What each engine says about mapped memory:
 
