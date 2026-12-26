@@ -21,7 +21,7 @@ public static partial class ParticleSamples
             PointSetFireworksName, "GpuFireworks",
             WeatherRainName, WeatherSnowName, WeatherCloudsName, WeatherCloudsOpenName, CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, TextBurstName, TextRevealName,
             .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDecalLights, GpuStandardModules,
-            SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, SlashName, ShockwaveName, EnergyBallName, SimpleFlameName, CandleFlameName, FlameInWindName, SplineBeamName, ScanDomeName, RibbonDustName, RibbonSleeveName, PointSetBandName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
+            SoundSignalsName, ElementHitsName, SolarSystemName, BulletHellName, PetalsName, TornadoName, VineName, DomeBurstName, SlashName, ShockwaveName, EnergyBallName, SimpleFlameName, CandleFlameName, FlameInWindName, SplineBeamName, ScanDomeName, RibbonDustName, RibbonSleeveName, PointSetBandName, DroneShowBreakName, HitMarkName, HitMarkFireName, HitMarkCriticalName, HitShieldName, DarkFlameName, ToonFlameName, OneByOneName, ButterfliesName, SwordTrailName, FootstepDustName];
 
     public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
 
@@ -96,6 +96,7 @@ public static partial class ParticleSamples
         if (name == PetalsName) return Petals();
         if (name == TornadoName) return Tornado();
         if (name == VineName) return Vine();
+        if (name == DomeBurstName) return DomeBurst();
         if (name is DarkFlameName or ToonFlameName) return Flame(name == ToonFlameName);
         if (name == FireBreathName) return FireBreath();
         if (name is LightningStrikeName or LightningStrikeToonName or LightningStrikeInkName) return LightningStrike(name);

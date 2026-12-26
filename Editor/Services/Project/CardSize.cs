@@ -89,7 +89,7 @@ internal static class CardSize
         "Ease" => (0, 84), "VertexAnimation" => (0, 108), "ImageResult" => (0, 100), "GeometryShape" or "GeometryCopyToPoints" or "GeometryPointSet" => (372, 108),
         "ImageDistanceToLines" => (362, 84), // the long names of its outputs
         _ when kind.StartsWith("Image", StringComparison.Ordinal) => (0, 84),
-        "GeometrySweep" => (0, 134),
+        "GeometrySweep" or "GeometryRevolve" => (0, 134),
         _ when kind.StartsWith("Geometry", StringComparison.Ordinal) => (0, 108),
         "WorldFieldGather" => (0, 22), "WorldFieldComposite" => (0, 10),
         _ when kind.StartsWith("WorldFieldCollect", StringComparison.Ordinal) => (0, 34),

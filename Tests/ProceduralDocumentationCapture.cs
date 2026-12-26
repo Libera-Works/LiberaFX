@@ -118,6 +118,13 @@ internal static class ProceduralDocumentationCapture
             graph.OpenCardDisplay(graph.GetNode(tornado.Id), nodes: false);
             Settle(window, 1500);
             Save("model-sweep");
+            graph.NavigateToGraph(0);
+            graph.EnterLayer(GraphLayer.Effect);
+            var wave = graph.CreateNode(new("ProceduralModel"), 100, 1000);
+            graph.ApplyProceduralGraph(wave, ParticleSamples.Create(ParticleSamples.DomeBurstName).Nodes.Single(node => ProceduralGraph.IsModel(node.Kind) && node.Name == "Wave").ChildGraph!);
+            graph.OpenCardDisplay(graph.GetNode(wave.Id), nodes: false);
+            Settle(window, 1500);
+            Save("model-revolve");
         }
         finally { window.Close(); }
 

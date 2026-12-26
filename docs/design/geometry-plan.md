@@ -26,7 +26,7 @@ A plan is a list of up to 64 steps. An input of a step is the number of an earli
 | Merge | 1 to 8 | The inputs after one another. Nothing is welded between them. The pivot is the first input's |
 | Group | 1 | Writes one group by a rule |
 | Keep | 1 | Keeps the triangles of a group and the points they use. `invertGroup` keeps the other triangles |
-| Sweep | 0 | A section moved along a line, circle or helix, or along a curve handed over from outside |
+| Sweep | 0 | A section moved along a line, circle or helix, or along a curve handed over from outside; or a profile turned round an axis ([Revolve](#revolve)) |
 | Point Set | 0 | The triangles of a Point Set handed over from outside, for example an imported model, with all that they carry |
 | Copy to Points | 2, or 1 | One copy of the first input at each point of the second input, or at each point handed over from outside |
 
@@ -138,6 +138,19 @@ A step without an input: it makes a mesh from a path and a section ([the design]
 - **The pivot** is the origin of the path's coordinates.
 - **`tile`**: V runs from 0 to 1 in the steps, and every vertex keeps the step of its Sweep. The last step multiplies V by the length
   that is drawn, divided by `tileLength`. So V follows a length that changes, and a group by UV sees 0 to 1.
+
+### Revolve
+
+The sections `Revolve` and `RevolveInside` (#192) take the path as a profile that turns round +Y. It is no step of its own, because everything along the
+path is the same: rings, curves, `start` and `end`, tiles, corners, several curves, a moving spline, and the limits.
+
+- **A point of the profile** is (d, y, 0) for `Line`, with d = radius times its curve; (r, d, 0) for `Flat`, with r from `pathRadius[0]` to `pathRadius[1]`;
+  and (x d, y, z d) for the curve point of `Given`. Only `Flat` takes a negative d. `Circle` and `Helix` are refused. The angle is `sweepDegrees` times x / `sides`, and the twist.
+- **Poles.** A ring on the axis (closer than 0.00001) is one place with one normal, and the place numbers have no gaps. Only when that cannot change:
+  not with bit 1 of `animated`, not for a `moving` curve. `Counts::places` counts such a ring in full, as an upper bound.
+- **Side.** The outside of a profile that goes up; the upper side of `Flat`, whichever radius is larger. `RevolveInside` is the other side.
+- **Caps** lie between the axis and the first and last ring. `Flat` has none. An `end` that is not larger than `start` puts all points on the axis.
+- At a corner of the profile the ring keeps its size: there is no mitre. The normal there is the one between both sides.
 
 ## Even shapes
 

@@ -43,9 +43,9 @@ internal static class GeometryPointSetBinding
         if (name.Length == 0) throw new InvalidDataException($"'{reader.Name}' needs a Point Set: choose one from the Attribute Graph.");
         var index = table.IndexOf(name);
         if (index < 0) throw new InvalidDataException($"'{reader.Name}' reads the Point Set '{name}', which this effect does not have.");
-        var sweep = reader.Kind.Value == ProceduralGeometryGraph.SweepKind;
+        var sweep = reader.Kind.Value is ProceduralGeometryGraph.SweepKind or ProceduralGeometryGraph.RevolveKind;
         if (sweep && table.Sets[index] is { Curve: null, CurveSlot: null })
-            throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its path: it is not a spline.");
+            throw new InvalidDataException($"'{reader.Name}' cannot use the Point Set '{name}' as its {(reader.Kind.Value == ProceduralGeometryGraph.RevolveKind ? "profile" : "path")}: it is not a spline.");
         if (reader.Kind.Value == ProceduralGeometryGraph.MeshKind && WithoutTriangles(table.Sets[index]) is { } points)
             throw new InvalidDataException($"'{reader.Name}' cannot start from the Point Set '{name}': {points}.");
         if (Moves(table.Sets[index]) is { } reason)
@@ -66,7 +66,7 @@ internal static class GeometryPointSetBinding
     // Null for a set that can have triangles; a skinned one gets its own reason below.
     private static string? WithoutTriangles(PointSetDefinition set) =>
         set.Skinned ? "a skeleton moves it. Draw the engine's model instead; an emitter can follow it"
-        : set.Curve is not null || set.CurveSlot is not null ? "it is a spline and has no triangles. Use a Sweep"
+        : set.Curve is not null || set.CurveSlot is not null ? "it is a spline and has no triangles. Use a Sweep or a Revolve"
         : null;
 
     // Null for points that stand still and keep their number: a model, an engine mesh, a spline, baked points.

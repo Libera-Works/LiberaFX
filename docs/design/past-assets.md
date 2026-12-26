@@ -58,6 +58,7 @@ Added later (each frozen at the commit that added the sample):
   frozen `DarkFlame` and `ToonFlame` are older looks of the samples with these names.
 - 2026-12-20: `DirectVine` (#192; a Sweep and a Copy to Points that read one spline Point Set) and `DirectSplineBeam` (#192; a Sweep along
   an Engine Spline, with a texture that tiles).
+- 2026-12-26: `DirectDomeBurst` (#192; two Revolves, flat with a height curve and upright with a wired End).
 - 2026-12-24: `CpuTextReveal` (#138; One by One over the letters of a Text card, a way kept from Spawn in custom attributes and walked in
   Update, nested Graph Groups with numbers of their own, forwards and backwards from one number, frozen at 7fcdd6a3b5).
 - 2026-12-23: `CpuTextBurst` (#116; the points of a Text card with named attributes, one particle each, frozen at 1c044210d).

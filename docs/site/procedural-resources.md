@@ -241,6 +241,43 @@ the game sends: use an **Engine Spline** in place of the Procedural Spline.
 For a beam of light along a spline of the game, use a ribbon that faces the camera instead of a
 tube: see the sample `CpuSplineBeam.lfxproj` and [Glowing line](#glowing-line).
 
+## Turn a profile around an axis {#revolve}
+
+**Revolve** turns a line, the profile, around the up axis and makes one skin from it: a
+shock wave ring, a dome, a shield or a vase. A model starts with it: on the first card, set
+**Starts from** to **Revolve**. In Nodes, add a Revolve and wire it as you wire a Shape.
+
+![The sample DirectDomeBurst as Stack: the Revolve card of the wave, with its profile in the Inspector](images/editor/procedural-model-revolve-en.png)
+
+| Profile | What it is | The value with the curve |
+| --- | --- | --- |
+| **Upright** | A line that goes up from the origin, as long as **Height** | **Radius**: the distance from the axis |
+| **Flat (a ring)** | A line on the ground, from **Inner radius** to **Outer radius** | **Height**. It can be below 0 |
+| **Spline (Point Set)** | [A spline of the Attribute Graph](#sweep-along-a-spline) | **Radius scale**: the distance from the axis is multiplied by it. Use 1 for the spline as it is |
+
+**A vase:** choose **Upright** and draw its outline in the curve. The left end is the foot and the
+right end is the rim.
+
+**A shock wave:** choose **Flat**, and let the curve start at 0, rise and end at 0. The ring gets a crest.
+
+* **Profile segments** and **Segments around** make the skin smooth.
+* **Angle** below 360 degrees leaves the skin open, like a slice of cake. Its two sides are not closed.
+* Where the profile touches the axis, the skin is closed in one point. **Cap ends** closes the other ends, but not those of a flat profile.
+* **Twist** turns the ring at each place of the profile, so a texture lies in a spiral.
+* **Flip faces** makes the skin face the other way. An upright profile that goes up faces outwards, and a flat one faces up.
+  A spline that goes down faces inwards.
+* **Start**, **End** and **Texture along the profile** are those of a [Sweep](#sweep). The first
+  coordinate of the texture goes around the axis.
+
+The value with the curve, **Twist**, **Start** and **End** can be pins, so a dome can rise from the ground. Edges are shaded smoothly,
+also at a corner of the spline.
+
+The limits are 256 segments along the profile and 128 around the axis, and those of [every model](#merge-and-copy-to-points).
+The card cannot draw a model that reads a Point Set: play the effect to see it.
+
+The sample `DirectDomeBurst.lfxproj` has two of them: a flat wave that runs over the ground, and an upright dome
+whose pin of **End** lets it rise.
+
 ## Bend, twist or repeat an imported model {#start-from-an-imported-model}
 
 A model of your game engine can be the start of a Procedural Model:

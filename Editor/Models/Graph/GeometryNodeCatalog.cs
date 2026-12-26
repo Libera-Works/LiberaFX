@@ -34,6 +34,7 @@ public static class GeometryNodeCatalog
         ("00000021", "GeometryCopyToPoints"),
         ("00000022", "GeometrySweep"),
         ("00000023", "GeometryPointSet"),
+        ("00000024", "GeometryRevolve"),
         ("000000ff", "GeometryResult"),
     ];
 }

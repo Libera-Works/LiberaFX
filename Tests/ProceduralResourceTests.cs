@@ -447,7 +447,7 @@ internal static class ProceduralResourceTests
             GraphLayers.Find(petals, GraphLayer.Attribute)!] };
     }
 
-    // #192: one model of five Sweeps (line, circle, helix, spline; both sections and both curves), drawn by a GPU Model Renderer. The
+    // #192: one model of five Sweeps (line, circle, helix, spline; both sections and both curves) and three Revolves, drawn by a GPU Model Renderer. The
     // engine tests compare the mesh that they draw with SweepShapes.vertices.txt: the vertices of Core in metres, one a line.
     private static GraphSnapshot SweepShapes(out GraphNodeSnapshot model)
     {
@@ -468,7 +468,11 @@ internal static class ProceduralResourceTests
                 ("radius", "float", .1), ("start", "float", .1), ("end", "float", .85), ("textureV", "string", "tile"), ("tileLength", "float", .5)),
             Sweep(("length", "float", 1d), ("segments", "int", 7), ("section", "string", "strip"), ("sides", "int", 3), ("radius", "float", .5), ("radiusCurve", "curve", Curve(0, 1)),
                 ("twist", "float", -120d), ("twistCurve", "curve", Curve(0, 1, .25))),
-            Sweep(("path", "string", "pointSet"), ("pointSet", "string", ParticleSamples.CurvePointSet), ("segments", "int", 24), ("sides", "int", 4), ("capped", "bool", true), ("radius", "float", .12), ("twist", "float", 90d))
+            Sweep(("path", "string", "pointSet"), ("pointSet", "string", ParticleSamples.CurvePointSet), ("segments", "int", 24), ("sides", "int", 4), ("capped", "bool", true), ("radius", "float", .12), ("twist", "float", 90d)),
+            Node(ProceduralGeometryGraph.RevolveKind, ("path", "string", "flat"), ("innerRadius", "float", 0d), ("outerRadius", "float", 1.5), ("radiusOrHeight", "float", -.4), ("radiusCurve", "curve", Curve(0, 1, -.5)),
+                ("segments", "int", 6), ("sides", "int", 10), ("twist", "float", 60d)),
+            Node(ProceduralGeometryGraph.RevolveKind, ("height", "float", 1.2), ("radiusCurve", "curve", Curve(.3, 1, .5, 0)), ("segments", "int", 8), ("sides", "int", 7), ("sweepDegrees", "float", 250d), ("flipped", "bool", true)),
+            Node(ProceduralGeometryGraph.RevolveKind, ("path", "string", "pointSet"), ("pointSet", "string", ParticleSamples.CurvePointSet), ("radiusOrHeight", "float", .8), ("segments", "int", 20), ("sides", "int", 9), ("capped", "bool", true))
         };
         var merge = Node(ProceduralGeometryGraph.MergeKind);
         var result = Node(ProceduralGeometryGraph.ResultKind);
@@ -549,7 +553,7 @@ internal static class ProceduralResourceTests
         SpawnableGroupPackage.Compile(Along(SplinePetals()));
         var letters = PointSetPetals(TextPointSource.TextKind, new NodeParameterSnapshot("points", "string", JsonSerializer.SerializeToElement("curves")));
         SpawnableGroupPackage.Compile(Along(letters)); // #116: a tube on every outline
-        Require(Error(Fine(Along(letters))).StartsWith("'Tube' makes ", StringComparison.Ordinal) && Error(Fine(Along(letters))).EndsWith("a model that stands still can have 65,536.", StringComparison.Ordinal),
+        Require(Error(Fine(Along(letters))).StartsWith("'Tube' makes ", StringComparison.Ordinal) && Error(Fine(Along(letters))).Contains("a model that stands still can have 65,536.", StringComparison.Ordinal),
             Error(Fine(Along(letters))));
         // Only the spline of the game moves: that Sweep has the lower limits.
         static GraphSnapshot Fine(GraphSnapshot effect) => effect with { Nodes = [.. effect.Nodes.Select(n => !ProceduralGraph.IsModel(n.Kind) ? n : n with { ChildGraph = n.ChildGraph! with {

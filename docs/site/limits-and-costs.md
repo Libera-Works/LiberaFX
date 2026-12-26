@@ -62,6 +62,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `pixel-program-rows` | real constraint | 65,536 rows (about 32,000 steps) in the program of a Procedural Texture or Material; the number of nodes is not limited |
 | `material-textures` | real constraint | 12 different textures in one [Procedural Material](procedural-resources.md); the same texture in two places counts once |
 | `picture-line-pieces` | real constraint | 4,096 lines from point to point in one [Distance to Lines](procedural-resources.md#lines) node |
+| `procedural-model-size` | real constraint | 65,536 vertices and 131,072 triangles in one [Procedural Model](procedural-resources.md#merge-and-copy-to-points), or 16,384 and 32,768 when it changes while playing; 64 nodes. The message names the node |
 | `procedural-resources` | temporary limit | 64 procedural resources per scope |
 | `composite-field-steps` | temporary limit | 8 chained Composites |
 | `render-config-size` | temporary limit | 4 MiB of render configuration per scope |

@@ -65,6 +65,7 @@
       "ReferencePortal": { "en": "A portal with a turning spiral and a ragged rim.", "ja": "うずが回り、ふちがゆれるポータル。", "pages": [], "picture": 2 },
       "DirectTornado": { "en": "A tornado without particles: models made by Sweep that turn around each other.", "ja": "粒子を使わない竜巻。Sweep で作ったモデルが回ります。", "pages": ["procedural-resources"], "picture": 1 },
       "DirectVine": { "en": "A vine that grows, and leaves that open behind its tip.", "ja": "伸びていくつると、あとから開く葉。", "pages": ["procedural-resources"], "picture": 3 },
+      "DirectDomeBurst": { "en": "A dome that rises from the ground and a wave around it: both models are profiles that Revolve turns.", "ja": "地面からせり上がるドームと、まわりに広がる波。どちらも、輪郭を Revolve で回したモデルです。", "pages": ["procedural-resources"], "picture": 2 },
       "DirectPetals": { "en": "Flowers on a ball, all of them one model: Merge and Copy to Points.", "ja": "玉の上に咲く花。全部で 1 つのモデルです。Merge と Copy to Points を使います。", "pages": ["procedural-resources"], "picture": 1 },
       "SolarSystem": { "en": "Planets around a sun, and a moon around a planet: Transforms with a parent.", "ja": "太陽を回る惑星と、惑星を回る月。親を持つ Transform を使います。", "pages": ["direct-draw"], "picture": 1 },
       "BulletHell": { "en": "Thousands of bullets drawn by one effect. The game sends their places.", "ja": "何千もの弾を、1 つのエフェクトで描きます。弾の位置はゲームが送ります。", "pages": ["emit-without-new-effects"], "picture": 1, "function": true } } },

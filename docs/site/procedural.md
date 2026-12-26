@@ -29,6 +29,7 @@ A soft shape gets some noise, is bent upward, and takes its colours at the end: 
 | a petal that bends, a band that twists, a skin that waves | [Change a shape](#deform) |
 | petals in a ring, thorns on a surface | [Array and Copy to Points](#repeat) |
 | a tornado, a tentacle, a neon tube, a vine that grows | [Sweep](#sweep) |
+| a shock wave ring, a dome, a shield, a vase | [Revolve](#revolve) |
 | clouds, smoke, spots | [Noise](#noise) |
 | tongues of fire, shimmer, ripples | [Displace](#displace) |
 | the colours of fire or poison on a grey picture | [ColorRamp](#color-ramp) |
@@ -97,6 +98,22 @@ Moves a section along a path and makes a tube or a band of it.
 **Tip:** move **End** from 0 to 1 over time, and it grows. A curve along the path makes it thicker or thinner from place to place. Samples: `DirectTornado`, `DirectVine`
 
 More: [Sweep](procedural-resources.md#sweep)
+
+### Revolve {#revolve}
+
+Turns a line around the up axis and makes a skin of it.
+
+**Use it for:** shock wave rings, domes, shields, vases.
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Radius** | A thin column | A wide dome |
+| **Segments around** | It has corners, like a cut gem | It is round |
+| **Angle** | A slice | At 360 it is closed |
+
+**Tip:** choose the profile **Flat** and let its curve rise and fall: the ring gets a crest, like a wave. Sample: `DirectDomeBurst`
+
+More: [Revolve](procedural-resources.md#revolve)
 
 ## Make pictures and materials {#pictures}
 

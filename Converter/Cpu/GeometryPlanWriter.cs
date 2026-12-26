@@ -108,11 +108,11 @@ internal static class GeometryPlanWriter
             {
                 Sweep = new GeometrySweepRule
                 {
-                    Path = (uint)sweep.Path, Slot = Slot(row), Moving = sweep.Follows, Section = (uint)sweep.Section, Segments = sweep.Segments, Sides = sweep.Sides, Capped = sweep.Capped,
+                    Path = (uint)sweep.Path, Slot = Slot(row), Moving = sweep.Follows, Section = sweep.RuleSection, Segments = sweep.Segments, Sides = sweep.Sides, Capped = sweep.Capped,
                     Tile = sweep.Tile, Animated = sweep.Animated(wired(row.Id)), Length = sweep.Length, PathRadius = [sweep.PathRadius, sweep.PathRadiusTo],
                     Turns = sweep.Turns, SweepDegrees = sweep.SweepDegrees, TileLength = sweep.TileLength,
                     Values = [sweep.Radius, sweep.Twist, sweep.Start, sweep.End],
-                    RadiusCurve = [.. Samples(sweep.RadiusCurve).Select(value => MathF.Max(value, 0))], TwistCurve = Samples(sweep.TwistCurve)
+                    RadiusCurve = [.. Samples(sweep.RadiusCurve).Select(value => sweep.RadiusScale(value))], TwistCurve = Samples(sweep.TwistCurve)
                 }
             };
             if (row.Mesh is not null) return new GeometryStep(GeometryOperation.PointSet) { MeshSlot = Slot(row) };

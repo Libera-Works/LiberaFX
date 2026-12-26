@@ -85,10 +85,16 @@ enum class SweepPath : std::uint32_t {
     Circle, // around +Y on the ground, `pathRadius[0]` wide; closed
     Helix,  // around +Y from `pathRadius[0]` to `pathRadius[1]`, `length` high, `turns` times round
     Given,  // the curve set handed to Plan::create, for example a spline Point Set; it stays where it is
+    Flat,   // out from the axis on the ground, from `pathRadius[0]` to `pathRadius[1]`; for a Revolve only
 };
 enum class SweepSection : std::uint32_t {
     Round, // `sides` points around the path, `sweepDegrees` of a circle
     Strip, // flat, `sides` squares across
+    // The path is the profile of a mesh that turns round +Y, `sweepDegrees` of a circle in `sides` steps; the twist turns each
+    // ring. Line: the radius is the distance from the axis. Flat: the radius is the height, which can be negative. Given: the
+    // points of the curve, with the radius as a factor of their distance from the axis. Not with Circle and Helix.
+    Revolve,       // its outside is drawn, or its upper side (Flat)
+    RevolveInside, // the other side
 };
 inline constexpr std::uint32_t kLbMaxSweepSegments = 256, kLbMaxSweepSides = 128;
 inline constexpr std::uint32_t kLbSweepCurveSamples = 65; // at equal distances along the whole path, straight between two
@@ -112,7 +118,7 @@ struct SweepRule {
     std::uint32_t moving = 0; // Given, 1: the curve may be another one at every evaluate. Whether its ends are one ring stays as built
     float length = 1, pathRadius[2]{.5f, .5f}, turns = 1;
     float sweepDegrees = 360, tileLength = 1;
-    // radius (a Strip: half its width), twist in degrees, and start and end of the drawn part, 0 to 1 of the path.
+    // radius (a Strip: half its width; a Revolve: see SweepSection), twist in degrees, and start and end of the drawn part, 0 to 1 of the path.
     // Changing ones are held inside their range; an end that is not after the start draws nothing.
     float values[4]{.1f, 0, 0, 1};
     float radiusCurve[kLbSweepCurveSamples]{}, twistCurve[kLbSweepCurveSamples]{}; // times radius and twist

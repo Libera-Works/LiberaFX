@@ -573,11 +573,15 @@ public static class ProceduralResourceSchema
     }
     /// <summary>The pins of a Sweep node stand beside those of the modifiers, under the next number after theirs.</summary>
     public const int SweepStage = 13;
+    /// <summary>Those of a Revolve node.</summary>
+    public const int RevolveStage = 14;
+    /// <summary>The pins of a Revolve with this profile (<see cref="GeometrySweep.Profiles"/>): its first value is another thing for each.</summary>
+    public static int RevolvePins(int profile) => RevolveStage + 1 + profile;
     /// <summary>The names of the nodes of a model that can have pins, by <see cref="ProceduralModifier.Kind"/>.</summary>
-    public static readonly string[] ModelStageNames = [.. ModifierNames, "Sweep"];
+    public static readonly string[] ModelStageNames = [.. ModifierNames, "Sweep", .. Enumerable.Repeat("Revolve", 1 + GeometrySweep.Profiles.Length)];
     public static string? ModelParameterName(int kind, int index)
     {
-        if (kind != SweepStage && index is >= 12 and <= 14) return new[] { "CenterX", "CenterY", "CenterZ" }[index - 12];
+        if (kind < SweepStage && index is >= 12 and <= 14) return new[] { "CenterX", "CenterY", "CenterZ" }[index - 12];
         string[] names = kind switch
         {
             0 => ["Angle", "Speed"], 1 => ["Angle"], 2 => ["EndScale"], 3 => ["Amplitude", "Frequency", "Phase", "Speed"],
@@ -585,7 +589,10 @@ public static class ProceduralResourceSchema
             6 => ["Blend", "Radius"], 7 => ["Distance"],
             8 => ["TranslateX", "TranslateY", "TranslateZ", "RotateX", "RotateY", "RotateZ", "ScaleX", "ScaleY", "ScaleZ"],
             10 => ["TranslateX", "TranslateY", "TranslateZ", "RotateX", "RotateY", "RotateZ", "ScaleX", "ScaleY", "ScaleZ", "Radius", "Sweep"],
-            12 => ["Thickness", "Offset"], SweepStage => ["Radius", "Twist", "Start", "End"], _ => []
+            12 => ["Thickness", "Offset"], SweepStage => ["Radius", "Twist", "Start", "End"],
+            RevolveStage => ["RadiusOrHeight", "Twist", "Start", "End"],
+            RevolveStage + 1 => ["Radius", "Twist", "Start", "End"], RevolveStage + 2 => ["Height", "Twist", "Start", "End"],
+            RevolveStage + 3 => ["RadiusScale", "Twist", "Start", "End"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }

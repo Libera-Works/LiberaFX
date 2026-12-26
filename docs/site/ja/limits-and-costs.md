@@ -62,6 +62,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `pixel-program-rows` | 本当の制約 | Procedural Texture・Material のプログラムは 65,536 行（約 32,000 ステップ）まで。ノードの数に制限はありません |
 | `material-textures` | 本当の制約 | 12 つの [Procedural Material](procedural-resources.md) が読めるテクスチャは 12 種類まで。同じテクスチャを 2 か所で読んでも 1 つと数えます |
 | `picture-line-pieces` | 本当の制約 | [線までの距離](procedural-resources.md#lines) ノード 1 つにつき、点から点までの線が 4,096 本まで |
+| `procedural-model-size` | 本当の制約 | [Procedural Model](procedural-resources.md#merge-and-copy-to-points) 1 つにつき 65,536 頂点、131,072 三角形まで。再生中に変わるモデルは 16,384 頂点、32,768 三角形まで。ノードは 64 個まで。メッセージにノードの名前が出ます |
 | `procedural-resources` | 一時的な制限 | スコープあたり 64 Procedural のリソース |
 | `composite-field-steps` | 一時的な制限 | Composite の連結は 8 段まで |
 | `render-config-size` | 一時的な制限 | スコープあたり 4 MiB のレンダー設定 |

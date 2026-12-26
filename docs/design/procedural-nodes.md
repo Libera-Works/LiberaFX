@@ -355,7 +355,7 @@ Starts after stage 2 and does not need stages 3 to 6. The two lines can run at t
 | G4 | **Sweep** along a curve ([design](#sweep-g4)); all paths that stand still are done | Tornado and vine samples | Core's curve code (#105), read only |
 | G5 | **Point Compute** | Shockwave sample; bits equal to Point Attributes | `LbPointRule.cpp` (also touched by stage 4) |
 | G6 | Three times of building, frame limit, counters, measurements | Each case built when it should be; over-limit test | Limits file, engine statistics |
-| G7 | Revolve, Scatter, Extrude, tools for normals, UV and colour; hit shield sample (made with #348 as HitShield, from Tiles instead of a cut model) | One test per node | None |
+| G7 | **Revolve** ([design](#revolve-g7)): built. Scatter, Extrude, tools for normals, UV and colour; hit shield sample (made with #348 as HitShield, from Tiles instead of a cut model) | One test per node | None |
 | G8 | C interface for project geometry nodes | One node compiled into a test game | Custom node files |
 
 ### Files shared with work in flight
@@ -444,7 +444,7 @@ that must be wired first. The editor hides the port until then. The converter re
 | No Point Set chosen | 'Copy to Points' needs a Point Set: choose one from the Attribute Graph. |
 | Unknown Point Set | 'Copy to Points' reads the Point Set 'Ring', which this effect does not have. |
 | Point Set that moves or changes | 'Copy to Points' cannot read the Point Set 'Sparks': its points are particles, and their number changes. The end says why: also for events, topology, a skeleton, a Constraint, points from the game or from another effect, and a model that changes while playing |
-| A Point Set node on points without triangles | 'Point Set' cannot start from the Point Set 'Path': it is a spline and has no triangles. Use a Sweep. For a Skeletal Mesh: a skeleton moves it. Draw the engine's model instead; an emitter can follow it |
+| A Point Set node on points without triangles | 'Point Set' cannot start from the Point Set 'Path': it is a spline and has no triangles. Use a Sweep or a Revolve. For a Skeletal Mesh: a skeleton moves it. Draw the engine's model instead; an emitter can follow it |
 | Point Sets whose models read each other | The Point Sets 'Petals' and 'Leaves' are in a circle: each needs the other one first. |
 | A Point Set whose model reads itself | Point Set 'Petals': its Procedural Model reads 'Petals' itself. |
 
@@ -601,6 +601,24 @@ evaluate. Converter: every field, the ring numbers of both curves. Editor: the c
 
 **Order of work:** (1) Sweep with Line, Circle and Helix: Core, converter, node, docs, sample. Done. (2) The path from a Point Set: first a spline that stands still, then one
 that the game moves. Done. Each landed alone, with a test of equal vertices in the three engines, a sample and the docs.
+
+#### Revolve (G7)
+
+**Built** (2026-12-26). **Revolve** turns a profile around the up axis. It is a node and a card of its own and starts a branch, as a Sweep does.
+In Core it is a section of the Sweep step ([geometry plan](geometry-plan.md#revolve)), and in the editor it is the same record (`GeometrySweep.Revolves`).
+
+| Group | Values |
+| --- | --- |
+| **Profile** | *Upright* (Height; the radius curve is the distance from the axis), *Flat* (Inner and Outer radius; the curve is the height) or *Spline (Point Set)* (the radius is a factor) |
+| **Around** | Segments around the axis 3 to 128, Angle, Cap ends (not Flat), Flip faces |
+| **Along the profile** | Segments 1 to 256, Radius (Flat: Height, Spline: Radius scale), Twist, Start, End, Texture: those of a Sweep |
+
+- Bend, Twist and Taper were modifiers already, so Revolve was the only one of the first shapes that was missing.
+- No drawn profile in the card yet: the radius curve is the drawing for Upright and Flat, and a spline has its own card.
+- Not built: sides for a slice of less than 360 degrees, and hard edges at a corner of the profile.
+
+**Sample: dome burst** (`DirectDomeBurst`). A flat wave with a crest, and an upright dome that End lets rise. The model `SweepShapes` of the engine
+tests has one Revolve of each profile.
 
 ## 7. Considered and refused
 

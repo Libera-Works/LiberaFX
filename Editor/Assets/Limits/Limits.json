@@ -314,6 +314,15 @@
       "fix": "Use fewer points, or a second node, and take the larger distance with Max."
     },
     {
+      "id": "procedural-model-size",
+      "class": "constraint",
+      "title": "Size of a Procedural Model",
+      "value": "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 64 nodes",
+      "behavior": "compileError",
+      "description": "Each node of a Procedural Model is checked, and the message names the node. A model changes while playing when one of its pins has a wire, when a Speed moves it, or when it follows a spline of the game.",
+      "fix": "Use fewer segments or fewer copies, or two models."
+    },
+    {
       "id": "procedural-resources",
       "class": "temporary",
       "title": "Procedural resources per scope",

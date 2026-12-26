@@ -1,0 +1,56 @@
+{
+  "asset": "DirectDomeBurst",
+  "load": {
+    "problems": [],
+    "nodes": 35,
+    "connections": 44,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "ownerDrawRows": 2,
+      "proceduralResources": 5,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 69232,
+    "packageSha256": "0a9c1f054264feaec7c0674882d455a26cf27b3ba855479b5daecff7caa7bb3e"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

@@ -48,11 +48,11 @@ public static class ProceduralGeometryGraph
     public const string ResultKind = "GeometryResult";
     /// <summary>The steps of a plan: kLbMaxGeometrySteps in LbGeometryPlan.h.</summary>
     public const int MaximumNodes = 64;
-    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", MeshKind = "GeometryPointSet";
+    public const string ShapeKind = "GeometryShape", MergeKind = "GeometryMerge", CopyKind = "GeometryCopyToPoints", SweepKind = "GeometrySweep", RevolveKind = "GeometryRevolve", MeshKind = "GeometryPointSet";
     internal const string PointsPort = "points", PointsFrom = "pointsFrom", PointSet = "pointSet", PointSetIndex = "set", FromPointSet = "pointSet", Path = "path", Follows = "follows", PathCurves = "pathCurves", PathCorners = "pathCorners";
     /// <summary>The Point Sets one model can read: kLbMaxGeometryPointSets in LbGeometryPlan.h.</summary>
     public const int MaximumPointSets = 8;
-    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", MeshOperator = "PointSet";
+    private const string ShapeOperator = "Shape", MergeOperator = "Merge", CopyOperator = "CopyToPoints", SweepOperator = "Sweep", RevolveOperator = "Revolve", MeshOperator = "PointSet";
     internal const double ColumnWidth = 300, ShapeWidth = 400, RowHeight = 280;
     private static readonly Guid ShapeStage = new("89e9b18d-9ea2-48c0-bb26-a890000000fe"), ResultStage = new("89e9b18d-9ea2-48c0-bb26-a890000000ff");
     private static readonly string[] Pivots = ["Center", "Base", "Tip", "Origin", "Custom", "Start", "End", "Vertex"];
@@ -68,7 +68,8 @@ public static class ProceduralGeometryGraph
     public static int? PinStage(GraphNodeKind kind) => PinStageOf(GraphNodeDefinition.Find(kind)?.GeometryOperator);
 
     internal static int? PinStageOf(string? geometryOperator) =>
-        geometryOperator == OperatorPrefix + SweepOperator ? ProceduralResourceSchema.SweepStage : ModifierOf(geometryOperator);
+        geometryOperator == OperatorPrefix + SweepOperator ? ProceduralResourceSchema.SweepStage :
+        geometryOperator == OperatorPrefix + RevolveOperator ? ProceduralResourceSchema.RevolveStage : ModifierOf(geometryOperator);
 
     /// <summary>The values of a node of the model that can be pins, or null.</summary>
     internal static float[]? PinValues(ProceduralRecipe recipe, Guid id) => Rows(recipe).FirstOrDefault(row => row.Id == id)?.Pins?.Values;
@@ -164,8 +165,8 @@ public static class ProceduralGeometryGraph
         var reached = Reached(graph);
         var ids = reached.Select(node => node.Id).ToHashSet();
         return [.. reached.Concat(graph.Nodes.Where(node => !ids.Contains(node.Id))).Where(node => PinStage(node.Kind) is not null)
-            .Select(node => new NodeValues(node, strict: false)).Select(values => PinStage(values.Node.Kind) is ProceduralResourceSchema.SweepStage
-                ? Sweep(values).Pins(values.Node.Id, values.CustomName) : Modifier(values, Modifier(values.Node.Kind)!.Value))];
+            .Select(node => new NodeValues(node, strict: false)).Select(values => PinStage(values.Node.Kind) is ProceduralResourceSchema.SweepStage or ProceduralResourceSchema.RevolveStage
+                ? Swept(values).Pins(values.Node.Id, values.CustomName) : Modifier(values, Modifier(values.Node.Kind)!.Value))];
     }
 
     /// <summary>The steps that read a Point Set, one for each set, in the order of the steps: their place is the slot of the plan.</summary>
@@ -183,7 +184,7 @@ public static class ProceduralGeometryGraph
     private static bool ReadsPointSet(GraphNodeSnapshot node) => node.Kind.Value switch
     {
         CopyKind => Says(node, PointsFrom),
-        SweepKind => Says(node, Path),
+        SweepKind or RevolveKind => Says(node, Path),
         MeshKind => true,
         _ => false
     };
@@ -256,9 +257,23 @@ public static class ProceduralGeometryGraph
             Value("seed", "int", unchecked((int)copies.Seed)),
             .. copies.PointSet is { } set ? new[] { Value(PointsFrom, "string", FromPointSet), Value(PointSet, "string", set) } : []
         ]
-        : row.Sweep is { } sweep ? Values(sweep, row.Kind)
+        : row.Sweep is { } sweep ? sweep.Revolves ? RevolveValues(sweep, row.Kind) : Values(sweep, row.Kind)
         : row.Mesh is { } mesh ? [Value(PointSet, "string", mesh.PointSet)]
         : [];
+
+    private static NodeParameterSnapshot[] RevolveValues(GeometrySweep sweep, GraphNodeKind kind) =>
+    [
+        Value(Path, "string", GeometrySweep.Profiles[Array.IndexOf(GeometrySweep.ProfilePaths, sweep.Path)]),
+        .. sweep.Path == GeometrySweep.PointSetPath ? new[] { Value(PointSet, "string", sweep.PointSet) } : [], Value("height", "float", sweep.Length),
+        Value("innerRadius", "float", sweep.PathRadius), Value("outerRadius", "float", sweep.PathRadiusTo),
+        Value("radiusOrHeight", "float", sweep.Radius), new("radiusCurve", "curve", sweep.RadiusCurve.ToJson()),
+        Value("segments", "int", (int)sweep.Segments), Value("sides", "int", (int)sweep.Sides),
+        Value("sweepDegrees", "float", sweep.SweepDegrees), Value("capped", "bool", sweep.Capped), Value("flipped", "bool", sweep.Flipped),
+        Value("twist", "float", sweep.Twist), new("twistCurve", "curve", sweep.TwistCurve.ToJson()),
+        Value("start", "float", sweep.Start), Value("end", "float", sweep.End),
+        Value("textureV", "string", sweep.Tile ? "tile" : "stretch"), Value("tileLength", "float", sweep.TileLength),
+        .. ProceduralGraph.ExposedValue(kind, sweep.Exposed) is { } exposed ? new[] { exposed } : []
+    ];
 
     private static NodeParameterSnapshot[] Values(GeometrySweep sweep, GraphNodeKind kind) =>
     [
@@ -346,8 +361,8 @@ public static class ProceduralGeometryGraph
             case MergeOperator: return row;
             case CopyOperator: return row with { Copies = Copies(values) };
             case MeshOperator: return row with { Mesh = new(values.Text(PointSet).Trim()) { PointSetIndex = (int)values.Number(PointSetIndex) } };
-            case SweepOperator:
-                var sweep = Sweep(values);
+            case SweepOperator or RevolveOperator:
+                var sweep = Swept(values);
                 sweep.Validate(node.Name);
                 return row with { Sweep = sweep };
         }
@@ -387,24 +402,37 @@ public static class ProceduralGeometryGraph
         return copies;
     }
 
-    private static GeometrySweep Sweep(NodeValues values) => new()
+    private static GeometrySweep Swept(NodeValues values) => PinStage(values.Node.Kind) == ProceduralResourceSchema.RevolveStage ? Shared(values) with
+    {
+        Revolves = true,
+        Flipped = values.Flag("flipped"),
+        Path = GeometrySweep.ProfilePaths[values.Choice(Path, GeometrySweep.Profiles)],
+        Length = values.Number("height"),
+        PathRadius = values.Number("innerRadius"),
+        PathRadiusTo = values.Number("outerRadius"),
+        Radius = values.Number("radiusOrHeight")
+    } : Shared(values) with
     {
         Path = values.Choice(Path, GeometrySweep.Paths),
+        Length = values.Number("length"),
+        PathRadius = values.Number("pathRadius"),
+        PathRadiusTo = values.Number("pathRadiusTo"),
+        Turns = values.Number("turns"),
+        Section = values.Choice("section", GeometrySweep.Sections),
+        Radius = values.Number("radius")
+    };
+
+    private static GeometrySweep Shared(NodeValues values) => new()
+    {
         PointSet = values.Text(PointSet).Trim(),
         PointSetIndex = (int)values.Number(PointSetIndex),
         Follows = values.Flag(Follows),
         Curves = values.Whole(PathCurves),
         Corners = values.Whole(PathCorners),
-        Length = values.Number("length"),
-        PathRadius = values.Number("pathRadius"),
-        PathRadiusTo = values.Number("pathRadiusTo"),
-        Turns = values.Number("turns"),
         Segments = values.Count("segments"),
-        Section = values.Choice("section", GeometrySweep.Sections),
         Sides = values.Count("sides"),
         SweepDegrees = values.Number("sweepDegrees"),
         Capped = values.Flag("capped"),
-        Radius = values.Number("radius"),
         RadiusCurve = values.Curve("radiusCurve"),
         Twist = values.Number("twist"),
         TwistCurve = values.Curve("twistCurve"),

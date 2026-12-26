@@ -16,6 +16,7 @@ internal static class GeometryGraphTests
         Places();
         PointSets();
         Sweeps();
+        Revolves();
         Errors();
         Console.WriteLine("Geometry graph passed: the bytes of a chain, petals, edits and free nodes, pins, limits, errors.");
     }
@@ -281,6 +282,48 @@ internal static class GeometryGraphTests
         Wrong("'Sweep1' needs a radius that is not negative.", ("radius", "float", -1f));
         Wrong("invalid value for Radius along the path", ("radiusCurve", "curve", Array.Empty<object>()));
         Wrong("invalid value for Twist along the path", ("twistCurve", "curve", new object[] { new { time = .5, value = 1 }, new { time = .5, value = 2 } }));
+    }
+
+    // A Revolve is the same step with a profile that turns: its node, its card, its pins, its counts and its messages.
+    private static void Revolves()
+    {
+        static GraphSnapshot Graph(params (string, string, object)[] values) => new([Node(1, "GeometryRevolve", values), Node(2, "GeometryTwist"), Node(3, "GeometryResult")], [Wire(1, 2), Wire(2, 3)]);
+        GeometrySweepRule Rule(GeometryRow row) => GeometryPlanWriter.Steps([row], _ => 0).Single().Sweep!;
+        var graph = Graph(("path", "string", "flat"), ("height", "float", 3f), ("innerRadius", "float", .2f), ("outerRadius", "float", 2f), ("radiusOrHeight", "float", -.5f), ("segments", "int", 20),
+            ("sides", "int", 24), ("sweepDegrees", "float", 180f), ("capped", "bool", true), ("flipped", "bool", true), ("twist", "float", 45f), ("start", "float", .1f), ("end", "float", .9f),
+            ("textureV", "string", "tile"), ("tileLength", "float", .5f), ("exposed", "string", "radiusOrHeight,end"),
+            ("radiusCurve", "curve", new object[] { new { time = 0, value = -1, interpolation = "linear" }, new { time = 1, value = 1 } }));
+        var row = ProceduralGeometryGraph.Read(graph)[0];
+        Require(Rule(row) is { Path: 4, Section: 3, Segments: 20, Sides: 24, Tile: true, Length: 3, PathRadius: [.2f, 2], SweepDegrees: 180, TileLength: .5f, Values: [-.5f, 45, .1f, .9f] } rule &&
+            rule.RadiusCurve[0] == -1, "The values of a Revolve; only a height can be below 0.");
+        Require(ProceduralGeometryGraph.Values(row).All(value => NodeParameter.IsValidValue(value.Type, value.Value)) &&
+            Encode(GeometryGraphEdits.Set(graph, row)).SequenceEqual(Encode(graph)), "The values of a card go to its node and come back.");
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind("ProceduralModel"))!;
+        Require(ProceduralResourceSchema.Effective(definition, null, graph).InputPorts!.Select(port => (port.Id, port.Name))
+            .SequenceEqual([(ProceduralResourceSchema.ScalarPort(Id(1), 0), "Height"), (ProceduralResourceSchema.ScalarPort(Id(1), 3), "End")]), "The pins of a Revolve.");
+        // A new one stands, and has no faces inside out. A curve below 0 is held at the axis.
+        var made = GeometryGraphEdits.SetSource(PetalGraph(12), Id(1), new(ProceduralGeometryGraph.RevolveKind));
+        Require(ProceduralGeometryGraph.Read(made)[0] is { Sweep: { Revolves: true, Path: 0, Radius: .5f } } first && Rule(first) is { Path: 0, Section: 2, Sides: 32 }, "A Shape as a Revolve.");
+        Require(Rule(row with { Sweep = row.Sweep! with { Path = 0, Radius = 1 } }).RadiusCurve[0] == 0, "A radius is not negative.");
+        // Every number of the node is one of its definition.
+        var own = GraphNodeDefinition.Find(new(ProceduralGeometryGraph.RevolveKind))!.Parameters.Select(parameter => parameter.Id).ToHashSet();
+        Require(ProceduralGeometryGraph.Values(row).All(value => own.Contains(value.Id) || value.Id == ProceduralGraph.ExposedParameter), "No value without a parameter.");
+        // The limits, with and without caps; a flat profile has none.
+        string Large(params (string, string, object)[] values)
+        {
+            var one = ProceduralGeometryGraph.Read(Graph([.. values, ("segments", "int", 256), ("sides", "int", 128)]))[0];
+            return Error(() => GeometryBudget.Check([one, new(Id(9), new("GeometryArray"), "Array", [0], Modifier: new ProceduralModifier { Kind = 10, Flags = 1, Count = 2 })], _ => 0));
+        }
+        Require(Large(("capped", "bool", true)).Contains($"{2 * (129 * 257 + 2 * 130):N0} vertices", StringComparison.Ordinal), "The vertices of a Revolve with caps.");
+        Require(Large(("capped", "bool", true), ("path", "string", "flat")).Contains($"{2 * 129 * 257:N0} vertices", StringComparison.Ordinal), "A flat one has no caps.");
+        void Wrong(string text, params (string, string, object)[] values) => Expect(Graph(values), text);
+        Wrong("'Revolve1' needs an inner and an outer radius that are not the same.", ("path", "string", "flat"), ("innerRadius", "float", 1f));
+        Wrong("'Revolve1' needs a height of more than 0.", ("height", "float", 0f));
+        Wrong("'Revolve1' needs 3 to 128 segments around the axis.", ("sides", "int", 2));
+        Wrong("'Revolve1' needs 1 to 256 segments along the profile.", ("segments", "int", 257));
+        Wrong("'Revolve1' needs a radius that is not negative.", ("radiusOrHeight", "float", -1f));
+        Wrong("invalid value for Profile", ("path", "string", "circle"));
+        Expect(new([Node(1, "GeometrySweep", ("path", "string", "flat")), Node(3, "GeometryResult")], [Wire(1, 3)]), "invalid value for Path");
     }
 
     private static void Errors()

@@ -75,7 +75,7 @@ public static class GeometryBudget
         if (counts.Vertices <= vertices && counts.Triangles <= triangles) return;
         var (made, limit, what) = counts.Vertices > vertices ? (counts.Vertices, vertices, "vertices") : (counts.Triangles, triangles, "triangles");
         throw new InvalidDataException(FormattableString.Invariant(
-            $"'{row.Name}' makes {made:N0} {what}; a model that {(changes ? "changes while playing" : "stands still")} can have {limit:N0}."));
+            $"'{row.Name}' makes {made:N0} {what}; a model that {(changes ? "changes while playing" : "stands still")} can have {limit:N0}.") + LimitRegistry.Cite("procedural-model-size"));
     }
 
     private static Counts Modified(ProceduralModifier modifier, Counts c) => modifier.Kind switch
@@ -87,12 +87,12 @@ public static class GeometryBudget
         _ => c
     };
 
-    // sweepCounts in GeometryPlanSweep.cpp.
+    // sweepCounts in GeometryPlanSweep.cpp. The places of a Revolve that touches its axis are fewer: this is an upper bound.
     private static Counts Sweep(GeometrySweep sweep, uint animated)
     {
         ulong u = sweep.Sides, v = sweep.Segments;
         var meets = sweep.Meets(animated);
-        var caps = sweep.Capped && sweep.FullRound && !meets ? 2ul : 0ul;
+        var caps = sweep.HasCaps(animated) ? 2ul : 0ul;
         return new Counts((u + 1) * (v + 1) + caps * (u + 2), 2 * u * v + caps * u, 3 * u * v + u + v + caps * (2 * u + 1), 2 * (u + v) + caps * (u + 2),
             (sweep.FullRound ? u : u + 1) * (meets ? v : v + 1) + caps) * (ulong)sweep.Curves +
             new Counts(u + 1, 2 * u, 3 * u + 1, 2, sweep.FullRound ? u : u + 1) * (ulong)sweep.Corners; // one ring more each

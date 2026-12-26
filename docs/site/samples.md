@@ -708,6 +708,18 @@ No particles · [Procedural Resources](procedural-resources.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![DirectDomeBurst](images/samples/DirectDomeBurst.jpg){: loading="lazy"}
+
+DirectDomeBurst
+{: .doc-card-title}
+
+A dome that rises from the ground and a wave around it: both models are profiles that Revolve turns.  
+No particles · [Procedural Resources](procedural-resources.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![DirectPetals](images/samples/DirectPetals.jpg){: loading="lazy"}
 
 DirectPetals

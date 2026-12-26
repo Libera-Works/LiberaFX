@@ -2,15 +2,27 @@ using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
-/// <summary>What a Sweep node sets: a cross-section that moves along a path (SweepRule in LbGeometryPlan.h).</summary>
+/// <summary>
+/// What a Sweep node sets: a cross-section that moves along a path (SweepRule in LbGeometryPlan.h). A Revolve node sets the same
+/// record: its path is the profile, which turns round the up axis.
+/// </summary>
 public sealed record GeometrySweep
 {
     public static readonly string[] Paths = ["line", "circle", "helix", ProceduralGeometryGraph.FromPointSet], Sections = ["round", "strip"];
     /// <summary>The path that is the curve of a Point Set.</summary>
     public const int PointSetPath = 3;
+    /// <summary>The profile that lies on the ground, from <see cref="PathRadius"/> to <see cref="PathRadiusTo"/>. For a Revolve only.</summary>
+    public const int FlatPath = 4;
+    /// <summary>The profiles of a Revolve, and the path of each.</summary>
+    public static readonly string[] Profiles = ["upright", "flat", ProceduralGeometryGraph.FromPointSet];
+    public static readonly int[] ProfilePaths = [Line, FlatPath, PointSetPath];
     private const int Line = 0, Circle = 1, Strip = 1;
     private const uint RadiusAndTwist = 3, StartAndEnd = 12;
 
+    /// <summary>The path is a profile and turns round the up axis: <see cref="Sides"/> steps, <see cref="SweepDegrees"/> of a circle.</summary>
+    public bool Revolves { get; init; }
+    /// <summary>For <see cref="Revolves"/>: the faces look to the other side.</summary>
+    public bool Flipped { get; init; }
     public int Path { get; init; }
     /// <summary>For <see cref="PointSetPath"/>: the spline that the section follows ("" while none is chosen).</summary>
     public string PointSet { get; init; } = "";
@@ -47,12 +59,17 @@ public sealed record GeometrySweep
     /// <summary>One bit each for radius, twist, start and end: a pin of the Model node.</summary>
     public uint Exposed { get; init; }
 
+    /// <summary>SweepSection in LbGeometryPlan.h.</summary>
+    internal uint RuleSection => !Revolves ? (uint)Section : Flipped ? 3u : 2u;
+    /// <summary>The radius curve as the runtime takes it: only a height can be below 0.</summary>
+    internal float RadiusScale(float value) => Path == FlatPath ? value : MathF.Max(value, 0);
+    internal bool HasCaps(uint animated) => Capped && FullRound && Path != FlatPath && !Meets(animated);
     internal bool FullRound => Section != Strip && SweepDegrees == 360;
 
     /// <summary>The values that can be pins, as those of a modifier.</summary>
     internal ProceduralModifier Pins(Guid id, string? name) => new()
     {
-        Id = id, Name = name, Kind = ProceduralResourceSchema.SweepStage, Exposed = Exposed,
+        Id = id, Name = name, Kind = Revolves ? ProceduralResourceSchema.RevolvePins(Array.IndexOf(ProfilePaths, Path)) : ProceduralResourceSchema.SweepStage, Exposed = Exposed,
         Values = [Radius, Twist, Start, End, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     };
 
@@ -65,15 +82,16 @@ public sealed record GeometrySweep
         {
             if (!good) throw new InvalidDataException($"'{name}' needs {what}.");
         }
-        Need(Segments is >= 1 and <= 256, "1 to 256 segments along the path");
-        Need(Section == Strip ? Sides is >= 1 and <= 128 : Sides is >= 3 and <= 128, Section == Strip ? "1 to 128 sides" : "3 to 128 sides");
-        Need(Length is >= 0 and <= 10000 && PathRadius is >= 0 and <= 10000 && PathRadiusTo is >= 0 and <= 10000, "a path length and radius from 0 to 10000");
+        Need(Segments is >= 1 and <= 256, Revolves ? "1 to 256 segments along the profile" : "1 to 256 segments along the path");
+        Need(Section == Strip ? Sides is >= 1 and <= 128 : Sides is >= 3 and <= 128, Revolves ? "3 to 128 segments around the axis" : Section == Strip ? "1 to 128 sides" : "3 to 128 sides");
+        Need(Length is >= 0 and <= 10000 && PathRadius is >= 0 and <= 10000 && PathRadiusTo is >= 0 and <= 10000, Revolves ? "a height and radii from 0 to 10000" : "a path length and radius from 0 to 10000");
         Need(Math.Abs(Turns) <= 64, "64 turns at most");
         Need(SweepDegrees is > 0 and <= 360, "an opening of more than 0 and at most 360 degrees");
-        Need(Radius >= 0, "a radius that is not negative");
+        Need(Radius >= 0 || Path == FlatPath, "a radius that is not negative");
         Need(TileLength is > 0 and <= 10000, "a texture length of more than 0 and at most 10000");
-        Need(Path switch { Line => Length > 0, Circle => PathRadius > 0, PointSetPath => true, _ => Length > 0 || PathRadius != PathRadiusTo || PathRadius > 0 && Turns != 0 },
-            "a path that is longer than 0");
+        if (Path == FlatPath) Need(PathRadius != PathRadiusTo, "an inner and an outer radius that are not the same");
+        else Need(Path switch { Line => Length > 0, Circle => PathRadius > 0, PointSetPath => true, _ => Length > 0 || PathRadius != PathRadiusTo || PathRadius > 0 && Turns != 0 },
+            Revolves ? "a height of more than 0" : "a path that is longer than 0");
         Need(Start is >= 0 and <= 1 && End is >= 0 and <= 1, "Start and End from 0 to 1");
         if (Start >= End) throw new InvalidDataException(FormattableString.Invariant($"'{name}' has Start {Start} and End {End}: End must be larger."));
     }

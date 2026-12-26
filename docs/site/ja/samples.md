@@ -708,6 +708,18 @@ DirectVine
 </div>
 <div class="doc-card" markdown="1">
 
+![DirectDomeBurst](../images/samples/DirectDomeBurst.jpg){: loading="lazy"}
+
+DirectDomeBurst
+{: .doc-card-title}
+
+地面からせり上がるドームと、まわりに広がる波。どちらも、輪郭を Revolve で回したモデルです。  
+粒子なし · [Procedural Resources](procedural-resources.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![DirectPetals](../images/samples/DirectPetals.jpg){: loading="lazy"}
 
 DirectPetals

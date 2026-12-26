@@ -24,6 +24,7 @@ internal static class CardGraphTests
         Models();
         Branches();
         Sweep();
+        Revolve();
         Copies();
         SingleValuePictureTests.Run();
         Console.WriteLine("Card graphs passed: cards and chips, the Stack / Nodes switch with undo, pictures, edits in both, copies.");
@@ -391,6 +392,53 @@ internal static class CardGraphTests
             Require(graph.History.Undo() && Read0().RadiusCurve.Keys.Count == 4, "And undo brings it back.");
             field.Close();
             GeometrySweep Read0() => ProceduralGeometryGraph.Read(graph.CreateSnapshot().Nodes.Single(n => ProceduralGraph.IsModel(n.Kind) && n.Name == "Funnel").ChildGraph!)[0].Sweep!;
+        }
+        finally { window.Close(); }
+    }
+
+    // #192: the card of a Revolve: it starts a model, each profile shows its own numbers, and a number that means something else starts again.
+    private static void Revolve()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(LiberaFx.Services.Samples.ParticleSamples.DomeBurstName));
+        GraphNodeViewModel Model(string name) => graph.Nodes.Single(node => ProceduralGraph.IsModel(node.BaseDefinition.Kind) && node.Name == name);
+        GeometrySweep Read() => ProceduralGeometryGraph.Read(Model("Wave").ChildGraph!)[0].Sweep!;
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Content = view, Width = 1500, Height = 1500 };
+        window.Show();
+        try
+        {
+            graph.OpenCardDisplay(Model("Wave"), false);
+            Pump(window, () => graph.IsCardStackOpen);
+            view.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "FlowPanel").Children.OfType<Button>().First().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump(window, () => true);
+            string[] Texts() => [.. view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? "")];
+            ComboBox Choice(string item) => view.GetVisualDescendants().OfType<ComboBox>().Single(box => box.ItemsSource!.Cast<object>().Contains(T(item)));
+            Require(Texts().Contains(T("Modifier.Revolve")) && Texts().Any(text => text.Contains("96×32", StringComparison.Ordinal)), "The first card is the Revolve, with its numbers.");
+            Require(Texts().Contains(T("RevolveInnerRadius")) && Texts().Contains(T("RevolveOuterRadius")) && Texts().Contains(T("Parameter.Height")) && !Texts().Contains(T("Parameter.Radius")) &&
+                Texts().Contains(T("RevolveCurve.Flat")), "A flat profile has two radii, and its curve is a height.");
+            Proof(view, "revolve-flat-stack.png");
+            Choice("RevolveProfile.Upright").SelectedIndex = 0;
+            Pump(window, () => true);
+            Require(Read() is { Path: 0, Radius: .5f, Revolves: true } && Texts().Contains(T("RevolveHeight")) && !Texts().Contains(T("RevolveInnerRadius")), "An upright profile has a height, and a radius to start with.");
+            Choice("RevolveProfile.Upright").SelectedIndex = 2;
+            Pump(window, () => true);
+            Require(Read() is { Path: GeometrySweep.PointSetPath, Radius: 1 } && Texts().Contains(LiberaFx.Services.Settings.LocalizationService.Shared.Get("PointSet.PointSet")), "A spline has its Point Set and a factor of 1.");
+            Require(graph.History.Undo() && graph.History.Undo() && Read() is { Path: GeometrySweep.FlatPath, Radius: .3f }, "Both choices can be undone.");
+            Pump(window, () => true);
+            Choice("Modifier.Revolve").SelectedIndex = 0;
+            Pump(window, () => true);
+            Choice("Modifier.Revolve").SelectedIndex = 3;
+            Pump(window, () => true);
+            Require(Read() is { Revolves: true, Path: 0 }, "A model starts from a Shape or a Revolve.");
+            Require(graph.History.Undo() && graph.History.Undo() && Read().Path == GeometrySweep.FlatPath, "Back to the wave.");
+            graph.OpenCardDisplay(Model("Dome"), true);
+            Pump(window, () => graph.IsCardGraph && graph.Nodes.All(node => node.Picture is not null));
+            var node = graph.Nodes.Single(node => node.BaseDefinition.Kind.Value == ProceduralGeometryGraph.RevolveKind);
+            Require(!node.HasPictureProblem, "The Revolve's node shows its mesh: " + node.PictureProblem);
+            graph.SelectNode(node);
+            Pump(window, () => true);
+            Proof(view, "revolve-dome-nodes.png");
         }
         finally { window.Close(); }
     }

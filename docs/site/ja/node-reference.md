@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 487 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 488 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (16)](#family-group-point-sets)
   - [プレビュー (1)](#family-group-preview)
-  - [Procedural (92)](#family-group-procedural)
+  - [Procedural (93)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
 - [標準 Group モジュール (46)](#standard-modules)
@@ -4782,6 +4782,34 @@ title: 標準ノード図鑑
 - **入力:** ジオメトリ `geometry`: `Geometry`
 - **出力:** なし
 - **使える場所:** Procedural Model
+
+<span id="node-geometryrevolve"></span>
+#### 回転体
+
+`GeometryRevolve` — 輪郭の線を上向きの軸のまわりに回し、1枚の面を作ります。衝撃波の輪・ドーム・シールド・つぼなどに使います。
+
+- **入力:** なし
+- **出力:** ジオメトリ `value`: `Geometry`
+- **使える場所:** Procedural Model
+- **設定と既定値:**
+  - 輪郭 `path` (`string`): `"upright"`
+  - Point Set `pointSet` (`string`): `""`
+  - 高さ `height` (`float`): `1`
+  - 内側の半径 `innerRadius` (`float`): `0.5`
+  - 外側の半径 `outerRadius` (`float`): `1`
+  - 半径か高さ `radiusOrHeight` (`float`): `0.5`
+  - 輪郭に沿った半径か高さ `radiusCurve` (`curve`): `[{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - 輪郭の分割数 `segments` (`int`): `32`
+  - まわりの分割数 `sides` (`int`): `32`
+  - 角度（度） `sweepDegrees` (`float`): `360`
+  - 端を閉じる `capped` (`bool`): `false`
+  - 面を裏返す `flipped` (`bool`): `false`
+  - ねじり（度） `twist` (`float`): `0`
+  - 輪郭に沿ったねじり `twistCurve` (`curve`): `[{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - 始まり `start` (`float`): `0`
+  - 終わり `end` (`float`): `1`
+  - 輪郭方向の模様 `textureV` (`string`): `"stretch"`
+  - くり返し1回の長さ（m） `tileLength` (`float`): `1`
 
 <span id="node-geometryround"></span>
 #### 丸める

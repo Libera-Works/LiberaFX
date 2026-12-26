@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 487 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 488 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (16)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (92)](#family-group-procedural)
+  - [Procedural (93)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
 - [Standard Group Modules (46)](#standard-modules)
@@ -4782,6 +4782,34 @@ This reference covers 487 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Geometry `geometry`: `Geometry`
 - **Outputs:** None
 - **Usable in:** Procedural Model
+
+<span id="node-geometryrevolve"></span>
+#### Revolve
+
+`GeometryRevolve` — Turns a profile around the up axis and makes one skin from it: a shock wave ring, a dome, a shield or a vase.
+
+- **Inputs:** None
+- **Outputs:** Geometry `value`: `Geometry`
+- **Usable in:** Procedural Model
+- **Settings and defaults:**
+  - Profile `path` (`string`): `"upright"`
+  - Point Set `pointSet` (`string`): `""`
+  - Height `height` (`float`): `1`
+  - Inner radius `innerRadius` (`float`): `0.5`
+  - Outer radius `outerRadius` (`float`): `1`
+  - Radius or height `radiusOrHeight` (`float`): `0.5`
+  - Radius or height along the profile `radiusCurve` (`curve`): `[{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - Profile segments `segments` (`int`): `32`
+  - Segments around `sides` (`int`): `32`
+  - Angle (degrees) `sweepDegrees` (`float`): `360`
+  - Cap ends `capped` (`bool`): `false`
+  - Flip faces `flipped` (`bool`): `false`
+  - Twist (degrees) `twist` (`float`): `0`
+  - Twist along the profile `twistCurve` (`curve`): `[{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]`
+  - Start `start` (`float`): `0`
+  - End `end` (`float`): `1`
+  - Texture along the profile `textureV` (`string`): `"stretch"`
+  - Length of one repeat (m) `tileLength` (`float`): `1`
 
 <span id="node-geometryround"></span>
 #### Round

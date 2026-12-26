@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a89200000024",
+  "namespace": "LiberaFx",
+  "kind": "GeometryRevolve",
+  "name": "Geometry Revolve",
+  "displayNameKey": "Procedural.Modifier.Revolve",
+  "descriptionKey": "Procedural.ModifierDesc.Revolve",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "Geometry",
+  "portCategory": "Parameter",
+  "places": {"proceduralModel": "usable"},
+  "geometryOperator": "libera.nodes.geometry/Revolve",
+  "inputPorts": [],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Geometry", "portType": "Geometry"}
+  ],
+  "parameters": [
+    {"id": "path", "name": "Profile", "displayNameKey": "Procedural.RevolveProfile", "type": "string", "defaultValue": "upright", "editor": {"kind": "choices", "choices": [{"value": "upright", "name": "Upright", "displayNameKey": "Procedural.RevolveProfile.Upright"}, {"value": "flat", "name": "Flat", "displayNameKey": "Procedural.RevolveProfile.Flat"}, {"value": "pointSet", "name": "Spline (Point Set)", "displayNameKey": "Procedural.SweepPath.PointSet"}]}},
+    {"id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "", "enabledWhen": {"parameter": "path", "equals": "pointSet"}, "editor": {"kind": "choices", "choices": [{"value": "", "name": "(none)", "displayNameKey": "PointSet.None"}]}},
+    {"id": "set", "name": "Set index", "type": "float", "defaultValue": -1, "hidden": true},
+    {"id": "follows", "name": "Follows a spline of the game", "type": "bool", "defaultValue": false, "hidden": true},
+    {"id": "pathCurves", "name": "Curves of the path", "type": "int", "defaultValue": 1, "hidden": true},
+    {"id": "pathCorners", "name": "Corners of the path", "type": "int", "defaultValue": 0, "hidden": true},
+    {"id": "height", "name": "Height", "displayNameKey": "Procedural.RevolveHeight", "type": "float", "defaultValue": 1, "enabledWhen": {"parameter": "path", "equals": "upright"}},
+    {"id": "innerRadius", "name": "Inner radius", "displayNameKey": "Procedural.RevolveInnerRadius", "type": "float", "defaultValue": 0.5, "enabledWhen": {"parameter": "path", "equals": "flat"}},
+    {"id": "outerRadius", "name": "Outer radius", "displayNameKey": "Procedural.RevolveOuterRadius", "type": "float", "defaultValue": 1, "enabledWhen": {"parameter": "path", "equals": "flat"}},
+    {"id": "radiusOrHeight", "name": "Radius or height", "displayNameKey": "Procedural.Parameter.RadiusOrHeight", "type": "float", "defaultValue": 0.5},
+    {"id": "radiusCurve", "name": "Radius or height along the profile", "displayNameKey": "Procedural.RevolveRadiusCurve", "type": "curve", "defaultValue": [{"time": 0, "value": 1, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]},
+    {"id": "segments", "name": "Profile segments", "displayNameKey": "Procedural.RevolveSegments", "type": "int", "defaultValue": 32, "editor": {"kind": "slider", "minimum": 1, "maximum": 256, "step": 1}},
+    {"id": "sides", "name": "Segments around", "displayNameKey": "Procedural.RevolveSides", "type": "int", "defaultValue": 32, "editor": {"kind": "slider", "minimum": 3, "maximum": 128, "step": 1}},
+    {"id": "sweepDegrees", "name": "Angle (degrees)", "displayNameKey": "Procedural.RevolveOpening", "type": "float", "defaultValue": 360},
+    {"id": "capped", "name": "Cap ends", "displayNameKey": "Procedural.Capped", "type": "bool", "defaultValue": false, "enabledWhen": {"parameter": "path", "notEquals": "flat"}},
+    {"id": "flipped", "name": "Flip faces", "displayNameKey": "Procedural.RevolveFlipped", "type": "bool", "defaultValue": false},
+    {"id": "twist", "name": "Twist (degrees)", "displayNameKey": "Procedural.Parameter.Twist", "type": "float", "defaultValue": 0},
+    {"id": "twistCurve", "name": "Twist along the profile", "displayNameKey": "Procedural.RevolveTwistCurve", "type": "curve", "defaultValue": [{"time": 0, "value": 0, "interpolation": "linear"}, {"time": 1, "value": 1, "interpolation": "linear"}]},
+    {"id": "start", "name": "Start", "displayNameKey": "Procedural.Parameter.Start", "type": "float", "defaultValue": 0},
+    {"id": "end", "name": "End", "displayNameKey": "Procedural.Parameter.End", "type": "float", "defaultValue": 1},
+    {"id": "textureV", "name": "Texture along the profile", "displayNameKey": "Procedural.RevolveTexture", "type": "string", "defaultValue": "stretch", "editor": {"kind": "choices", "choices": [{"value": "stretch", "name": "Stretch", "displayNameKey": "Procedural.SweepTexture.Stretch"}, {"value": "tile", "name": "Tile", "displayNameKey": "Procedural.SweepTexture.Tile"}]}},
+    {"id": "tileLength", "name": "Length of one repeat", "displayNameKey": "Procedural.SweepTileLength", "type": "float", "defaultValue": 1, "enabledWhen": {"parameter": "textureV", "equals": "tile"}}
+  ]
+}

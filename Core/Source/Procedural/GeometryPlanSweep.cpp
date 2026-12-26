@@ -6,11 +6,18 @@
 namespace liberafx::geometry_plan {
 
 static constexpr auto kLbSweepTurn = 2 * 3.14159265358979323846;
+static constexpr auto kLbSweepOnAxis = 1.e-5; // a point of a profile that is nearer to the axis (metres, or part of the radius) is on it
 static constexpr std::uint32_t kLbSweepTurnKnots = 8; // a turn; GeometryPlanSweepTests.cpp has how far that is from a circle
 
 static auto inRange(const float* values, std::uint32_t count, float minimum, float maximum) -> bool
 {
     return std::all_of(values, values + count, [=](float value) { return value >= minimum && value <= maximum; }); // not NaN
+}
+
+// The path is the profile, and turns round +Y.
+static auto revolves(const SweepRule& rule) -> bool
+{
+    return rule.section >= SweepSection::Revolve;
 }
 
 static auto hasLength(const SweepRule& rule) -> bool
@@ -20,6 +27,7 @@ static auto hasLength(const SweepRule& rule) -> bool
     case SweepPath::Line: return rule.length > 0;
     case SweepPath::Circle: return rule.pathRadius[0] > 0;
     case SweepPath::Given: return true;
+    case SweepPath::Flat: return rule.pathRadius[0] != rule.pathRadius[1];
     default:
         return rule.length > 0 || rule.pathRadius[0] != rule.pathRadius[1] || (rule.pathRadius[0] > 0 && rule.turns != 0);
     }
@@ -30,18 +38,20 @@ auto validSweep(const SweepRule& rule) -> bool
     const auto fixedPart = (rule.animated & 2u) == 0;
     const auto given = rule.path == SweepPath::Given;
     const auto outside = given ? 1u : 0u;
-    return rule.path <= SweepPath::Given && rule.slot < (given ? kLbMaxGeometryPointSets : 1) && rule.closed <= outside * rule.strips &&
+    const auto flat = rule.path == SweepPath::Flat;
+    const auto turned = rule.path != SweepPath::Circle && rule.path != SweepPath::Helix;
+    return rule.path <= SweepPath::Flat && (revolves(rule) ? turned : !flat) && rule.slot < (given ? kLbMaxGeometryPointSets : 1) && rule.closed <= outside * rule.strips &&
         rule.corners <= outside * point_set::kLbMaxCurveKnots && rule.moving <= outside && rule.strips >= 1 && rule.strips <= (given && rule.moving == 0 ? point_set::kLbMaxStrips : 1) &&
-        rule.section <= SweepSection::Strip &&
+        rule.section <= SweepSection::RevolveInside &&
         rule.segments >= 1 && rule.segments <= kLbMaxSweepSegments && rule.sides <= kLbMaxSweepSides &&
-        rule.sides >= (rule.section == SweepSection::Round ? 3u : 1u) &&
+        rule.sides >= (rule.section == SweepSection::Strip ? 1u : 3u) &&
         rule.capped <= 1 && rule.tile <= 1 && rule.animated <= 3 &&
         inRange(&rule.length, 1, 0, 10000) && inRange(rule.pathRadius, 2, 0, 10000) && inRange(&rule.turns, 1, -64, 64) &&
         rule.sweepDegrees > 0 && rule.sweepDegrees <= 360 && rule.tileLength > 0 && rule.tileLength <= 10000 &&
         inRange(rule.values, 4, -model::kLbMaximumCoordinate, model::kLbMaximumCoordinate) &&
-        inRange(rule.radiusCurve, kLbSweepCurveSamples, 0, 10000) &&
+        inRange(rule.radiusCurve, kLbSweepCurveSamples, flat ? -10000.0f : 0.0f, 10000) &&
         inRange(rule.twistCurve, kLbSweepCurveSamples, -10000, 10000) &&
-        ((rule.animated & 1u) != 0 || rule.values[0] >= 0) &&
+        ((rule.animated & 1u) != 0 || flat || rule.values[0] >= 0) &&
         (!fixedPart || (rule.values[2] >= 0 && rule.values[3] <= 1 && rule.values[2] < rule.values[3])) && hasLength(rule);
 }
 
@@ -52,7 +62,7 @@ static auto closedPath(const SweepRule& rule) -> bool
 
 static auto fullRound(const SweepRule& rule) -> bool
 {
-    return rule.section == SweepSection::Round && rule.sweepDegrees == 360;
+    return rule.section != SweepSection::Strip && rule.sweepDegrees == 360;
 }
 
 // How many sides the last ring is turned against the first one when the two are the same points; -1: the ends are open.
@@ -81,7 +91,7 @@ static auto meetingShift(const SweepRule& rule) -> std::int32_t
 
 static auto hasCaps(const SweepRule& rule) -> bool
 {
-    return rule.capped != 0 && fullRound(rule) && meetingShift(rule) < 0;
+    return rule.capped != 0 && rule.path != SweepPath::Flat && fullRound(rule) && meetingShift(rule) < 0;
 }
 
 static auto columnsOf(const SweepRule& rule) -> std::uint32_t
@@ -309,7 +319,7 @@ void holdCorners(const SweepRule& rule, GivenPoints& given)
 static auto segmentsOfPath(const SweepRule& rule) -> std::uint32_t
 {
     const auto turns = rule.path == SweepPath::Circle ? 1.0f : rule.turns;
-    return rule.path == SweepPath::Line || rule.path == SweepPath::Given ? 1 :
+    return rule.path != SweepPath::Circle && rule.path != SweepPath::Helix ? 1 :
         std::max(1u, static_cast<std::uint32_t>(std::ceil(std::abs(turns) * kLbSweepTurnKnots)));
 }
 
@@ -340,6 +350,16 @@ static auto knotsOf(const SweepRule& rule) -> std::vector<point_set::CurveKnot>
         knots[0].up[2] = knots[1].up[2] = 1; // a Strip faces +Z, as the Plane shape does
         return knots;
     }
+    if (rule.path == SweepPath::Flat)
+    {
+        const auto from = rule.pathRadius[0], third = (rule.pathRadius[1] - from) / 3;
+        knots[0].position[0] = from;
+        knots[1].position[0] = rule.pathRadius[1];
+        knots[0].leave[0] = third;
+        knots[1].arrive[0] = -third;
+        knots[0].up[1] = knots[1].up[1] = 1;
+        return knots;
+    }
     const auto circle = rule.path == SweepPath::Circle;
     const auto turns = circle ? 1.0 : double{rule.turns}, height = circle ? 0.0 : double{rule.length};
     const auto from = double{rule.pathRadius[0]}, grow = circle ? 0.0 : rule.pathRadius[1] - from;
@@ -368,17 +388,28 @@ static auto knotsOf(const SweepRule& rule) -> std::vector<point_set::CurveKnot>
 }
 
 // Adds the skin of one curve. The numbers of its vertices, welds and normal groups follow those of the curves before it.
-// `along`: for each ring how far it is between the first and the last one.
-static void addCurve(const SweepRule& rule, double vPerPart, const std::vector<double>& along, std::vector<Uv>& uvs, model::Topology* out)
+// `along`: for each ring how far it is between the first and the last one. `poles`: 1 for a ring that is one point for good.
+static void addCurve(const SweepRule& rule, double vPerPart, const std::vector<double>& along, const std::vector<std::uint8_t>& poles,
+    std::vector<Uv>& uvs, model::Topology* out)
 {
     const auto parts = partsOf(rule);
     const auto firstVertex = out->vertexCount, firstWeld = out->weldCount, firstGroup = out->normalGroupCount;
     const auto columns = columnsOf(rule), row = rule.sides + 1;
     const auto shift = meetingShift(rule);
+    // The first place of each ring. A pole has one place, with one normal; the numbers have no gaps.
+    auto places = 0u;
+    auto firstPlace = std::vector<std::uint32_t>{};
+    firstPlace.reserve(parts + 1);
+    for (auto y = 0u; y <= parts; ++y)
+    {
+        const auto meets = shift >= 0 && y == parts;
+        firstPlace.push_back(meets ? 0 : places);
+        places += meets ? 0 : poles[y] != 0 ? 1 : columns;
+    }
     const auto place = [&](std::uint32_t x, std::uint32_t y)
     {
         const auto meets = shift >= 0 && y == parts;
-        return (meets ? 0 : y * columns) + (x + (meets ? static_cast<std::uint32_t>(shift) : 0)) % columns;
+        return firstPlace[y] + (poles[meets ? 0 : y] != 0 ? 0 : (x + (meets ? static_cast<std::uint32_t>(shift) : 0)) % columns);
     };
     const auto add = [&](std::uint32_t weld, std::uint32_t normalGroup, float u, float v)
     {
@@ -401,7 +432,10 @@ static void addCurve(const SweepRule& rule, double vPerPart, const std::vector<d
             add(firstWeld + place(x, y), firstGroup + place(x, y), static_cast<float>(x) / rule.sides, v);
         }
     }
-    const auto reverse = rule.section == SweepSection::Round; // the outside of a Round, the normal side of a Strip
+    // The outside of a Round and a Revolve, the upper side of a flat one, the normal side of a Strip.
+    const auto inside = rule.section == SweepSection::RevolveInside;
+    const auto outwards = rule.path == SweepPath::Flat && rule.pathRadius[0] < rule.pathRadius[1];
+    const auto reverse = rule.section != SweepSection::Strip && inside == outwards;
     for (auto y = 0u; y < parts; ++y)
     {
         for (auto x = 0u; x < rule.sides; ++x)
@@ -411,7 +445,6 @@ static void addCurve(const SweepRule& rule, double vPerPart, const std::vector<d
             triangle(a, c + 1, c, reverse);
         }
     }
-    const auto places = columns * (shift < 0 ? parts + 1 : parts);
     out->weldCount = firstWeld + places;
     out->normalGroupCount = firstGroup + places;
     for (auto end = 0u; end < (hasCaps(rule) ? 2u : 0u); ++end)
@@ -427,7 +460,7 @@ static void addCurve(const SweepRule& rule, double vPerPart, const std::vector<d
         out->normalGroupCount += rule.sides;
         for (auto x = 0u; x < rule.sides; ++x)
         {
-            triangle(center, center + 1 + x, center + 2 + x, end != 0);
+            triangle(center, center + 1 + x, center + 2 + x, (end != 0) != inside);
         }
     }
 }
@@ -436,6 +469,51 @@ auto sweepRepeats(const SweepRule& rule, const point_set::PointSet& path) -> dou
 {
     const auto start = std::clamp(double{rule.values[2]}, 0.0, 1.0), end = std::clamp(double{rule.values[3]}, 0.0, 1.0);
     return std::max(end - start, 0.0) * path.area() / rule.tileLength;
+}
+
+static auto curveAt(const float (&samples)[kLbSweepCurveSamples], double part) -> double
+{
+    const auto x = part * (kLbSweepCurveSamples - 1);
+    const auto i = std::min(static_cast<std::uint32_t>(x), kLbSweepCurveSamples - 2);
+    return samples[i] + (double{samples[i + 1]} - samples[i]) * (x - i);
+}
+
+// This point of a profile is on the axis whatever the radius is. `scale`: the radius curve there.
+static auto onAxis(const SweepRule& rule, const double (&position)[3], double scale) -> bool
+{
+    const auto narrow = rule.path != SweepPath::Line && std::abs(position[0]) < kLbSweepOnAxis && std::abs(position[2]) < kLbSweepOnAxis;
+    return narrow || (rule.path != SweepPath::Flat && scale < kLbSweepOnAxis);
+}
+
+// A point of the profile of a Revolve before it turns.
+struct Profile {
+    double x = 0, y = 0, z = 0;
+};
+
+static auto profileOf(const SweepRule& rule, const double (&position)[3], double radius, double scale) -> Profile
+{
+    const auto wide = radius * scale;
+    const auto off = onAxis(rule, position, scale) ? 0.0 : 1.0;
+    return rule.path == SweepPath::Line ? Profile{wide * off, position[1], 0} :
+        rule.path == SweepPath::Flat ? Profile{position[0] * off, wide, 0} :
+        Profile{position[0] * wide * off, position[1], position[2] * wide * off};
+}
+
+// The ring of a Revolve is one point, whatever changes while playing.
+static auto poleAt(const SweepRule& rule, const point_set::PointSet& path, std::uint32_t strip, double part, const point_set::CurveCorner* corner) -> bool
+{
+    if (!revolves(rule) || rule.moving != 0 || (rule.animated & 2u) != 0)
+    {
+        return false;
+    }
+    auto location = point_set::Location{};
+    auto frame = point_set::CurveFrame{};
+    if (corner == nullptr)
+    {
+        path.curveLocation(0, part, location, strip);
+    }
+    path.curveFrame(corner != nullptr ? corner->arrive : location, frame);
+    return onAxis(rule, frame.position, curveAt(rule.radiusCurve, part));
 }
 
 auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t step, std::uint32_t firstRing, Mesh& mesh) -> Result
@@ -463,6 +541,7 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
     topology->normalGroups.reserve(counts.vertices);
     uvs.reserve(counts.vertices);
     auto along = std::vector<double>{};
+    auto poles = std::vector<std::uint8_t>{};
     const auto repeat = rule.tile == 0 || changes ? 1.0 : sweepRepeats(rule, *path);
     eachCurve(rule, *path, [&](const SweepRule& one, std::uint32_t strip, std::uint32_t)
     {
@@ -470,11 +549,13 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
         const auto shares = rule.tile != 0 && rule.strips != 1;
         const auto share = !shares ? 1.0 : path->area() > 0 ? path->curveLength(strip) / path->area() : 0.0;
         along.clear();
-        eachRing(one, cutsRings(rule), *path, strip, given, [&](std::uint32_t, double, double part, const point_set::CurveCorner*)
+        poles.clear();
+        eachRing(one, cutsRings(rule), *path, strip, given, [&](std::uint32_t, double place, double part, const point_set::CurveCorner* corner)
         {
             along.push_back(part);
+            poles.push_back(poleAt(rule, *path, strip, place, corner) ? 1 : 0);
         });
-        addCurve(one, moves ? 1.0 : repeat * share, along, uvs, topology.get());
+        addCurve(one, moves ? 1.0 : repeat * share, along, poles, uvs, topology.get());
     });
     mesh.topology = std::move(topology);
     if (changes)
@@ -497,13 +578,6 @@ auto buildSweep(const SweepRule& rule, const GivenPoints& given, std::uint32_t s
     mesh.uvs = std::make_shared<const std::vector<Uv>>(std::move(uvs));
     mesh.path = std::move(path);
     return Result::Ok;
-}
-
-static auto curveAt(const float (&samples)[kLbSweepCurveSamples], double part) -> double
-{
-    const auto x = part * (kLbSweepCurveSamples - 1);
-    const auto i = std::min(static_cast<std::uint32_t>(x), kLbSweepCurveSamples - 2);
-    return samples[i] + (double{samples[i + 1]} - samples[i]) * (x - i);
 }
 
 void runRingV(const SweepRule& rule, const point_set::PointSet& path, const GivenPoints& given, double* out)
@@ -553,13 +627,14 @@ void runSweep(const SweepRule& rule, const point_set::PointSet& path, const Give
 {
     const auto start = std::clamp(double{rule.values[2]}, 0.0, 1.0);
     const auto end = std::clamp(double{rule.values[3]}, 0.0, 1.0);
-    const auto radius = end > start ? std::max(double{rule.values[0]}, 0.0) : 0.0;
+    const auto drawn = end > start;
+    const auto radius = !drawn ? 0.0 : rule.path == SweepPath::Flat ? double{rule.values[0]} : std::max(double{rule.values[0]}, 0.0);
     // A point of the section: how far it is along the binormal and the normal before the twist.
     double across[kLbMaxSweepSides + 1], up[kLbMaxSweepSides + 1];
     for (auto x = 0u; x <= rule.sides; ++x)
     {
         const auto angle = kLbSweepTurn * rule.sweepDegrees / 360 * (fullRound(rule) ? x % rule.sides : x) / rule.sides;
-        const auto round = rule.section == SweepSection::Round;
+        const auto round = rule.section != SweepSection::Strip;
         across[x] = round ? math::deterministic::cos(angle) : 2.0 * x / rule.sides - 1;
         up[x] = round ? math::deterministic::sin(angle) : 0.0;
     }
@@ -575,7 +650,7 @@ void runSweep(const SweepRule& rule, const point_set::PointSet& path, const Give
             auto leave = point_set::CurveFrame{};
             path.curveFrame(corner->arrive, frame);
             path.curveFrame(corner->leave, leave);
-            mitre = mitreOf(frame, leave);
+            mitre = revolves(rule) ? Mitre{} : mitreOf(frame, leave);
         }
         else
         {
@@ -585,9 +660,15 @@ void runSweep(const SweepRule& rule, const point_set::PointSet& path, const Give
         const auto wide = radius * curveAt(rule.radiusCurve, part);
         const auto twist = kLbSweepTurn / 360 * rule.values[1] * curveAt(rule.twistCurve, part);
         const auto c = math::deterministic::cos(twist), s = math::deterministic::sin(twist);
+        const auto profile = profileOf(rule, frame.position, radius, curveAt(rule.radiusCurve, part));
         const auto at = [&](double b, double n)
         {
             auto point = model::Vec3{};
+            if (revolves(rule))
+            {
+                const auto x = drawn ? profile.x : 0.0, z = drawn ? profile.z : 0.0;
+                return model::Vec3{static_cast<float>(x * b - z * n), static_cast<float>(profile.y), static_cast<float>(x * n + z * b)};
+            }
             for (auto axis = 0u; corner != nullptr && axis < 3; ++axis)
             {
                 point[axis] = static_cast<float>(frame.binormal[axis] * frame.scale[1] * b + frame.normal[axis] * frame.scale[0] * n);
@@ -605,7 +686,8 @@ void runSweep(const SweepRule& rule, const point_set::PointSet& path, const Give
         };
         for (auto x = 0u; x <= rule.sides; ++x)
         {
-            out[first + y * row + x] = at(wide * (across[x] * c - up[x] * s), wide * (across[x] * s + up[x] * c));
+            const auto size = revolves(rule) ? 1.0 : wide;
+            out[first + y * row + x] = at(size * (across[x] * c - up[x] * s), size * (across[x] * s + up[x] * c));
         }
         if (caps != 0 && (y == 0 || last))
         {

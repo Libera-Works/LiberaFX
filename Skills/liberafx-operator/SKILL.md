@@ -1420,6 +1420,13 @@ and refreshes the graph context before the next shared message.
   `twistCurve` are lists of keys (`{"time":0,"value":1,"interpolation":"linear"}`,
   time 0 to 1) that multiply `radius` and `twist`. `radius`, `twist`, `start`
   and `end` can be pins. Sample `DirectTornado`.
+  **Revolve** (`GeometryRevolve`) starts a branch too and turns a profile round
+  the up axis: `path` `upright` (`height`; `radiusOrHeight` × `radiusCurve` is
+  the distance from the axis), `flat` (`innerRadius` to `outerRadius`; they are
+  the height, which can be negative) or `pointSet` (a spline; a factor, use 1).
+  `segments` go along the profile and `sides` (3 to 128) round the axis;
+  `sweepDegrees` below 360 is a slice, `flipped` turns the faces. `radiusOrHeight`,
+  `twist`, `start` and `end` can be pins. Sample `DirectDomeBurst`.
 
 ## GPU particles
 
