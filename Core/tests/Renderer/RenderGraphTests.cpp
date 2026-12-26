@@ -440,6 +440,7 @@ void verifyCpuSpritePrepare(const std::filesystem::path& folder)
                 draw.materialSlots = slots;
                 draw.materialSlotCount = 18;
             }
+            draw.materialRandoms = index % 3 == 1; // #394: a material that reads no value: the same particles without them
         }
         return draws;
     };
@@ -467,6 +468,11 @@ void verifyCpuSpritePrepare(const std::filesystem::path& folder)
                 value.color[0] = draw.localTime;
                 value.color[1] = value.color[2] = value.color[3] = 1;
             }
+        }
+        if (draw.materialRandoms) {
+            auto values = std::vector<LiberaParticleMaterialValues>(draw.count);
+            require(host->cpuParticleReadMaterial({}, system, 0, values.data(), draw.count, written, slots) == Result::Ok, "Material read failed.");
+            for (const auto& value : values) randoms.push_back(value.standard[3]);
         }
         require(packCpuSpriteGpuParticles(program, particles.data(), draw.count, nullptr, 0, target.particles.data(),
             target.custom.data(), randoms.empty() ? nullptr : randoms.data()) == Result::Ok, "Packing failed.");

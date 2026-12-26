@@ -31,6 +31,7 @@ struct FLiberaProceduralScope::FImpl
         bool bSharedProgram = false;
         double LocalTime = 0;
         bool bReadsLodFade = false; // #285: the pixel program has the LOD Fade operation
+        bool bReadsCustom = true;   // #394: it reads a Custom value of the particle
         liberafx::procedural_adapter::Identity Key;
         std::shared_ptr<FResource> RetainedDependencies[LIBERA_PIXEL_MAX_TEXTURES];
         TUniquePtr<liberafx::procedural_adapter::Resource> Native;
@@ -89,6 +90,7 @@ struct FLiberaProceduralScope::FImpl
     static bool UploadProgram(FResource& resource, const std::vector<float>& rows)
     {
         resource.bReadsLodFade = liberafx::procedural_adapter::readsLodFade(resource.Native->definition());
+        resource.bReadsCustom = liberafx::procedural_adapter::particleRows(resource.Native->definition()) >= 2;
         constexpr auto width = static_cast<uint32>(liberafx::procedural::kLbProgramTextureWidth);
         const auto height = static_cast<uint32>(liberafx::procedural::programTextureHeight(rows.size() / 4));
         if (!resource.Program)
@@ -379,6 +381,11 @@ bool FLiberaProceduralScope::ReadsLodFade(const FString& resourceId) const
 {
     const auto found = Impl->Resources.find(resourceId);
     return found != Impl->Resources.end() && found->second->bReadsLodFade;
+}
+bool FLiberaProceduralScope::ReadsParticleValues(const FString& resourceId, bool timePerParticle) const
+{
+    const auto found = Impl->Resources.find(resourceId);
+    return found == Impl->Resources.end() || found->second->bReadsCustom || (timePerParticle && found->second->Native->usesTime());
 }
 bool FLiberaProceduralScope::IsEmptyModel(const FString& resourceId) const
 {

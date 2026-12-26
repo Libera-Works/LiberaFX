@@ -248,6 +248,9 @@ public:
     Result readMaterial(const std::uint8_t systemId[16], std::size_t first,
         LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
         const std::uint32_t* customSlots = nullptr, double blend = 1) const noexcept;
+    // #394: only what readMaterial writes to standard[3], for a material that reads no other value from the CPU.
+    Result readMaterialRandom(const std::uint8_t systemId[16], std::size_t first, float* randoms, std::size_t capacity,
+        std::size_t& written) const noexcept;
     // Render Graph input boundary: copies a bounded range (same order as read())
     // in simulation space. When customStride > 0, custom receives slots
     // 0..customStride-1 per particle (missing slots read 0).

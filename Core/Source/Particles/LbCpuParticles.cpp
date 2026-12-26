@@ -904,6 +904,23 @@ auto CpuParticleWorld::readRender(const std::uint8_t systemId[16], std::size_t f
     return Result::InvalidHandle;
 }
 
+auto CpuParticleWorld::readMaterialRandom(const std::uint8_t systemId[16], std::size_t first, float* randoms, std::size_t capacity,
+    std::size_t& written) const noexcept -> Result
+{
+    written = 0;
+    if (!systemId || !randoms || capacity == 0) return Result::InvalidArgument;
+    for (const auto& system : impl_->systems) {
+        if (std::memcmp(systemId, system->id.data(), 16) != 0) continue;
+        if (first > system->live) return Result::InvalidArgument;
+        const auto count = std::min(capacity, system->live - first);
+        for (auto index = std::size_t{}; index < count; ++index)
+            randoms[index] = gpu_point_set::particleRandom(particleSeed(system->seed, system->particleData.id[system->activeIndices[first + index]]));
+        written = count;
+        return Result::Ok;
+    }
+    return Result::InvalidHandle;
+}
+
 auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t first,
     LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written, const std::uint32_t* customSlots,
     double blend) const noexcept -> Result

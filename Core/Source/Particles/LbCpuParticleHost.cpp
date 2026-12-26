@@ -238,6 +238,20 @@ auto SpawnableHost::cpuParticleReadMaterial(const SpawnableScope& scope, const s
     return instance && instance->cpuParticles ? instance->cpuParticles->readMaterial(id, first, values, capacity, written, customSlots, impl_->renderBlend()) : Result::InvalidHandle;
 }
 
+auto SpawnableHost::cpuParticleReadMaterialRandom(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first,
+    float* randoms, std::size_t capacity, std::size_t& written) const noexcept -> Result
+{
+    written = 0;
+    if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    if (scope.kind == SpawnableScopeKind::Effect)
+        return impl_->cpuParticles ? impl_->cpuParticles->readMaterialRandom(id, first, randoms, capacity, written) : Result::InvalidHandle;
+    const auto state = impl_->findTemplate(scope.containerId);
+    const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
+    return instance && instance->cpuParticles ? instance->cpuParticles->readMaterialRandom(id, first, randoms, capacity, written) : Result::InvalidHandle;
+}
+
 auto SpawnableHost::cpuParticleReadMaterialCustom(const SpawnableScope& scope, const std::uint8_t id[16], std::size_t first,
     const std::uint32_t* slots, std::size_t slotCount, float* values,
     std::size_t capacity, std::size_t& written) const noexcept -> Result

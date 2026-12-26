@@ -54,6 +54,9 @@ public:
     void BindMovement(const FString& resourceId, UMaterialInstanceDynamic& material) const;
     bool IsEmptyModel(const FString& resourceId) const; // a model of this scope without triangles now: nothing to draw
     bool ReadsLodFade(const FString& resourceId) const; // #285: a Procedural Material with the LOD Fade operation
+    // #394: whether a CPU sprite's Procedural Material reads the particle values texture: a Custom value, or the local time
+    // where each particle carries its own. Colour, age, lifetime and Random come with the instance.
+    bool ReadsParticleValues(const FString& resourceId, bool timePerParticle) const;
     bool GetMaterialBinding(const FString& resourceId, FLiberaProceduralMaterialBinding& output) const;
     // timePerParticle: the draw carries the local time in its particle values (LiberaSpriteMaterials::SetLocalTime), not in
     // the material, so effects of any age draw with equal materials (#300).

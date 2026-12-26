@@ -418,6 +418,13 @@ double LargestAxis(const double* m)
 }
 }
 
+bool FLiberaSpawnableRenderState::FImpl::NeedsParticleValues(const FInstance& instance, const FCpuParticleDraw& system) const
+{
+    if (system.ProceduralMaterial.IsEmpty() || system.bModel) return false; // a model has them in its instances only
+    return !instance.Procedural || !system.TargetSlot.IsNone() || system.MaterialCustomSlots.Num() > 16 ||
+        instance.Procedural->ReadsParticleValues(system.ProceduralMaterial, CVarLiberaTimePerParticle.GetValueOnGameThread() != 0);
+}
+
 // #151 fix 2b / #394: how Core reads and packs one CPU sprite draw's live particles (LbCpuSpritePrepare.h) into `out`: the
 // GPU particle words, the procedural material values and (when `context` is given or the Position is the particle's own) the
 // auto-bounds position box and the CPU reach estimate. Core touches no engine object, so the shared effect world prepares
@@ -485,7 +492,9 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
     out.Extras.Reset();
     out.MaterialBytes.Reset();
     out.MaterialRows = 0;
-    if (!system.ProceduralMaterial.IsEmpty() && count > 0)
+    out.bValues = NeedsParticleValues(instance, system);
+    draw.materialRandoms = !system.ProceduralMaterial.IsEmpty() && !out.bValues;
+    if (out.bValues && count > 0)
     {
         draw.localTime = localTime;
         draw.materialSlots = system.MaterialCustomSlots.GetData();
@@ -558,6 +567,7 @@ FPreparedCpuSprite FPreparedCpuSprite::Copy() const
         FMemory::Memcpy(copy.MaterialBytes.Get(), MaterialBytes.Get(), bytes);
     }
     copy.MaterialRows = MaterialRows;
+    copy.bValues = bValues;
     copy.bBounds = bBounds;
     copy.Positions = Positions;
     copy.Reach = Reach;
@@ -623,6 +633,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Gpu);
     batch.bGpuSpritePrepared = true; // #256: prepared on the game's threads from the next shared frame on
     const auto procedural = !system.ProceduralMaterial.IsEmpty();
+    const auto values = NeedsParticleValues(instance, system);
     const auto localTime = instance.Procedural ? instance.Procedural->LocalTime() : 0.0f;
     // #256: the particles the game's threads read and packed for this draw (variant 0 only; the LOD Fade variants of
     // a transition read their own), else read and pack them here.
@@ -635,11 +646,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         if (instance.Prepared.IsValidIndex(systemIndex))
         {
             auto& item = instance.Prepared[systemIndex];
-            if (item.Preparation == Preparation && item.Count == count && (!procedural || item.LocalTime == localTime)) packed = &item;
+            if (item.Preparation == Preparation && item.Count == count && item.bValues == values && (!values || item.LocalTime == localTime)) packed = &item;
         }
     }
     const auto perView = placementViews.IsSplit();
-    if (perView && placementViews.Index > 0 && PerViewPacked && PerViewPacked->Count == count)
+    if (perView && placementViews.Index > 0 && PerViewPacked && PerViewPacked->Count == count && PerViewPacked->bValues == values)
     {
         own = PerViewPacked->Copy();
         packed = &own;
@@ -685,9 +696,14 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         member.bProcedural = true;
         member.ExtraCount = uint32(system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0);
         member.Extras.Reset();
+        member.MaterialData.Reset();
+        member.bValues = values;
+    }
+    if (batching && values)
+    {
+        auto& member = *batch.BatchMember;
         auto data = MakeShared<FLiberaCpuSpriteBatchMember::FMaterialData, ESPMode::ThreadSafe>();
         data->Count = count;
-        member.MaterialData.Reset();
         if (packed->MaterialBytes)
             data->Bytes = MoveTemp(packed->MaterialBytes);
         else if (packed->Materials.Num() == count)
@@ -699,7 +715,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
             return Fail(TEXT("CPU Sprite material values are missing."));
         member.MaterialData = data;
     }
-    else if (procedural)
+    else if (values)
     {
         // As on the CPU path: the particle values texture (row = particle index, channel 20) and the material random.
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_MaterialValues);
@@ -772,6 +788,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         if (!procedural)
         {
             member.bProcedural = false;
+            member.bValues = false;
             member.MaterialData.Reset();
             member.Extras.Reset();
             member.ExtraCount = 0;

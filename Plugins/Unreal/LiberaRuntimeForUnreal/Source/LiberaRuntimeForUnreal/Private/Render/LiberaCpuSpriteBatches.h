@@ -53,6 +53,7 @@ struct FLiberaCpuSpriteBatchMember
     // Shared and never changed once set (a new one each frame), so the render thread reads it while the game thread
     // moves on.
     bool bProcedural = false;
+    bool bValues = false; // #394: its program reads them; else there is no MaterialData and no values texture
     struct FMaterialData
     {
         TUniquePtr<uint8[]> Bytes;

@@ -520,6 +520,7 @@ struct FPreparedCpuSprite
     // Procedural materials without extra custom data: the particle values texture's bytes (MaterialRows rows).
     TUniquePtr<uint8[]> MaterialBytes;
     int32 MaterialRows = 0;
+    bool bValues = false; // #394: it has the material values its Procedural Material reads (NeedsParticleValues)
     bool bBounds = false; // Positions and Reach are this frame's (else the game thread computes them)
     liberafx::CpuSpriteGpuBox Positions;
     double Reach = -1;
@@ -784,6 +785,8 @@ struct FLiberaSpawnableRenderState::FImpl
         return system.ProceduralMaterial.IsEmpty() && !system.SpriteMaterial.Inputs.ContainsByPredicate(
             [](const auto& input) { return input.bMaterial && input.Source.IsValid(); });
     }
+    // #394: whether this draw's Procedural Material reads its particle values texture. The slot pass always has it.
+    bool NeedsParticleValues(const FInstance& instance, const FCpuParticleDraw& system) const;
     bool SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     // One CPU particle draw's batch (materials, evaluator, generated textures); #249 also for a LOD Fade variant.
     bool SpawnCpuBatch(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);

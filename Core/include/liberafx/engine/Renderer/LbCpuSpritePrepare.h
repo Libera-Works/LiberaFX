@@ -38,6 +38,8 @@ struct CpuSpritePrepareDraw final {
     std::uint32_t materialSlotCount = 16;
     float* extras = nullptr;
     float localTime = 0;
+    // Without materials: a Procedural Material that reads nothing from them (#394). Its Random still is the one they have.
+    bool materialRandoms = false;
 
     // Written by prepare(). When result is not Ok the destinations hold nothing useful.
     Result result = Result::NotReady;

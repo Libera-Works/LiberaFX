@@ -194,7 +194,7 @@ uint64 Shape(const FLiberaCpuSpriteBatchMember& member, bool single)
              static_cast<const void*>(member.Placement.Anchor.Get())}) hash = Mix(hash, uint64(reinterpret_cast<UPTRINT>(part)));
     hash = Mix(hash, uint64(member.Sprites ? member.Sprites->ChainHash() : 0));
     const auto& placement = member.Placement;
-    const int32 numbers[]{single ? 1 : 0, member.bProcedural ? 1 : 0, int32(member.ExtraCount), member.ExtraFloats, placement.bSorted ? 1 : 0,
+    const int32 numbers[]{single ? 1 : 0, (member.bProcedural ? 1 : 0) | (member.bValues ? 2 : 0), int32(member.ExtraCount), member.ExtraFloats, placement.bSorted ? 1 : 0,
         placement.Order, placement.Group, placement.Priority, int32(placement.BoundsMode), placement.LodEntry, int32(placement.Views.Index)};
     hash = MixBytes(hash, numbers, sizeof numbers);
     hash = MixBytes(hash, &placement.Padding, sizeof placement.Padding);
@@ -242,7 +242,7 @@ uint64 Key(const FLiberaCpuSpriteBatchMember& member)
     auto hash = uint64(member.Sprites ? member.Sprites->ChainHash() : 0);
     hash = Mix(hash, uint64(reinterpret_cast<UPTRINT>(member.Mesh.Get())));
     hash = Mix(hash, MaterialHash(member.Material.Get()));
-    hash = Mix(hash, (member.bProcedural ? 2u : 0u) | (uint64(member.ExtraCount) << 8));
+    hash = Mix(hash, (member.bProcedural ? 2u : 0u) | (member.bValues ? 4u : 0u) | (uint64(member.ExtraCount) << 8));
     const auto& placement = member.Placement;
     const int32 order[]{placement.bSorted ? 1 : 0, placement.Order, placement.Group, placement.Priority};
     hash = MixBytes(hash, order, sizeof order);
@@ -536,8 +536,12 @@ void Flush(UWorld* world)
             auto& values = batch.Values;
             auto total = 0;
             for (const auto& member : members) total += member->MaterialCount();
-            if (total != frame->Count) continue;
-            if (first.ExtraCount == 0)
+            if (first.bValues && total != frame->Count) continue;
+            if (!first.bValues)
+            {
+                // The particles' colour, age and random are in the instances; the material reads nothing else (#394).
+            }
+            else if (first.ExtraCount == 0)
             {
                 // The members' rows go to one texture: the render thread copies each member's values straight into the
                 // locked texture (one copy, as a separate draw's upload); nothing is copied here.

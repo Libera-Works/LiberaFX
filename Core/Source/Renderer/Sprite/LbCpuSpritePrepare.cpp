@@ -70,11 +70,14 @@ auto step(const CpuSpritePrepareDraw& draw, std::uint32_t offset, std::uint32_t 
             values[index].color[0] = draw.localTime;
             values[index].color[1] = values[index].color[2] = values[index].color[3] = 1;
         }
+    } else if (draw.materialRandoms) {
+        if (const auto result = complete(draw.host->cpuParticleReadMaterialRandom(draw.scope, draw.systemId, offset, randoms, count,
+                written)); result != Result::Ok) return result;
     }
     const auto stride = std::size_t{draw.program->customStride};
     if (const auto result = packCpuSpriteGpuParticles(*draw.program, particles, count, draw.customSlots ? custom : nullptr,
             draw.customSlots, draw.particles + offset * kLbCpuSpriteGpuParticleWords,
-            stride ? draw.custom + offset * stride : nullptr, draw.materials ? randoms : nullptr); result != Result::Ok) return result;
+            stride ? draw.custom + offset * stride : nullptr, draw.materials || draw.materialRandoms ? randoms : nullptr); result != Result::Ok) return result;
     if (draw.bounds) extend(piece.positions, cpuSpriteGpuPositionBox(particles, count, draw.rows));
     if (draw.reaches)
         piece.reach = std::max(piece.reach, cpuSpriteGpuSizeReach(*draw.program, particles, count, draw.sizeScale, draw.lengthScale));

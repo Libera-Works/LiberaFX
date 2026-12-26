@@ -642,6 +642,8 @@ public:
     Result cpuParticleReadMaterial(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
         LiberaParticleMaterialValues* values, std::size_t capacity, std::size_t& written,
         const std::uint32_t* customSlots = nullptr) const noexcept;
+    Result cpuParticleReadMaterialRandom(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
+        float* randoms, std::size_t capacity, std::size_t& written) const noexcept; // #394: standard[3] alone
     Result cpuParticleReadMaterialCustom(const SpawnableScope& scope, const std::uint8_t systemId[16], std::size_t first,
         const std::uint32_t* slots, std::size_t slotCount, float* values,
         std::size_t capacity, std::size_t& written) const noexcept;
