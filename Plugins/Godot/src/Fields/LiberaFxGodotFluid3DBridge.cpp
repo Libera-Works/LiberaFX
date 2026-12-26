@@ -21,7 +21,7 @@ using liberafx::gpu::Fluid3DDispatch;
 using liberafx::gpu::Fluid3DField;
 using liberafx::gpu::Fluid3DPass;
 
-// The fluid-3d module emits one GLSL source per kernel, in Fluid3DPass order (Collect, then the two FieldGrid last).
+// The fluid-3d module emits one GLSL source per kernel, in Fluid3DPass order (Collect, then the two FieldGrid, then the four of water).
 auto source(std::uint32_t kernel) noexcept -> const char*
 {
     namespace shaders = liberafx::gpu::shaders;
@@ -29,7 +29,8 @@ auto source(std::uint32_t kernel) noexcept -> const char*
         shaders::kLbFluid3DClear, shaders::kLbFluid3DInitializeWater, shaders::kLbFluid3DAdvectVelocity, shaders::kLbFluid3DApplyForces,
         shaders::kLbFluid3DDivergence, shaders::kLbFluid3DJacobi, shaders::kLbFluid3DProjectVelocity, shaders::kLbFluid3DAdvectState,
         shaders::kLbFluid3DPublish, shaders::kLbFluid3DOutput, shaders::kLbFluid3DCollect, shaders::kLbFluid3DFieldGrid,
-        shaders::kLbFluid3DFieldGridGpu};
+        shaders::kLbFluid3DFieldGridGpu, shaders::kLbFluid3DWaterSides, shaders::kLbFluid3DMoveWater, shaders::kLbFluid3DWaterNormal,
+        shaders::kLbFluid3DSharpenWater};
     return kernel < kLbKernelCount ? sources[kernel] : "";
 }
 

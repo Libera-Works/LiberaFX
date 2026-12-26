@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
         // Unreal 5.7 D3D12 totals after 2.2 s: density, smoke, water.
         static readonly double[][] Unreal =
         {
-            new[] { 913.629, 913.629, 0 }, new[] { 2999.060, 2999.060, 0 }, new[] { 77204.418, 0, 77204.418 },
+            new[] { 913.629, 913.629, 0 }, new[] { 2999.060, 2999.060, 0 }, new[] { 82533.839, 0, 82533.839 },
             new[] { 913.629, 913.629, 0 }, new[] { 586.421, 586.421, 0 }
         };
         static LiberaFxEffect[] effects;
@@ -217,8 +217,8 @@ namespace LiberaFx.Unity.Editor
                     Require(after.maxTemperature > 1e-2 && after.smoke > 1e-3, "Burning fuel heats the volume and makes smoke: " + report);
                     break;
                 case "Fluid3DWater":
-                    Require(initialWater[index] > 1 && Math.Abs(after.water - initialWater[index]) < .3 * initialWater[index],
-                        "Water volume stays within 30% after 2 s: " + report);
+                    Require(initialWater[index] > 1 && after.water > initialWater[index] && after.water < 1.1 * initialWater[index],
+                        "The water grows by what the source pours, and no more: " + report);
                     break;
                 default:
                     Require(after.density > 1e-3, name + " source injects density: " + report);

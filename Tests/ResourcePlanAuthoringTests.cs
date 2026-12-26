@@ -4,6 +4,7 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -17,8 +18,44 @@ namespace LiberaFx.Tests;
 
 internal static class ResourcePlanAuthoringTests
 {
+    // #498 gave side-view water other passes. A project whose water holds a saved copy of the built-in plan from before (this file was written by that
+    // version) plays as if it had none: the same program, no message, and the editor shows today's plan. A plan with a change of the user stays refused.
+    private static void PlanFromBefore()
+    {
+        var file = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests", "Fixtures", "Fluid", "WaterPlanBefore498.json");
+        var saved = GpuResourcePlanCompiler.Parse(File.ReadAllText(file));
+        var made = Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "FluidWater", "FluidWater.lfxproj")).Root;
+        var node = Fluid(made)!;
+        GraphSnapshot With(GpuResourcePlan? plan, Fluid2DModel model = Fluid2DModel.FreeSurface) => Change(made, item => GpuParticleEditorService.WithState(item,
+            GpuParticleEditorService.ReadState(item) with
+            {
+                Fluid2D = Fluid2DPresets.Create(model, 8, 8) with { PressureIterations = 1 },
+                FluidRenderer = new(Fluid2DPresets.RendererMaterial(model), 1), ResourcePlanDraft = plan
+            }));
+        GraphSnapshot Change(GraphSnapshot snapshot, Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => snapshot with
+        {
+            Nodes = [.. snapshot.Nodes.Select(item => item.Id == node.Id ? change(item) : item.ChildGraph is { } child ? item with { ChildGraph = Change(child, change) } : item)]
+        };
+        GraphNodeSnapshot? Fluid(GraphSnapshot snapshot) => snapshot.Nodes.Select(item => item.Kind == GpuParticleEditorService.FluidKind ? item :
+            item.ChildGraph is { } child ? Fluid(child) : null).FirstOrDefault(item => item is not null);
+        GpuEditorState State(GraphSnapshot snapshot) => GpuParticleEditorService.ReadState(LocalFieldTestGraphs.Find(snapshot, node.Id));
+        // The part of a package that the engines play; the card beside it is a copy for information, with the saved plan.
+        static byte[] Programs(GraphSnapshot snapshot) => GpuProgramDeliveryService.CreateExecutablePayload(GraphLayers.LocalField(snapshot)!.ChildGraph!);
+        var today = GpuParticleEditorService.ResourcePlan(State(With(null)));
+        Require(GpuResourcePlanCompiler.Serialize(saved) != GpuResourcePlanCompiler.Serialize(today), "The plan of water has changed.");
+        var past = State(With(saved));
+        Require(GpuParticleEditorService.ResourcePlanRuntimeSupported(past) && GpuParticleEditorService.Diagnostics(past).Count == 0 &&
+            GpuResourcePlanCompiler.Serialize(GpuParticleEditorService.ResourcePlan(past)) == GpuResourcePlanCompiler.Serialize(today),
+            "A saved copy of an older built-in plan is the built-in plan.");
+        _ = SpawnableGroupPackage.Compile(With(saved));
+        Require(Programs(With(saved)).AsSpan().SequenceEqual(Programs(With(null))), "The engines get the same program.");
+        Require(!GpuParticleEditorService.ResourcePlanRuntimeSupported(State(With(saved with { Passes = [.. saved.Passes.Skip(1)] }))) &&
+            !GpuParticleEditorService.ResourcePlanRuntimeSupported(State(With(saved, Fluid2DModel.Smoke))), "Another plan is refused as before.");
+    }
+
     public static void Run()
     {
+        PlanFromBefore();
         Console.WriteLine("Resource plan: opening form checks.");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = GpuParticleEditorService.CreateFluid(graph);

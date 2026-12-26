@@ -71,7 +71,8 @@ enum class Fluid2DPass {
     InitializeWater, ShallowWater, RenderFields, RenderColor,
     FieldGrid, // after a frame's steps while a Fluid Field reads it on the CPU (LbFluidField.h)
     FieldGridGpu, // and on the GPU
-    FlowMap // model 4: the texture into the velocity
+    FlowMap, // model 4: the texture into the velocity
+    MoveWater, WaterNormal, SharpenWater // model 1, in place of AdvectDye (docs/design/fluid-water.md)
 };
 struct Fluid2DDispatch {
     Fluid2DPass pass = Fluid2DPass::Clear;
@@ -211,7 +212,13 @@ inline auto makeFluid2DPlan(const Fluid2DSettings& settings, Fluid2DPlan& out) n
         std::swap(pressure, scratch);
     }
     add(Pass::ProjectVelocity, Field::Velocity, pressure, Field::VelocityScratch);
-    add(Pass::AdvectDye, Field::Dye, Field::VelocityScratch, Field::DyeScratch);
+    if (settings.model == 1)
+    {
+        add(Pass::MoveWater, Field::Dye, Field::VelocityScratch, Field::DyeScratch);
+        add(Pass::WaterNormal, Field::DyeScratch, Field::VelocityScratch, Field::Dye);
+        add(Pass::SharpenWater, Field::Dye, Field::None, Field::DyeScratch);
+    }
+    else add(Pass::AdvectDye, Field::Dye, Field::VelocityScratch, Field::DyeScratch);
     add(Pass::Publish, Field::VelocityScratch, Field::DyeScratch, Field::Velocity, Field::Dye);
     add(Pass::RenderDye, Field::Dye);
     add(Pass::RenderFields, Field::Velocity, Field::Dye);

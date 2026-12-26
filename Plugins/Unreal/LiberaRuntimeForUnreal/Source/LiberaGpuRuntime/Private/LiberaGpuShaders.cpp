@@ -25,6 +25,9 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaFluidRenderColorCS, "/LiberaGpu/Private/LiberaFlu
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFieldGridCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FieldGrid", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFieldGridGpuCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FieldGridGpu", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFlowMapCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FlowMap", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluidMoveWaterCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "MoveWater", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluidWaterNormalCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "WaterNormal", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluidSharpenWaterCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "SharpenWater", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlaneVS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfaceVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlanePS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfacePS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuRenderGraphCS, "/LiberaGpu/Private/LiberaGpuRenderGraph.usf", "Render", SF_Compute);
@@ -72,6 +75,10 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DOutputCS, "/LiberaGpu/Private/LiberaFluid3
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DCollectCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "Collect", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DFieldGridCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "FieldGrid", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DFieldGridGpuCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "FieldGridGpu", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DWaterSidesCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "WaterSides", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DMoveWaterCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "MoveWater", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DWaterNormalCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "WaterNormal", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DSharpenWaterCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "SharpenWater", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DTextureCopyCS, "/LiberaGpu/Private/LiberaFluid3DVolumeTexture.usf", "Copy", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DVolumeVS, "/LiberaGpu/Private/LiberaFluid3DVolume.usf", "VolumeVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DVolumePS, "/LiberaGpu/Private/LiberaFluid3DVolume.usf", "VolumePS", SF_Pixel);

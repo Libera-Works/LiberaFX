@@ -15,4 +15,8 @@ extern const char* const kLbFluid3DOutput;
 extern const char* const kLbFluid3DCollect;
 extern const char* const kLbFluid3DFieldGrid;
 extern const char* const kLbFluid3DFieldGridGpu;
+extern const char* const kLbFluid3DWaterSides;
+extern const char* const kLbFluid3DMoveWater;
+extern const char* const kLbFluid3DWaterNormal;
+extern const char* const kLbFluid3DSharpenWater;
 }

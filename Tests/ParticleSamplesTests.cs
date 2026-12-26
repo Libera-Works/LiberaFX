@@ -18,6 +18,10 @@ internal static class ParticleSamplesTests
             File.WriteAllBytes(Path.Combine(output, name + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
         }
+        // The engine checks of the amount of water: tanks that rock, without a source.
+        foreach (var volume in new[] { false, true })
+            File.WriteAllBytes(Path.Combine(output, (volume ? ParticleSamples.RockingTankName : ParticleSamples.RockingWaterName) + ".lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.RockingWater(volume))));
         // The figure of the animation samples, with the table of what happens when.
         File.Copy(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "Humanoid.glb"), Path.Combine(output, "Humanoid.glb"), true);
         // Libera.Runtime.SceneColour: the smoke that looks the same at every exposure.

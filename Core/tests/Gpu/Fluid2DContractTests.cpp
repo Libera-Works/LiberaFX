@@ -6,6 +6,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -43,6 +44,23 @@ auto verifyFluidContract(const char* fixture) -> void
         [](const auto& pass) { return pass.pass == Fluid2DPass::ProjectVelocity; });
     requireFluid(projection != plan.passes.data() + plan.count && projection->read1 == Fluid2DField::PressureScratch,
         "Odd pressure iteration projection uses the wrong ping-pong field.");
+    // Side-view water moves as amounts (docs/design/fluid-water.md): its passes stand between the projection and Publish, alias nothing, and the
+    // longest plan fits.
+    auto water = settings;
+    water.model = 1;
+    water.pressureIterations = 128;
+    auto waterPlan = Fluid2DPlan{};
+    requireFluid(makeFluid2DPlan(water, waterPlan) && waterPlan.count == 139, "The longest plan of water has another length.");
+    const Fluid2DPass order[] = {Fluid2DPass::ProjectVelocity, Fluid2DPass::MoveWater, Fluid2DPass::WaterNormal, Fluid2DPass::SharpenWater, Fluid2DPass::Publish};
+    for (auto index = 0u; index < std::size(order); ++index)
+        requireFluid(waterPlan.passes[3 + 128 + index].pass == order[index], "The passes of water are in another order.");
+    for (auto index = 0u; index < waterPlan.count; ++index)
+    {
+        const auto& pass = waterPlan.passes[index];
+        requireFluid(pass.pass != Fluid2DPass::AdvectDye, "Water is not carried like dye.");
+        for (const auto input : {pass.read0, pass.read1})
+            requireFluid(input == Fluid2DField::None || (input != pass.write0 && input != pass.write1), "A pass of water reads what it writes.");
+    }
     auto frame = Fluid2DFrame{};
     requireFluid(makeFluid2DFrame(settings, 0, frame) && frame.substeps == 0,
         "Zero delta must not dispatch the fluid source.");

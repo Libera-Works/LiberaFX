@@ -43,7 +43,7 @@ auto start(fluid3d_simulation::Simulation& run) -> void
     fluid3d_simulation::bound.Domain = fluid3d_simulation::Simulation::vector(c.domain);
     fluid3d_simulation::bound.Model = fluid3d_simulation::Simulation::vector(c.model);
     fluid3d_simulation::bound.Write0 = run.fields[std::size_t(gpu::Fluid3DField::State)].data();
-    fluid3d_draw::dispatch(kLbCells, kLbCells, kLbCells, 1, fluid3d_simulation::InitializeWaterMain);
+    dispatch(kLbCells, kLbCells, kLbCells, 1, fluid3d_simulation::InitializeWaterMain);
 }
 
 auto advance(fluid3d_simulation::Simulation& run) -> void
@@ -86,19 +86,67 @@ auto foot() -> void
     LIBERAFX_CHECK(most < 3);
 }
 
+// #484: water that is thrown about is the same amount after 2.5 s, to the last bit, and it has a surface instead of a haze. It kept 57 % of it in 4 s, and
+// lost 6 % where it stood.
+auto rocked() -> void
+{
+    auto settings = water(false);
+    settings.pressureIterations = 20;
+    // Pushed to one side for 1 s, then to the other: the sine of the time, times 5 m/s^2.
+    const auto card = [&](std::uint32_t index, std::uint32_t kind, float x, float strength, std::uint32_t a, std::uint32_t b) {
+        settings.forces[index].kind = kind;
+        settings.forces[index].x = x;
+        settings.forces[index].strength = strength;
+        settings.forces[index].inputA = a;
+        settings.forces[index].inputB = b;
+        settings.forceCount = index + 1;
+    };
+    card(0, 4, 0, 1, 0, 0);
+    card(1, 0, 3, 1, 0, 0);
+    card(2, 8, 0, 1, 1, 2);
+    card(3, 9, 0, 1, 3, 0);
+    card(4, 0, 5, 1, 0, 0);
+    card(5, 8, 0, 1, 4, 5);
+    auto run = fluid3d_simulation::Simulation(settings, kLbThreads);
+    start(run);
+    const auto before = volume(run);
+    for (auto frame = 0; frame < 150; ++frame) advance(run);
+    auto mixed = 0, least = kLbCells, most = 0;
+    for (auto z = 0; z < kLbCells; ++z)
+        for (auto x = 0; x < kLbCells; ++x)
+        {
+            auto full = 0;
+            for (auto y = 0; y < kLbCells; ++y)
+            {
+                const auto f = fraction(run, x, y, z);
+                mixed += f > 0.05f && f < 0.95f ? 1 : 0;
+                full += f > 0.5f ? 1 : 0;
+            }
+            least = std::min(least, full);
+            most = std::max(most, full);
+        }
+    const auto edge = float(mixed) / (kLbCells * kLbCells);
+    std::printf("a tank that is pushed from side to side: %.6f, then %.6f cells of water; %.2f cells of edge in a column; %d to %d cells high\n", before,
+        volume(run), edge, least, most);
+    LIBERAFX_CHECK(volume(run) == before);
+    LIBERAFX_CHECK(edge < 3.5f && most - least > 5);
+}
+
 // Closing thin air must not lift still water, nor fill a gap that the grid can hold.
 auto still() -> void
 {
-    // Ten full rows: a row that is half full is rounded up by the sharpening of the surface, today and before.
+    // The surface stands inside a cell.
     auto settings = water(false);
-    settings.initialWaterLevel = 10.0f / kLbCells;
+    settings.initialWaterLevel = 10.4f / kLbCells;
     auto pool = fluid3d_simulation::Simulation(settings, kLbThreads);
     start(pool);
     const auto before = volume(pool);
     for (auto frame = 0; frame < 60; ++frame) advance(pool);
     const auto after = volume(pool);
-    std::printf("a pool that stands for 2 s: %.0f, then %.0f cells of water\n", before, after);
-    LIBERAFX_CHECK(std::fabs(after - before) < 0.01 * before);
+    auto speed = 0.0f;
+    for (auto& cell : pool.fields[std::size_t(gpu::Fluid3DField::Velocity)]) speed = std::max(speed, length(cell.xyz()));
+    std::printf("a pool that stands for 1 s: %.6f, then %.6f cells of water; at most %.4f m/s\n", before, after, speed);
+    LIBERAFX_CHECK(after == before && speed < 0.02f);
     for (auto z = 1; z < kLbCells - 1; ++z)
         for (auto x = 1; x < kLbCells - 1; ++x) LIBERAFX_CHECK(fraction(pool, x, 12, z) < 0.05f && fraction(pool, x, 6, z) > 0.95f);
 }
@@ -160,6 +208,29 @@ auto rim() -> void
     std::printf("a white ground through a stream: %.2f in the middle, %.2f at the rim\n", middle, darkest);
     LIBERAFX_CHECK(middle > 0.6f && darkest < 0.6f * middle);
 }
+
+// Smoke and fire share the shader with water, and nothing of it changed them: these are their results from before #484, bit for bit. Another change of
+// theirs on purpose prints the new numbers here.
+auto others() -> void
+{
+    constexpr std::uint32_t expected[] = {0xf0bc5dd9, 0x17f286aa};
+    for (auto model = 0u; model < 2; ++model)
+    {
+        auto s = gpu::Fluid3DSettings{};
+        s.model = model;
+        s.width = s.height = s.depth = 16;
+        s.pressureIterations = 11;
+        s.vorticity = 3;
+        auto run = fluid3d_simulation::Simulation(s, kLbThreads);
+        for (auto step = 0; step < 40; ++step) run.step(1.0f / 120);
+        auto hash = std::uint32_t{2166136261u};
+        for (const auto field : {gpu::Fluid3DField::Velocity, gpu::Fluid3DField::State, gpu::Fluid3DField::Published})
+            for (const auto& cell : run.fields[std::size_t(field)])
+                for (const auto value : {cell.x, cell.y, cell.z, cell.w}) hash = (hash ^ asuint(value + 0.0f)) * 16777619u; // + 0: both zeros are one
+        std::printf("model %u: 0x%08x\n", model, hash);
+        LIBERAFX_CHECK(hash == expected[model]);
+    }
+}
 } // namespace fluid3d_water_tests
 
 int main()
@@ -168,6 +239,8 @@ int main()
     fluid3d_water_tests::thickness();
     fluid3d_water_tests::rim();
     fluid3d_water_tests::still();
+    fluid3d_water_tests::rocked();
     fluid3d_water_tests::foot();
+    fluid3d_water_tests::others();
     return 0;
 }

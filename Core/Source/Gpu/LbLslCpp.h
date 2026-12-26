@@ -15,6 +15,7 @@ namespace liberafx::gpu_reference
 using uint = std::uint32_t;
 
 struct float3;
+struct float2Ref;
 struct int2;
 struct int3;
 struct uint3;
@@ -32,7 +33,9 @@ struct float3
     float x = 0, y = 0, z = 0;
     float3() = default;
     float3(float a, float b, float c) : x(a), y(b), z(c) {}
+    float3(float a, const float2& v) : x(a), y(v.x), z(v.y) {}
     explicit float3(const int3& v);
+    inline float2Ref yz();
 };
 
 // Swizzles of two and three lanes that can be read and written (.xy = ..., .yzw += ...).
@@ -49,6 +52,8 @@ struct float2Ref
     }
     float2Ref& operator=(const float2Ref& v) { return *this = static_cast<float2>(v); }
 };
+
+inline float2Ref float3::yz() { return {y, z}; }
 
 struct float3Ref
 {

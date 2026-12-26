@@ -715,6 +715,15 @@
       "draws": true,
       "timeoutSeconds": 1200
     },
+    "LiberaFx.Unity.Editor.LiberaFluidWaterAmountVerification.Run": {
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run": {
       "group": true,
       "loop": true,

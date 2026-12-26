@@ -33,6 +33,9 @@ auto fluid2DComputeSource(liberafx::gpu::Fluid2DPass pass) noexcept -> const cha
     case Fluid2DPass::FieldGrid: return shaders::kLbFluid2DFieldGrid;
     case Fluid2DPass::FieldGridGpu: return shaders::kLbFluid2DFieldGridGpu;
     case Fluid2DPass::FlowMap: return shaders::kLbFluid2DFlowMap;
+    case Fluid2DPass::MoveWater: return shaders::kLbFluid2DMoveWater;
+    case Fluid2DPass::WaterNormal: return shaders::kLbFluid2DWaterNormal;
+    case Fluid2DPass::SharpenWater: return shaders::kLbFluid2DSharpenWater;
     }
     return "";
 }

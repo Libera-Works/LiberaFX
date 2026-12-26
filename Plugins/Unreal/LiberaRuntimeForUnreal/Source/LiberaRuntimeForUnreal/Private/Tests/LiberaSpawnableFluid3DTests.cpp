@@ -269,11 +269,9 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
         if (is(TEXT("Fluid3DWater")))
         {
             TestTrue(TEXT("The water box starts with water"), before.Water > 1);
-            // The fraction is advected semi-Lagrangian: not exact, but the volume must stay near its start.
-            TestTrue(TEXT("Water volume stays within 30% after 2 s"),
-                before.Water > 0 && FMath::Abs(after.Water - before.Water) <= before.Water * 0.3);
-            TestTrue(TEXT("Water does not climb (its centre of mass is not higher)"),
-                after.WaterHeight / FMath::Max(after.Water, 1.e-6) <= before.WaterHeight / FMath::Max(before.Water, 1.e-6) + 0.5);
+            TestTrue(TEXT("The water grows by what the source pours, and no more"), after.Water > before.Water && after.Water < before.Water * 1.1);
+            TestTrue(TEXT("The pool rises only by what the source pours"),
+                after.WaterHeight / FMath::Max(after.Water, 1.e-6) <= before.WaterHeight / FMath::Max(before.Water, 1.e-6) + 1.0);
         }
         if (is(TEXT("Fluid3DParticles")) || is(TEXT("Fluid3DWorldField")))
         {

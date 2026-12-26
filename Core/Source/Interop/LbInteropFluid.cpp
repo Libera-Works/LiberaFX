@@ -48,6 +48,8 @@ static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID == static_cast<int>(gpu::Fluid3DPas
 static_assert(LIBERA_FLUID2D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid2DPass::FieldGridGpu));
 static_assert(LIBERA_FLUID2D_PASS_FLOW_MAP == static_cast<int>(gpu::Fluid2DPass::FlowMap));
 static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid3DPass::FieldGridGpu));
+static_assert(LIBERA_FLUID2D_PASS_SHARPEN_WATER == static_cast<int>(gpu::Fluid2DPass::SharpenWater));
+static_assert(LIBERA_FLUID3D_PASS_SHARPEN_WATER == static_cast<int>(gpu::Fluid3DPass::SharpenWater));
 
 template <class Settings, class C>
 auto read(const C* settings, Settings& out) -> bool

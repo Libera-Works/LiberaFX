@@ -112,6 +112,10 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         case Fluid3DPass::Jacobi: AddLiberaFluid3DKernel<FLiberaFluid3DJacobiCS>(graph, parameters, groups, TEXT("Jacobi")); break;
         case Fluid3DPass::ProjectVelocity: AddLiberaFluid3DKernel<FLiberaFluid3DProjectVelocityCS>(graph, parameters, groups, TEXT("ProjectVelocity")); break;
         case Fluid3DPass::AdvectState: AddLiberaFluid3DKernel<FLiberaFluid3DAdvectStateCS>(graph, parameters, groups, TEXT("AdvectState")); break;
+        case Fluid3DPass::WaterSides: AddLiberaFluid3DKernel<FLiberaFluid3DWaterSidesCS>(graph, parameters, groups, TEXT("WaterSides")); break;
+        case Fluid3DPass::MoveWater: AddLiberaFluid3DKernel<FLiberaFluid3DMoveWaterCS>(graph, parameters, groups, TEXT("MoveWater")); break;
+        case Fluid3DPass::WaterNormal: AddLiberaFluid3DKernel<FLiberaFluid3DWaterNormalCS>(graph, parameters, groups, TEXT("WaterNormal")); break;
+        case Fluid3DPass::SharpenWater: AddLiberaFluid3DKernel<FLiberaFluid3DSharpenWaterCS>(graph, parameters, groups, TEXT("SharpenWater")); break;
         case Fluid3DPass::Publish: AddLiberaFluid3DKernel<FLiberaFluid3DPublishCS>(graph, parameters, groups, TEXT("Publish")); break;
         case Fluid3DPass::Output: AddLiberaFluid3DKernel<FLiberaFluid3DOutputCS>(graph, parameters, groups, TEXT("Output")); break;
         }

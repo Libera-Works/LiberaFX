@@ -76,7 +76,8 @@ inline constexpr std::int32_t kLbFluid3DFieldCount = 8;
 enum class Fluid3DPass {
     Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output,
     // The kernel index: 10 is Collect (dispatched by the engines, never in a plan). See LbFluidField.h.
-    FieldGrid = 11, FieldGridGpu
+    FieldGrid = 11, FieldGridGpu,
+    WaterSides, MoveWater, WaterNormal, SharpenWater // water, in place of AdvectState (docs/design/fluid-water.md)
 };
 
 struct Fluid3DDispatch {
@@ -189,7 +190,14 @@ inline auto makeFluid3DPlan(const Fluid3DSettings& settings, Fluid3DPlan& out) n
         std::swap(pressure, scratch);
     }
     add(Pass::ProjectVelocity, Field::Velocity, pressure, Field::VelocityScratch);
-    add(Pass::AdvectState, Field::State, Field::VelocityScratch, Field::StateScratch);
+    if (water)
+    {
+        add(Pass::WaterSides, Field::Velocity, pressure, Field::Divergence);
+        add(Pass::MoveWater, Field::State, Field::Divergence, Field::StateScratch);
+        add(Pass::WaterNormal, Field::StateScratch, Field::None, Field::State);
+        add(Pass::SharpenWater, Field::State, Field::Divergence, Field::StateScratch);
+    }
+    else add(Pass::AdvectState, Field::State, Field::VelocityScratch, Field::StateScratch);
     add(Pass::Publish, Field::VelocityScratch, Field::StateScratch, Field::Velocity, Field::State);
     add(Pass::Output, Field::Velocity, Field::State, Field::Published);
     out = plan;

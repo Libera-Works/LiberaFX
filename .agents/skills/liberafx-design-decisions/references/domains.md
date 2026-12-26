@@ -69,6 +69,9 @@ The general rules for domains (one job each, connected only through explicit dat
 - **Fluids and Flow Maps as Fields** (docs/design/fluid-fields.md, all as recommended): **Carry Field** is a card of its own, no pin on every card. GPU readers get a
   finer grid (64 x 64 x 64, 2D 256 x 256) than the CPU. What pushes a fluid is one input pin **Pushed by**, no list. Fluid 2D has **Depth**, 0 = any distance.
   `sampleFlowMap` and `sampleField` are gone: `worldField("Name:velocity", p)` reads every Field. A Flow Map Field is a fluid that stands still, for CPU and GPU.
+- **The water of a fluid moves only as amounts through the sides of its cells** (#484, #498; coordinator, 2026-12-26, by recommendation: `docs/design/fluid-water.md`).
+  Nothing fills or empties a cell by itself; only a source adds water, and a source that never stops fills the box. There is no setting for sharpness.
+  A new kernel for water keeps the sum to the last bit on the CPU, and `FluidWaterAmount` checks it in the three engines.
 
 ## Moving shapes and cut loops (2026-12-24)
 

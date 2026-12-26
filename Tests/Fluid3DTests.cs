@@ -110,6 +110,10 @@ public static class Fluid3DTests
         Require(waterPlan.Count(p => p.Pass == Fluid3DPass.Jacobi) == 40 && waterPlan.All(p => p.Pass != Fluid3DPass.Clear) &&
             waterPlan.Single(p => p.Pass == Fluid3DPass.ProjectVelocity).Read1 == Fluid3DField.Pressure,
             "Water warm-starts: an even Jacobi count ending in Pressure, no Clear.");
+        // #484: water moves as amounts, in the passes that LbFluid3D.h plans.
+        Require(waterPlan.Select(p => p.Pass).SkipWhile(p => p != Fluid3DPass.ProjectVelocity).SequenceEqual([Fluid3DPass.ProjectVelocity, Fluid3DPass.WaterSides,
+            Fluid3DPass.MoveWater, Fluid3DPass.WaterNormal, Fluid3DPass.SharpenWater, Fluid3DPass.Publish, Fluid3DPass.Output]) &&
+            waterPlan.All(p => (p.Read0 is null || p.Read0 != p.Write0) && (p.Read1 is null || p.Read1 != p.Write0)), "The passes of water.");
 
         // Resources: nine float4 buffers of every cell.
         var resources = Fluid3DCompiler.Resources(settings);

@@ -58,7 +58,7 @@ using liberafx::gpu::Fluid2DPlan;
 using liberafx::gpu::Fluid2DSettings;
 using liberafx::gpu::Fluid2DUniforms;
 
-constexpr auto kLbPassCount = 16u; // Fluid2DPass order, FlowMap last
+constexpr auto kLbPassCount = 19u; // Fluid2DPass order, SharpenWater last
 // The generated GLSL of the module: resources 0 to 5, the texture of a Flow Map, the constants.
 constexpr auto kLbSourceMapBinding = 6, kLbUniformBinding = 7;
 constexpr auto kLbFieldCount = 7u;

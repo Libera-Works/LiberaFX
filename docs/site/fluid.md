@@ -55,7 +55,7 @@ The Fluid Flow of a Fluid 2D shows five cards from top to bottom: **Grid and dom
 
 Changing model loads that preset's settings and clears its previous force nodes. Source coordinates are normalized; radius and depth use simulation-domain distance units. Leave **Output plane: Auto / On / Off** at Auto to use the dedicated renderer.
 
-Free-surface water is a grid simulation: splashes are transported water fractions. It does not create detached droplet geometry or a particle liquid solver. Shallow water represents one depth per horizontal cell; it cannot represent overturning waves. Fire emission is visualization, distinct from fuel consumption and temperature evolution.
+Free-surface water is a grid simulation: splashes are transported water fractions. It does not create detached droplet geometry or a particle liquid solver. The box is closed and no water gets lost, so a source that stays on fills the box after a while. Shallow water represents one depth per horizontal cell; it cannot represent overturning waves. Fire emission is visualization, distinct from fuel consumption and temperature evolution.
 
 ### In the engine
 
@@ -131,6 +131,8 @@ Changing model loads its preset at the current grid; force nodes are kept. Set t
 
 Water is a grid simulation. Splashes are transported water fractions: no detached droplets or particle liquid. For top-down shallow water, a Fluid 2D is cheaper.
 
+The box is closed on all sides, and the amount of water only grows while the source pours. A source that never stops fills the box. Set **Source stops after** to keep the level where you want it.
+
 ![Two fluids of water on a floor: a thin jet falls into a clear pool, and a thicker one throws up spray](images/fluid-3d-water.jpg)
 
 The volume is drawn by ray marching the box. **Ray march steps** (8 to 512) trades quality for cost. The simulation runs in buffers; at the end of each frame its result is copied into two half-precision 3D textures (velocity and density; temperature, smoke and water fraction), and the ray march reads them with hardware trilinear filtering. GPU particles that read the fluid still read the simulation's buffer, so they match CPU particles.
@@ -143,7 +145,7 @@ These samples are not files in `Assets/Samples`: ask AI Chat or an [MCP client](
 | --- | --- |
 | Fluid3DSmoke | Rising smoke |
 | Fluid3DFire | Burning fuel with temperature emission |
-| Fluid3DWater | Grid water filling the box |
+| Fluid3DWater | A jet that falls into a pool of grid water for 8 seconds, then the pool calms down |
 | Fluid3DParticles | GPU particles carried by the volume velocity, glowing by density |
 | Fluid3DThickSmoke | A dense puff of smoke, lit by the scene's main light, that ends by itself |
 | Fluid3DExplosion | A burst of fire that lights its own smoke from inside, and ends by itself |

@@ -8,11 +8,11 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # Stage Fluid3D*.lfxp (LiberaFx.Tests --particle-sample-fixtures <dir>) next to this script.
 
 # Unreal 5.7 D3D12 totals after 2.2 s (density, smoke, water).
-# The water runs at its real speed since #477 and closes over thin air since #474 (74305.466 before); Unity and Godot give 77230.844.
+# The water moves as amounts since #484: 78643.203 at the start, and what the source pours (77204.418 before, less than at the start).
 const UNREAL := {
 	"Fluid3DSmoke": {"density": 913.629, "smoke": 913.629, "water": 0.0},
 	"Fluid3DFire": {"density": 2999.060, "smoke": 2999.060, "water": 0.0},
-	"Fluid3DWater": {"density": 77204.418, "smoke": 0.0, "water": 77204.418},
+	"Fluid3DWater": {"density": 82533.839, "smoke": 0.0, "water": 82533.839},
 	"Fluid3DParticles": {"density": 913.629, "smoke": 913.629, "water": 0.0},
 	"Fluid3DWorldField": {"density": 586.421, "smoke": 586.421, "water": 0.0},
 }
@@ -93,9 +93,9 @@ func run() -> void:
 			"Fluid3DWater":
 				if not check(before.water > 1, "The water box starts with water"):
 					return
-				if not check(absf(after.water - before.water) < 0.3 * before.water, "Water volume stays within 30% after 2 s"):
+				if not check(after.water > before.water and after.water < 1.1 * before.water, "The water grows by what the source pours, and no more"):
 					return
-				if not check(after.height / after.water <= before.height / before.water + 0.5, "Water does not climb"):
+				if not check(after.height / after.water <= before.height / before.water + 1.0, "The pool rises only by what the source pours"):
 					return
 			_:
 				if not check(after.density > 1e-3, sample + " source injects density"):

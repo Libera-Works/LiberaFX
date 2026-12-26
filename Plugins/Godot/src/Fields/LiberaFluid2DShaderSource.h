@@ -18,4 +18,7 @@ extern const char* const kLbFluid2DRenderColor;
 extern const char* const kLbFluid2DFieldGrid;
 extern const char* const kLbFluid2DFieldGridGpu;
 extern const char* const kLbFluid2DFlowMap;
+extern const char* const kLbFluid2DMoveWater;
+extern const char* const kLbFluid2DWaterNormal;
+extern const char* const kLbFluid2DSharpenWater;
 }

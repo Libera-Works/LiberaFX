@@ -64,6 +64,16 @@ auto verifyFluid3DContract(const char* fixture) -> void
     const auto jacobi = std::count_if(waterPlan.passes.data(), waterPlan.passes.data() + waterPlan.count,
         [](const auto& pass) { return pass.pass == Fluid3DPass::Jacobi; });
     requireFluid3D(jacobi == 40, "Water must round its Jacobi count up to end in Pressure.");
+    // Water moves as amounts (docs/design/fluid-water.md): nothing aliases, and the longest plan fits.
+    water.pressureIterations = 128;
+    requireFluid3D(makeFluid3DPlan(water, waterPlan) && waterPlan.count == 138, "The longest plan of water has another length.");
+    for (auto index = 0u; index < waterPlan.count; ++index)
+    {
+        const auto& pass = waterPlan.passes[index];
+        requireFluid3D(pass.pass != Fluid3DPass::AdvectState, "Water is not carried like smoke.");
+        for (const auto input : {pass.read0, pass.read1})
+            requireFluid3D(input == Fluid3DField::None || (input != pass.write0 && input != pass.write1), "A pass of water reads what it writes.");
+    }
     auto largest = settings;
     largest.pressureIterations = 128;
     requireFluid3D(makeFluid3DPlan(largest, plan) && plan.count <= plan.passes.size(), "Largest plan fits.");

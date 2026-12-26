@@ -6,6 +6,7 @@
 // (docs/design/fluid-3d-light.md, 6). One scene at a time: the resources are globals, as in a shader.
 
 #include "../Math/LbFloatPolicy.h"
+#include "LbKernelDispatch.h"
 #include "LbLslCpp.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
 #include "liberafx/engine/Fields/LbFluid3DEvents.h"
@@ -16,7 +17,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <thread>
 #include <vector>
 
 // The parts of the shader language that LbLslCpp.h does not have and only these shaders use.
@@ -31,6 +31,7 @@ inline float3 max(const float3& a, const float3& b) { return {max(a.x, b.x), max
 inline float3 clamp(const float3& v, const float3& lo, const float3& hi) { return min(max(v, lo), hi); }
 inline float3 saturate(const float3& v) { return {saturate(v.x), saturate(v.y), saturate(v.z)}; }
 inline float3& operator*=(float3& a, float s) { return a = a * s; }
+inline float3 operator/(float s, const float3& a) { return {s / a.x, s / a.y, s / a.z}; }
 inline uint3 min(const uint3& a, const uint3& b) { return {min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)}; }
 inline float3 ceil(const float3& v) { return {ceil(v.x), ceil(v.y), ceil(v.z)}; }
 } // namespace liberafx::gpu_reference
@@ -114,20 +115,6 @@ inline auto storeLightGrid(const uint3& id, const float4& value) -> void { bound
 #undef LIBERA_LOAD
 #undef LIBERA_STORE
 #undef LIBERA_TRANSFORM
-
-// Runs kernel(id) for every cell, on a few threads.
-template <typename Kernel>
-auto dispatch(int w, int h, int d, int threads, const Kernel& kernel) -> void
-{
-    auto workers = std::vector<std::thread>{}; // #259 exempt: only tests include this header, no game does
-    for (auto worker = 0; worker < threads; ++worker)
-        workers.emplace_back([=, &kernel] {
-            for (auto z = worker; z < d; z += threads)
-                for (auto y = 0; y < h; ++y)
-                    for (auto x = 0; x < w; ++x) kernel(uint3(uint(x), uint(y), uint(z)));
-        });
-    for (auto& worker : workers) worker.join();
-}
 
 // The two passes of the light grid, in the engines' order.
 inline auto makeLightGrid(int x, int y, int z, int threads) -> void
@@ -277,8 +264,10 @@ struct Simulation final
             auto* kernel = pass.pass == Pass::Clear ? ClearMain : pass.pass == Pass::AdvectVelocity ? AdvectVelocityMain :
                 pass.pass == Pass::ApplyForces ? ApplyForcesMain : pass.pass == Pass::Divergence ? DivergenceMain :
                 pass.pass == Pass::Jacobi ? JacobiMain : pass.pass == Pass::ProjectVelocity ? ProjectVelocityMain :
+                pass.pass == Pass::WaterSides ? WaterSidesMain : pass.pass == Pass::MoveWater ? MoveWaterMain :
+                pass.pass == Pass::WaterNormal ? WaterNormalMain : pass.pass == Pass::SharpenWater ? SharpenWaterMain :
                 pass.pass == Pass::AdvectState ? AdvectStateMain : pass.pass == Pass::Publish ? PublishMain : OutputMain;
-            fluid3d_draw::dispatch(int(settings.width), int(settings.height), int(settings.depth), threads, kernel);
+            dispatch(int(settings.width), int(settings.height), int(settings.depth), threads, kernel);
         }
         time += delta;
     }
@@ -332,7 +321,7 @@ inline auto spray(const liberafx::gpu::Fluid3DSettings& settings, const liberafx
     bound.Published = published.data();
     records.assign(liberafx::gpu::fluid3DEventPoints(settings), LiberaParticle{});
     const auto blocks = liberafx::gpu::fluid3DEventBlocks(settings);
-    fluid3d_draw::dispatch(int(blocks[0]), int(blocks[1]), int(blocks[2]), threads, [](const uint3& id) { SprayMain(id); });
+    dispatch(int(blocks[0]), int(blocks[1]), int(blocks[2]), threads, [](const uint3& id) { SprayMain(id); });
     return records;
 }
 } // namespace liberafx::gpu_reference::fluid3d_events

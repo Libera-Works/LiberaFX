@@ -160,7 +160,7 @@ auto simulated() -> void
         fluid3d_simulation::bound.Domain = fluid3d_simulation::Simulation::vector(c.domain);
         fluid3d_simulation::bound.Model = fluid3d_simulation::Simulation::vector(c.model);
         fluid3d_simulation::bound.Write0 = run.fields[std::size_t(gpu::Fluid3DField::State)].data();
-        fluid3d_draw::dispatch(32, 32, 32, 1, fluid3d_simulation::InitializeWaterMain);
+        dispatch(32, 32, 32, 1, fluid3d_simulation::InitializeWaterMain);
     };
     const auto advance = [&](fluid3d_simulation::Simulation& run, std::uint32_t frame) {
         auto plan = gpu::Fluid3DFrame{};

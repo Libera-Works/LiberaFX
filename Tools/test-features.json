@@ -3154,7 +3154,17 @@
         "Tests/FluidInspectorRoutingTests.cs",
         "Tests/ResourcePlanAuthoringTests.cs",
         "Core/tests/Gpu/Fluid2DContractTests.cpp",
+        "Core/tests/Gpu/Fluid2DWaterTests.cpp",
+        "Core/Source/Gpu/Fluid2DReference.cmake",
+        "Core/Source/Gpu/LbFluid2DReference.h",
+        "Core/Source/Gpu/LbKernelDispatch.h",
+        "Tests/Fixtures/Fluid/**",
+        "docs/design/fluid-water.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWindTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWaterTests.cpp",
+        "Plugins/Godot/Tests/fluid_water_amount_smoke.gd",
+        "Plugins/Unity/Editor/Tests/Fields/LiberaFluidWaterAmountVerification.cs",
+        "Editor/Services/Samples/ParticleSamples.RockingWater.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidPlaceTests.cpp",
         "Plugins/Godot/Tests/fluid_2d_*.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluid2D*.cs",
@@ -3165,7 +3175,7 @@
       "ui": ["--fluid-2d"],
       "tests": {
         "dotnet": ["--fluid-2d", "--fluid-material"],
-        "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_contract_fixture_tests"],
+        "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_water_tests", "liberafx_fluid2d_contract_fixture_tests"],
         "unreal": [
           "Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer",
           "Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer",
@@ -3173,6 +3183,7 @@
           "Libera.Runtime.SceneColour",
           "Libera.Runtime.Spawnable.Fluid2DCompilerFixtures",
           "Libera.Runtime.Spawnable.Fluid2DPlace",
+          "Libera.Runtime.Spawnable.FluidWaterAmount",
           "Libera.Runtime.Spawnable.FluidWind"
         ],
         "godot": [
@@ -3185,7 +3196,8 @@
           "fluid_2d_models_smoke",
           "fluid_2d_place_smoke",
           "fluid_2d_vorticity_smoke",
-          "fluid_2d_wind_smoke"
+          "fluid_2d_wind_smoke",
+          "fluid_water_amount_smoke"
         ],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run",
@@ -3200,6 +3212,7 @@
           "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run", "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.RunUrp",
           "LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaFluidWaterAmountVerification.Run",
           "LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run"
         ]
       },
@@ -3237,6 +3250,8 @@
         "Core/include/liberafx/engine/Fields/LbFluid3DLight.h",
         "Core/Source/Gpu/Fluid3DReference.cmake",
         "Core/Source/Gpu/LbFluid3DReference.h",
+        "Core/Source/Gpu/LbKernelDispatch.h",
+        "docs/design/fluid-water.md",
         "Editor/Services/Samples/ParticleSamples.LitFluid.cs",
         "Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs",
         "Editor/Views/Gpu/GpuWorkspaceView.Fluid3DLight.cs",
@@ -3269,9 +3284,9 @@
       "tests": {
         "dotnet": ["--fluid-3d", "--world-fields"],
         "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_water_tests", "liberafx_fluid3d_contract_fixture_tests"],
-        "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField", "Libera.Runtime.VisualDecalSoft"],
-        "godot": ["fluid_3d_camera_smoke", "fluid_3d_light_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke", "visual_decal_soft_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin"]
+        "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.Runtime.Spawnable.FluidWaterAmount", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField", "Libera.Runtime.VisualDecalSoft"],
+        "godot": ["fluid_3d_camera_smoke", "fluid_3d_light_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke", "fluid_water_amount_smoke", "visual_decal_soft_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run", "LiberaFx.Unity.Editor.LiberaFluidWaterAmountVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin"]
       },
       "smoke": {
         "dotnet": ["--fluid-3d"],

@@ -76,7 +76,9 @@ public enum Fluid2DField
 public enum Fluid2DPass
 {
     Clear, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectDye, Publish, RenderDye,
-    InitializeWater, ShallowWater, RenderFields, RenderColor, FlowMap
+    InitializeWater, ShallowWater, RenderFields, RenderColor,
+    // The numbers of the kernels (liberafx::gpu::Fluid2DPass); the engines dispatch 13 and 14, the Field grids, themselves.
+    FlowMap = 15, MoveWater, WaterNormal, SharpenWater
 }
 
 public sealed record Fluid2DResource(string Id, string Kind, string Format, uint Width, uint Height, ulong Bytes);
@@ -185,7 +187,10 @@ public static class Fluid2DCompiler
         return resources.AsReadOnly();
     }
 
-    public static IReadOnlyList<Fluid2DDispatch> Step(Fluid2DSettings settings)
+    public static IReadOnlyList<Fluid2DDispatch> Step(Fluid2DSettings settings) => Step(settings, false);
+
+    // beforeWaterMoved: the steps of side-view water until #498, for a plan that a project saved then.
+    private static IReadOnlyList<Fluid2DDispatch> Step(Fluid2DSettings settings, bool beforeWaterMoved)
     {
         Validate(settings);
         if (settings.Model == Fluid2DModel.FlowMap) return [new(Fluid2DPass.FlowMap, Write0: Fluid2DField.Velocity, Write1: Fluid2DField.Dye)];
@@ -214,7 +219,13 @@ public static class Fluid2DCompiler
             (pressure, scratch) = (scratch, pressure);
         }
         passes.Add(new(Fluid2DPass.ProjectVelocity, Fluid2DField.Velocity, pressure, Fluid2DField.VelocityScratch));
-        passes.Add(new(Fluid2DPass.AdvectDye, Fluid2DField.Dye, Fluid2DField.VelocityScratch, Fluid2DField.DyeScratch));
+        if (settings.Model == Fluid2DModel.FreeSurface && !beforeWaterMoved)
+        {
+            passes.Add(new(Fluid2DPass.MoveWater, Fluid2DField.Dye, Fluid2DField.VelocityScratch, Fluid2DField.DyeScratch));
+            passes.Add(new(Fluid2DPass.WaterNormal, Fluid2DField.DyeScratch, Fluid2DField.VelocityScratch, Fluid2DField.Dye));
+            passes.Add(new(Fluid2DPass.SharpenWater, Fluid2DField.Dye, Write0: Fluid2DField.DyeScratch));
+        }
+        else passes.Add(new(Fluid2DPass.AdvectDye, Fluid2DField.Dye, Fluid2DField.VelocityScratch, Fluid2DField.DyeScratch));
         passes.Add(new(Fluid2DPass.Publish, Fluid2DField.VelocityScratch, Fluid2DField.DyeScratch,
             Fluid2DField.Velocity, Fluid2DField.Dye));
         passes.Add(new(Fluid2DPass.RenderDye, Fluid2DField.Dye));
@@ -266,7 +277,18 @@ public static class Fluid2DCompiler
     }
 
     /// <summary>One substep, with versioned field contents and an explicit visualization consumer.</summary>
-    public static GpuResourcePlan ResourcePlan(Fluid2DSettings settings)
+    public static GpuResourcePlan ResourcePlan(Fluid2DSettings settings) => ResourcePlan(settings, false);
+
+    /// <summary>Whether a saved plan is the built-in one, today's or that of side-view water until #498 (docs/design/fluid-water.md): both play as the
+    /// built-in plan of today.</summary>
+    public static bool IsBuiltInPlan(GpuResourcePlan plan, Fluid2DSettings settings)
+    {
+        var saved = GpuResourcePlanCompiler.Serialize(plan);
+        return saved == GpuResourcePlanCompiler.Serialize(ResourcePlan(settings, false)) ||
+            settings.Model == Fluid2DModel.FreeSurface && saved == GpuResourcePlanCompiler.Serialize(ResourcePlan(settings, true));
+    }
+
+    private static GpuResourcePlan ResourcePlan(Fluid2DSettings settings, bool beforeWaterMoved)
     {
         Validate(settings);
         var resources = Enum.GetValues<Fluid2DField>().Select(field => new GpuFlowResource
@@ -298,7 +320,7 @@ public static class Fluid2DCompiler
         });
         var versions = resources.ToDictionary(r => r.Id, _ => 0u, StringComparer.Ordinal);
         var passes = new List<GpuResourcePass>();
-        foreach (var dispatch in Step(settings))
+        foreach (var dispatch in Step(settings, beforeWaterMoved))
         {
             var uses = new List<GpuResourceUse>();
             if (dispatch.Read0 is { } read0) Read("Read0", read0);

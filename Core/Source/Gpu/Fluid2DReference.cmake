@@ -1,0 +1,27 @@
+# Writes Fluid2D.lsl and what it needs as C++ for LbFluid2DReference.h: Fluid 2D on the CPU, without an engine. Not part of the runtime library.
+# Called by tests/cmake/fluid-2d.cmake, or alone:
+#   cmake -DSHADERS=<Core/Shared/Shaders> -DTARGET=<folder> -P Fluid2DReference.cmake
+include("${CMAKE_CURRENT_LIST_DIR}/LslToCpp.cmake")
+function(liberafx_fluid2d_reference shaders target)
+    foreach(shader GpuShared/LiberaMath GpuShared/Random Fluid2D/Fluid2D)
+        get_filename_component(name "${shader}" NAME)
+        liberafx_lsl_as_cpp("${shaders}/${shader}.lsl" text)
+        if(name STREQUAL "Fluid2D")
+            # What LbLslCpp.h spells in another way: a cell from the first two of three numbers, and a colour.
+            string(REPLACE "int2(id.xy())" "int2(int(id.x), int(id.y))" text "${text}")
+            string(REPLACE "float2(id.xy())" "float2(float(id.x), float(id.y))" text "${text}")
+            string(REPLACE "outputColor.rgb /= max(outputColor.a," "outputColor.xyz() /= max(outputColor.w," text "${text}")
+            set(line "LIBERA_INSERT(colorRow)")
+            string(FIND "${text}" "${line}" found)
+            if(found EQUAL -1)
+                message(FATAL_ERROR "Fluid2D.lsl has changed: ${line} is not there.")
+            endif()
+            string(REPLACE "${line}" "int2 colorCell = cell;" text "${text}")
+        endif()
+        file(WRITE "${target}/${name}.lsl.inl" "${text}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shaders}/${shader}.lsl")
+    endforeach()
+endfunction()
+if(CMAKE_SCRIPT_MODE_FILE)
+    liberafx_fluid2d_reference("${SHADERS}" "${TARGET}")
+endif()

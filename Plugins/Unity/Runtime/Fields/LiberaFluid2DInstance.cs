@@ -15,7 +15,8 @@ namespace LiberaFx.Unity
             "Clear", "AdvectVelocity", "ApplyForces",
             "Divergence", "Jacobi", "ProjectVelocity",
             "AdvectDye", "Publish", "RenderDye",
-            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid", "FieldGridGpu", "FlowMap"
+            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid", "FieldGridGpu", "FlowMap",
+            "MoveWater", "WaterNormal", "SharpenWater"
         };
         private static readonly int GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
             SourceId = Shader.PropertyToID("_Source"), ForceId = Shader.PropertyToID("_Force"), ColorId = Shader.PropertyToID("_Color"),

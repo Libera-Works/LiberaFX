@@ -64,7 +64,11 @@
     { "name": "FieldGrid", "threads": [8, 8, 1] },
     // The same for GPU readers, finer.
     { "name": "FieldGridGpu", "threads": [8, 8, 1] },
-    { "name": "FlowMap", "threads": [8, 8, 1] }
+    { "name": "FlowMap", "threads": [8, 8, 1] },
+    // Side-view water in place of AdvectDye (docs/design/fluid-water.md).
+    { "name": "MoveWater", "threads": [8, 8, 1] },
+    { "name": "WaterNormal", "threads": [8, 8, 1] },
+    { "name": "SharpenWater", "threads": [8, 8, 1] }
   ],
   "profiles": {
     "compute": {

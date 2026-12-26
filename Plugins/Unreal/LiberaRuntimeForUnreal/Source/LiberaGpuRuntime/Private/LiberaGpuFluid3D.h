@@ -73,6 +73,10 @@ LIBERA_FLUID3D_KERNEL(Output)
 LIBERA_FLUID3D_KERNEL(Collect)
 LIBERA_FLUID3D_KERNEL(FieldGrid)
 LIBERA_FLUID3D_KERNEL(FieldGridGpu)
+LIBERA_FLUID3D_KERNEL(WaterSides)
+LIBERA_FLUID3D_KERNEL(MoveWater)
+LIBERA_FLUID3D_KERNEL(WaterNormal)
+LIBERA_FLUID3D_KERNEL(SharpenWater)
 #undef LIBERA_FLUID3D_KERNEL
 
 // Published -> the two volume textures (generated from Core/Shared/Shaders/Fluid3DVolumeTexture).

@@ -343,6 +343,18 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
                 AddLiberaFluidComputePass(graph, advectDyeShader, dispatch, uniforms, fields, output,
                     FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.AdvectDye"), worldFields);
                 break;
+            case Fluid2DPass::MoveWater:
+                AddLiberaFluidComputePass(graph, TShaderMapRef<FLiberaFluidMoveWaterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), dispatch, uniforms,
+                    fields, output, FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.MoveWater"), worldFields);
+                break;
+            case Fluid2DPass::WaterNormal:
+                AddLiberaFluidComputePass(graph, TShaderMapRef<FLiberaFluidWaterNormalCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), dispatch, uniforms,
+                    fields, output, FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.WaterNormal"), worldFields);
+                break;
+            case Fluid2DPass::SharpenWater:
+                AddLiberaFluidComputePass(graph, TShaderMapRef<FLiberaFluidSharpenWaterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), dispatch, uniforms,
+                    fields, output, FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.SharpenWater"), worldFields);
+                break;
             case Fluid2DPass::Publish:
                 AddLiberaFluidComputePass(graph, publishShader, dispatch, uniforms, fields, output,
                     FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Publish"), worldFields);

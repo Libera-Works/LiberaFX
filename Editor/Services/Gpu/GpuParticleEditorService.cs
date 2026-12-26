@@ -914,12 +914,12 @@ public static class GpuParticleEditorService
         return state.Fluid2D is { } fluid ? Fluid2DCompiler.Metadata(fluid)
             : Compile(state).GetExportMetadata();
     }
-    public static GpuResourcePlan ResourcePlan(GpuEditorState state) => state.ResourcePlanDraft ??
-        (state.Fluid2D is { } fluid ? Fluid2DCompiler.ResourcePlan(fluid) : new GpuResourcePlan());
+    // A saved copy of the built-in plan, also of an older one, shows and plays today's.
+    public static GpuResourcePlan ResourcePlan(GpuEditorState state) =>
+        state.Fluid2D is { } fluid && ResourcePlanRuntimeSupported(state) ? Fluid2DCompiler.ResourcePlan(fluid) : state.ResourcePlanDraft ?? new GpuResourcePlan();
 
     public static bool ResourcePlanRuntimeSupported(GpuEditorState state) => state.ResourcePlanDraft is null ||
-        state.Fluid2D is { } fluid && GpuResourcePlanCompiler.Serialize(state.ResourcePlanDraft) ==
-            GpuResourcePlanCompiler.Serialize(Fluid2DCompiler.ResourcePlan(fluid));
+        state.Fluid2D is { } fluid && Fluid2DCompiler.IsBuiltInPlan(state.ResourcePlanDraft, fluid);
 
     private static string ValidateCustomAttributeId(string? raw)
     {

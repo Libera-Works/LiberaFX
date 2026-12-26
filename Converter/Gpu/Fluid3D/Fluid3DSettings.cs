@@ -144,7 +144,9 @@ public enum Fluid3DField
 
 public enum Fluid3DPass
 {
-    Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output
+    Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output,
+    // The numbers of the kernels (liberafx::gpu::Fluid3DPass); the engines dispatch 10 to 12 themselves.
+    WaterSides = 13, MoveWater, WaterNormal, SharpenWater
 }
 
 public sealed record Fluid3DDispatch(Fluid3DPass Pass, Fluid3DField? Read0 = null,
@@ -310,7 +312,14 @@ public static class Fluid3DCompiler
             (pressure, scratch) = (scratch, pressure);
         }
         passes.Add(new(Fluid3DPass.ProjectVelocity, Fluid3DField.Velocity, pressure, Fluid3DField.VelocityScratch));
-        passes.Add(new(Fluid3DPass.AdvectState, Fluid3DField.State, Fluid3DField.VelocityScratch, Fluid3DField.StateScratch));
+        if (settings.Model == Fluid3DModel.Water)
+        {
+            passes.Add(new(Fluid3DPass.WaterSides, Fluid3DField.Velocity, pressure, Fluid3DField.Divergence));
+            passes.Add(new(Fluid3DPass.MoveWater, Fluid3DField.State, Fluid3DField.Divergence, Fluid3DField.StateScratch));
+            passes.Add(new(Fluid3DPass.WaterNormal, Fluid3DField.StateScratch, Write0: Fluid3DField.State));
+            passes.Add(new(Fluid3DPass.SharpenWater, Fluid3DField.State, Fluid3DField.Divergence, Fluid3DField.StateScratch));
+        }
+        else passes.Add(new(Fluid3DPass.AdvectState, Fluid3DField.State, Fluid3DField.VelocityScratch, Fluid3DField.StateScratch));
         passes.Add(new(Fluid3DPass.Publish, Fluid3DField.VelocityScratch, Fluid3DField.StateScratch,
             Fluid3DField.Velocity, Fluid3DField.State));
         passes.Add(new(Fluid3DPass.Output, Fluid3DField.Velocity, Fluid3DField.State, Fluid3DField.Published));

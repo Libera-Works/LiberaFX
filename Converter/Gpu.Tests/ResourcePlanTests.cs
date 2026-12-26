@@ -145,6 +145,11 @@ internal static partial class Program
                     (iterations % 2 == 1 ? "PressureScratch" : "Pressure"), "Resource graph must retain pressure ping-pong parity.");
                 Check(Fluid2DCompiler.Metadata(settings).ResourcePlan?.OwnedBytes == compiled.OwnedBytes,
                     "Actual fluid exports must contain the compiled resource contract.");
+                // #498: the plan of side-view water compiles too, and its passes stand between the projection and Publish.
+                var water = Fluid2DPresets.Create(Fluid2DModel.FreeSurface, 24, 40) with { PressureIterations = iterations };
+                var operations = GpuResourcePlanCompiler.Compile(Fluid2DCompiler.ResourcePlan(water)).Passes.Select(p => p.Operation).ToList();
+                Check(operations.SkipWhile(o => o != "ProjectVelocity").Take(5).SequenceEqual(["ProjectVelocity", "MoveWater", "WaterNormal", "SharpenWater", "Publish"]) &&
+                    !operations.Contains("AdvectDye"), "Water moves as amounts.");
             }
         });
 

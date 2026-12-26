@@ -363,6 +363,8 @@ public static partial class ParticleSamples
         var root = new Builder();
         var model = name switch { "Fluid3DFire" => Fluid3DModel.Combustion, "Fluid3DWater" => Fluid3DModel.Water, _ => Fluid3DModel.Smoke };
         var settings = Fluid3DPresets.Create(model);
+        // The box is closed, so a source that never stops fills it.
+        if (model == Fluid3DModel.Water) settings = settings with { SourceSeconds = 8 };
         var producer = root.Add("Fluid3D", name switch
         {
             "Fluid3DFire" => "Fluid 3D fire", "Fluid3DWater" => "Fluid 3D water", _ => "Fluid 3D smoke"
@@ -388,9 +390,9 @@ public static partial class ParticleSamples
             "Fluid3DFire" => "Fluid3DFire · fuel burns above the ignition temperature, heats the air and leaves smoke.\n" +
                 "64³ cells in a 1 m box. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.\n" +
                 "燃料が燃えて温度が上がり、煙を残す 3D の炎です。",
-            "Fluid3DWater" => "Fluid3DWater · grid water: the lower 30 % of the box starts full and a source pours in from above.\n" +
+            "Fluid3DWater" => "Fluid3DWater · grid water: the lower 30 % of the box starts full, and a source pours in from above for 8 seconds.\n" +
                 "The surface is drawn at fraction 0.5 with Fresnel and foam. Preview: 60 FPS, frames 0–600.\n" +
-                "下から 3 割が水で満たされ、上から水が注がれます。",
+                "下から 3 割が水で満たされ、上から 8 秒間、水が注がれます。",
             "Fluid3DParticles" => "Fluid3DParticles · Fluid 3D fields → GPU particles\n" +
                 "Particles read the smoke's volume velocity and density: the flow carries them and they glow where the smoke is dense.\n" +
                 "パーティクルが Fluid 3D の速度と密度を読み、煙に乗って濃い所で明るくなります。",

@@ -77,7 +77,8 @@ namespace LiberaFx.Unity
         // module's kernels in LIBERA_FLUID3D_PASS_* order (10 is Collect, dispatched by the engine).
         internal const int FieldCount = 8;
         internal static readonly string[] Kernels =
-            { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect", "FieldGrid", "FieldGridGpu" };
+            { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect", "FieldGrid", "FieldGridGpu",
+                "WaterSides", "MoveWater", "WaterNormal", "SharpenWater" };
 
         /// <summary>The settings as Core reads them (Fields.h LiberaFluid3DSettings).</summary>
         internal unsafe NativeFluid3DSettings Native()

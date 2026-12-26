@@ -1648,7 +1648,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -1788,6 +1788,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -1802,7 +1887,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -1831,8 +1916,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -1843,8 +1941,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -1869,10 +1966,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -1883,7 +1982,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -1893,7 +2001,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -1907,7 +2015,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -1925,6 +2034,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -1933,7 +2055,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -1962,31 +2085,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -2016,7 +2205,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -2078,8 +2267,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -3759,7 +3947,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -3899,6 +4087,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -3913,7 +4186,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -3942,8 +4215,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -3954,8 +4240,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -3980,10 +4265,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -3994,7 +4281,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -4004,7 +4300,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -4018,7 +4314,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -4036,6 +4333,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -4044,7 +4354,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -4073,31 +4384,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -4127,7 +4504,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -4189,8 +4566,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -5870,7 +6246,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -6010,6 +6386,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -6024,7 +6485,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -6053,8 +6514,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -6065,8 +6539,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -6091,10 +6564,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -6105,7 +6580,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -6115,7 +6599,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -6129,7 +6613,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -6147,6 +6632,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -6155,7 +6653,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -6184,31 +6683,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -6238,7 +6803,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -6300,8 +6865,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -7981,7 +8545,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -8121,6 +8685,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -8135,7 +8784,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -8164,8 +8813,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -8176,8 +8838,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -8202,10 +8863,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -8216,7 +8879,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -8226,7 +8898,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -8240,7 +8912,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -8258,6 +8931,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -8266,7 +8952,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -8295,31 +8982,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -8349,7 +9102,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -8411,8 +9164,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -10092,7 +10844,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -10232,6 +10984,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -10246,7 +11083,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -10275,8 +11112,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -10287,8 +11137,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -10313,10 +11162,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -10327,7 +11178,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -10337,7 +11197,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -10351,7 +11211,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -10369,6 +11230,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -10377,7 +11251,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -10406,31 +11281,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -10460,7 +11401,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -10522,8 +11463,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -12203,7 +13143,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -12343,6 +13283,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -12357,7 +13382,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -12386,8 +13411,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -12398,8 +13436,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -12424,10 +13461,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -12438,7 +13477,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -12448,7 +13496,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -12462,7 +13510,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -12480,6 +13529,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -12488,7 +13550,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -12517,31 +13580,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -12571,7 +13700,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -12633,8 +13762,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -14314,7 +15442,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -14454,6 +15582,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -14468,7 +15681,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -14497,8 +15710,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -14509,8 +15735,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -14535,10 +15760,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -14549,7 +15776,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -14559,7 +15795,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -14573,7 +15809,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -14591,6 +15828,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -14599,7 +15849,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -14628,31 +15879,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -14682,7 +15999,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -14744,8 +16061,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -16425,7 +17741,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -16565,6 +17881,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -16579,7 +17980,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -16608,8 +18009,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -16620,8 +18034,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -16646,10 +18059,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -16660,7 +18075,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -16670,7 +18094,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -16684,7 +18108,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -16702,6 +18127,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -16710,7 +18148,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -16739,31 +18178,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -16793,7 +18298,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -16855,8 +18360,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -18536,7 +20040,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -18676,6 +20180,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -18690,7 +20279,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -18719,8 +20308,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -18731,8 +20333,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -18757,10 +20358,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -18771,7 +20374,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -18781,7 +20393,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -18795,7 +20407,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -18813,6 +20426,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -18821,7 +20447,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -18850,31 +20477,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -18904,7 +20597,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -18966,8 +20659,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -20647,7 +22339,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -20787,6 +22479,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -20801,7 +22578,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -20830,8 +22607,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -20842,8 +22632,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -20868,10 +22657,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -20882,7 +22673,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -20892,7 +22692,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -20906,7 +22706,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -20924,6 +22725,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -20932,7 +22746,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -20961,31 +22776,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -21015,7 +22896,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -21077,8 +22958,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -22758,7 +24638,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -22898,6 +24778,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -22912,7 +24877,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -22941,8 +24906,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -22953,8 +24931,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -22979,10 +24956,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -22993,7 +24972,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -23003,7 +24991,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -23017,7 +25005,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -23035,6 +25024,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -23043,7 +25045,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -23072,31 +25075,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -23126,7 +25195,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -23188,8 +25257,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -24869,7 +26937,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -25009,6 +27077,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -25023,7 +27176,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -25052,8 +27205,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -25064,8 +27230,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -25090,10 +27255,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -25104,7 +27271,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -25114,7 +27290,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -25128,7 +27304,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -25146,6 +27323,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -25154,7 +27344,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -25183,31 +27374,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -25237,7 +27494,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -25299,8 +27556,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -26980,7 +29236,7 @@ float LiberaFluid3DDensity(vec4 state)
 {
     uint model = LiberaFluid3DModelKind();
     if (model == 1u) return state.z;
-    if (model == 2u) return state.w;
+    if (model == 2u) return min(state.w, 1.0);
     return state.x;
 }
 
@@ -27120,6 +29376,91 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
 
 void ClearMain(uvec3 id)
 {
@@ -27134,7 +29475,7 @@ void InitializeWaterMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     float level = pc.Model.z * pc.Grid.y;
-    float fraction = saturate(level - float(cell.y));
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
 }
 
@@ -27163,8 +29504,21 @@ void ApplyForcesMain(uvec3 id)
     vec3 acceleration = vec3(0.0, 0.0, 0.0);
     if (model == 2u)
     {
-        // Water falls; air cells keep their velocity for the projection to correct.
-        if (state.w > 0.01) acceleration.y -= pc.Model.y;
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
     }
     else
     {
@@ -27175,8 +29529,7 @@ void ApplyForcesMain(uvec3 id)
     float confinement = pc.Domain.w;
     if (confinement > 0.0)
     {
-)LFX"
-R"LFX(        vec3 h = LiberaFluid3DCellSize();
+        vec3 h = LiberaFluid3DCellSize();
         vec3 omega = LiberaFluid3DCurl0(cell);
         vec3 gradient = vec3(
             (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
@@ -27201,10 +29554,12 @@ R"LFX(        vec3 h = LiberaFluid3DCellSize();
         float limit = pc.Time.w;
         if (speed > limit) v *= limit / speed;
     }
-    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
 }
 
-// Read0 velocity, Read1 state. Writes x divergence, y 1 where pressure is solved (water: liquid cells).
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
 void DivergenceMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -27215,7 +29570,16 @@ void DivergenceMain(uvec3 id)
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
         (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
     float solved = 1.0;
-    if (LiberaFluid3DModelKind() == 2u) solved = LiberaFluid3DLoad1(cell).w >= 0.5 ? 1.0 : 0.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
 }
 
@@ -27225,7 +29589,7 @@ void JacobiMain(uvec3 id)
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
     vec4 d = LiberaFluid3DLoad1(cell);
-    if (d.y < 0.5)
+    if (d.y <= 0.0)
     {
         _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
         return;
@@ -27239,7 +29603,8 @@ void JacobiMain(uvec3 id)
     float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
-    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) / (2.0 * (w.x + w.y + w.z));
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
     _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
 }
 
@@ -27257,6 +29622,19 @@ void ProjectVelocityMain(uvec3 id)
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
     // Closed walls: no velocity into the wall at the boundary cells.
     ivec3 n = LiberaFluid3DSize();
     if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
@@ -27265,7 +29643,8 @@ void ProjectVelocityMain(uvec3 id)
     _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
 }
 
-// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
 void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
@@ -27294,31 +29673,97 @@ void AdvectStateMain(uvec3 id)
         temperature = max(temperature, pc.Model.w * weight);
         state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
     }
-    else if (model == 2u)
-    {
-        float fraction = saturate(state.w);
-        // Sharpen the interface a little each step so the surface does not smear out.
-        fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-        // The surface closes over air that is thinner than the grid can hold, such as beside a jet where it goes into a pool: fast in a cell between
-        // two full ones, faster than the water may move, and slowly in a cell that is mostly enclosed. A level surface and gentle waves keep their place.
-        vec3 h = LiberaFluid3DCellSize();
-        vec3 lower = vec3(LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).w);
-        vec3 upper = vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).w, LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).w);
-        vec3 between = min(lower, upper);
-        float gap = max(max(max(between.x, between.y), between.z) - fraction - 0.1, 0.0) * 16.0;
-        // At a level surface the six neighbours hold 4 x fraction + 1: only what they have more than that counts.
-        float around = dot(lower + upper, vec3(1.0, 1.0, 1.0));
-        float hollow = min(max(around - 4.0 * fraction - 1.0, 0.0), max(around - 3.0, 0.0)) / 12.0;
-        fraction += (1.0 - fraction) * saturate(dt * pc.Time.w / min(min(h.x, h.y), h.z) * (gap + hollow));
-        fraction = max(fraction, saturate(amount) * LiberaFluid3DPourWeight(weight));
-        state = vec4(0.0, 0.0, 0.0, fraction);
-    }
     else
     {
         state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
     }
     bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
     _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
 }
 
 void PublishMain(uvec3 id)
@@ -27348,7 +29793,7 @@ void OutputMain(uvec3 id)
     vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
     _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
     _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
-        model == 2u ? state.w : 0.0, 0.0);
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
 }
 
 // Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
@@ -27410,8 +29855,7 @@ void CollectMain(uvec3 id)
     vec3 scaled = position / pc.Cell;
     vec3 floored = floor(scaled);
     vec3 grid = floored + 512.0;
-)LFX"
-R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
     {
         atomicAdd(_Cells[1u],1u);
         return;
@@ -27441,6 +29885,9202 @@ R"LFX(    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 |
 void main()
 {
     FieldGridGpuMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbFluid3DWaterSides =
+R"LFX(
+#version 450
+layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
+// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
+// calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
+// transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
+// LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
+// double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
+// GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
+float LiberaMathNaN() { return asfloat(0x7fc00000u); }
+float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
+
+// 2^n for n in [-252, 254] as two exact power-of-two factors.
+float LiberaMathScale(float value, int n)
+{
+    int first = n / 2;
+    int rest = n - first;
+    return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
+}
+
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+    {
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
+    }
+    return y;
+}
+
+// ---- Fast (FSin family) -----------------------------------------------------------------------------------------
+
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
+vec2 LiberaMathFReduce(float x)
+{
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    return vec2(r, float(1 - ((k & 1) << 1)));
+}
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
+float LiberaMathFKernelSin(float r)
+{
+    float z = r * r;
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
+}
+float LiberaMathFKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
+}
+float LiberaMathFSin(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
+}
+float LiberaMathFCos(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
+}
+float LiberaMathFTan(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
+}
+float LiberaMathFExpKernel(float x)
+{
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
+    return LiberaMathScale(p, k);
+}
+float LiberaMathFExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
+    if (x < -103.972084) return 0.0;
+    return LiberaMathFExpKernel(x);
+}
+// Exponent (integer, as float) and mantissa in [sqrt(0.5), sqrt(2)) of a finite x > 0.
+vec2 LiberaMathSplit(float x)
+{
+    float value = x;
+    int bias = 0;
+    if (value < 1.17549435e-38)
+    {
+        value = value * 8388608.0;
+        bias = -23;
+    }
+    uint word = asuint(value);
+    int exponent = int(word >> 23u) - 127 + bias;
+    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
+    if (mantissa > 1.41421356)
+    {
+        mantissa = mantissa * 0.5;
+        exponent = exponent + 1;
+    }
+    return vec2(float(exponent), mantissa);
+}
+float LiberaMathFLogKernel(float x)
+{
+    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
+    float s = f / (2.0 + f);
+    float z = s * s;
+    float twoS = 2.0 * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
+}
+float LiberaMathFLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
+    if (x == 0.0) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathFLogKernel(x);
+}
+float LiberaMathFAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0;
+    if (u > 0.267949194)
+    {
+        u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
+        base = 0.523598776;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
+}
+
+// ---- Accurate ----------------------------------------------------------------------------------------------------
+
+// pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
+vec2 LiberaMathReduce(float x)
+{
+    float y = x;
+    y = LiberaMathWrapTwoPi(y);
+    float n = floor(y * 0.636619772 + 0.5);
+    float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
+    float q = n - 4.0 * floor(n * 0.25);
+    return vec2(r, q);
+}
+float LiberaMathKernelSin(float r)
+{
+    float z = r * r;
+    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
+}
+float LiberaMathKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
+}
+float LiberaMathSin(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelSin(reduced.x);
+    if (q == 1u) return LiberaMathKernelCos(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
+}
+float LiberaMathCos(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
+}
+float LiberaMathTan(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
+    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
+{
+    float n = floor(x * 1.44269504 + 0.5);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+        r * (8.369419230e-03 + r * 1.381313600e-03))));
+    return LiberaMathScale(p, int(n));
+}
+float LiberaMathExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
+    if (x < -103.972084) return 0.0;
+    return LiberaMathExpKernel(x);
+}
+float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
+// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+float LiberaMathLogPrecise(float x, float y)
+{
+    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
+    float s = f / (2.0 + f);
+    float z = s * s;
+    float twoS = 2.0 * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    return (y * split.x) * 0.693359375 + y * (split.x * -2.12194440e-4 + fraction);
+}
+float LiberaMathLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
+    if (x == 0.0) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathLogPrecise(x, 1.0);
+}
+float LiberaMathLog2(float x) { return LiberaMathLog(x) * 1.44269504; }
+float LiberaMathAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0;
+    if (u > 0.267949194)
+    {
+        u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
+        base = 0.523598776;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.333262388e-01 + z * (1.994038206e-01 + z * -1.284247724e-01)));
+}
+
+// ---- Shared by both ------------------------------------------------------------------------------------------
+
+float LiberaMathPowWith(float x, float y, bool fast)
+{
+    if (y == 0.0 || x == 1.0) return 1.0;
+    if (x != x || y != y) return LiberaMathNaN();
+    bool integral = floor(y) == y;
+    bool odd = integral && floor(y * 0.5) * 2.0 != y;
+    float magnitude = x;
+    float signValue = 1.0;
+    if (x < 0.0 || (x == 0.0 && LiberaMathNegative(x)))
+    {
+        if (!integral && x != 0.0) return LiberaMathNaN();
+        magnitude = -x;
+        if (odd) signValue = -1.0;
+    }
+    if (!LiberaMathFinite(y))
+    {
+        if (magnitude == 1.0) return 1.0;
+        return (magnitude < 1.0) == (y > 0.0) ? 0.0 : LiberaMathInfinity();
+    }
+    if (magnitude == 0.0) return y > 0.0 ? signValue * 0.0 : signValue * LiberaMathInfinity();
+    if (!LiberaMathFinite(magnitude)) return y > 0.0 ? signValue * LiberaMathInfinity() : signValue * 0.0;
+    float exponent = fast ? y * LiberaMathFLogKernel(magnitude) : LiberaMathLogPrecise(magnitude, y);
+    if (exponent > 88.7228394) return signValue * LiberaMathInfinity();
+    if (exponent < -103.972084) return signValue * 0.0;
+    return signValue * (fast ? LiberaMathFExpKernel(exponent) : LiberaMathExpKernel(exponent));
+}
+float LiberaMathFPow(float x, float y) { return LiberaMathPowWith(x, y, true); }
+float LiberaMathAtan2With(float y, float x, bool fast)
+{
+    if (x != x || y != y) return LiberaMathNaN();
+    bool yNegative = LiberaMathNegative(y);
+    bool xNegative = LiberaMathNegative(x);
+    float ay = abs(y);
+    float ax = abs(x);
+    float angle = 0.0;
+    if (ay == 0.0) angle = xNegative ? 3.14159265 : 0.0;
+    else if (!LiberaMathFinite(ax) && !LiberaMathFinite(ay)) angle = xNegative ? 2.35619449 : 0.785398163;
+    else if (!LiberaMathFinite(ax)) angle = xNegative ? 3.14159265 : 0.0;
+    else if (!LiberaMathFinite(ay) || ax == 0.0) angle = 1.57079633;
+    else
+    {
+        float t = ay > ax ? ax / ay : ay / ax;
+        float a = fast ? LiberaMathFAtanUnit(t) : LiberaMathAtanUnit(t);
+        angle = ay > ax ? 1.57079633 - a : a;
+        if (xNegative) angle = 3.14159265 - angle;
+    }
+    return yNegative ? -angle : angle;
+}
+float LiberaMathFAtan2(float y, float x) { return LiberaMathAtan2With(y, x, true); }
+float LiberaMathPow(float x, float y) { return LiberaMathPowWith(x, y, false); }
+float LiberaMathAtan2(float y, float x) { return LiberaMathAtan2With(y, x, false); }
+float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
+float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
+float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
+vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
+#endif
+
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_GRADIENTNOISE
+#define LIBERA_IMPORT_GRADIENTNOISE
+// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
+// World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
+// for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
+// Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
+// loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
+vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
+{
+    uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+// NaN fails every comparison, and infinity is beyond the bound.
+bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
+vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
+{
+    if (!LiberaGpuNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaGpuLatticeGradient(cell + offset, seed);
+        float v = dot(g, f - vec3(offset));
+        float w = weights.x * weights.y * weights.z;
+        value += w * v;
+        gradient += w * g + v * vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+    }
+    return vec4(value, gradient);
+}
+float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
+bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
+float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return clamp(value / weight, 0.0, 1.0);
+}
+// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+{
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    float v = dot(g, f - vec3(offset));
+    n.x += w * v;
+    n.yzw += w * g + v * weightDerivatives;
+}
+// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+// expressions and order, so n0, n1 and n2 equal three separate calls.
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n1 = n0;
+    n2 = n0;
+    if (!LiberaGpuNoiseDomain(p)) return;
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaGpuHash(uint(cell.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaGpuHash(uint(cell.z + 1) ^ 0x85ebca6bu);
+    uvec3 hs = uvec3(LiberaGpuHash(seeds.x), LiberaGpuHash(seeds.y), LiberaGpuHash(seeds.z));
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        float w = weights.x * weights.y * weights.z;
+        vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
+    }
+}
+vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    // The three potentials (LiberaGpuFbmDerivative3D with three seeds) octave by octave in one lattice walk (#270),
+    // from one call site (#195).
+    uvec3 seeds = uvec3(LiberaGpuHash(seed ^ 0xa511e9b3u), LiberaGpuHash(seed ^ 0x63d83595u), LiberaGpuHash(seed ^ 0xb8d4c729u));
+    vec4 sumX = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 sumY = sumX;
+    vec4 sumZ = sumX;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n0 = vec4(0.0, 0.0, 0.0, 0.0);
+        vec4 n1 = n0;
+        vec4 n2 = n0;
+        LiberaGpuGradientNoiseDerivative3DTriple(p * frequency,
+            uvec3(LiberaGpuHash(seeds.x ^ uint(octave)), LiberaGpuHash(seeds.y ^ uint(octave)), LiberaGpuHash(seeds.z ^ uint(octave))), n0, n1, n2);
+        sumX.x += amplitude * n0.x;
+        sumX.yzw += amplitude * frequency * n0.yzw;
+        sumY.x += amplitude * n1.x;
+        sumY.yzw += amplitude * frequency * n1.yzw;
+        sumZ.x += amplitude * n2.x;
+        sumZ.yzw += amplitude * frequency * n2.yzw;
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    vec3 dx = sumX.yzw / weight;
+    vec3 dy = sumY.yzw / weight;
+    vec3 dz = sumZ.yzw / weight;
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
+
+uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
+float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
+vec3 LiberaWorldFieldFloat3(uint index)
+{
+    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
+}
+// Rows of a 3x4 matrix at word `base` (effect-to-world at 2, world-to-effect at 14).
+vec3 LiberaWorldFieldPoint(uint base, vec3 v)
+{
+    vec3 result = vec3(0.0, 0.0, 0.0);
+    result.x = dot(LiberaWorldFieldFloat3(base), v) + LiberaWorldFieldFloat(base + 3u);
+    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
+    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
+    return result;
+}
+vec3 LiberaWorldFieldVector(uint base, vec3 v)
+{
+    return vec3(dot(LiberaWorldFieldFloat3(base), v),
+        dot(LiberaWorldFieldFloat3(base + 4u), v),
+        dot(LiberaWorldFieldFloat3(base + 8u), v));
+}
+vec3 LiberaWorldFieldNormalize(vec3 v)
+{
+    float magnitude = length(v);
+    return magnitude > 0.0 ? v / magnitude : v;
+}
+
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
+{
+    float influence;
+    float density;
+    float temperature;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
+};
+
+// An all-zero sample (the start value before the first evaluation in LiberaWorldFieldRead).
+LiberaWorldFieldSample LiberaWorldFieldEmptySample()
+{
+    LiberaWorldFieldSample result;
+    result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
+    result.inside = 0.0;
+    result.distance = 0.0;
+    result.count = 0.0;
+    result.along = 0.0;
+    result.captured = 0.0;
+    result.sinceCaptured = 0.0;
+    result.captureOrder = 0.0;
+    result.hasTangent = 0.0;
+    result.direction = vec3(0.0, 0.0, 0.0);
+    result.nearest = vec3(0.0, 0.0, 0.0);
+    result.force = vec3(0.0, 0.0, 0.0);
+    result.tangent = vec3(0.0, 0.0, 0.0);
+    result.velocity = vec3(0.0, 0.0, 0.0);
+    result.color = vec4(0.0, 0.0, 0.0, 0.0);
+    result.channels = vec4(0.0, 0.0, 0.0, 0.0);
+    return result;
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
+{
+    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+    vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
+    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
+        int(LiberaWorldFieldWord(header + 14u)));
+    uint cells = LiberaWorldFieldWord(header + 15u);
+    vec4 h = vec4(p, 1.0);
+    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
+    vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
+   for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+            (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+        uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
+        uint at = cells + cellIndex * 4u;
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
+    }
+    temperature += heat;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+}
+
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+{
+    if (primitive == 0u) return length(p) - size.x;
+    if (primitive == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+
+float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+{
+    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
+    if (op == 3u)
+    {
+        float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+        return b + (a - b) * h - k * h * (1.0 - h);
+    }
+    if (op == 4u)
+    {
+        float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
+        return a + (-b - a) * h + k * h * (1.0 - h);
+    }
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    return b + (a - b) * h + k * h * (1.0 - h);
+}
+
+float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+{
+    uint at = data + 12u;
+    if (source == 0u)
+    {
+        float distance = 1e30;
+        for (uint i = 0u; i < count && i < 32u; ++i)
+        {
+            uint s = at + i * 16u;
+            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+            // v rotated by the quaternion's inverse.
+            vec3 axis = -rotation.xyz;
+            vec3 t = 2.0 * cross(axis, v);
+            vec3 local = v + rotation.w * t + cross(axis, t);
+            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+                LiberaWorldFieldFloat3(s + 12u));
+            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+                LiberaWorldFieldFloat(s + 2u));
+        }
+        return distance;
+    }
+    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+    vec3 low = LiberaWorldFieldFloat3(at);
+    float cell = LiberaWorldFieldFloat(at + 3u);
+    vec3 size = LiberaWorldFieldFloat3(at + 4u);
+    ivec3 dims = ivec3(size);
+    vec3 clamped = clamp(q, low + 0.5 * cell, low + size * cell - 0.5 * cell);
+    vec3 u = clamp((clamped - low) / cell - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    u -= vec3(i0);
+    float value = 0.0;
+    for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 high = ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+        ivec3 c = min(i0 + high, dims - 1);
+        vec3 w3 = mix(1.0 - u, u, vec3(high));
+        float weight = w3.x * w3.y * w3.z;
+        if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
+    }
+    return value + length(q - clamped);
+}
+
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
+{
+    uint d = 32u + field * 24u;
+    uint kind = LiberaWorldFieldWord(d);
+    uint shape = LiberaWorldFieldWord(d + 1u);
+    uint flags = LiberaWorldFieldWord(d + 2u);
+    float radius = LiberaWorldFieldFloat(d + 3u);
+    uint count = LiberaWorldFieldWord(d + 4u);
+    uint data = LiberaWorldFieldWord(d + 5u);
+    uint cellStart = LiberaWorldFieldWord(d + 6u);
+    uint cellItems = LiberaWorldFieldWord(d + 7u);
+    vec3 origin = LiberaWorldFieldFloat3(d + 8u);
+    float cell = LiberaWorldFieldFloat(d + 11u);
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+        LiberaWorldFieldWord(d + 14u));
+
+    float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
+    float inside = 0.0;
+    float distanceOut = radius;
+    float found = 0.0;
+    float along = 0.0;
+    float captured = 0.0;
+    float sinceCaptured = 0.0;
+    float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
+    vec3 worldForce = vec3(0.0, 0.0, 0.0);
+    vec3 worldNearest = p;
+    vec3 worldTangent = vec3(0.0, 0.0, 0.0);
+    vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
+    bool hasTangent = false;
+    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
+    uint combine = LiberaWorldFieldWord(d + 18u);
+    float chosen = 0.0;
+    bool any = false;
+
+    if (kind == 1u && shape == 1u)
+    {
+        // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
+        bool overlaps = count > 0u && radius > 0.0;
+        uvec3 lo = uvec3(0u, 0u, 0u);
+        uvec3 hi = uvec3(0u, 0u, 0u);
+        for (uint axis = 0u; axis < 3u; ++axis)
+        {
+            float a = (p[axis] - radius - origin[axis]) / cell;
+            float b = (p[axis] + radius - origin[axis]) / cell;
+            if (b < 0.0 || a > float(dims[axis])) overlaps = false;
+            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+        }
+        float best = 3.402823e38;
+        uint nearest = 0u;
+        float nearestT = 0.0;
+        uint visited = 0u;
+        bool overBudget = false;
+        if (overlaps)
+        {
+            for (uint z = lo.z; z <= hi.z; ++z)
+            for (uint y = lo.y; y <= hi.y; ++y)
+            for (uint x = lo.x; x <= hi.x; ++x)
+            {
+                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+                {
+                    visited += 1u;
+                    if (visited > 4096u) { overBudget = true; break; }
+                    uint segment = LiberaWorldFieldWord(cellItems + member);
+                    vec3 sa = LiberaWorldFieldFloat3(data + segment * 8u);
+                    vec3 ab = LiberaWorldFieldFloat3(data + segment * 8u + 4u) - sa;
+                    float denominator = dot(ab, ab);
+                    float t = denominator > 0.0 ? clamp(dot(p - sa, ab) / denominator, 0.0, 1.0) : 0.0;
+                    float gap = length(sa + ab * t - p);
+                    if (gap < best) { best = gap; nearest = segment; nearestT = t; }
+                }
+            }
+        }
+        if (!overBudget && overlaps && best <= radius)
+        {
+            vec3 sa = LiberaWorldFieldFloat3(data + nearest * 8u);
+            vec3 ab = LiberaWorldFieldFloat3(data + nearest * 8u + 4u) - sa;
+            float segmentLength = length(ab);
+            float total = LiberaWorldFieldFloat(d + 15u);
+            inside = 1.0;
+            found = 1.0;
+            influence = saturate(1.0 - best / radius);
+            distanceOut = best;
+            along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
+            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldNearest = p + worldDirection * best;
+            worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
+            hasTangent = true;
+            if ((flags & 8u) != 0u)
+            {
+                // Line Velocity Field (#350): the velocities at the segment's two ends (word 23), mixed at the nearest place.
+                uint ends = LiberaWorldFieldWord(d + 23u) + nearest * 8u;
+                worldVelocity = mix(LiberaWorldFieldFloat3(ends), LiberaWorldFieldFloat3(ends + 4u), nearestT);
+                worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+            }
+        }
+    }
+    else if (kind == 1u && count > 0u)
+    {
+        // Points: every point within radius in the overlapping cells; the nearest wins (later on ties).
+        float best = radius * radius;
+        bool hit = false;
+        uint nearestIndex = 0u;
+        bool overlaps = true;
+        uvec3 lo = uvec3(0u, 0u, 0u);
+        uvec3 hi = uvec3(0u, 0u, 0u);
+        for (uint axis = 0u; axis < 3u; ++axis)
+        {
+            float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
+            lo[axis] = uint(max(lowCell, 0.0));
+            hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
+        }
+        uint visited = 0u;
+        if (overlaps)
+        {
+            for (uint z = lo.z; z <= hi.z; ++z)
+            for (uint y = lo.y; y <= hi.y; ++y)
+            for (uint x = lo.x; x <= hi.x; ++x)
+            {
+                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
+                {
+                    visited += 1u;
+                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+                    vec3 delta = q - p;
+                    float squared = dot(delta, delta);
+                    if (squared > radius * radius) continue;
+                    found += 1.0;
+                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+                }
+            }
+        }
+        if (hit)
+        {
+            float gap = sqrt(best);
+            inside = 1.0;
+            distanceOut = gap;
+            influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
+            uint capture = LiberaWorldFieldWord(d + 16u);
+            if ((flags & 1u) != 0u)
+            {
+                uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
+                if (rank != 0xffffffffu)
+                {
+                    captured = 1.0;
+                    captureOrder = float(rank);
+                    sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
+                }
+            }
+            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+        }
+    }
+    else if (kind == 2u || kind == 3u)
+    {
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint a = data + i * 24u;
+            vec3 at = LiberaWorldFieldFloat3(a);
+            float reach = LiberaWorldFieldFloat(a + 3u);
+            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            float coreShape = LiberaWorldFieldFloat(a + 11u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            float mode = LiberaWorldFieldFloat(a + 15u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
+            vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
+            vec3 core = at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
+            float gap = length(delta);
+            if (!(gap < reach)) continue;
+            float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
+            vec3 push = vec3(0.0, 0.0, 0.0);
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            else if (mode > 0.5) push = pushAxis;
+            else if (gap > 0.0) push = delta / gap;
+            else push = LiberaWorldFieldNormalize(at - p);
+            push *= strength * weight;
+            inside = 1.0;
+            found += 1.0;
+            if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = core; }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
+    }
+    else if (kind == 4u)
+    {
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
+        float best = 3.402823e38;
+        for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint e = data + i * 24u;
+            vec3 center = LiberaWorldFieldFloat3(e);
+            float type = LiberaWorldFieldFloat(e + 3u);
+            vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
+            vec3 axis1 = LiberaWorldFieldFloat3(e + 8u);
+            vec3 axis2 = LiberaWorldFieldFloat3(e + 12u);
+            vec3 extent = vec3(LiberaWorldFieldFloat(e + 7u), LiberaWorldFieldFloat(e + 11u),
+                LiberaWorldFieldFloat(e + 15u));
+            vec3 r = p - center;
+            vec3 l = vec3(dot(r, axis0), dot(r, axis1), dot(r, axis2));
+            float gap = 0.0;
+            vec3 normal = axis2;
+            vec3 surface = center;
+            if (type > 1.5)
+            {
+                vec3 q = clamp(l, -extent, extent);
+                vec3 outside = l - q;
+                float outsideLength = length(outside);
+                if (outsideLength > 0.0)
+                {
+                    vec3 n = outside / outsideLength;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * q.x + axis1 * q.y + axis2 * q.z;
+                    gap = outsideLength;
+                }
+                else
+                {
+                    // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
+                    vec3 room = extent - abs(l);
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                        : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
+                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+                    gap = -dot(room, pick);
+                }
+            }
+            else
+            {
+                vec3 core = center;
+                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
+                vec3 offset = p - core;
+                float outLength = length(offset);
+                normal = outLength > 0.0 ? offset / outLength : axis2;
+                surface = core + normal * extent.x;
+                gap = outLength - extent.x;
+            }
+            if (!(gap < radius)) continue;
+            float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
+            found += 1.0;
+            if (gap < best)
+            {
+                best = gap;
+                worldNearest = surface;
+                worldDirection = normal;
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
+            }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (found > 0.0)
+        {
+            distanceOut = best;
+            inside = best <= 0.0 ? 1.0 : 0.0;
+        }
+    }
+    else if (kind == 6u)
+    {
+        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
+    else if (kind == 9u)
+    {
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        vec3 q = LiberaWorldFieldPoint(data, p);
+        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        float local = 0.0;
+        vec3 plus = vec3(0.0, 0.0, 0.0);
+        vec3 minus = vec3(0.0, 0.0, 0.0);
+        for (uint probe = 0u; probe < 7u; ++probe)
+        {
+            uint axis = (probe - 1u) / 2u;
+            vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
+            vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
+            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            if (probe == 0u) local = value;
+            else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+        }
+        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+        // To world by the transpose of the world-to-local rows.
+        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+        float normalLength = length(normal);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        inside = signedDistance <= 0.0 ? 1.0 : 0.0;
+        found = influence > 0.0 ? 1.0 : 0.0;
+        distanceOut = signedDistance;
+        worldDirection = normal;
+        worldNearest = p - normal * signedDistance;
+        uint mode = LiberaWorldFieldWord(d + 6u);
+        vec3 push = vec3(0.0, 0.0, 0.0);
+        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+        else if (mode == 2u)
+        {
+            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+        }
+        worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
+    }
+    else if (kind == 8u)
+    {
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
+       for (uint i = 0u; i < count; ++i)
+        {
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
+            if (v.w < 0.0) continue;
+            worldVelocity += v.xyz;
+            fluidDensity = max(fluidDensity, v.w);
+            found += 1.0;
+        }
+        inside = found > 0.0 ? 1.0 : 0.0;
+        distanceOut = inside > 0.5 ? 0.0 : radius;
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, fluidDensity);
+    }
+
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
+    result.color = carried;
+    result.channels = channels;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
+    // added minutes to the compile of every shader that reads World Fields.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
+    bool composite = LiberaWorldFieldWord(d) == 5u;
+    uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
+    uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
+    vec3 flow = vec3(0.0, 0.0, 0.0);
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
+    float t = 0.0;
+    for (uint e = 0u; e < count; ++e)
+    {
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
+        if (carry > 0u && !readsFlow && !mixes)
+        {
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
+            }
+        }
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
+        if (weightStep && target == 0xffffffffu)
+        {
+            t = LiberaWorldFieldFloat(stepWord + 3u);
+            continue;
+        }
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = share; }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
+    }
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 14u)
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
+    return zero;
+}
+#endif
+
+
+ivec3 LiberaFluid3DSize()
+{
+    return ivec3(pc.Grid.xyz);
+}
+
+bool LiberaFluid3DInside(ivec3 cell)
+{
+    ivec3 n = LiberaFluid3DSize();
+    return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
+}
+
+uint LiberaFluid3DIndex(ivec3 cell)
+{
+    ivec3 n = LiberaFluid3DSize();
+    ivec3 c = clamp(cell, ivec3(0, 0, 0), n - ivec3(1, 1, 1));
+    return uint(c.x) + uint(n.x) * (uint(c.y) + uint(n.y) * uint(c.z));
+}
+
+vec3 LiberaFluid3DCellSize()
+{
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
+}
+
+// Cell centre in domain metres.
+vec3 LiberaFluid3DCentre(ivec3 cell)
+{
+    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+}
+
+vec4 LiberaFluid3DLoad0(ivec3 cell)
+{
+    return _Read0[LiberaFluid3DIndex(cell)];
+}
+
+vec4 LiberaFluid3DLoad1(ivec3 cell)
+{
+    return _Read1[LiberaFluid3DIndex(cell)];
+}
+
+// Velocity with the normal component reflected outside the walls (no flow through them).
+vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
+{
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    ivec3 n = LiberaFluid3DSize();
+    if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
+    if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
+    if (cell.z < 0 || cell.z >= n.z) v.z = -v.z;
+    return v;
+}
+
+// Trilinear samples at a position in cell units (cell centres at integer + 0.5).
+vec4 LiberaFluid3DSample0(vec3 position)
+{
+    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+    ivec3 lower = ivec3(floor(p));
+    vec3 f = p - vec3(lower);
+    vec4 c000 = LiberaFluid3DLoad0(lower);
+    vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
+    vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
+    vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
+    vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
+    vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+vec4 LiberaFluid3DSample1(vec3 position)
+{
+    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+    ivec3 lower = ivec3(floor(p));
+    vec3 f = p - vec3(lower);
+    vec4 c000 = LiberaFluid3DLoad1(lower);
+    vec4 c100 = LiberaFluid3DLoad1(lower + ivec3(1, 0, 0));
+    vec4 c010 = LiberaFluid3DLoad1(lower + ivec3(0, 1, 0));
+    vec4 c110 = LiberaFluid3DLoad1(lower + ivec3(1, 1, 0));
+    vec4 c001 = LiberaFluid3DLoad1(lower + ivec3(0, 0, 1));
+    vec4 c101 = LiberaFluid3DLoad1(lower + ivec3(1, 0, 1));
+    vec4 c011 = LiberaFluid3DLoad1(lower + ivec3(0, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad1(lower + ivec3(1, 1, 1));
+    vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
+    vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+float LiberaFluid3DSourceWeight(ivec3 cell)
+{
+    if (pc.Motion.w < 0.5) return 0.0;
+    vec3 centre = pc.Source.xyz * pc.Domain.xyz;
+    float radius = max(pc.Source.w, 0.000001);
+    float d = length(LiberaFluid3DCentre(cell) - centre) / radius;
+    float t = saturate(1.0 - d);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+// The same source for water, which it pours with an edge of little more than one cell. A wider edge would be spray, and air that falls with it, and both
+// would carry air into a pool below.
+float LiberaFluid3DPourWeight(float weight)
+{
+    vec3 h = LiberaFluid3DCellSize();
+    float edge = max(pc.Source.w / (2.0 * min(min(h.x, h.y), h.z)), 1.0);
+    return weight > 0.0 ? saturate(0.5 + (weight - 0.5) * edge) : 0.0;
+}
+
+uint LiberaFluid3DModelKind()
+{
+    return uint(pc.Model.x + 0.5);
+}
+
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
+float LiberaFluid3DDensity(vec4 state)
+{
+    uint model = LiberaFluid3DModelKind();
+    if (model == 1u) return state.z;
+    if (model == 2u) return min(state.w, 1.0);
+    return state.x;
+}
+
+bool LiberaFluid3DFinite3(vec3 v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
+// ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
+float LiberaFluid3DCorner(ivec3 cell, uint seed)
+{
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
+    return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
+}
+
+vec4 LiberaFluid3DNoise(vec3 position, uint seed)
+{
+    if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 lower = floor(position);
+    vec3 f = position - lower;
+    ivec3 c = ivec3(lower);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float a = LiberaFluid3DCorner(c, seed);
+    float b = LiberaFluid3DCorner(c + ivec3(1, 0, 0), seed);
+    float cc = LiberaFluid3DCorner(c + ivec3(0, 1, 0), seed);
+    float d = LiberaFluid3DCorner(c + ivec3(1, 1, 0), seed);
+    float e = LiberaFluid3DCorner(c + ivec3(0, 0, 1), seed);
+    float g = LiberaFluid3DCorner(c + ivec3(1, 0, 1), seed);
+    float h = LiberaFluid3DCorner(c + ivec3(0, 1, 1), seed);
+    float k = LiberaFluid3DCorner(c + ivec3(1, 1, 1), seed);
+    float k1 = b - a, k2 = cc - a, k3 = e - a, k4 = a - b - cc + d;
+    float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
+    float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
+    vec3 gradient = dt * vec3(
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
+        k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
+    return vec4(value, gradient);
+}
+
+vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
+{
+    vec3 position = LiberaFluid3DCentre(cell) - 0.5 * pc.Domain.xyz;
+    float simulationTime = pc.Time.x;
+    int count = int(pc.Time.y);
+    vec3 total = vec3(0.0, 0.0, 0.0);
+    vec3 values[8];
+    for (int reset = 0; reset < 8; ++reset) values[reset] = vec3(0.0, 0.0, 0.0);
+    for (int node = 0; node < 8; ++node)
+    {
+        if (node >= count) break;
+        vec4 info = _Nodes[uint(node) * 4u];
+        vec4 noise = _Nodes[uint(node) * 4u + 1u];
+        vec4 animation = _Nodes[uint(node) * 4u + 2u];
+        float strength = _Nodes[uint(node) * 4u + 3u].x;
+        int kind = int(info.x + 0.5);
+        int inputA = int(animation.y + 0.5) - 1;
+        int inputB = int(animation.z + 0.5) - 1;
+        vec3 a = vec3(0.0, 0.0, 0.0);
+        vec3 b = vec3(0.0, 0.0, 0.0);
+        for (int pick = 0; pick < 8; ++pick)
+        {
+            if (pick == inputA && pick < node) a = values[pick];
+            if (pick == inputB && pick < node) b = values[pick];
+        }
+        vec3 result = vec3(0.0, 0.0, 0.0);
+        if (kind == 0) result = info.yzw * strength;
+        else if (kind == 3) result = position;
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 5) result = vec3(density, density, density);
+        else if (kind == 6) result = vec3(temperature, temperature, temperature);
+        else if (kind == 7) result = (a + b) * strength;
+        else if (kind == 8) result = (a * b) * strength;
+        else if (kind == 9) result = LiberaMathSin3(a) * strength;
+        else if (kind == 10)
+        {
+            vec3 t = saturate((a - info.y) / max(info.z - info.y, 0.000001));
+            result = t * t * (3.0 - 2.0 * t) * strength;
+        }
+        else if (kind == 1 || kind == 2)
+        {
+            vec3 noisePosition = inputA >= 0 ? a : position;
+            float noiseTime = inputB >= 0 ? b.x : simulationTime;
+            vec3 animated = noisePosition + noiseTime * animation.x * vec3(1.0, 0.61803399, 0.38196601);
+            vec3 force = vec3(0.0, 0.0, 0.0);
+            float weight = 0.0;
+            float amplitude = 1.0;
+            float frequency = noise.x;
+            for (int octave = 0; octave < 8; ++octave)
+            {
+                if (octave >= int(noise.z + 0.5)) break;
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
+                vec3 q = animated * frequency;
+                vec4 nx = LiberaFluid3DNoise(q, seed);
+                vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
+                vec4 nz = LiberaFluid3DNoise(q, seed ^ 0x7f4a7c15u);
+                // Curl of the potential (nx, ny, nz), or the three noise values themselves.
+                if (kind == 2) force += amplitude * frequency * vec3(nz.z - ny.w, nx.w - nz.y, ny.y - nx.z);
+                else force += amplitude * vec3(nx.x, ny.x, nz.x);
+                weight += amplitude;
+                amplitude *= noise.w;
+                frequency *= 2.0;
+            }
+            result = strength * force / max(weight, 0.000001);
+        }
+        values[node] = result;
+        if (animation.w > 0.5) total += result;
+    }
+    return total;
+}
+
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
+{
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
+    return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
+}
+
+vec3 LiberaFluid3DCurl0(ivec3 cell)
+{
+    vec3 h = LiberaFluid3DCellSize();
+    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+    vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
+    vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
+    vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
+    vec3 zn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1));
+    return vec3(
+        (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
+        (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
+        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+}
+
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
+
+void ClearMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Fills the cells below the initial level with water (State.w = 1).
+void InitializeWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float level = pc.Model.z * pc.Grid.y;
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
+}
+
+void AdvectVelocityMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 back = vec3(cell) + vec3(0.5, 0.5, 0.5) - dt * v / LiberaFluid3DCellSize();
+    vec3 advected = LiberaFluid3DSample0(back).xyz / (1.0 + dt * pc.Motion.x);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(advected) ? advected : vec3(0.0, 0.0, 0.0), 0.0);
+}
+
+// Read0 velocity, Read1 state.
+void ApplyForcesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    uint model = LiberaFluid3DModelKind();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec4 state = LiberaFluid3DLoad1(cell);
+    float density = LiberaFluid3DDensity(state);
+    float temperature = model == 1u ? state.y : 0.0;
+    vec3 acceleration = vec3(0.0, 0.0, 0.0);
+    if (model == 2u)
+    {
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
+    }
+    else
+    {
+        float lift = model == 1u ? temperature : density;
+        acceleration.y += pc.Motion.z * lift;
+    }
+    // Vorticity confinement: push along N x curl, N towards stronger vorticity.
+    float confinement = pc.Domain.w;
+    if (confinement > 0.0)
+    {
+        vec3 h = LiberaFluid3DCellSize();
+        vec3 omega = LiberaFluid3DCurl0(cell);
+        vec3 gradient = vec3(
+            (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+        float magnitude = length(gradient);
+        if (magnitude > 0.00001)
+        {
+            vec3 n = gradient / magnitude;
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+        }
+    }
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DPush(cell);
+    v += dt * acceleration;
+    float weight = LiberaFluid3DSourceWeight(cell);
+    if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
+    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (model == 2u)
+    {
+        float speed = length(v);
+        float limit = pc.Time.w;
+        if (speed > limit) v *= limit / speed;
+    }
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
+}
+
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
+void DivergenceMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float divergence =
+        (LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0)).x - LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0)).x) / (2.0 * h.x) +
+        (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
+        (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
+    float solved = 1.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
+}
+
+// Read0 pressure, Read1 divergence. Walls are Neumann (the outside copies this cell).
+void JacobiMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec4 d = LiberaFluid3DLoad1(cell);
+    if (d.y <= 0.0)
+    {
+        _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    vec3 w = vec3(1.0, 1.0, 1.0) / (h * h);
+    float p = LiberaFluid3DLoad0(cell).x;
+    float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
+    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+    float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 velocity, Read1 pressure.
+void ProjectVelocityMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float p = LiberaFluid3DLoad1(cell).x;
+    float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
+    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+    float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
+    // Closed walls: no velocity into the wall at the boundary cells.
+    ivec3 n = LiberaFluid3DSize();
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
+    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+}
+
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+void AdvectStateMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    uint model = LiberaFluid3DModelKind();
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    vec3 back = vec3(cell) + vec3(0.5, 0.5, 0.5) - dt * v / LiberaFluid3DCellSize();
+    vec4 state = LiberaFluid3DSample0(back);
+    float weight = LiberaFluid3DSourceWeight(cell);
+    float amount = pc.SourceVelocity.w;
+    float keep = 1.0 / (1.0 + dt * pc.Motion.y);
+    if (model == 1u)
+    {
+        float fuel = max(state.x, 0.0);
+        float temperature = max(state.y, 0.0);
+        float smoke = max(state.z, 0.0);
+        float rate = temperature > pc.Reaction.y ? pc.Reaction.x : 0.0;
+        float burned = min(fuel, rate * fuel * dt);
+        fuel -= burned;
+        temperature += pc.Reaction.z * burned;
+        smoke += burned;
+        temperature /= 1.0 + dt * pc.Reaction.w;
+        smoke *= keep;
+        fuel += amount * dt * weight;
+        temperature = max(temperature, pc.Model.w * weight);
+        state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
+    }
+    else
+    {
+        state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
+    }
+    bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
+}
+
+void PublishMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    uint index = LiberaFluid3DIndex(cell);
+    _Write0[index]=_Read0[index];
+    _Write1[index]=_Read1[index];
+}
+
+uint LiberaFluid3DCellCount()
+{
+    ivec3 n = LiberaFluid3DSize();
+    return uint(n.x) * uint(n.y) * uint(n.z);
+}
+
+// Read0 velocity, Read1 state; Write0 Published.
+void OutputMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    uint index = LiberaFluid3DIndex(cell);
+    vec4 state = _Read1[index];
+    uint model = LiberaFluid3DModelKind();
+    // Published velocity is in effect axes: GPU particles read it without the domain matrix.
+    vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
+    _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
+    _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
+}
+
+// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
+// their most cells (liberafx::gpu::fluidFieldFactor).
+uint LiberaFluid3DFieldFactor(int axisCells, int cells)
+{
+    ivec3 n = LiberaFluid3DSize();
+    for (int f = 1; f < 1024; ++f)
+    {
+        ivec3 c = (n + ivec3(f - 1, f - 1, f - 1)) / f;
+        if (c.x <= axisCells && c.y <= axisCells && c.z <= axisCells && c.x * c.y * c.z <= cells) return uint(f);
+    }
+    return 1024u;
+}
+
+// Read0 velocity, Read1 state; Write0 the coarse grid: each coarse cell the mean of its f^3 fine
+// cells (domain-axis velocity, density and temperature packed), at index x + cx * (y + cy * z).
+void LiberaFluid3DReduce(uvec3 id, int axisCells, int cells)
+{
+    int f = int(LiberaFluid3DFieldFactor(axisCells, cells));
+    ivec3 n = LiberaFluid3DSize();
+    ivec3 coarse = (n + ivec3(f - 1, f - 1, f - 1)) / f;
+    ivec3 c = ivec3(id);
+    if (c.x >= coarse.x || c.y >= coarse.y || c.z >= coarse.z) return;
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    float heat = 0.0;
+    float count = 0.0;
+    for (int z = 0; z < f; ++z)
+        for (int y = 0; y < f; ++y)
+            for (int x = 0; x < f; ++x)
+            {
+                ivec3 cell = c * f + ivec3(x, y, z);
+                if (!LiberaFluid3DInside(cell)) continue;
+                uint index = LiberaFluid3DIndex(cell);
+                vec4 state = _Read1[index];
+                sum += vec4(_Read0[index].xyz, LiberaFluid3DDensity(state));
+                heat += LiberaFluid3DModelKind() == 1u ? state.y : 0.0; // as in Output
+                count += 1.0;
+            }
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w) && isfinite(heat);
+    _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite
+        ? vec4(mean.xyz, LiberaWorldFieldPackDensity(mean.w, heat / max(count, 1.0))) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
+void FieldGridMain(uvec3 id) { LiberaFluid3DReduce(id, 64, 32768); }
+void FieldGridGpuMain(uvec3 id) { LiberaFluid3DReduce(id, 256, 262144); }
+
+// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
+void CollectMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    if (_Read0[LiberaFluid3DIndex(cell)].w <= pc.Threshold) return;
+    vec3 position = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
+    if (!LiberaFluid3DFinite3(position)) return;
+    vec3 scaled = position / pc.Cell;
+    vec3 floored = floor(scaled);
+    vec3 grid = floored + 512.0;
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    {
+        atomicAdd(_Cells[1u],1u);
+        return;
+    }
+    uvec3 c = uvec3(grid);
+    uint key = c.x | (c.y << 10u) | (c.z << 20u);
+    uvec3 offset = min(uvec3((scaled - floored) * 1024.0), uvec3(1023u, 1023u, 1023u));
+    uint slots = pc.SlotCount;
+    uint home = (key * 2654435761u) % slots;
+    for (uint probe = 0u; probe < 16u; ++probe)
+    {
+        uint slot = (home + probe) % slots;
+        uint base = 4u + slot * 5u;
+        uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
+        if (previous == 0u) atomicAdd(_Cells[0u],1u);
+        if (previous == 0u || previous == key + 1u)
+        {
+            atomicAdd(_Cells[base + 1u],1u);
+            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 3u],offset.y);
+            atomicAdd(_Cells[base + 4u],offset.z);
+            return;
+        }
+    }
+    atomicAdd(_Cells[1u],1u);
+}
+void main()
+{
+    WaterSidesMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbFluid3DMoveWater =
+R"LFX(
+#version 450
+layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
+// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
+// calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
+// transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
+// LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
+// double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
+// GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
+float LiberaMathNaN() { return asfloat(0x7fc00000u); }
+float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
+
+// 2^n for n in [-252, 254] as two exact power-of-two factors.
+float LiberaMathScale(float value, int n)
+{
+    int first = n / 2;
+    int rest = n - first;
+    return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
+}
+
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+    {
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
+    }
+    return y;
+}
+
+// ---- Fast (FSin family) -----------------------------------------------------------------------------------------
+
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
+vec2 LiberaMathFReduce(float x)
+{
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    return vec2(r, float(1 - ((k & 1) << 1)));
+}
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
+float LiberaMathFKernelSin(float r)
+{
+    float z = r * r;
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
+}
+float LiberaMathFKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
+}
+float LiberaMathFSin(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
+}
+float LiberaMathFCos(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
+}
+float LiberaMathFTan(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
+}
+float LiberaMathFExpKernel(float x)
+{
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
+    return LiberaMathScale(p, k);
+}
+float LiberaMathFExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
+    if (x < -103.972084) return 0.0;
+    return LiberaMathFExpKernel(x);
+}
+// Exponent (integer, as float) and mantissa in [sqrt(0.5), sqrt(2)) of a finite x > 0.
+vec2 LiberaMathSplit(float x)
+{
+    float value = x;
+    int bias = 0;
+    if (value < 1.17549435e-38)
+    {
+        value = value * 8388608.0;
+        bias = -23;
+    }
+    uint word = asuint(value);
+    int exponent = int(word >> 23u) - 127 + bias;
+    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
+    if (mantissa > 1.41421356)
+    {
+        mantissa = mantissa * 0.5;
+        exponent = exponent + 1;
+    }
+    return vec2(float(exponent), mantissa);
+}
+float LiberaMathFLogKernel(float x)
+{
+    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
+    float s = f / (2.0 + f);
+    float z = s * s;
+    float twoS = 2.0 * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
+}
+float LiberaMathFLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
+    if (x == 0.0) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathFLogKernel(x);
+}
+float LiberaMathFAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0;
+    if (u > 0.267949194)
+    {
+        u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
+        base = 0.523598776;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
+}
+
+// ---- Accurate ----------------------------------------------------------------------------------------------------
+
+// pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
+vec2 LiberaMathReduce(float x)
+{
+    float y = x;
+    y = LiberaMathWrapTwoPi(y);
+    float n = floor(y * 0.636619772 + 0.5);
+    float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
+    float q = n - 4.0 * floor(n * 0.25);
+    return vec2(r, q);
+}
+float LiberaMathKernelSin(float r)
+{
+    float z = r * r;
+    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
+}
+float LiberaMathKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
+}
+float LiberaMathSin(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelSin(reduced.x);
+    if (q == 1u) return LiberaMathKernelCos(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
+}
+float LiberaMathCos(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
+}
+float LiberaMathTan(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
+    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
+{
+    float n = floor(x * 1.44269504 + 0.5);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+        r * (8.369419230e-03 + r * 1.381313600e-03))));
+    return LiberaMathScale(p, int(n));
+}
+float LiberaMathExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
+    if (x < -103.972084) return 0.0;
+    return LiberaMathExpKernel(x);
+}
+float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
+// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+float LiberaMathLogPrecise(float x, float y)
+{
+    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
+    float s = f / (2.0 + f);
+    float z = s * s;
+    float twoS = 2.0 * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    return (y * split.x) * 0.693359375 + y * (split.x * -2.12194440e-4 + fraction);
+}
+float LiberaMathLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
+    if (x == 0.0) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathLogPrecise(x, 1.0);
+}
+float LiberaMathLog2(float x) { return LiberaMathLog(x) * 1.44269504; }
+float LiberaMathAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0;
+    if (u > 0.267949194)
+    {
+        u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
+        base = 0.523598776;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.333262388e-01 + z * (1.994038206e-01 + z * -1.284247724e-01)));
+}
+
+// ---- Shared by both ------------------------------------------------------------------------------------------
+
+float LiberaMathPowWith(float x, float y, bool fast)
+{
+    if (y == 0.0 || x == 1.0) return 1.0;
+    if (x != x || y != y) return LiberaMathNaN();
+    bool integral = floor(y) == y;
+    bool odd = integral && floor(y * 0.5) * 2.0 != y;
+    float magnitude = x;
+    float signValue = 1.0;
+    if (x < 0.0 || (x == 0.0 && LiberaMathNegative(x)))
+    {
+        if (!integral && x != 0.0) return LiberaMathNaN();
+        magnitude = -x;
+        if (odd) signValue = -1.0;
+    }
+    if (!LiberaMathFinite(y))
+    {
+        if (magnitude == 1.0) return 1.0;
+        return (magnitude < 1.0) == (y > 0.0) ? 0.0 : LiberaMathInfinity();
+    }
+    if (magnitude == 0.0) return y > 0.0 ? signValue * 0.0 : signValue * LiberaMathInfinity();
+    if (!LiberaMathFinite(magnitude)) return y > 0.0 ? signValue * LiberaMathInfinity() : signValue * 0.0;
+    float exponent = fast ? y * LiberaMathFLogKernel(magnitude) : LiberaMathLogPrecise(magnitude, y);
+    if (exponent > 88.7228394) return signValue * LiberaMathInfinity();
+    if (exponent < -103.972084) return signValue * 0.0;
+    return signValue * (fast ? LiberaMathFExpKernel(exponent) : LiberaMathExpKernel(exponent));
+}
+float LiberaMathFPow(float x, float y) { return LiberaMathPowWith(x, y, true); }
+float LiberaMathAtan2With(float y, float x, bool fast)
+{
+    if (x != x || y != y) return LiberaMathNaN();
+    bool yNegative = LiberaMathNegative(y);
+    bool xNegative = LiberaMathNegative(x);
+    float ay = abs(y);
+    float ax = abs(x);
+    float angle = 0.0;
+    if (ay == 0.0) angle = xNegative ? 3.14159265 : 0.0;
+    else if (!LiberaMathFinite(ax) && !LiberaMathFinite(ay)) angle = xNegative ? 2.35619449 : 0.785398163;
+    else if (!LiberaMathFinite(ax)) angle = xNegative ? 3.14159265 : 0.0;
+    else if (!LiberaMathFinite(ay) || ax == 0.0) angle = 1.57079633;
+    else
+    {
+        float t = ay > ax ? ax / ay : ay / ax;
+        float a = fast ? LiberaMathFAtanUnit(t) : LiberaMathAtanUnit(t);
+        angle = ay > ax ? 1.57079633 - a : a;
+        if (xNegative) angle = 3.14159265 - angle;
+    }
+    return yNegative ? -angle : angle;
+}
+float LiberaMathFAtan2(float y, float x) { return LiberaMathAtan2With(y, x, true); }
+float LiberaMathPow(float x, float y) { return LiberaMathPowWith(x, y, false); }
+float LiberaMathAtan2(float y, float x) { return LiberaMathAtan2With(y, x, false); }
+float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
+float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
+float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
+vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
+#endif
+
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_GRADIENTNOISE
+#define LIBERA_IMPORT_GRADIENTNOISE
+// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
+// World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
+// for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
+// Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
+// loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
+vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
+{
+    uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+// NaN fails every comparison, and infinity is beyond the bound.
+bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
+vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
+{
+    if (!LiberaGpuNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaGpuLatticeGradient(cell + offset, seed);
+        float v = dot(g, f - vec3(offset));
+        float w = weights.x * weights.y * weights.z;
+        value += w * v;
+        gradient += w * g + v * vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+    }
+    return vec4(value, gradient);
+}
+float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
+bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
+float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return clamp(value / weight, 0.0, 1.0);
+}
+// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+{
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    float v = dot(g, f - vec3(offset));
+    n.x += w * v;
+    n.yzw += w * g + v * weightDerivatives;
+}
+// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+// expressions and order, so n0, n1 and n2 equal three separate calls.
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n1 = n0;
+    n2 = n0;
+    if (!LiberaGpuNoiseDomain(p)) return;
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaGpuHash(uint(cell.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaGpuHash(uint(cell.z + 1) ^ 0x85ebca6bu);
+    uvec3 hs = uvec3(LiberaGpuHash(seeds.x), LiberaGpuHash(seeds.y), LiberaGpuHash(seeds.z));
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        float w = weights.x * weights.y * weights.z;
+        vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
+    }
+}
+vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    // The three potentials (LiberaGpuFbmDerivative3D with three seeds) octave by octave in one lattice walk (#270),
+    // from one call site (#195).
+    uvec3 seeds = uvec3(LiberaGpuHash(seed ^ 0xa511e9b3u), LiberaGpuHash(seed ^ 0x63d83595u), LiberaGpuHash(seed ^ 0xb8d4c729u));
+    vec4 sumX = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 sumY = sumX;
+    vec4 sumZ = sumX;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n0 = vec4(0.0, 0.0, 0.0, 0.0);
+        vec4 n1 = n0;
+        vec4 n2 = n0;
+        LiberaGpuGradientNoiseDerivative3DTriple(p * frequency,
+            uvec3(LiberaGpuHash(seeds.x ^ uint(octave)), LiberaGpuHash(seeds.y ^ uint(octave)), LiberaGpuHash(seeds.z ^ uint(octave))), n0, n1, n2);
+        sumX.x += amplitude * n0.x;
+        sumX.yzw += amplitude * frequency * n0.yzw;
+        sumY.x += amplitude * n1.x;
+        sumY.yzw += amplitude * frequency * n1.yzw;
+        sumZ.x += amplitude * n2.x;
+        sumZ.yzw += amplitude * frequency * n2.yzw;
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    vec3 dx = sumX.yzw / weight;
+    vec3 dy = sumY.yzw / weight;
+    vec3 dz = sumZ.yzw / weight;
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
+
+uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
+float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
+vec3 LiberaWorldFieldFloat3(uint index)
+{
+    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
+}
+// Rows of a 3x4 matrix at word `base` (effect-to-world at 2, world-to-effect at 14).
+vec3 LiberaWorldFieldPoint(uint base, vec3 v)
+{
+    vec3 result = vec3(0.0, 0.0, 0.0);
+    result.x = dot(LiberaWorldFieldFloat3(base), v) + LiberaWorldFieldFloat(base + 3u);
+    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
+    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
+    return result;
+}
+vec3 LiberaWorldFieldVector(uint base, vec3 v)
+{
+    return vec3(dot(LiberaWorldFieldFloat3(base), v),
+        dot(LiberaWorldFieldFloat3(base + 4u), v),
+        dot(LiberaWorldFieldFloat3(base + 8u), v));
+}
+vec3 LiberaWorldFieldNormalize(vec3 v)
+{
+    float magnitude = length(v);
+    return magnitude > 0.0 ? v / magnitude : v;
+}
+
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
+{
+    float influence;
+    float density;
+    float temperature;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
+};
+
+// An all-zero sample (the start value before the first evaluation in LiberaWorldFieldRead).
+LiberaWorldFieldSample LiberaWorldFieldEmptySample()
+{
+    LiberaWorldFieldSample result;
+    result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
+    result.inside = 0.0;
+    result.distance = 0.0;
+    result.count = 0.0;
+    result.along = 0.0;
+    result.captured = 0.0;
+    result.sinceCaptured = 0.0;
+    result.captureOrder = 0.0;
+    result.hasTangent = 0.0;
+    result.direction = vec3(0.0, 0.0, 0.0);
+    result.nearest = vec3(0.0, 0.0, 0.0);
+    result.force = vec3(0.0, 0.0, 0.0);
+    result.tangent = vec3(0.0, 0.0, 0.0);
+    result.velocity = vec3(0.0, 0.0, 0.0);
+    result.color = vec4(0.0, 0.0, 0.0, 0.0);
+    result.channels = vec4(0.0, 0.0, 0.0, 0.0);
+    return result;
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
+{
+    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+    vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
+    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
+        int(LiberaWorldFieldWord(header + 14u)));
+    uint cells = LiberaWorldFieldWord(header + 15u);
+    vec4 h = vec4(p, 1.0);
+    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
+    vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
+   for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+            (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+        uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
+        uint at = cells + cellIndex * 4u;
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
+    }
+    temperature += heat;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+}
+
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+{
+    if (primitive == 0u) return length(p) - size.x;
+    if (primitive == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+
+float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+{
+    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
+    if (op == 3u)
+    {
+        float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+        return b + (a - b) * h - k * h * (1.0 - h);
+    }
+    if (op == 4u)
+    {
+        float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
+        return a + (-b - a) * h + k * h * (1.0 - h);
+    }
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    return b + (a - b) * h + k * h * (1.0 - h);
+}
+
+float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+{
+    uint at = data + 12u;
+    if (source == 0u)
+    {
+        float distance = 1e30;
+        for (uint i = 0u; i < count && i < 32u; ++i)
+        {
+            uint s = at + i * 16u;
+            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+            // v rotated by the quaternion's inverse.
+            vec3 axis = -rotation.xyz;
+            vec3 t = 2.0 * cross(axis, v);
+            vec3 local = v + rotation.w * t + cross(axis, t);
+            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+                LiberaWorldFieldFloat3(s + 12u));
+            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+                LiberaWorldFieldFloat(s + 2u));
+        }
+        return distance;
+    }
+    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+    vec3 low = LiberaWorldFieldFloat3(at);
+    float cell = LiberaWorldFieldFloat(at + 3u);
+    vec3 size = LiberaWorldFieldFloat3(at + 4u);
+    ivec3 dims = ivec3(size);
+    vec3 clamped = clamp(q, low + 0.5 * cell, low + size * cell - 0.5 * cell);
+    vec3 u = clamp((clamped - low) / cell - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    u -= vec3(i0);
+    float value = 0.0;
+    for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 high = ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+        ivec3 c = min(i0 + high, dims - 1);
+        vec3 w3 = mix(1.0 - u, u, vec3(high));
+        float weight = w3.x * w3.y * w3.z;
+        if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
+    }
+    return value + length(q - clamped);
+}
+
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
+{
+    uint d = 32u + field * 24u;
+    uint kind = LiberaWorldFieldWord(d);
+    uint shape = LiberaWorldFieldWord(d + 1u);
+    uint flags = LiberaWorldFieldWord(d + 2u);
+    float radius = LiberaWorldFieldFloat(d + 3u);
+    uint count = LiberaWorldFieldWord(d + 4u);
+    uint data = LiberaWorldFieldWord(d + 5u);
+    uint cellStart = LiberaWorldFieldWord(d + 6u);
+    uint cellItems = LiberaWorldFieldWord(d + 7u);
+    vec3 origin = LiberaWorldFieldFloat3(d + 8u);
+    float cell = LiberaWorldFieldFloat(d + 11u);
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+        LiberaWorldFieldWord(d + 14u));
+
+    float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
+    float inside = 0.0;
+    float distanceOut = radius;
+    float found = 0.0;
+    float along = 0.0;
+    float captured = 0.0;
+    float sinceCaptured = 0.0;
+    float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
+    vec3 worldForce = vec3(0.0, 0.0, 0.0);
+    vec3 worldNearest = p;
+    vec3 worldTangent = vec3(0.0, 0.0, 0.0);
+    vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
+    bool hasTangent = false;
+    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
+    uint combine = LiberaWorldFieldWord(d + 18u);
+    float chosen = 0.0;
+    bool any = false;
+
+    if (kind == 1u && shape == 1u)
+    {
+        // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
+        bool overlaps = count > 0u && radius > 0.0;
+        uvec3 lo = uvec3(0u, 0u, 0u);
+        uvec3 hi = uvec3(0u, 0u, 0u);
+        for (uint axis = 0u; axis < 3u; ++axis)
+        {
+            float a = (p[axis] - radius - origin[axis]) / cell;
+            float b = (p[axis] + radius - origin[axis]) / cell;
+            if (b < 0.0 || a > float(dims[axis])) overlaps = false;
+            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+        }
+        float best = 3.402823e38;
+        uint nearest = 0u;
+        float nearestT = 0.0;
+        uint visited = 0u;
+        bool overBudget = false;
+        if (overlaps)
+        {
+            for (uint z = lo.z; z <= hi.z; ++z)
+            for (uint y = lo.y; y <= hi.y; ++y)
+            for (uint x = lo.x; x <= hi.x; ++x)
+            {
+                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+                {
+                    visited += 1u;
+                    if (visited > 4096u) { overBudget = true; break; }
+                    uint segment = LiberaWorldFieldWord(cellItems + member);
+                    vec3 sa = LiberaWorldFieldFloat3(data + segment * 8u);
+                    vec3 ab = LiberaWorldFieldFloat3(data + segment * 8u + 4u) - sa;
+                    float denominator = dot(ab, ab);
+                    float t = denominator > 0.0 ? clamp(dot(p - sa, ab) / denominator, 0.0, 1.0) : 0.0;
+                    float gap = length(sa + ab * t - p);
+                    if (gap < best) { best = gap; nearest = segment; nearestT = t; }
+                }
+            }
+        }
+        if (!overBudget && overlaps && best <= radius)
+        {
+            vec3 sa = LiberaWorldFieldFloat3(data + nearest * 8u);
+            vec3 ab = LiberaWorldFieldFloat3(data + nearest * 8u + 4u) - sa;
+            float segmentLength = length(ab);
+            float total = LiberaWorldFieldFloat(d + 15u);
+            inside = 1.0;
+            found = 1.0;
+            influence = saturate(1.0 - best / radius);
+            distanceOut = best;
+            along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
+            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldNearest = p + worldDirection * best;
+            worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
+            hasTangent = true;
+            if ((flags & 8u) != 0u)
+            {
+                // Line Velocity Field (#350): the velocities at the segment's two ends (word 23), mixed at the nearest place.
+                uint ends = LiberaWorldFieldWord(d + 23u) + nearest * 8u;
+                worldVelocity = mix(LiberaWorldFieldFloat3(ends), LiberaWorldFieldFloat3(ends + 4u), nearestT);
+                worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+            }
+        }
+    }
+    else if (kind == 1u && count > 0u)
+    {
+        // Points: every point within radius in the overlapping cells; the nearest wins (later on ties).
+        float best = radius * radius;
+        bool hit = false;
+        uint nearestIndex = 0u;
+        bool overlaps = true;
+        uvec3 lo = uvec3(0u, 0u, 0u);
+        uvec3 hi = uvec3(0u, 0u, 0u);
+        for (uint axis = 0u; axis < 3u; ++axis)
+        {
+            float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
+            lo[axis] = uint(max(lowCell, 0.0));
+            hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
+        }
+        uint visited = 0u;
+        if (overlaps)
+        {
+            for (uint z = lo.z; z <= hi.z; ++z)
+            for (uint y = lo.y; y <= hi.y; ++y)
+            for (uint x = lo.x; x <= hi.x; ++x)
+            {
+                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
+                {
+                    visited += 1u;
+                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+                    vec3 delta = q - p;
+                    float squared = dot(delta, delta);
+                    if (squared > radius * radius) continue;
+                    found += 1.0;
+                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+                }
+            }
+        }
+        if (hit)
+        {
+            float gap = sqrt(best);
+            inside = 1.0;
+            distanceOut = gap;
+            influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
+            uint capture = LiberaWorldFieldWord(d + 16u);
+            if ((flags & 1u) != 0u)
+            {
+                uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
+                if (rank != 0xffffffffu)
+                {
+                    captured = 1.0;
+                    captureOrder = float(rank);
+                    sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
+                }
+            }
+            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+        }
+    }
+    else if (kind == 2u || kind == 3u)
+    {
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint a = data + i * 24u;
+            vec3 at = LiberaWorldFieldFloat3(a);
+            float reach = LiberaWorldFieldFloat(a + 3u);
+            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            float coreShape = LiberaWorldFieldFloat(a + 11u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            float mode = LiberaWorldFieldFloat(a + 15u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
+            vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
+            vec3 core = at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
+            float gap = length(delta);
+            if (!(gap < reach)) continue;
+            float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
+            vec3 push = vec3(0.0, 0.0, 0.0);
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            else if (mode > 0.5) push = pushAxis;
+            else if (gap > 0.0) push = delta / gap;
+            else push = LiberaWorldFieldNormalize(at - p);
+            push *= strength * weight;
+            inside = 1.0;
+            found += 1.0;
+            if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = core; }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
+    }
+    else if (kind == 4u)
+    {
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
+        float best = 3.402823e38;
+        for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint e = data + i * 24u;
+            vec3 center = LiberaWorldFieldFloat3(e);
+            float type = LiberaWorldFieldFloat(e + 3u);
+            vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
+            vec3 axis1 = LiberaWorldFieldFloat3(e + 8u);
+            vec3 axis2 = LiberaWorldFieldFloat3(e + 12u);
+            vec3 extent = vec3(LiberaWorldFieldFloat(e + 7u), LiberaWorldFieldFloat(e + 11u),
+                LiberaWorldFieldFloat(e + 15u));
+            vec3 r = p - center;
+            vec3 l = vec3(dot(r, axis0), dot(r, axis1), dot(r, axis2));
+            float gap = 0.0;
+            vec3 normal = axis2;
+            vec3 surface = center;
+            if (type > 1.5)
+            {
+                vec3 q = clamp(l, -extent, extent);
+                vec3 outside = l - q;
+                float outsideLength = length(outside);
+                if (outsideLength > 0.0)
+                {
+                    vec3 n = outside / outsideLength;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * q.x + axis1 * q.y + axis2 * q.z;
+                    gap = outsideLength;
+                }
+                else
+                {
+                    // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
+                    vec3 room = extent - abs(l);
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                        : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
+                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+                    gap = -dot(room, pick);
+                }
+            }
+            else
+            {
+                vec3 core = center;
+                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
+                vec3 offset = p - core;
+                float outLength = length(offset);
+                normal = outLength > 0.0 ? offset / outLength : axis2;
+                surface = core + normal * extent.x;
+                gap = outLength - extent.x;
+            }
+            if (!(gap < radius)) continue;
+            float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
+            found += 1.0;
+            if (gap < best)
+            {
+                best = gap;
+                worldNearest = surface;
+                worldDirection = normal;
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
+            }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (found > 0.0)
+        {
+            distanceOut = best;
+            inside = best <= 0.0 ? 1.0 : 0.0;
+        }
+    }
+    else if (kind == 6u)
+    {
+        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
+    else if (kind == 9u)
+    {
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        vec3 q = LiberaWorldFieldPoint(data, p);
+        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        float local = 0.0;
+        vec3 plus = vec3(0.0, 0.0, 0.0);
+        vec3 minus = vec3(0.0, 0.0, 0.0);
+        for (uint probe = 0u; probe < 7u; ++probe)
+        {
+            uint axis = (probe - 1u) / 2u;
+            vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
+            vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
+            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            if (probe == 0u) local = value;
+            else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+        }
+        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+        // To world by the transpose of the world-to-local rows.
+        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+        float normalLength = length(normal);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        inside = signedDistance <= 0.0 ? 1.0 : 0.0;
+        found = influence > 0.0 ? 1.0 : 0.0;
+        distanceOut = signedDistance;
+        worldDirection = normal;
+        worldNearest = p - normal * signedDistance;
+        uint mode = LiberaWorldFieldWord(d + 6u);
+        vec3 push = vec3(0.0, 0.0, 0.0);
+        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+        else if (mode == 2u)
+        {
+            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+        }
+        worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
+    }
+    else if (kind == 8u)
+    {
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
+       for (uint i = 0u; i < count; ++i)
+        {
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
+            if (v.w < 0.0) continue;
+            worldVelocity += v.xyz;
+            fluidDensity = max(fluidDensity, v.w);
+            found += 1.0;
+        }
+        inside = found > 0.0 ? 1.0 : 0.0;
+        distanceOut = inside > 0.5 ? 0.0 : radius;
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, fluidDensity);
+    }
+
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
+    result.color = carried;
+    result.channels = channels;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
+    // added minutes to the compile of every shader that reads World Fields.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
+    bool composite = LiberaWorldFieldWord(d) == 5u;
+    uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
+    uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
+    vec3 flow = vec3(0.0, 0.0, 0.0);
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
+    float t = 0.0;
+    for (uint e = 0u; e < count; ++e)
+    {
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
+        if (carry > 0u && !readsFlow && !mixes)
+        {
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
+            }
+        }
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
+        if (weightStep && target == 0xffffffffu)
+        {
+            t = LiberaWorldFieldFloat(stepWord + 3u);
+            continue;
+        }
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = share; }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
+    }
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 14u)
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
+    return zero;
+}
+#endif
+
+
+ivec3 LiberaFluid3DSize()
+{
+    return ivec3(pc.Grid.xyz);
+}
+
+bool LiberaFluid3DInside(ivec3 cell)
+{
+    ivec3 n = LiberaFluid3DSize();
+    return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
+}
+
+uint LiberaFluid3DIndex(ivec3 cell)
+{
+    ivec3 n = LiberaFluid3DSize();
+    ivec3 c = clamp(cell, ivec3(0, 0, 0), n - ivec3(1, 1, 1));
+    return uint(c.x) + uint(n.x) * (uint(c.y) + uint(n.y) * uint(c.z));
+}
+
+vec3 LiberaFluid3DCellSize()
+{
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
+}
+
+// Cell centre in domain metres.
+vec3 LiberaFluid3DCentre(ivec3 cell)
+{
+    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+}
+
+vec4 LiberaFluid3DLoad0(ivec3 cell)
+{
+    return _Read0[LiberaFluid3DIndex(cell)];
+}
+
+vec4 LiberaFluid3DLoad1(ivec3 cell)
+{
+    return _Read1[LiberaFluid3DIndex(cell)];
+}
+
+// Velocity with the normal component reflected outside the walls (no flow through them).
+vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
+{
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    ivec3 n = LiberaFluid3DSize();
+    if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
+    if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
+    if (cell.z < 0 || cell.z >= n.z) v.z = -v.z;
+    return v;
+}
+
+// Trilinear samples at a position in cell units (cell centres at integer + 0.5).
+vec4 LiberaFluid3DSample0(vec3 position)
+{
+    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+    ivec3 lower = ivec3(floor(p));
+    vec3 f = p - vec3(lower);
+    vec4 c000 = LiberaFluid3DLoad0(lower);
+    vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
+    vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
+    vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
+    vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
+    vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+vec4 LiberaFluid3DSample1(vec3 position)
+{
+    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+    ivec3 lower = ivec3(floor(p));
+    vec3 f = p - vec3(lower);
+    vec4 c000 = LiberaFluid3DLoad1(lower);
+    vec4 c100 = LiberaFluid3DLoad1(lower + ivec3(1, 0, 0));
+    vec4 c010 = LiberaFluid3DLoad1(lower + ivec3(0, 1, 0));
+    vec4 c110 = LiberaFluid3DLoad1(lower + ivec3(1, 1, 0));
+    vec4 c001 = LiberaFluid3DLoad1(lower + ivec3(0, 0, 1));
+    vec4 c101 = LiberaFluid3DLoad1(lower + ivec3(1, 0, 1));
+    vec4 c011 = LiberaFluid3DLoad1(lower + ivec3(0, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad1(lower + ivec3(1, 1, 1));
+    vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
+    vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+float LiberaFluid3DSourceWeight(ivec3 cell)
+{
+    if (pc.Motion.w < 0.5) return 0.0;
+    vec3 centre = pc.Source.xyz * pc.Domain.xyz;
+    float radius = max(pc.Source.w, 0.000001);
+    float d = length(LiberaFluid3DCentre(cell) - centre) / radius;
+    float t = saturate(1.0 - d);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+// The same source for water, which it pours with an edge of little more than one cell. A wider edge would be spray, and air that falls with it, and both
+// would carry air into a pool below.
+float LiberaFluid3DPourWeight(float weight)
+{
+    vec3 h = LiberaFluid3DCellSize();
+    float edge = max(pc.Source.w / (2.0 * min(min(h.x, h.y), h.z)), 1.0);
+    return weight > 0.0 ? saturate(0.5 + (weight - 0.5) * edge) : 0.0;
+}
+
+uint LiberaFluid3DModelKind()
+{
+    return uint(pc.Model.x + 0.5);
+}
+
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
+float LiberaFluid3DDensity(vec4 state)
+{
+    uint model = LiberaFluid3DModelKind();
+    if (model == 1u) return state.z;
+    if (model == 2u) return min(state.w, 1.0);
+    return state.x;
+}
+
+bool LiberaFluid3DFinite3(vec3 v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
+// ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
+float LiberaFluid3DCorner(ivec3 cell, uint seed)
+{
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
+    return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
+}
+
+vec4 LiberaFluid3DNoise(vec3 position, uint seed)
+{
+    if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 lower = floor(position);
+    vec3 f = position - lower;
+    ivec3 c = ivec3(lower);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float a = LiberaFluid3DCorner(c, seed);
+    float b = LiberaFluid3DCorner(c + ivec3(1, 0, 0), seed);
+    float cc = LiberaFluid3DCorner(c + ivec3(0, 1, 0), seed);
+    float d = LiberaFluid3DCorner(c + ivec3(1, 1, 0), seed);
+    float e = LiberaFluid3DCorner(c + ivec3(0, 0, 1), seed);
+    float g = LiberaFluid3DCorner(c + ivec3(1, 0, 1), seed);
+    float h = LiberaFluid3DCorner(c + ivec3(0, 1, 1), seed);
+    float k = LiberaFluid3DCorner(c + ivec3(1, 1, 1), seed);
+    float k1 = b - a, k2 = cc - a, k3 = e - a, k4 = a - b - cc + d;
+    float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
+    float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
+    vec3 gradient = dt * vec3(
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
+        k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
+    return vec4(value, gradient);
+}
+
+vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
+{
+    vec3 position = LiberaFluid3DCentre(cell) - 0.5 * pc.Domain.xyz;
+    float simulationTime = pc.Time.x;
+    int count = int(pc.Time.y);
+    vec3 total = vec3(0.0, 0.0, 0.0);
+    vec3 values[8];
+    for (int reset = 0; reset < 8; ++reset) values[reset] = vec3(0.0, 0.0, 0.0);
+    for (int node = 0; node < 8; ++node)
+    {
+        if (node >= count) break;
+        vec4 info = _Nodes[uint(node) * 4u];
+        vec4 noise = _Nodes[uint(node) * 4u + 1u];
+        vec4 animation = _Nodes[uint(node) * 4u + 2u];
+        float strength = _Nodes[uint(node) * 4u + 3u].x;
+        int kind = int(info.x + 0.5);
+        int inputA = int(animation.y + 0.5) - 1;
+        int inputB = int(animation.z + 0.5) - 1;
+        vec3 a = vec3(0.0, 0.0, 0.0);
+        vec3 b = vec3(0.0, 0.0, 0.0);
+        for (int pick = 0; pick < 8; ++pick)
+        {
+            if (pick == inputA && pick < node) a = values[pick];
+            if (pick == inputB && pick < node) b = values[pick];
+        }
+        vec3 result = vec3(0.0, 0.0, 0.0);
+        if (kind == 0) result = info.yzw * strength;
+        else if (kind == 3) result = position;
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 5) result = vec3(density, density, density);
+        else if (kind == 6) result = vec3(temperature, temperature, temperature);
+        else if (kind == 7) result = (a + b) * strength;
+        else if (kind == 8) result = (a * b) * strength;
+        else if (kind == 9) result = LiberaMathSin3(a) * strength;
+        else if (kind == 10)
+        {
+            vec3 t = saturate((a - info.y) / max(info.z - info.y, 0.000001));
+            result = t * t * (3.0 - 2.0 * t) * strength;
+        }
+        else if (kind == 1 || kind == 2)
+        {
+            vec3 noisePosition = inputA >= 0 ? a : position;
+            float noiseTime = inputB >= 0 ? b.x : simulationTime;
+            vec3 animated = noisePosition + noiseTime * animation.x * vec3(1.0, 0.61803399, 0.38196601);
+            vec3 force = vec3(0.0, 0.0, 0.0);
+            float weight = 0.0;
+            float amplitude = 1.0;
+            float frequency = noise.x;
+            for (int octave = 0; octave < 8; ++octave)
+            {
+                if (octave >= int(noise.z + 0.5)) break;
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
+                vec3 q = animated * frequency;
+                vec4 nx = LiberaFluid3DNoise(q, seed);
+                vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
+                vec4 nz = LiberaFluid3DNoise(q, seed ^ 0x7f4a7c15u);
+                // Curl of the potential (nx, ny, nz), or the three noise values themselves.
+                if (kind == 2) force += amplitude * frequency * vec3(nz.z - ny.w, nx.w - nz.y, ny.y - nx.z);
+                else force += amplitude * vec3(nx.x, ny.x, nz.x);
+                weight += amplitude;
+                amplitude *= noise.w;
+                frequency *= 2.0;
+            }
+            result = strength * force / max(weight, 0.000001);
+        }
+        values[node] = result;
+        if (animation.w > 0.5) total += result;
+    }
+    return total;
+}
+
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
+{
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
+    return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
+}
+
+vec3 LiberaFluid3DCurl0(ivec3 cell)
+{
+    vec3 h = LiberaFluid3DCellSize();
+    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+    vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
+    vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
+    vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
+    vec3 zn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1));
+    return vec3(
+        (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
+        (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
+        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+}
+
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
+
+void ClearMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Fills the cells below the initial level with water (State.w = 1).
+void InitializeWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float level = pc.Model.z * pc.Grid.y;
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
+}
+
+void AdvectVelocityMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 back = vec3(cell) + vec3(0.5, 0.5, 0.5) - dt * v / LiberaFluid3DCellSize();
+    vec3 advected = LiberaFluid3DSample0(back).xyz / (1.0 + dt * pc.Motion.x);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(advected) ? advected : vec3(0.0, 0.0, 0.0), 0.0);
+}
+
+// Read0 velocity, Read1 state.
+void ApplyForcesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    uint model = LiberaFluid3DModelKind();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec4 state = LiberaFluid3DLoad1(cell);
+    float density = LiberaFluid3DDensity(state);
+    float temperature = model == 1u ? state.y : 0.0;
+    vec3 acceleration = vec3(0.0, 0.0, 0.0);
+    if (model == 2u)
+    {
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
+    }
+    else
+    {
+        float lift = model == 1u ? temperature : density;
+        acceleration.y += pc.Motion.z * lift;
+    }
+    // Vorticity confinement: push along N x curl, N towards stronger vorticity.
+    float confinement = pc.Domain.w;
+    if (confinement > 0.0)
+    {
+        vec3 h = LiberaFluid3DCellSize();
+        vec3 omega = LiberaFluid3DCurl0(cell);
+        vec3 gradient = vec3(
+            (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+        float magnitude = length(gradient);
+        if (magnitude > 0.00001)
+        {
+            vec3 n = gradient / magnitude;
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+        }
+    }
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DPush(cell);
+    v += dt * acceleration;
+    float weight = LiberaFluid3DSourceWeight(cell);
+    if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
+    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (model == 2u)
+    {
+        float speed = length(v);
+        float limit = pc.Time.w;
+        if (speed > limit) v *= limit / speed;
+    }
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
+}
+
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
+void DivergenceMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float divergence =
+        (LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0)).x - LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0)).x) / (2.0 * h.x) +
+        (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
+        (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
+    float solved = 1.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
+}
+
+// Read0 pressure, Read1 divergence. Walls are Neumann (the outside copies this cell).
+void JacobiMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec4 d = LiberaFluid3DLoad1(cell);
+    if (d.y <= 0.0)
+    {
+        _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    vec3 w = vec3(1.0, 1.0, 1.0) / (h * h);
+    float p = LiberaFluid3DLoad0(cell).x;
+    float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
+    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+    float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 velocity, Read1 pressure.
+void ProjectVelocityMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float p = LiberaFluid3DLoad1(cell).x;
+    float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
+    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+    float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
+    // Closed walls: no velocity into the wall at the boundary cells.
+    ivec3 n = LiberaFluid3DSize();
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
+    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+}
+
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+void AdvectStateMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    uint model = LiberaFluid3DModelKind();
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    vec3 back = vec3(cell) + vec3(0.5, 0.5, 0.5) - dt * v / LiberaFluid3DCellSize();
+    vec4 state = LiberaFluid3DSample0(back);
+    float weight = LiberaFluid3DSourceWeight(cell);
+    float amount = pc.SourceVelocity.w;
+    float keep = 1.0 / (1.0 + dt * pc.Motion.y);
+    if (model == 1u)
+    {
+        float fuel = max(state.x, 0.0);
+        float temperature = max(state.y, 0.0);
+        float smoke = max(state.z, 0.0);
+        float rate = temperature > pc.Reaction.y ? pc.Reaction.x : 0.0;
+        float burned = min(fuel, rate * fuel * dt);
+        fuel -= burned;
+        temperature += pc.Reaction.z * burned;
+        smoke += burned;
+        temperature /= 1.0 + dt * pc.Reaction.w;
+        smoke *= keep;
+        fuel += amount * dt * weight;
+        temperature = max(temperature, pc.Model.w * weight);
+        state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
+    }
+    else
+    {
+        state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
+    }
+    bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
+}
+
+void PublishMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    uint index = LiberaFluid3DIndex(cell);
+    _Write0[index]=_Read0[index];
+    _Write1[index]=_Read1[index];
+}
+
+uint LiberaFluid3DCellCount()
+{
+    ivec3 n = LiberaFluid3DSize();
+    return uint(n.x) * uint(n.y) * uint(n.z);
+}
+
+// Read0 velocity, Read1 state; Write0 Published.
+void OutputMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    uint index = LiberaFluid3DIndex(cell);
+    vec4 state = _Read1[index];
+    uint model = LiberaFluid3DModelKind();
+    // Published velocity is in effect axes: GPU particles read it without the domain matrix.
+    vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
+    _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
+    _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
+}
+
+// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
+// their most cells (liberafx::gpu::fluidFieldFactor).
+uint LiberaFluid3DFieldFactor(int axisCells, int cells)
+{
+    ivec3 n = LiberaFluid3DSize();
+    for (int f = 1; f < 1024; ++f)
+    {
+        ivec3 c = (n + ivec3(f - 1, f - 1, f - 1)) / f;
+        if (c.x <= axisCells && c.y <= axisCells && c.z <= axisCells && c.x * c.y * c.z <= cells) return uint(f);
+    }
+    return 1024u;
+}
+
+// Read0 velocity, Read1 state; Write0 the coarse grid: each coarse cell the mean of its f^3 fine
+// cells (domain-axis velocity, density and temperature packed), at index x + cx * (y + cy * z).
+void LiberaFluid3DReduce(uvec3 id, int axisCells, int cells)
+{
+    int f = int(LiberaFluid3DFieldFactor(axisCells, cells));
+    ivec3 n = LiberaFluid3DSize();
+    ivec3 coarse = (n + ivec3(f - 1, f - 1, f - 1)) / f;
+    ivec3 c = ivec3(id);
+    if (c.x >= coarse.x || c.y >= coarse.y || c.z >= coarse.z) return;
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    float heat = 0.0;
+    float count = 0.0;
+    for (int z = 0; z < f; ++z)
+        for (int y = 0; y < f; ++y)
+            for (int x = 0; x < f; ++x)
+            {
+                ivec3 cell = c * f + ivec3(x, y, z);
+                if (!LiberaFluid3DInside(cell)) continue;
+                uint index = LiberaFluid3DIndex(cell);
+                vec4 state = _Read1[index];
+                sum += vec4(_Read0[index].xyz, LiberaFluid3DDensity(state));
+                heat += LiberaFluid3DModelKind() == 1u ? state.y : 0.0; // as in Output
+                count += 1.0;
+            }
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w) && isfinite(heat);
+    _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite
+        ? vec4(mean.xyz, LiberaWorldFieldPackDensity(mean.w, heat / max(count, 1.0))) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
+void FieldGridMain(uvec3 id) { LiberaFluid3DReduce(id, 64, 32768); }
+void FieldGridGpuMain(uvec3 id) { LiberaFluid3DReduce(id, 256, 262144); }
+
+// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
+void CollectMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    if (_Read0[LiberaFluid3DIndex(cell)].w <= pc.Threshold) return;
+    vec3 position = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
+    if (!LiberaFluid3DFinite3(position)) return;
+    vec3 scaled = position / pc.Cell;
+    vec3 floored = floor(scaled);
+    vec3 grid = floored + 512.0;
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    {
+        atomicAdd(_Cells[1u],1u);
+        return;
+    }
+    uvec3 c = uvec3(grid);
+    uint key = c.x | (c.y << 10u) | (c.z << 20u);
+    uvec3 offset = min(uvec3((scaled - floored) * 1024.0), uvec3(1023u, 1023u, 1023u));
+    uint slots = pc.SlotCount;
+    uint home = (key * 2654435761u) % slots;
+    for (uint probe = 0u; probe < 16u; ++probe)
+    {
+        uint slot = (home + probe) % slots;
+        uint base = 4u + slot * 5u;
+        uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
+        if (previous == 0u) atomicAdd(_Cells[0u],1u);
+        if (previous == 0u || previous == key + 1u)
+        {
+            atomicAdd(_Cells[base + 1u],1u);
+            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 3u],offset.y);
+            atomicAdd(_Cells[base + 4u],offset.z);
+            return;
+        }
+    }
+    atomicAdd(_Cells[1u],1u);
+}
+void main()
+{
+    MoveWaterMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbFluid3DWaterNormal =
+R"LFX(
+#version 450
+layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
+// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
+// calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
+// transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
+// LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
+// double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
+// GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
+float LiberaMathNaN() { return asfloat(0x7fc00000u); }
+float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
+
+// 2^n for n in [-252, 254] as two exact power-of-two factors.
+float LiberaMathScale(float value, int n)
+{
+    int first = n / 2;
+    int rest = n - first;
+    return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
+}
+
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+    {
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
+    }
+    return y;
+}
+
+// ---- Fast (FSin family) -----------------------------------------------------------------------------------------
+
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
+vec2 LiberaMathFReduce(float x)
+{
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    return vec2(r, float(1 - ((k & 1) << 1)));
+}
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
+float LiberaMathFKernelSin(float r)
+{
+    float z = r * r;
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
+}
+float LiberaMathFKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
+}
+float LiberaMathFSin(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
+}
+float LiberaMathFCos(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
+}
+float LiberaMathFTan(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
+}
+float LiberaMathFExpKernel(float x)
+{
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
+    return LiberaMathScale(p, k);
+}
+float LiberaMathFExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
+    if (x < -103.972084) return 0.0;
+    return LiberaMathFExpKernel(x);
+}
+// Exponent (integer, as float) and mantissa in [sqrt(0.5), sqrt(2)) of a finite x > 0.
+vec2 LiberaMathSplit(float x)
+{
+    float value = x;
+    int bias = 0;
+    if (value < 1.17549435e-38)
+    {
+        value = value * 8388608.0;
+        bias = -23;
+    }
+    uint word = asuint(value);
+    int exponent = int(word >> 23u) - 127 + bias;
+    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
+    if (mantissa > 1.41421356)
+    {
+        mantissa = mantissa * 0.5;
+        exponent = exponent + 1;
+    }
+    return vec2(float(exponent), mantissa);
+}
+float LiberaMathFLogKernel(float x)
+{
+    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
+    float s = f / (2.0 + f);
+    float z = s * s;
+    float twoS = 2.0 * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
+}
+float LiberaMathFLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
+    if (x == 0.0) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathFLogKernel(x);
+}
+float LiberaMathFAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0;
+    if (u > 0.267949194)
+    {
+        u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
+        base = 0.523598776;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
+}
+
+// ---- Accurate ----------------------------------------------------------------------------------------------------
+
+// pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
+vec2 LiberaMathReduce(float x)
+{
+    float y = x;
+    y = LiberaMathWrapTwoPi(y);
+    float n = floor(y * 0.636619772 + 0.5);
+    float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
+    float q = n - 4.0 * floor(n * 0.25);
+    return vec2(r, q);
+}
+float LiberaMathKernelSin(float r)
+{
+    float z = r * r;
+    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
+}
+float LiberaMathKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
+}
+float LiberaMathSin(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelSin(reduced.x);
+    if (q == 1u) return LiberaMathKernelCos(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
+}
+float LiberaMathCos(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
+}
+float LiberaMathTan(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
+    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
+{
+    float n = floor(x * 1.44269504 + 0.5);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+        r * (8.369419230e-03 + r * 1.381313600e-03))));
+    return LiberaMathScale(p, int(n));
+}
+float LiberaMathExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
+    if (x < -103.972084) return 0.0;
+    return LiberaMathExpKernel(x);
+}
+float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
+// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+float LiberaMathLogPrecise(float x, float y)
+{
+    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
+    float s = f / (2.0 + f);
+    float z = s * s;
+    float twoS = 2.0 * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    return (y * split.x) * 0.693359375 + y * (split.x * -2.12194440e-4 + fraction);
+}
+float LiberaMathLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
+    if (x == 0.0) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathLogPrecise(x, 1.0);
+}
+float LiberaMathLog2(float x) { return LiberaMathLog(x) * 1.44269504; }
+float LiberaMathAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0;
+    if (u > 0.267949194)
+    {
+        u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
+        base = 0.523598776;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.333262388e-01 + z * (1.994038206e-01 + z * -1.284247724e-01)));
+}
+
+// ---- Shared by both ------------------------------------------------------------------------------------------
+
+float LiberaMathPowWith(float x, float y, bool fast)
+{
+    if (y == 0.0 || x == 1.0) return 1.0;
+    if (x != x || y != y) return LiberaMathNaN();
+    bool integral = floor(y) == y;
+    bool odd = integral && floor(y * 0.5) * 2.0 != y;
+    float magnitude = x;
+    float signValue = 1.0;
+    if (x < 0.0 || (x == 0.0 && LiberaMathNegative(x)))
+    {
+        if (!integral && x != 0.0) return LiberaMathNaN();
+        magnitude = -x;
+        if (odd) signValue = -1.0;
+    }
+    if (!LiberaMathFinite(y))
+    {
+        if (magnitude == 1.0) return 1.0;
+        return (magnitude < 1.0) == (y > 0.0) ? 0.0 : LiberaMathInfinity();
+    }
+    if (magnitude == 0.0) return y > 0.0 ? signValue * 0.0 : signValue * LiberaMathInfinity();
+    if (!LiberaMathFinite(magnitude)) return y > 0.0 ? signValue * LiberaMathInfinity() : signValue * 0.0;
+    float exponent = fast ? y * LiberaMathFLogKernel(magnitude) : LiberaMathLogPrecise(magnitude, y);
+    if (exponent > 88.7228394) return signValue * LiberaMathInfinity();
+    if (exponent < -103.972084) return signValue * 0.0;
+    return signValue * (fast ? LiberaMathFExpKernel(exponent) : LiberaMathExpKernel(exponent));
+}
+float LiberaMathFPow(float x, float y) { return LiberaMathPowWith(x, y, true); }
+float LiberaMathAtan2With(float y, float x, bool fast)
+{
+    if (x != x || y != y) return LiberaMathNaN();
+    bool yNegative = LiberaMathNegative(y);
+    bool xNegative = LiberaMathNegative(x);
+    float ay = abs(y);
+    float ax = abs(x);
+    float angle = 0.0;
+    if (ay == 0.0) angle = xNegative ? 3.14159265 : 0.0;
+    else if (!LiberaMathFinite(ax) && !LiberaMathFinite(ay)) angle = xNegative ? 2.35619449 : 0.785398163;
+    else if (!LiberaMathFinite(ax)) angle = xNegative ? 3.14159265 : 0.0;
+    else if (!LiberaMathFinite(ay) || ax == 0.0) angle = 1.57079633;
+    else
+    {
+        float t = ay > ax ? ax / ay : ay / ax;
+        float a = fast ? LiberaMathFAtanUnit(t) : LiberaMathAtanUnit(t);
+        angle = ay > ax ? 1.57079633 - a : a;
+        if (xNegative) angle = 3.14159265 - angle;
+    }
+    return yNegative ? -angle : angle;
+}
+float LiberaMathFAtan2(float y, float x) { return LiberaMathAtan2With(y, x, true); }
+float LiberaMathPow(float x, float y) { return LiberaMathPowWith(x, y, false); }
+float LiberaMathAtan2(float y, float x) { return LiberaMathAtan2With(y, x, false); }
+float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
+float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
+float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
+vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
+#endif
+
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_GRADIENTNOISE
+#define LIBERA_IMPORT_GRADIENTNOISE
+// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
+// World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
+// for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
+// Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
+// loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
+vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
+{
+    uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+// NaN fails every comparison, and infinity is beyond the bound.
+bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
+vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
+{
+    if (!LiberaGpuNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaGpuLatticeGradient(cell + offset, seed);
+        float v = dot(g, f - vec3(offset));
+        float w = weights.x * weights.y * weights.z;
+        value += w * v;
+        gradient += w * g + v * vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+    }
+    return vec4(value, gradient);
+}
+float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
+bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
+float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return clamp(value / weight, 0.0, 1.0);
+}
+// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+{
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    float v = dot(g, f - vec3(offset));
+    n.x += w * v;
+    n.yzw += w * g + v * weightDerivatives;
+}
+// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+// expressions and order, so n0, n1 and n2 equal three separate calls.
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n1 = n0;
+    n2 = n0;
+    if (!LiberaGpuNoiseDomain(p)) return;
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaGpuHash(uint(cell.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaGpuHash(uint(cell.z + 1) ^ 0x85ebca6bu);
+    uvec3 hs = uvec3(LiberaGpuHash(seeds.x), LiberaGpuHash(seeds.y), LiberaGpuHash(seeds.z));
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        float w = weights.x * weights.y * weights.z;
+        vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
+    }
+}
+vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    // The three potentials (LiberaGpuFbmDerivative3D with three seeds) octave by octave in one lattice walk (#270),
+    // from one call site (#195).
+    uvec3 seeds = uvec3(LiberaGpuHash(seed ^ 0xa511e9b3u), LiberaGpuHash(seed ^ 0x63d83595u), LiberaGpuHash(seed ^ 0xb8d4c729u));
+    vec4 sumX = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 sumY = sumX;
+    vec4 sumZ = sumX;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n0 = vec4(0.0, 0.0, 0.0, 0.0);
+        vec4 n1 = n0;
+        vec4 n2 = n0;
+        LiberaGpuGradientNoiseDerivative3DTriple(p * frequency,
+            uvec3(LiberaGpuHash(seeds.x ^ uint(octave)), LiberaGpuHash(seeds.y ^ uint(octave)), LiberaGpuHash(seeds.z ^ uint(octave))), n0, n1, n2);
+        sumX.x += amplitude * n0.x;
+        sumX.yzw += amplitude * frequency * n0.yzw;
+        sumY.x += amplitude * n1.x;
+        sumY.yzw += amplitude * frequency * n1.yzw;
+        sumZ.x += amplitude * n2.x;
+        sumZ.yzw += amplitude * frequency * n2.yzw;
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    vec3 dx = sumX.yzw / weight;
+    vec3 dy = sumY.yzw / weight;
+    vec3 dz = sumZ.yzw / weight;
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
+
+uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
+float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
+vec3 LiberaWorldFieldFloat3(uint index)
+{
+    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
+}
+// Rows of a 3x4 matrix at word `base` (effect-to-world at 2, world-to-effect at 14).
+vec3 LiberaWorldFieldPoint(uint base, vec3 v)
+{
+    vec3 result = vec3(0.0, 0.0, 0.0);
+    result.x = dot(LiberaWorldFieldFloat3(base), v) + LiberaWorldFieldFloat(base + 3u);
+    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
+    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
+    return result;
+}
+vec3 LiberaWorldFieldVector(uint base, vec3 v)
+{
+    return vec3(dot(LiberaWorldFieldFloat3(base), v),
+        dot(LiberaWorldFieldFloat3(base + 4u), v),
+        dot(LiberaWorldFieldFloat3(base + 8u), v));
+}
+vec3 LiberaWorldFieldNormalize(vec3 v)
+{
+    float magnitude = length(v);
+    return magnitude > 0.0 ? v / magnitude : v;
+}
+
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
+{
+    float influence;
+    float density;
+    float temperature;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
+};
+
+// An all-zero sample (the start value before the first evaluation in LiberaWorldFieldRead).
+LiberaWorldFieldSample LiberaWorldFieldEmptySample()
+{
+    LiberaWorldFieldSample result;
+    result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
+    result.inside = 0.0;
+    result.distance = 0.0;
+    result.count = 0.0;
+    result.along = 0.0;
+    result.captured = 0.0;
+    result.sinceCaptured = 0.0;
+    result.captureOrder = 0.0;
+    result.hasTangent = 0.0;
+    result.direction = vec3(0.0, 0.0, 0.0);
+    result.nearest = vec3(0.0, 0.0, 0.0);
+    result.force = vec3(0.0, 0.0, 0.0);
+    result.tangent = vec3(0.0, 0.0, 0.0);
+    result.velocity = vec3(0.0, 0.0, 0.0);
+    result.color = vec4(0.0, 0.0, 0.0, 0.0);
+    result.channels = vec4(0.0, 0.0, 0.0, 0.0);
+    return result;
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
+{
+    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+    vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
+    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
+        int(LiberaWorldFieldWord(header + 14u)));
+    uint cells = LiberaWorldFieldWord(header + 15u);
+    vec4 h = vec4(p, 1.0);
+    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
+    vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
+   for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+            (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+        uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
+        uint at = cells + cellIndex * 4u;
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
+    }
+    temperature += heat;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+}
+
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+{
+    if (primitive == 0u) return length(p) - size.x;
+    if (primitive == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+
+float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+{
+    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
+    if (op == 3u)
+    {
+        float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+        return b + (a - b) * h - k * h * (1.0 - h);
+    }
+    if (op == 4u)
+    {
+        float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
+        return a + (-b - a) * h + k * h * (1.0 - h);
+    }
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    return b + (a - b) * h + k * h * (1.0 - h);
+}
+
+float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+{
+    uint at = data + 12u;
+    if (source == 0u)
+    {
+        float distance = 1e30;
+        for (uint i = 0u; i < count && i < 32u; ++i)
+        {
+            uint s = at + i * 16u;
+            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+            // v rotated by the quaternion's inverse.
+            vec3 axis = -rotation.xyz;
+            vec3 t = 2.0 * cross(axis, v);
+            vec3 local = v + rotation.w * t + cross(axis, t);
+            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+                LiberaWorldFieldFloat3(s + 12u));
+            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+                LiberaWorldFieldFloat(s + 2u));
+        }
+        return distance;
+    }
+    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+    vec3 low = LiberaWorldFieldFloat3(at);
+    float cell = LiberaWorldFieldFloat(at + 3u);
+    vec3 size = LiberaWorldFieldFloat3(at + 4u);
+    ivec3 dims = ivec3(size);
+    vec3 clamped = clamp(q, low + 0.5 * cell, low + size * cell - 0.5 * cell);
+    vec3 u = clamp((clamped - low) / cell - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    u -= vec3(i0);
+    float value = 0.0;
+    for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 high = ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+        ivec3 c = min(i0 + high, dims - 1);
+        vec3 w3 = mix(1.0 - u, u, vec3(high));
+        float weight = w3.x * w3.y * w3.z;
+        if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
+    }
+    return value + length(q - clamped);
+}
+
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
+{
+    uint d = 32u + field * 24u;
+    uint kind = LiberaWorldFieldWord(d);
+    uint shape = LiberaWorldFieldWord(d + 1u);
+    uint flags = LiberaWorldFieldWord(d + 2u);
+    float radius = LiberaWorldFieldFloat(d + 3u);
+    uint count = LiberaWorldFieldWord(d + 4u);
+    uint data = LiberaWorldFieldWord(d + 5u);
+    uint cellStart = LiberaWorldFieldWord(d + 6u);
+    uint cellItems = LiberaWorldFieldWord(d + 7u);
+    vec3 origin = LiberaWorldFieldFloat3(d + 8u);
+    float cell = LiberaWorldFieldFloat(d + 11u);
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+        LiberaWorldFieldWord(d + 14u));
+
+    float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
+    float inside = 0.0;
+    float distanceOut = radius;
+    float found = 0.0;
+    float along = 0.0;
+    float captured = 0.0;
+    float sinceCaptured = 0.0;
+    float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
+    vec3 worldForce = vec3(0.0, 0.0, 0.0);
+    vec3 worldNearest = p;
+    vec3 worldTangent = vec3(0.0, 0.0, 0.0);
+    vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
+    bool hasTangent = false;
+    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
+    uint combine = LiberaWorldFieldWord(d + 18u);
+    float chosen = 0.0;
+    bool any = false;
+
+    if (kind == 1u && shape == 1u)
+    {
+        // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
+        bool overlaps = count > 0u && radius > 0.0;
+        uvec3 lo = uvec3(0u, 0u, 0u);
+        uvec3 hi = uvec3(0u, 0u, 0u);
+        for (uint axis = 0u; axis < 3u; ++axis)
+        {
+            float a = (p[axis] - radius - origin[axis]) / cell;
+            float b = (p[axis] + radius - origin[axis]) / cell;
+            if (b < 0.0 || a > float(dims[axis])) overlaps = false;
+            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+        }
+        float best = 3.402823e38;
+        uint nearest = 0u;
+        float nearestT = 0.0;
+        uint visited = 0u;
+        bool overBudget = false;
+        if (overlaps)
+        {
+            for (uint z = lo.z; z <= hi.z; ++z)
+            for (uint y = lo.y; y <= hi.y; ++y)
+            for (uint x = lo.x; x <= hi.x; ++x)
+            {
+                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+                {
+                    visited += 1u;
+                    if (visited > 4096u) { overBudget = true; break; }
+                    uint segment = LiberaWorldFieldWord(cellItems + member);
+                    vec3 sa = LiberaWorldFieldFloat3(data + segment * 8u);
+                    vec3 ab = LiberaWorldFieldFloat3(data + segment * 8u + 4u) - sa;
+                    float denominator = dot(ab, ab);
+                    float t = denominator > 0.0 ? clamp(dot(p - sa, ab) / denominator, 0.0, 1.0) : 0.0;
+                    float gap = length(sa + ab * t - p);
+                    if (gap < best) { best = gap; nearest = segment; nearestT = t; }
+                }
+            }
+        }
+        if (!overBudget && overlaps && best <= radius)
+        {
+            vec3 sa = LiberaWorldFieldFloat3(data + nearest * 8u);
+            vec3 ab = LiberaWorldFieldFloat3(data + nearest * 8u + 4u) - sa;
+            float segmentLength = length(ab);
+            float total = LiberaWorldFieldFloat(d + 15u);
+            inside = 1.0;
+            found = 1.0;
+            influence = saturate(1.0 - best / radius);
+            distanceOut = best;
+            along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
+            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldNearest = p + worldDirection * best;
+            worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
+            hasTangent = true;
+            if ((flags & 8u) != 0u)
+            {
+                // Line Velocity Field (#350): the velocities at the segment's two ends (word 23), mixed at the nearest place.
+                uint ends = LiberaWorldFieldWord(d + 23u) + nearest * 8u;
+                worldVelocity = mix(LiberaWorldFieldFloat3(ends), LiberaWorldFieldFloat3(ends + 4u), nearestT);
+                worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+            }
+        }
+    }
+    else if (kind == 1u && count > 0u)
+    {
+        // Points: every point within radius in the overlapping cells; the nearest wins (later on ties).
+        float best = radius * radius;
+        bool hit = false;
+        uint nearestIndex = 0u;
+        bool overlaps = true;
+        uvec3 lo = uvec3(0u, 0u, 0u);
+        uvec3 hi = uvec3(0u, 0u, 0u);
+        for (uint axis = 0u; axis < 3u; ++axis)
+        {
+            float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
+            lo[axis] = uint(max(lowCell, 0.0));
+            hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
+        }
+        uint visited = 0u;
+        if (overlaps)
+        {
+            for (uint z = lo.z; z <= hi.z; ++z)
+            for (uint y = lo.y; y <= hi.y; ++y)
+            for (uint x = lo.x; x <= hi.x; ++x)
+            {
+                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
+                {
+                    visited += 1u;
+                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+                    vec3 delta = q - p;
+                    float squared = dot(delta, delta);
+                    if (squared > radius * radius) continue;
+                    found += 1.0;
+                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+                }
+            }
+        }
+        if (hit)
+        {
+            float gap = sqrt(best);
+            inside = 1.0;
+            distanceOut = gap;
+            influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
+            uint capture = LiberaWorldFieldWord(d + 16u);
+            if ((flags & 1u) != 0u)
+            {
+                uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
+                if (rank != 0xffffffffu)
+                {
+                    captured = 1.0;
+                    captureOrder = float(rank);
+                    sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
+                }
+            }
+            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+        }
+    }
+    else if (kind == 2u || kind == 3u)
+    {
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint a = data + i * 24u;
+            vec3 at = LiberaWorldFieldFloat3(a);
+            float reach = LiberaWorldFieldFloat(a + 3u);
+            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            float coreShape = LiberaWorldFieldFloat(a + 11u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            float mode = LiberaWorldFieldFloat(a + 15u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
+            vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
+            vec3 core = at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
+            float gap = length(delta);
+            if (!(gap < reach)) continue;
+            float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
+            vec3 push = vec3(0.0, 0.0, 0.0);
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            else if (mode > 0.5) push = pushAxis;
+            else if (gap > 0.0) push = delta / gap;
+            else push = LiberaWorldFieldNormalize(at - p);
+            push *= strength * weight;
+            inside = 1.0;
+            found += 1.0;
+            if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = core; }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
+    }
+    else if (kind == 4u)
+    {
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
+        float best = 3.402823e38;
+        for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint e = data + i * 24u;
+            vec3 center = LiberaWorldFieldFloat3(e);
+            float type = LiberaWorldFieldFloat(e + 3u);
+            vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
+            vec3 axis1 = LiberaWorldFieldFloat3(e + 8u);
+            vec3 axis2 = LiberaWorldFieldFloat3(e + 12u);
+            vec3 extent = vec3(LiberaWorldFieldFloat(e + 7u), LiberaWorldFieldFloat(e + 11u),
+                LiberaWorldFieldFloat(e + 15u));
+            vec3 r = p - center;
+            vec3 l = vec3(dot(r, axis0), dot(r, axis1), dot(r, axis2));
+            float gap = 0.0;
+            vec3 normal = axis2;
+            vec3 surface = center;
+            if (type > 1.5)
+            {
+                vec3 q = clamp(l, -extent, extent);
+                vec3 outside = l - q;
+                float outsideLength = length(outside);
+                if (outsideLength > 0.0)
+                {
+                    vec3 n = outside / outsideLength;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * q.x + axis1 * q.y + axis2 * q.z;
+                    gap = outsideLength;
+                }
+                else
+                {
+                    // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
+                    vec3 room = extent - abs(l);
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                        : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
+                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+                    gap = -dot(room, pick);
+                }
+            }
+            else
+            {
+                vec3 core = center;
+                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
+                vec3 offset = p - core;
+                float outLength = length(offset);
+                normal = outLength > 0.0 ? offset / outLength : axis2;
+                surface = core + normal * extent.x;
+                gap = outLength - extent.x;
+            }
+            if (!(gap < radius)) continue;
+            float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
+            found += 1.0;
+            if (gap < best)
+            {
+                best = gap;
+                worldNearest = surface;
+                worldDirection = normal;
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
+            }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (found > 0.0)
+        {
+            distanceOut = best;
+            inside = best <= 0.0 ? 1.0 : 0.0;
+        }
+    }
+    else if (kind == 6u)
+    {
+        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
+    else if (kind == 9u)
+    {
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        vec3 q = LiberaWorldFieldPoint(data, p);
+        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        float local = 0.0;
+        vec3 plus = vec3(0.0, 0.0, 0.0);
+        vec3 minus = vec3(0.0, 0.0, 0.0);
+        for (uint probe = 0u; probe < 7u; ++probe)
+        {
+            uint axis = (probe - 1u) / 2u;
+            vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
+            vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
+            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            if (probe == 0u) local = value;
+            else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+        }
+        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+        // To world by the transpose of the world-to-local rows.
+        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+        float normalLength = length(normal);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        inside = signedDistance <= 0.0 ? 1.0 : 0.0;
+        found = influence > 0.0 ? 1.0 : 0.0;
+        distanceOut = signedDistance;
+        worldDirection = normal;
+        worldNearest = p - normal * signedDistance;
+        uint mode = LiberaWorldFieldWord(d + 6u);
+        vec3 push = vec3(0.0, 0.0, 0.0);
+        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+        else if (mode == 2u)
+        {
+            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+        }
+        worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
+    }
+    else if (kind == 8u)
+    {
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
+       for (uint i = 0u; i < count; ++i)
+        {
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
+            if (v.w < 0.0) continue;
+            worldVelocity += v.xyz;
+            fluidDensity = max(fluidDensity, v.w);
+            found += 1.0;
+        }
+        inside = found > 0.0 ? 1.0 : 0.0;
+        distanceOut = inside > 0.5 ? 0.0 : radius;
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, fluidDensity);
+    }
+
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
+    result.color = carried;
+    result.channels = channels;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
+    // added minutes to the compile of every shader that reads World Fields.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
+    bool composite = LiberaWorldFieldWord(d) == 5u;
+    uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
+    uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
+    vec3 flow = vec3(0.0, 0.0, 0.0);
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
+    float t = 0.0;
+    for (uint e = 0u; e < count; ++e)
+    {
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
+        if (carry > 0u && !readsFlow && !mixes)
+        {
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
+            }
+        }
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
+        if (weightStep && target == 0xffffffffu)
+        {
+            t = LiberaWorldFieldFloat(stepWord + 3u);
+            continue;
+        }
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = share; }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
+    }
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 14u)
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
+    return zero;
+}
+#endif
+
+
+ivec3 LiberaFluid3DSize()
+{
+    return ivec3(pc.Grid.xyz);
+}
+
+bool LiberaFluid3DInside(ivec3 cell)
+{
+    ivec3 n = LiberaFluid3DSize();
+    return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
+}
+
+uint LiberaFluid3DIndex(ivec3 cell)
+{
+    ivec3 n = LiberaFluid3DSize();
+    ivec3 c = clamp(cell, ivec3(0, 0, 0), n - ivec3(1, 1, 1));
+    return uint(c.x) + uint(n.x) * (uint(c.y) + uint(n.y) * uint(c.z));
+}
+
+vec3 LiberaFluid3DCellSize()
+{
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
+}
+
+// Cell centre in domain metres.
+vec3 LiberaFluid3DCentre(ivec3 cell)
+{
+    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+}
+
+vec4 LiberaFluid3DLoad0(ivec3 cell)
+{
+    return _Read0[LiberaFluid3DIndex(cell)];
+}
+
+vec4 LiberaFluid3DLoad1(ivec3 cell)
+{
+    return _Read1[LiberaFluid3DIndex(cell)];
+}
+
+// Velocity with the normal component reflected outside the walls (no flow through them).
+vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
+{
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    ivec3 n = LiberaFluid3DSize();
+    if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
+    if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
+    if (cell.z < 0 || cell.z >= n.z) v.z = -v.z;
+    return v;
+}
+
+// Trilinear samples at a position in cell units (cell centres at integer + 0.5).
+vec4 LiberaFluid3DSample0(vec3 position)
+{
+    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+    ivec3 lower = ivec3(floor(p));
+    vec3 f = p - vec3(lower);
+    vec4 c000 = LiberaFluid3DLoad0(lower);
+    vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
+    vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
+    vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
+    vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
+    vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+vec4 LiberaFluid3DSample1(vec3 position)
+{
+    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+    ivec3 lower = ivec3(floor(p));
+    vec3 f = p - vec3(lower);
+    vec4 c000 = LiberaFluid3DLoad1(lower);
+    vec4 c100 = LiberaFluid3DLoad1(lower + ivec3(1, 0, 0));
+    vec4 c010 = LiberaFluid3DLoad1(lower + ivec3(0, 1, 0));
+    vec4 c110 = LiberaFluid3DLoad1(lower + ivec3(1, 1, 0));
+    vec4 c001 = LiberaFluid3DLoad1(lower + ivec3(0, 0, 1));
+    vec4 c101 = LiberaFluid3DLoad1(lower + ivec3(1, 0, 1));
+    vec4 c011 = LiberaFluid3DLoad1(lower + ivec3(0, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad1(lower + ivec3(1, 1, 1));
+    vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
+    vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+float LiberaFluid3DSourceWeight(ivec3 cell)
+{
+    if (pc.Motion.w < 0.5) return 0.0;
+    vec3 centre = pc.Source.xyz * pc.Domain.xyz;
+    float radius = max(pc.Source.w, 0.000001);
+    float d = length(LiberaFluid3DCentre(cell) - centre) / radius;
+    float t = saturate(1.0 - d);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+// The same source for water, which it pours with an edge of little more than one cell. A wider edge would be spray, and air that falls with it, and both
+// would carry air into a pool below.
+float LiberaFluid3DPourWeight(float weight)
+{
+    vec3 h = LiberaFluid3DCellSize();
+    float edge = max(pc.Source.w / (2.0 * min(min(h.x, h.y), h.z)), 1.0);
+    return weight > 0.0 ? saturate(0.5 + (weight - 0.5) * edge) : 0.0;
+}
+
+uint LiberaFluid3DModelKind()
+{
+    return uint(pc.Model.x + 0.5);
+}
+
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
+float LiberaFluid3DDensity(vec4 state)
+{
+    uint model = LiberaFluid3DModelKind();
+    if (model == 1u) return state.z;
+    if (model == 2u) return min(state.w, 1.0);
+    return state.x;
+}
+
+bool LiberaFluid3DFinite3(vec3 v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
+// ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
+float LiberaFluid3DCorner(ivec3 cell, uint seed)
+{
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
+    return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
+}
+
+vec4 LiberaFluid3DNoise(vec3 position, uint seed)
+{
+    if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 lower = floor(position);
+    vec3 f = position - lower;
+    ivec3 c = ivec3(lower);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float a = LiberaFluid3DCorner(c, seed);
+    float b = LiberaFluid3DCorner(c + ivec3(1, 0, 0), seed);
+    float cc = LiberaFluid3DCorner(c + ivec3(0, 1, 0), seed);
+    float d = LiberaFluid3DCorner(c + ivec3(1, 1, 0), seed);
+    float e = LiberaFluid3DCorner(c + ivec3(0, 0, 1), seed);
+    float g = LiberaFluid3DCorner(c + ivec3(1, 0, 1), seed);
+    float h = LiberaFluid3DCorner(c + ivec3(0, 1, 1), seed);
+    float k = LiberaFluid3DCorner(c + ivec3(1, 1, 1), seed);
+    float k1 = b - a, k2 = cc - a, k3 = e - a, k4 = a - b - cc + d;
+    float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
+    float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
+    vec3 gradient = dt * vec3(
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
+        k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
+    return vec4(value, gradient);
+}
+
+vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
+{
+    vec3 position = LiberaFluid3DCentre(cell) - 0.5 * pc.Domain.xyz;
+    float simulationTime = pc.Time.x;
+    int count = int(pc.Time.y);
+    vec3 total = vec3(0.0, 0.0, 0.0);
+    vec3 values[8];
+    for (int reset = 0; reset < 8; ++reset) values[reset] = vec3(0.0, 0.0, 0.0);
+    for (int node = 0; node < 8; ++node)
+    {
+        if (node >= count) break;
+        vec4 info = _Nodes[uint(node) * 4u];
+        vec4 noise = _Nodes[uint(node) * 4u + 1u];
+        vec4 animation = _Nodes[uint(node) * 4u + 2u];
+        float strength = _Nodes[uint(node) * 4u + 3u].x;
+        int kind = int(info.x + 0.5);
+        int inputA = int(animation.y + 0.5) - 1;
+        int inputB = int(animation.z + 0.5) - 1;
+        vec3 a = vec3(0.0, 0.0, 0.0);
+        vec3 b = vec3(0.0, 0.0, 0.0);
+        for (int pick = 0; pick < 8; ++pick)
+        {
+            if (pick == inputA && pick < node) a = values[pick];
+            if (pick == inputB && pick < node) b = values[pick];
+        }
+        vec3 result = vec3(0.0, 0.0, 0.0);
+        if (kind == 0) result = info.yzw * strength;
+        else if (kind == 3) result = position;
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 5) result = vec3(density, density, density);
+        else if (kind == 6) result = vec3(temperature, temperature, temperature);
+        else if (kind == 7) result = (a + b) * strength;
+        else if (kind == 8) result = (a * b) * strength;
+        else if (kind == 9) result = LiberaMathSin3(a) * strength;
+        else if (kind == 10)
+        {
+            vec3 t = saturate((a - info.y) / max(info.z - info.y, 0.000001));
+            result = t * t * (3.0 - 2.0 * t) * strength;
+        }
+        else if (kind == 1 || kind == 2)
+        {
+            vec3 noisePosition = inputA >= 0 ? a : position;
+            float noiseTime = inputB >= 0 ? b.x : simulationTime;
+            vec3 animated = noisePosition + noiseTime * animation.x * vec3(1.0, 0.61803399, 0.38196601);
+            vec3 force = vec3(0.0, 0.0, 0.0);
+            float weight = 0.0;
+            float amplitude = 1.0;
+            float frequency = noise.x;
+            for (int octave = 0; octave < 8; ++octave)
+            {
+                if (octave >= int(noise.z + 0.5)) break;
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
+                vec3 q = animated * frequency;
+                vec4 nx = LiberaFluid3DNoise(q, seed);
+                vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
+                vec4 nz = LiberaFluid3DNoise(q, seed ^ 0x7f4a7c15u);
+                // Curl of the potential (nx, ny, nz), or the three noise values themselves.
+                if (kind == 2) force += amplitude * frequency * vec3(nz.z - ny.w, nx.w - nz.y, ny.y - nx.z);
+                else force += amplitude * vec3(nx.x, ny.x, nz.x);
+                weight += amplitude;
+                amplitude *= noise.w;
+                frequency *= 2.0;
+            }
+            result = strength * force / max(weight, 0.000001);
+        }
+        values[node] = result;
+        if (animation.w > 0.5) total += result;
+    }
+    return total;
+}
+
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
+{
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
+    return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
+}
+
+vec3 LiberaFluid3DCurl0(ivec3 cell)
+{
+    vec3 h = LiberaFluid3DCellSize();
+    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+    vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
+    vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
+    vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
+    vec3 zn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1));
+    return vec3(
+        (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
+        (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
+        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+}
+
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
+
+void ClearMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Fills the cells below the initial level with water (State.w = 1).
+void InitializeWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float level = pc.Model.z * pc.Grid.y;
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
+}
+
+void AdvectVelocityMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 back = vec3(cell) + vec3(0.5, 0.5, 0.5) - dt * v / LiberaFluid3DCellSize();
+    vec3 advected = LiberaFluid3DSample0(back).xyz / (1.0 + dt * pc.Motion.x);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(advected) ? advected : vec3(0.0, 0.0, 0.0), 0.0);
+}
+
+// Read0 velocity, Read1 state.
+void ApplyForcesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    uint model = LiberaFluid3DModelKind();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec4 state = LiberaFluid3DLoad1(cell);
+    float density = LiberaFluid3DDensity(state);
+    float temperature = model == 1u ? state.y : 0.0;
+    vec3 acceleration = vec3(0.0, 0.0, 0.0);
+    if (model == 2u)
+    {
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
+    }
+    else
+    {
+        float lift = model == 1u ? temperature : density;
+        acceleration.y += pc.Motion.z * lift;
+    }
+    // Vorticity confinement: push along N x curl, N towards stronger vorticity.
+    float confinement = pc.Domain.w;
+    if (confinement > 0.0)
+    {
+        vec3 h = LiberaFluid3DCellSize();
+        vec3 omega = LiberaFluid3DCurl0(cell);
+        vec3 gradient = vec3(
+            (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+        float magnitude = length(gradient);
+        if (magnitude > 0.00001)
+        {
+            vec3 n = gradient / magnitude;
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+        }
+    }
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DPush(cell);
+    v += dt * acceleration;
+    float weight = LiberaFluid3DSourceWeight(cell);
+    if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
+    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (model == 2u)
+    {
+        float speed = length(v);
+        float limit = pc.Time.w;
+        if (speed > limit) v *= limit / speed;
+    }
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
+}
+
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
+void DivergenceMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float divergence =
+        (LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0)).x - LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0)).x) / (2.0 * h.x) +
+        (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
+        (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
+    float solved = 1.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
+}
+
+// Read0 pressure, Read1 divergence. Walls are Neumann (the outside copies this cell).
+void JacobiMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec4 d = LiberaFluid3DLoad1(cell);
+    if (d.y <= 0.0)
+    {
+        _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    vec3 w = vec3(1.0, 1.0, 1.0) / (h * h);
+    float p = LiberaFluid3DLoad0(cell).x;
+    float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
+    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+    float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 velocity, Read1 pressure.
+void ProjectVelocityMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float p = LiberaFluid3DLoad1(cell).x;
+    float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
+    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+    float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
+    // Closed walls: no velocity into the wall at the boundary cells.
+    ivec3 n = LiberaFluid3DSize();
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
+    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+}
+
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+void AdvectStateMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    uint model = LiberaFluid3DModelKind();
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    vec3 back = vec3(cell) + vec3(0.5, 0.5, 0.5) - dt * v / LiberaFluid3DCellSize();
+    vec4 state = LiberaFluid3DSample0(back);
+    float weight = LiberaFluid3DSourceWeight(cell);
+    float amount = pc.SourceVelocity.w;
+    float keep = 1.0 / (1.0 + dt * pc.Motion.y);
+    if (model == 1u)
+    {
+        float fuel = max(state.x, 0.0);
+        float temperature = max(state.y, 0.0);
+        float smoke = max(state.z, 0.0);
+        float rate = temperature > pc.Reaction.y ? pc.Reaction.x : 0.0;
+        float burned = min(fuel, rate * fuel * dt);
+        fuel -= burned;
+        temperature += pc.Reaction.z * burned;
+        smoke += burned;
+        temperature /= 1.0 + dt * pc.Reaction.w;
+        smoke *= keep;
+        fuel += amount * dt * weight;
+        temperature = max(temperature, pc.Model.w * weight);
+        state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
+    }
+    else
+    {
+        state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
+    }
+    bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
+}
+
+void PublishMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    uint index = LiberaFluid3DIndex(cell);
+    _Write0[index]=_Read0[index];
+    _Write1[index]=_Read1[index];
+}
+
+uint LiberaFluid3DCellCount()
+{
+    ivec3 n = LiberaFluid3DSize();
+    return uint(n.x) * uint(n.y) * uint(n.z);
+}
+
+// Read0 velocity, Read1 state; Write0 Published.
+void OutputMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    uint index = LiberaFluid3DIndex(cell);
+    vec4 state = _Read1[index];
+    uint model = LiberaFluid3DModelKind();
+    // Published velocity is in effect axes: GPU particles read it without the domain matrix.
+    vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
+    _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
+    _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
+}
+
+// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
+// their most cells (liberafx::gpu::fluidFieldFactor).
+uint LiberaFluid3DFieldFactor(int axisCells, int cells)
+{
+    ivec3 n = LiberaFluid3DSize();
+    for (int f = 1; f < 1024; ++f)
+    {
+        ivec3 c = (n + ivec3(f - 1, f - 1, f - 1)) / f;
+        if (c.x <= axisCells && c.y <= axisCells && c.z <= axisCells && c.x * c.y * c.z <= cells) return uint(f);
+    }
+    return 1024u;
+}
+
+// Read0 velocity, Read1 state; Write0 the coarse grid: each coarse cell the mean of its f^3 fine
+// cells (domain-axis velocity, density and temperature packed), at index x + cx * (y + cy * z).
+void LiberaFluid3DReduce(uvec3 id, int axisCells, int cells)
+{
+    int f = int(LiberaFluid3DFieldFactor(axisCells, cells));
+    ivec3 n = LiberaFluid3DSize();
+    ivec3 coarse = (n + ivec3(f - 1, f - 1, f - 1)) / f;
+    ivec3 c = ivec3(id);
+    if (c.x >= coarse.x || c.y >= coarse.y || c.z >= coarse.z) return;
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    float heat = 0.0;
+    float count = 0.0;
+    for (int z = 0; z < f; ++z)
+        for (int y = 0; y < f; ++y)
+            for (int x = 0; x < f; ++x)
+            {
+                ivec3 cell = c * f + ivec3(x, y, z);
+                if (!LiberaFluid3DInside(cell)) continue;
+                uint index = LiberaFluid3DIndex(cell);
+                vec4 state = _Read1[index];
+                sum += vec4(_Read0[index].xyz, LiberaFluid3DDensity(state));
+                heat += LiberaFluid3DModelKind() == 1u ? state.y : 0.0; // as in Output
+                count += 1.0;
+            }
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w) && isfinite(heat);
+    _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite
+        ? vec4(mean.xyz, LiberaWorldFieldPackDensity(mean.w, heat / max(count, 1.0))) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
+void FieldGridMain(uvec3 id) { LiberaFluid3DReduce(id, 64, 32768); }
+void FieldGridGpuMain(uvec3 id) { LiberaFluid3DReduce(id, 256, 262144); }
+
+// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
+void CollectMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    if (_Read0[LiberaFluid3DIndex(cell)].w <= pc.Threshold) return;
+    vec3 position = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
+    if (!LiberaFluid3DFinite3(position)) return;
+    vec3 scaled = position / pc.Cell;
+    vec3 floored = floor(scaled);
+    vec3 grid = floored + 512.0;
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    {
+        atomicAdd(_Cells[1u],1u);
+        return;
+    }
+    uvec3 c = uvec3(grid);
+    uint key = c.x | (c.y << 10u) | (c.z << 20u);
+    uvec3 offset = min(uvec3((scaled - floored) * 1024.0), uvec3(1023u, 1023u, 1023u));
+    uint slots = pc.SlotCount;
+    uint home = (key * 2654435761u) % slots;
+    for (uint probe = 0u; probe < 16u; ++probe)
+    {
+        uint slot = (home + probe) % slots;
+        uint base = 4u + slot * 5u;
+        uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
+        if (previous == 0u) atomicAdd(_Cells[0u],1u);
+        if (previous == 0u || previous == key + 1u)
+        {
+            atomicAdd(_Cells[base + 1u],1u);
+            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 3u],offset.y);
+            atomicAdd(_Cells[base + 4u],offset.z);
+            return;
+        }
+    }
+    atomicAdd(_Cells[1u],1u);
+}
+void main()
+{
+    WaterNormalMain(gl_GlobalInvocationID);
+}
+)LFX"
+;
+const char* const kLbFluid3DSharpenWater =
+R"LFX(
+#version 450
+layout(local_size_x=4,local_size_y=4,local_size_z=4) in;
+#ifndef LIBERA_IMPORT_WORLDFIELD_TYPES
+#define LIBERA_IMPORT_WORLDFIELD_TYPES
+// World Field sampling for GPU particles (#82 W6-1): the GPU twin of
+// world_field::sample (Core/Source/Fields/LbWorldField.cpp), reading the bindings that
+// world_field::pack laid out. Keep the two in step; the Unreal test
+// Libera.Runtime.WorldField compares them.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// Fluid 3D (docs/design/fluid-3d.md): the 3D twin of Fluid 2D's smoke, combustion and
+// side-view water. Collocated cell-centred velocity on a W x H x D grid of four-component cells,
+// semi-Lagrangian advection, Jacobi pressure projection and closed walls on all six sides.
+// Water keeps its fraction in State.w and pins the pressure of air cells to zero.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+//
+// State layout: smoke x density; combustion x fuel, y temperature, z smoke, w reaction rate;
+// water w fraction. Published (two vectors per cell): at the cell index xyz velocity (m/s, effect
+// axes) and w density; at cells + index x temperature, y smoke, z water fraction.
+layout(set=0,binding=0,std430) readonly buffer Read0Block { vec4 _Read0[]; };
+layout(set=0,binding=1,std430) readonly buffer Read1Block { vec4 _Read1[]; };
+layout(set=0,binding=2,std430) writeonly buffer Write0Block { vec4 _Write0[]; };
+layout(set=0,binding=3,std430) writeonly buffer Write1Block { vec4 _Write1[]; };
+layout(set=0,binding=4,std430) readonly buffer NodesBlock { vec4 _Nodes[]; };
+layout(set=0,binding=5,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=6,std430) readonly buffer WorldFieldDataBlock { uint _WorldFieldData[]; };
+layout(set=0,binding=7,std140) uniform Parameters
+{
+    vec4 Grid;
+    vec4 Domain;
+    vec4 Motion;
+    vec4 Source;
+    vec4 SourceVelocity;
+    vec4 Model;
+    vec4 Reaction;
+    vec4 Color;
+    vec4 Time;
+    mat4 DomainToEffect;
+    mat4 EffectToDomain;
+    uint SlotCount;
+    float Cell;
+    float Threshold;
+    uint WorldFieldWordCount;
+} pc;
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+#ifndef LIBERA_IMPORT_LIBERAMATH
+#define LIBERA_IMPORT_LIBERAMATH
+// #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
+// calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
+// transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
+// cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
+// LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
+// double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
+// GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+bool LiberaMathFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
+bool LiberaMathNegative(float x) { return (asuint(x) & 0x80000000u) != 0u; }
+float LiberaMathNaN() { return asfloat(0x7fc00000u); }
+float LiberaMathInfinity() { return asfloat(0x7f800000u); }
+
+// floor of a number that fits an int. A CPU has no fast floor everywhere, but the way to an int and back is.
+int LiberaMathFloorInt(float x)
+{
+    int whole = int(x);
+    return whole - (float(whole) > x ? 1 : 0);
+}
+
+// 2^n for n in [-252, 254] as two exact power-of-two factors.
+float LiberaMathScale(float value, int n)
+{
+    int first = n / 2;
+    int rest = n - first;
+    return (value * asfloat(uint(first + 127) << 23u)) * asfloat(uint(rest + 127) << 23u);
+}
+
+// Angles beyond 65536 rad: y -= m 2 pi, m = floor(y / 2 pi) cut to its top 8 significant bits (toward zero), 2 pi in
+// two 16-bit parts. Every product m * part is exact, so a compiler that fuses the multiply-subtract (mad/FMA) gets the
+// same bits on every GPU and the CPU. Each pass shrinks |y| by 2^7 or more; a usual angle needs none. The loop hint saves FXC a lot.
+float LiberaMathWrapTwoPi(float x)
+{
+    float y = x;
+    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+    {
+        float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
+        y = (y - m * 6.283203125) - m * -1.7817598e-05;
+    }
+    return y;
+}
+
+// ---- Fast (FSin family) -----------------------------------------------------------------------------------------
+
+// One reduction by pi: x = n pi + r, |r| <= pi/2. Returns r and the sign (-1)^n (a multiply by it is exact).
+vec2 LiberaMathFReduce(float x)
+{
+    float y = LiberaMathWrapTwoPi(x);
+    int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
+    float n = float(k);
+    float r = (y - n * 3.140625) - n * 9.67653589793e-4;
+    return vec2(r, float(1 - ((k & 1) << 1)));
+}
+// Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
+float LiberaMathFKernelSin(float r)
+{
+    float z = r * r;
+    return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
+}
+float LiberaMathFKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
+}
+float LiberaMathFSin(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) * reduced.y;
+}
+float LiberaMathFCos(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelCos(reduced.x) * reduced.y;
+}
+float LiberaMathFTan(float x)
+{
+    if (!(x - x == 0.0)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathFReduce(x);
+    return LiberaMathFKernelSin(reduced.x) / LiberaMathFKernelCos(reduced.x);
+}
+float LiberaMathFExpKernel(float x)
+{
+    int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
+    float n = float(k);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
+    return LiberaMathScale(p, k);
+}
+float LiberaMathFExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
+    if (x < -103.972084) return 0.0;
+    return LiberaMathFExpKernel(x);
+}
+// Exponent (integer, as float) and mantissa in [sqrt(0.5), sqrt(2)) of a finite x > 0.
+vec2 LiberaMathSplit(float x)
+{
+    float value = x;
+    int bias = 0;
+    if (value < 1.17549435e-38)
+    {
+        value = value * 8388608.0;
+        bias = -23;
+    }
+    uint word = asuint(value);
+    int exponent = int(word >> 23u) - 127 + bias;
+    float mantissa = asfloat((word & 0x007fffffu) | 0x3f800000u);
+    if (mantissa > 1.41421356)
+    {
+        mantissa = mantissa * 0.5;
+        exponent = exponent + 1;
+    }
+    return vec2(float(exponent), mantissa);
+}
+float LiberaMathFLogKernel(float x)
+{
+    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
+    float s = f / (2.0 + f);
+    float z = s * s;
+    float twoS = 2.0 * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    return split.x * 0.693359375 + (split.x * -2.12194440e-4 + fraction);
+}
+float LiberaMathFLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
+    if (x == 0.0) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathFLogKernel(x);
+}
+float LiberaMathFAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0;
+    if (u > 0.267949194)
+    {
+        u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
+        base = 0.523598776;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.330297064e-01 + z * 1.863118385e-01));
+}
+
+// ---- Accurate ----------------------------------------------------------------------------------------------------
+
+// pi/2 in three parts (Cody-Waite): n * part is exact for |n| < 2^16 (part 1 and 2 have 8 and 12 significant bits).
+vec2 LiberaMathReduce(float x)
+{
+    float y = x;
+    y = LiberaMathWrapTwoPi(y);
+    float n = floor(y * 0.636619772 + 0.5);
+    float r = ((y - n * 1.5703125) - n * 4.83751296997e-4) - n * 7.54978995489e-8;
+    float q = n - 4.0 * floor(n * 0.25);
+    return vec2(r, q);
+}
+float LiberaMathKernelSin(float r)
+{
+    float z = r * r;
+    return r + (r * z) * (-1.666665454e-01 + z * (8.332156058e-03 + z * -1.951463236e-04));
+}
+float LiberaMathKernelCos(float r)
+{
+    float z = r * r;
+    return (1.0 - 0.5 * z) + (z * z) * (4.166664555e-02 + z * (-1.388730984e-03 + z * 2.443241027e-05));
+}
+float LiberaMathSin(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelSin(reduced.x);
+    if (q == 1u) return LiberaMathKernelCos(reduced.x);
+    if (q == 2u) return -LiberaMathKernelSin(reduced.x);
+    return -LiberaMathKernelCos(reduced.x);
+}
+float LiberaMathCos(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    vec2 reduced = LiberaMathReduce(x);
+    uint q = uint(reduced.y);
+    if (q == 0u) return LiberaMathKernelCos(reduced.x);
+)LFX"
+R"LFX(    if (q == 1u) return -LiberaMathKernelSin(reduced.x);
+    if (q == 2u) return -LiberaMathKernelCos(reduced.x);
+    return LiberaMathKernelSin(reduced.x);
+}
+float LiberaMathTan(float x)
+{
+    if (!LiberaMathFinite(x)) return LiberaMathNaN();
+    if (x == 0.0) return x;
+    vec2 reduced = LiberaMathReduce(x);
+    float s = LiberaMathKernelSin(reduced.x);
+    float c = LiberaMathKernelCos(reduced.x);
+    return (uint(reduced.y) & 1u) != 0u ? -c / s : s / c;
+}
+vec2 LiberaMathSin2(vec2 x) { return vec2(LiberaMathSin(x.x), LiberaMathSin(x.y)); }
+vec2 LiberaMathCos2(vec2 x) { return vec2(LiberaMathCos(x.x), LiberaMathCos(x.y)); }
+vec3 LiberaMathSin3(vec3 x) { return vec3(LiberaMathSin(x.x), LiberaMathSin(x.y), LiberaMathSin(x.z)); }
+vec3 LiberaMathCos3(vec3 x) { return vec3(LiberaMathCos(x.x), LiberaMathCos(x.y), LiberaMathCos(x.z)); }
+float LiberaMathExpKernel(float x)
+{
+    float n = floor(x * 1.44269504 + 0.5);
+    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999999305e-01 + r * (1.666651479e-01 + r * (4.166845693e-02 +
+        r * (8.369419230e-03 + r * 1.381313600e-03))));
+    return LiberaMathScale(p, int(n));
+}
+float LiberaMathExp(float x)
+{
+    if (x != x) return LiberaMathNaN();
+    if (x > 88.7228394) return LiberaMathInfinity();
+    if (x < -103.972084) return 0.0;
+    return LiberaMathExpKernel(x);
+}
+float LiberaMathExp2(float x) { return LiberaMathExp(x * 0.693147181); }
+// y * log(x) for a finite x > 0, with the exponent term kept apart so large y keep their accuracy.
+float LiberaMathLogPrecise(float x, float y)
+{
+    vec2 split = LiberaMathSplit(x);
+    float f = split.y - 1.0;
+    float s = f / (2.0 + f);
+    float z = s * s;
+    float twoS = 2.0 * s;
+    float fraction = twoS + (twoS * z) * (3.333339152e-01 + z * (1.998831355e-01 + z * 1.494919857e-01));
+    return (y * split.x) * 0.693359375 + y * (split.x * -2.12194440e-4 + fraction);
+}
+float LiberaMathLog(float x)
+{
+    if (x != x || x < 0.0) return LiberaMathNaN();
+    if (x == 0.0) return -LiberaMathInfinity();
+    if (!LiberaMathFinite(x)) return x;
+    return LiberaMathLogPrecise(x, 1.0);
+}
+float LiberaMathLog2(float x) { return LiberaMathLog(x) * 1.44269504; }
+float LiberaMathAtanUnit(float t)
+{
+    float u = t;
+    float base = 0.0;
+    if (u > 0.267949194)
+    {
+        u = (u * 1.73205081 - 1.0) / (u + 1.73205081);
+        base = 0.523598776;
+    }
+    float z = u * u;
+    return base + (u + (u * z) * (-3.333262388e-01 + z * (1.994038206e-01 + z * -1.284247724e-01)));
+}
+
+// ---- Shared by both ------------------------------------------------------------------------------------------
+
+float LiberaMathPowWith(float x, float y, bool fast)
+{
+    if (y == 0.0 || x == 1.0) return 1.0;
+    if (x != x || y != y) return LiberaMathNaN();
+    bool integral = floor(y) == y;
+    bool odd = integral && floor(y * 0.5) * 2.0 != y;
+    float magnitude = x;
+    float signValue = 1.0;
+    if (x < 0.0 || (x == 0.0 && LiberaMathNegative(x)))
+    {
+        if (!integral && x != 0.0) return LiberaMathNaN();
+        magnitude = -x;
+        if (odd) signValue = -1.0;
+    }
+    if (!LiberaMathFinite(y))
+    {
+        if (magnitude == 1.0) return 1.0;
+        return (magnitude < 1.0) == (y > 0.0) ? 0.0 : LiberaMathInfinity();
+    }
+    if (magnitude == 0.0) return y > 0.0 ? signValue * 0.0 : signValue * LiberaMathInfinity();
+    if (!LiberaMathFinite(magnitude)) return y > 0.0 ? signValue * LiberaMathInfinity() : signValue * 0.0;
+    float exponent = fast ? y * LiberaMathFLogKernel(magnitude) : LiberaMathLogPrecise(magnitude, y);
+    if (exponent > 88.7228394) return signValue * LiberaMathInfinity();
+    if (exponent < -103.972084) return signValue * 0.0;
+    return signValue * (fast ? LiberaMathFExpKernel(exponent) : LiberaMathExpKernel(exponent));
+}
+float LiberaMathFPow(float x, float y) { return LiberaMathPowWith(x, y, true); }
+float LiberaMathAtan2With(float y, float x, bool fast)
+{
+    if (x != x || y != y) return LiberaMathNaN();
+    bool yNegative = LiberaMathNegative(y);
+    bool xNegative = LiberaMathNegative(x);
+    float ay = abs(y);
+    float ax = abs(x);
+    float angle = 0.0;
+    if (ay == 0.0) angle = xNegative ? 3.14159265 : 0.0;
+    else if (!LiberaMathFinite(ax) && !LiberaMathFinite(ay)) angle = xNegative ? 2.35619449 : 0.785398163;
+    else if (!LiberaMathFinite(ax)) angle = xNegative ? 3.14159265 : 0.0;
+    else if (!LiberaMathFinite(ay) || ax == 0.0) angle = 1.57079633;
+    else
+    {
+        float t = ay > ax ? ax / ay : ay / ax;
+        float a = fast ? LiberaMathFAtanUnit(t) : LiberaMathAtanUnit(t);
+        angle = ay > ax ? 1.57079633 - a : a;
+        if (xNegative) angle = 3.14159265 - angle;
+    }
+    return yNegative ? -angle : angle;
+}
+float LiberaMathFAtan2(float y, float x) { return LiberaMathAtan2With(y, x, true); }
+float LiberaMathPow(float x, float y) { return LiberaMathPowWith(x, y, false); }
+float LiberaMathAtan2(float y, float x) { return LiberaMathAtan2With(y, x, false); }
+float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
+float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
+float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
+vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
+#endif
+
+#ifndef LIBERA_IMPORT_RANDOM
+#define LIBERA_IMPORT_RANDOM
+// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+// text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
+// Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
+// instanceSystemSeed.
+uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+#endif
+
+#ifndef LIBERA_IMPORT_GRADIENTNOISE
+#define LIBERA_IMPORT_GRADIENTNOISE
+// The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
+// World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
+// for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
+// Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
+// loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
+vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
+{
+    uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    if (direction < 2u) return vec3(signValue, 0.0, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    return vec3(0.0, 0.0, signValue);
+}
+// NaN fails every comparison, and infinity is beyond the bound.
+bool LiberaGpuNoiseDomain(vec3 p) { return abs(p.x) <= 1048576.0 && abs(p.y) <= 1048576.0 && abs(p.z) <= 1048576.0; }
+vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
+{
+    if (!LiberaGpuNoiseDomain(p)) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float value = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        vec3 g = LiberaGpuLatticeGradient(cell + offset, seed);
+        float v = dot(g, f - vec3(offset));
+        float w = weights.x * weights.y * weights.z;
+        value += w * v;
+        gradient += w * g + v * vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+    }
+    return vec4(value, gradient);
+}
+float LiberaGpuGradientNoise3D(vec3 p, uint seed) { return clamp(LiberaGpuGradientNoiseDerivative3D(p, seed).x, -1.0, 1.0); }
+bool LiberaGpuFractalDomain(vec3 p, int octaves, float gain)
+{
+    if (octaves < 1 || octaves > 8 || !(gain >= 0.0) || gain > 1.0 || !LiberaGpuNoiseDomain(p)) return false;
+    float highestFrequency = float(1u << uint(octaves - 1));
+    return max(max(abs(p.x), abs(p.y)), abs(p.z)) <= 1048576.0 / highestFrequency;
+}
+vec4 LiberaGpuFbmDerivative3D(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    vec3 gradient = vec3(0.0, 0.0, 0.0);
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n = LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave)));
+        value += amplitude * n.x;
+        gradient += amplitude * frequency * n.yzw;
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return vec4(value / weight, gradient / weight);
+}
+float LiberaGpuFbm(vec3 p, uint seed, int octaves, float gain) { return clamp(LiberaGpuFbmDerivative3D(p, seed, octaves, gain).x, -1.0, 1.0); }
+float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return 0.0;
+    float value = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    float weight = 0.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        value += amplitude * abs(LiberaGpuGradientNoiseDerivative3D(p * frequency, LiberaGpuHash(seed ^ uint(octave))).x);
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    return clamp(value / weight, 0.0, 1.0);
+}
+// #270: one lattice corner of LiberaGpuGradientNoiseDerivative3D for one seed (h: the corner's hash, the
+// LiberaGpuLatticeGradient word), the same expressions in the same order.
+)LFX"
+R"LFX(void LiberaGpuCurlCorner(uint h, vec3 f, ivec3 offset, float w, vec3 weightDerivatives, inout vec4 n)
+{
+    uint direction = h % 6u;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    vec3 g = direction < 2u ? vec3(signValue, 0.0, 0.0) : (direction < 4u ? vec3(0.0, signValue, 0.0) : vec3(0.0, 0.0, signValue));
+    float v = dot(g, f - vec3(offset));
+    n.x += w * v;
+    n.yzw += w * g + v * weightDerivatives;
+}
+// #270: LiberaGpuGradientNoiseDerivative3D for three seeds at one point in one lattice walk (curl's three potentials):
+// the cell, the fade weights and the hashes of y, z and the seeds are computed once; each seed's sums keep their
+// expressions and order, so n0, n1 and n2 equal three separate calls.
+void LiberaGpuGradientNoiseDerivative3DTriple(vec3 p, uvec3 seeds, inout vec4 n0, inout vec4 n1, inout vec4 n2)
+{
+    n0 = vec4(0.0, 0.0, 0.0, 0.0);
+    n1 = n0;
+    n2 = n0;
+    if (!LiberaGpuNoiseDomain(p)) return;
+    vec3 baseCell = floor(p);
+    vec3 f = p - baseCell;
+    ivec3 cell = ivec3(baseCell);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    uint hy0 = LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u);
+    uint hy1 = LiberaGpuHash(uint(cell.y + 1) ^ 0x9e3779b9u);
+    uint hz0 = LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu);
+    uint hz1 = LiberaGpuHash(uint(cell.z + 1) ^ 0x85ebca6bu);
+    uvec3 hs = uvec3(LiberaGpuHash(seeds.x), LiberaGpuHash(seeds.y), LiberaGpuHash(seeds.z));
+    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
+        vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
+        float w = weights.x * weights.y * weights.z;
+        vec3 weightDerivatives = vec3(derivatives.x * weights.y * weights.z, weights.x * derivatives.y * weights.z, weights.x * weights.y * derivatives.z);
+        uint cornerHash = uint(cell.x + offset.x) ^ (offset.y != 0 ? hy1 : hy0) ^ (offset.z != 0 ? hz1 : hz0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.x), f, offset, w, weightDerivatives, n0);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.y), f, offset, w, weightDerivatives, n1);
+        LiberaGpuCurlCorner(LiberaGpuHash(cornerHash ^ hs.z), f, offset, w, weightDerivatives, n2);
+    }
+}
+vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
+{
+    if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
+    // The three potentials (LiberaGpuFbmDerivative3D with three seeds) octave by octave in one lattice walk (#270),
+    // from one call site (#195).
+    uvec3 seeds = uvec3(LiberaGpuHash(seed ^ 0xa511e9b3u), LiberaGpuHash(seed ^ 0x63d83595u), LiberaGpuHash(seed ^ 0xb8d4c729u));
+    vec4 sumX = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 sumY = sumX;
+    vec4 sumZ = sumX;
+    float weight = 0.0;
+    float frequencyWeight = 0.0;
+    float amplitude = 1.0;
+    float frequency = 1.0;
+    for (int octave = 0; octave < octaves; octave++)
+    {
+        vec4 n0 = vec4(0.0, 0.0, 0.0, 0.0);
+        vec4 n1 = n0;
+        vec4 n2 = n0;
+        LiberaGpuGradientNoiseDerivative3DTriple(p * frequency,
+            uvec3(LiberaGpuHash(seeds.x ^ uint(octave)), LiberaGpuHash(seeds.y ^ uint(octave)), LiberaGpuHash(seeds.z ^ uint(octave))), n0, n1, n2);
+        sumX.x += amplitude * n0.x;
+        sumX.yzw += amplitude * frequency * n0.yzw;
+        sumY.x += amplitude * n1.x;
+        sumY.yzw += amplitude * frequency * n1.yzw;
+        sumZ.x += amplitude * n2.x;
+        sumZ.yzw += amplitude * frequency * n2.yzw;
+        weight += amplitude;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
+        amplitude *= gain;
+        frequency *= 2.0;
+    }
+    vec3 dx = sumX.yzw / weight;
+    vec3 dy = sumY.yzw / weight;
+    vec3 dz = sumZ.yzw / weight;
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
+}
+#endif
+
+#ifndef LIBERA_IMPORT_WORLDFIELD
+#define LIBERA_IMPORT_WORLDFIELD
+
+uint LiberaWorldFieldWord(uint index) { return _WorldFieldData[index]; }
+float LiberaWorldFieldFloat(uint index) { return asfloat(_WorldFieldData[index]); }
+vec3 LiberaWorldFieldFloat3(uint index)
+{
+    return vec3(asfloat(_WorldFieldData[index]), asfloat(_WorldFieldData[index + 1u]), asfloat(_WorldFieldData[index + 2u]));
+}
+// Rows of a 3x4 matrix at word `base` (effect-to-world at 2, world-to-effect at 14).
+vec3 LiberaWorldFieldPoint(uint base, vec3 v)
+{
+    vec3 result = vec3(0.0, 0.0, 0.0);
+    result.x = dot(LiberaWorldFieldFloat3(base), v) + LiberaWorldFieldFloat(base + 3u);
+    result.y = dot(LiberaWorldFieldFloat3(base + 4u), v) + LiberaWorldFieldFloat(base + 7u);
+    result.z = dot(LiberaWorldFieldFloat3(base + 8u), v) + LiberaWorldFieldFloat(base + 11u);
+    return result;
+}
+vec3 LiberaWorldFieldVector(uint base, vec3 v)
+{
+    return vec3(dot(LiberaWorldFieldFloat3(base), v),
+        dot(LiberaWorldFieldFloat3(base + 4u), v),
+        dot(LiberaWorldFieldFloat3(base + 8u), v));
+}
+vec3 LiberaWorldFieldNormalize(vec3 v)
+{
+    float magnitude = length(v);
+    return magnitude > 0.0 ? v / magnitude : v;
+}
+
+// One Field's sample, world space (Composite Fields fold these). hasTangent is 0 or 1.
+struct LiberaWorldFieldSample
+{
+    float influence;
+    float density;
+    float temperature;
+    float inside;
+    float distance;
+    float count;
+    float along;
+    float captured;
+    float sinceCaptured;
+    float captureOrder;
+    float hasTangent;
+    vec3 direction;
+    vec3 nearest;
+    vec3 force;
+    vec3 tangent;
+    vec3 velocity;
+    vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
+};
+
+// An all-zero sample (the start value before the first evaluation in LiberaWorldFieldRead).
+LiberaWorldFieldSample LiberaWorldFieldEmptySample()
+{
+    LiberaWorldFieldSample result;
+    result.influence = 0.0;
+    result.density = 0.0;
+    result.temperature = 0.0;
+    result.inside = 0.0;
+    result.distance = 0.0;
+    result.count = 0.0;
+    result.along = 0.0;
+    result.captured = 0.0;
+    result.sinceCaptured = 0.0;
+    result.captureOrder = 0.0;
+    result.hasTangent = 0.0;
+    result.direction = vec3(0.0, 0.0, 0.0);
+    result.nearest = vec3(0.0, 0.0, 0.0);
+    result.force = vec3(0.0, 0.0, 0.0);
+    result.tangent = vec3(0.0, 0.0, 0.0);
+    result.velocity = vec3(0.0, 0.0, 0.0);
+    result.color = vec4(0.0, 0.0, 0.0, 0.0);
+    result.channels = vec4(0.0, 0.0, 0.0, 0.0);
+    return result;
+}
+
+// Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
+vec3 LiberaWorldFieldGrid(uint block, vec3 p)
+{
+    vec3 sum = vec3(0.0, 0.0, 0.0);
+    vec3 lingerOrigin = LiberaWorldFieldFloat3(block);
+    float lingerCell = LiberaWorldFieldFloat(block + 3u);
+    ivec3 lingerDims = ivec3(int(LiberaWorldFieldWord(block + 4u)), int(LiberaWorldFieldWord(block + 5u)),
+        int(LiberaWorldFieldWord(block + 6u)));
+    vec3 u = (p - lingerOrigin) / lingerCell - 0.5;
+    if (u.x > -1.0 && u.y > -1.0 && u.z > -1.0 && u.x < float(lingerDims.x) && u.y < float(lingerDims.y) && u.z < float(lingerDims.z))
+    {
+        ivec3 i0 = ivec3(floor(u));
+        vec3 f = u - vec3(i0);
+       for (uint corner = 0u; corner < 8u; ++corner)
+        {
+            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+            uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
+            sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
+        }
+    }
+    return sum;
+}
+
+// Density and temperature of a fluid's coarse cell in one float (liberafx::gpu::packFluidCell): 15 bits each.
+uint LiberaWorldFieldPackPart(float value)
+{
+    return value >= 0.000030517578125 ? (asuint(min(value, 65504.0)) + 0x1000u - 0x38000000u) >> 13u : 0u;
+}
+
+float LiberaWorldFieldPackDensity(float density, float temperature)
+{
+    return asfloat(0x40000000u | (LiberaWorldFieldPackPart(density) << 15u) | LiberaWorldFieldPackPart(temperature));
+}
+
+vec2 LiberaWorldFieldUnpackDensity(uint word)
+{
+    uint density = (word >> 15u) & 0x7fffu;
+    uint temperature = word & 0x7fffu;
+    return vec2(density == 0u ? 0.0 : asfloat((density << 13u) + 0x38000000u),
+        temperature == 0u ? 0.0 : asfloat((temperature << 13u) + 0x38000000u));
+}
+
+// Fluid Field (field-kinds.md §7.1): one fluid's header (world-to-grid rows 0..2, dims, cells offset (0: it stands
+// still), velocity-to-world rows 0..2 with a word behind each: the first says that density and temperature share a float)
+// read trilinearly at a world position; xyz the world velocity, w the density (-1 outside its box). Adds its temperature.
+vec4 LiberaWorldFieldFluid(uint header, vec3 p, inout float temperature)
+{
+    vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
+    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+    vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
+    ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
+        int(LiberaWorldFieldWord(header + 14u)));
+    uint cells = LiberaWorldFieldWord(header + 15u);
+    vec4 h = vec4(p, 1.0);
+    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    // A point on the face counts as inside, also when the turn of the fluid rounds it out (kLbFluidFaceCells).
+    vec3 low = g + 0.01;
+    vec3 high = size + 0.01 - g;
+    if (!(low.x >= 0.0 && low.y >= 0.0 && low.z >= 0.0 && high.x >= 0.0 && high.y >= 0.0 && high.z >= 0.0)) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (cells == 0u) return sum;
+    vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    vec3 f = u - vec3(i0);
+    bool packed = LiberaWorldFieldWord(header + 19u) != 0u;
+    float heat = 0.0;
+   for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 c = min(i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u)), dims - 1);
+        vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+            (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+        uint cellIndex = uint((c.z * dims.y + c.y) * dims.x + c.x);
+        uint at = cells + cellIndex * 4u;
+        uint word = LiberaWorldFieldWord(at + 3u);
+        vec2 state = packed ? LiberaWorldFieldUnpackDensity(word) : vec2(asfloat(word), 0.0);
+        float weight = w3.x * w3.y * w3.z;
+        sum += vec4(LiberaWorldFieldFloat3(at), state.x) * weight;
+        heat += state.y * weight;
+    }
+    temperature += heat;
+    return vec4(dot(LiberaWorldFieldFloat3(header + 16u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 20u), sum.xyz),
+        dot(LiberaWorldFieldFloat3(header + 24u), sum.xyz), max(0.0, sum.w));
+}
+
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
+)LFX"
+R"LFX(// centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
+float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
+{
+    if (primitive == 0u) return length(p) - size.x;
+    if (primitive == 1u)
+    {
+        vec3 q = abs(p) - size;
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+    }
+    if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
+    if (primitive == 3u)
+    {
+        float ring = length(vec2(p.x, p.z)) - size.x;
+        return length(vec2(ring, p.y)) - size.y;
+    }
+    return p.y;
+}
+
+float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
+{
+    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+    if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
+    if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
+    if (op == 3u)
+    {
+        float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+        return b + (a - b) * h - k * h * (1.0 - h);
+    }
+    if (op == 4u)
+    {
+        float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
+        return a + (-b - a) * h + k * h * (1.0 - h);
+    }
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    return b + (a - b) * h + k * h * (1.0 - h);
+}
+
+float LiberaWorldFieldSdfLocal(uint source, uint count, uint data, vec3 q)
+{
+    uint at = data + 12u;
+    if (source == 0u)
+    {
+        float distance = 1e30;
+        for (uint i = 0u; i < count && i < 32u; ++i)
+        {
+            uint s = at + i * 16u;
+            vec4 rotation = vec4(LiberaWorldFieldFloat3(s + 8u), LiberaWorldFieldFloat(s + 11u));
+            vec3 v = q - LiberaWorldFieldFloat3(s + 4u);
+            // v rotated by the quaternion's inverse.
+            vec3 axis = -rotation.xyz;
+            vec3 t = 2.0 * cross(axis, v);
+            vec3 local = v + rotation.w * t + cross(axis, t);
+            float d = LiberaWorldFieldSdfPrimitive(uint(LiberaWorldFieldFloat(s + 1u)), local,
+                LiberaWorldFieldFloat3(s + 12u));
+            distance = i == 0u ? d : LiberaWorldFieldSdfFold(uint(LiberaWorldFieldFloat(s)), distance, d,
+                LiberaWorldFieldFloat(s + 2u));
+        }
+        return distance;
+    }
+    // Baked grid: trilinear on cell centres; beyond the outer centres, the value there plus the distance to it.
+    vec3 low = LiberaWorldFieldFloat3(at);
+    float cell = LiberaWorldFieldFloat(at + 3u);
+    vec3 size = LiberaWorldFieldFloat3(at + 4u);
+    ivec3 dims = ivec3(size);
+    vec3 clamped = clamp(q, low + 0.5 * cell, low + size * cell - 0.5 * cell);
+    vec3 u = clamp((clamped - low) / cell - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    ivec3 i0 = min(ivec3(floor(u)), dims - 1);
+    u -= vec3(i0);
+    float value = 0.0;
+    for (uint corner = 0u; corner < 8u; ++corner)
+    {
+        ivec3 high = ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+        ivec3 c = min(i0 + high, dims - 1);
+        vec3 w3 = mix(1.0 - u, u, vec3(high));
+        float weight = w3.x * w3.y * w3.z;
+        if (weight != 0.0) value += LiberaWorldFieldFloat(at + 8u + uint((c.z * dims.y + c.y) * dims.x + c.x)) * weight;
+    }
+    return value + length(q - clamped);
+}
+
+// The part of a Noise that a Carry's reading takes, in cells (LbWorldFieldKinds.h anewReading).
+vec3 LiberaWorldFieldAnew(uint number)
+{
+    uvec3 part = uvec3(number * 3518319155u, number * 2882110345u, number * 2360945575u) >> 16u;
+    return vec3(part) * (3.0 / 65536.0) - 1.5;
+}
+
+// A Field's whole sample at a world position (no Composite: LiberaWorldFieldRead folds those), world space.
+// anew: how far another part of a Noise is away, in cells, and the metres that the flow goes in the Carry's seconds.
+// gain: on a Noise, for the contrast of the mix of two readings (LbWorldFieldKinds.h AnewReading).
+LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, float gain)
+{
+    uint d = 32u + field * 24u;
+    uint kind = LiberaWorldFieldWord(d);
+    uint shape = LiberaWorldFieldWord(d + 1u);
+    uint flags = LiberaWorldFieldWord(d + 2u);
+    float radius = LiberaWorldFieldFloat(d + 3u);
+    uint count = LiberaWorldFieldWord(d + 4u);
+    uint data = LiberaWorldFieldWord(d + 5u);
+    uint cellStart = LiberaWorldFieldWord(d + 6u);
+    uint cellItems = LiberaWorldFieldWord(d + 7u);
+    vec3 origin = LiberaWorldFieldFloat3(d + 8u);
+    float cell = LiberaWorldFieldFloat(d + 11u);
+    uvec3 dims = uvec3(LiberaWorldFieldWord(d + 12u), LiberaWorldFieldWord(d + 13u),
+        LiberaWorldFieldWord(d + 14u));
+
+    float influence = 0.0;
+    float fluidDensity = 0.0; // kind 8 only: not cut at 1
+    float temperature = 0.0;  // kind 8 only
+    float inside = 0.0;
+    float distanceOut = radius;
+    float found = 0.0;
+    float along = 0.0;
+    float captured = 0.0;
+    float sinceCaptured = 0.0;
+    float captureOrder = 0.0;
+    vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 worldDirection = vec3(0.0, 0.0, 0.0);
+    vec3 worldForce = vec3(0.0, 0.0, 0.0);
+    vec3 worldNearest = p;
+    vec3 worldTangent = vec3(0.0, 0.0, 0.0);
+    vec3 worldVelocity = vec3(0.0, 0.0, 0.0);
+    bool hasTangent = false;
+    // Readers of published Fields / external shapes: 0 add, 1 strongest, 2 weakest.
+    uint combine = LiberaWorldFieldWord(d + 18u);
+    float chosen = 0.0;
+    bool any = false;
+
+    if (kind == 1u && shape == 1u)
+    {
+        // Ribbon: nearest segment within radius, at most 4096 segments visited (over budget reads as outside).
+        bool overlaps = count > 0u && radius > 0.0;
+        uvec3 lo = uvec3(0u, 0u, 0u);
+        uvec3 hi = uvec3(0u, 0u, 0u);
+        for (uint axis = 0u; axis < 3u; ++axis)
+        {
+            float a = (p[axis] - radius - origin[axis]) / cell;
+            float b = (p[axis] + radius - origin[axis]) / cell;
+            if (b < 0.0 || a > float(dims[axis])) overlaps = false;
+            lo[axis] = uint(clamp(floor(a), 0.0, float(dims[axis]) - 1.0));
+            hi[axis] = uint(clamp(floor(b), 0.0, float(dims[axis]) - 1.0));
+        }
+        float best = 3.402823e38;
+        uint nearest = 0u;
+        float nearestT = 0.0;
+        uint visited = 0u;
+        bool overBudget = false;
+        if (overlaps)
+        {
+            for (uint z = lo.z; z <= hi.z; ++z)
+            for (uint y = lo.y; y <= hi.y; ++y)
+            for (uint x = lo.x; x <= hi.x; ++x)
+            {
+                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint member = LiberaWorldFieldWord(cellStart + c); member < end && !overBudget; ++member)
+                {
+                    visited += 1u;
+                    if (visited > 4096u) { overBudget = true; break; }
+                    uint segment = LiberaWorldFieldWord(cellItems + member);
+                    vec3 sa = LiberaWorldFieldFloat3(data + segment * 8u);
+                    vec3 ab = LiberaWorldFieldFloat3(data + segment * 8u + 4u) - sa;
+                    float denominator = dot(ab, ab);
+                    float t = denominator > 0.0 ? clamp(dot(p - sa, ab) / denominator, 0.0, 1.0) : 0.0;
+                    float gap = length(sa + ab * t - p);
+                    if (gap < best) { best = gap; nearest = segment; nearestT = t; }
+                }
+            }
+        }
+        if (!overBudget && overlaps && best <= radius)
+        {
+            vec3 sa = LiberaWorldFieldFloat3(data + nearest * 8u);
+            vec3 ab = LiberaWorldFieldFloat3(data + nearest * 8u + 4u) - sa;
+            float segmentLength = length(ab);
+            float total = LiberaWorldFieldFloat(d + 15u);
+            inside = 1.0;
+            found = 1.0;
+            influence = saturate(1.0 - best / radius);
+            distanceOut = best;
+            along = total > 0.0 ? (LiberaWorldFieldFloat(data + nearest * 8u + 3u) + segmentLength * nearestT) / total : 0.0;
+            worldDirection = best > 0.0 ? (sa + ab * nearestT - p) / best : vec3(0.0, 0.0, 0.0);
+            worldNearest = p + worldDirection * best;
+            worldTangent = segmentLength > 0.0 ? ab / segmentLength : vec3(0.0, 0.0, 0.0);
+            hasTangent = true;
+            if ((flags & 8u) != 0u)
+            {
+                // Line Velocity Field (#350): the velocities at the segment's two ends (word 23), mixed at the nearest place.
+                uint ends = LiberaWorldFieldWord(d + 23u) + nearest * 8u;
+                worldVelocity = mix(LiberaWorldFieldFloat3(ends), LiberaWorldFieldFloat3(ends + 4u), nearestT);
+                worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+            }
+        }
+    }
+    else if (kind == 1u && count > 0u)
+    {
+        // Points: every point within radius in the overlapping cells; the nearest wins (later on ties).
+        float best = radius * radius;
+        bool hit = false;
+        uint nearestIndex = 0u;
+        bool overlaps = true;
+        uvec3 lo = uvec3(0u, 0u, 0u);
+        uvec3 hi = uvec3(0u, 0u, 0u);
+        for (uint axis = 0u; axis < 3u; ++axis)
+        {
+            float lowCell = floor((p[axis] - radius - origin[axis]) / cell);
+            float highCell = floor((p[axis] + radius - origin[axis]) / cell);
+            if (!(highCell >= 0.0) || !(lowCell <= float(dims[axis]) - 1.0)) overlaps = false;
+            lo[axis] = uint(max(lowCell, 0.0));
+            hi[axis] = uint(min(highCell, float(dims[axis]) - 1.0));
+        }
+        uint visited = 0u;
+        if (overlaps)
+        {
+            for (uint z = lo.z; z <= hi.z; ++z)
+            for (uint y = lo.y; y <= hi.y; ++y)
+            for (uint x = lo.x; x <= hi.x; ++x)
+            {
+                uint c = (z * dims.y + y) * dims.x + x;
+                uint end = LiberaWorldFieldWord(cellStart + c + 1u);
+                for (uint item = LiberaWorldFieldWord(cellStart + c); item < end && visited < 65536u; ++item)
+                {
+                    visited += 1u;
+                    uint index = LiberaWorldFieldWord(cellItems + item);
+                    vec3 q = LiberaWorldFieldFloat3(data + index * 4u);
+                    vec3 delta = q - p;
+                    float squared = dot(delta, delta);
+                    if (squared > radius * radius) continue;
+                    found += 1.0;
+                    if (squared <= best) { best = squared; hit = true; nearestIndex = index; worldNearest = q; }
+                }
+            }
+        }
+        if (hit)
+        {
+            float gap = sqrt(best);
+            inside = 1.0;
+            distanceOut = gap;
+            influence = saturate(1.0 - gap / radius);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+                float(packedColor >> 24u)) / 255.0;
+            uint capture = LiberaWorldFieldWord(d + 16u);
+            if ((flags & 1u) != 0u)
+            {
+                uint rank = LiberaWorldFieldWord(capture + nearestIndex * 2u);
+                if (rank != 0xffffffffu)
+                {
+                    captured = 1.0;
+                    captureOrder = float(rank);
+                    sinceCaptured = LiberaWorldFieldFloat(d + 17u) - LiberaWorldFieldFloat(capture + nearestIndex * 2u + 1u);
+                }
+            }
+            if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
+        }
+    }
+    else if (kind == 2u || kind == 3u)
+    {
+        // Published Fields (24 floats each): core distance, nearest core point, combined force.
+        for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint a = data + i * 24u;
+            vec3 at = LiberaWorldFieldFloat3(a);
+            float reach = LiberaWorldFieldFloat(a + 3u);
+            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
+)LFX"
+R"LFX(            vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
+            float coreShape = LiberaWorldFieldFloat(a + 11u);
+            vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
+            float mode = LiberaWorldFieldFloat(a + 15u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            float shell = LiberaWorldFieldFloat(a + 19u);
+            vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
+            vec3 core = at;
+            vec3 r = p - at;
+            if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
+            else if (coreShape > 0.5)
+                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+                    axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
+            vec3 delta = core - p;
+            float gap = length(delta);
+            if (!(gap < reach)) continue;
+            float weight = 1.0 - gap / reach;
+            if (shell > 0.0 && shell < reach)
+            {
+                // A shell: strongest halfway through the band [reach - shell, reach].
+                weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
+                if (!(weight > 0.0)) continue;
+            }
+            vec3 push = vec3(0.0, 0.0, 0.0);
+            if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
+            else if (mode > 0.5) push = pushAxis;
+            else if (gap > 0.0) push = delta / gap;
+            else push = LiberaWorldFieldNormalize(at - p);
+            push *= strength * weight;
+            inside = 1.0;
+            found += 1.0;
+            if (gap < distanceOut || found == 1.0) { distanceOut = gap; worldNearest = core; }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (inside != 0.0 && distanceOut > 0.0) worldDirection = (worldNearest - p) / distanceOut;
+        // Lingering wind (cornerHash grid): trilinear lookup of the block at word 20, added to Force.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u) worldForce += LiberaWorldFieldGrid(block, p);
+    }
+    else if (kind == 4u)
+    {
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
+        float best = 3.402823e38;
+        for (uint i = 0u; i < count && i < 4096u; ++i)
+        {
+            uint e = data + i * 24u;
+            vec3 center = LiberaWorldFieldFloat3(e);
+            float type = LiberaWorldFieldFloat(e + 3u);
+            vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
+            vec3 axis1 = LiberaWorldFieldFloat3(e + 8u);
+            vec3 axis2 = LiberaWorldFieldFloat3(e + 12u);
+            vec3 extent = vec3(LiberaWorldFieldFloat(e + 7u), LiberaWorldFieldFloat(e + 11u),
+                LiberaWorldFieldFloat(e + 15u));
+            vec3 r = p - center;
+            vec3 l = vec3(dot(r, axis0), dot(r, axis1), dot(r, axis2));
+            float gap = 0.0;
+            vec3 normal = axis2;
+            vec3 surface = center;
+            if (type > 1.5)
+            {
+                vec3 q = clamp(l, -extent, extent);
+                vec3 outside = l - q;
+                float outsideLength = length(outside);
+                if (outsideLength > 0.0)
+                {
+                    vec3 n = outside / outsideLength;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * q.x + axis1 * q.y + axis2 * q.z;
+                    gap = outsideLength;
+                }
+                else
+                {
+                    // Nearest face, without dynamic vector indexing (D3D11 cannot keep the loop otherwise).
+                    vec3 room = extent - abs(l);
+                    vec3 pick = room.x <= room.y && room.x <= room.z ? vec3(1.0, 0.0, 0.0)
+                        : (room.y <= room.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+                    vec3 n = pick * vec3(l.x < 0.0 ? -1.0 : 1.0, l.y < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
+                    vec3 s = l * (vec3(1.0, 1.0, 1.0) - pick) + n * extent;
+                    normal = axis0 * n.x + axis1 * n.y + axis2 * n.z;
+                    surface = center + axis0 * s.x + axis1 * s.y + axis2 * s.z;
+                    gap = -dot(room, pick);
+                }
+            }
+            else
+            {
+                vec3 core = center;
+                if (type > 0.5) core += axis2 * clamp(l.z, -extent.z, extent.z);
+                vec3 offset = p - core;
+                float outLength = length(offset);
+                normal = outLength > 0.0 ? offset / outLength : axis2;
+                surface = core + normal * extent.x;
+                gap = outLength - extent.x;
+            }
+            if (!(gap < radius)) continue;
+            float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
+            found += 1.0;
+            if (gap < best)
+            {
+                best = gap;
+                worldNearest = surface;
+                worldDirection = normal;
+                worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
+            }
+            float measure = weight * abs(strength);
+            if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
+            else if (!any || (combine == 1u ? measure > chosen : measure < chosen))
+            {
+                any = true;
+                chosen = measure;
+                influence = weight;
+                worldForce = push;
+            }
+        }
+        if (found > 0.0)
+        {
+            distanceOut = best;
+            inside = best <= 0.0 ? 1.0 : 0.0;
+        }
+    }
+    else if (kind == 6u)
+    {
+        // Procedural (docs/design/field-kinds.md): shape = pattern; end at 4..6, origin at 8..10.
+        float strength = LiberaWorldFieldFloat(d + 19u);
+        vec3 endVector = LiberaWorldFieldFloat3(d + 4u);
+        vec3 r = p - origin;
+        if (shape == 0u)
+        {
+            float drift = LiberaWorldFieldFloat(d + 14u) * LiberaWorldFieldFloat(d + 17u);
+            vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
+            float closeness = min(anew.w * abs(cell), 1.0);
+            float apart = closeness * closeness * (3.0 - 2.0 * closeness);
+            q += anew.xyz * apart;
+            float louder = 1.0 + (gain - 1.0) * apart;
+            int octaves = int(dims.x);                          // word 12
+            uint seed = dims.y;                                 // word 13
+            worldForce = LiberaGpuCurlNoise(q, seed, octaves, 0.5) * strength * louder;
+            worldDirection = LiberaWorldFieldNormalize(worldForce);
+            influence = (LiberaGpuFbm(q, LiberaGpuHash(seed ^ 0x5bd1e995u), octaves, 0.5) * louder + 1.0) * 0.5;
+            inside = 1.0;
+            found = 1.0;
+            distanceOut = 0.0;
+        }
+        else if (shape == 1u)
+        {
+            float squared = dot(endVector, endVector);
+            float raw = squared > 0.0 ? dot(r, endVector) / squared : 0.0;
+            float t = clamp(raw, 0.0, 1.0);
+            float endLength = sqrt(squared);
+            worldNearest = origin + endVector * t;
+            worldDirection = endLength > 0.0 ? endVector / endLength : vec3(0.0, 0.0, 0.0);
+            worldTangent = worldDirection;
+            hasTangent = endLength > 0.0;
+            worldForce = worldDirection * (strength * t);
+            influence = t;
+            along = t;
+            inside = raw >= 0.0 && raw <= 1.0 ? 1.0 : 0.0;
+            found = 1.0;
+            distanceOut = length(p - worldNearest);
+        }
+        else
+        {
+            float gap = length(r);
+            float weight = gap < radius ? LiberaMathPow(1.0 - gap / radius, LiberaWorldFieldFloat(d + 15u)) : 0.0;
+            worldDirection = gap > 0.0 ? r / gap : vec3(0.0, 0.0, 0.0);
+            worldForce = worldDirection * (strength * weight);
+            worldNearest = origin;
+            influence = weight;
+            inside = gap <= radius ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = gap;
+        }
+    }
+    else if (kind == 7u)
+    {
+        // Simulation: the velocity grid the CPU stepped, packed as a lingering wind block at word 20.
+        uint block = LiberaWorldFieldWord(d + 20u);
+        if (block != 0u)
+        {
+            worldVelocity = LiberaWorldFieldGrid(block, p);
+            vec3 low = LiberaWorldFieldFloat3(block);
+            vec3 size = vec3(float(LiberaWorldFieldWord(block + 4u)), float(LiberaWorldFieldWord(block + 5u)),
+                float(LiberaWorldFieldWord(block + 6u))) * LiberaWorldFieldFloat(block + 3u);
+            vec3 high = low + size;
+            inside = p.x >= low.x && p.y >= low.y && p.z >= low.z && p.x <= high.x && p.y <= high.y && p.z <= high.z ? 1.0 : 0.0;
+            found = inside;
+            distanceOut = inside > 0.5 ? 0.0 : radius;
+        }
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, speed);
+    }
+    else if (kind == 9u)
+    {
+        // SDF Field: signed distance (world metres), outward normal, nearest surface point, force by mode.
+        vec3 q = LiberaWorldFieldPoint(data, p);
+        float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
+        // The distance and its six neighbours from one call site (#195): seven inlined copies of the SDF made every
+        // shader that reads World Fields take minutes to compile. Sample 0 is q; 1-6 are +x, -x, +y, -y, +z, -z.
+        float local = 0.0;
+        vec3 plus = vec3(0.0, 0.0, 0.0);
+        vec3 minus = vec3(0.0, 0.0, 0.0);
+        for (uint probe = 0u; probe < 7u; ++probe)
+        {
+            uint axis = (probe - 1u) / 2u;
+            vec3 offset = axis == 0u ? vec3(step, 0.0, 0.0) : axis == 1u ? vec3(0.0, step, 0.0) : vec3(0.0, 0.0, step);
+            vec3 at = probe == 0u ? q : (probe % 2u == 1u ? q + offset : q - offset);
+            float value = LiberaWorldFieldSdfLocal(shape, count, data, at);
+            if (probe == 0u) local = value;
+            else if (probe % 2u == 1u) plus = vec3(axis == 0u ? value : plus.x, axis == 1u ? value : plus.y, axis == 2u ? value : plus.z);
+            else minus = vec3(axis == 0u ? value : minus.x, axis == 1u ? value : minus.y, axis == 2u ? value : minus.z);
+        }
+        vec3 gradient = vec3(plus.x - minus.x, plus.y - minus.y, plus.z - minus.z);
+        // To world by the transpose of the world-to-local rows.
+        vec3 normal = LiberaWorldFieldFloat3(data) * gradient.x + LiberaWorldFieldFloat3(data + 4u) * gradient.y +
+)LFX"
+R"LFX(            LiberaWorldFieldFloat3(data + 8u) * gradient.z;
+        float normalLength = length(normal);
+        normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
+        float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        inside = signedDistance <= 0.0 ? 1.0 : 0.0;
+        found = influence > 0.0 ? 1.0 : 0.0;
+        distanceOut = signedDistance;
+        worldDirection = normal;
+        worldNearest = p - normal * signedDistance;
+        uint mode = LiberaWorldFieldWord(d + 6u);
+        vec3 push = vec3(0.0, 0.0, 0.0);
+        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+        else if (mode == 2u)
+        {
+            vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
+            vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
+            float tangentLength = length(tangent);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+        }
+        worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
+    }
+    else if (kind == 8u)
+    {
+        // Fluid Field: the engines' fluid grids; velocities and temperatures add, the strongest density is the influence.
+       for (uint i = 0u; i < count; ++i)
+        {
+            vec4 v = LiberaWorldFieldFluid(data + i * 28u, p, temperature);
+            if (v.w < 0.0) continue;
+            worldVelocity += v.xyz;
+            fluidDensity = max(fluidDensity, v.w);
+            found += 1.0;
+        }
+        inside = found > 0.0 ? 1.0 : 0.0;
+        distanceOut = inside > 0.5 ? 0.0 : radius;
+        float speed = length(worldVelocity);
+        worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
+        worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
+        influence = min(1.0, fluidDensity);
+    }
+
+    // A Derived Field (flag 4) pulls toward its nearest point / line; a Curve Field (#105) also flows along the line
+    // (word 21) and swirls around it (word 22).
+    if (kind == 1u && (flags & 4u) != 0u)
+    {
+        vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
+        worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
+            lineTangent * LiberaWorldFieldFloat(d + 21u) +
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+    }
+    LiberaWorldFieldSample result;
+    result.influence = influence;
+    result.inside = inside;
+    result.distance = distanceOut;
+    result.count = found;
+    result.along = along;
+    result.captured = captured;
+    result.sinceCaptured = sinceCaptured;
+    result.captureOrder = captureOrder;
+    result.hasTangent = hasTangent ? 1.0 : 0.0;
+    result.direction = worldDirection;
+    result.nearest = worldNearest;
+    result.force = worldForce;
+    result.tangent = worldTangent;
+    result.velocity = worldVelocity;
+    result.density = kind == 8u ? fluidDensity : influence;
+    result.temperature = temperature;
+    result.color = carried;
+    result.channels = channels;
+    return result;
+}
+
+// One Composite fold (world_field::detail::combine): a = op(a, b), Blend at t, Multiply with the mask t.
+// op: 0 Add, 1 Multiply, 2 Blend, 3 Max, 4 Min (by influence).
+LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaWorldFieldSample b, uint op, float t)
+{
+    LiberaWorldFieldSample result = a;
+    if (op == 0u)
+    {
+        if (b.distance < a.distance) result = b;
+        result.force = a.force + b.force;
+        result.velocity = a.velocity + b.velocity;
+        result.influence = max(a.influence, b.influence);
+        result.density = max(a.density, b.density);
+        result.temperature = a.temperature + b.temperature;
+        result.inside = max(a.inside, b.inside);
+        result.count = a.count + b.count;
+        result.distance = min(a.distance, b.distance);
+    }
+    else if (op == 1u)
+    {
+        result.force = a.force * t;
+        result.velocity = a.velocity * t;
+        result.influence = a.influence * t;
+        result.density = a.density * t;
+        result.temperature = a.temperature * t;
+        result.inside = min(a.inside, b.inside);
+    }
+    else if (op == 2u)
+    {
+        t = clamp(t, 0.0, 1.0);
+        if (t >= 0.5) result = b;
+        result.force = mix(a.force, b.force, t);
+        result.velocity = mix(a.velocity, b.velocity, t);
+        result.influence = mix(a.influence, b.influence, t);
+        result.density = mix(a.density, b.density, t);
+        result.temperature = mix(a.temperature, b.temperature, t);
+        result.inside = mix(a.inside, b.inside, t);
+        result.count = mix(a.count, b.count, t);
+        result.distance = mix(a.distance, b.distance, t);
+        result.along = mix(a.along, b.along, t);
+        result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
+    }
+    else if (op == 3u) { if (b.influence > a.influence) result = b; }
+    else if (op == 4u) { if (b.influence < a.influence) result = b; }
+    return result;
+}
+
+// One output of Field `field` at an effect-space position. selector: 0 influence,
+// 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
+// 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
+// (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
+// fourth word, #103), 27 the nearest external shape's channels (#100), 31 density, 32 temperature. Scalars are in x.
+vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+    // Offsets come from the trusted native packer; only the header is checked here.
+    if (pc.WorldFieldWordCount < 32u || LiberaWorldFieldWord(0u) != 0x3146574Cu ||
+        field >= LiberaWorldFieldWord(1u)) return zero;
+    vec3 p = LiberaWorldFieldPoint(2u, effectPosition);
+    uint d = 32u + field * 24u;
+    // Every evaluation goes through one call site (#195): LiberaWorldFieldEvaluate is large, and each inlined copy
+    // added minutes to the compile of every shader that reads World Fields.
+    // Composite: a list of readings: first, then up to 8 steps of 4 words (op + 256 * by, b, weight or 0xffffffff, blend). In
+    // the order of the list, reading 0 is the first Field; step i has reading 1 + 2i, its weight Field (skipped for a fixed
+    // blend), and 2 + 2i, its b.
+    // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
+    // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
+    // the mix of both, and the readings after it.
+    bool composite = LiberaWorldFieldWord(d) == 5u;
+    uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
+    uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
+    uint carry = composite ? min(LiberaWorldFieldWord(d + 7u), steps) : 0u;
+    uint carryWord = carry > 0u ? stepData + (carry - 1u) * 4u : 0u;
+    uint before = carry > 0u ? 2u * carry - 1u : 0u; // the readings before the Carry, once
+    uint count = carry > 0u ? 2u * before + 2u * (steps - carry) + 2u : 1u + 2u * steps;
+    float phase = carry > 0u ? LiberaWorldFieldFloat(carryWord + 2u) : 0.0;
+    float seconds = carry > 0u ? LiberaWorldFieldFloat(carryWord + 3u) : 0.0;
+    float share = abs(2.0 * phase - 1.0); // the weight of the second reading of a Carry
+    float gain = 1.0 / sqrt(share * share + (1.0 - share) * (1.0 - share));
+    vec3 flow = vec3(0.0, 0.0, 0.0);
+    LiberaWorldFieldSample s = LiberaWorldFieldEmptySample();
+    LiberaWorldFieldSample early = s;
+    float t = 0.0;
+    for (uint e = 0u; e < count; ++e)
+    {
+        bool readsFlow = carry > 0u && e == 0u;
+        bool mixes = carry > 0u && e == 2u * before + 1u;
+        bool second = carry > 0u && e > before && !mixes;
+        uint reading = readsFlow || mixes ? 0u : e; // its number in the order of the list
+        vec3 at = p;
+        vec4 anew = vec4(0.0, 0.0, 0.0, 0.0);
+        if (carry > 0u && !readsFlow && !mixes)
+        {
+            if (e > 2u * before) reading = e - before; // after the Carry, whose own two numbers the flow and the mix take
+            else
+            {
+                reading = second ? e - 1u - before : e - 1u;
+                float turn = second ? phase + 0.5 : phase;
+                at = p - flow * ((turn - floor(turn)) * seconds);
+                uint number = (LiberaWorldFieldWord(carryWord) >> 8u) + uint(floor(turn));
+                anew = vec4(LiberaWorldFieldAnew(number * 2u + (second ? 1u : 0u)), length(flow) * seconds);
+            }
+        }
+        uint stepWord = reading > 0u ? stepData + ((reading - 1u) / 2u) * 4u : 0u;
+        bool weightStep = reading > 0u && (reading - 1u) % 2u == 0u;
+        uint target = field;
+        if (readsFlow) target = LiberaWorldFieldWord(carryWord + 1u);
+        else if (reading > 0u) target = LiberaWorldFieldWord(stepWord + (weightStep ? 2u : 1u));
+        else if (composite) target = LiberaWorldFieldWord(d + 6u);
+        if (weightStep && target == 0xffffffffu)
+        {
+            t = LiberaWorldFieldFloat(stepWord + 3u);
+            continue;
+        }
+        LiberaWorldFieldSample r = s;
+        if (!mixes) r = LiberaWorldFieldEvaluate(target, at, anew, gain);
+        uint step = reading > 0u ? LiberaWorldFieldWord(stepWord) : 0u;
+        uint op = step & 255u;
+        uint by = step >> 8u;
+        float answer = by == 1u ? r.density : by == 2u ? r.temperature : r.influence;
+        if (readsFlow) flow = r.velocity;
+        else if (reading == 0u && !mixes)
+        {
+            early = s;
+            s = r;
+        }
+        else if (weightStep) t = answer;
+        else
+        {
+            if (mixes) { op = 2u; t = share; }
+            else if (op == 1u) t = answer;
+            LiberaWorldFieldSample onto = s;
+            if (mixes) onto = early;
+            s = LiberaWorldFieldCombine(onto, r, op, t);
+        }
+    }
+
+    if (selector == 0u) return vec4(s.influence, 0.0, 0.0, 0.0);
+    if (selector == 1u) return vec4(s.inside, 0.0, 0.0, 0.0);
+    if (selector == 2u) return vec4(s.distance, 0.0, 0.0, 0.0);
+    if (selector == 3u) return vec4(s.count, 0.0, 0.0, 0.0);
+    if (selector == 4u) return vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.direction)), 0.0);
+    if (selector == 7u) return vec4(LiberaWorldFieldPoint(14u, s.nearest), 0.0);
+    if (selector == 10u) return vec4(LiberaWorldFieldVector(14u, s.force), 0.0);
+    if (selector == 13u) return vec4(s.along, 0.0, 0.0, 0.0);
+    if (selector == 14u)
+        return s.hasTangent > 0.5 ? vec4(LiberaWorldFieldNormalize(LiberaWorldFieldVector(14u, s.tangent)), 0.0) : zero;
+    if (selector == 17u) return vec4(s.captured, 0.0, 0.0, 0.0);
+    if (selector == 18u) return vec4(s.sinceCaptured, 0.0, 0.0, 0.0);
+    if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
+    if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
+    if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
+    if (selector == 31u) return vec4(s.density, 0.0, 0.0, 0.0);
+    if (selector == 32u) return vec4(s.temperature, 0.0, 0.0, 0.0);
+    return zero;
+}
+#endif
+
+
+ivec3 LiberaFluid3DSize()
+{
+    return ivec3(pc.Grid.xyz);
+}
+
+bool LiberaFluid3DInside(ivec3 cell)
+{
+    ivec3 n = LiberaFluid3DSize();
+    return cell.x >= 0 && cell.y >= 0 && cell.z >= 0 && cell.x < n.x && cell.y < n.y && cell.z < n.z;
+}
+
+uint LiberaFluid3DIndex(ivec3 cell)
+{
+    ivec3 n = LiberaFluid3DSize();
+    ivec3 c = clamp(cell, ivec3(0, 0, 0), n - ivec3(1, 1, 1));
+    return uint(c.x) + uint(n.x) * (uint(c.y) + uint(n.y) * uint(c.z));
+}
+
+vec3 LiberaFluid3DCellSize()
+{
+)LFX"
+R"LFX(    return pc.Domain.xyz / pc.Grid.xyz;
+}
+
+// Cell centre in domain metres.
+vec3 LiberaFluid3DCentre(ivec3 cell)
+{
+    return (vec3(cell) + vec3(0.5, 0.5, 0.5)) * LiberaFluid3DCellSize();
+}
+
+vec4 LiberaFluid3DLoad0(ivec3 cell)
+{
+    return _Read0[LiberaFluid3DIndex(cell)];
+}
+
+vec4 LiberaFluid3DLoad1(ivec3 cell)
+{
+    return _Read1[LiberaFluid3DIndex(cell)];
+}
+
+// Velocity with the normal component reflected outside the walls (no flow through them).
+vec3 LiberaFluid3DWallVelocity0(ivec3 cell)
+{
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    ivec3 n = LiberaFluid3DSize();
+    if (cell.x < 0 || cell.x >= n.x) v.x = -v.x;
+    if (cell.y < 0 || cell.y >= n.y) v.y = -v.y;
+    if (cell.z < 0 || cell.z >= n.z) v.z = -v.z;
+    return v;
+}
+
+// Trilinear samples at a position in cell units (cell centres at integer + 0.5).
+vec4 LiberaFluid3DSample0(vec3 position)
+{
+    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+    ivec3 lower = ivec3(floor(p));
+    vec3 f = p - vec3(lower);
+    vec4 c000 = LiberaFluid3DLoad0(lower);
+    vec4 c100 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 0));
+    vec4 c010 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 0));
+    vec4 c110 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 0));
+    vec4 c001 = LiberaFluid3DLoad0(lower + ivec3(0, 0, 1));
+    vec4 c101 = LiberaFluid3DLoad0(lower + ivec3(1, 0, 1));
+    vec4 c011 = LiberaFluid3DLoad0(lower + ivec3(0, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad0(lower + ivec3(1, 1, 1));
+    vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
+    vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+vec4 LiberaFluid3DSample1(vec3 position)
+{
+    vec3 p = clamp(position - vec3(0.5, 0.5, 0.5), vec3(0.0, 0.0, 0.0), pc.Grid.xyz - vec3(1.0, 1.0, 1.0));
+    ivec3 lower = ivec3(floor(p));
+    vec3 f = p - vec3(lower);
+    vec4 c000 = LiberaFluid3DLoad1(lower);
+    vec4 c100 = LiberaFluid3DLoad1(lower + ivec3(1, 0, 0));
+    vec4 c010 = LiberaFluid3DLoad1(lower + ivec3(0, 1, 0));
+    vec4 c110 = LiberaFluid3DLoad1(lower + ivec3(1, 1, 0));
+    vec4 c001 = LiberaFluid3DLoad1(lower + ivec3(0, 0, 1));
+    vec4 c101 = LiberaFluid3DLoad1(lower + ivec3(1, 0, 1));
+    vec4 c011 = LiberaFluid3DLoad1(lower + ivec3(0, 1, 1));
+    vec4 c111 = LiberaFluid3DLoad1(lower + ivec3(1, 1, 1));
+    vec4 a = mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y);
+    vec4 b = mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+float LiberaFluid3DSourceWeight(ivec3 cell)
+{
+    if (pc.Motion.w < 0.5) return 0.0;
+    vec3 centre = pc.Source.xyz * pc.Domain.xyz;
+    float radius = max(pc.Source.w, 0.000001);
+    float d = length(LiberaFluid3DCentre(cell) - centre) / radius;
+    float t = saturate(1.0 - d);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+// The same source for water, which it pours with an edge of little more than one cell. A wider edge would be spray, and air that falls with it, and both
+// would carry air into a pool below.
+float LiberaFluid3DPourWeight(float weight)
+{
+    vec3 h = LiberaFluid3DCellSize();
+    float edge = max(pc.Source.w / (2.0 * min(min(h.x, h.y), h.z)), 1.0);
+    return weight > 0.0 ? saturate(0.5 + (weight - 0.5) * edge) : 0.0;
+}
+
+uint LiberaFluid3DModelKind()
+{
+    return uint(pc.Model.x + 0.5);
+}
+
+// The value the fluid carries as density: smoke, combustion smoke or water fraction.
+float LiberaFluid3DDensity(vec4 state)
+{
+    uint model = LiberaFluid3DModelKind();
+    if (model == 1u) return state.z;
+    if (model == 2u) return min(state.w, 1.0);
+    return state.x;
+}
+
+bool LiberaFluid3DFinite3(vec3 v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
+// ---- Cell-force nodes: value noise with analytic derivatives (x value, yzw gradient).
+float LiberaFluid3DCorner(ivec3 cell, uint seed)
+{
+    uint value = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ LiberaGpuHash(uint(cell.z) ^ LiberaGpuHash(seed))));
+    return float(value & 0x00ffffffu) / 8388607.5 - 1.0;
+}
+
+vec4 LiberaFluid3DNoise(vec3 position, uint seed)
+{
+    if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
+    vec3 lower = floor(position);
+    vec3 f = position - lower;
+    ivec3 c = ivec3(lower);
+    vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    float a = LiberaFluid3DCorner(c, seed);
+    float b = LiberaFluid3DCorner(c + ivec3(1, 0, 0), seed);
+    float cc = LiberaFluid3DCorner(c + ivec3(0, 1, 0), seed);
+    float d = LiberaFluid3DCorner(c + ivec3(1, 1, 0), seed);
+    float e = LiberaFluid3DCorner(c + ivec3(0, 0, 1), seed);
+    float g = LiberaFluid3DCorner(c + ivec3(1, 0, 1), seed);
+    float h = LiberaFluid3DCorner(c + ivec3(0, 1, 1), seed);
+    float k = LiberaFluid3DCorner(c + ivec3(1, 1, 1), seed);
+    float k1 = b - a, k2 = cc - a, k3 = e - a, k4 = a - b - cc + d;
+    float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
+    float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
+    vec3 gradient = dt * vec3(
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
+        k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
+    return vec4(value, gradient);
+}
+
+vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
+{
+    vec3 position = LiberaFluid3DCentre(cell) - 0.5 * pc.Domain.xyz;
+    float simulationTime = pc.Time.x;
+    int count = int(pc.Time.y);
+    vec3 total = vec3(0.0, 0.0, 0.0);
+    vec3 values[8];
+    for (int reset = 0; reset < 8; ++reset) values[reset] = vec3(0.0, 0.0, 0.0);
+    for (int node = 0; node < 8; ++node)
+    {
+        if (node >= count) break;
+        vec4 info = _Nodes[uint(node) * 4u];
+        vec4 noise = _Nodes[uint(node) * 4u + 1u];
+        vec4 animation = _Nodes[uint(node) * 4u + 2u];
+        float strength = _Nodes[uint(node) * 4u + 3u].x;
+        int kind = int(info.x + 0.5);
+        int inputA = int(animation.y + 0.5) - 1;
+        int inputB = int(animation.z + 0.5) - 1;
+        vec3 a = vec3(0.0, 0.0, 0.0);
+        vec3 b = vec3(0.0, 0.0, 0.0);
+        for (int pick = 0; pick < 8; ++pick)
+        {
+            if (pick == inputA && pick < node) a = values[pick];
+            if (pick == inputB && pick < node) b = values[pick];
+        }
+        vec3 result = vec3(0.0, 0.0, 0.0);
+        if (kind == 0) result = info.yzw * strength;
+        else if (kind == 3) result = position;
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 5) result = vec3(density, density, density);
+        else if (kind == 6) result = vec3(temperature, temperature, temperature);
+        else if (kind == 7) result = (a + b) * strength;
+        else if (kind == 8) result = (a * b) * strength;
+        else if (kind == 9) result = LiberaMathSin3(a) * strength;
+        else if (kind == 10)
+        {
+            vec3 t = saturate((a - info.y) / max(info.z - info.y, 0.000001));
+            result = t * t * (3.0 - 2.0 * t) * strength;
+        }
+        else if (kind == 1 || kind == 2)
+        {
+            vec3 noisePosition = inputA >= 0 ? a : position;
+            float noiseTime = inputB >= 0 ? b.x : simulationTime;
+            vec3 animated = noisePosition + noiseTime * animation.x * vec3(1.0, 0.61803399, 0.38196601);
+            vec3 force = vec3(0.0, 0.0, 0.0);
+            float weight = 0.0;
+            float amplitude = 1.0;
+            float frequency = noise.x;
+            for (int octave = 0; octave < 8; ++octave)
+            {
+                if (octave >= int(noise.z + 0.5)) break;
+                uint seed = LiberaGpuHash(uint(noise.y) ^ uint(octave));
+                vec3 q = animated * frequency;
+                vec4 nx = LiberaFluid3DNoise(q, seed);
+                vec4 ny = LiberaFluid3DNoise(q, seed ^ 0x9e3779b9u);
+                vec4 nz = LiberaFluid3DNoise(q, seed ^ 0x7f4a7c15u);
+                // Curl of the potential (nx, ny, nz), or the three noise values themselves.
+                if (kind == 2) force += amplitude * frequency * vec3(nz.z - ny.w, nx.w - nz.y, ny.y - nx.z);
+                else force += amplitude * vec3(nx.x, ny.x, nz.x);
+                weight += amplitude;
+                amplitude *= noise.w;
+                frequency *= 2.0;
+            }
+            result = strength * force / max(weight, 0.000001);
+        }
+        values[node] = result;
+        if (animation.w > 0.5) total += result;
+    }
+    return total;
+}
+
+// Pushed by (docs/design/fluid-fields.md section 6): the Force of a Field at the cell centre, returned in domain axes.
+vec3 LiberaFluid3DPush(ivec3 cell)
+{
+    int field = int(pc.Time.z + 0.5); // its index plus 1, 0 for none
+    if (field <= 0 || pc.WorldFieldWordCount == 0u) return vec3(0.0, 0.0, 0.0);
+    vec3 effectPosition = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
+    // One call site for the World Field read (#195): each inlined copy costs minutes of shader compile.
+    vec3 push = LiberaWorldFieldRead(uint(field - 1), 10u, effectPosition).xyz;
+    vec3 domainForce = (pc.EffectToDomain*vec4(push, 0.0)).xyz;
+    return LiberaFluid3DFinite3(domainForce) ? domainForce : vec3(0.0, 0.0, 0.0);
+}
+
+vec3 LiberaFluid3DCurl0(ivec3 cell)
+{
+    vec3 h = LiberaFluid3DCellSize();
+    vec3 xp = LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0));
+    vec3 xn = LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0));
+    vec3 yp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0));
+    vec3 yn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0));
+    vec3 zp = LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1));
+    vec3 zn = LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1));
+    return vec3(
+        (yp.z - yn.z) / (2.0 * h.y) - (zp.y - zn.y) / (2.0 * h.z),
+        (zp.x - zn.x) / (2.0 * h.z) - (xp.z - xn.z) / (2.0 * h.x),
+        (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
+}
+
+// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
+{
+    return floor(amount * 8388608.0) / 8388608.0;
+}
+
+// 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
+float LiberaFluid3DWaterNear(float a, float b)
+{
+    float most = max(a, b), least = min(a, b);
+    if (most < 0.5 || least >= 0.5) return 1.0;
+    return (most - least) / max(most - 0.5, 0.1 * (most - least));
+}
+
+// Read0 velocity with the fraction, Read1 pressure: the rise of the pressure across the sides after (offset 1) or before (-1) a cell, per metre.
+vec3 LiberaFluid3DWaterSlope(ivec3 cell, int offset)
+{
+    float f = LiberaFluid3DLoad0(cell).w, p = LiberaFluid3DLoad1(cell).x;
+    ivec3 x = cell + ivec3(offset, 0, 0), y = cell + ivec3(0, offset, 0), z = cell + ivec3(0, 0, offset);
+    return vec3((LiberaFluid3DLoad1(x).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(x).w),
+        (LiberaFluid3DLoad1(y).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(y).w),
+        (LiberaFluid3DLoad1(z).x - p) * LiberaFluid3DWaterNear(f, LiberaFluid3DLoad0(z).w)) * float(offset) / LiberaFluid3DCellSize();
+}
+
+// Read1 what WaterSides wrote: the speed through the far side of a cell along an axis. No water passes a wall.
+float LiberaFluid3DWaterSide(ivec3 cell, int axis)
+{
+    if (cell.x < 0 || cell.y < 0 || cell.z < 0) return 0.0;
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
+}
+
+// The water of a cell, less where more than all of it would leave in one step.
+)LFX"
+R"LFX(float LiberaFluid3DWaterLeave(ivec3 cell)
+{
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    vec3 beyond = LiberaFluid3DLoad1(cell).xyz;
+    float all = (max(beyond.x, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(1, 0, 0), 0), 0.0)) * r.x +
+        (max(beyond.y, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 1, 0), 1), 0.0)) * r.y +
+        (max(beyond.z, 0.0) + max(-LiberaFluid3DWaterSide(cell - ivec3(0, 0, 1), 2), 0.0)) * r.z;
+    return max(LiberaFluid3DLoad0(cell).w, 0.0) / max(all, 1.0);
+}
+
+// What passes from cell a to b, its neighbour, when this share of a cell goes through their side; a cell takes in only what fits under twice its volume.
+float LiberaFluid3DWaterPass(ivec3 a, ivec3 b, float share)
+{
+    if (!LiberaFluid3DInside(a) || !LiberaFluid3DInside(b)) return 0.0;
+    ivec3 from = share > 0.0 ? a : b;
+    ivec3 to = share > 0.0 ? b : a;
+    float amount = LiberaFluid3DWaterWhole(min(abs(share) * LiberaFluid3DWaterLeave(from), max(2.0 - LiberaFluid3DLoad0(to).w, 0.0) / 6.0));
+    return share > 0.0 ? amount : -amount;
+}
+
+// What the sharpening moves from cell a to b, its neighbour along an axis (xyz the slope of the water, w its amount): towards more water, against a
+// spread that keeps the surface about two cells thick. Water sinks through air below it (`sink`), so no bubble stays in a pool.
+float LiberaFluid3DWaterGather(vec4 a, vec4 b, int axis, float reach, float strength, float speed, float sink)
+{
+    vec3 slope = 0.5 * (a.xyz + b.xyz);
+    float size = length(slope);
+    float fa = saturate(a.w), fb = saturate(b.w);
+    float moved = 0.0;
+    if (size > 0.001)
+    {
+        vec3 n = slope / size;
+        float along = axis == 0 ? n.x : (axis == 1 ? n.y : n.z);
+        float beside = size - along * (axis == 0 ? slope.x : (axis == 1 ? slope.y : slope.z));
+        moved = min(0.3, strength * speed) * along *
+            (0.5 * (fa * (1.0 - fa) + fb * (1.0 - fb)) - 0.3 * ((fb - fa) * reach * along + beside));
+    }
+    moved -= 0.25 * strength * pc.Time.w * sink * min(fb, 1.0 - fa);
+    if (moved > 0.0) moved = min(moved, min(fa, 1.0 - fb) / 6.0);
+    else moved = -min(-moved, min(fb, 1.0 - fa) / 6.0);
+    moved = moved * reach + (max(a.w - 1.0, 0.0) - max(b.w - 1.0, 0.0)) / 6.0;
+    return moved > 0.0 ? LiberaFluid3DWaterWhole(moved) : -LiberaFluid3DWaterWhole(-moved);
+}
+
+// The velocity of a cell of water times its fraction, and the fraction; of air: nothing.
+vec4 LiberaFluid3DWaterCarried(ivec3 cell)
+{
+    float f = LiberaFluid3DLoad1(cell).w;
+    return f < 0.5 ? vec4(0.0, 0.0, 0.0, 0.0) : vec4(LiberaFluid3DLoad0(cell).xyz * f, f);
+}
+
+
+void ClearMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Fills the cells below the initial level with water (State.w = 1).
+void InitializeWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float level = pc.Model.z * pc.Grid.y;
+    float fraction = LiberaFluid3DWaterWhole(saturate(level - float(cell.y)));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, fraction);
+}
+
+void AdvectVelocityMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 back = vec3(cell) + vec3(0.5, 0.5, 0.5) - dt * v / LiberaFluid3DCellSize();
+    vec3 advected = LiberaFluid3DSample0(back).xyz / (1.0 + dt * pc.Motion.x);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(advected) ? advected : vec3(0.0, 0.0, 0.0), 0.0);
+}
+
+// Read0 velocity, Read1 state.
+void ApplyForcesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    uint model = LiberaFluid3DModelKind();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec4 state = LiberaFluid3DLoad1(cell);
+    float density = LiberaFluid3DDensity(state);
+    float temperature = model == 1u ? state.y : 0.0;
+    vec3 acceleration = vec3(0.0, 0.0, 0.0);
+    if (model == 2u)
+    {
+        // Water falls. The air beside its surface goes with it, at its speed: air that rests would brake the tip of a jet, and the tip
+        // would open like a bell. Other air keeps its velocity for the projection to correct.
+        bool falls = state.w > 0.01;
+        if (state.w < 0.5)
+        {
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            vec4 water = (LiberaFluid3DWaterCarried(cell + ex) + LiberaFluid3DWaterCarried(cell - ex)) +
+                (LiberaFluid3DWaterCarried(cell + ey) + LiberaFluid3DWaterCarried(cell - ey)) + (LiberaFluid3DWaterCarried(cell + ez) + LiberaFluid3DWaterCarried(cell - ez));
+            if (water.w > 0.0)
+            {
+                falls = true;
+                v = (v * state.w + water.xyz) / (state.w + water.w);
+            }
+        }
+        if (falls) acceleration.y -= pc.Model.y;
+    }
+    else
+    {
+        float lift = model == 1u ? temperature : density;
+        acceleration.y += pc.Motion.z * lift;
+    }
+    // Vorticity confinement: push along N x curl, N towards stronger vorticity.
+    float confinement = pc.Domain.w;
+    if (confinement > 0.0)
+    {
+        vec3 h = LiberaFluid3DCellSize();
+        vec3 omega = LiberaFluid3DCurl0(cell);
+        vec3 gradient = vec3(
+            (length(LiberaFluid3DCurl0(cell + ivec3(1, 0, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(1, 0, 0)))) / (2.0 * h.x),
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 1, 0))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 1, 0)))) / (2.0 * h.y),
+            (length(LiberaFluid3DCurl0(cell + ivec3(0, 0, 1))) - length(LiberaFluid3DCurl0(cell - ivec3(0, 0, 1)))) / (2.0 * h.z));
+        float magnitude = length(gradient);
+        if (magnitude > 0.00001)
+        {
+            vec3 n = gradient / magnitude;
+            acceleration += confinement * min(min(h.x, h.y), h.z) * cross(n, omega);
+        }
+    }
+    acceleration += LiberaFluid3DAuthoredForce(cell, density, temperature);
+    acceleration += LiberaFluid3DPush(cell);
+    v += dt * acceleration;
+    float weight = LiberaFluid3DSourceWeight(cell);
+    if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
+    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (model == 2u)
+    {
+        float speed = length(v);
+        float limit = pc.Time.w;
+        if (speed > limit) v *= limit / speed;
+    }
+    // The projection of water needs its fraction beside the velocity.
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), model == 2u ? state.w : 0.0);
+}
+
+// Read0 velocity, Read1 state. Writes x divergence, y where pressure is solved: 1, and for water what the pressure is divided by, with the surface where
+// it stands inside the cells, or 0 for air. A water cell that is too full pushes.
+void DivergenceMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float divergence =
+        (LiberaFluid3DWallVelocity0(cell + ivec3(1, 0, 0)).x - LiberaFluid3DWallVelocity0(cell - ivec3(1, 0, 0)).x) / (2.0 * h.x) +
+        (LiberaFluid3DWallVelocity0(cell + ivec3(0, 1, 0)).y - LiberaFluid3DWallVelocity0(cell - ivec3(0, 1, 0)).y) / (2.0 * h.y) +
+        (LiberaFluid3DWallVelocity0(cell + ivec3(0, 0, 1)).z - LiberaFluid3DWallVelocity0(cell - ivec3(0, 0, 1)).z) / (2.0 * h.z);
+    float solved = 1.0;
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+        float f = LiberaFluid3DLoad1(cell).w;
+        divergence -= min(0.5 * max(f - 1.0, 0.0), 0.5) / pc.Grid.w;
+        solved = f < 0.5 ? 0.0 :
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ex).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ex).w)) / (h.x * h.x) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ey).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ey).w)) / (h.y * h.y) +
+            (LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell + ez).w) + LiberaFluid3DWaterNear(f, LiberaFluid3DLoad1(cell - ez).w)) / (h.z * h.z);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(divergence) ? divergence : 0.0, solved, 0.0, 0.0);
+}
+
+// Read0 pressure, Read1 divergence. Walls are Neumann (the outside copies this cell).
+void JacobiMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec4 d = LiberaFluid3DLoad1(cell);
+    if (d.y <= 0.0)
+    {
+        _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    vec3 w = vec3(1.0, 1.0, 1.0) / (h * h);
+    float p = LiberaFluid3DLoad0(cell).x;
+    float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x : p;
+    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad0(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad0(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).x : p;
+    float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad0(cell - ivec3(0, 0, 1)).x : p;
+    float next = ((xp + xn) * w.x + (yp + yn) * w.y + (zp + zn) * w.z - d.x) /
+        (LiberaFluid3DModelKind() == 2u ? d.y : 2.0 * (w.x + w.y + w.z));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(isfinite(next) ? next : 0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 velocity, Read1 pressure.
+void ProjectVelocityMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float p = LiberaFluid3DLoad1(cell).x;
+    float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
+    float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
+    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+    float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
+    vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
+    if (LiberaFluid3DModelKind() == 2u)
+    {
+        vec3 share = vec3(0.5, 0.5, 0.5);
+        if (LiberaFluid3DLoad0(cell).w < 0.5)
+        {
+            // Air beside the surface moves with the water: it takes all of the pressure of its one wet side, not half.
+            ivec3 ex = ivec3(1, 0, 0), ey = ivec3(0, 1, 0), ez = ivec3(0, 0, 1);
+            share = vec3(min(LiberaFluid3DLoad0(cell + ex).w, LiberaFluid3DLoad0(cell - ex).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ey).w, LiberaFluid3DLoad0(cell - ey).w) < 0.5 ? 1.0 : 0.5,
+                min(LiberaFluid3DLoad0(cell + ez).w, LiberaFluid3DLoad0(cell - ez).w) < 0.5 ? 1.0 : 0.5);
+        }
+        v = LiberaFluid3DLoad0(cell).xyz - (LiberaFluid3DWaterSlope(cell, 1) + LiberaFluid3DWaterSlope(cell, -1)) * share;
+    }
+    // Closed walls: no velocity into the wall at the boundary cells.
+    ivec3 n = LiberaFluid3DSize();
+    if ((cell.x == 0 && v.x < 0.0) || (cell.x == n.x - 1 && v.x > 0.0)) v.x = 0.0;
+    if ((cell.y == 0 && v.y < 0.0) || (cell.y == n.y - 1 && v.y > 0.0)) v.y = 0.0;
+    if ((cell.z == 0 && v.z < 0.0) || (cell.z == n.z - 1 && v.z > 0.0)) v.z = 0.0;
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(LiberaFluid3DFinite3(v) ? v : vec3(0.0, 0.0, 0.0), 0.0);
+}
+
+)LFX"
+R"LFX(// Read0 state, Read1 projected velocity. Transport, reaction and the source.
+void AdvectStateMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    float dt = pc.Grid.w;
+    uint model = LiberaFluid3DModelKind();
+    vec3 v = LiberaFluid3DLoad1(cell).xyz;
+    vec3 back = vec3(cell) + vec3(0.5, 0.5, 0.5) - dt * v / LiberaFluid3DCellSize();
+    vec4 state = LiberaFluid3DSample0(back);
+    float weight = LiberaFluid3DSourceWeight(cell);
+    float amount = pc.SourceVelocity.w;
+    float keep = 1.0 / (1.0 + dt * pc.Motion.y);
+    if (model == 1u)
+    {
+        float fuel = max(state.x, 0.0);
+        float temperature = max(state.y, 0.0);
+        float smoke = max(state.z, 0.0);
+        float rate = temperature > pc.Reaction.y ? pc.Reaction.x : 0.0;
+        float burned = min(fuel, rate * fuel * dt);
+        fuel -= burned;
+        temperature += pc.Reaction.z * burned;
+        smoke += burned;
+        temperature /= 1.0 + dt * pc.Reaction.w;
+        smoke *= keep;
+        fuel += amount * dt * weight;
+        temperature = max(temperature, pc.Model.w * weight);
+        state = vec4(fuel, temperature, smoke, dt > 0.0 ? burned / dt : 0.0);
+    }
+    else
+    {
+        state = vec4(max(state.x, 0.0) * keep + amount * dt * weight, 0.0, 0.0, 0.0);
+    }
+    bool finite = isfinite(state.x) && isfinite(state.y) && isfinite(state.z) && isfinite(state.w);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? state : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Water in place of AdvectState, four passes. Read0 velocity with the forces and the fraction, Read1 pressure; Write0 (Divergence) the speed through
+// the far side of the cell along x, y and z, and w the speed of its water.
+void WaterSidesMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    ivec3 n = LiberaFluid3DSize();
+    vec3 v = LiberaFluid3DLoad0(cell).xyz;
+    vec3 after = LiberaFluid3DWaterSlope(cell, 1);
+    float speed = length(v - 0.5 * (after + LiberaFluid3DWaterSlope(cell, -1)));
+    vec3 side = 0.5 * (v + vec3(LiberaFluid3DLoad0(cell + ivec3(1, 0, 0)).x, LiberaFluid3DLoad0(cell + ivec3(0, 1, 0)).y,
+        LiberaFluid3DLoad0(cell + ivec3(0, 0, 1)).z)) - after;
+    if (cell.x == n.x - 1) side.x = 0.0;
+    if (cell.y == n.y - 1) side.y = 0.0;
+    if (cell.z == n.z - 1) side.z = 0.0;
+    bool finite = LiberaFluid3DFinite3(side) && isfinite(speed);
+    _Write0[LiberaFluid3DIndex(cell)]=finite ? vec4(side, speed) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// Read0 state, Read1 what WaterSides wrote; Write0 state scratch.
+void MoveWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 r = pc.Grid.w / LiberaFluid3DCellSize();
+    float volume = max(LiberaFluid3DLoad0(cell).w, 0.0);
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        ivec3 along = ivec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+        ivec3 a = side % 2 == 0 ? cell - along : cell;
+        float passed = LiberaFluid3DWaterPass(a, a + along, LiberaFluid3DWaterSide(a, axis) * (axis == 0 ? r.x : (axis == 1 ? r.y : r.z)));
+        volume += side % 2 == 0 ? passed : -passed;
+    }
+    volume = max(volume, LiberaFluid3DWaterWhole(saturate(pc.SourceVelocity.w) * LiberaFluid3DPourWeight(LiberaFluid3DSourceWeight(cell))));
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, volume);
+}
+
+// Read0 the moved water; Write0 xyz the slope towards more water per cell, w the water.
+void WaterNormalMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 slope = vec3(0.0, 0.0, 0.0);
+    for (int item = 0; item < 27; ++item)
+    {
+        ivec3 to = ivec3(item % 3 - 1, (item / 3) % 3 - 1, item / 9 - 1);
+        float weight = (to.x == 0 ? 2.0 : 1.0) * (to.y == 0 ? 2.0 : 1.0) * (to.z == 0 ? 2.0 : 1.0);
+        slope += vec3(to) * (weight * saturate(LiberaFluid3DLoad0(cell + to).w));
+    }
+    vec3 h = LiberaFluid3DCellSize();
+    slope = slope * (1.0 / 64.0) * (vec3(1.0, 1.0, 1.0) * min(min(h.x, h.y), h.z) / h);
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(slope, LiberaFluid3DLoad0(cell).w);
+}
+
+// Read0 what WaterNormal wrote, Read1 what WaterSides wrote; Write0 state scratch.
+void SharpenWaterMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    vec3 h = LiberaFluid3DCellSize();
+    float finest = min(min(h.x, h.y), h.z);
+    float strength = 2.0 * pc.Grid.w / finest;
+    vec4 here = LiberaFluid3DLoad0(cell);
+    float fast = LiberaFluid3DLoad1(cell).w;
+    float volume = here.w;
+    for (int side = 0; side < 6; ++side)
+    {
+        int axis = side / 2;
+        int step = side % 2 == 0 ? -1 : 1;
+        ivec3 to = cell + ivec3(axis == 0 ? step : 0, axis == 1 ? step : 0, axis == 2 ? step : 0);
+        if (!LiberaFluid3DInside(to)) continue;
+        float reach = finest / (axis == 0 ? h.x : (axis == 1 ? h.y : h.z));
+        vec4 there = LiberaFluid3DLoad0(to);
+        float speed = 0.5 * (fast + LiberaFluid3DLoad1(to).w);
+        // The water under the lower one of the two cells; the floor counts as water.
+        float sink = axis == 1 ? saturate(LiberaFluid3DLoad0(cell - ivec3(0, step < 0 ? 2 : 1, 0)).w) : 0.0;
+        float sign = step < 0 ? 1.0 : -1.0;
+        vec4 lower = there, upper = here;
+        if (step > 0) { lower = here; upper = there; }
+        volume += sign * LiberaFluid3DWaterGather(lower, upper, axis, reach, strength, speed, sink);
+    }
+    _Write0[LiberaFluid3DIndex(cell)]=vec4(0.0, 0.0, 0.0, max(volume, 0.0));
+}
+
+void PublishMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    uint index = LiberaFluid3DIndex(cell);
+    _Write0[index]=_Read0[index];
+    _Write1[index]=_Read1[index];
+}
+
+uint LiberaFluid3DCellCount()
+{
+    ivec3 n = LiberaFluid3DSize();
+    return uint(n.x) * uint(n.y) * uint(n.z);
+}
+
+// Read0 velocity, Read1 state; Write0 Published.
+void OutputMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    uint index = LiberaFluid3DIndex(cell);
+    vec4 state = _Read1[index];
+    uint model = LiberaFluid3DModelKind();
+    // Published velocity is in effect axes: GPU particles read it without the domain matrix.
+    vec3 velocity = (pc.DomainToEffect*vec4(_Read0[index].xyz, 0.0)).xyz;
+    _Write0[index]=vec4(LiberaFluid3DFinite3(velocity) ? velocity : vec3(0.0, 0.0, 0.0), LiberaFluid3DDensity(state));
+    _Write0[LiberaFluid3DCellCount() + index]=vec4(model == 1u ? state.y : 0.0, model == 1u ? state.z : (model == 0u ? state.x : 0.0),
+        model == 2u ? min(state.w, 1.0) : 0.0, 0.0);
+}
+
+// Fluid Field (field-kinds.md §7.1): the coarse factor f, the smallest that keeps every axis and the grid within
+// their most cells (liberafx::gpu::fluidFieldFactor).
+uint LiberaFluid3DFieldFactor(int axisCells, int cells)
+{
+    ivec3 n = LiberaFluid3DSize();
+    for (int f = 1; f < 1024; ++f)
+    {
+        ivec3 c = (n + ivec3(f - 1, f - 1, f - 1)) / f;
+        if (c.x <= axisCells && c.y <= axisCells && c.z <= axisCells && c.x * c.y * c.z <= cells) return uint(f);
+    }
+    return 1024u;
+}
+
+// Read0 velocity, Read1 state; Write0 the coarse grid: each coarse cell the mean of its f^3 fine
+// cells (domain-axis velocity, density and temperature packed), at index x + cx * (y + cy * z).
+void LiberaFluid3DReduce(uvec3 id, int axisCells, int cells)
+{
+    int f = int(LiberaFluid3DFieldFactor(axisCells, cells));
+    ivec3 n = LiberaFluid3DSize();
+    ivec3 coarse = (n + ivec3(f - 1, f - 1, f - 1)) / f;
+    ivec3 c = ivec3(id);
+    if (c.x >= coarse.x || c.y >= coarse.y || c.z >= coarse.z) return;
+    vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
+    float heat = 0.0;
+    float count = 0.0;
+    for (int z = 0; z < f; ++z)
+        for (int y = 0; y < f; ++y)
+            for (int x = 0; x < f; ++x)
+            {
+                ivec3 cell = c * f + ivec3(x, y, z);
+                if (!LiberaFluid3DInside(cell)) continue;
+                uint index = LiberaFluid3DIndex(cell);
+                vec4 state = _Read1[index];
+                sum += vec4(_Read0[index].xyz, LiberaFluid3DDensity(state));
+                heat += LiberaFluid3DModelKind() == 1u ? state.y : 0.0; // as in Output
+                count += 1.0;
+            }
+    vec4 mean = sum / max(count, 1.0);
+    bool finite = isfinite(mean.x) && isfinite(mean.y) && isfinite(mean.z) && isfinite(mean.w) && isfinite(heat);
+    _Write0[uint(c.x + coarse.x * (c.y + coarse.y * c.z))]=finite
+        ? vec4(mean.xyz, LiberaWorldFieldPackDensity(mean.w, heat / max(count, 1.0))) : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+// liberafx::gpu::kLbFluidFieldCpuLimit and kLbFluidFieldGpuLimit.
+void FieldGridMain(uvec3 id) { LiberaFluid3DReduce(id, 64, 32768); }
+void FieldGridGpuMain(uvec3 id) { LiberaFluid3DReduce(id, 256, 262144); }
+
+// Read0 Published. Adds every cell denser than Threshold to the GpuFieldReduce table at its
+// effect-space centre (Cell units, ±512 cells around the effect origin).
+void CollectMain(uvec3 id)
+{
+    ivec3 cell = ivec3(id);
+    if (!LiberaFluid3DInside(cell)) return;
+    if (_Read0[LiberaFluid3DIndex(cell)].w <= pc.Threshold) return;
+    vec3 position = (pc.DomainToEffect*vec4(LiberaFluid3DCentre(cell), 1.0)).xyz;
+    if (!LiberaFluid3DFinite3(position)) return;
+    vec3 scaled = position / pc.Cell;
+    vec3 floored = floor(scaled);
+    vec3 grid = floored + 512.0;
+    if (grid.x < 0.0 || grid.y < 0.0 || grid.z < 0.0 || grid.x >= 1024.0 || grid.y >= 1024.0 || grid.z >= 1024.0)
+    {
+        atomicAdd(_Cells[1u],1u);
+        return;
+    }
+    uvec3 c = uvec3(grid);
+    uint key = c.x | (c.y << 10u) | (c.z << 20u);
+    uvec3 offset = min(uvec3((scaled - floored) * 1024.0), uvec3(1023u, 1023u, 1023u));
+    uint slots = pc.SlotCount;
+    uint home = (key * 2654435761u) % slots;
+    for (uint probe = 0u; probe < 16u; ++probe)
+    {
+        uint slot = (home + probe) % slots;
+        uint base = 4u + slot * 5u;
+        uint previous = atomicCompSwap(_Cells[base],0u,key + 1u);
+        if (previous == 0u) atomicAdd(_Cells[0u],1u);
+        if (previous == 0u || previous == key + 1u)
+        {
+            atomicAdd(_Cells[base + 1u],1u);
+            atomicAdd(_Cells[base + 2u],offset.x);
+            atomicAdd(_Cells[base + 3u],offset.y);
+            atomicAdd(_Cells[base + 4u],offset.z);
+            return;
+        }
+    }
+    atomicAdd(_Cells[1u],1u);
+}
+void main()
+{
+    SharpenWaterMain(gl_GlobalInvocationID);
 }
 )LFX"
 ;
