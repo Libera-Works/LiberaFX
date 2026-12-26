@@ -92,4 +92,4 @@ func compare(name: String, when: String, one: Variant, two: Variant, system: Str
 		var size := GpuParticles.size(state, found)
 		for lane in 2:
 			worst_size = maxf(worst_size, absf(size[lane] - cpu[n * 10 + 8 + lane]) / maxf(1.0, absf(cpu[n * 10 + 8 + lane])))
-	print("PAIR\t%s\t%s\tcpu %d gpu %d looked %d position %.1e color %.1e size %.1e" % [name, when, count, gpu.size(), looked, worst, worst_color, worst_size])
+	print("PAIR\t%s\t%s\tcpu %d gpu %d looked %d position %s color %s size %s" % [name, when, count, gpu.size(), looked, worst, worst_color, worst_size])
