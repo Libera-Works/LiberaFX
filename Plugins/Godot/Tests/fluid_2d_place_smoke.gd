@@ -69,6 +69,18 @@ func run() -> void:
 				await RenderingServer.frame_post_draw
 				before = picture
 				picture = viewport.get_texture().get_image()
+			"tier":
+				ClassDB.class_call_static("LiberaFxQuality", "set_tier", int(words[1]))
+				if int(words[2]) > 0:
+					for frame in int(words[2]):
+						if player._advance(1.0 / 60.0) != 0:
+							fail("%s: %s" % [line, player.get_gpu_error()])
+							break
+					for frame in 3:
+						await process_frame
+					await RenderingServer.frame_post_draw
+					before = picture
+					picture = viewport.get_texture().get_image()
 			"picture":
 				load("res://liberafx_test_capture.gd").save(picture, words[1])
 			"wet", "dry":
@@ -115,6 +127,7 @@ func run() -> void:
 				checks += 1
 			_:
 				fail("unknown line in place.txt: " + line)
+	ClassDB.class_call_static("LiberaFxQuality", "set_tier", -1)
 	if checks <= 20:
 		fail("the list has points")
 	if failures == 0:

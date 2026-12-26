@@ -247,14 +247,28 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
         if (out.kind != ProceduralKind::Material || !texture.isObject() || !wholeIn(texture["slot"], 0, LIBERA_PIXEL_MAX_TEXTURES - 1, slot) ||
             !canonicalId(texture["producerNodeId"], producer) || (definition.textureMask & (1u << slot)) != 0)
             return reader.fail(where + ".textures", "each slot 0.." + std::to_string(LIBERA_PIXEL_MAX_TEXTURES - 1) + " once, on a material, with a producer");
-        if (out.textures.size() <= slot) out.textures.resize(slot + std::size_t{1});
+        // #488: a slot that shows a fluid names the output; an older package has none.
+        auto output = TextureOutput::ProceduralTexture;
+        if (const auto& named = texture["outputId"]; !named.isNull())
+        {
+            if (named.string() != "DyeOutput" && named.string() != "FieldOutput")
+                return reader.fail(where + ".textures", "a material reads the DyeOutput or the FieldOutput of a fluid");
+            output = named.string() == "DyeOutput" ? TextureOutput::FluidDye : TextureOutput::FluidField;
+        }
+        if (out.textures.size() <= slot)
+        {
+            out.textures.resize(slot + std::size_t{1});
+            out.textureOutputs.resize(slot + std::size_t{1});
+        }
         out.textures[slot] = producer;
+        out.textureOutputs[slot] = output;
         definition.textureMask |= 1u << slot;
     }
     // A texture's RGBA16F pixels; a material has only its program (#341: it runs in the pixels of what it is on).
     out.retainedBytes = out.kind == ProceduralKind::Model ? definition.counts.retainedBytes
         : textureBytes(out) + definition.rows.size() * sizeof(float) + 16384;
-    out.identity = procedural_adapter::staticIdentity(definition);
+    // What a fluid shows is never the same for two effects.
+    if (!readsFluid(out)) out.identity = procedural_adapter::staticIdentity(definition);
     return true;
 }
 
@@ -301,9 +315,10 @@ auto detail::procedural(Reader& reader, const json::Value& root, RenderDescripti
     // A material's textures come from Procedural Texture resources of the same configuration; it is constant only when
     // they are.
     for (auto& item : out.procedural)
-        for (const auto& texture : item.textures)
+        for (auto slot = std::size_t{}; slot < item.textures.size(); ++slot)
         {
-            if (texture == Id{}) continue;
+            const auto& texture = item.textures[slot];
+            if (texture == Id{} || item.textureOutputs[slot] != TextureOutput::ProceduralTexture) continue;
             const auto found = byNode.find(texture);
             if (found == byNode.end() || out.procedural[found->second].kind != ProceduralKind::Texture)
                 return reader.fail("proceduralResources", "a material texture slot names no Procedural Texture");

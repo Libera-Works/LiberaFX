@@ -284,7 +284,8 @@ Three steps of a Procedural Texture or Material turn a plain noise into fire, sm
   **Outside 0 to 1** chooses what other inputs give: the value at that end, or the curve again.
 * **Displace** moves a **Picture** by a **Map**, such as a noise. Where the map is 0.5, nothing
   moves. **Strength** is the distance in UV, and **Direction** is in degrees. With **Read map as**
-  the map gives an amount along that direction, or a vector in red and green. A **Mask** weakens
+  the map gives an amount along that direction, a vector in red and green, or the
+  [velocity of a fluid](fluid.md#bend-a-picture). A **Mask** weakens
   the move where it is dark. Without a picture, the step gives the moved UV for another step.
 
 For everything else there are the maths nodes that the other graphs have: Divide, Clamp, Abs, Step, Fraction, Sin, Cos,

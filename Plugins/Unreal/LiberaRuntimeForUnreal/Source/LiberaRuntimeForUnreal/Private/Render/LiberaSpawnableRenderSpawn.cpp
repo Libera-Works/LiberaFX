@@ -88,6 +88,13 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     }
     // #394: what other instances of the effect hold already is there once.
     instance->Procedural->Acquire(Retained);
+    instance->Procedural->SetFluidPictures([this, made = instance.Get()](const FGuid& producer, liberafx::draw::TextureOutput output) -> UTexture*
+    {
+        using liberafx::gpu_payload::GeneratedOutput;
+        const auto index = made->GpuRuntimeNodeIds.IndexOfByKey(producer);
+        if (!made->Gpu.IsValidIndex(index) || Owner.IsGpuSystemStopped(made->Container, producer)) return nullptr;
+        return made->Gpu[index]->GetFluidOutputTexture(output == liberafx::draw::TextureOutput::FluidDye ? GeneratedOutput::Dye : GeneratedOutput::Field);
+    });
     instance->Retained = &Retained;
     if (RetainedBytes() + instance->Definition->GpuBytes > ULiberaGpuEffectAsset::MaximumGpuBytes)
         return Fail(TEXT("Active renderer or aggregate GPU memory budget exceeded."));

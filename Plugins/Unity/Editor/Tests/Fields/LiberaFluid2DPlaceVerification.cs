@@ -67,7 +67,18 @@ namespace LiberaFx.Unity.Editor
                 camera.farClipPlane = 100;
                 camera.targetTexture = target;
                 Color[] pixels = null, before = null;
+                Require(Texture2D.blackTexture.GetPixel(0, 0) == Color.clear, "What a material reads instead of a fluid that is off covers nothing: " + Texture2D.blackTexture.GetPixel(0, 0));
                 var checks = 0;
+                var played = 0;
+                void Shoot()
+                {
+                    Draw(camera, target);
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
+                    image.Apply();
+                    RenderTexture.active = null;
+                    (before, pixels) = (pixels, image.GetPixels());
+                }
                 foreach (var line in File.ReadAllLines(Path.Combine(directory, "place.txt")))
                 {
                     var words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -93,13 +104,15 @@ namespace LiberaFx.Unity.Editor
                             break;
                         case "play":
                             if (effect) { effect.Stop(); Object.DestroyImmediate(effect.gameObject); }
-                            effect = Play(Path.Combine(directory, words[1]), (int)Number(2));
-                            Draw(camera, target);
-                            RenderTexture.active = target;
-                            image.ReadPixels(new Rect(0, 0, Size, Size), 0, 0);
-                            image.Apply();
-                            RenderTexture.active = null;
-                            (before, pixels) = (pixels, image.GetPixels());
+                            effect = Play(Path.Combine(directory, words[1]), played = (int)Number(2));
+                            Shoot();
+                            break;
+                        case "tier":
+                            LiberaFxQuality.Tier = (int)Number(1);
+                            if (Number(2) == 0) break;
+                            for (var end = played + (int)Number(2); played < end;)
+                                Require(effect.AdvancePreview(++played / 60d) == NativeResult.Ok, line + ": " + effect.LastError);
+                            Shoot();
                             break;
                         case "picture":
                             LiberaTestCapture.Save(image, pipeline == "built-in" ? words[1] : words[1] + "-" + pipeline);
@@ -158,6 +171,7 @@ namespace LiberaFx.Unity.Editor
             }
             finally
             {
+                LiberaFxQuality.Tier = -1;
                 if (effect) { effect.Stop(); Object.DestroyImmediate(effect.gameObject); }
                 RenderTexture.active = null;
                 if (target) { target.Release(); Object.DestroyImmediate(target); }

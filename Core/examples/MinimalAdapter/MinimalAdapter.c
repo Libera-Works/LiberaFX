@@ -142,7 +142,8 @@ static void logProcedural(LiberaRenderDescriptionHandle description)
             static const uint8_t none[16] = {0};
             if (memcmp(resource.textureProducers[slot], none, 16) == 0) continue;
             shortId(resource.textureProducers[slot], producer);
-            printf(" texture%u=%s", slot, producer);
+            printf(" texture%u=%s%s", slot, producer, resource.textureOutputs[slot] == LIBERA_GPU_OUTPUT_DYE ? "(dye)"
+                : resource.textureOutputs[slot] == LIBERA_GPU_OUTPUT_FIELD ? "(field)" : "");
         }
         printf("\n");
     }

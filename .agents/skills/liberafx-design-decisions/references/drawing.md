@@ -74,6 +74,11 @@
   - **The import of an effect in Unity and Godot binds every asset that Core lists** (`packageEngineAssets`), as a transferred package does. Before, Unity read only the model part of the render data, so the texture of a sprite was not bound and Play failed; Godot searched the bytes for `res://` and did not find a name with a space or with Japanese letters (found by the trial of #450).
 - **Spray comes from the water by a right click, Add spray** (#399; decided by the coordinator by recommendation while the user was away, shown to the user on 2026-12-23 without objection; not the user's words; `docs/design/fluid-spray.md`): it makes the card and the particle in one go. Spray first, foam next (*why:* foam takes the same way, but its look has to be tried).
 
+- **A Procedural Material reads a Fluid 2D like a texture** (#488, built 2026-12-26, `docs/design/fluid-fields.md` §12): `FieldOutput` comes as raw
+  numbers with a sign, in m/s (red to the right of the fluid, green up), never packed into 0 to 1. The converter turns V, clamps to half a cell and
+  divides the colour by alpha, so no engine has a rule of its own. Displace reads it as *Velocity (of a fluid)*: the picture goes with the flow, along
+  the axes of the picture. A fluid that is off: who reads only the field stays and reads 0 (still air), who reads the colour goes off.
+
 ## Per view
 
 - **Split screen and VR must be correct per view; the cost is accepted** (2026-12-16, #249). Share work while views agree, split only where they differ. A per-view shortcut that is wrong in split screen needs the user's OK.

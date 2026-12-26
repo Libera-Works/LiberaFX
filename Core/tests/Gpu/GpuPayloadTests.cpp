@@ -937,6 +937,17 @@ void fluidRules()
         material.render = replace(binding.render, R"("kind":"ribbon")", std::string(R"("kind":")") + kind + '"');
         require(read(material, payload) == Result::Ok && payload.generatedDrawBindings.size() == 1 && !payload.generatedDrawBindings[0].mainTexture);
     }
+    // #488: a Procedural Material names a fluid of this scope.
+    {
+        const auto shows = [&](const std::string& fluid) {
+            auto material = scope();
+            material.render = replace(material.render, R"("renderView")", R"("proceduralResources":[{"name":"Flame","textures":[{"slot":0,"producerNodeId":")" +
+                fluid + R"(","outputId":"FieldOutput"}]}],"renderView")");
+            return material;
+        };
+        require(read(shows(fluid1), payload) == Result::Ok);
+        rejects(shows(row1), "'Flame' shows a fluid that is not a Fluid 2D of this scope");
+    }
     // A generated texture slot reads a fluid of this scope (or of an ancestor scope), like a Field slot.
     {
         auto texture = withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");

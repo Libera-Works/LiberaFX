@@ -209,7 +209,7 @@ public static class ProceduralResourceSchema
     {
         ColorRampKind => ("between", ["smooth", "linear", "step"]),
         CurveKind => ("outside", ["hold", "repeat"]),
-        DisplaceKind => ("readMapAs", ["amount", "vector"]),
+        DisplaceKind => ("readMapAs", ["amount", "vector", "velocity"]),
         // The kinds of PixelNoise.lsl, by number, and two that the compiler makes from other steps (NoiseCard).
         NoiseKind => ("noise", ["white", "value", "perlin", "simplex", "worleyF1", "worleyF2", "worleyF2MinusF1", "voronoiBorders",
             "gabor", "fbm", "turbulence", "ridged", "voronoiCells", "blue"]),
@@ -454,6 +454,8 @@ public static class ProceduralResourceSchema
 
     /// <summary>The value of a Displace map that does not move the picture.</summary>
     public const float MapMiddle = .5f;
+    /// <summary>The choice "velocity" of a Displace: 0 is no movement, and the picture goes with the flow (#488).</summary>
+    public const int DisplaceVelocity = 2;
 
     /// <summary>The sides a Procedural Texture can have, in pixels: powers of two.</summary>
     public const int MinimumResolution = 16, MaximumResolution = 8192;

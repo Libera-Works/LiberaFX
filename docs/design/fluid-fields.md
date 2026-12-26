@@ -229,3 +229,62 @@ The user decided 1 to 5 as recommended; 6 follows from the rule that there are n
 4. **Does `sampleFlowMap` on a particle's own texture stay?** Recommended: it goes with stage 5, as Flow Map Field does the same and CPU particles can then read it too.
 5. **How thick is a Fluid 2D?** Today a GPU particle reads it at any distance from its plane, and Collect Libera Fluids only within one coarse cell. Recommended: a setting **Depth** on the card, in metres, 0 = any distance, the same for every reader. A new card starts with 0; the conversion gives cards that are already tagged for other effects one cell, so they look as before.
 6. **May the frozen project `GpuFluidVelocity` in Tests/PastAssets be converted once?** It uses `sampleField`. Recommended: yes, as for the shapes; there is no shim.
+
+## 12. A Procedural Material reads the picture of a Fluid 2D (#488)
+
+Built 2026-12-26. A flow bends a flame: the texture pins (Texture 0, 1, ...) of a Procedural Material take the outputs of a Fluid 2D, as the texture pins
+of an Engine Material do.
+
+**How it is connected.** As for an Engine Material: on the fluid, under **Display**, choose the material, its texture and the output
+(`fluid-consumer-bind`). The fluid must be in the same scope as the material. A pin with a wire and a fluid at once is refused.
+
+**What the material sees.** The converter puts these rules into the program, so no engine can differ:
+
+| | Rule |
+|---|---|
+| Place | U grows to the right, V grows downwards, as in every picture. (0, 0) is the upper left corner of the fluid. The solver's first row is the lowest, so the program turns V |
+| Edge | The place stops at the middle of the outermost cells. A fluid does not tile, unlike a Procedural Texture |
+| `FieldOutput` | Raw numbers. Red: velocity to the right, green: velocity upwards, in metres a second along the fluid's own axes, with a sign, no limit; 0 is still. Blue: density or water depth. Alpha: temperature |
+| `DyeOutput` | The colour times its opacity |
+| `ColorOutput` | The colour with straight opacity. The program reads the dye and divides it, because the rows of the engines' own colour picture differ |
+
+**Axes.** The numbers are along the fluid's own axes, and a picture is moved along its own U and V. The two agree for a sprite that faces
+the camera beside an upright fluid that the camera sees from the front. A sprite that is turned or mirrored turns or mirrors the
+bend with it, and a turned effect turns the fluid but not a sprite that faces the camera. The material does not turn the vector: it
+does not know the place of either.
+
+**Number format.** `FieldOutput` is a 32-bit float picture in every engine and `DyeOutput` a 16-bit float one, mobile renderers included.
+
+**Displace.** *Read map as* gets a third choice, **Velocity**: 0 is still, and the picture moves with the flow. Strength is the part of the
+picture that it moves for each metre a second. *Amount* and *Vector* stay as they were (0.5 is still).
+
+**Package.** An entry of a material's `textures` gets an optional `outputId`, `DyeOutput` or `FieldOutput`; `producerNodeId` is then the
+fluid. Without it the entry is a Procedural Texture, as before, so old packages load and all versions stay 1. Core checks that the producer is a
+Fluid 2D of the scope. An older runtime refuses such a package ("names no Procedural Texture"); it never draws it wrongly.
+
+**ABI.** `LiberaProceduralResource` gets one pointer at its end, `textureOutputs`: for each slot 0 (a Procedural Texture) or the number of
+`LIBERA_GPU_OUTPUT_*`. `structSize` tells an older library from a newer plugin, and the call is then refused with a text. An engine then asks the function that Engine Materials use for the live picture. The list
+`generatedDrawBindings` does not fit: it names draws, while one material can stand on many draws, has copies with linked particle values
+and gets its slots at export.
+
+**In the engines.**
+- A material that reads a fluid has no identity, so two effects never share it. Each instance reads the fluid of its own scope.
+- The fluid steps before the scope's draws, so a draw sees the picture of the same frame.
+- Before the first step the pin holds a black, transparent picture: no velocity and no colour. White, as for an empty slot, would be a wind.
+- Where the fluid is off (quality tier or Feature Level), a material that reads only `FieldOutput` stays drawn and reads the black
+  picture: no wind, but still a flame. A draw whose material reads `DyeOutput` or `ColorOutput` is off with the fluid, as with an Engine
+  Material (#391): without the colour there is nothing to show.
+- A material without a fluid has the same program, package bytes and work as before.
+
+**Refused at export, with the card's name:** a Sprite Flipbook on a fluid, a fluid of another scope, a wire and a fluid on one pin.
+
+**Where no fluid runs** (Unreal's mobile renderer below Shader Model 5, Godot's Compatibility): the same rule. The flame stays, in still air.
+
+**Along which axes it bends.** The picture goes with the flow along the sprite's own right and up. *Facing* gives a sprite the right of the camera,
+so beside an upright fluid the flame leans as the wind blows when one looks along +Z, and against it from behind. No rule in the engine turns this
+over: a sprite has no back, and a rule for one kind of sprite would surprise in the others. A test that plays such a sprite in Unreal needs a player
+with a camera: without one *Facing* looks from the origin of the world, and the sprites on both sides of it are mirrored.
+
+**Tests.** `--fluid-material` (export, program, refusals), the place test of the Fluid 2D in the three engines (`Tests/FluidMaterialFixtures.cs`: flow to
+the four sides, first frame, colour and dye, off and on again by quality tier, two materials, two instances of a group), `compatibility_smoke`. The
+sample is *FlameInWind*; `--small-flames` checks that it leans as far to both sides and is not cut off in a gust.

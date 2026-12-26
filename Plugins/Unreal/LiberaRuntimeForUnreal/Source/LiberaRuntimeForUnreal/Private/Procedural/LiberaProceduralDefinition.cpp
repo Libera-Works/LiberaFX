@@ -8,15 +8,16 @@
 
 namespace LiberaProcedural
 {
-static FString IdText(const liberafx::draw::Id& id)
+static FGuid NodeGuid(const liberafx::draw::Id& id)
 {
     uint32 words[4]{};
     for (auto i = 0; i < 16; ++i)
     {
         words[i / 4] = words[i / 4] << 8 | id[i];
     }
-    return FGuid(words[0], words[1], words[2], words[3]).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
+    return FGuid(words[0], words[1], words[2], words[3]);
 }
+static FString IdText(const liberafx::draw::Id& id) { return NodeGuid(id).ToString(EGuidFormats::DigitsWithHyphens).ToLower(); }
 void Prepare(const liberafx::draw::RenderDescription& description, const liberafx::SpawnablePackage& package,
     TSharedPtr<FLiberaProceduralDefinition>& output, FString& error)
 {
@@ -41,7 +42,11 @@ void Prepare(const liberafx::draw::RenderDescription& description, const liberaf
         item.Identity = resource.identity;
         item.Bytes = liberafx::draw::countedBytes(resource);
         for (auto slot = std::size_t{}; slot < resource.textures.size(); ++slot)
-            if (resource.textures[slot] != liberafx::draw::Id{}) item.Textures[slot] = IdText(resource.textures[slot]);
+        {
+            if (resource.textureOutputs[slot] != liberafx::draw::TextureOutput::ProceduralTexture)
+                item.Fluids.Add({static_cast<int32>(slot), NodeGuid(resource.textures[slot]), resource.textureOutputs[slot]});
+            else if (resource.textures[slot] != liberafx::draw::Id{}) item.Textures[slot] = IdText(resource.textures[slot]);
+        }
         definition->Resources.emplace(IdText(resource.nodeId), std::move(item));
     }
     definition->Bytes = description.proceduralBytes;

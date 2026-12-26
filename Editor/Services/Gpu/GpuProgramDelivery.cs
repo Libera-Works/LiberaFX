@@ -342,7 +342,7 @@ public static class GpuProgramDeliveryService
     public static IReadOnlyList<GpuContainerDiagnostic> Validate(GraphSnapshot graph) =>
         Containers(graph).SelectMany(ValidateContainer)
             .Concat(ValidateGeneratedResources(graph))
-            .Concat(GeneratedDrawBindings(graph, out _)).ToArray();
+            .Concat(GeneratedDrawBindings(graph, out _, out _)).ToArray();
 
     private static IEnumerable<GpuContainerDiagnostic> ValidateContainer(GraphNodeSnapshot node)
     {
@@ -355,13 +355,22 @@ public static class GpuProgramDeliveryService
 
     public static IReadOnlyList<GpuGeneratedRenderTexture> GeneratedDrawBindings(GraphSnapshot graph)
     {
-        var errors = GeneratedDrawBindings(graph, out var bindings);
+        return GeneratedDrawBindings(graph, out IReadOnlySet<Guid> _);
+    }
+
+    /// <param name="shown">The fluids whose picture a draw or a material shows.</param>
+    private static IReadOnlyList<GpuGeneratedRenderTexture> GeneratedDrawBindings(GraphSnapshot graph, out IReadOnlySet<Guid> shown)
+    {
+        var errors = GeneratedDrawBindings(graph, out var bindings, out shown);
         if (errors.Count != 0) throw new GpuValidationException(errors.Select(error => error.Diagnostic));
         return bindings;
     }
 
-    private static IReadOnlyList<GpuContainerDiagnostic> GeneratedDrawBindings(GraphSnapshot graph, out IReadOnlyList<GpuGeneratedRenderTexture> bindings)
+    private static IReadOnlyList<GpuContainerDiagnostic> GeneratedDrawBindings(GraphSnapshot graph, out IReadOnlyList<GpuGeneratedRenderTexture> bindings,
+        out IReadOnlySet<Guid> shown)
     {
+        var producers = new HashSet<Guid>();
+        shown = producers;
         var errors = new List<GpuContainerDiagnostic>();
         var result = new List<GpuGeneratedRenderTexture>();
         var nodes = ScopeNodes(graph).ToDictionary(node => node.Id);
@@ -374,6 +383,14 @@ public static class GpuProgramDeliveryService
             {
                 var definition = nodes.TryGetValue(consumer.TargetNodeId, out var target)
                     ? GraphNodeDefinition.All.FirstOrDefault(item => item.Kind == target.Kind) : null;
+                if (definition?.TypeName == "ProceduralMaterial")
+                {
+                    // #488: its textures go with the material (ProceduralProgramBindings), not with a draw.
+                    if (MaterialProblem(target!, consumer, slots) is { } problem)
+                        errors.Add(new(producer.Id, new("GeneratedDrawBinding", $"The fluid '{producer.Name}' shows its picture on the Procedural Material '{target!.Name}': {problem}")));
+                    else producers.Add(producer.Id);
+                    continue;
+                }
                 var parameter = definition is null ? null : RenderNodeSchema.Read(definition, target!.Parameters)
                     .FirstOrDefault(item => item.Id == consumer.ParameterId && item.Kind == "texture");
                 var main = consumer.ParameterId == "assetPath" && definition is not null && RibbonRendererSchema.Is(definition.Kind);
@@ -383,6 +400,7 @@ public static class GpuProgramDeliveryService
                     errors.Add(new(producer.Id, new("GeneratedDrawBinding", "Generated texture target must be a unique supported draw/texture slot in the same scope.")));
                     continue;
                 }
+                producers.Add(producer.Id);
                 result.Add(new(target!.Id, parameter?.Slot ?? 0, parameter?.Name ?? "", parameter?.Association ?? 2,
                     parameter?.Index ?? -1, producer.Id, consumer.OutputId, main));
             }
@@ -392,6 +410,14 @@ public static class GpuProgramDeliveryService
         bindings = result.ToArray();
         return errors;
     }
+
+    private static string? MaterialProblem(GraphNodeSnapshot material, GpuGeneratedTextureConsumer consumer, HashSet<(Guid, string)> taken) =>
+        !MaterialTextures(material).Contains(consumer.ParameterId) ? $"no node of it reads '{consumer.ParameterId}'. Choose another texture, or remove this one from the fluid."
+        : consumer.OutputId is not ("DyeOutput" or "ColorOutput" or "FieldOutput") ? $"a fluid has no output '{consumer.OutputId}'."
+        : !taken.Add((material.Id, consumer.ParameterId)) ? $"another fluid is on '{consumer.ParameterId}' already." : null;
+
+    private static IEnumerable<string> MaterialTextures(GraphNodeSnapshot material) =>
+        (ProceduralResourceSchema.EffectiveBlocks(material).InputPorts ?? []).Select(port => port.Id).Where(port => ProceduralResourceSchema.TextureSlot(port) is not null);
 
     private static IEnumerable<GraphNodeSnapshot> ScopeNodes(GraphSnapshot graph)
     {
@@ -414,6 +440,8 @@ public static class GpuProgramDeliveryService
         foreach (var node in ScopeNodes(graph))
         {
             var definition = GraphNodeDefinition.All.FirstOrDefault(item => item.Kind == node.Kind);
+            if (definition?.TypeName == "ProceduralMaterial")
+                targets.AddRange(MaterialTextures(node).Select(port => new GpuDrawTextureTarget(node.Id, node.Name, port, "Texture " + ProceduralResourceSchema.TextureSlot(port))));
             // Render nodes, and Engine Materials feeding a Direct Draw / particle renderer's Material pin.
             if (definition is null || !(RenderProgramBindings.IsRenderNode(node.Kind) || definition.TypeName == "EngineMaterial")) continue;
             if (RibbonRendererSchema.Is(definition.Kind))
@@ -550,14 +578,13 @@ public static class GpuProgramDeliveryService
         var generatedErrors = ValidateGeneratedResources(graph, ancestors);
         if (generatedErrors.Count != 0)
             throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));
-        var drawBindings = GeneratedDrawBindings(graph);
+        var drawBindings = GeneratedDrawBindings(graph, out IReadOnlySet<Guid> shown);
         var generatedBindings = states.Any(item => !item.State.IsFluid && item.State.GeneratedResources is { Count: > 0 });
         var consumers = states.Where(item => !item.State.IsFluid)
             .SelectMany(item => (item.State.GeneratedResources ?? []).Where(pair => (pair.Value.OutputId is "DyeOutput" or "ColorOutput") &&
                 item.State.Program.Flow.Any(flow => flow.Kind == FlowKind.RenderSprite && flow.Resource == pair.Key)).Select(pair => pair.Value))
             .Select(reference => reference.ProducerNodeId).ToHashSet();
-        foreach (var binding in drawBindings)
-            consumers.Add(binding.ProducerNodeId);
+        consumers.UnionWith(shown);
         var fluids = states.Where(item => item.State.Fluid2D is not null).Select(item =>
         {
             if (GpuParticleEditorService.Diagnostics(item.State) is { Count: > 0 } errors)

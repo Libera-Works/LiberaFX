@@ -102,7 +102,7 @@ public sealed class GpuParticleMcpTools
             fluid3D = "Replacement Fluid3DSettings (forces included) for fluid3d-settings on a Fluid3D node.",
             generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",
-            generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove",
+            generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove. The target is a draw, or a Procedural Material with parameterId texture0 to texture3: a Displace step there with readMapAs velocity bends its picture with FieldOutput (m/s, red to the right, green up)",
             fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,inputA?,inputB?}; inputs refer to earlier node IDs"
         },
         constraints = new

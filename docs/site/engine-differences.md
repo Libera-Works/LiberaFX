@@ -235,14 +235,16 @@ table, look there.
   scene mesh. The 3D volume is not hidden behind objects in any engine.
 * **Mobile renderer, Unreal:** below Shader Model 5 GPU particles, fluids and
   what shows a fluid's texture are left out, and the other parts of the effect
-  play. The game warns once for each effect. Render Targets, distortion and Scene
+  play. A Procedural Material that reads only the `FieldOutput` of a fluid stays, in
+  still air. The game warns once for each effect. Render Targets, distortion and Scene
   Depth do not work there either. An effect with a
   Procedural Texture that no file shows does not start there. The editor's
   preview of the mobile renderer shows the same. We test it on a Windows
   computer, not on a phone.
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. In Compatibility GPU
   particles, fluids and what shows a fluid's texture are left out, Scene Depth
-  cannot be captured, and the other parts of the effect play. For headless runs see
+  cannot be captured, and the other parts of the effect play. A Procedural Material
+  that reads only the `FieldOutput` of a fluid stays, in still air. For headless runs see
   [A server without graphics](engine-integration.md#no-graphics).
   The import of an effect with such parts warns when the project uses
   Compatibility, also when only its Android, iOS or Web exports do, and names

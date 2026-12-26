@@ -229,6 +229,24 @@ auto generatedDrawBindings(Reader& reader, const json::Value& manifest, const js
     return true;
 }
 
+// #488: a material that shows a fluid names one of this scope. Whether it is on at the Feature Level does not matter: where it is off,
+// the material reads black.
+auto materialFluids(Reader& reader, const json::Value& render, const ScopePayload& scope) -> bool
+{
+    const auto& resources = render["proceduralResources"];
+    for (auto index = 0u; index < resources.size(); ++index)
+        for (const auto& texture : resources.at(index)["textures"].items())
+        {
+            auto producer = Id{};
+            if (texture["outputId"].isNull()) continue;
+            if (!nodeId(texture["producerNodeId"], producer) ||
+                std::none_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const Fluid2D& fluid) { return fluid.nodeId == producer; }))
+                return reader.fail(path("proceduralResources", index), "'" + std::string(resources.at(index)["name"].string()) +
+                    "' shows a fluid that is not a Fluid 2D of this scope");
+        }
+    return true;
+}
+
 // Local Field: fluids of ancestor scopes, and the scopes above this one (nearest first; null = the root, last only).
 auto ancestors(Reader& reader, const json::Value& manifest, ScopePayload& scope) -> bool
 {
@@ -430,7 +448,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
                 });
             }))
             return reader.fail("programs", "an event spawn reads a set that no GPU program of the scope publishes as Event Points, and no water");
-    if (!ancestors(reader, manifest, scope) || !generatedDrawBindings(reader, manifest, render, scope)) return false;
+    if (!ancestors(reader, manifest, scope) || !generatedDrawBindings(reader, manifest, render, scope) || !materialFluids(reader, render, scope)) return false;
     // Every generated texture slot reads a Fluid 2D of this scope or of an ancestor scope.
     for (const auto& program : scope.programs)
     {

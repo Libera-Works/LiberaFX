@@ -29,7 +29,9 @@ struct ResourceDefinition
     std::uint64_t bytes = 0;
     procedural_adapter::Definition native;
     procedural_adapter::Identity identity; // constant resources only, textures included
-    std::vector<std::string> textures; // the texture in each slot of the material, or an empty id
+    std::vector<std::string> textures; // the Procedural Texture in each slot of the material, or an empty id
+    struct Fluid final { std::size_t slot = 0; draw::Id producer{}; draw::TextureOutput output{}; };
+    std::vector<Fluid> fluids; // #488: the slots that show a fluid
     Ref<Texture2D> file; // #357: the asset that shows a constant texture, or null
     std::shared_ptr<const vertex_animation::Animation> animation; // #351
 };
@@ -67,8 +69,14 @@ static auto prepare(const SpawnablePackage& package, const std::vector<std::uint
         item.identity = resource.identity;
         item.bytes = draw::countedBytes(resource);
         item.file = findFile(resource, bindings);
-        for (const auto& texture : resource.textures)
-            item.textures.push_back(texture == draw::Id{} ? std::string{} : sprites::idText(texture));
+        for (auto slot = std::size_t{}; slot < resource.textures.size(); ++slot)
+        {
+            const auto& producer = resource.textures[slot];
+            const auto output = resource.textureOutputs[slot];
+            const auto fluid = output != draw::TextureOutput::ProceduralTexture;
+            if (fluid) item.fluids.push_back({slot, producer, output});
+            item.textures.push_back(fluid || producer == draw::Id{} ? std::string{} : sprites::idText(producer));
+        }
         if (resource.kind == draw::ProceduralKind::VertexAnimation)
         {
             for (const auto& entry : package.vertexAnimations)
@@ -227,6 +235,8 @@ struct ProceduralPackageRenderer::Impl
     godot::Node3D* owner = nullptr;
     CoordinateBasis basis = CoordinateBasis::godot();
     godot::Ref<godot::ImageTexture> white;
+    godot::Ref<godot::ImageTexture> black; // #488: a fluid without a picture; made when a material needs it
+    FluidPicture fluidPicture;
     procedural_adapter::RetainedBytes retained; // #394: of scopes, one that several of them share once
     void release(const procedural_godot::Scope& scope)
     {
@@ -356,6 +366,15 @@ auto ProceduralPackageRenderer::prepare(const SpawnablePackage& package, const B
         impl_->templates.emplace(item.containerId, std::move(definition));
     }
     return Result::Ok;
+}
+void ProceduralPackageRenderer::setFluidPictures(FluidPicture pictures) { impl_->fluidPicture = std::move(pictures); }
+auto ProceduralPackageRenderer::showsDye(const draw::Id& container, const std::string& resourceId) const -> bool
+{
+    const auto found = impl_->templates.find(container);
+    const auto& definition = container == draw::Id{} || found == impl_->templates.end() ? impl_->rootDefinition : found->second;
+    const auto resource = definition.resources.find(resourceId);
+    return resource != definition.resources.end() && std::any_of(resource->second.fluids.begin(), resource->second.fluids.end(),
+        [](const auto& fluid) { return fluid.output == draw::TextureOutput::FluidDye; });
 }
 void ProceduralPackageRenderer::prepareNothing(const SpawnablePackage& package)
 {
@@ -531,6 +550,17 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
             const auto texture = resource.retainedDependencies[slot] ?
                 resource.retainedDependencies[slot]->texture() : godot::Ref<godot::Texture2D>(impl_->white);
             material->set_shader_parameter(godot::String("_Texture_") + godot::String::num_uint64(slot), texture);
+        }
+        for (const auto& fluid : scope->definition->resources.at(resourceId).fluids)
+        {
+            auto picture = impl_->fluidPicture ? impl_->fluidPicture(fluid.producer, target, instance, fluid.output) : godot::Ref<godot::Texture2D>{};
+            if (picture.is_null())
+            {
+                // No flow and no colour. White would be a wind.
+                if (impl_->black.is_null()) impl_->black = godot::ImageTexture::create_from_image(godot::Image::create(1, 1, false, godot::Image::FORMAT_RGBA8));
+                picture = impl_->black;
+            }
+            material->set_shader_parameter(godot::String("_Texture_") + godot::String::num_uint64(fluid.slot), picture);
         }
         return true;
     }

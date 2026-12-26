@@ -79,7 +79,34 @@ A Fluid 2D publishes three outputs that other renderers can use:
 
 In the fluid's **Display** settings, choose a draw in the same scope, its texture input and an output, then bind it. Ordinary **Ribbon renderer** textures use `ColorOutput`. A material can also take `DyeOutput` or `FieldOutput` if it is made to read that data.
 
+A **Procedural Material** takes the outputs, too: choose the material and one of its textures, *Texture 0* to *Texture 3*. See [Bend a picture with the flow](#bend-a-picture).
+
 When a draw uses the fluid's color, the fluid's own plane is hidden automatically (set **Output plane** to On to keep it). Hiding the plane does not stop the simulation.
+
+### Bend a picture with the flow {#bend-a-picture}
+
+A Procedural Material can read how the air of a fluid moves, and bend its picture with it. The sample `FlameInWind` does this with a flame and its smoke.
+
+1. Open the material and add a **Texture** node. It may read at any place, or at the whole sprite when **UV** has no wire.
+2. In the fluid's **Display** settings, bind `FieldOutput` to that texture of the material.
+3. Add a **Displace** node. Wire the picture to **Picture** and the Texture node to **Map**, and set **Read map as** to **Velocity (of a fluid)**.
+4. Set **Strength**: how far the picture moves at 1 metre a second, in sprites. 0.1 moves it by a tenth of the sprite. Use **Mask** to hold a part in its place, such as the foot of a flame.
+
+What a Texture node gives for each output:
+
+| Output | Red, green, blue | Alpha |
+| --- | --- | --- |
+| `ColorOutput` | The color | The opacity |
+| `DyeOutput` | The color times the opacity | The opacity |
+| `FieldOutput` | Velocity along the width, velocity along the height, density | Temperature (0 where the model has none) |
+
+* **The numbers of `FieldOutput` come as they are:** metres a second, with a sign and without a limit. Red above 0 flows to the right of the fluid, green above 0 flows up. 0 is still air.
+* **The picture stands upright.** The top of the sprite is the top of the fluid, and its edge does not repeat. Use **Transform UV** when the sprite shows only a part of the fluid.
+* **The bend goes along the axes of the picture, not of the world.** A flow to the right of the fluid moves the picture to the right of the sprite. For a sprite that faces the camera beside an upright fluid, this is the wind that you see when you look along +Z. Seen from behind, the sprite still turns its right to your right, so it leans against the wind. A sprite that is turned or mirrored, and an effect that is turned, take the bend with them. Turn the fluid with its **Draw Matrix** in the same way, or change the sign of **Strength**.
+* **When the fluid is off** in a quality tier or Feature Level, a material that reads only `FieldOutput` stays and reads still air: a flame without wind is still a flame. A draw that reads `ColorOutput` or `DyeOutput` goes off with the fluid, because it has nothing to show. In the first moment, before the fluid has moved, the air is still and there is no color.
+* Several materials can read one fluid. Each instance of a Spawnable Group reads its own. A fluid and its material belong to the same scope.
+* A **Sprite Flipbook** node cannot read a fluid, and a texture takes either a Procedural Texture or one fluid. The export stops and names the material.
+* On some phones the graphics chip cannot smooth between the cells of `FieldOutput`. The bend then goes in small steps. A finer grid hides them. The same is true of Engine Materials.
 
 ## Exposure compensation {#exposure-compensation}
 

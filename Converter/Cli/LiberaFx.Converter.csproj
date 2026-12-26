@@ -309,6 +309,7 @@
     <Compile Include="..\Cpu\ProceduralLowering.cs" Link="Services\ProceduralLowering.cs" />
     <Compile Include="..\Cpu\ProceduralDefinitionWriter.cs" Link="Services\ProceduralDefinitionWriter.cs" />
     <Compile Include="..\Cpu\GeometryPlanWriter.cs" Link="Services\GeometryPlanWriter.cs" />
+    <Compile Include="..\Cpu\FluidPicture.cs" Link="Services\FluidPicture.cs" />
     <Compile Include="..\Cpu\ProceduralPixelCompilation.cs" Link="Services\ProceduralPixelCompilation.cs" />
     <Compile Include="..\Cpu\PixelProgram.cs" Link="Services\PixelProgram.cs" />
     <Compile Include="..\Cpu\PixelProgramCompiler.cs" Link="Services\PixelProgramCompiler.cs" />

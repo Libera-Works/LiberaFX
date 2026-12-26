@@ -2,6 +2,7 @@
 #include "liberafx/LiberaFX.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -107,6 +108,16 @@ void procedural(const char* path)
         resource.structSize = sizeof(resource);
         require(libera_render_description_procedural(description, index, &resource) == LIBERA_OK);
         kinds |= 1u << resource.kind;
+        // A host from before #488 has a shorter structure: it gets that much and no more.
+        auto older = LiberaProceduralResource{};
+        const auto marker = reinterpret_cast<const uint32_t*>(&older);
+        older.structSize = offsetof(LiberaProceduralResource, textureOutputs);
+        older.textureOutputs = marker;
+        require(libera_render_description_procedural(description, index, &older) == LIBERA_OK && older.textureOutputs == marker &&
+            older.structSize == offsetof(LiberaProceduralResource, textureOutputs) && older.retainedBytes == resource.retainedBytes);
+        older.structSize = 8;
+        require(libera_render_description_procedural(description, index, &older) == LIBERA_INVALID_ARGUMENT);
+        for (auto slot = 0u; slot < resource.textureCount; ++slot) require(resource.textureOutputs[slot] == LIBERA_GPU_OUTPUT_NONE);
         require(resource.retainedBytes > 0);
         auto bytes = uint64_t{};
         require(libera_render_description_procedural_identity(description, index, nullptr, 0, &bytes) ==

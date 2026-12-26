@@ -71,7 +71,7 @@ public sealed class CompiledPictureCosts : IPictureCostSource
     private static PictureTextures? TexturesOf(ProceduralRecipe recipe, GraphNodeSnapshot picture, ILookup<Guid, GraphConnectionSnapshot> incoming, Dictionary<Guid, string> names)
     {
         var read = ProceduralPixelCompilation.Textures(ProceduralPixelCompilation.Compile(recipe),
-            slot => incoming[picture.Id].FirstOrDefault(edge => edge.TargetPortId == "texture" + slot)?.SourceNodeId);
+            slot => (incoming[picture.Id].FirstOrDefault(edge => edge.TargetPortId == "texture" + slot)?.SourceNodeId, null));
         var maximum = ProceduralResourceSchema.MaximumTextures;
         return read.Count == 0 ? null : new(read.Count, maximum, [.. read.Skip(maximum).Select((texture, index) =>
             (maximum + index + 1, string.Join(", ", texture.Readers.Select(reader => names.GetValueOrDefault(reader.Id, "")))))]);

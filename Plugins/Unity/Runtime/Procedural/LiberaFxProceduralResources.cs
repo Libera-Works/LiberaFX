@@ -200,6 +200,17 @@ namespace LiberaFx.Unity
             readsDepthFade = LiberaProceduralNative.libera_procedural_pixel_has_operation(program, source, count,
                 LiberaProceduralNative.OperationDepthFade, LiberaProceduralNative.AnyVariant) != 0;
         }
+        /// <summary>#488: the live pictures of the scope's fluids, as an Engine Material gets them. A fluid that the memory limit dropped
+        /// has none (#123): the material reads black, which is no flow and no colour.</summary>
+        internal void ConnectFluids(Func<string, uint, Texture> output)
+        {
+            for (var slot = 0; slot < definition.fluidOutputs.Length; ++slot)
+                if (definition.fluidOutputs[slot] != 0)
+                {
+                    var picture = output(definition.textures[slot], definition.fluidOutputs[slot]);
+                    fragmentTextures[slot] = picture ? picture : Texture2D.blackTexture;
+                }
+        }
         // A material's texture slots read the scope's Procedural Texture outputs (Core checked the producers).
         internal void Connect(Dictionary<string, LiberaFxProceduralResource> resources)
         {
@@ -207,7 +218,7 @@ namespace LiberaFx.Unity
             for (var slot = 0; slot < definition.textures.Length; ++slot)
             {
                 var producer = definition.textures[slot];
-                if (producer == null) continue;
+                if (producer == null || definition.fluidOutputs[slot] != 0) continue;
                 if (model || !resources.TryGetValue(producer, out var source) || source.definition.kind != "ProceduralTexture")
                     throw new InvalidOperationException("Invalid procedural texture reference.");
                 fragmentTextures[slot] = source.texture;

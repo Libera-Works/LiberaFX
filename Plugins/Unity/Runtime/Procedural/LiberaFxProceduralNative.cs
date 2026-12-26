@@ -46,6 +46,7 @@ namespace LiberaFx.Unity
         public uint constant;
         public float cutoff;
         public ulong retainedBytes;
+        public uint* textureOutputs; // textureCount numbers: 0 a Procedural Texture, or NativeDescriptions.Output* of a fluid (#488)
     }
 
     internal static unsafe class LiberaProceduralNative
@@ -107,7 +108,7 @@ namespace LiberaFx.Unity
 
         internal static void ValidateLayout()
         {
-            if (sizeof(NativeProceduralResource) != 72 || sizeof(NativeAdapterScope) != 32 ||
+            if (sizeof(NativeProceduralResource) != 80 || sizeof(NativeAdapterScope) != 32 ||
                 sizeof(LiberaPixelProgram) != 48 || sizeof(LiberaProceduralVertex) != 72)
                 throw new InvalidOperationException("Procedural C ABI layout mismatch.");
         }
@@ -130,7 +131,8 @@ namespace LiberaFx.Unity
         /// <summary>Surface.lsl's surface (procedural_adapter::surfaceValue).</summary>
         internal float Surface => blend == LiberaFxProceduralBlend.Masked ? cutoff : blend == LiberaFxProceduralBlend.Opaque ? -1f : -2f;
         internal float emission;
-        internal string[] textures = Array.Empty<string>(); // material slots: the Procedural Texture feeding each, or null
+        internal string[] textures = Array.Empty<string>(); // material slots: the Procedural Texture or fluid feeding each, or null
+        internal uint[] fluidOutputs = Array.Empty<uint>(); // of each slot: 0, or the output of the fluid that it shows (#488)
         internal string identity;                    // constant resources only (textures included), else null
         internal ulong retainedBytes;
         /// <summary>#351: the LiberaVertexAnimation (LiberaFxProceduralDescription.Open), which the description frees.</summary>
@@ -227,6 +229,8 @@ namespace LiberaFx.Unity
                     var info = new NativeProceduralResource { structSize = (uint)sizeof(NativeProceduralResource) };
                     LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural(description.Handle,
                         index, ref info), "description");
+                    if (info.structSize < sizeof(NativeProceduralResource))
+                        throw new InvalidOperationException("The native library liberafx_native is older than this LIBERA FX package. Install both from the same release, and start Unity again.");
                     var definition = new LiberaFxProceduralDefinition
                     {
                         index = index, nodeId = NativeDescriptions.Guid(info.nodeId),
@@ -236,10 +240,17 @@ namespace LiberaFx.Unity
                         resolution = (int)info.resolution, blend = (LiberaFxProceduralBlend)info.blend, cutoff = info.cutoff, doubleSided = info.doubleSided != 0,
                         emission = info.emission, retainedBytes = info.retainedBytes
                     };
-                    if (info.textureCount > 0) definition.textures = new string[info.textureCount];
+                    if (info.textureCount > 0)
+                    {
+                        definition.textures = new string[info.textureCount];
+                        definition.fluidOutputs = new uint[info.textureCount];
+                    }
                     for (var slot = 0; slot < definition.textures.Length; ++slot)
-                        if (((ulong*)info.textureProducers)[slot * 2] != 0 || ((ulong*)info.textureProducers)[slot * 2 + 1] != 0)
-                            definition.textures[slot] = NativeDescriptions.Guid(info.textureProducers + slot * 16);
+                    {
+                        if (((ulong*)info.textureProducers)[slot * 2] == 0 && ((ulong*)info.textureProducers)[slot * 2 + 1] == 0) continue;
+                        definition.textures[slot] = NativeDescriptions.Guid(info.textureProducers + slot * 16);
+                        definition.fluidOutputs[slot] = info.textureOutputs[slot];
+                    }
                     if (info.constant != 0)
                     {
                         // The size query answers LIBERA_INSUFFICIENT_WORK with the byte count (the usual copy rule).

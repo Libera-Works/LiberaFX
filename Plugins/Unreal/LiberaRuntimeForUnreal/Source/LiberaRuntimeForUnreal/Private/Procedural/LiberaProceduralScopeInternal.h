@@ -12,7 +12,9 @@ struct FLiberaProceduralResourceDefinition
     liberafx::procedural_adapter::Definition Native;
     liberafx::procedural_adapter::Identity Identity; // constant resources only, textures included
     uint64 Bytes = 0;
-    FString Textures[LIBERA_PIXEL_MAX_TEXTURES];
+    FString Textures[LIBERA_PIXEL_MAX_TEXTURES]; // the Procedural Texture in each slot, or empty
+    struct FFluid { int32 Slot = 0; FGuid Producer; liberafx::draw::TextureOutput Output{}; };
+    TArray<FFluid> Fluids; // #488: the slots that show a fluid
     TStrongObjectPtr<UTexture2D> File; // #357: the asset that shows a constant texture, or null
 };
 struct FLiberaProceduralDefinition

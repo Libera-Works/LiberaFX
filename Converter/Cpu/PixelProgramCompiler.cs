@@ -370,6 +370,19 @@ internal sealed class PixelProgramCompiler
             }
             case PictureKind.Channel: result = Step(PixelStepKind.Swizzle, In(0), Splat(V(0))); break;
             case PictureKind.AlphaMask: result = Step(PixelStepKind.AlphaMask, In(0), In(1)); break;
+            case PictureKind.TextureSample when FluidPicture.Reading(node.Values) is { } fluid:
+            {
+                // The lowest row of a fluid is its first, and it does not tile: turn V, and stop in the middle of the outermost cells.
+                var turned = Step(PixelStepKind.Add, Step(PixelStepKind.Multiply, In(0), Row(1, -1)), Row(0, 1));
+                var (across, up) = (.5f / fluid.Width, .5f / fluid.Height);
+                result = Step(PixelStepKind.TextureSample, Step(PixelStepKind.Clamp, turned, Row(across, up), Row(1 - across, 1 - up)), Row(V(0)));
+                if (!fluid.Straight) break;
+                // The dye is the colour times its opacity.
+                var alpha = Lanes(result, 3);
+                var whole = Step(PixelStepKind.Multiply, result, Step(PixelStepKind.Power, Step(PixelStepKind.Max, alpha, Splat(1e-6f)), Splat(-1)));
+                result = Step(PixelStepKind.OutputChannels, whole, whole, whole, result, Table(node, [[0, 1, 2, 3], [0, 0, 0, 0]]));
+                break;
+            }
             case PictureKind.TextureSample: result = Step(PixelStepKind.TextureSample, In(0), Row(V(0))); break;
             case PictureKind.NormalMap:
             {
@@ -438,7 +451,10 @@ internal sealed class PixelProgramCompiler
             case PictureKind.Displace:
             {
                 var mask = node.Inputs.Length > 2 && node.Inputs[2] > 0 ? In(2) : Splat(1);
-                var place = Step(PixelStepKind.MoveUv, uv, In(1), Row(V(0), V(1), V(2)), mask, variant: node.Variant);
+                // Velocity: the picture goes with the flow, so each place reads where the flow comes from. V counts downwards, and the green of a flow upwards.
+                var place = node.Variant == ProceduralResourceSchema.DisplaceVelocity
+                    ? Step(PixelStepKind.MoveUv, uv, Step(PixelStepKind.Multiply, In(1), Row(-1, 1)), Row(V(0)), mask, variant: 1)
+                    : Step(PixelStepKind.MoveUv, uv, In(1), Row(V(0), V(1), V(2)), mask, variant: node.Variant);
                 _moved.TryAdd(place, node.Id);
                 result = place;
                 if (node.Inputs[0] <= 0) break;

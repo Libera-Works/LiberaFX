@@ -69,6 +69,7 @@ struct FLiberaProceduralScope::FImpl
         }
     };
     TSharedPtr<FLiberaProceduralDefinition> Definition;
+    FFluidPicture FluidPicture;
     std::map<FString, std::shared_ptr<FResource>> Resources;
     std::map<FString, std::shared_ptr<FLiberaVertexAnimationModel>> Animations; // #351
     TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
@@ -413,8 +414,14 @@ bool FLiberaProceduralScope::GetMaterialBinding(const FString& resourceId, FLibe
     {
         output.Textures[slot] = resource.RetainedDependencies[slot] ? resource.RetainedDependencies[slot]->Texture() : LiberaProceduralMaterial::WhiteTexture();
     }
+    for (const auto& fluid : Impl->Definition->Resources.at(resourceId).Fluids)
+    {
+        auto* picture = Impl->FluidPicture ? Impl->FluidPicture(fluid.Producer, fluid.Output) : nullptr;
+        output.Textures[fluid.Slot] = picture ? picture : LiberaProceduralMaterial::ClearTexture();
+    }
     return true;
 }
+void FLiberaProceduralScope::SetFluidPictures(FFluidPicture pictures) { Impl->FluidPicture = MoveTemp(pictures); }
 float FLiberaProceduralScope::LocalTime() const { return Impl->LocalTime; }
 bool FLiberaProceduralScope::BindMaterial(const FString& resourceId, UMaterialInstanceDynamic* material, bool timePerParticle,
     TOptional<FLiberaProceduralMaterialBinding>* last) const

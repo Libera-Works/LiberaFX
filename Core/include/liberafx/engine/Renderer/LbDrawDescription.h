@@ -343,6 +343,12 @@ inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128,
 inline constexpr std::size_t kLbMaxProceduralNameBytes = 1024;
 inline constexpr std::uint64_t kLbMaxProceduralBytes = 64ull * 1024 * 1024;
 
+// What feeds a texture slot of a material: a Procedural Texture of the same configuration, or an output of a Fluid 2D of the scope
+// (#488, docs/design/fluid-fields.md section 12), numbered as gpu_payload::GeneratedOutput. The adapter hands over the live picture,
+// the same as for an Engine Material (GeneratedDrawBinding), and a black, transparent one where the fluid has none or is off. The
+// program knows the order of its rows and its edge.
+enum class TextureOutput : std::uint32_t { ProceduralTexture = 0, FluidDye = 1, FluidField = 3 };
+
 // A Procedural Model, Texture or Material node of the scope. Draws name it by nodeId (Draw::proceduralModel,
 // proceduralTexture, proceduralMaterial); adapters evaluate it with procedural_adapter::Resource(definition).
 struct ProceduralResource final {
@@ -351,7 +357,8 @@ struct ProceduralResource final {
     // The decoded program with its inputs (a model: the connected ones and the step each writes; a texture or material:
     // 3 per pixel operation, in order) and, for a material, the mask of its texture slots.
     procedural_adapter::Definition definition;
-    std::vector<Id> textures; // material slots, at most LIBERA_PIXEL_MAX_TEXTURES: the Procedural Texture resource feeding each, or an empty id
+    std::vector<Id> textures; // material slots, at most LIBERA_PIXEL_MAX_TEXTURES: the Procedural Texture resource or the Fluid 2D feeding each, or an empty id
+    std::vector<TextureOutput> textureOutputs; // for each of them, which of the two it is and the output of the fluid
     // Constant resources only (no connected input, no animation; a material's textures constant too): equal bytes
     // mean equal output, so adapters may share one result between effects. Empty otherwise.
     procedural_adapter::Identity identity;
@@ -398,6 +405,15 @@ struct DescribeError final {
     Result result = Result::Ok;
     std::string message; // what was wrong and where (a JSON path); empty on success
 };
+
+// Whether a slot of the material shows a fluid, and whether it shows the dye: without the fluid such a material has nothing to draw,
+// while one that reads only the field reads a fluid that stands still.
+[[nodiscard]] inline auto readsFluid(const ProceduralResource& resource, bool dyeOnly = false) noexcept -> bool
+{
+    for (const auto output : resource.textureOutputs)
+        if (output == TextureOutput::FluidDye || (output == TextureOutput::FluidField && !dyeOnly)) return true;
+    return false;
+}
 
 // Reads a render configuration (UTF-8 JSON). previewOnly debug draws are kept only with includePreview. On failure
 // out is unchanged and error (when given) says why: InvalidBinary for malformed or out-of-range data,

@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaQualityLibrary.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
@@ -41,8 +42,10 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ULiberaEffectComponent* effect = nullptr;
+    const auto previousTier = ULiberaQualityLibrary::GetLiberaQualityTier();
     ON_SCOPE_EXIT
     {
+        ULiberaQualityLibrary::SetLiberaQualityTier(previousTier);
         if (effect) effect->Stop();
         FlushRenderingCommands();
         world->DestroyWorld(false);
@@ -104,6 +107,16 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
         before = MoveTemp(pixels);
         target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels);
     };
+    const auto advance = [&](int32 frames)
+    {
+        for (auto frame = 0; frame < frames; ++frame)
+        {
+            effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+            LiberaTestFrame::EndAndWaitForGpu();
+        }
+        shoot();
+    };
     auto checks = 0;
     for (const auto& line : lines)
     {
@@ -144,13 +157,12 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
             actor->AddInstanceComponent(effect);
             effect->RegisterComponent();
             if (!TestEqual(FString::Printf(TEXT("Play %s: %s"), *words[1], *effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
-            for (auto frame = 0; frame < int32(number(2)); ++frame)
-            {
-                effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
-                FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-                LiberaTestFrame::EndAndWaitForGpu();
-            }
-            shoot();
+            advance(int32(number(2)));
+        }
+        else if (kind == TEXT("tier"))
+        {
+            ULiberaQualityLibrary::SetLiberaQualityTier(int32(number(1)));
+            if (number(2) > 0) advance(int32(number(2)));
         }
         else if (kind == TEXT("picture")) LiberaTestCapture::Save(words[1], target, pixels);
         else if (kind == TEXT("wet") || kind == TEXT("dry"))

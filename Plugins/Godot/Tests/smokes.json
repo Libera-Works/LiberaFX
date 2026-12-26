@@ -230,6 +230,14 @@
           "to": "generated-ribbon.lfxp"
         },
         {
+          "from": "f2d/material-right.lfxp",
+          "to": "material-right.lfxp"
+        },
+        {
+          "from": "f2d/material-dye.lfxp",
+          "to": "material-dye.lfxp"
+        },
+        {
           "from": "samples/CpuCollideSparks.lfxp",
           "to": "CpuCollideSparks.lfxp"
         },
@@ -489,6 +497,10 @@
         {
           "from": "samples/CandleFlame.lfxp",
           "to": "CandleFlame.lfxp"
+        },
+        {
+          "from": "samples/FlameInWind.lfxp",
+          "to": "FlameInWind.lfxp"
         },
         {
           "from": "samples/GpuRibbonSleeve.lfxp",
@@ -2292,6 +2304,54 @@
         {
           "from": "f2d/place-flat-source.lfxp",
           "to": "place-flat-source.lfxp"
+        },
+        {
+          "from": "f2d/material-right.lfxp",
+          "to": "material-right.lfxp"
+        },
+        {
+          "from": "f2d/material-left.lfxp",
+          "to": "material-left.lfxp"
+        },
+        {
+          "from": "f2d/material-up.lfxp",
+          "to": "material-up.lfxp"
+        },
+        {
+          "from": "f2d/material-down.lfxp",
+          "to": "material-down.lfxp"
+        },
+        {
+          "from": "f2d/material-still.lfxp",
+          "to": "material-still.lfxp"
+        },
+        {
+          "from": "f2d/material-no-dye.lfxp",
+          "to": "material-no-dye.lfxp"
+        },
+        {
+          "from": "f2d/material-dye.lfxp",
+          "to": "material-dye.lfxp"
+        },
+        {
+          "from": "f2d/material-color.lfxp",
+          "to": "material-color.lfxp"
+        },
+        {
+          "from": "f2d/material-off.lfxp",
+          "to": "material-off.lfxp"
+        },
+        {
+          "from": "f2d/material-dye-off.lfxp",
+          "to": "material-dye-off.lfxp"
+        },
+        {
+          "from": "f2d/material-two.lfxp",
+          "to": "material-two.lfxp"
+        },
+        {
+          "from": "f2d/material-group.lfxp",
+          "to": "material-group.lfxp"
         },
         {
           "from": "f2d/FluidSmoke.lfxp",

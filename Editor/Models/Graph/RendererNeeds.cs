@@ -168,8 +168,12 @@ public static class RendererNeeds
     private static double SoftDistance(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "softDistance")?.Value is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : 0;
 
-    /// <summary>The nodes that show the fluid's texture: renderer cards and Engine Materials.</summary>
-    internal static Guid[] FluidConsumers(GraphNodeSnapshot fluid) => Read(fluid, state => (state.GeneratedConsumers ?? []).Select(consumer => consumer.TargetNodeId).ToArray(), []);
+    /// <summary>
+    /// The nodes that show the fluid's texture and nothing without it: renderer cards and materials. A Procedural Material that reads only the
+    /// flow (#488) is not one: without the fluid it reads a flow of zero, so a flame whose wind is off is still a flame.
+    /// </summary>
+    internal static Guid[] FluidConsumers(GraphNodeSnapshot fluid) => Read(fluid, state => (state.GeneratedConsumers ?? [])
+        .Where(consumer => consumer.OutputId != "FieldOutput" || ProceduralResourceSchema.TextureSlot(consumer.ParameterId) is null).Select(consumer => consumer.TargetNodeId).ToArray(), []);
 
     // A GPU state that cannot be read is told by the graph's own checks.
     internal static T Read<T>(GraphNodeSnapshot node, Func<GpuEditorState, T> read, T otherwise)

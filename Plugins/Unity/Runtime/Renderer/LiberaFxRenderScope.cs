@@ -160,6 +160,8 @@ namespace LiberaFx.Unity
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
                     try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics)); }
                     catch (LiberaFluidGridDroppedException) { }
+                foreach (var material in scope.proceduralOrder)
+                    material.ConnectFluids((producer, output) => scope.TryGetOwnGeneratedOutput(producer, output, out var picture) ? picture : null);
                 foreach (var volume in prepared.fluid3DPrograms ?? Array.Empty<LiberaFxPreparedFluid3DProgram>())
                     try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics)); }
                     catch (LiberaFluidGridDroppedException) { }

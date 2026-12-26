@@ -25,12 +25,14 @@ internal static class ProceduralTexturePreview
         var bytes = Convert.FromBase64String(partial ? PictureKey(node) : Key(node));
         // An example (Procedural.PictureExample): a white particle, so a material times its colour shows its own colour, at
         // half of a life of one second, so what follows the age is neither at its start nor gone, with the middle seed (0 to 1), so an offset by "seed - 0.5" is none. Its custom values are 0.
+        var still = StillFlows(ProceduralPixelProgram.Recipe(node));
         using (var program = new ProceduralPixelEvaluator(bytes, [.5f, .5f, 1, .5f, 1, 1, 1, 1, .. new float[16]]))
         {
             ProceduralPixelEvaluator.SampleTexture sampler = (_, slot, u, v, rgbaPtr) =>
             {
                 var tex = textures is not null && slot < (uint)textures.Count ? textures[(int)slot] : null;
                 float r = 1, g = 1, b = 1, a = 1;
+                if (tex is null && still.Contains((int)slot)) r = g = b = a = 0;
                 if (tex is not null && tex.Width > 0 && tex.Height > 0)
                 {
                     var fu = u - MathF.Floor(u);
@@ -88,6 +90,23 @@ internal static class ProceduralTexturePreview
             return new(size, size, pixels, program.UsesTime) { ValueRange = data ? range : null };
         }
     }
+    // #488: the flow of a fluid is only there while the effect plays. Without it nothing moves; white would be a flow of 1 metre a second.
+    private static HashSet<int> StillFlows(ProceduralRecipe recipe)
+    {
+        var slots = new HashSet<int>();
+        var seen = new HashSet<uint>();
+        var open = new Stack<uint>(recipe.Operations.Where(op => op.Kind == ProceduralResourceSchema.DisplaceKind && op.Mode == ProceduralResourceSchema.DisplaceVelocity)
+            .Select(op => ProceduralResourceSchema.PixelInput(op, 1)));
+        while (open.TryPop(out var row))
+        {
+            if (row == 0 || !seen.Add(row)) continue;
+            var op = recipe.Operations[row - 1];
+            if (ProceduralResourceSchema.SamplesTexture(op.Kind)) slots.Add((int)op.Values[0]);
+            for (var input = 0; input < ProceduralResourceSchema.PixelInputCount(op.Kind); ++input) open.Push(ProceduralResourceSchema.PixelInput(op, input));
+        }
+        return slots;
+    }
+
     /// <summary>The program a picture is drawn from: two nodes with the same key have the same picture.</summary>
     public static string Key(GraphNodeSnapshot node) => ProceduralPixelProgram.Encode(node);
     /// <summary>

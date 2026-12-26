@@ -137,6 +137,10 @@ name is malformed JSON.
 - Textures, materials and meshes stay identity strings; the engine resolves them.
 - A generated resource or draw binding gives its fluid output as a kind (`GeneratedOutput`, `LIBERA_GPU_OUTPUT_*`).
   The adapters keep that kind and pick the producer's texture by it; none compares output names (#143).
+- `LiberaProceduralResource` grew from 72 to 80 bytes (#488, 2026-12-26): `textureOutputs` at its end says for each texture slot whether a
+  Procedural Texture or an output of a Fluid 2D feeds it. A host with the shorter struct still gets its 72 bytes and does not learn of the
+  fluid. A plugin that needs the field and gets a smaller `structSize` back from an older library says so and names both (Unity:
+  `LiberaFxProceduralNative.cs`). The mirror in C# checks the size, and so do `MinimalAdapter.c` and `InteropAdapters` in the native tests.
 
 ## Open
 

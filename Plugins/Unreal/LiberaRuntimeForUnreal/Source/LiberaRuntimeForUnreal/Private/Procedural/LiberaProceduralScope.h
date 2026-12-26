@@ -39,6 +39,10 @@ class FLiberaProceduralScope final
 public:
     FLiberaProceduralScope();
     ~FLiberaProceduralScope();
+    // #488: the live picture of a fluid of this scope, as an Engine Material gets it, for the materials that show one. Null where the
+    // fluid has none or is off: then they read black, which is no flow and no colour.
+    using FFluidPicture = TFunction<UTexture*(const FGuid& producer, liberafx::draw::TextureOutput output)>;
+    void SetFluidPictures(FFluidPicture pictures);
     bool Create(ULiberaSpawnableComponent& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error);
     // #394: counts the resources of the scope in the memory of its effect; one that another scope holds too counts once.
     void Acquire(liberafx::procedural_adapter::RetainedBytes& retained) const;

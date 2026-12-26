@@ -508,6 +508,26 @@ void proceduralResources()
     require(findProcedural(description, made.nodeId) == &made && description.draws[0].proceduralMaterial == made.nodeId);
     // #341: a list ribbon joins no particles, so its material reads no particle values.
     require(!description.draws[0].ribbon->particleValues && description.draws[0].ribbon->valueFloats() == 0);
+    {
+        // #488: a slot can show a fluid. It is no resource of the configuration, and the material has no identity to share.
+        const auto fluid = [&](const std::string& slot, const std::string& output) {
+            return "{\"slot\":" + slot + ",\"producerNodeId\":\"44444444-4444-4444-4444-444444444444\",\"outputId\":\"" + output + "\"}";
+        };
+        const auto shows = [&](const std::string& slots) {
+            return proceduralConfig(pixelResource(texture, 1) + "," + pixelResource(material, 2, slots), "\"proceduralMaterial\":\"" + material + "\",");
+        };
+        auto read = RenderDescription{};
+        require(describe(shows(slot0), read) == Result::Ok && !readsFluid(read.procedural[1]) &&
+            read.procedural[1].textureOutputs == std::vector<TextureOutput>{TextureOutput::ProceduralTexture});
+        require(describe(shows(slot0 + "," + fluid("1", "FieldOutput")), read) == Result::Ok);
+        const auto& wind = read.procedural[1];
+        require(wind.textures.size() == 2 && wind.textures[1].front() == 0x44 && wind.definition.textureMask == 3 && wind.identity.empty());
+        require(wind.textureOutputs[0] == TextureOutput::ProceduralTexture && wind.textureOutputs[1] == TextureOutput::FluidField);
+        require(readsFluid(wind) && !readsFluid(wind, true));
+        require(describe(shows(fluid("0", "DyeOutput")), read) == Result::Ok && readsFluid(read.procedural[1], true));
+        auto why = DescribeError{};
+        require(describe(shows(fluid("0", "ColorOutput")), read, &why) != Result::Ok && why.message.find("DyeOutput") != std::string::npos);
+    }
     // A connected input makes the resource (and the material that reads it) non-constant.
     require(describe(proceduralConfig(pixelResource(texture, 1, "", id1) + "," + pixelResource(material, 2, slot0)),
         description) == Result::Ok);

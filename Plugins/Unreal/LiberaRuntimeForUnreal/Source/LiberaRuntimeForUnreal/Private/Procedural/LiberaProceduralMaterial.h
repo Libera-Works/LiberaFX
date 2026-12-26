@@ -6,6 +6,7 @@ class UTexture2D;
 namespace LiberaProceduralMaterial
 {
     UTexture2D* WhiteTexture();
+    UTexture2D* ClearTexture(); // black and transparent: a fluid without a picture (#488)
     // The parameter of a master that holds the texture in this slot (below LIBERA_PIXEL_MAX_TEXTURES).
     FName TextureParameter(int32 slot);
 // The master of a surface without particles (metaballs), or of a ribbon: its vertices carry UV1 = (value row, place along the

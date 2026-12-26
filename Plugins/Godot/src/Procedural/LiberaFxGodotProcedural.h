@@ -1,6 +1,7 @@
 #pragma once
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
+#include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -8,6 +9,7 @@
 #include <godot_cpp/variant/vector3.hpp>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -20,6 +22,12 @@ public:
     ProceduralPackageRenderer();
     ~ProceduralPackageRenderer();
     // `textures` are the player's texture bindings: an asset can show a constant texture (LiberaFxGodotTextureAssets.h).
+    // #488: the live picture of a fluid of a scope, as an Engine Material gets it (PackageGpuRenderer::outputTexture); null: it has none.
+    using FluidPicture = std::function<godot::Ref<godot::Texture2D>(const draw::Id& producer, const draw::Id& container, std::uint64_t instance,
+        draw::TextureOutput output)>;
+    void setFluidPictures(FluidPicture pictures);
+    // Whether the material shows the dye of a fluid: without the fluid there is nothing to draw. A template's container, or empty for the root.
+    auto showsDye(const draw::Id& container, const std::string& resourceId) const -> bool;
     void prepareNothing(const SpawnablePackage& package); // #390: every template, without resources
     auto prepare(const SpawnablePackage& package,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textures) -> Result;

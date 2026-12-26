@@ -62,13 +62,21 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
         return Result::Busy;
     }
     // Without a RenderingDevice no fluid runs, so what shows a fluid's texture is not drawn.
-    const auto leaveOut = [gpu](auto& draws) {
-        if (!gpu || !gpu->leftOut()) return;
-        draws.erase(std::remove_if(draws.begin(), draws.end(), [](const auto& item) { return showsFluid(item); }), draws.end());
-    };
+    // A Procedural Material that reads only the flow (#488) stays: without a fluid nothing moves it.
     auto candidate = std::unique_ptr<PackageRenderRenderer>(
         new PackageRenderRenderer(meshBindings, textureBindings));
     candidate->gpu_ = gpu;
+    const auto leaveOut = [gpu, procedural = candidate->procedural_.get()](auto& draws, const std::array<std::uint8_t, 16>& container) {
+        if (!gpu || !gpu->leftOut()) return;
+        draws.erase(std::remove_if(draws.begin(), draws.end(), [&](const auto& item) {
+            return showsFluid(item) || (!item.proceduralMaterial.empty() && procedural->showsDye(container, item.proceduralMaterial));
+        }), draws.end());
+    };
+    if (gpu)
+        candidate->procedural_->setFluidPictures([gpu](const draw::Id& producer, const draw::Id& container, std::uint64_t instance, draw::TextureOutput output) {
+            return gpu->outputTexture(producer, container, instance,
+                output == draw::TextureOutput::FluidDye ? gpu_payload::GeneratedOutput::Dye : gpu_payload::GeneratedOutput::Field);
+        });
     if (withoutPicture()) // #390: the scopes come and go with the effect's events, each without a draw
     {
         candidate->procedural_->prepareNothing(package);
@@ -89,8 +97,8 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     if (result != Result::Ok) {
         return result;
     }
-    leaveOut(candidate->rootDraws_);
-    leaveOut(candidate->rootCpuParticles_);
+    leaveOut(candidate->rootDraws_, {});
+    leaveOut(candidate->rootCpuParticles_, {});
     candidate->rootMissingRenderers_ = rootMissing.draws;
     candidate->templates_.reserve(package.templates.size());
     for (const auto& item : package.templates) {
@@ -104,8 +112,8 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
         if (result != Result::Ok) {
             return result;
         }
-        leaveOut(definition.draws);
-        leaveOut(definition.cpuParticles);
+        leaveOut(definition.draws, item.containerId);
+        leaveOut(definition.cpuParticles, item.containerId);
         definition.missingRenderers = missing.draws;
         candidate->templates_.push_back(std::move(definition));
     }

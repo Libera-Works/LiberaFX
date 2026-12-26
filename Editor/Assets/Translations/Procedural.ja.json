@@ -463,6 +463,7 @@
   "Procedural.ReadMapAs": "マップの読み方",
   "Procedural.ReadMapAs.Amount": "量（赤を「向き」に沿って）",
   "Procedural.ReadMapAs.Vector": "ベクトル（赤と緑）",
+  "Procedural.ReadMapAs.Velocity": "速度（流体の）",
   "Procedural.Parameter.Direction": "向き（度）",
   "Procedural.Parameter.TurnsU": "横に流れる回数",
   "Procedural.Parameter.TurnsV": "縦に流れる回数",

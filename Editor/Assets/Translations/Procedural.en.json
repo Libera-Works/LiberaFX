@@ -463,6 +463,7 @@
   "Procedural.ReadMapAs": "Read map as",
   "Procedural.ReadMapAs.Amount": "Amount (red, along Direction)",
   "Procedural.ReadMapAs.Vector": "Vector (red and green)",
+  "Procedural.ReadMapAs.Velocity": "Velocity (of a fluid)",
   "Procedural.Parameter.Direction": "Direction (degrees)",
   "Procedural.Parameter.TurnsU": "Turns across",
   "Procedural.Parameter.TurnsV": "Turns up",

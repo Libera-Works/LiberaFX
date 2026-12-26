@@ -241,7 +241,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     float emission;
     uint32_t textureCount;         /* material texture slots, at most LIBERA_PIXEL_MAX_TEXTURES */
     uint32_t inputCount;
-    const uint8_t (*textureProducers)[16]; /* textureCount node ids: the Procedural Texture resource feeding each slot.
+    const uint8_t (*textureProducers)[16]; /* textureCount node ids: the Procedural Texture resource, or the Fluid 2D, feeding each slot.
                                       All zero: the program reads no texture there. It holds as long as the description */
     uint32_t constant;             /* 1: its output never changes (no connected input, no animation, constant
                                       textures): it has an identity and needs one update only */
@@ -249,6 +249,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     uint64_t retainedBytes;        /* what the evaluated model or the output texture keeps. A configuration's
                                       resources keep at most 64 MiB together, without the pixels of its
                                       textures (resolution x resolution x 8 bytes) */
+    const uint32_t* textureOutputs; /* textureCount numbers: 0 (LIBERA_GPU_OUTPUT_NONE) for a Procedural Texture, or which output of
+                                      the Fluid 2D the slot shows: LIBERA_GPU_OUTPUT_DYE or LIBERA_GPU_OUTPUT_FIELD. Bind its live
+                                      picture, clamped or not, and a black, transparent one where the fluid is off */
 } LiberaProceduralResource;
 
 /* The procedural resources of a render configuration, in order (Core reads and checks them in libera_render_describe:

@@ -22,7 +22,7 @@
   ],
   "parameters": [
     {"id": "strength", "name": "Strength", "displayNameKey": "Procedural.Parameter.Strength", "type": "float", "defaultValue": 0.1},
-    {"id": "readMapAs", "name": "Read map as", "displayNameKey": "Procedural.ReadMapAs", "type": "string", "defaultValue": "amount", "editor": {"kind": "choices", "choices": [{"value": "amount", "name": "Amount", "displayNameKey": "Procedural.ReadMapAs.Amount"}, {"value": "vector", "name": "Vector", "displayNameKey": "Procedural.ReadMapAs.Vector"}]}},
+    {"id": "readMapAs", "name": "Read map as", "displayNameKey": "Procedural.ReadMapAs", "type": "string", "defaultValue": "amount", "editor": {"kind": "choices", "choices": [{"value": "amount", "name": "Amount", "displayNameKey": "Procedural.ReadMapAs.Amount"}, {"value": "vector", "name": "Vector", "displayNameKey": "Procedural.ReadMapAs.Vector"}, {"value": "velocity", "name": "Velocity", "displayNameKey": "Procedural.ReadMapAs.Velocity"}]}},
     {"id": "direction", "name": "Direction", "displayNameKey": "Procedural.Parameter.Direction", "type": "float", "defaultValue": 0}
   ]
 }

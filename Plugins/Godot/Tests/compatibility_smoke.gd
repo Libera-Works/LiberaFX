@@ -2,6 +2,7 @@ extends SceneTree
 
 # The Compatibility renderer has no RenderingDevice: GPU particles and fluids are left out, and the CPU parts play.
 # - emitter-delta.lfxp: a CPU and a GPU particle in one effect. It plays, the CPU particle lives, nothing is on the GPU.
+# - material-right.lfxp and material-dye.lfxp: a Procedural Material that reads the velocity or the colour of a fluid.
 # - generated-ribbon.lfxp: a ribbon that shows a fluid's texture. It plays, and the ribbon is not drawn (not white).
 # - liberafx_renderer_check.gd: what the importers say, for each renderer of a project.
 # - CpuFountain.lfxp and ToonFlame.lfxp: a still texture, and one that moves as well.
@@ -41,6 +42,9 @@ func run() -> void:
 	var image: Image = load("res://liberafx_test_capture.gd").save(root.get_texture().get_image(), "ribbon")
 	check(brightest(image) < 0.01, "a ribbon without its fluid is not drawn")
 	ribbon.free()
+	# #488: a flame does not go out because the wind that bends it is left out.
+	await seen("material-right.lfxp", camera, true, "a material that reads only the FieldOutput of a fluid stays, in still air")
+	await seen("material-dye.lfxp", camera, false, "a material that reads the colour of a fluid is not drawn")
 
 	var bytes := FileAccess.get_file_as_bytes("res://emitter-delta.lfxp")
 	var said := RendererCheck.problem("res://a.lfxp", bytes, own, {})
@@ -96,6 +100,18 @@ func play(file: String) -> Node:
 		await process_frame
 	check(effect.call("get_state") == 2, "%s goes on playing: state %s" % [file, effect.call("get_state")])
 	return effect
+
+
+func seen(file: String, camera: Camera3D, drawn: bool, what: String) -> void:
+	# The sprite of these fixtures stands at (1, 2, 3).
+	camera.position = Vector3(1, 2, 5)
+	var effect: Node = await play(file)
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	var middle := image.get_pixel(image.get_width() / 2, image.get_height() / 2).get_luminance()
+	check((brightest(image) > 0.5) == drawn and (not drawn or middle > 0.5), "%s: middle %.3f, most %.3f" % [what, middle, brightest(image)])
+	effect.free()
+	camera.position = Vector3(0, 0, 10)
 
 
 func brightest(image: Image) -> float:

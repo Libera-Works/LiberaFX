@@ -330,6 +330,12 @@ internal static class Program
             LiberaFx.Tests.FlameSampleTests.Run();
             return;
         }
+        if (args is ["--fluid-material"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FluidMaterialTests.Run();
+            return;
+        }
         if (args is ["--picture-nodes"] or ["--picture-nodes", _])
         {
             InitializeIsolatedUi();

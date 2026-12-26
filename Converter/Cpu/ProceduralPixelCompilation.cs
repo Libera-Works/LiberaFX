@@ -49,21 +49,22 @@ internal static class ProceduralPixelCompilation
         };
     }
     /// <summary>A texture that a material reads.</summary>
-    /// <param name="Producer">The Procedural Texture, or null while the slot has no wire.</param>
+    /// <param name="Producer">The Procedural Texture or the fluid, or null while the slot has neither.</param>
+    /// <param name="Output">Of a fluid: the output that the engine hands over.</param>
     /// <param name="Slot">The first slot of the material that has it.</param>
     /// <param name="Readers">The nodes of the material that read it.</param>
-    internal sealed record ReadTexture(Guid? Producer, int Slot, IReadOnlyList<ProceduralPixelOperation> Readers);
+    internal sealed record ReadTexture(Guid? Producer, string? Output, int Slot, IReadOnlyList<ProceduralPixelOperation> Readers);
 
     /// <summary>
     /// The different textures of a compiled material, in the order of their slots: one that is wired to two slots is there once, and
     /// one that no node of the picture reads is not (#356). An engine gives them its slots in this order.
     /// </summary>
-    internal static IReadOnlyList<ReadTexture> Textures(ProceduralRecipe compiled, Func<int, Guid?> producer) =>
+    internal static IReadOnlyList<ReadTexture> Textures(ProceduralRecipe compiled, Func<int, (Guid? Id, string? Output)> producer) =>
         [.. compiled.Operations.Where(op => ProceduralResourceSchema.SamplesTexture(op.Kind))
             .GroupBy(op => (int)op.Values[0]).OrderBy(slot => slot.Key)
             .Select(slot => (Slot: slot.Key, Producer: producer(slot.Key), Readers: slot))
-            .GroupBy(slot => slot.Producer is { } id ? (id, -1) : (Guid.Empty, slot.Slot))
-            .Select(texture => new ReadTexture(texture.First().Producer, texture.First().Slot, [.. texture.SelectMany(slot => slot.Readers)]))];
+            .GroupBy(slot => slot.Producer.Id is { } id ? (id, slot.Producer.Output, -1) : (Guid.Empty, null, slot.Slot))
+            .Select(texture => new ReadTexture(texture.First().Producer.Id, texture.First().Producer.Output, texture.First().Slot, [.. texture.SelectMany(slot => slot.Readers)]))];
 
     /// <summary>The compiled material as an engine runs it: each node that reads a texture names its place in <paramref name="textures"/>.</summary>
     internal static ProceduralRecipe WithEngineSlots(ProceduralRecipe compiled, IReadOnlyList<ReadTexture> textures)

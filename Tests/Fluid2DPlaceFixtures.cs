@@ -21,7 +21,7 @@ namespace LiberaFx.Tests;
 /// picture (its name), wet and dry (a point that shows water or the black background), moved (a point, then three others: the
 /// picture has changed since the one before it, and nearest to the first), brighter (a point whose red and green light, linear, is
 /// at least 1.2 times that of each of the others), even (a point whose light is within a tenth of that of each of the others),
-/// dim (a point, then a limit: its light is less).
+/// dim (a point, then a limit: its light is less), tier (a quality tier, then frames that go on playing with it).
 /// </summary>
 internal static class Fluid2DPlaceFixtures
 {
@@ -90,6 +90,7 @@ internal static class Fluid2DPlaceFixtures
         lines.Append("play place-flat-over.lfxp 6\npicture place-flat-over\n");
         Point("wet", true, (.5, .5));
         lines.Append("dim ").AppendJoin(' ', middle.Append(.5).Select(value => value.ToString("0.#####", CultureInfo.InvariantCulture))).Append('\n');
+        FluidMaterialFixtures.Write(directory, lines);
         // Two samples for the comparison of the engines' pictures: a plane that stands and one that lies.
         foreach (var (sample, frames, camera) in new[] { ("FluidSmoke", 150, "-1.8 1.2 -3.2 0 0 0 45"), ("FluidShallowWater", 60, "-7 6 -11 0 0 0 50") })
         {

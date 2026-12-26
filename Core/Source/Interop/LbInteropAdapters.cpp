@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstring>
 
 struct LiberaRibbonAdapter final {
     std::thread::id owner = std::this_thread::get_id();
@@ -335,7 +337,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(LiberaRend
     uint32_t index, LiberaProceduralResource* out)
 {
     const auto* resource = procedural(description, index);
-    if (!resource || !out || out->structSize < sizeof(LiberaProceduralResource)) return LIBERA_INVALID_ARGUMENT;
+    if (!resource || !out || out->structSize < offsetof(LiberaProceduralResource, textureOutputs)) return LIBERA_INVALID_ARGUMENT;
     const auto& definition = resource->definition;
     auto full = LiberaProceduralResource{};
     full.structSize = sizeof(full);
@@ -352,7 +354,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(LiberaRend
     full.textureProducers = reinterpret_cast<const uint8_t(*)[16]>(resource->textures.data());
     full.constant = resource->identity.empty() ? 0u : 1u;
     full.retainedBytes = resource->retainedBytes;
-    *out = full;
+    static_assert(sizeof(liberafx::draw::TextureOutput) == sizeof(*full.textureOutputs));
+    full.textureOutputs = reinterpret_cast<const uint32_t*>(resource->textureOutputs.data());
+    // A host built against an older header gets what its structure holds.
+    full.structSize = std::min<uint32_t>(out->structSize, sizeof(full));
+    std::memcpy(out, &full, full.structSize);
     return LIBERA_OK;
 }
 

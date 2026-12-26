@@ -49,10 +49,9 @@ FName TextureParameter(int32 slot)
     }();
     return names[slot];
 }
-UTexture2D* WhiteTexture()
+static UTexture2D* OnePixel(TStrongObjectPtr<UTexture2D>& kept, FColor color)
 {
-    static TStrongObjectPtr<UTexture2D> white;
-    if (!white.IsValid())
+    if (!kept.IsValid())
     {
         auto* texture = UTexture2D::CreateTransient(1, 1, PF_B8G8R8A8);
         if (!texture)
@@ -62,12 +61,22 @@ UTexture2D* WhiteTexture()
         texture->SRGB = false;
         auto& mip = texture->GetPlatformData()->Mips[0];
         auto* pixel = static_cast<FColor*>(mip.BulkData.Lock(LOCK_READ_WRITE));
-        *pixel = FColor::White;
+        *pixel = color;
         mip.BulkData.Unlock();
         texture->UpdateResource();
-        white.Reset(texture);
+        kept.Reset(texture);
     }
-    return white.Get();
+    return kept.Get();
+}
+UTexture2D* WhiteTexture()
+{
+    static TStrongObjectPtr<UTexture2D> white;
+    return OnePixel(white, FColor::White);
+}
+UTexture2D* ClearTexture()
+{
+    static TStrongObjectPtr<UTexture2D> clear;
+    return OnePixel(clear, FColor(0, 0, 0, 0));
 }
 namespace
 {
