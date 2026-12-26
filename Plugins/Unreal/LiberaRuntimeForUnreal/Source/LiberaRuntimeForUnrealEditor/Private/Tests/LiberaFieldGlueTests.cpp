@@ -312,6 +312,10 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
     if (TestTrue(TEXT("Pebble particle alive"), color(2, next)))
         TestTrue(TEXT("The removed Hand is gone"), closeTo(next.Z, 0) && closeTo(next.W, 0));
     for (auto *effect : effects) effect->Stop();
+    // #562: without effects the world still ages, so the Fields of the last frame are gone.
+    for (auto frame = 0; frame < 2; ++frame) FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+    const auto still = receiver->QueryAt(FVector(.5, 0, 0));
+    TestTrue(TEXT("The wind of a stopped effect is gone"), still.Count == 0 && still.Force.IsNearlyZero());
     return !HasAnyErrors();
 }
 #endif

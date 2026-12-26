@@ -171,6 +171,12 @@ func run() -> void:
 		return
 	for player in players:
 		player.stop()
+	# #562: without effects the world still ages, so the Fields of the last frame are gone.
+	for frame in 3:
+		await process_frame
+	wind = receiver.query_at(Vector3(0.5, 0, 0))
+	if not check(wind["count"] == 0 and wind["force"] == Vector3.ZERO, "The wind of a stopped effect is gone: " + str(wind)):
+		return
 	print("PASS: Godot Field Source / Receiver, physics events and external shapes match Unreal")
 	quit(0)
 

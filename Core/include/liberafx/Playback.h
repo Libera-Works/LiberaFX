@@ -72,12 +72,16 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectFrame {
 /* Owner thread; work on the game's threads is joined before returning. Results are
    per frame; preflight errors execute nothing. Host handles may occur once.
    worldDelta (finite, >= 0): the seconds of this frame, by which the world's own Fields age (Linger). It does not
-   depend on what a single effect catches up.
+   depend on what a single effect catches up. In a frame without effects call libera_effect_world_pass_time.
    workerThreads: a LiberaWorkerThreadsHandle (Playback.h, #251) or 0 for one thread. */
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_create(
     uint32_t maximumEffects, uint64_t workerThreads, LiberaEffectWorldHandle* outWorld);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(
     LiberaEffectWorldHandle world, LiberaEffectFrame* frames, uint32_t count, double worldDelta);
+/* A frame of the game (delta seconds, finite, >= 0) in which no effect advances: the Fields of the last advance are gone, and the
+   lingering wind ages. *outLeft 0: no wind is left; the call has nothing to do until an effect has advanced again. Owner thread. */
+LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_pass_time(
+    LiberaEffectWorldHandle world, double delta, uint32_t* outLeft);
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle world);
 /* #256 async advance: the calling thread becomes the world's owner (LIBERA_BUSY during an advance). Claim it on the task
    that advances and back on the game thread after waiting for that task; advance on the game thread a frame with a host

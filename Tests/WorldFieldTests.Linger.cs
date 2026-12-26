@@ -54,6 +54,83 @@ internal static partial class WorldFieldTests
             graph.Nodes.Where(node => node.ChildGraph is not null).SelectMany(node => Layers(node.ChildGraph!)).Prepend(graph);
     }
 
+    // #562: frames without an effect. The wind that an effect left ages in them until none is left, and the Fields of the last
+    // advance are gone. Both stood still, so an effect that started much later was pushed by the wind of the one before.
+    private static void VerifyWindAgesWithoutEffects(string libraryPath)
+    {
+        var library = NativeLibrary.Load(libraryPath);
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var world = 0ul;
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
+        try
+        {
+            var graph = ParticleSamples.Create("FieldExplosion");
+            var embers = graph.Nodes.Single(node => node.Name == "Embers").Id.ToByteArray(true);
+            var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+            Check(Export<CreateWorld>("libera_effect_world_create")(8, 0, out world));
+            var advance = Export<AdvanceWorld>("libera_effect_world_advance");
+            var passTime = Export<PassTime>("libera_effect_world_pass_time");
+            bool Left(double delta)
+            {
+                Check(passTime(world, delta, out var left));
+                return left != 0;
+            }
+            double Push(double centimetres)
+            {
+                var result = new LiberaFieldQueryResult();
+                Check(Export<QueryFields>("libera_effect_world_query_fields")(world, ["Libera.Wind"], 1, 0, 0, [50, centimetres, 50], ref UnrealBasisRef(), ref result));
+                return result.Force.Max(Math.Abs);
+            }
+            // The place of each particle after 60 frames: Gather, then a part of Blast, which lingers.
+            double[] Play()
+            {
+                Check(Export<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+                try
+                {
+                    for (var step = 0; step <= 60; ++step)
+                    {
+                        var frames = new[] { new EffectFrame { Host = host, Time = step / 60d, Delta = step == 0 ? 0 : 1 / 60d } };
+                        Check(advance(world, frames, 1, frames[0].Delta));
+                        Check(frames[0].Result);
+                    }
+                    Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, embers, out var alive));
+                    Require(alive == 900, $"The embers are there ({alive}).");
+                    var places = new double[alive * 3];
+                    for (var index = 0u; index < alive; ++index)
+                    {
+                        Check(Export<Particle>("libera_spawnable_host_cpu_particle_at")(host, embers, index, memory));
+                        for (var axis = 0; axis < 3; ++axis) places[index * 3 + axis] = CpuParticleSnapshotLayout.Lane(memory, axis);
+                    }
+                    return places;
+                }
+                finally { Export<Release>("libera_spawnable_host_release")(host); }
+            }
+            Require(!Left(1 / 60d), "A world without wind has nothing to age.");
+            var first = Play();
+            var blowing = Push(500);
+            Require(Left(0), "The effect is gone and its wind is still there.");
+            var still = Push(500);
+            Require(still > .01 && still < blowing, $"The Blast is gone with its effect, its wind is not ({blowing} to {still}).");
+            Require(Left(0) && Push(500) == still, "In a frame of 0 s (a paused game) no time passes.");
+            Require(!Play().SequenceEqual(first), "An effect that starts in the wind is pushed by it.");
+            var waited = 0;
+            while (Left(1 / 60d)) Require(++waited < 60 * 60, "The wind ends.");
+            Require(Push(500) == 0 && !Left(1 / 60d), "No wind is left, and it stays so.");
+            Require(Play().SequenceEqual(first), "After the wind the effect plays as the first time.");
+            Require(!Left(3600), "One very long frame ends the wind.");
+            Require(Play().SequenceEqual(first), "And after a very long frame too.");
+            Console.WriteLine($"Lingering wind of FieldExplosion without effects: gone after {waited / 60d:0.0} s.");
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+            if (world != 0) Export<ReleaseWorld>("libera_effect_world_release")(world);
+            NativeLibrary.Free(library);
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int PassTime(ulong world, double delta, out uint left);
+
     private static GraphSnapshot Gust(int shape, double radius, double[] half, double growth, double linger)
     {
         return Change(PreviewWind());

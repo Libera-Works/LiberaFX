@@ -179,7 +179,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 - **最初の advance。**最初の advance の前の Signal は `LIBERA_NOT_READY` です。
 - **状態。** `libera_spawnable_host_game_state` はビットを返します。非表示、凍結と、停止・終了中・終了済みのどれか 1 つです。すでに終わったエフェクトへの Stop と Finish は `LIBERA_OK` を返します。
 - **手動で進める。** 遠いエフェクトを間引くには、`libera_effect_world_advance` のほとんどのフレームで `LIBERA_FRAME_HOLD` を渡します。シミュレーションは動かず、Field はワールドに残ります。N フレームごとに `LIBERA_FRAME_ALL_STEPS` を渡し、たまった時間を `delta` に入れます。すべてのステップが動き、時間は捨てられません。ワールドなしなら `libera_spawnable_host_advance_by(host, seconds)` が同じことをします。1 回に渡せるのは 10 秒まで（`LIBERA_ADVANCE_BY_MAXIMUM_SECONDS`）です。25 秒前に始まったように再生するには、最初の advance の後に 3 回に分けて呼びます。
-- **ワールドの経過時間。** `libera_effect_world_advance` の最後の引数は、ワールドで過ぎた時間です。ふつうはフレームの経過時間を渡します。空間に残る World Field はこの時間で古くなり、1 つのエフェクトがまとめて進んだ時間には影響されません。
+- **ワールドの経過時間。** `libera_effect_world_advance` の最後の引数は、ワールドで過ぎた時間です。ふつうはフレームの経過時間を渡します。空間に残る World Field はこの時間で古くなり、1 つのエフェクトがまとめて進んだ時間には影響されません。エフェクトがないフレームでは、代わりに `libera_effect_world_pass_time(world, delta, &left)` を呼びます。`left` が 0 になったら、次の advance まで呼ばなくてかまいません。
 
 **固定ステップ** のエフェクトは、入力が同じ時刻に変わるなら、合計時間が同じであればどう分けて進めても同じパーティクルになります。固定ステップがなければ、長い advance は 1 つの長いステップになり、結果は変わります。
 

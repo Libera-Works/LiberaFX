@@ -241,7 +241,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
     impl.lastExecutingLanes = 0;
     if (!count)
     {
-        impl.fieldFrame.clear(); // nothing published, nothing to query
+        (void)passTime(worldDelta);
         return Result::Ok;
     }
     // Capture every instance before any of them runs, then bind consumers.
@@ -865,6 +865,24 @@ Result EffectWorld::setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexc
     {
         return Result::InsufficientWork;
     }
+}
+
+bool EffectWorld::passTime(double delta) noexcept
+{
+    auto &impl = *impl_;
+    if (impl.owner != std::this_thread::get_id() || impl.active) return true; // ask again
+    impl.fieldFrame.clear();
+    if (impl.linger.size() == 0) return false;
+    impl.linger.letGo();
+    try
+    {
+        impl.fieldFrame.settle(&impl.linger, std::isfinite(delta) && delta > 0 ? delta : 0.0);
+    }
+    catch (...)
+    {
+        impl.linger.clear();
+    }
+    return impl.linger.size() != 0;
 }
 
 const GlobalGameIo *EffectWorld::globalGameIo() const noexcept

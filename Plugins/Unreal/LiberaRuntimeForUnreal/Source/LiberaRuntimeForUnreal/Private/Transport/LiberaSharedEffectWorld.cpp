@@ -217,7 +217,7 @@ class FWorlds
         }
         States.Remove(world);
     }
-    void Tick(UWorld *world, ELevelTick, float)
+    void Tick(UWorld *world, ELevelTick, float deltaSeconds)
     {
         auto lifetime = States.FindRef(world);
         auto *state = lifetime.Get();
@@ -232,8 +232,11 @@ class FWorlds
             lifetime->bAdvanced = false;
             if (lifetime->bInFlight) return;
             // An effect that starts later does not hear what the game sent in a frame without effects.
-            if (!advanced && lifetime->GlobalStore && lifetime->Executor && lifetime->Executor->claimOwnerThread() == liberafx::Result::Ok)
-                lifetime->Executor->skipGlobalSignals();
+            if (!advanced && lifetime->Executor && lifetime->Executor->claimOwnerThread() == liberafx::Result::Ok)
+            {
+                if (lifetime->GlobalStore) lifetime->Executor->skipGlobalSignals();
+                if (!world->IsPaused()) (void)lifetime->Executor->passTime(deltaSeconds); // #562: the wind that effects left ages without them
+            }
             if (auto *globals = lifetime->Globals.Get()) globals->Deliver();
         };
         // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).

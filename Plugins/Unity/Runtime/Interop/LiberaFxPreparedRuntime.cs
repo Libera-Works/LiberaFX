@@ -201,6 +201,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_worker_threads_release(ulong threads);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_effect_world_pass_time(ulong world, double delta, out uint left);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_advance(ulong world, SharedEffectFrame* frames, uint count, double worldDelta);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_release(ulong world);

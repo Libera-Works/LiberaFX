@@ -173,7 +173,7 @@ All of these are in `GameIo.h` and `Playback.h`.
 - **First advance.** A Signal before the first advance returns `LIBERA_NOT_READY`.
 - **State.** `libera_spawnable_host_game_state` returns bits: hidden, frozen, and one of stopped, ending or finished. Stop and Finish on an effect that is already over return `LIBERA_OK`.
 - **Advance by hand.** To thin out far effects, give an effect `LIBERA_FRAME_HOLD` in most frames of `libera_effect_world_advance`: nothing is simulated, and its Fields stay in the world. In every Nth frame give it `LIBERA_FRAME_ALL_STEPS` with the time that piled up as `delta`: every step runs and no time is dropped. `libera_spawnable_host_advance_by(host, seconds)` does the same without a world. One call takes at most 10 seconds (`LIBERA_ADVANCE_BY_MAXIMUM_SECONDS`); to play as if the effect had started 25 seconds ago, call it three times after the first advance.
-- **World delta.** The last argument of `libera_effect_world_advance` is the time that passed in the world, normally your frame delta. Lingering World Fields age by it, whatever time a single effect catches up.
+- **World delta.** The last argument of `libera_effect_world_advance` is the time that passed in the world, normally your frame delta. Lingering World Fields age by it, whatever time a single effect catches up. In a frame without effects call `libera_effect_world_pass_time(world, delta, &left)` instead; once `left` is 0 you can leave it out until the next advance.
 
 With a **fixed step**, the same total time gives the same particles however you split it, as long as the inputs change at the same times. Without one, one long advance is one long step, and the result differs.
 

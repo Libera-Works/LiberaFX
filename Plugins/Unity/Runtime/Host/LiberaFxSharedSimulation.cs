@@ -30,6 +30,7 @@ namespace LiberaFx.Unity
         private int count;
         private ulong world, globals;
         private bool running;
+        private bool windLeft; // #562: an effect advanced, or its lingering wind is still there
         // World Field glue: the effects' host coordinates. #162: the first effect that joins the world sets it (Adopt,
         // before its first frame), so Field Sources and queries never use a default basis; each tick then takes it
         // from the first host that advances.
@@ -179,6 +180,9 @@ namespace LiberaFx.Unity
                 LiberaFxCpuSpriteBatches.FlushIfDirty(); // #265: a batched draw that left still changes its batch
                 // #290: an effect that starts later does not hear what the game sent in this frame.
                 if (world != 0 && globals != 0) NativeGlobals.libera_effect_world_skip_global_signals(world);
+                // #562: the wind that effects left ages without them; no call once it is gone.
+                if (world != 0 && windLeft)
+                    windLeft = PreparedNative.libera_effect_world_pass_time(world, Time.deltaTime, out var left) != NativeResult.Ok || left != 0;
                 return;
             }
             var valid = 0;
@@ -209,6 +213,7 @@ namespace LiberaFx.Unity
                 for (var index = 0; index < valid; ++index) worldDelta = Math.Max(worldDelta, frames[index].delta);
                 fixed (SharedEffectFrame* data = frames)
                     status = PreparedNative.libera_effect_world_advance(world, data, (uint)valid, worldDelta);
+                windLeft = true;
                 LastPhysicsEventCount = 0;
                 AfterBudgetAdvance(status == NativeResult.Ok ? valid : 0); // #233
                 if (status == NativeResult.Ok)

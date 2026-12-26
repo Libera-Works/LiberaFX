@@ -118,6 +118,7 @@ class LiberaSharedEffectWorld final : public Node {
     // World Field glue (world-layers.md §8): the effects' coordinates, taken from the players that advance.
     CoordinateBasis basis_ = CoordinateBasis::godot();
     bool mixedBasisWarned_ = false; // #162: one world = one basis
+    bool steppedByCaller_ = false;  // #562: the last effects were stepped by advance_now, which has its own time
     // #233 (LiberaFxGodotPlayerBudget.cpp): the profile the budget came from (player id, its revision) and the views.
     uint64_t budgetPlayer_ = 0, budgetRevision_ = UINT64_MAX;
     bool budgeted_ = false; // that profile limits something

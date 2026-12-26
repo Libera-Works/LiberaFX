@@ -167,10 +167,19 @@ namespace LiberaFx.Unity.Editor
                     Next(3);
                     return;
                 }
+                if (stage == 3)
+                {
+                    var gone = Color(2);
+                    report += $"After removing the Hand {gone}\n";
+                    Require(Near(gone.z, 0) && Near(gone.w, 0), "The removed Hand is gone: " + report);
+                    foreach (var effect in effects) effect.Stop();
+                    Next(4);
+                    return;
+                }
                 EditorApplication.update -= Check;
-                var gone = Color(2);
-                report += $"After removing the Hand {gone}\n";
-                Require(Near(gone.z, 0) && Near(gone.w, 0), "The removed Hand is gone: " + report);
+                // #562: without effects the world still ages, so the Fields of the last frame are gone.
+                var still = receiver.QueryAt(new Vector3(.5f, 0, 0));
+                Require(still.count == 0 && still.force == Vector3.zero, $"The wind of a stopped effect is gone: count {still.count}, force {still.force:F6}.");
                 File.WriteAllText(ResultPath, report + "PASS: Unity Field Source / Receiver, physics events and external shapes match Unreal\n");
                 Finish(null);
             }

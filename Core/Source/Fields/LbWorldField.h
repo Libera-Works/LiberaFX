@@ -644,6 +644,11 @@ class LingerGrid final
   public:
     explicit LingerGrid(double cell = 1) : cell_(cell) {}
     double cell() const noexcept { return cell_; }
+    // No Field blows any more: every cell fades from the next step on.
+    void letGo() noexcept
+    {
+        for (auto &row : rows_) row.held = 0;
+    }
     std::size_t size() const noexcept { return cells_; } // cells that hold wind
     void clear() noexcept;
     // #419: the wind of another grid on top of this one's. offset: where the other's origin is in this grid's space, to

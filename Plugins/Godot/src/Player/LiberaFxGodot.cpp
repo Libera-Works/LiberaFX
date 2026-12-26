@@ -97,7 +97,7 @@ void LiberaSharedEffectWorld::_exit_tree()
         if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(id))) player->stopUnlessBack(true);
 }
 
-void LiberaSharedEffectWorld::_process(double)
+void LiberaSharedEffectWorld::_process(double delta)
 {
     processedFrame_ = godot::Engine::get_singleton()->get_process_frames();
     askLeftTree();
@@ -109,10 +109,14 @@ void LiberaSharedEffectWorld::_process(double)
         if (cpu_sprite_batches::dirty(this)) cpu_sprite_batches::flush(this);
         // #290: an effect that starts later does not hear what the game sent in this frame.
         if (world_ && globals_) world_->skipGlobalSignals();
+        // #562: the wind that effects left ages without them, in the time that effects have. A caller that steps effects itself
+        // (_advance_together) has its own time.
+        if (world_ && !steppedByCaller_ && !get_tree()->is_paused()) (void)world_->passTime(delta);
         LiberaFxGlobals::get_singleton()->deliver(); // what effects sent that advanced on their own, or that are gone
         return;
     }
     pending_.swap(ready_);
+    steppedByCaller_ = false;
     // #125: a place that wakes this frame draws, and counts as a camera, from this frame on. Before the hosts are collected: a
     // place takes the screen's size, and a handler of `resized` may stop, restart or free any effect.
     LiberaFxViewPlace::updateAll();
@@ -230,6 +234,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& pla
         for (const auto& entry : entries)
             if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(entry.player)))
                 frames[entry.frame].scene = sceneOf(*player);
+    steppedByCaller_ = true;
     const auto status = world_->advance(frames.data(), frames.size(), frames.empty() ? 0 : delta);
     physics_.clear();
     if (status == Result::Ok) {

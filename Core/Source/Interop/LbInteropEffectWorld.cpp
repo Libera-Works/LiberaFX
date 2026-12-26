@@ -113,6 +113,19 @@ int32_t LIBERA_INTEROP_CALL libera_spawnable_host_execution_capabilities(uint64_
                                 return LIBERA_OK;
                             });
 }
+int32_t LIBERA_INTEROP_CALL libera_effect_world_pass_time(LiberaEffectWorldHandle handle, double delta, uint32_t *outLeft)
+{
+    if (!outLeft || !std::isfinite(delta) || delta < 0) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            const auto found = effectWorlds.find(handle);
+            if (found == effectWorlds.end()) return LIBERA_INVALID_HANDLE;
+            if (found->second.owner != std::this_thread::get_id()) return LIBERA_BUSY;
+            *outLeft = found->second.world->passTime(delta) ? 1u : 0u;
+            return LIBERA_OK;
+        });
+}
 int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(LiberaEffectWorldHandle handle, LiberaEffectFrame *frames,
                                                       uint32_t count, double worldDelta)
 {

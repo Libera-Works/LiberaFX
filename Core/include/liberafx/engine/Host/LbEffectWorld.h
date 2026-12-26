@@ -133,6 +133,9 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // A frame of the game in which no effect advances: its global Signals pass by unheard, as they do for a paused effect.
     // Without this an effect that starts later hears them. Owner thread, between advances.
     void skipGlobalSignals() noexcept;
+    // #562: a frame of the game (delta seconds) in which no effect advances. The Fields of the last advance are gone, and the lingering
+    // wind ages. False: no wind is left, so the next such frame has nothing to do until an effect advances. Owner thread.
+    bool passTime(double delta) noexcept;
     // #289 (docs/design/instance-tags-and-time.md): game-tag operations on the instances this world keeps: every host it
     // advanced, until the host is released to a pool or destroyed. Owner thread, between advances. findByGameTags
     // writes up to capacity hosts and sets count to every match. applyGameTagOperation acts on the hosts that match
