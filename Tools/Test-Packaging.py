@@ -79,7 +79,8 @@ def make_repository(root: Path) -> Path:
         'Plugins/Unity/GPU-USAGE.txt': '', 'Plugins/Unity/Runtime/LiberaFx.Unity.asmdef': '{}',
         'Plugins/Unity/Editor/LiberaFx.Unity.Editor.asmdef': '{}', 'Plugins/Unity/Editor/Tests/T.cs': '', 'Plugins/Unity/Samples~/One/One.unity': '',
         packaging.UNREAL_INSTALLER: '', 'Plugins/Godot/samples/one/one.tscn': '',
-        **{f'Plugins/Godot/{item}': '' for item in godot.items if item != 'samples'},
+        # A folder of the real addon is a folder here too.
+        **{f'Plugins/Godot/{item}' + ('/one.gdshader' if (paths.REPOSITORY / 'Plugins/Godot' / item).is_dir() else ''): '' for item in godot.items if item != 'samples'},
         **{f'Tools/Packaging/Unity/{Path(place).name}.meta': 'guid' for place in (*unity.required.values(), *unity.optional.values())}})
     git(root.parent, 'init', '-q', str(root))
     git(root, 'add', '-A', '-f')
@@ -251,6 +252,7 @@ def copy_ready(repository: Path, folder: Path) -> None:
     wrong('native Windows x64 DLL', 'liberafx/bin/liberafx_godot.dll', None, godot)
     wrong('Not a 64-bit x86 ELF', 'liberafx/bin/libliberafx_godot.so', MAC, godot)
     wrong('file of the Godot addon', 'liberafx/shaders/params/lodfade.gdshaderinc', None, godot)
+    wrong('file of the Godot addon', 'liberafx/shaders/post_process/one.gdshader', None, godot)
     wrong('scene in the samples', 'liberafx/samples/one/one.tscn', None, godot)
 
 

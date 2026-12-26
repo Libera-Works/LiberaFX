@@ -217,8 +217,11 @@ def check_godot(folder: Path) -> None:
     wanted = packaging.COPY_READY['Godot']
     if not any((folder / 'samples').rglob('*.tscn')):
         raise PackagingFailed(f"Missing scene in the samples of the Godot addon: {folder / 'samples'}")
-    for name in ('VERSION.json', 'LICENSE', *(item for item in wanted.items if item != 'samples'), 'liberafx.gdextension'):
-        need_file(folder / name, 'file of the Godot addon')
+    source = folder.parent / 'Source/Plugins/Godot'
+    for item in ('VERSION.json', 'LICENSE', *(item for item in wanted.items if item != 'samples'), 'liberafx.gdextension'):
+        inside = [file.relative_to(source) for file in (source / item).rglob('*') if file.is_file()] if (source / item).is_dir() else [item]
+        for name in inside or [item]:
+            need_file(folder / name, 'file of the Godot addon')
     text = (folder / 'liberafx.gdextension').read_text(encoding='utf-8')
     if not re.search(r'entry_symbol\s*=\s*"liberafx_godot_init"', text):
         raise PackagingFailed('liberafx.gdextension lacks entry_symbol = "liberafx_godot_init".')
