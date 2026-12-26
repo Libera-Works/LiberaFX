@@ -212,7 +212,7 @@ internal static class StageTrialTests
         {
             if (!Alive) return;
             if (!(F("Lifetime") > 0)) { Alive = false; return; }
-            _state["Age"] = Four([Bits(F("Age") + (float)delta)]);
+            if (_program.Kernels[1].Writes.All(write => write.Attribute != "Age")) _state["Age"] = Four([Bits(F("Age") + (float)delta)]);
             if (F("Age") >= F("Lifetime")) { Alive = false; return; }
             Step("update", time, delta, null);
             if (!(F("Lifetime") > 0) || F("Age") >= F("Lifetime")) Alive = false;

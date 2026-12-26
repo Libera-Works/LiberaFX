@@ -60,7 +60,7 @@ public static partial class GpuKernelGroups
         nodes.Add(new() { Id = "born_none", Op = GpuOp.Constant, Type = GpuType.Float, Value = [0] });
         var first = Add("first", GpuOp.GreaterThan, GpuType.Bool, "born_flag", "born_none");
         var delta = Add("delta", GpuOp.Select, GpuType.Float, first, "born_none", "born_step");
-        var age = Add("age", GpuOp.Select, GpuType.Float, first, "born_none", "born_aged");
+        var age = Add("age", GpuOp.Add, GpuType.Float, "born_aged", delta); // a kernel that writes Age counts it itself
         var instead = update.Nodes.Where(node => node is { Op: GpuOp.ReadUniform, Uniform: "deltaTime" } or { Op: GpuOp.ReadAttribute, Attribute: "Age" })
             .ToDictionary(node => node.Id, node => node.Uniform is null ? age : delta, StringComparer.Ordinal);
         string To(string id) => instead.GetValueOrDefault(id, id);
