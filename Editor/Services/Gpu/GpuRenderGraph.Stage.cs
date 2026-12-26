@@ -36,7 +36,9 @@ public static partial class GpuRenderGraph
                 var definition = GraphNodeDefinition.ByKind[node.Kind];
                 if (sources.TryGetValue(node.Id, out var source)) { Of(node).Output(Coerce(source.Node, Of(node).Type)); continue; }
                 if (!IsCompare(node) && IsSignal(node, definition)) continue;
-                Translate(Of(node), definition);
+                var t = Of(node);
+                if (CpuParticleSchema.Name(node.Kind) == "Add" && t.Source("a") is { } seed && _types[seed] == GpuType.UInt) t.Output(Emit(GpuOp.Add, GpuType.UInt, [seed, t.Whole("b")]));
+                else Translate(t, definition);
             }
 
             // The cards that write, in the order the Signal reaches them. Every value was read before: the last write stays.
@@ -72,7 +74,7 @@ public static partial class GpuRenderGraph
                         foreach (var edge in incoming[node.Id])
                             if (edge.TargetPortId is { } pin and not "signal")
                             {
-                                var (attribute, type) = StageAttribute(pin) ?? throw new InvalidDataException($"stage output pin '{pin}'");
+                                var (attribute, type) = StageAttribute(pin) ?? Own(node, pin) ?? throw new InvalidDataException($"stage output pin '{pin}'");
                                 Write(attribute, type, t.Input(pin, type), condition);
                             }
                         break;
@@ -141,6 +143,9 @@ public static partial class GpuRenderGraph
             _ when pin.StartsWith("custom", StringComparison.Ordinal) && int.TryParse(pin.AsSpan(6), out var slot) => ($"Custom_{slot}", GpuType.Float),
             _ => null
         };
+
+        private static (string, GpuType)? Own(GraphNodeSnapshot node, string pin) => ParticleAttributeSchema.Read(node.Parameters)
+            .FirstOrDefault(item => ParticleAttributeSchema.PinId(item.Name) == pin) is { } own ? (own.Name, own.Type == "Bool" ? GpuType.Float : PortType(own.Type, node.Name)) : null;
 
         private string StageRead(string attribute, GpuType type)
         {

@@ -98,8 +98,8 @@ internal static class EmitShapeLowering
         for (var index = 0; index < nodes.Count; index++)
         {
             var node = nodes[index];
-            if (node.KindDomain == "GpuParticle") nodes[index] = Gpu(node, find);
-            else if (node.ChildGraph is { } child) nodes[index] = node with { ChildGraph = Graph(child, find) };
+            if (node.KindDomain == "GpuParticle") nodes[index] = node = Gpu(node, find);
+            if (node.ChildGraph is { } child) nodes[index] = node with { ChildGraph = Graph(child, find) };
         }
         foreach (var node in nodes.Where(node => node.Kind.Value == EmitShapes.NodeKind).ToArray())
         {

@@ -47,7 +47,7 @@ public static class SelectLowering
         }
         var (suffix, width) = definition.PortType switch
         {
-            "FloatX2" => ("Vector2", 2), "FloatX3" => ("Vector3", 3), "FloatX4" => ("Vector4", 4), "Color" => ("Color", 4),
+            "FloatX2" => ("Vector2", 2), "FloatX3" => ("Vector3", 3), "FloatX4" or "Location" => ("Vector4", 4), "Color" => ("Color", 4),
             "Float" or "Bool" => ("Float", 1), _ => ("Matrix", 0)
         };
         var parameter = suffix == "Float" ? "float" : suffix.ToLowerInvariant();

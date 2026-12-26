@@ -18,7 +18,7 @@ public sealed class GpuKernelsToNodesStep : IConversionStep
         var program = Program(node)!;
         var kernels = program["kernels"]!.AsArray().ToDictionary(kernel => (string)kernel!["id"]!, kernel => kernel!.AsObject(), StringComparer.Ordinal);
         if (kernels.Count != 2 || !kernels.ContainsKey("spawn") || !kernels.ContainsKey("update")) throw new CouldNotConvertException("it has other kernels than Spawn and Update");
-        var inside = node["ChildGraph"]!.AsObject();
+        if (node["ChildGraph"] is not JsonObject inside) node["ChildGraph"] = inside = new() { ["Nodes"] = new JsonArray(), ["Connections"] = new JsonArray() };
         var nodes = inside["Nodes"]!.AsArray();
         var owner = Guid.Parse((string)node["Id"]!);
         JsonObject? Group(Guid id) => nodes.FirstOrDefault(item => Guid.TryParse((string?)item!["Id"], out var one) && one == id)?.AsObject();

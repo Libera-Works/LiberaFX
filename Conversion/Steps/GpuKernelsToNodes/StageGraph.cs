@@ -115,7 +115,7 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
                 Give(Of(inputs[1]), compare, "b", 1, false);
                 return new(1, null, compare, "condition", true);
             case "Select":
-                var select = Add("Select", "Select", KernelNodes.PortType(KernelNodes.Width(type)), [KernelNodes.Parameter("inputCount", 2, "int")]);
+                var select = Add("Select", "Select", "Float", [KernelNodes.Parameter("inputCount", 2, "int")]);
                 Wire(Of(inputs[0]), select, "index");
                 Give(Of(inputs[1]), select, "in1", KernelNodes.Width(type), KernelNodes.Width(type) == 1);
                 Give(Of(inputs[2]), select, "in0", KernelNodes.Width(type), KernelNodes.Width(type) == 1);

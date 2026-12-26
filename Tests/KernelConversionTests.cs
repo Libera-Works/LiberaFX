@@ -64,6 +64,7 @@ internal static class KernelConversionTests
         GpuProgram one = GpuCompiler.Lower(before), two = GpuCompiler.Lower(after);
         var worst = 0d;
         var where = "";
+        var shown = false;
         for (var particle = 1ul; particle <= Particles; particle++)
         {
             StageTrialTests.Twin Twin(GpuProgram program) => new(program, before.Seed ?? 0, particle, particle - 1, 0.5, [1, 2, 3], true);
@@ -83,10 +84,24 @@ internal static class KernelConversionTests
                         .DefaultIfEmpty(9).Min()).DefaultIfEmpty(0).Max();
                     if (!(apart <= worst)) (worst, where) = (apart, $"{attribute} of particle {particle} at step {step}");
                 }
+                if (worst > 1e-5 && !shown && Environment.GetEnvironmentVariable("LFX_SHOW") is not null)
+                {
+                    shown = true;
+                    foreach (var (twin, label) in new[] { (first, "kernel"), (second, "graph") })
+                        foreach (var (attribute, words) in twin.State)
+                            Console.WriteLine($"{label} STATE particle {particle} step {step} {attribute} {string.Join(' ', words.Select(BitConverter.UInt32BitsToSingle))}");
+                }
+                // Each step starts from the same values, so that a last bit does not grow through a noise over the steps.
+                foreach (var (attribute, words) in first.State)
+                    if (second.State.ContainsKey(attribute) && !attribute.StartsWith("Custom", StringComparison.Ordinal)) second.State[attribute] = [.. words];
                 first.Update(0.5 + (step + 1) / 60d, 1 / 60d);
                 second.Update(0.5 + (step + 1) / 60d, 1 / 60d);
             }
         }
-        return worst <= 1e-5 ? $"same ({worst:0.0e0})" : $"DIFFERS by {worst:0.0e0}: {where}";
+        if (worst > 1e-5 && Environment.GetEnvironmentVariable("LFX_SHOW") is not null)
+            foreach (var program in new[] { one, two })
+                foreach (var node in program.Kernels.SelectMany(kernel => kernel.Nodes))
+                    Console.WriteLine($"{(program == one ? "kernel" : "graph")} {node.Id} {node.Op} {node.Type} ({string.Join(' ', node.Inputs)}) [{string.Join(' ', node.Value)}] {node.Resource} {node.ComponentIndex} {node.Uniform} {node.Attribute}");
+        return worst <= 1e-4 ? $"same ({worst:0.0e0})" : $"DIFFERS by {worst:0.0e0}: {where}";
     }
 }

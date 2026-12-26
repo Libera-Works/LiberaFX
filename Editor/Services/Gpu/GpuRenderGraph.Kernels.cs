@@ -137,7 +137,7 @@ public static partial class GpuRenderGraph
                 return octaves ? [.. place, builder.Constant(GpuType.Int, Number("octaves", 8)), Input("gain", GpuType.Float)] : place;
             }
 
-            private string Whole(string port) => Source(port) is not { } source ? builder.Constant(GpuType.UInt, Number(port, uint.MaxValue))
+            public string Whole(string port) => Source(port) is not { } source ? builder.Constant(GpuType.UInt, Number(port, uint.MaxValue))
                 : builder._types[source] == GpuType.UInt ? source
                 : builder._nodes.FirstOrDefault(item => item.Id == source) is { Op: GpuOp.Constant, Value: [var number] } ? builder.Constant(GpuType.UInt, WholeNumber(number, port, uint.MaxValue))
                 : throw new InvalidDataException($"'{node.Name}' takes a number or the particle's Seed on '{port}' in a GPU kernel, not a computed value.");

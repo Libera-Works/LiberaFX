@@ -31,7 +31,7 @@ internal static class KernelNodes
     private static readonly Dictionary<string, (string Kind, string[] Pins)> Numbers = new(StringComparer.Ordinal)
     {
         ["Sin"] = ("Sin", ["a"]), ["Cos"] = ("Cos", ["a"]), ["Pow"] = ("Pow", ["a", "b"]), ["Exp"] = ("Exp", ["a"]), ["Sqrt"] = ("Sqrt", ["a"]), ["Sign"] = ("Sign", ["a"]),
-        ["Floor"] = ("Floor", ["a"]), ["Saturate"] = ("Saturate", ["a"]), ["Clamp"] = ("Clamp", ["a", "b", "c"]), ["Smoothstep"] = ("Smoothstep", ["a", "b", "c"])
+        ["Floor"] = ("Floor", ["a"]), ["Saturate"] = ("Saturate", ["a"]), ["Clamp"] = ("Clamp", ["a", "b", "c"]), ["Smoothstep"] = ("Smoothstep", ["b", "c", "a"])
     };
 
     private static readonly Dictionary<string, (string Kind, int Width)> Noises = new(StringComparer.Ordinal)

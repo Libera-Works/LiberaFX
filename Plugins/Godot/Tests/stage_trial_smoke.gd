@@ -32,6 +32,50 @@ func run() -> void:
 	quit(0)
 
 
+# Two runs step by step, as arrays of the CPU's form: where the distance of a particle grows by more than ten times in one step, its
+# way before and after. And how far two CPU runs go apart when the origin of the fields is moved by a millionth.
+func ways(name: String, what: String, one: Array, two: Array) -> void:
+	var before := 1e-6
+	for n in mini(one.size(), two.size()):
+		var other := {}
+		for k in two[n].size() / 10:
+			other[int(two[n][k * 10])] = place(two[n], k)
+		var worst := 0.0
+		var id := 0
+		for k in one[n].size() / 10:
+			var who := int(one[n][k * 10])
+			if other.has(who) and place(one[n], k).distance_to(other[who]) > worst:
+				worst = place(one[n], k).distance_to(other[who])
+				id = who
+		print("WAY\t%s\t%s\tstep %d\tworst %s of id %d" % [name, what, n, worst, id])
+		if worst > before * 10:
+			for m in range(maxi(0, n - 3), mini(one.size(), n + 2)):
+				print("JUMP\t%s\t%s\tid %d step %d\t%s\t%s" % [name, what, id, m, of(one[m], id), of(two[m], id)])
+		before = maxf(before, worst)
+
+
+func place(looks_at: PackedFloat64Array, k: int) -> Vector3:
+	return Vector3(looks_at[k * 10 + 1], looks_at[k * 10 + 2], looks_at[k * 10 + 3])
+
+
+func of(looks_at: PackedFloat64Array, id: int) -> Array:
+	for k in looks_at.size() / 10:
+		if int(looks_at[k * 10]) == id:
+			var at := place(looks_at, k)
+			return ["%.7f %.7f %.7f" % [at.x, at.y, at.z], "from the origin %.7f" % at.length()]
+	return []
+
+
+func as_cpu(read: Dictionary) -> PackedFloat64Array:
+	var state: PackedByteArray = (read["state"] as PackedFloat32Array).to_byte_array()
+	var out := PackedFloat64Array()
+	for slot in int(read["capacity"]):
+		if GpuParticles.alive(state, slot):
+			var at := GpuParticles.position(state, slot)
+			out.append_array([slot + 1, at.x, at.y, at.z, 0, 0, 0, 0, 0, 0])
+	return out
+
+
 func play(path: String, gpu: bool) -> Variant:
 	var bytes := FileAccess.get_file_as_bytes(path)
 	if gpu:
@@ -51,6 +95,11 @@ func pair(name: String) -> void:
 	# One after the other: two that play together would gather each other's World Fields.
 	var cpu := await looks("res://stage-trial/%s-cpu.lfxp" % name, system)
 	var gpu := await looks("res://stage-trial/%s-gpu.lfxp" % name, "")
+	if few:
+		ways(name, "gpu", cpu, gpu.map(as_cpu))
+		var moved := "res://stage-trial/%s-moved.lfxp" % name
+		if FileAccess.file_exists(moved):
+			ways(name, "moved", cpu, await looks(moved, system))
 	var first := true
 	for n in mini(cpu.size(), gpu.size()):
 		var apart: float = compare(name, "step %d" % n if few else ["early", "late"][n], cpu[n], gpu[n], first)
