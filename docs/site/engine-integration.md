@@ -235,7 +235,8 @@ converts and blends in gamma, so colours differ (see
 [Engine differences](engine-differences.md#notes)).
 
 The first time a project uses a GPU shader of LIBERA FX in the editor, Unity
-compiles every kernel of that shader. Unity keeps the result in the project's
+compiles every kernel of that shader. In a new project this takes about a minute for the first effect and
+several minutes for the first GPU particles, and the editor does not answer meanwhile: let it finish. Unity keeps the result in the project's
 `Library` folder, so later plays and the first player build use it again and do
 not wait for the same kernels. Deleting `Library` makes the next use compile
 them once more.
