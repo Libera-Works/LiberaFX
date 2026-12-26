@@ -259,6 +259,17 @@ groups, also with a value that is not finite.
 | --- | --- | --- |
 | 6.7 | 4.8 | 2.7 |
 
+In the engine, on a quiet PC (Godot 4.8 Forward+, 1200 frames, 2026-12-26), median ms:
+
+| | Before | After |
+| --- | --- | --- |
+| whole frame, the dome in view | 4.07 | 2.45 |
+| whole frame, the camera looks away | 4.08 | 0.78 |
+| ribbon update on the CPU | 3.68 | 1.65 |
+
+The dome as shipped has fewer points and takes 2.24 ms a frame, 1.38 ms of it (on the CPU, beside the GPU's 1.79 ms) for the ribbon. The rest
+of the effect's CPU work is below 0.1 ms, so the drawing on the GPU now decides the time of the frame.
+
 ### Fix 2b: CPU sprites through the GPU sprite path
 
 Decision (2026-12-16, the user): CPU sprites are drawn through each engine's GPU sprite path, in all three engines.
@@ -696,6 +707,16 @@ groups one world after another) for one launcher, ms per frame. New phases: `ins
   starts once for each block, however few particles are in it. This is not changed here.
 - **The 101 ns against 37.5 above are the time of `advance` alone.** The table saves almost nothing there (18 instructions a
   world), so it does not answer that gap.
+- **Time, on a quiet PC** (2026-12-26, one thread, `advance` alone, ns a particle):
+
+  | Worlds | 16 particles | 48 particles | 256 particles |
+  | --- | --- | --- | --- |
+  | 1 | 37.5 | 25.0 | 16.0 |
+  | 100 | 37.1 | 23.3 | 15.6 |
+  | 2240 | 36.6 | 23.5 | 18.2 |
+
+  One world of 4,096 particles: 13.5. So the number of worlds hardly matters, and a particle in a small world costs about 1.7 times
+  as much as one in a large world. The 101 and 37.5 above were taken with another measurement; the same cases are at 23.5 and 13.5 now.
 
 ### Step 3: the instance's Effect Graph and the pump (#276)
 

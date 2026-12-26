@@ -139,6 +139,8 @@ The bundled `CpuRibbonFaceCamera.lfxproj` (particles), `CpuPointSetTopology.lfxp
 
 Open `CpuScanDome.lfxproj`: about 800 points on a ball, joined by thin lines, open around the player and sway. Its lines never come or go while it moves:
 
+![CpuScanDome: a dome of thin blue lines and small lights stands on a grey floor](images/samples/CpuScanDome.jpg)
+
 1. The points rest. The shape is an **Even Sphere** that a **Noise** makes uneven, and **Surface Edges** joins its points along its edges. No line crosses another.
 2. The movement is in the Render Graphs. Each point is moved as it is drawn, by a function of its **Local Position** and the **Time**.
 3. A Direct Ribbon draws the lines, and one CPU particle for each point draws the joints. The nodes that move a point are the same in both Render Graphs. Change them in both, or the lines leave their joints.
