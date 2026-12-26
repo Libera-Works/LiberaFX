@@ -1460,10 +1460,10 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 9,
+      "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "2962cfb01e2f379fb4534a18368f9e77067e3d1024beb5fad8ba99f9ed40967b",
+      "textHash": "f722de40d7564e9cc2f75501db307c1d3c437d34acd68a9b502c7dc17b6f6d75",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute"
       ],
@@ -1496,11 +1496,6 @@
         {
           "name": "Events",
           "engineName": "_Events",
-          "slot": -1
-        },
-        {
-          "name": "Trace",
-          "engineName": "_Trace",
           "slot": -1
         },
         {
@@ -1584,13 +1579,13 @@
           "slot": -1
         },
         {
-          "name": "TracePass",
-          "engineName": "_TracePass",
+          "name": "SpawnRange",
+          "engineName": "_SpawnRange",
           "slot": -1
         },
         {
-          "name": "TraceCount",
-          "engineName": "_TraceCount",
+          "name": "Reserved",
+          "engineName": "_Reserved",
           "slot": -1
         },
         {

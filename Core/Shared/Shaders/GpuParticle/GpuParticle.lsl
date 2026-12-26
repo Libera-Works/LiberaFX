@@ -1,6 +1,6 @@
 // The GPU particle simulation interpreter. Shared operations come from GpuInterpreterCore.lsl;
 // this kernel adds particle attributes (with custom attributes), emitter globals,
-// World Fields (op 54; fluids and Flow Maps too), Scene Depth (op 55/56) and the recorded-frame trace.
+// World Fields (op 54; fluids and Flow Maps too) and Scene Depth (op 55/56).
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 LIBERA_DECLARATIONS
@@ -173,28 +173,6 @@ uint4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickne
     return asuint(float4(touching && normalSpeed < 0.0 ? bounced : velocity, 0.0));
 }
 
-// The recorded-frame trace (Trace: per slot passes, births; [2 * capacity] failure flags).
-bool LiberaGpuTraceAdmission(uint capacity)
-{
-    return capacity != 0u && LIBERA_CONST(TraceCount) == capacity + 1u;
-}
-void LiberaGpuTraceFail(uint capacity)
-{
-    LIBERA_ATOMIC_OR(Trace, capacity * 2u, 1u);
-}
-void LiberaGpuTraceBirth(uint i, uint capacity)
-{
-    if (LIBERA_ATOMIC_ADD(Trace, i * 2u + 1u, 1u) != 0u) LiberaGpuTraceFail(capacity);
-}
-void LiberaGpuTraceComplete(uint i, uint capacity)
-{
-    // Not a queue fence. A later consumer still needs an API/UAV barrier.
-    DeviceMemoryBarrier();
-    uint tracePass = LIBERA_CONST(TracePass);
-    uint previous = LIBERA_ATOMIC_COMPARE_EXCHANGE(Trace, i * 2u, tracePass - 1u, tracePass);
-    if (tracePass == 0u || previous != tracePass - 1u) LiberaGpuTraceFail(capacity);
-}
-
 // #175 GPU Event Points: header word 14 = 1 when an Event Points set reads this system.
 bool LiberaGpuRecordsEvents()
 {
@@ -363,7 +341,7 @@ float4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
 
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (and CustomData, #278 pools);
 // sim.local its index in its own ring.
-void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
+void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
 {
     uint capacity = LIBERA_CONST(Capacity);
     uint local = sim.local;
@@ -380,7 +358,6 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim, bool tracing)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
         if (!bornNow || LiberaParticleGetAlive(p)) return;
-        if (tracing) LiberaGpuTraceBirth(i, capacity);
         if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
@@ -538,13 +515,9 @@ LIBERA_KERNELS
 
 void SimulateMain(uint3 id)
 {
-    uint capacity = LIBERA_CONST(Capacity);
-    bool tracing = LIBERA_CONST(TraceCount) != 0u;
-    if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
-    uint i = !tracing && LIBERA_CONST(TracePass) == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
+    uint i = LIBERA_CONST(SpawnRange) == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
     if (i == 0xffffffffu) return;
-    LiberaGpuRunParticle(i, LiberaGpuLoadStep(i), tracing);
-    if (tracing) LiberaGpuTraceComplete(id.x, capacity);
+    LiberaGpuRunParticle(i, LiberaGpuLoadStep(i));
 }
 
 // #212: one thread decides this step's range (docs/design/gpu-event-spawn.md §3; Core gpu_event_spawn::prepare).

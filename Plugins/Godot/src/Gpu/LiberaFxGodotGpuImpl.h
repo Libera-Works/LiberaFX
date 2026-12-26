@@ -44,7 +44,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     GpuPointSetPipelines pointSetPipelines; // Created only when a program publishes a Point Set (#140).
     GpuEventSpawnPipeline eventSpawnPipeline; // Created only when a program spawns per GPU event (#212).
     GpuBlendPipeline blendPipeline; // Created only for a fixed-step package (#250 render interpolation).
-    std::array<godot::RID, 2> standIns{}; // Zeroed WorldFieldData and Trace buffers.
+    godot::RID emptyWorldFields; // zeroed
     godot::RID fieldSampler;
     godot::RID emptyField;
     godot::PackedByteArray parameters;

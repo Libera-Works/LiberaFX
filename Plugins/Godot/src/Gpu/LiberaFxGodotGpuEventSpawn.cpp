@@ -45,13 +45,13 @@ auto createSpawnState(RenderingDevice& device, const Emitter& emitter) -> RID
 auto recordPrepareSpawn(RenderingDevice& device, std::int64_t list, const GpuEventSpawnPipeline& pipeline, Emitter& emitter,
     EmitterResources& resourceOwner, PackedByteArray& parameters, std::uint32_t count, const RID& interpreterPipeline) -> bool
 {
-    if (emitter.eventSpawnPerEvent == 0 || !pipeline.ready() || !pipeline.standIns || !resourceOwner.spawnState.is_valid() ||
+    if (emitter.eventSpawnPerEvent == 0 || !pipeline.ready() || !pipeline.emptyWorldFields || !resourceOwner.spawnState.is_valid() ||
         !interpreterPipeline.is_valid() || !resourceOwner.kernelResources[0].storage.is_valid())
         return false;
     // The set follows the World Field buffer (a regrown buffer frees the old set with it).
     if (!resourceOwner.prepareSpawnUniforms.is_valid() || !device.uniform_set_is_valid(resourceOwner.prepareSpawnUniforms))
         resourceOwner.prepareSpawnUniforms = gpu_runtime_detail::createKernelUniforms(device, pipeline.shader, pipeline.fieldSampler,
-            pipeline.emptyField, *pipeline.standIns, resourceOwner, resourceOwner.kernelResources[0].storage);
+            pipeline.emptyField, *pipeline.emptyWorldFields, resourceOwner, resourceOwner.kernelResources[0].storage);
     if (!resourceOwner.prepareSpawnUniforms.is_valid()) return false;
     const auto take = emitter.eventSpawnTake ? event_spawn::kLbEventSpawnTakeEvents : 0u;
     emitter.eventSpawnTake = false;

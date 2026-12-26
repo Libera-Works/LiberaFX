@@ -256,10 +256,7 @@ PackageGpuRenderer::Impl::~Impl()
     };
     auto error = String{};
     runOnRenderThread([&]() {
-        for (const auto& buffer : standIns)
-        {
-            release(buffer);
-        }
+        release(emptyWorldFields);
         release(fieldSampler);
         release(emptyField);
         return Result::Ok;

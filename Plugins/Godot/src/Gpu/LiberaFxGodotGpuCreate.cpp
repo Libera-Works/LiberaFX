@@ -234,27 +234,22 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
             if (!impl->fieldSampler.is_valid() || !impl->emptyField.is_valid())
                 return fail(error, "Could not create native generated-field sampling bindings", Result::NotReady);
             if (const auto made = impl->createPrograms(package.fixedStepRate != 0, error); made != Result::Ok) return made;
-            for (auto& standIn : impl->standIns)
-            {
-                auto zero = PackedByteArray{};
-                zero.resize(32);
-                zero.fill(0);
-                standIn = impl->device->storage_buffer_create(32, zero);
-                if (!standIn.is_valid())
-                {
-                    return fail(error, "Could not create GPU particle stand-in buffers", Result::NotReady);
-                }
-            }
+            auto zero = PackedByteArray{};
+            zero.resize(32);
+            zero.fill(0);
+            impl->emptyWorldFields = impl->device->storage_buffer_create(32, zero);
+            if (!impl->emptyWorldFields.is_valid())
+                return fail(error, "Could not create GPU particle stand-in buffers", Result::NotReady);
             impl->eventSpawnPipeline.fieldSampler = impl->fieldSampler; // #212
             impl->eventSpawnPipeline.emptyField = impl->emptyField;
-            impl->eventSpawnPipeline.standIns = &impl->standIns;
+            impl->eventSpawnPipeline.emptyWorldFields = &impl->emptyWorldFields;
             if (impl->parameters.resize(kLbPushConstantBytes) != godot::OK) {
                 return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
             }
             for (auto& emitter : impl->emitters) {
                 impl->activeCapacity += emitter.capacity;
                 result = setupEmitter(*impl->device, impl->shader, impl->publishShader, impl->publishPipeline,
-                    impl->fieldSampler, impl->emptyField, impl->renderShader, impl->standIns, emitter, error);
+                    impl->fieldSampler, impl->emptyField, impl->renderShader, impl->emptyWorldFields, emitter, error);
                 if (result == Result::Ok) {
                     result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.drawParticles(), emitter.capacity,
                         emitter.topologyDraws, emitter.topologies, error);

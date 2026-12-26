@@ -6,12 +6,12 @@
   // Binding budget (docs/design/gpu-particles.md "Binding budget"; recount before adding a resource):
   //   read-only buffers (SRV, kind "buffer"): Instructions, WorldFieldData, FieldMappings, Instances = 4
   //   textures (SRV): FlowMap0-3 = 4 (limit gpu-texture-slots: at most 4 texture reads per GPU Particle program)
-  //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Trace, Events, SpawnState = 6
-  //   Unreal SM5: 9 of 64 SRVs, 6 of 8 UAVs. Unity D3D11: 6 of 8 UAVs, 9 of 128 SRVs. Godot: 15 storage/sampler bindings.
+  //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Events, SpawnState = 5
+  //   Unreal SM5: 9 of 64 SRVs, 5 of 8 UAVs. Unity D3D11: 5 of 8 UAVs, 9 of 128 SRVs. Godot: 14 storage/sampler bindings.
   // A buffer the kernel only reads is a "buffer" (SRV); only buffers it writes are "rwBuffer" (UAV).
   "schemaVersion": 1,
   "id": "gpu-particle",
-  "version": 9,
+  "version": 10,
   "fingerprint": true,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
@@ -30,8 +30,6 @@
     // slot i as it died; a copy's alive word is the mask of its event names (#347; 1 without names). The runtime clears the buffer (zeros, or the ClearEvents kernel)
     // before a frame's first step, after that frame's Point Set snapshot read it.
     { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true },
-    // Execution trace of a recorded frame, two words per slot (passes, births); [2 * Capacity] = failure flags.
-    { "name": "Trace", "kind": "rwBuffer", "type": "uint" },
     // Four rows per texture slot, for Scene Depth: effect space to view space (rows 0-2), then (P00, P11, depth scale, 1 / width).
     // 35 rows: 4 x 4 slot rows (slots 0-3), then at 16 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
     // Discontinuity rows, per frame from the Effect Graph (render configuration gpuDiscontinuity):
@@ -67,11 +65,11 @@
     // #213: particles born before this frame (mod 2^32); a particle's id is SpawnTotal + its place in the range + 1.
     { "name": "SpawnTotal", "type": "uint" },
     { "name": "WorldFieldWordCount", "type": "uint" },
-    // One-based pass of a recorded frame; TraceCount = Trace entries (pairs), 0 when nothing is traced. #309
-    // (docs/design/gpu-live-particles.md): without a trace, TracePass 0xffffffff = a Spawn dispatch over the spawn ranges
-    // only, thread n the n-th spawn (Instances mode: row 7.y of a slot is its first thread); 0 = one thread per slot.
-    { "name": "TracePass", "type": "uint" },
-    { "name": "TraceCount", "type": "uint" },
+    // #309 (docs/design/gpu-live-particles.md): 0xffffffff = a Spawn dispatch over the spawn ranges only, thread n the
+    // n-th spawn (Instances mode: row 7.y of a slot is its first thread); 0 = one thread per slot.
+    { "name": "SpawnRange", "type": "uint" },
+    // Free: engines send 0. It keeps EmitterPosition at 48.
+    { "name": "Reserved", "type": "uint" },
     // #109: the live quality tier + 1 (1 Low .. 5 Cinematic); 0 = not provided, read as High. Fills the
     // padding before EmitterPosition, so the block stays 128 bytes.
     { "name": "QualityTier", "type": "uint" },

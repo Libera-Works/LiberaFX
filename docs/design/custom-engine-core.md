@@ -22,7 +22,6 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 
 | Item | Where |
 |---|---|
-| GPU verification host interop moved from `Plugins/Unity/Native` into Core | `Core/Source/Interop/LbInteropGpuVerification.cpp` |
 | Package metadata (target engine, version, template / Game I/O port counts, flags) | `libera_package_read_info`, `Package.h`; Unity importer uses it |
 | Pool options carry the per-host limits (`maxActivePerTemplate`, `memoryBudgetBytesPerTemplate`; 0 = default) | `LiberaSpawnableHostPoolOptions` |
 | C++20 build option | `Core/CMakeLists.txt` |

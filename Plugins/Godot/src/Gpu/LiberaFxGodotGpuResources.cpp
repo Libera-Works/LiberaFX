@@ -260,7 +260,7 @@ auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t
 }
 
 auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const std::array<RID, 2>& standIns, const EmitterResources& resourceOwner,
+    const RID& emptyField, const RID& emptyWorldFields, const EmitterResources& resourceOwner,
     const RID& packet) -> RID
 {
     auto bindings = TypedArray<RDUniform>{};
@@ -268,22 +268,21 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
     bindings.append(storageUniform(1, resourceOwner.customStorage));
     bindings.append(storageUniform(2, resourceOwner.registers));
     bindings.append(storageUniform(3, packet));
-    bindings.append(storageUniform(4, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : standIns[0]));
+    bindings.append(storageUniform(4, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : emptyWorldFields));
     bindings.append(storageUniform(5, resourceOwner.events));
-    bindings.append(storageUniform(6, standIns[1]));
-    bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage));
-    bindings.append(storageUniform(8, resourceOwner.fieldMappingStorage)); // #274 Instances: not read by one system
+    bindings.append(storageUniform(6, resourceOwner.fieldMappingStorage));
+    bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage)); // #274 Instances: not read by one system
     for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
         bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
             resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
     }
-    bindings.append(storageUniform(13, resourceOwner.spawnState)); // #212 SpawnState
+    bindings.append(storageUniform(12, resourceOwner.spawnState)); // #212 SpawnState
     return device.uniform_set_create(bindings, shader, 0);
 }
 
 auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const std::array<RID, 2>& standIns, EmitterResources& resourceOwner) -> bool
+    const RID& emptyField, const RID& emptyWorldFields, EmitterResources& resourceOwner) -> bool
 {
     // A new Scene Depth texture (W7c): rebind the kernels.
     if (resourceOwner.sceneDepthStale)
@@ -294,7 +293,7 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
             if (kernel.uniforms.is_valid() && device.uniform_set_is_valid(kernel.uniforms)) device.free_rid(kernel.uniforms);
             kernel.uniforms = RID{};
             if (!kernel.storage.is_valid()) continue;
-            kernel.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, standIns, resourceOwner, kernel.storage);
+            kernel.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, emptyWorldFields, resourceOwner, kernel.storage);
             if (!kernel.uniforms.is_valid()) return false;
         }
     }
@@ -315,7 +314,7 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
         for (auto& kernel : resourceOwner.kernelResources)
         {
             if (!kernel.storage.is_valid()) continue;
-            kernel.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, standIns, resourceOwner, kernel.storage);
+            kernel.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, emptyWorldFields, resourceOwner, kernel.storage);
             if (!kernel.uniforms.is_valid()) return false;
         }
     }
@@ -333,7 +332,7 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
 
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
     const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
-    const std::array<RID, 2>& standIns, Emitter& emitter, String& error) -> Result
+    const RID& emptyWorldFields, Emitter& emitter, String& error) -> Result
 {
     auto& resourceOwner = emitter.particleResources();
     auto initial = PackedByteArray{};
@@ -408,7 +407,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         return fail(error, "Could not allocate field mappings", Result::NotReady);
     }
-    // #175: the Event Points copies (cleared before every frame's first step), or one zeroed copy for binding 6.
+    // #175: the Event Points copies (cleared before every frame's first step), or one zeroed copy for binding 5.
     resourceOwner.eventCopies = 0;
     for (const auto& publish : emitter.pointSetPublishes)
         if (gpu_point_set::eventKinds(publish.events) != 0) resourceOwner.eventCopies = std::max(resourceOwner.eventCopies, gpu_point_set::publishCopies(publish.events));
@@ -432,7 +431,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         if (!resources.storage.is_valid()) {
             return fail(error, "Could not upload LGPK packet " + kernel.id, Result::NotReady);
         }
-        resources.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, standIns, resourceOwner, resources.storage);
+        resources.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, emptyWorldFields, resourceOwner, resources.storage);
         if (!resources.uniforms.is_valid()) {
             return fail(error, "Could not bind LGPK packet " + kernel.id, Result::NotReady);
         }
@@ -789,7 +788,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitt
     const auto count = step.count;
     const auto localDelta = double{step.delta};
     // gpu-particle push constants (std430, 128 bytes): Capacity, SpawnStart, SpawnCount, DeltaTime,
-    // Time, EmitterSeed, SpawnTotal (#213), WorldFieldWordCount, TracePass, TraceCount, QualityTier (#109, tier + 1),
+    // Time, EmitterSeed, SpawnTotal (#213), WorldFieldWordCount, SpawnRange, Reserved, QualityTier (#109, tier + 1),
     // EmitterPosition at 48, EmitterRows at 64. The spawn range wraps around the ring in one dispatch.
     // Simulation is emitter-local (EmitterPosition stays zero); the authored Matrix applies only to presentation.
     auto* parameters = uniforms.ptrw();

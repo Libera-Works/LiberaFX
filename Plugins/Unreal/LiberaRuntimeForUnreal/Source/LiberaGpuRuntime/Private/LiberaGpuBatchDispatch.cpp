@@ -134,7 +134,6 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
         ++passes;
         return buffer;
     };
-    auto trace = standIn(4, 2, TEXT("LiberaGpu.NoExecutionTrace"));
     auto events = standIn(liberafx::gpu::kLbGpuParticleRowBytes, liberafx::gpu::kLbGpuParticleRows, TEXT("LiberaGpu.NoEvents"));
     auto spawnState = standIn(4, liberafx::gpu::event_spawn::kLbEventSpawnStateWords, TEXT("LiberaGpu.NoSpawnState"));
     auto shader = TShaderMapRef<FLiberaGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel));
@@ -151,9 +150,8 @@ void DispatchRange(FRHICommandListImmediate& commandList, const FLiberaGpuPool& 
         parameters->LiberaGpuInstructions = graph.CreateSRV(graph.RegisterExternalBuffer(leader.Programs[step.Index]));
         parameters->LiberaGpuEvents = graph.CreateUAV(events);
         parameters->LiberaGpuSpawnState = graph.CreateUAV(spawnState);
-        parameters->LiberaGpuTrace = graph.CreateUAV(trace);
-        parameters->LiberaGpuTracePass = spawn && liveOnly ? liberafx::gpu_batch::kLbSpawnRangePass : 0u;
-        parameters->LiberaGpuTraceCount = 0;
+        parameters->LiberaGpuSpawnRange = spawn && liveOnly ? liberafx::gpu_batch::kLbSpawnRangePass : 0u;
+        parameters->LiberaGpuReserved = 0;
         parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
         parameters->LiberaGpuWorldFieldWordCount = 0;
         parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();

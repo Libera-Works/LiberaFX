@@ -2,7 +2,7 @@
 // package: LiberaFxGodotGpuPool.h) step together, one dispatch per kernel over a range of a chunk's slots, with each
 // instance's values (spawn range, seed, delta, time, quality tier, emitter rows, field rows) as data in the Instances
 // rows. The particles live in the chunk, so nothing is copied; rows of slots without a step this round stay zero and
-// the shader leaves those slots alone. Systems that cannot join (gpu_batch::Fallback, trace, World Field data, a Fluid
+// the shader leaves those slots alone. Systems that cannot join (gpu_batch::Fallback, World Field data, a Fluid
 // 3D grid, not pooled) keep their own dispatches.
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"
@@ -61,12 +61,12 @@ struct GpuBatchCandidate
 // The joining emitters of one player grouped by pool chunk (groups of 2 or more), their steps prepared (advancing their
 // spawn state) and their rows uploaded; `batched[i]` marks the emitters recorded here. Outside a compute list.
 auto prepareGpuBatches(godot::RenderingDevice& device, const godot::RID& shader, const godot::RID& fieldSampler,
-    const godot::RID& emptyField, const std::array<godot::RID, 2>& standIns, std::vector<Emitter>& emitters,
+    const godot::RID& emptyField, const godot::RID& emptyWorldFields, std::vector<Emitter>& emitters,
     double elapsed, double delta, double spawnPerSecond, std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool;
 // prepareGpuBatches over any systems (the world scope: every player's), groups of at least `minimum`; `batched[i]`
 // marks the candidates recorded here. Appends to `rounds`.
 auto prepareGpuBatchCandidates(godot::RenderingDevice& device, const godot::RID& shader, const godot::RID& fieldSampler,
-    const godot::RID& emptyField, const std::array<godot::RID, 2>& standIns, const std::vector<GpuBatchCandidate>& candidates,
+    const godot::RID& emptyField, const godot::RID& emptyWorldFields, const std::vector<GpuBatchCandidate>& candidates,
     std::size_t minimum, std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool;
 // Inside the compute list (interpreter pipeline bound): one spawn and one update dispatch per round.
 void recordGpuBatches(godot::RenderingDevice& device, std::int64_t list, godot::PackedByteArray& pushConstants,

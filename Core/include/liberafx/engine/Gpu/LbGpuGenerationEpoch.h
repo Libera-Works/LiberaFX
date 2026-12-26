@@ -7,22 +7,6 @@
 
 namespace liberafx::gpu {
 
-// Private adapter receipt scope/nonce allocator. Zero is permanent exhaustion.
-// No GPU publication or stable particle ID is allocated on the CPU here.
-inline auto allocateRecordedNonce() noexcept -> std::uint64_t
-{
-    static auto sequence = std::atomic<std::uint64_t>{0};
-    auto previous = sequence.load(std::memory_order_relaxed);
-    while (previous < std::uint64_t(std::numeric_limits<std::int64_t>::max()))
-    {
-        if (sequence.compare_exchange_weak(previous, previous + 1, std::memory_order_relaxed))
-        {
-            return previous + 1;
-        }
-    }
-    return 0;
-}
-
 // CPU admission/revocation only. Neither this counter nor a shared_ptr is a
 // GPU completion proof. Zero is terminal; never wrap back into an old ticket.
 class GenerationEpoch final {

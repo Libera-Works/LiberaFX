@@ -70,7 +70,7 @@ auto endGpuWorldBatch() -> Result
         state.rounds.clear();
         auto batched = std::vector<bool>{};
         if (!prepareGpuBatchCandidates(device, state.context.shader, state.context.fieldSampler, state.context.emptyField,
-                state.context.standIns, state.candidates, 1, state.rounds, batched))
+                state.context.emptyWorldFields, state.candidates, 1, state.rounds, batched))
             return Result::NotReady;
         if (!state.rounds.empty())
         {

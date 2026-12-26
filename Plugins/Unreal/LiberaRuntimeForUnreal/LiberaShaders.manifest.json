@@ -1479,10 +1479,10 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 9,
+      "moduleVersion": 10,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "94b437ddd2b0d5948f38e7a0d21ce8a14d6121a26e0711c58906e79afc1a44cd",
+      "textHash": "a2fab1c7a1e70b20eabbe388bb3d52f0bac0d82928709e26bd0ecaeb4b418590",
       "bindings": [
         {
           "name": "Particles",
@@ -1512,11 +1512,6 @@
         {
           "name": "Events",
           "engineName": "LiberaGpuEvents",
-          "slot": -1
-        },
-        {
-          "name": "Trace",
-          "engineName": "LiberaGpuTrace",
           "slot": -1
         },
         {
@@ -1600,13 +1595,13 @@
           "slot": -1
         },
         {
-          "name": "TracePass",
-          "engineName": "LiberaGpuTracePass",
+          "name": "SpawnRange",
+          "engineName": "LiberaGpuSpawnRange",
           "slot": -1
         },
         {
-          "name": "TraceCount",
-          "engineName": "LiberaGpuTraceCount",
+          "name": "Reserved",
+          "engineName": "LiberaGpuReserved",
           "slot": -1
         },
         {

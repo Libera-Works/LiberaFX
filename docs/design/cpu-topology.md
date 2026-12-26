@@ -8,9 +8,8 @@ For paths, ribbon geometry, and CPU particle style alignment, see
 
 Who uses what (2026-12-22, #372):
 
-- `buildRibbon`, `buildPaths`, `resetSequential` and `updateSequential` are the CPU reference of the GPU verification
-  (`LbGpuVerificationTopology.h`): the C calls `libera_gpu_verification_topology_prepare` and
-  `libera_gpu_verification_ribbon_copy` that Unity uses, and the same class in the Unreal and Godot plugins.
+- `buildRibbon`, `buildPaths`, `resetSequential` and `updateSequential` are Core's own builders with their tests, for a
+  C++ host. No engine calls them (the verification of recorded GPU frames that did is gone, #574).
 - What an effect draws comes from the Topology graph's own code
   (`Core/Source/Renderer/Ribbon/LbRibbonTopology*.cpp` and the GpuTopology shaders).
 

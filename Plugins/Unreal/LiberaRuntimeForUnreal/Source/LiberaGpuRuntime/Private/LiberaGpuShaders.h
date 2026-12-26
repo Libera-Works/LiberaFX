@@ -87,8 +87,6 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuWorldFieldData)
         // #175 GPU Event Points: 2 x capacity particle copies when the packets record events; a stand-in otherwise.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuEvents)
-        // A stand-in: nothing is traced.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTrace)
         // #212 SpawnState (16 words): the ring PrepareSpawn decides; a stand-in without an event spawn.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuSpawnState)
         // Four rows per texture slot (effect space to uv / normalized volume), then the six #128 Owner
@@ -110,8 +108,8 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER(uint32, LiberaGpuEmitterSeed)
         SHADER_PARAMETER(uint32, LiberaGpuSpawnTotal)
         SHADER_PARAMETER(uint32, LiberaGpuWorldFieldWordCount)
-        SHADER_PARAMETER(uint32, LiberaGpuTracePass)
-        SHADER_PARAMETER(uint32, LiberaGpuTraceCount)
+        SHADER_PARAMETER(uint32, LiberaGpuSpawnRange)
+        SHADER_PARAMETER(uint32, LiberaGpuReserved)
         SHADER_PARAMETER(uint32, LiberaGpuQualityTier)
         SHADER_PARAMETER(FVector4f, LiberaGpuEmitterPosition)
         SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuEmitterRows, [4])

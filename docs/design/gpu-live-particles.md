@@ -107,10 +107,9 @@ only the builds that marked it.
 
 ## 5. The kernels
 
-**Simulate.** The 128-byte constant block is full (Godot's push constants). `TracePass` has no meaning while `TraceCount`
-is 0, and all engines send 0 then. It becomes the thread mapping of an untraced dispatch: 0 all slots (today), `0xffffffff`
-the spawn range (§6), any other value the first word of the list's entries. Recorded frames trace every slot and keep the
-full dispatch. The list is one more read-only buffer; the writable ones stay at 6 (the limit is 8). One kernel stays one
+**Simulate.** The 128-byte constant block (Godot's push constants) has one free word (`Reserved`). `SpawnRange` is the thread
+mapping of a dispatch: 0 all slots (today), `0xffffffff`
+the spawn range (§6), any other value the first word of the list's entries. The list is one more read-only buffer; the writable ones stay at 5 (the limit is 8). One kernel stays one
 kernel: no more shader variants to compile.
 
 **Render Graph.** Its constants have room for two words (the system's first-entry word, 0 = full; the first word of the
@@ -125,9 +124,9 @@ systems; no result depends on it, so stage 2 measures both and keeps the faster.
 For a host range, dispatch `ceil(SpawnCount / 64)` groups and let thread n take slot `(SpawnStart + n) mod Capacity`. In a
 pool, the free words of each system's last Instances row hold where its threads begin, and a thread finds its system by
 binary search. No spawns in a round: no dispatch, as Godot does today. A range decided on the GPU (#212) keeps the full
-dispatch, and so does a recorded frame, which counts every slot.
+dispatch.
 
-Built: `TracePass` `0xffffffff` (`kLbSpawnRangePass`), row 7.y = the system's first thread; Core's
+Built: `SpawnRange` `0xffffffff` (`kLbSpawnRangePass`), row 7.y = the system's first thread; Core's
 `gpu_batch::assignSpawnThreads` / `spawnThread` are the reference. `SetGpuLiveOnly(false)` (Unreal),
 `_test_set_gpu_live_only(false)` (Godot) and `LiberaGpuPool.LiveOnly = false` (Unity) bring back a thread per slot for
 comparisons, and the dispatch counts include thread groups. The tests of the GPU children compare both, single and pooled, also

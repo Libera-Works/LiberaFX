@@ -1,13 +1,12 @@
-// Copies particles word by word: the previous and the drawn particles of a fixed-step effect (#250, LiberaGpuParticleRuntime.Blend.cs, CopyParticles).
+// Copies particles and their own variables word by word: the previous and the drawn particles of a fixed-step effect (#250, LiberaGpuParticleRuntime.Blend.cs).
 #pragma kernel CopyParticles
+#pragma kernel CopyWords
 
 #include "LiberaGpuLayout.generated.hlsl"
 StructuredBuffer<uint4> SourceParticles; // rows of 16 bytes
 RWStructuredBuffer<uint4> TargetParticles;
 StructuredBuffer<uint> SourceWords;
 RWStructuredBuffer<uint> TargetWords;
-StructuredBuffer<uint4> SourceVectors;
-RWStructuredBuffer<uint4> TargetVectors;
 uint Elements;
 uint FirstElement;
 uint SourceFirst; // #278: the source's first element (a pool slot), 0 for a buffer of its own

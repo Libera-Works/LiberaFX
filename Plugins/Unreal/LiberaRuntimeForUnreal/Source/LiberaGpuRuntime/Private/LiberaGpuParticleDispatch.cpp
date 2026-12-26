@@ -192,9 +192,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
     }
     auto shader = TShaderRef<FLiberaGpuInterpreterCS>(TShaderMapRef<FLiberaGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)));
-    // The interpreter declares a trace buffer; nothing is traced (LiberaGpuTraceCount = 0).
-    auto traceBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2), TEXT("LiberaGpu.NoExecutionTrace"));
-    AddClearUAVPass(graph, graph.CreateUAV(traceBuffer), 0u); ++GLiberaGpuPasses;
     // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none). #140: only the
     // words before the GPU Point Set regions are uploaded; the scope's sources install their snapshots there.
     auto worldFieldWords = 0u;
@@ -295,9 +292,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuInstructions = graph.CreateSRV(program);
             parameters->LiberaGpuEvents = graph.CreateUAV(events);
             parameters->LiberaGpuSpawnState = graph.CreateUAV(spawnState);
-            parameters->LiberaGpuTrace = graph.CreateUAV(traceBuffer);
-            parameters->LiberaGpuTracePass = 0;
-            parameters->LiberaGpuTraceCount = 0;
+            parameters->LiberaGpuSpawnRange = 0;
+            parameters->LiberaGpuReserved = 0;
             parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
             parameters->LiberaGpuWorldFieldWordCount = worldFieldWords;
             parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
@@ -335,7 +331,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             auto threads = uint32(Capacity);
             if (GLiberaGpuLiveOnly && step.Kind == TEXT("Spawn") && !eventSpawn)
             {
-                parameters->LiberaGpuTracePass = liberafx::gpu_batch::kLbSpawnRangePass;
+                parameters->LiberaGpuSpawnRange = liberafx::gpu_batch::kLbSpawnRangePass;
                 threads = liberafx::gpu_batch::spawnThreads(count, uint32(Capacity));
             }
             ++GLiberaGpuPasses;

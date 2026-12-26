@@ -36,7 +36,7 @@ inline constexpr std::uint32_t kLbFieldMappingRows = 35;
 // SpawnCount of a batched dispatch (SpawnStart then holds the number of slots).
 inline constexpr std::uint32_t kLbBatchedSpawnCount = 0xfffffffeu;
 
-// #309 (docs/design/gpu-live-particles.md §6): TracePass of an untraced Spawn dispatch over the spawn ranges only.
+// #309 (docs/design/gpu-live-particles.md §6): SpawnRange of a Spawn dispatch over the spawn ranges only.
 inline constexpr std::uint32_t kLbSpawnRangePass = 0xffffffffu;
 
 // Threads of a range's Spawn dispatch: one a spawn (a range never holds a slot twice).

@@ -9,8 +9,6 @@
 #include <cstddef>
 #include <cstring>
 #include <iterator>
-#include "GpuVerificationHostTests.h"
-#include "GpuVerificationTopologyTests.h"
 #include <iostream>
 
 int main() {
@@ -62,13 +60,6 @@ int main() {
     }
 
     // CPU admission/revocation only; these checks make no GPU fence claim.
-    const auto nonceA = allocateRecordedNonce();
-    const auto nonceB = allocateRecordedNonce();
-    if (nonceA == 0 || nonceB <= nonceA)
-    {
-        std::cerr << "Private GPU receipt nonces must be nonzero and nonrepeating\n";
-        return 1;
-    }
     auto epoch = std::make_shared<GenerationEpoch>();
     auto unrelated = std::make_shared<GenerationEpoch>();
     const auto first = captureGeneration(epoch);
@@ -95,11 +86,6 @@ int main() {
     if (first.isCurrent() || second.isCurrent() || closed.isCurrent() || !other.isCurrent())
     {
         std::cerr << "GPU source close reopened or invalidated an unrelated scope\n";
-        return 1;
-    }
-    if (!verifyGpuHostTransactions() || !verifyGpuLifecycleTopology())
-    {
-        std::cerr << "Private GPU Host VM transaction contract mismatch\n";
         return 1;
     }
     // #182: the engines' GPU Emitter Delta (LbGpuEmitterDelta.h) equals the CPU Emitter Input's delta

@@ -28,7 +28,7 @@ struct GpuEventSpawnPipeline {
     godot::RID shader, pipeline;
     // Borrowed from the renderer for the PrepareSpawn uniform sets.
     godot::RID fieldSampler, emptyField;
-    const std::array<godot::RID, 2>* standIns = nullptr;
+    const godot::RID* emptyWorldFields = nullptr;
     auto ready() const -> bool { return pipeline.is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
 };

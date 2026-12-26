@@ -84,7 +84,7 @@ static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<floa
 // push constants).
 inline constexpr auto& kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticleSimulate;
 inline constexpr auto& kLbRenderGraphSource = liberafx::gpu::shaders::kLbGpuRenderGraph;
-constexpr auto kLbFlowMapBinding = 9;
+constexpr auto kLbFlowMapBinding = 8;
 constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
 // QualityTier at 144 (#109, tier + 1, 0 = not provided), ParticleBase at 148, FinishTime and FinishProgress at 152 (#290), ViewProjection at 160 (#124, effect space),
@@ -145,17 +145,17 @@ auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t;
 
 // The simulation kernel's uniform set: storage 0..7 and the flow-map samplers.
 auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const std::array<RID, 2>& standIns, const EmitterResources& resourceOwner,
+    const RID& emptyField, const RID& emptyWorldFields, const EmitterResources& resourceOwner,
     const RID& packet) -> RID;
 
 // Uploads the staged World Field words, growing the buffer (and rebinding both kernels) when needed.
 auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const std::array<RID, 2>& standIns, EmitterResources& resourceOwner) -> bool;
+    const RID& emptyField, const RID& emptyWorldFields, EmitterResources& resourceOwner) -> bool;
 
-// standIns: zeroed WorldFieldData and Trace buffers for kernels that do not use them.
+// emptyWorldFields: a zeroed WorldFieldData buffer for kernels that do not use it.
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
     const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
-    const std::array<RID, 2>& standIns, Emitter& emitter, String& error) -> Result;
+    const RID& emptyWorldFields, Emitter& emitter, String& error) -> Result;
 
 // Main thread, each frame after publishParticles: the depth picture and its mapping for the Scene Depth slots of this frame.
 auto updateFieldMappings(Emitter& emitter, godot::Node3D* root, const godot::Transform3D& consumer, String& error) -> Result;

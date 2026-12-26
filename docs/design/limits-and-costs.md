@@ -203,8 +203,8 @@ The test is `liberafx_spawnable_host_pool_tests --steady <package>`: 240 frames 
 
 ## GPU
 
-The GpuParticle kernel binds 4 UAVs (Particles, CustomData, Registers, Trace) and 8 SRVs (Instructions, WorldFieldData,
-FieldMappings, Instances as read-only `buffer`s, plus FlowMap0-3). That is 8 of Unreal's 64 SRVs and 4 of
+The GpuParticle kernel binds 5 UAVs (Particles, CustomData, Registers, Events, SpawnState) and 8 SRVs (Instructions, WorldFieldData,
+FieldMappings, Instances as read-only `buffer`s, plus FlowMap0-3). That is 8 of Unreal's 64 SRVs and 5 of
 Unity D3D11's 8 UAVs, so there is room for a counter buffer later; the live GPU count is not read back yet (guard
 `gpu-particle-counts`) and GPU capacity is the authored capacity. A GPU Particle reads at most 4 textures
 (`gpu-texture-slots`, compile error `TextureSlots`): today only Scene Depth

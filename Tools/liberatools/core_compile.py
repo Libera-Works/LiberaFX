@@ -45,7 +45,7 @@ LEFT_OUT = {'liberafx_fluid3d_events_tests': 'it takes over 30 s alone, longer t
             'liberafx_fluid3d_water_tests': 'it takes 95 to over 120 s on a busy machine, all the others together 20 s'}
 THREADS = 'it starts threads, and a web page has none'
 LEFT_OUT_OF_THE_WEB = {
-    **{f'liberafx_{name}_tests': THREADS for name in ('execution_debugger', 'scope_record', 'stop', 'state_signal', 'gpu_verification_interop',
+    **{f'liberafx_{name}_tests': THREADS for name in ('execution_debugger', 'scope_record', 'stop', 'state_signal',
         'prepared_execution', 'metaball_surface', 'render_queue', 'spawnable_host_pool', 'profile_recorder', 'thread_provider', 'runtime',
         'deliveries', 'view_boxes')},
     **{f'liberafx_{name}_generated': 'it runs a Python program and no Core' for name in ('gpu_layout', 'vm_operations', 'vm_formulas')},

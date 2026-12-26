@@ -1549,10 +1549,10 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 9,
+      "moduleVersion": 10,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
-      "textHash": "4d164fc37695f829435c9f954c53e4b696ce3a2b885859d877fc923ad83b6d1a",
+      "textHash": "77bef1c3a83850323b43c1fbd8d55108a62351a2a6dca9eecf0f75e4b2f9689c",
       "sources": [
         "src/Gpu/Shaders/LiberaGpuParticle.cpp"
       ],
@@ -1588,44 +1588,39 @@
           "slot": 5
         },
         {
-          "name": "Trace",
-          "engineName": "_Trace",
-          "slot": 6
-        },
-        {
           "name": "FieldMappings",
           "engineName": "_FieldMappings",
-          "slot": 7
+          "slot": 6
         },
         {
           "name": "Instances",
           "engineName": "_Instances",
-          "slot": 8
+          "slot": 7
         },
         {
           "name": "FlowMap0",
           "engineName": "_FlowMap0",
-          "slot": 9
+          "slot": 8
         },
         {
           "name": "FlowMap1",
           "engineName": "_FlowMap1",
-          "slot": 10
+          "slot": 9
         },
         {
           "name": "FlowMap2",
           "engineName": "_FlowMap2",
-          "slot": 11
+          "slot": 10
         },
         {
           "name": "FlowMap3",
           "engineName": "_FlowMap3",
-          "slot": 12
+          "slot": 11
         },
         {
           "name": "SpawnState",
           "engineName": "_SpawnState",
-          "slot": 13
+          "slot": 12
         },
         {
           "name": "Capacity",
@@ -1668,13 +1663,13 @@
           "slot": -1
         },
         {
-          "name": "TracePass",
-          "engineName": "pc.TracePass",
+          "name": "SpawnRange",
+          "engineName": "pc.SpawnRange",
           "slot": -1
         },
         {
-          "name": "TraceCount",
-          "engineName": "pc.TraceCount",
+          "name": "Reserved",
+          "engineName": "pc.Reserved",
           "slot": -1
         },
         {

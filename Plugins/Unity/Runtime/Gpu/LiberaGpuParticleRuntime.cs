@@ -70,7 +70,7 @@ namespace LiberaFx.Unity
         int simulateKernel, renderKernel;
         ComputeBuffer[] instructions;
         ComputeBuffer registers, renderInstructions, renderRegisters, renderOutputs;
-        ComputeBuffer worldFieldStandIn, mappingStandIn, traceStandIn, eventsStandIn;
+        ComputeBuffer worldFieldStandIn, mappingStandIn, eventsStandIn;
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
         int worldFieldWordCount; // words of this frame's World Field data and its fluid grids (0: the stand-in is bound)
@@ -100,7 +100,7 @@ namespace LiberaFx.Unity
             DeltaId = Shader.PropertyToID("_DeltaTime"), TimeId = Shader.PropertyToID("_Time"),
             SeedId = Shader.PropertyToID("_EmitterSeed"), SpawnTotalId = Shader.PropertyToID("_SpawnTotal"),
             WorldFieldWordsId = Shader.PropertyToID("_WorldFieldWordCount"),
-            TracePassId = Shader.PropertyToID("_TracePass"), TraceCountId = Shader.PropertyToID("_TraceCount"),
+            SpawnRangeId = Shader.PropertyToID("_SpawnRange"),
             QualityTierId = Shader.PropertyToID("_QualityTier"),
             FinishTimeId = Shader.PropertyToID("_FinishTime"), FinishProgressId = Shader.PropertyToID("_FinishProgress"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
@@ -108,7 +108,7 @@ namespace LiberaFx.Unity
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
             RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
             WorldFieldDataId = Shader.PropertyToID("_WorldFieldData"),
-            SpawnStateId = Shader.PropertyToID("_SpawnState"), TraceId = Shader.PropertyToID("_Trace"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"), InstancesId = Shader.PropertyToID("_Instances"),
+            SpawnStateId = Shader.PropertyToID("_SpawnState"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"), InstancesId = Shader.PropertyToID("_Instances"),
             OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
             RenderSizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
             DrawParticlesId = Shader.PropertyToID("_LiberaParticles"), TextureId = Shader.PropertyToID("_MainTex"),
@@ -177,7 +177,7 @@ namespace LiberaFx.Unity
             LiberaGpuParticleResources nextResources;
             ComputeBuffer[] nextInstructions;
             ComputeBuffer nextRegisters, nextRenderInstructions = null, nextRenderRegisters = null, nextOutputs;
-            ComputeBuffer nextWorld, nextMappings, nextTrace, nextEvents, nextRows;
+            ComputeBuffer nextWorld, nextMappings, nextEvents, nextRows;
             LiberaGpuConstraintPasses nextConstraints = null;
             LiberaGpuPool.Slot poolSlot = null;
             try
@@ -224,12 +224,10 @@ namespace LiberaFx.Unity
                 nextOutputs = Buffer(checked(capacity * Math.Max(1, next.renderStride)), sizeof(float));
                 nextWorld = Buffer(1, sizeof(uint));
                 nextMappings = Buffer(FieldMappingRowCount, 16);
-                nextTrace = Buffer(1, sizeof(uint));
                 nextEvents = Buffer(LiberaGpuLayout.ParticleRows, LiberaGpuLayout.RowStride);
                 nextEvents.SetData(new byte[LiberaGpuLayout.ParticleStride]);
                 nextWorld.SetData(new uint[1]);
                 nextMappings.SetData(NewFieldMappings());
-                nextTrace.SetData(new uint[1]);
                 nextRows = Buffer(1, 16);
                 nextRows.SetData(new uint[4]);
                 nextConstraints = CreateConstraintPasses(metadata);
@@ -258,7 +256,7 @@ namespace LiberaFx.Unity
             AdoptConstraintPasses(nextConstraints);
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
-            worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; eventsStandIn = nextEvents; rowsStandIn = nextRows;
+            worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; eventsStandIn = nextEvents; rowsStandIn = nextRows;
             ResetEffectValues();
             sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
             if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
@@ -555,8 +553,6 @@ namespace LiberaFx.Unity
             simulate.SetInt(SpawnTotalId, unchecked((int)bornBefore));
             simulate.SetBuffer(simulateKernel, SpawnStateId, SpawnStateBinding);
             PrepareEventSpawn(spawnCount); // #212: the GPU decides the range (SpawnCount 0xffffffff)
-            simulate.SetBuffer(simulateKernel, TraceId, traceStandIn);
-            simulate.SetInt(TraceCountId, 0);
             var constraints = constraintPasses;
             var spawnTotal = AdvanceConstraintSpawnTotal(spawnStart, spawnCount);
             foreach (var topology in topologies) topology.Born = spawnTotal; // #479
@@ -572,7 +568,7 @@ namespace LiberaFx.Unity
                 var range = stage == 0 && spawnState == null && LiberaGpuPool.LiveOnly;
                 DispatchCount++; // stages run, also a Spawn without spawns
                 if (range && spawnCount == 0) continue;
-                simulate.SetInt(TracePassId, range ? LiberaGpuPool.SpawnRangePass : 0);
+                simulate.SetInt(SpawnRangeId, range ? LiberaGpuPool.SpawnRangePass : 0);
                 var groups = ((range ? (int)Math.Min(spawnCount, (uint)program.capacity) : program.capacity) + 63) / 64;
                 simulate.SetBuffer(simulateKernel, InstructionsId, instructions[stage]);
                 simulate.Dispatch(simulateKernel, groups, 1, 1);
@@ -836,13 +832,13 @@ namespace LiberaFx.Unity
             spriteAnimation=null;
             foreach (var buffer in instructions ?? Array.Empty<ComputeBuffer>()) buffer?.Release();
             registers?.Release(); renderInstructions?.Release(); renderRegisters?.Release(); renderOutputs?.Release();
-            worldFieldStandIn?.Release(); mappingStandIn?.Release(); traceStandIn?.Release(); eventsStandIn?.Release();
+            worldFieldStandIn?.Release(); mappingStandIn?.Release(); eventsStandIn?.Release();
             worldFieldData?.Release(); worldFieldData = null; worldFieldWordCount = 0;
             ReleasePointSetPublishes();
             ReleaseEventSpawn(); // #212
             rowsStandIn?.Release(); rowsStandIn = null;
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
-            worldFieldStandIn = mappingStandIn = traceStandIn = eventsStandIn = null;
+            worldFieldStandIn = mappingStandIn = eventsStandIn = null;
             fieldMappings = null; sceneDepthSlots = null;
             if (simulate != null) DestroyOwnedObject(simulate);
             if (render != null) DestroyOwnedObject(render);

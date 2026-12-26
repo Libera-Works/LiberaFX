@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
         const int InstanceRows = 8;
         const uint BatchedSpawnCount = 0xfffffffeu;
         const int FirstThreadWord = 29; // row 7.y (#309)
-        /// <summary>TracePass of an untraced Spawn dispatch over the spawn ranges only (Core gpu_batch::kLbSpawnRangePass).</summary>
+        /// <summary>_SpawnRange of a Spawn dispatch over the spawn ranges only (Core gpu_batch::kLbSpawnRangePass).</summary>
         internal const int SpawnRangePass = -1;
 
         internal sealed class Pool
@@ -44,7 +44,7 @@ namespace LiberaFx.Unity
             internal ComputeShader simulate;
             internal int kernel;
             internal ComputeBuffer[] instructions;
-            internal ComputeBuffer worldStandIn, traceStandIn, eventsStandIn, spawnStateStandIn;
+            internal ComputeBuffer worldStandIn, eventsStandIn, spawnStateStandIn;
             internal Pool(string key, int capacity, int customStride, int registerCount, uint[][] packets,
                 string interpreter)
             {
@@ -212,7 +212,7 @@ namespace LiberaFx.Unity
                 else UnityEngine.Object.DestroyImmediate(pool.simulate);
             }
             foreach (var buffer in pool.instructions ?? Array.Empty<ComputeBuffer>()) buffer?.Release();
-            pool.worldStandIn?.Release(); pool.traceStandIn?.Release();
+            pool.worldStandIn?.Release();
             pool.eventsStandIn?.Release(); pool.spawnStateStandIn?.Release();
         }
 
@@ -375,7 +375,7 @@ namespace LiberaFx.Unity
                 var range = stage == 0 && LiveOnly;
                 if (range && spawnThreads == 0) continue; // no spawns in this round
                 var groups = ((range ? spawnThreads : threads) + 63) / 64;
-                shader.SetInt("_TracePass", range ? SpawnRangePass : 0);
+                shader.SetInt("_SpawnRange", range ? SpawnRangePass : 0);
                 shader.SetBuffer(kernel, "_Instructions", pool.instructions[stage]);
                 shader.Dispatch(kernel, groups, 1, 1);
                 SimulationGroups += groups;
@@ -411,8 +411,6 @@ namespace LiberaFx.Unity
                 }
                 pool.worldStandIn = new ComputeBuffer(1, 4);
                 pool.worldStandIn.SetData(new uint[1]);
-                pool.traceStandIn = new ComputeBuffer(1, 4);
-                pool.traceStandIn.SetData(new uint[1]);
                 pool.eventsStandIn = LiberaGpuLayout.NewParticles(1);
                 pool.eventsStandIn.SetData(new byte[LiberaGpuLayout.ParticleStride]);
                 pool.spawnStateStandIn = new ComputeBuffer(LiberaGpuParticleRuntime.EventSpawnStateWords, 4);
@@ -420,12 +418,10 @@ namespace LiberaFx.Unity
                 var shader = pool.simulate;
                 var kernel = pool.kernel;
                 shader.SetBuffer(kernel, "_WorldFieldData", pool.worldStandIn);
-                shader.SetBuffer(kernel, "_Trace", pool.traceStandIn);
                 shader.SetBuffer(kernel, "_Events", pool.eventsStandIn);
                 shader.SetBuffer(kernel, "_SpawnState", pool.spawnStateStandIn);
                 shader.SetInt("_WorldFieldWordCount", 0);
-                shader.SetInt("_TraceCount", 0);
-                shader.SetInt("_TracePass", 0);
+                shader.SetInt("_SpawnRange", 0);
                 shader.SetInt("_SpawnTotal", 0);
                 for (var slot = 0; slot < 4; ++slot) shader.SetTexture(kernel, "_FlowMap" + slot, Texture2D.blackTexture);
             }

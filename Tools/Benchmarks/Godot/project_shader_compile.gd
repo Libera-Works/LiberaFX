@@ -15,7 +15,7 @@ func _initialize() -> void:
 		for word in words.slice(1):
 			var source := RDShaderSource.new()
 			# A text that no driver has seen: without this only the first run of a machine would be measured.
-			var unseen := "void main()\n{\n    if (pc.TraceCount == %du) return;" % (4000000000 + (Time.get_ticks_usec() + OS.get_process_id() * 7919) % 200000000)
+			var unseen := "void main()\n{\n    if (pc.Reserved == %du) return;" % (4000000000 + (Time.get_ticks_usec() + OS.get_process_id() * 7919) % 200000000)
 			var text := FileAccess.get_file_as_string(word.get_slice("=", 1))
 			source.source_compute = text.replace("void main()\n{", unseen)
 			if source.source_compute == text:

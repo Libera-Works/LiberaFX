@@ -246,7 +246,6 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropParticleFields.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGpuPointSets.cpp Source/Interop/LbInteropGpuWork.cpp)
     target_sources(liberafx_native PRIVATE Source/Renderer/LbInteropRenderGraph.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGpuVerification.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropMath.cpp)
     include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/GpuReference.cmake")
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropPackage.cpp Source/Interop/LbInteropDrawDescription.cpp Source/Interop/LbInteropGpuPayload.cpp Source/Interop/LbInteropFrameInputs.cpp Source/Interop/LbInteropLiveGame.cpp

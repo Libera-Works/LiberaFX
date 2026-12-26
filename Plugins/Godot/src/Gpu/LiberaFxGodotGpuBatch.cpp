@@ -60,7 +60,7 @@ auto reserveScratch(RenderingDevice& device, GpuBatchPool& pool, std::uint32_t s
 
 // The spawn and update bindings: the shared interpreter's layout (createKernelUniforms) over the chunk and the scratch.
 auto bindScratch(RenderingDevice& device, const RID& shader, const RID& fieldSampler, const RID& emptyField,
-    const std::array<RID, 2>& standIns, GpuBatchPool& pool, const Emitter& leader) -> bool
+    const RID& emptyWorldFields, GpuBatchPool& pool, const Emitter& leader) -> bool
 {
     const auto& owner = leader.particleResources();
     auto valid = pool.uniforms[0].is_valid() && device.uniform_set_is_valid(pool.uniforms[0]) &&
@@ -79,17 +79,16 @@ auto bindScratch(RenderingDevice& device, const RID& shader, const RID& fieldSam
         bindings.append(storageUniform(1, pool.custom));
         bindings.append(storageUniform(2, pool.registers));
         bindings.append(storageUniform(3, owner.kernelResources[index].storage));
-        bindings.append(storageUniform(4, standIns[0]));
+        bindings.append(storageUniform(4, emptyWorldFields));
         bindings.append(storageUniform(5, owner.events));
-        bindings.append(storageUniform(6, standIns[1]));
-        bindings.append(storageUniform(7, pool.mappings));
-        bindings.append(storageUniform(8, pool.instances));
+        bindings.append(storageUniform(6, pool.mappings));
+        bindings.append(storageUniform(7, pool.instances));
         for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
         {
             bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
                 owner.flowMaps[slot].is_valid() ? owner.flowMaps[slot] : emptyField));
         }
-        bindings.append(storageUniform(13, owner.spawnState));
+        bindings.append(storageUniform(12, owner.spawnState));
         pool.uniforms[index] = device.uniform_set_create(bindings, shader, 0);
         if (!pool.uniforms[index].is_valid()) return false;
     }
@@ -175,7 +174,7 @@ auto canJoinGpuBatch(const Emitter& emitter) noexcept -> bool
 }
 
 auto prepareGpuBatches(RenderingDevice& device, const RID& shader, const RID& fieldSampler, const RID& emptyField,
-    const std::array<RID, 2>& standIns, std::vector<Emitter>& emitters, double elapsed, double delta, double spawnPerSecond,
+    const RID& emptyWorldFields, std::vector<Emitter>& emitters, double elapsed, double delta, double spawnPerSecond,
     std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool
 {
     rounds.clear();
@@ -185,14 +184,14 @@ auto prepareGpuBatches(RenderingDevice& device, const RID& shader, const RID& fi
     candidates.reserve(emitters.size());
     for (auto& emitter : emitters) candidates.push_back({&emitter, elapsed, delta, spawnPerSecond});
     auto joined = std::vector<bool>{};
-    if (!prepareGpuBatchCandidates(device, shader, fieldSampler, emptyField, standIns, candidates, 2, rounds, joined))
+    if (!prepareGpuBatchCandidates(device, shader, fieldSampler, emptyField, emptyWorldFields, candidates, 2, rounds, joined))
         return false;
     for (auto index = std::size_t{}; index < emitters.size(); ++index) batched[index] = joined[index];
     return true;
 }
 
 auto prepareGpuBatchCandidates(RenderingDevice& device, const RID& shader, const RID& fieldSampler, const RID& emptyField,
-    const std::array<RID, 2>& standIns, const std::vector<GpuBatchCandidate>& candidates, std::size_t minimum,
+    const RID& emptyWorldFields, const std::vector<GpuBatchCandidate>& candidates, std::size_t minimum,
     std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool
 {
     ++prepareTag;
@@ -231,7 +230,7 @@ auto prepareGpuBatchCandidates(RenderingDevice& device, const RID& shader, const
         auto& scratch = takeScratch(chunk, *round.members.front().emitter);
         round.pool = &scratch;
         if (!reserveScratch(device, scratch, round.count, chunk.slots)) return false;
-        if (!bindScratch(device, shader, fieldSampler, emptyField, standIns, scratch, *round.members.front().emitter))
+        if (!bindScratch(device, shader, fieldSampler, emptyField, emptyWorldFields, scratch, *round.members.front().emitter))
             return false;
         const auto rowBytes = static_cast<std::int64_t>(round.count) * kLbInstanceRowBytes;
         const auto mappingBytes = static_cast<std::int64_t>(round.count) * kLbMappingRowBytes;

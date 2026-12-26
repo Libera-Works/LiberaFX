@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
             var words = new uint[packet.Length / 4];
             Buffer.BlockCopy(packet, 0, words, 0, packet.Length);
             ComputeBuffer particleBuffer = null, custom = null, registers = null, instructions = null,
-                world = null, mappings = null, trace = null, events = null, spawnState = null;
+                world = null, mappings = null, events = null, spawnState = null;
             try
             {
                 var count = particles.Length;
@@ -40,7 +40,6 @@ namespace LiberaFx.Unity
                 // Field rows, then the #128 Owner Discontinuity rows (none: zeros, identity Delta Matrix).
                 mappings = new ComputeBuffer(LiberaGpuParticleRuntime.FieldMappingRowCount, 16);
                 mappings.SetData(LiberaGpuParticleRuntime.NewFieldMappings());
-                trace = new ComputeBuffer(1, 4);
                 events = LiberaGpuLayout.NewParticles(count * 2); // #175: room for packets that record Event Points
                 spawnState = new ComputeBuffer(16, 4); // #212: bound, never read (no event spawn)
                 spawnState.SetData(new uint[16]);
@@ -52,7 +51,6 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(kernel, "_WorldFieldData", world);
                 compute.SetBuffer(kernel, "_FieldMappings", mappings);
                 compute.SetBuffer(kernel, "_Instances", mappings); // #274: not read by one system
-                compute.SetBuffer(kernel, "_Trace", trace);
                 compute.SetBuffer(kernel, "_Events", events);
                 compute.SetBuffer(kernel, "_SpawnState", spawnState);
                 for (var slot = 0; slot < LiberaGpuParticleRuntime.MaxTextureSlots; ++slot)
@@ -65,8 +63,7 @@ namespace LiberaFx.Unity
                 compute.SetInt("_EmitterSeed", 1);
                 compute.SetInt("_SpawnTotal", 0);
                 compute.SetInt("_WorldFieldWordCount", 0);
-                compute.SetInt("_TracePass", 0);
-                compute.SetInt("_TraceCount", 0);
+                compute.SetInt("_SpawnRange", 0);
                 compute.SetVector("_EmitterPosition", Vector4.zero);
                 compute.SetVectorArray("_EmitterRows", new[] { new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0),
                     new Vector4(0, 0, 1, 0), new Vector4(0, 0, 0, 1) });
@@ -76,7 +73,7 @@ namespace LiberaFx.Unity
             finally
             {
                 particleBuffer?.Release(); custom?.Release(); registers?.Release(); instructions?.Release();
-                world?.Release(); mappings?.Release(); trace?.Release(); events?.Release(); spawnState?.Release();
+                world?.Release(); mappings?.Release(); events?.Release(); spawnState?.Release();
                 UnityEngine.Object.DestroyImmediate(compute);
             }
         }

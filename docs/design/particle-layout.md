@@ -52,7 +52,6 @@ rotation, Custom0), `seedAlive` (uint4: seed, alive, Custom1, Custom2). Alive is
 | `LbGpuPointSetSource.h/.cpp` | a C++ `Particle` struct, `sizeof == 80` | H |
 | `Renderer.h`, `LbRibbonTopologyCompute.cpp` | CPU particles written as GPU records | H |
 | `LbCpuSpriteGpu.h`, `RenderGraph/LbCpuSpriteGpu.cpp`, `Renderer.h`, `LbInteropCpuSpriteGpu.cpp` | 20 words for each CPU sprite; the Custom1 word carries the instance random value | H |
-| `gpu/LbGpuVerificationTopology.h`, `gpu/LbGpuVerificationInterop.h` | many `* 80 + 68` | H |
 | `LbGpuBatch.h/.cpp` | reads packet words to choose the batch | no bytes of the record |
 
 **CPU particles** (`Core/Source/Particles/LbCpuParticlesInternal.h`, `ParticleStorage`) are separate columns (one array
