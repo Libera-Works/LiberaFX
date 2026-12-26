@@ -253,7 +253,9 @@ bool Effect(FAutomationTestBase& test, UWorld* world, AActor* actor, const FStri
         if (!draws || (frame != 6 && frame != 75)) continue;
         const auto lit = Lit(world, view, FString::Printf(TEXT("%s effect %d"), particles, frame), [&] { tick(0); });
         // Where the outer edge of each box is; -1: it is not born yet.
-        const auto places = frame == 6 ? std::array{0.2, -1.0, 0.75, 0.2} : std::array{0.5, 0.25, 0.75, 1.0};
+        auto places = frame == 6 ? std::array{0.2, -1.0, 0.75, 0.2} : std::array{0.5, 0.25, 0.75, 1.0};
+        // unreal.json: the renderers below Shader Model 5 leave GPU particles out.
+        if (gpu && world->GetFeatureLevel() < ERHIFeatureLevel::SM5) places.fill(-1);
         const TCHAR* names[] = {TEXT("with the effect's time"), TEXT("of the particle"), TEXT("with a wired place"), TEXT("without a loop")};
         for (auto box = 0; box < 4; ++box)
         {
