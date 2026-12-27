@@ -4,29 +4,28 @@
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
-#include <unordered_map>
 
 namespace liberafx::godot_adapter::gpu_runtime_detail {
 
 namespace
 {
-// A chunk stays within one dispatch (65535 x 64 threads) and 256 MiB of particles and custom data.
-constexpr std::uint64_t kLbPoolMaximumThreads = 65535ull * 64ull;
-constexpr std::uint64_t kLbPoolMaximumChunkBytes = 256ull * 1024ull * 1024ull;
-// The first chunk holds up to 32 slots within 8 MiB: chunks are dispatched one by one, so a pool that started at one slot
-// and doubled split 16 systems over 5 chunks (10 dispatches and uploads where one buffer takes 2).
-constexpr std::uint64_t kLbPoolFirstChunkSlots = 32;
-constexpr std::uint64_t kLbPoolFirstChunkBytes = 8ull * 1024ull * 1024ull;
-
-std::unordered_map<std::uint64_t, std::vector<std::unique_ptr<GpuPool>>>& registry()
+gpu_pool::ParticlePools& pools()
 {
-    static std::unordered_map<std::uint64_t, std::vector<std::unique_ptr<GpuPool>>> pools;
-    return pools;
+    static gpu_pool::ParticlePools all;
+    return all;
+}
+
+// By Core's numbers; null: a number that is free.
+std::vector<std::unique_ptr<GpuPoolChunk>>& chunks()
+{
+    static std::vector<std::unique_ptr<GpuPoolChunk>> all;
+    return all;
 }
 
 std::atomic<std::uint64_t> totalPools{0}, totalChunks{0}, totalSlots{0}, totalUsed{0}, totalBytes{0}, totalUsedBytes{0},
@@ -44,57 +43,17 @@ void trimOnRenderThread()
     if (auto* device = server ? server->get_rendering_device() : nullptr) trimGpuPools(*device);
 }
 
-auto customWords(const GpuPool& pool) -> std::uint64_t
+void publish()
 {
-    return std::uint64_t{pool.capacity} * pool.customStride;
-}
-
-auto slotBytes(const GpuPool& pool) -> std::uint64_t
-{
-    return std::uint64_t{pool.capacity} * kLbParticleStride + customWords(pool) * 4u;
-}
-
-void fnv(std::uint64_t& hash, const std::uint8_t* bytes, std::size_t count)
-{
-    for (auto index = std::size_t{}; index < count; ++index)
-    {
-        hash ^= bytes[index];
-        hash *= 1099511628211ull;
-    }
-}
-
-auto keyOf(const Emitter& emitter) -> std::uint64_t
-{
-    std::uint64_t hash = 14695981039346656037ull;
-    const std::uint32_t shape[] = {emitter.capacity, emitter.customFloatStride, static_cast<std::uint32_t>(emitter.kernels.size())};
-    fnv(hash, reinterpret_cast<const std::uint8_t*>(shape), sizeof(shape));
-    for (const auto& kernel : emitter.kernels) fnv(hash, kernel.packet.ptr(), static_cast<std::size_t>(kernel.packet.size()));
-    return hash;
-}
-
-void recount()
-{
-    auto pools = std::uint64_t{}, chunks = std::uint64_t{}, slots = std::uint64_t{}, used = std::uint64_t{};
-    auto bytes = std::uint64_t{}, usedBytes = std::uint64_t{};
-    for (const auto& [key, list] : registry())
-        for (const auto& pool : list)
-        {
-            ++pools;
-            for (const auto& chunk : pool->chunks)
-            {
-                ++chunks;
-                slots += chunk->slots;
-                used += chunk->live;
-                bytes += chunk->slots * slotBytes(*pool);
-                usedBytes += chunk->live * slotBytes(*pool);
-            }
-        }
-    totalPools = pools;
-    totalChunks = chunks;
-    totalSlots = slots;
-    totalUsed = used;
-    totalBytes = bytes;
-    totalUsedBytes = usedBytes;
+    const auto& totals = pools().totals();
+    totalPools = totals.pools;
+    totalChunks = totals.chunks;
+    totalSlots = totals.slots;
+    totalUsed = totals.usedSlots;
+    totalBytes = totals.bytes;
+    totalUsedBytes = totals.usedBytes;
+    totalAllocations = totals.allocations;
+    waiting = pools().waiting();
 }
 
 void freeRid(RenderingDevice& device, RID& rid)
@@ -105,40 +64,26 @@ void freeRid(RenderingDevice& device, RID& rid)
 
 auto clearSlot(RenderingDevice& device, const GpuPoolChunk& chunk, std::uint32_t slot) -> bool
 {
-    const auto& pool = *chunk.pool;
-    const auto particleBytes = std::uint64_t{pool.capacity} * kLbParticleStride;
-    const auto custom = customWords(pool) * 4u;
-    return device.buffer_clear(chunk.particles, static_cast<std::uint32_t>(slot * particleBytes),
-               static_cast<std::uint32_t>(particleBytes)) == OK &&
+    const auto particles = std::uint64_t{chunk.capacity} * kLbParticleStride;
+    const auto custom = std::uint64_t{chunk.customWords} * 4u;
+    return device.buffer_clear(chunk.particles, static_cast<std::uint32_t>(slot * particles), static_cast<std::uint32_t>(particles)) == OK &&
         (custom == 0 ||
             device.buffer_clear(chunk.custom, static_cast<std::uint32_t>(slot * custom), static_cast<std::uint32_t>(custom)) == OK);
 }
 
-// A new chunk as large as the pool so far (the first: up to 32 slots in 8 MiB), within one dispatch and the byte bound.
-auto addChunk(RenderingDevice& device, GpuPool& pool) -> GpuPoolChunk*
+// Its slots are cleared one by one, as they are taken.
+auto makeChunk(RenderingDevice& device, const gpu_pool::Program& program, std::uint32_t slots) -> std::unique_ptr<GpuPoolChunk>
 {
-    auto existing = std::uint64_t{};
-    for (const auto& chunk : pool.chunks) existing += chunk->slots;
-    const auto perSlot = std::max<std::uint64_t>(1, slotBytes(pool));
-    const auto limit = std::max<std::uint64_t>(1, std::min(kLbPoolMaximumThreads / std::max<std::uint64_t>(1, pool.capacity),
-        kLbPoolMaximumChunkBytes / perSlot));
-    const auto first = std::clamp<std::uint64_t>(kLbPoolFirstChunkBytes / perSlot, 1, kLbPoolFirstChunkSlots);
-    const auto slots = static_cast<std::uint32_t>(std::min(std::max(first, existing), limit));
     auto chunk = std::make_unique<GpuPoolChunk>();
-    chunk->pool = &pool;
-    chunk->slots = slots;
-    chunk->used.assign(slots, false);
-    chunk->particles = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{slots} * pool.capacity * kLbParticleStride));
-    chunk->custom = device.storage_buffer_create(static_cast<std::uint32_t>(std::max<std::uint64_t>(4, slots * customWords(pool) * 4u)));
-    if (!chunk->particles.is_valid() || !chunk->custom.is_valid())
-    {
-        freeRid(device, chunk->particles);
-        freeRid(device, chunk->custom);
-        return nullptr;
-    }
-    pool.chunks.push_back(std::move(chunk));
-    ++totalAllocations;
-    return pool.chunks.back().get();
+    chunk->capacity = program.capacity;
+    chunk->customWords = program.customWords;
+    chunk->registerWords = program.registerWords;
+    chunk->particles = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{slots} * program.capacity * kLbParticleStride));
+    chunk->custom = device.storage_buffer_create(static_cast<std::uint32_t>(std::max<std::uint64_t>(4, std::uint64_t{slots} * program.customWords * 4u)));
+    if (chunk->particles.is_valid() && chunk->custom.is_valid()) return chunk;
+    freeRid(device, chunk->particles);
+    freeRid(device, chunk->custom);
+    return nullptr;
 }
 } // namespace
 
@@ -154,111 +99,64 @@ auto canPoolEmitter(const Emitter& emitter) noexcept -> bool
 auto allocateGpuPoolSlot(RenderingDevice& device, const Emitter& emitter, std::uint32_t registerCount,
     EmitterResources& resources) -> bool
 {
-    const auto key = keyOf(emitter);
-    auto& list = registry()[key];
-    GpuPool* pool = nullptr;
-    for (auto& candidate : list)
+    auto packets = std::array<gpu_pool::Packet, 2>{};
+    for (auto index = std::size_t{}; index < packets.size(); ++index)
+        packets[index] = {emitter.kernels[index].packet.ptr(), static_cast<std::size_t>(emitter.kernels[index].packet.size())};
+    const auto program = gpu_pool::Program{emitter.capacity, emitter.capacity * emitter.customFloatStride, registerCount, packets.data(), 2};
+    const auto taken = pools().take(program);
+    const auto& place = taken.place;
+    if (place.chunk == gpu_pool::kLbNone) return false;
+    if (chunks().size() <= place.chunk) chunks().resize(place.chunk + std::size_t{1});
+    auto& chunk = chunks()[place.chunk];
+    if (taken.newChunk) chunk = makeChunk(device, program, taken.slots);
+    if (!chunk || !clearSlot(device, *chunk, place.slot))
     {
-        if (candidate->capacity != emitter.capacity || candidate->customStride != emitter.customFloatStride ||
-            candidate->registerCount != registerCount)
-            continue;
-        if (candidate->packets[0] == emitter.kernels[0].packet && candidate->packets[1] == emitter.kernels[1].packet)
-        {
-            pool = candidate.get();
-            break;
-        }
-    }
-    if (!pool)
-    {
-        auto created = std::make_unique<GpuPool>();
-        created->key = key;
-        created->capacity = emitter.capacity;
-        created->customStride = emitter.customFloatStride;
-        created->registerCount = registerCount;
-        created->packets = {emitter.kernels[0].packet, emitter.kernels[1].packet};
-        list.push_back(std::move(created));
-        pool = list.back().get();
-    }
-    GpuPoolChunk* chunk = nullptr;
-    auto slot = std::uint32_t{};
-    for (auto& candidate : pool->chunks)
-    {
-        if (candidate->live == candidate->slots) continue;
-        chunk = candidate.get();
-        slot = static_cast<std::uint32_t>(std::find(chunk->used.begin(), chunk->used.end(), false) - chunk->used.begin());
-        break;
-    }
-    if (!chunk && (chunk = addChunk(device, *pool)) != nullptr) slot = 0;
-    if (!chunk || !clearSlot(device, *chunk, slot))
-    {
-        if (pool->chunks.empty())
-            list.erase(std::find_if(list.begin(), list.end(), [&](const auto& entry) { return entry.get() == pool; }));
-        if (list.empty()) registry().erase(key);
-        recount();
+        if (chunk) pools().release(place, seconds()); // a new one goes after the hold
+        else pools().drop(taken);
+        publish();
         return false;
     }
-    chunk->used[slot] = true;
-    ++chunk->live;
-    chunk->emptySince = -1;
     resources.particles = chunk->particles;
     resources.customStorage = chunk->custom;
-    resources.poolPlace = {chunk, slot};
-    resources.particleBase = slot * pool->capacity;
-    recount();
+    resources.poolPlace = {chunk.get(), place};
+    resources.particleBase = place.slot * emitter.capacity;
+    publish();
     return true;
 }
 
-void releaseGpuPoolSlot(RenderingDevice& device, EmitterResources& resources)
+void releaseGpuPoolSlot(EmitterResources& resources)
 {
-    auto* chunk = resources.poolPlace.chunk;
-    if (!chunk) return;
-    chunk->used[resources.poolPlace.slot] = false;
+    if (!resources.poolPlace.chunk) return;
+    pools().release(resources.poolPlace.place, seconds());
     resources.particles = RID{};
     resources.customStorage = RID{};
     resources.poolPlace = {};
     resources.particleBase = 0;
-    if (--chunk->live == 0)
-    {
-        chunk->emptySince = seconds(); // kept for the hold (trimGpuPools)
-        waiting = true;
-    }
-    recount();
-    (void)device;
+    publish();
+}
+
+auto aloneInGpuPool(const EmitterResources& resources) noexcept -> bool
+{
+    return resources.poolPlace.chunk && pools().live(resources.poolPlace.place.pool) <= 1;
 }
 
 // Frees the chunks that have been empty for `hold` seconds.
 static void freeEmptyChunks(RenderingDevice& device, double hold)
 {
-    if (!waiting.load()) return;
-    const auto now = seconds();
-    auto stillWaiting = false;
-    for (auto entry = registry().begin(); entry != registry().end();)
+    for (const auto index : pools().trim(seconds(), hold))
     {
-        auto& list = entry->second;
-        for (auto pool = list.begin(); pool != list.end();)
-        {
-            auto& chunks = (*pool)->chunks;
-            for (auto chunk = chunks.begin(); chunk != chunks.end();)
-            {
-                auto& current = **chunk;
-                if (current.live != 0 || current.emptySince < 0) { ++chunk; continue; }
-                if (now - current.emptySince < hold) { stillWaiting = true; ++chunk; continue; }
-                for (auto& scratch : current.scratch) releaseGpuBatchScratch(device, scratch);
-                freeRid(device, current.particles);
-                freeRid(device, current.custom);
-                chunk = chunks.erase(chunk);
-            }
-            pool = chunks.empty() ? list.erase(pool) : std::next(pool);
-        }
-        entry = list.empty() ? registry().erase(entry) : std::next(entry);
+        auto& chunk = chunks()[index];
+        for (auto& scratch : chunk->scratch) releaseGpuBatchScratch(device, scratch);
+        freeRid(device, chunk->particles);
+        freeRid(device, chunk->custom);
+        chunk.reset();
     }
-    waiting = stillWaiting;
-    recount();
+    publish();
 }
 
 void trimGpuPools(RenderingDevice& device)
 {
-    freeEmptyChunks(device, kLbGpuPoolHoldSeconds);
+    freeEmptyChunks(device, gpu_pool::kLbHoldSeconds);
 }
 
 static void freeEmptyChunksOnRenderThread()
@@ -288,20 +186,19 @@ auto clearGpuPoolSlot(RenderingDevice& device, const Emitter& emitter) -> bool
 {
     const auto& resources = emitter.particleResources();
     if (!resources.poolPlace.chunk) return false;
-    const auto& pool = *resources.poolPlace.chunk->pool;
     return device.buffer_clear(resources.particles, resources.particleBase * kLbParticleStride,
-               pool.capacity * kLbParticleStride) == OK;
+               resources.poolPlace.chunk->capacity * kLbParticleStride) == OK;
 }
 
 auto readOwnParticles(RenderingDevice& device, const EmitterResources& resources) -> PackedByteArray
 {
     finishRecordedWork(device);
     if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.particles);
-    const auto& pool = *resources.poolPlace.chunk->pool;
-    return device.buffer_get_data(resources.particles, resources.particleBase * kLbParticleStride, pool.capacity * kLbParticleStride);
+    return device.buffer_get_data(resources.particles, resources.particleBase * kLbParticleStride,
+        resources.poolPlace.chunk->capacity * kLbParticleStride);
 }
 
-auto gpuPoolTotals() noexcept -> GpuPoolTotals
+auto gpuPoolTotals() noexcept -> gpu_pool::Totals
 {
     return {totalPools.load(), totalChunks.load(), totalSlots.load(), totalUsed.load(), totalBytes.load(), totalUsedBytes.load(),
         totalAllocations.load()};

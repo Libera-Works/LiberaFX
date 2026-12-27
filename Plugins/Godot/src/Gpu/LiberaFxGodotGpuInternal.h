@@ -23,6 +23,7 @@
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Gpu/LbGpuEmitterDelta.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Gpu/LbGpuPool.h"
 #include "liberafx/engine/Gpu/LbGpuGenerationEpoch.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
@@ -200,7 +201,7 @@ struct GpuPoolChunk; // LiberaFxGodotGpuPool.h
 // thread). Its particles and customStorage are then the chunk's buffers (not owned), its particles at particleBase.
 struct GpuPoolPlace {
     GpuPoolChunk* chunk = nullptr;
-    std::uint32_t slot = 0;
+    gpu_pool::Place place;
 };
 
 struct EmitterResources {

@@ -72,7 +72,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
                 *resource = RID{};
             }
         }
-        if (emitter.pooled()) gpu_runtime_detail::releaseGpuPoolSlot(*device, emitter); // #278: the chunk's, not ours
+        if (emitter.pooled()) gpu_runtime_detail::releaseGpuPoolSlot(emitter); // #278: the chunk's, not ours
         if (emitter.particles.is_valid())
         {
             device->free_rid(emitter.particles);

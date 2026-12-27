@@ -96,7 +96,7 @@ auto prepareGpuBatchCandidates(RenderingDevice& device, const GpuStepContext& co
             batched[index] = true; // stepped here, or nothing to step this frame
             if (!prepareParticleStep(emitter, candidate.elapsed, candidate.delta, candidate.spawnPerSecond, step)) continue;
             const auto& resources = emitter.particleResources();
-            auto& [slot, input] = round.steps.emplace_back(resources.poolPlace.slot, stepInput(emitter, step));
+            auto& [slot, input] = round.steps.emplace_back(resources.poolPlace.place.slot, stepInput(emitter, step));
             input.fieldMappings = reinterpret_cast<const float*>(resources.fieldMappingData.ptr());
         }
         if (round.steps.empty()) continue;
@@ -104,8 +104,8 @@ auto prepareGpuBatchCandidates(RenderingDevice& device, const GpuStepContext& co
         round.members.clear();
         for (const auto& [slot, input] : round.steps) round.members.push_back({slot, &input});
         auto batch = gpu_work::ParticleBatchInput{};
-        batch.capacity = chunk.pool->capacity;
-        batch.registerWords = chunk.pool->registerCount;
+        batch.capacity = chunk.capacity;
+        batch.registerWords = chunk.registerWords;
         batch.spawnPerSlot = gpuLiveOnly() ? 0u : 1u;
         batch.memberCount = static_cast<std::uint32_t>(round.members.size());
         batch.members = round.members.data();
