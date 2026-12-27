@@ -48,7 +48,6 @@ auto storageBytes(const Fluid3DProgram& program) -> std::uint64_t
 
 struct VolumeState final {
     Fluid3DProgram program;
-    liberafx::gpu::Fluid3DPlan plan{};
     Resources resources;
     Transform3D domainToWorld;
     // #144 stage 5: the domain without the instance origin O (relative, like the GPU consumers' Draw Matrices).
@@ -58,9 +57,7 @@ struct VolumeState final {
     // The light the grid was made with: it is made again after a step or when this changes.
     liberafx::gpu::Fluid3DLightPlan light{};
     std::uint32_t lightMade = 0; // the version of `light` that the grid was made from
-    // #399: frames that stepped since the start (the random step of the spray), and whether the last records may hold points.
-    std::uint32_t steppedFrames = 0;
-    bool sprayed = false;
+    bool sprayed = false; // #399: the last step may have thrown points, which the next one clears
     bool stopped = false; // #391: off at the quality tier or Feature Level in use
 };
 
@@ -110,12 +107,10 @@ struct PackageFluid3DRenderer::Impl {
             return fail(detail, String::utf8(refusal.c_str()), Result::InsufficientWork);
         auto state = std::make_unique<VolumeState>();
         state->program = program;
-        if (!liberafx::gpu::makeFluid3DPlan(program.settings, state->plan))
-            return fail(detail, "Invalid Fluid 3D settings or pass plan", Result::InvalidArgument);
         auto collect = gpu_detail::GpuFieldSourceConfig{};
         collect.tags = program.fieldTags;
         collect.cell = program.fieldCell;
-        const auto result = bridge->allocate(program.settings, state->plan, collect, program.surfaceEvents, state->resources, detail);
+        const auto result = bridge->allocate(program.settings, collect, program.surfaceEvents, state->resources, detail);
         if (result == fluid3d::kLbDroppedByPool)
         {
             if (!reportedDrop)
@@ -175,24 +170,6 @@ struct PackageFluid3DRenderer::Impl {
     {
         bridge->dispatchLight(state.resources, state.light);
         state.lightMade = state.light.version;
-    }
-
-    // The points that the water throws in this frame; seconds 0 clears what the last frame left.
-    auto spray(SpawnableHost& host, VolumeState& state, const std::array<float, 16>& domainToEffect, double seconds, String& detail) -> Result
-    {
-        if (state.resources.surfaceEvents.empty() || (seconds <= 0 && !state.sprayed)) return Result::Ok;
-        const auto& program = state.program;
-        const auto seed = program.instanceId == 0 ? host.instanceSeed() : program.instanceSeed;
-        for (const auto& item : state.resources.surfaceEvents)
-        {
-            auto constants = liberafx::gpu::Fluid3DEventConstants{};
-            if (!liberafx::gpu::makeFluid3DEvents(program.settings, item->config.events, domainToEffect, seconds, seed, state.steppedFrames, constants))
-                return fail(detail, "Godot rejected the spray of a Fluid 3D", Result::InvalidArgument);
-            bridge->dispatchEvents(item, program.settings, constants);
-        }
-        state.sprayed = seconds > 0;
-        if (seconds > 0) ++state.steppedFrames;
-        return Result::Ok;
     }
 
     // domain -> world: the Draw Matrix (identity when unconnected) under the effect basis. The owner's transform never applies.
@@ -365,28 +342,22 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
         state->draw->update(domainToWorld, visible && !stopped, state->light.draw);
-        constexpr auto unit = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         if (stopped)
         {
-            if (!state->stopped) impl_->bridge->restart(state->resources);
+            if (!state->stopped) impl_->bridge->stop(state->resources, state->program.settings);
             state->stopped = true;
-            state->started = false;
-            state->steppedFrames = 0;
-            const auto cleared = impl_->spray(host, *state, unit, 0, detail);
-            if (cleared != Result::Ok) return cleared;
+            state->started = state->sprayed = false;
             continue;
         }
         state->stopped = false;
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
-        auto frame = liberafx::gpu::Fluid3DFrame{};
-        if (!liberafx::gpu::makeFluid3DFrame(state->program.settings, std::min(delta, localTime), frame))
-            return fail(detail, "Godot rejected a Fluid 3D frame delta", Result::InvalidArgument);
+        const auto stepped = std::min(delta, localTime);
         const auto lit = state->light.cells[0] != 0;
-        if (state->started && frame.substeps == 0)
+        const auto seed = state->program.instanceId == 0 ? host.instanceSeed() : state->program.instanceSeed;
+        if (state->started && stepped <= 0)
         {
             if (lit && state->lightMade != state->light.version) impl_->makeLight(*state);
-            const auto cleared = impl_->spray(host, *state, unit, 0, detail);
-            if (cleared != Result::Ok) return cleared;
+            if (std::exchange(state->sprayed, false)) impl_->bridge->step(state->resources, state->program.settings, 0, seed, {}, columns);
             continue;
         }
         // Pushed by (docs/design/fluid-fields.md section 6): this scope's World Fields as of this advance.
@@ -405,12 +376,6 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             const auto fields = host.worldFieldGpuData(scope, data, count);
             if (fields == Result::Ok && count != 0)
             {
-                // #191: the buffer starts at the first frame's size and grows; no frame is dropped.
-                if (count > std::numeric_limits<std::uint32_t>::max())
-                    return fail(detail, "The World Fields of a Fluid 3D exceed Godot's buffer limit", Result::InsufficientWork);
-                const auto reserved = impl_->bridge->reserveWorldFields(state->resources,
-                    static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(data, count)), detail);
-                if (reserved != Result::Ok) return reserved;
                 if (words.resize(static_cast<std::int64_t>(count * 4)) != OK)
                     return fail(detail, "Could not stage the World Fields of a Fluid 3D", Result::InsufficientWork);
                 std::memcpy(words.ptrw(), data, count * 4);
@@ -421,16 +386,9 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         }
         state->resources.frame = gpu_detail::fluidGridFrame();
         if (state->resources.fluidField) state->resources.fluidField->frame.store(state->resources.frame);
-        if (!state->started)
-        {
-            // Start: allocation is zeroed; water fills its level and Published holds the first state.
-            impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, liberafx::gpu::Fluid3DFrame{}, words, columns);
-            state->started = true;
-        }
-        if (frame.substeps != 0)
-            impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, words, columns);
-        const auto sprayed = impl_->spray(host, *state, columns, static_cast<double>(frame.stepDelta) * frame.substeps, detail);
-        if (sprayed != Result::Ok) return sprayed;
+        impl_->bridge->step(state->resources, state->program.settings, stepped, seed, words, columns);
+        state->started = true;
+        state->sprayed = stepped > 0 && !state->resources.surfaceEvents.empty();
         if (lit) impl_->makeLight(*state);
     }
     return Result::Ok;
@@ -488,7 +446,7 @@ auto PackageFluid3DRenderer::fluidFieldSources() const -> std::vector<gpu_detail
 void PackageFluid3DRenderer::testFluidTimes(Array& out) const
 {
     impl_->bridge->sync();
-    for (const auto& state : impl_->active) out.append(*state->resources.time);
+    for (const auto& state : impl_->active) out.append(state->resources.simulation->work.time);
 }
 
 void PackageFluid3DRenderer::testFluidFields(Array& out) const
@@ -539,10 +497,10 @@ auto PackageFluid3DRenderer::testReadPublished(Dictionary& out, String& detail) 
     out["width"] = static_cast<std::int64_t>(s.width);
     out["height"] = static_cast<std::int64_t>(s.height);
     out["depth"] = static_cast<std::int64_t>(s.depth);
-    out["time"] = *state.resources.time;
+    out["time"] = state.resources.simulation->work.time;
     // #191: the newest frame's World Field words and the buffer holding them.
     out["world_field_words"] = static_cast<std::int64_t>(state.resources.worldFieldWords);
-    out["world_field_capacity"] = static_cast<std::int64_t>(state.resources.worldFieldCapacity);
+    out["world_field_capacity"] = static_cast<std::int64_t>(state.resources.simulation->worldFields.capacity);
     out["published"] = bytes->to_float32_array();
     return Result::Ok;
 }

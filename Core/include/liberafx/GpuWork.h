@@ -46,7 +46,7 @@ typedef struct LiberaGpuWorkResource {
     uint32_t stride, count;
     uint32_t module, slot;         /* the module and its resource that it is made for */
     uint32_t dataOffset, dataSize; /* its first contents, in data; size 0: none */
-    uint32_t clear;                /* 1: zeros once, before the first dispatch; an external resource too */
+    uint32_t clear;                /* 1: zeros once, before the first dispatch; an external resource too, whose stride and count then say how much */
     uint32_t owner;                /* the input that it belongs to (LiberaGpuWorkSort.owner) */
     uint32_t kind;                 /* 0: a buffer. 1: a texture, always external, mip 0, stride and count 0; the module says how it is used */
 } LiberaGpuWorkResource;

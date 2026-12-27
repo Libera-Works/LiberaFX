@@ -70,6 +70,17 @@ void removeFluidGrid(godot::RenderingDevice& device, FluidFieldReadbackState& st
 auto uploadWorldFieldWords(godot::RenderingDevice& device, const godot::RID& buffer, godot::PackedByteArray& words, std::uint32_t count,
     std::uint32_t upload, std::uint64_t frame, bool late) -> bool;
 
+// The packed World Fields that push a fluid (world-layers.md §4.6, #191). Render thread. No buffer until the first frame that has words;
+// it has that size then, and grows geometrically. No frame is dropped.
+struct FluidWorldFields {
+    godot::RID buffer;
+    std::uint32_t capacity = 0; // words
+
+    // The words of this frame, with the grids that they read behind them; blockWords: of both.
+    auto upload(godot::RenderingDevice& device, godot::PackedByteArray& words, std::uint64_t frame, bool late, std::uint32_t& blockWords) -> bool;
+    void release(godot::RenderingDevice& device);
+};
+
 // Render thread, after FieldGrid wrote the grid into `grid`: queue its download into a slot of copies.begin (frees it on failure).
 auto queueFluidFieldReadback(godot::RenderingDevice& device, const std::shared_ptr<FluidFieldReadbackState>& state,
     const godot::RID& grid, int slot) -> bool;

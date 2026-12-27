@@ -57,6 +57,15 @@ inline auto zeros(Builder& builder, std::uint32_t stride, Module module, std::ui
     return index;
 }
 
+// An external buffer starts as zeros.
+inline void clear(Builder& builder, std::uint32_t index, std::uint32_t stride, std::uint32_t count)
+{
+    auto& resource = builder.resources[index];
+    resource.clear = 1;
+    resource.stride = stride;
+    resource.count = count;
+}
+
 inline auto bind(Builder& builder, std::initializer_list<std::uint32_t> resources) -> std::uint32_t
 {
     const auto first = static_cast<std::uint32_t>(builder.bindings.size());

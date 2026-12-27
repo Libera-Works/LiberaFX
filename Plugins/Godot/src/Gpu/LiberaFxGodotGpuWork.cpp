@@ -26,7 +26,7 @@ auto refuse(const char* what) -> bool
 auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
 {
     static const auto modules = [] {
-        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Particles) + 1>{};
+        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Fluid3DVolumeTexture) + 1>{};
         const auto add = [&](gpu_work::Module name, const GpuWorkModule& value) { known[static_cast<std::size_t>(name)] = &value; };
         add(gpu_work::Module::ParticleSort, gpuParticleSortModule());
         add(gpu_work::Module::InstanceParameters, gpuParametersModule());
@@ -51,6 +51,9 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::ParticleBlend, gpuParticleBlendModule());
         add(gpu_work::Module::Reach, gpuReachModule());
         add(gpu_work::Module::Particles, gpuParticleModule());
+        add(gpu_work::Module::Fluid3D, fluid3DModule());
+        add(gpu_work::Module::Fluid3DSurfaceEvents, fluid3DSurfaceEventsModule());
+        add(gpu_work::Module::Fluid3DVolumeTexture, fluid3DTextureModule());
         return known;
     }();
     return module < modules.size() ? modules[module] : nullptr;
@@ -122,10 +125,10 @@ void GpuKeptBuffers::lend(std::uint32_t module, std::uint32_t slot, std::uint64_
     }
 }
 
-auto GpuKeptBuffers::constants(RenderingDevice& device, std::uint32_t module, std::uint32_t dispatch, const std::uint8_t* values, std::uint32_t bytes) -> RID
+auto GpuKeptBuffers::constants(RenderingDevice& device, std::uint32_t module, std::uint32_t number, const std::uint8_t* values, std::uint32_t bytes) -> RID
 {
     auto found = std::find_if(uniformBuffers.begin(), uniformBuffers.end(),
-        [&](const Constants& item) { return item.module == module && item.dispatch == dispatch && item.values.size() == bytes; });
+        [&](const Constants& item) { return item.module == module && item.number == number && item.values.size() == bytes; });
     if (found != uniformBuffers.end() && std::memcmp(found->values.data(), values, bytes) == 0) return found->buffer;
     if (found == uniformBuffers.end())
     {
@@ -133,7 +136,7 @@ auto GpuKeptBuffers::constants(RenderingDevice& device, std::uint32_t module, st
         if (contents.resize(bytes) != OK) return RID{};
         std::memcpy(contents.ptrw(), values, bytes);
         const auto made = device.uniform_buffer_create(bytes, contents);
-        if (made.is_valid()) uniformBuffers.push_back({module, dispatch, {values, values + bytes}, made});
+        if (made.is_valid()) uniformBuffers.push_back({module, number, {values, values + bytes}, made});
         return made;
     }
     if (upload.size() < bytes && upload.resize(bytes) != OK) return RID{};
@@ -160,6 +163,7 @@ auto GpuKeptBuffers::uniforms(RenderingDevice& device, const RID& shader, std::v
         const auto kind = slots ? slots[slot] : GpuWorkSlot::Buffer;
         if (kind == GpuWorkSlot::Sampler) continue;
         bindings.append(kind == GpuWorkSlot::Texture ? gpu_runtime_detail::samplerUniform(binding, sampler, buffers[slot])
+            : kind == GpuWorkSlot::Image ? gpu_runtime_detail::imageUniform(binding, buffers[slot])
             : gpu_runtime_detail::storageUniform(binding, buffers[slot]));
         ++binding;
     }
@@ -215,19 +219,108 @@ struct Entered {
         pushes = module && module->constantsSize <= kLbPushConstantBytes;
         return module != nullptr;
     }
-    // The dispatches of a run have one kernel and one set: all steps of an exact sort are one. A uniform buffer belongs to one dispatch.
+    // The dispatches of a run have one kernel and one set: all steps of an exact sort are one.
     auto continues(const gpu_work::List& work, std::uint32_t index) const -> bool
     {
         const auto* now = &work.dispatches[index];
         return pushes && index > 0 && now[0].module == now[-1].module && now[0].kernel == now[-1].kernel && now[0].bindings == now[-1].bindings;
     }
 };
+
+auto numberOf(GpuKeptBuffers& kept, std::uint32_t constants) -> std::uint32_t
+{
+    auto& known = kept.listConstants;
+    const auto found = std::find(known.begin(), known.end(), constants);
+    if (found != known.end()) return static_cast<std::uint32_t>(found - known.begin());
+    known.push_back(constants);
+    return static_cast<std::uint32_t>(known.size() - 1);
+}
+
+// Dispatches begin to end into a compute list. run: the next set of the list; further: of the constants, in a round of a Repeat.
+void dispatchRange(RenderingDevice& device, Entered& entered, const gpu_work::List& work, GpuKeptBuffers& kept, std::int64_t list,
+    std::uint32_t begin, std::uint32_t end, std::uint32_t& run, std::uint32_t further)
+{
+    auto* pushed = kept.push.ptrw(); // once: this too is a call into the engine
+    for (auto index = begin; index < end; ++index)
+    {
+        const auto& dispatch = work.dispatches[index];
+        const auto* before = index > begin ? &work.dispatches[index - 1] : nullptr;
+        entered.enter(dispatch.module); // it did for the sets
+        const auto same = before && before->module == dispatch.module;
+        // The dispatches of one step never read what another of them writes. Each module counts its own steps.
+        if (before && (!same || before->stage != dispatch.stage || before->step != dispatch.step)) device.compute_list_add_barrier(list);
+        if (!same || before->kernel != dispatch.kernel) device.compute_list_bind_compute_pipeline(list, entered.program->pipelines[dispatch.kernel]);
+        const auto continues = entered.continues(work, index);
+        if (!continues) ++run;
+        if (!continues || !before) device.compute_list_bind_uniform_set(list, kept.listSets[run - 1], 0);
+        if (entered.pushes)
+        {
+            std::memcpy(pushed, work.data + dispatch.constants + further, entered.module->declaredSize);
+            device.compute_list_set_push_constant(list, kept.push, entered.module->declaredSize);
+        }
+        if (dispatch.indirect != gpu_work::kLbUnbound) device.compute_list_dispatch_indirect(list, kept.listBuffers[dispatch.indirect], dispatch.indirectOffset);
+        else device.compute_list_dispatch(list, dispatch.groups[0], dispatch.groups[1], dispatch.groups[2]);
+    }
+}
+
+// A list with Repeats or read-backs: a compute list for each part between them and for each round, as neither an upload of constants nor a
+// copy can be inside one. Godot sets the barriers between compute lists.
+auto dispatchParts(RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, GpuKeptBuffers& kept, const GpuWorkReadBack& readBack) -> bool
+{
+    auto entered = Entered{programs};
+    auto run = 0u, repeat = 0u, copy = 0u;
+    const auto copies = [&](std::uint32_t after) {
+        for (; copy < work.readbackCount && work.readbacks[copy].after <= after; ++copy)
+            readBack(work.readbacks[copy], kept.listBuffers[work.readbacks[copy].resource]);
+    };
+    const auto part = [&](std::uint32_t begin, std::uint32_t end, std::uint32_t further) {
+        const auto list = device.compute_list_begin();
+        if (list < 0) return false;
+        dispatchRange(device, entered, work, kept, list, begin, end, run, further);
+        device.compute_list_end();
+        return true;
+    };
+    for (auto index = 0u; index < work.dispatchCount;)
+    {
+        copies(index);
+        if (repeat < work.repeatCount && work.repeats[repeat].first == index)
+        {
+            const auto& repeated = work.repeats[repeat++];
+            const auto end = index + repeated.count, sets = run;
+            for (auto round = 0u; round < repeated.rounds; ++round)
+            {
+                const auto further = round * repeated.constantsStride;
+                if (further != 0)
+                    for (auto at = index; at < end; ++at)
+                    {
+                        const auto& dispatch = work.dispatches[at];
+                        if (!entered.enter(dispatch.module)) return false;
+                        // The buffer is the one of round 0: the sets name it.
+                        if (!entered.pushes && (at == index || dispatch.constants != work.dispatches[at - 1].constants) &&
+                            !kept.constants(device, dispatch.module, numberOf(kept, dispatch.constants), work.data + dispatch.constants + further, dispatch.constantsSize).is_valid())
+                            return false;
+                    }
+                run = sets;
+                if (!part(index, end, further)) return false;
+            }
+            index = end;
+            continue;
+        }
+        auto end = work.dispatchCount;
+        if (repeat < work.repeatCount) end = std::min(end, work.repeats[repeat].first);
+        if (copy < work.readbackCount) end = std::min(end, work.readbacks[copy].after);
+        if (!part(index, end, 0)) return false;
+        index = end;
+    }
+    copies(work.dispatchCount);
+    return true;
+}
 } // namespace
 
 auto prepareGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, const RID* given, std::uint32_t givenCount,
     GpuKeptBuffers& kept, bool contents) -> bool
 {
-    if (work.repeatCount != 0 || work.readbackCount != 0) return refuse("a repeat or a read-back");
+    if (!contents && (work.repeatCount != 0 || work.readbackCount != 0)) return refuse("a repeat or a read-back inside a compute list");
     if (work.dispatchCount == 0) return false;
     // All buffers first: one that grows takes its sets along, and contents cannot be uploaded inside a compute list.
     auto& buffers = kept.listBuffers; // reused: a RID is not a plain number here, each copy and comparison is a call into the engine
@@ -236,7 +329,8 @@ auto prepareGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const 
     {
         const auto& resource = work.resources[index];
         const auto own = resource.external == gpu_work::kLbUnbound;
-        if (resource.kind > gpu_work::kLbTexture || (own ? resource.kind != 0 : resource.clear != 0)) return refuse("a resource that this executor does not know");
+        if (resource.kind > gpu_work::kLbTexture || (resource.kind != 0 && (own || resource.clear != 0))) return refuse("a resource that this executor does not know");
+        if (resource.clear != 0 && resource.stride * resource.count == 0) return refuse("a clear without a size");
         if (!contents && (resource.clear != 0 || resource.dataSize != 0)) return refuse("contents of a buffer inside a compute list");
         if (!own && resource.external >= givenCount)
         {
@@ -246,7 +340,7 @@ auto prepareGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const 
         }
         buffers.push_back(own ? kept.get(device, resource.module, resource.slot, resource.stride, resource.count) : given[resource.external]);
         if (!buffers.back().is_valid()) return false;
-        if (own && resource.clear != 0 && device.buffer_clear(buffers[index], 0, resource.stride * resource.count) != OK) return false;
+        if (resource.clear != 0 && device.buffer_clear(buffers[index], 0, resource.stride * resource.count) != OK) return false;
         if (!own || resource.dataSize == 0) continue;
         if (kept.upload.size() < resource.dataSize && kept.upload.resize(resource.dataSize) != OK) return false;
         std::memcpy(kept.upload.ptrw(), work.data + resource.dataOffset, resource.dataSize);
@@ -256,6 +350,7 @@ auto prepareGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const 
     auto& sets = kept.listSets;
     auto& bound = kept.bound;
     sets.clear();
+    kept.listConstants.clear();
     for (auto index = 0u; index < work.dispatchCount; ++index)
     {
         const auto& dispatch = work.dispatches[index];
@@ -269,7 +364,7 @@ auto prepareGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const 
         auto parameters = RID{};
         if (!entered.pushes)
         {
-            parameters = kept.constants(device, dispatch.module, index, work.data + dispatch.constants, module.constantsSize);
+            parameters = kept.constants(device, dispatch.module, numberOf(kept, dispatch.constants), work.data + dispatch.constants, module.constantsSize);
             if (!parameters.is_valid()) return false;
         }
         bound.resize(module.resources);
@@ -288,40 +383,35 @@ auto dispatchGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const
     bool barrier) -> bool
 {
     if (list < 0) return false;
+    if (work.repeatCount != 0 || work.readbackCount != 0) return refuse("a repeat or a read-back inside a compute list");
     auto entered = Entered{programs};
-    auto* pushed = kept.push.ptrw(); // once: this too is a call into the engine
-    for (auto index = 0u, run = 0u; index < work.dispatchCount; ++index)
-    {
-        const auto& dispatch = work.dispatches[index];
-        const auto* before = index > 0 ? &work.dispatches[index - 1] : nullptr;
-        entered.enter(dispatch.module); // it did for the sets
-        const auto same = before && before->module == dispatch.module;
-        // The dispatches of one step never read what another of them writes. Each module counts its own steps.
-        if (before && (!same || before->stage != dispatch.stage || before->step != dispatch.step)) device.compute_list_add_barrier(list);
-        if (!same || before->kernel != dispatch.kernel) device.compute_list_bind_compute_pipeline(list, entered.program->pipelines[dispatch.kernel]);
-        if (!entered.continues(work, index)) device.compute_list_bind_uniform_set(list, kept.listSets[run++], 0);
-        if (entered.pushes)
-        {
-            std::memcpy(pushed, work.data + dispatch.constants, entered.module->declaredSize);
-            device.compute_list_set_push_constant(list, kept.push, entered.module->declaredSize);
-        }
-        if (dispatch.indirect != gpu_work::kLbUnbound) device.compute_list_dispatch_indirect(list, kept.listBuffers[dispatch.indirect], dispatch.indirectOffset);
-        else device.compute_list_dispatch(list, dispatch.groups[0], dispatch.groups[1], dispatch.groups[2]);
-    }
+    auto run = 0u;
+    dispatchRange(device, entered, work, kept, list, 0, work.dispatchCount, run, 0);
     if (barrier) device.compute_list_add_barrier(list);
     return true;
 }
 
 auto recordGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, const RID* given,
-    std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, RID& resultBuffer, std::int64_t* open, std::int64_t into) -> bool
+    std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, RID& resultBuffer, std::int64_t* open, std::int64_t into,
+    const GpuWorkReadBack& readBack) -> bool
 {
+    const auto parts = work.repeatCount != 0 || work.readbackCount != 0;
+    if (parts && (open || into >= 0)) return refuse("a repeat or a read-back inside a compute list");
+    if (work.readbackCount != 0 && !readBack) return refuse("a read-back that nobody takes");
     if (!prepareGpuWork(device, programs, work, given, givenCount, kept, into < 0)) return false;
-    const auto list = into >= 0 ? into : device.compute_list_begin();
-    if (!dispatchGpuWork(device, programs, work, kept, list, into >= 0)) return false;
-    if (into < 0)
+    if (parts)
     {
-        if (open) *open = list;
-        else device.compute_list_end();
+        if (!dispatchParts(device, programs, work, kept, readBack)) return false;
+    }
+    else
+    {
+        const auto list = into >= 0 ? into : device.compute_list_begin();
+        if (!dispatchGpuWork(device, programs, work, kept, list, into >= 0)) return false;
+        if (into < 0)
+        {
+            if (open) *open = list;
+            else device.compute_list_end();
+        }
     }
     if (result != gpu_work::kLbUnbound) resultBuffer = kept.listBuffers[result];
     return true;

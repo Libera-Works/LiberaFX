@@ -11,8 +11,9 @@ internal static class GodotShaderModule
     public static string Write(ShaderModule module, ShaderProfileOutput output, IEnumerable<string> symbols, ShaderEmitContext context)
     {
         foreach (var resource in module.Resources)
-            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer or ShaderResourceKind.Texture2D or ShaderResourceKind.Sampler))
-                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read and samplers, not {resource.Kind} '{resource.Name}'.");
+            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer or ShaderResourceKind.Texture2D or ShaderResourceKind.Sampler or
+                ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D))
+                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read, textures to write and samplers, not {resource.Kind} '{resource.Name}'.");
         var layout = ShaderModuleLayout.Of(module);
         if ((GlslDialect.ConstantBlockSize(module) + 15) / 16 * 16 != layout.Size)
             throw new InvalidDataException($"Shader module '{module.Id}': its constants do not lie as in a work list.");
@@ -21,7 +22,8 @@ internal static class GodotShaderModule
         var name = ShaderModuleLayout.NameOf(module);
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append("#include \"../LiberaFxGodotGpuWork.h\"\n");
-        text.Append($"#include \"../Shaders/{Path.GetFileName(output.Path)}\"\n");
+        var header = Path.GetRelativePath(Path.GetDirectoryName(output.ModulePath!)!, output.Path).Replace('\\', '/');
+        text.Append($"#include \"{header}\"\n");
         text.Append("namespace liberafx::godot_adapter::gpu_detail {\n");
         text.Append($"auto {char.ToLowerInvariant(name[0])}{name[1..]}Module() -> const GpuWorkModule&\n{{\n");
         text.Append("    static const GpuWorkKernel kernels[]{\n");
@@ -32,7 +34,8 @@ internal static class GodotShaderModule
         if (!buffers)
             text.Append($"    static constexpr GpuWorkSlot slots[]{{{string.Join(", ", module.Resources.Select(resource => "GpuWorkSlot::" + resource.Kind switch
             {
-                ShaderResourceKind.Texture2D => "Texture", ShaderResourceKind.Sampler => "Sampler", _ => "Buffer"
+                ShaderResourceKind.Texture2D => "Texture", ShaderResourceKind.Sampler => "Sampler",
+                ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D => "Image", _ => "Buffer"
             }))}}};\n");
         text.Append($"    static const GpuWorkModule made{{kernels, {module.Kernels.Count}, {module.Resources.Count}, {layout.Size}, {declared}{(buffers ? "" : ", slots")}}};\n");
         return text.Append("    return made;\n}\n}\n").ToString();

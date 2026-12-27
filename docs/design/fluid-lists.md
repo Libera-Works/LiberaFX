@@ -1,6 +1,6 @@
 # Fluids as lists of GPU work (#574, step 4)
 
-Status: 2026-12-28. Requests 1, 2, 3 and 5 are built: Core makes the lists of a Fluid 3D and of a Fluid 2D (`LbGpuWorkFluids.h`), Unreal steps both from them, and Unity its Fluid 3D (`GpuWork.h`, `LiberaGpuWorkFluid3D`). The executor of Godot still refuses Repeats, read-backs and textures to write. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
+Status: 2026-12-28. Requests 1 to 5 are built: Core makes the lists of a Fluid 3D and of a Fluid 2D (`LbGpuWorkFluids.h`), Unreal steps both from them, Unity (`GpuWork.h`, `LiberaGpuWorkFluid3D`) and Godot their Fluid 3D. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
 
 ## 1. What each plugin writes today
 
@@ -46,7 +46,7 @@ Fields, volume textures, nodes, World Field words and read-back buffers live lon
 
 | New | Form | Why |
 | --- | --- | --- |
-| Clear | `clear` of a resource, also of an external one: 0 before the first dispatch. The word is in the list already, for the buffers that a list makes | first start, cells of a Field, spray of a stopped fluid. Each is written only after that, so it needs no item in the order |
+| Clear | `clear` of a resource, also of an external one: 0 before the first dispatch. The word is in the list already, for the buffers that a list makes | first start, cells of a Field, spray of a stopped fluid. An external one gives its size with it, as Godot cannot ask a buffer for it. Each is written only after that, so it needs no item in the order |
 | Repeat | an array at the end of the list: first dispatch, number, rounds, bytes between the constants of two rounds; not nested | a frame has up to 64 substeps of up to 144 passes: 9,216 items become 144. The constants differ only in the clock |
 | Read-back | an array at the end of the list: how many dispatches come before it, resource, bytes, tag; never inside a Repeat | the CPU's grid is copied before the GPU's is written over it |
 | Texture | `kind` of an external resource: 0 a buffer, 1 a texture | volume textures; 2D: output, source map |
@@ -57,7 +57,7 @@ Fields, volume textures, nodes, World Field words and read-back buffers live lon
 - **What the executors do not have yet** (read on 2026-12-27, before they landed):
   - Godot keeps one binding set for each shader. A fluid runs the same kernel with several bindings in one list, so the key has to be the shader and its buffers. It comes with the instances of sprites.
   - Godot passes constants as a push constant, 128 bytes at most. The fluids have 288 (3D) and 608 bytes (2D). The uniform buffer comes with the instances of sprites too. It cannot be written inside a compute list, so a Repeat is one
-    compute list for each round, as today.
+    compute list for each round, as before. Since request 4 the buffers go by the different constants of a list, not by its dispatches: the passes of a substep share one. A read-back is a copy between two compute lists.
   - Unity had no Repeat and no read-back, and cleared only a few words of its own. Since request 3 it has them: a Repeat is a loop, a read-back is asked for between two dispatches and goes to whoever asked for the work (by the tag), and
     the clear of an external buffer is an upload of zeros, which only a start and the small table of cells need.
   - Unreal had buffers and textures to read. Since request 2 it has Repeat (a graph pass for each round), read-backs (`FRHIGPUBufferReadback`, by the tag) and textures to write (the caller gives the view).

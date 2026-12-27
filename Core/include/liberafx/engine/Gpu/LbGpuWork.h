@@ -41,7 +41,7 @@ struct Resource {
     std::uint32_t stride = 0, count = 0;
     std::uint32_t module = 0, slot = 0;       // the module and its resource that it is made for: its debug name
     std::uint32_t dataOffset = 0, dataSize = 0; // its first contents, in List::data; size 0: none
-    std::uint32_t clear = 0;                  // 1: starts as zeros, an external one too
+    std::uint32_t clear = 0;                  // 1: starts as zeros, an external one too: stride and count then say how much of it, which is all of it
     std::uint32_t owner = 0;                  // Builder::owner when it was added: a list has one buffer of its own for each owner, module and slot
     std::uint32_t kind = 0;                   // 0: a buffer; kLbTexture: an external texture. An executor refuses what it does not know
 };

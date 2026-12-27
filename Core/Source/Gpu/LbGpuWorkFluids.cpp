@@ -143,7 +143,10 @@ auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
     for (auto index = std::uint32_t{}; index < kLbFluid3DFields; ++index)
     {
         recorder.fields[index] = given(builder, input.fields[index], Module::Fluid3D, Write0);
-        builder.resources[recorder.fields[index]].clear = first ? 1 : 0; // a pooled grid holds what the last fluid left
+        if (!first) continue;
+        // A pooled grid holds what the last fluid left. Published has two vectors a cell.
+        const auto cells = static_cast<std::uint32_t>(gpu::fluid3DCellCount(settings));
+        clear(builder, recorder.fields[index], 16, index == static_cast<std::uint32_t>(Fluid3DField::Published) ? cells * 2 : cells);
     }
     recorder.nodes = given(builder, input.nodes, Module::Fluid3D, Nodes);
     const auto pushed = input.worldFields != kLbUnbound && input.worldFieldWords != 0;
@@ -190,7 +193,7 @@ auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
         if (input.cells != kLbUnbound)
         {
             const auto cells = given(builder, input.cells, Module::Fluid3D, Cells);
-            builder.resources[cells].clear = 1;
+            clear(builder, cells, 4, 4 + input.cellSlots * 5); // a head of four words, and five for each slot
             recorder.pass({Fluid3DPass::Output, Fluid3DField::Published}, constants, nullptr, cells);
             recorder.readBack(cells, 0, input.cellsTag);
         }

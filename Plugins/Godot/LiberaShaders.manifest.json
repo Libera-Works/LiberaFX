@@ -387,7 +387,8 @@
       "profile": "compute",
       "path": "src/Fields/LiberaFluid3DSurfaceEventsShader.h",
       "sources": [
-        "src/Fields/LiberaFluid3DSurfaceEventsShader.cpp"
+        "src/Fields/LiberaFluid3DSurfaceEventsShader.cpp",
+        "src/Gpu/Modules/LiberaFluid3DSurfaceEventsModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -554,7 +555,8 @@
       "profile": "compute",
       "path": "src/Fields/LiberaFluid3DVolumeTextureShader.h",
       "sources": [
-        "src/Fields/LiberaFluid3DVolumeTextureShader.cpp"
+        "src/Fields/LiberaFluid3DVolumeTextureShader.cpp",
+        "src/Gpu/Modules/LiberaFluid3DVolumeTextureModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -676,7 +678,8 @@
       "profile": "compute",
       "path": "src/Fields/LiberaFluid3DShaderSource.h",
       "sources": [
-        "src/Fields/LiberaFluid3DShaderSource.cpp"
+        "src/Fields/LiberaFluid3DShaderSource.cpp",
+        "src/Gpu/Modules/LiberaFluid3DModule.generated.cpp"
       ],
       "bindings": [
         {

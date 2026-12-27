@@ -84,7 +84,7 @@ carries the Fluid 3D's name, from the time when only Godot did; packages have it
 
 | Engine | Where |
 |---|---|
-| Godot | `LiberaFxGodotFluid3DEvents.cpp`; the sets go through `recordPointSetPublishes` of the same frame |
+| Godot | `LiberaFxGodotFluid3DEvents.cpp` keeps the buffers, and Core's list of the fluid fills them; the sets go through `recordPointSetPublishes` of the same frame |
 | Unity | `LiberaFluid3DSurfaceEvents.cs` keeps the buffers, and Core's list of the fluid ([fluid-lists.md](fluid-lists.md)) fills them; the scope installs the sets into its GPU particles after `StepFluids`, before they step. The C ABI gives the sets (`libera_gpu_payload_fluid3d_events`) |
 | Unreal | `LiberaGpuFluid3D.cpp`, from Core's list of the fluid ([fluid-lists.md](fluid-lists.md)); the fluid makes its sets in the graph of its own step, and the runtimes of fluids run before those of particles |
 

@@ -144,7 +144,8 @@ void frames()
     auto runs = runsOf(list);
     LIBERAFX_CHECK(result.valid == 1 && result.recorded == 1 && result.substeps == frame.substeps && list.readbackCount == 0);
     for (auto index = 0u; index < work::kLbFluid3DFields; ++index)
-        LIBERAFX_CHECK(list.resources[index].external == 10 + index && list.resources[index].clear == 1);
+        LIBERAFX_CHECK(list.resources[index].external == 10 + index && list.resources[index].clear == 1 && list.resources[index].stride == 16 &&
+            list.resources[index].count == gpu::fluid3DCellCount(s) * (index == static_cast<std::uint32_t>(gpu::Fluid3DField::Published) ? 2 : 1));
     checkPass(runs[0], {gpu::Fluid3DPass::InitializeWater, gpu::Fluid3DField::None, gpu::Fluid3DField::None, gpu::Fluid3DField::State}, 24, 32, 18);
     checkPass(runs[1], {gpu::Fluid3DPass::Output, gpu::Fluid3DField::Velocity, gpu::Fluid3DField::State, gpu::Fluid3DField::Published}, 24, 32, 18);
     LIBERAFX_CHECK(floatAt(runs[0], 3) == 0 && floatAt(runs[1], 3) == 0);
@@ -253,7 +254,8 @@ void readers()
     LIBERAFX_CHECK(wordAt(collect, 68) == 512 && floatAt(collect, 69) == .25f && floatAt(collect, 70) == s.publishThreshold && floatAt(collect, 3) == 0);
     LIBERAFX_CHECK(list.readbackCount == 2);
     LIBERAFX_CHECK(list.readbacks[0].tag == 7 && list.readbacks[0].after == plan.count + 1 && list.readbacks[0].bytes == 0);
-    LIBERAFX_CHECK(list.resources[list.readbacks[0].resource].external == 31 && list.resources[list.readbacks[0].resource].clear == 1);
+    LIBERAFX_CHECK(list.resources[list.readbacks[0].resource].external == 31 && list.resources[list.readbacks[0].resource].clear == 1 &&
+        list.resources[list.readbacks[0].resource].stride * list.resources[list.readbacks[0].resource].count == (4 + 5 * 512) * 4);
 
     // The CPU's grid is copied before the GPU's is written over it.
     const auto grid = gpu::kLbFluid3DFieldGrid(s);

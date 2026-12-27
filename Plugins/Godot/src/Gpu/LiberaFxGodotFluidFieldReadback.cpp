@@ -5,6 +5,7 @@
 #include <godot_cpp/variant/callable_custom.hpp>
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace liberafx::godot_adapter::gpu_detail {
@@ -69,6 +70,32 @@ auto uploadWorldFieldWords(RenderingDevice& device, const RID& buffer, PackedByt
     for (const auto& copy : copies)
         if (device.buffer_copy(copy.source, buffer, 0, copy.target, copy.bytes) != OK) return false;
     return true;
+}
+
+auto FluidWorldFields::upload(RenderingDevice& device, PackedByteArray& words, std::uint64_t frame, bool late, std::uint32_t& blockWords) -> bool
+{
+    const auto count = static_cast<std::uint32_t>(words.size() / 4);
+    const auto wanted = liberafx::world_field_pack::blockWords(reinterpret_cast<const std::uint32_t*>(words.ptr()), count);
+    constexpr auto most = std::numeric_limits<std::uint32_t>::max() / 4u; // a buffer is at most 4 GiB - 4 bytes
+    if (wanted > most) return false;
+    blockWords = static_cast<std::uint32_t>(wanted);
+    if (blockWords > capacity)
+    {
+        const auto larger = std::max(blockWords, capacity > most / 2u ? most : capacity * 2u);
+        const auto made = device.storage_buffer_create(larger * 4u);
+        if (!made.is_valid()) return false;
+        release(device); // the sets that name it go too
+        buffer = made;
+        capacity = larger;
+    }
+    return uploadWorldFieldWords(device, buffer, words, count, count, frame, late);
+}
+
+void FluidWorldFields::release(RenderingDevice& device)
+{
+    if (buffer.is_valid()) device.free_rid(buffer);
+    buffer = RID{};
+    capacity = 0;
 }
 
 namespace {
