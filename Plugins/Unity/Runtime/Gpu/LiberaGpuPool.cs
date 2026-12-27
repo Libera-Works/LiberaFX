@@ -5,9 +5,8 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // #278 (docs/design/gpu-children.md §8): the shared GPU particle pools. Every batchable GPU system (Core gpu_batch
-    // fallback none) keeps its particles and custom data in a slot of the pool of its
-    // program content: the same program in any effect or package. A pool is a list of chunks, buffers that never move
-    // or grow (a full pool adds a chunk as large as all its chunks so far), so the bindings made to a chunk stay valid.
+    // fallback none) keeps its particles and custom data in a slot of the pool of its program: the same program in any effect
+    // or package. Core decides pool, chunk, slot, growth and hold time (#574, liberafx/GpuPool.h); this class has the buffers.
     // Slot s of a chunk holds particles [s × Capacity, (s + 1) × Capacity); every pass that reads them adds the
     // ParticleBase constant (_ParticleBase, _LiberaParticleBase in the sprite materials).
     //
@@ -16,71 +15,74 @@ namespace LiberaFx.Unity
     // a zero row leaves a slot alone). Out of a scope, or for a system that cannot join (simulation textures, World Field
     // data), a step dispatches alone at its slot's base.
     //
-    // A chunk whose last slot goes stays for HoldSeconds (a game that spawns and destroys the same effect every few frames
-    // keeps it); Trim frees it then, and a pool with its last chunk. At the end (LiberaGpuRetirement.Ended) it does not stay.
+    // Trim frees the chunks that were empty for the hold time. At the end (LiberaGpuRetirement.Ended) an empty one goes at once.
     // Main thread only.
-    internal static class LiberaGpuPool
+    internal static unsafe class LiberaGpuPool
     {
-        internal const double HoldSeconds = 2.0;
-        const long MaximumChunkBytes = 256L * 1024 * 1024;
-        const int MaximumChunkThreads = 65535 * 64;
-        // The first chunk holds up to 32 slots within 8 MiB: chunks are dispatched one by one, so a pool that started at
-        // one slot and doubled split 16 systems over 5 chunks (10 dispatches and uploads where one buffer takes 2).
-        const int FirstChunkSlots = 32;
-        const long FirstChunkBytes = 8L * 1024 * 1024;
-
         internal sealed class Pool
         {
-            internal readonly string key;
             internal readonly int capacity, customStride, registerCount;
-            internal readonly uint[][] packets;
-            internal readonly string interpreter; // #327: null, or the table of the one the packets' numbers belong to
-            internal readonly List<Chunk> chunks = new List<Chunk>();
             internal readonly ComputeShader simulate; // shared, not owned
-            internal ComputeBuffer[] instructions;
-            internal Pool(string key, int capacity, int customStride, int registerCount, uint[][] packets,
-                string interpreter, ComputeShader simulate)
+            internal readonly ComputeBuffer[] instructions = new ComputeBuffer[2];
+            internal int chunks;
+            internal int stepping; // its systems that have not retired
+            internal Pool(LiberaGpuProgram program, int registerCount, ComputeShader simulate)
             {
-                this.simulate = simulate;
-                this.interpreter = interpreter;
-                this.key = key;
-                this.capacity = capacity;
-                this.customStride = customStride;
+                capacity = program.Metadata.capacity;
+                customStride = program.Metadata.customFloatStride;
                 this.registerCount = registerCount;
-                this.packets = packets;
+                this.simulate = simulate;
+                for (var stage = 0; stage < 2; ++stage)
+                {
+                    var words = program.kernelWords[stage];
+                    instructions[stage] = new ComputeBuffer(Math.Max(1, words.Length / 4), 16);
+                    instructions[stage].SetData(words);
+                }
             }
-            internal long SlotBytes => (long)capacity * LiberaGpuLayout.ParticleStride + (long)Math.Max(1, capacity * customStride) * 4;
+            internal void Release()
+            {
+                foreach (var buffer in instructions) buffer?.Release();
+            }
         }
 
         internal sealed class Chunk
         {
             internal readonly Pool pool;
-            internal readonly int slots;
-            internal readonly bool[] used;
-            internal ComputeBuffer particles, custom;
-            internal int live;
-            internal int retiring; // of the live slots, those whose system retired (freed after the GPU is done)
-            internal double emptySince = -1;
+            internal readonly int poolIndex, slots;
+            internal readonly ComputeBuffer particles, custom;
             internal ComputeBuffer registers; // for the whole chunk, made at the first batch
             internal readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the rows of its batches
             internal readonly List<Step> queued = new List<Step>();
-            internal Chunk(Pool pool, int slots)
+            internal Chunk(Pool pool, int poolIndex, int slots)
             {
                 this.pool = pool;
+                this.poolIndex = poolIndex;
                 this.slots = slots;
-                used = new bool[slots];
+                particles = LiberaGpuLayout.NewParticles(slots * pool.capacity);
+                particles.SetData(new LiberaGpuParticle[slots * pool.capacity]);
+                custom = new ComputeBuffer(Math.Max(1, slots * pool.capacity * pool.customStride), 4);
+                custom.SetData(new uint[custom.count]);
+            }
+            internal void Release()
+            {
+                particles.Release();
+                custom.Release();
+                registers?.Release();
+                work.Dispose();
             }
         }
 
         internal sealed class Slot
         {
             internal readonly Chunk chunk;
+            internal readonly NativeGpuPoolSlot place;
             internal readonly int index;
             internal bool queued, retiring;
-            internal Slot(Chunk chunk, int index)
+            internal Slot(Chunk chunk, in NativeGpuPoolSlot place)
             {
                 this.chunk = chunk;
-                this.index = index;
+                this.place = place;
+                index = (int)place.slot;
             }
             internal int ParticleBase => index * chunk.pool.capacity;
         }
@@ -93,7 +95,11 @@ namespace LiberaFx.Unity
             internal Vector4[] mappings;
         }
 
-        static readonly Dictionary<string, List<Pool>> pools = new Dictionary<string, List<Pool>>(StringComparer.Ordinal);
+        static ulong core; // Core's pools; 0: not made
+        // By Core's numbers; null: a number that is free.
+        static readonly List<Pool> pools = new List<Pool>();
+        static readonly List<Chunk> chunks = new List<Chunk>();
+        static readonly List<ComputeShader> simulations = new List<ComputeShader>(); // Core tells them apart by their index
         static readonly List<Chunk> pending = new List<Chunk>();
         static int depth;
         static bool waiting;
@@ -110,91 +116,94 @@ namespace LiberaFx.Unity
         internal static long SimulationDispatches => LiberaGpuModules.Particle.dispatches[0];
         internal static long PoolDispatches { get; private set; } // of those, the pool rounds' (#278 timings)
         internal static long SimulationGroups => LiberaGpuModules.Particle.groups[0]; // #309: their thread groups (64 particle slots)
-        /// <summary>Chunks created so far, a running count.</summary>
-        internal static long Allocations { get; private set; }
-
         static double Now => Time.realtimeSinceStartupAsDouble;
 
-        static bool SamePackets(Pool pool, uint[][] packets)
-        {
-            if (pool.packets.Length != packets.Length) return false;
-            for (var stage = 0; stage < packets.Length; ++stage)
-            {
-                var a = pool.packets[stage];
-                var b = packets[stage];
-                if (a.Length != b.Length) return false;
-                for (var i = 0; i < a.Length; ++i)
-                    if (a[i] != b[i]) return false;
-            }
-            return true;
-        }
-
         // A slot for a system of this program, its particles dead and its custom data zero; null when the program
-        // cannot be pooled or the chunk would pass the bounds.
+        // cannot be pooled.
         internal static Slot Allocate(LiberaGpuProgram program, int registerCount, ComputeShader simulate)
         {
             var metadata = program.Metadata;
             if (!Enabled || metadata.batchFallback != 0 || metadata.constraints.Length != 0 || metadata.capacity <= 0 ||
                 string.IsNullOrEmpty(metadata.contentHash))
                 return null;
-            var key = metadata.contentHash;
-            if (!pools.TryGetValue(key, out var list)) pools.Add(key, list = new List<Pool>());
-            Pool pool = null;
-            foreach (var candidate in list)
-                if (candidate.capacity == metadata.capacity && candidate.customStride == metadata.customFloatStride &&
-                    candidate.registerCount == registerCount && candidate.interpreter == program.interpreter && ReferenceEquals(candidate.simulate, simulate) && SamePackets(candidate, program.kernelWords))
-                    pool = candidate;
-            if (pool == null)
+            var place = Take(program, registerCount, simulate);
+            if (place.chunk == NativeGpuWork.Unbound) return null;
+            Chunk chunk;
+            if (place.newChunk == 0)
             {
-                pool = new Pool(key, metadata.capacity, metadata.customFloatStride, registerCount,
-                    new[] { (uint[])program.kernelWords[0].Clone(), (uint[])program.kernelWords[1].Clone() }, program.interpreter, simulate);
-                list.Add(pool);
+                chunk = chunks[(int)place.chunk];
+                Clear(chunk, (int)place.slot);
             }
-            Chunk chunk = null;
-            var index = -1;
-            foreach (var candidate in pool.chunks)
+            else
             {
-                if (candidate.live == candidate.slots) continue;
-                chunk = candidate;
-                index = Array.IndexOf(candidate.used, false);
-                break;
-            }
-            if (chunk == null)
-            {
-                var existing = 0;
-                foreach (var candidate in pool.chunks) existing += candidate.slots;
-                var first = (int)Math.Max(1, Math.Min(FirstChunkSlots, FirstChunkBytes / Math.Max(1, pool.SlotBytes)));
-                var slots = Math.Max(first, existing);
-                slots = Math.Min(slots, Math.Max(1, MaximumChunkThreads / pool.capacity));
-                slots = (int)Math.Min(slots, Math.Max(1, MaximumChunkBytes / pool.SlotBytes));
-                if ((long)slots * pool.capacity > MaximumChunkThreads)
+                Pool made = null;
+                try
                 {
-                    if (pool.chunks.Count == 0) Forget(pool);
-                    return null;
+                    var pool = At(pools, place.pool) ?? (made = new Pool(program, registerCount, simulate));
+                    chunk = new Chunk(pool, (int)place.pool, (int)place.slots);
                 }
-                chunk = new Chunk(pool, slots);
-                chunk.particles = LiberaGpuLayout.NewParticles(slots * pool.capacity);
-                chunk.particles.SetData(new LiberaGpuParticle[slots * pool.capacity]);
-                var customWords = Math.Max(1, slots * pool.capacity * pool.customStride);
-                chunk.custom = new ComputeBuffer(customWords, 4);
-                chunk.custom.SetData(new uint[customWords]);
-                pool.chunks.Add(chunk);
-                Allocations++;
-                index = 0;
+                catch
+                {
+                    made?.Release();
+                    NativeGpuWork.libera_gpu_pools_drop(core, place);
+                    throw;
+                }
+                Put(pools, place.pool, chunk.pool);
+                Put(chunks, place.chunk, chunk);
+                ++chunk.pool.chunks;
             }
-            else Clear(chunk, index);
-            chunk.used[index] = true;
-            chunk.live++;
-            chunk.emptySince = -1;
-            return new Slot(chunk, index);
+            ++chunk.pool.stepping;
+            return new Slot(chunk, place);
         }
 
-        static void Forget(Pool pool)
+        // One pool for the same program, on the same shader (the project's interpreter has numbers of its own, #327).
+        static NativeGpuPoolSlot Take(LiberaGpuProgram program, int registerCount, ComputeShader simulate)
         {
-            if (!pools.TryGetValue(pool.key, out var list)) return;
-            list.Remove(pool);
-            if (list.Count == 0) pools.Remove(pool.key);
-            foreach (var buffer in pool.instructions ?? Array.Empty<ComputeBuffer>()) buffer?.Release();
+            if (core == 0)
+            {
+                NativeGpuWork.ValidateLayout();
+                Require(NativeGpuWork.libera_gpu_pools_create(out core));
+            }
+            var shader = simulations.IndexOf(simulate);
+            if (shader < 0)
+            {
+                shader = simulations.Count;
+                simulations.Add(simulate);
+            }
+            var interpreter = program.interpreter ?? "";
+            fixed (uint* spawn = program.kernelWords[0], update = program.kernelWords[1])
+            fixed (char* table = interpreter)
+            {
+                var packets = stackalloc NativeGpuPoolPacket[4];
+                packets[0] = new NativeGpuPoolPacket { data = spawn, size = (ulong)program.kernelWords[0].Length * sizeof(uint) };
+                packets[1] = new NativeGpuPoolPacket { data = update, size = (ulong)program.kernelWords[1].Length * sizeof(uint) };
+                packets[2] = new NativeGpuPoolPacket { data = table, size = (ulong)interpreter.Length * sizeof(char) };
+                packets[3] = new NativeGpuPoolPacket { data = &shader, size = sizeof(int) };
+                var asked = new NativeGpuPoolProgram
+                {
+                    structSize = (uint)sizeof(NativeGpuPoolProgram),
+                    capacity = (uint)program.Metadata.capacity,
+                    customWords = (uint)(program.Metadata.capacity * program.Metadata.customFloatStride),
+                    registerWords = (uint)registerCount,
+                    packets = packets,
+                    packetCount = 4,
+                };
+                Require(NativeGpuWork.libera_gpu_pools_take(core, &asked, out var place));
+                return place;
+            }
+        }
+
+        static void Require(NativeResult result)
+        {
+            if (result != NativeResult.Ok) throw new InvalidOperationException("The GPU pools of Core failed: " + result);
+        }
+
+        static T At<T>(List<T> list, uint index) where T : class => index < list.Count ? list[(int)index] : null;
+
+        static void Put<T>(List<T> list, uint index, T value) where T : class
+        {
+            while (list.Count <= index) list.Add(null);
+            list[(int)index] = value;
         }
 
         // One slot's particles dead and custom data zero (a reused slot, a stopped or reset system).
@@ -210,17 +219,11 @@ namespace LiberaFx.Unity
         // Gives the slot back (the system's storage retired); an emptied chunk waits out the hold.
         internal static void Free(Slot slot)
         {
-            var chunk = slot.chunk;
-            if (slot.queued) Flush(chunk);
-            if (!chunk.used[slot.index]) return;
-            chunk.used[slot.index] = false;
-            if (slot.retiring) --chunk.retiring;
-            if (--chunk.live == 0)
-            {
-                chunk.emptySince = Now;
-                waiting = true;
-                if (LiberaGpuRetirement.Ended) Trim(true);
-            }
+            if (slot.queued) Flush(slot.chunk);
+            Retiring(slot);
+            if (NativeGpuWork.libera_gpu_pools_give_back(core, slot.place, Now) != NativeResult.Ok) return; // it was free
+            waiting = Read().waiting;
+            if (LiberaGpuRetirement.Ended) Trim(true);
         }
 
         // Frees the chunks empty for the hold, and the pools left without one; at most every quarter second.
@@ -230,42 +233,35 @@ namespace LiberaFx.Unity
             var now = Now;
             if (!force && now - lastTrim < 0.25) return;
             lastTrim = now;
-            var stillWaiting = false;
-            var emptied = new List<Pool>();
-            foreach (var list in pools.Values)
-                foreach (var pool in list)
-                {
-                    for (var i = pool.chunks.Count - 1; i >= 0; --i)
-                    {
-                        var chunk = pool.chunks[i];
-                        if (chunk.live != 0 || chunk.emptySince < 0) continue;
-                        if (!LiberaGpuRetirement.Ended && now - chunk.emptySince < HoldSeconds) { stillWaiting = true; continue; }
-                        chunk.particles?.Release(); chunk.custom?.Release();
-                        chunk.registers?.Release();
-                        chunk.work.Dispose();
-                        pool.chunks.RemoveAt(i);
-                    }
-                    if (pool.chunks.Count == 0) emptied.Add(pool);
-                }
-            foreach (var pool in emptied) Forget(pool);
-            waiting = stillWaiting;
+            Require(NativeGpuWork.libera_gpu_pools_trim(core, now, LiberaGpuRetirement.Ended ? 0 : -1, out var freed, out var count));
+            for (var index = 0; index < count; ++index)
+            {
+                var chunk = chunks[(int)freed[index]];
+                chunks[(int)freed[index]] = null;
+                chunk.Release();
+                if (--chunk.pool.chunks != 0) continue;
+                chunk.pool.Release();
+                pools[chunk.poolIndex] = null;
+            }
+            var left = Read();
+            waiting = left.waiting;
+            if (left.pools != 0) return;
+            simulations.Clear();
+            if (!LiberaGpuRetirement.Ended) return;
+            NativeGpuWork.libera_gpu_pools_release(core);
+            core = 0;
         }
 
         // The only stepping system of its pool steps alone at its slot (as a group of one in a player does, #274): a round
         // of one cost its uploads for nothing (1 effect x 1 child was 0.03-0.05 ms slower). Retired systems whose slots
         // wait out the GPU step no more, so they do not count.
-        internal static bool Alone(Slot slot)
-        {
-            var live = 0;
-            foreach (var chunk in slot.chunk.pool.chunks) live += chunk.live - chunk.retiring;
-            return live <= 1;
-        }
+        internal static bool Alone(Slot slot) => slot.chunk.pool.stepping <= 1;
 
         internal static void Retiring(Slot slot)
         {
-            if (slot.retiring || !slot.chunk.used[slot.index]) return;
+            if (slot.retiring) return;
             slot.retiring = true;
-            ++slot.chunk.retiring;
+            --slot.chunk.pool.stepping;
         }
 
         internal static void BeginScope() => depth++;
@@ -315,7 +311,7 @@ namespace LiberaFx.Unity
             var queued = chunk.queued;
             if (queued.Count == 0) return;
             var pool = chunk.pool;
-            EnsureBatch(pool, chunk);
+            chunk.registers ??= new ComputeBuffer(Math.Max(1, chunk.slots * pool.capacity * Math.Max(1, pool.registerCount)), 4);
             // By slot, as Core wants them. They mostly are already.
             for (var index = 1; index < queued.Count; ++index)
                 for (var at = index; at > 0 && queued[at - 1].slot.index > queued[at].slot.index; --at)
@@ -333,10 +329,7 @@ namespace LiberaFx.Unity
             batch.buffers.spawnProgram = LiberaGpuWork.Give(pool.instructions[0]);
             batch.buffers.updateProgram = LiberaGpuWork.Give(pool.instructions[1]);
             var black = LiberaGpuWork.Give(Texture2D.blackTexture);
-            unsafe
-            {
-                for (var texture = 0; texture < 4; ++texture) batch.buffers.textures[texture] = black;
-            }
+            for (var texture = 0; texture < 4; ++texture) batch.buffers.textures[texture] = black;
             var spawns = false;
             foreach (var step in queued)
             {
@@ -348,42 +341,23 @@ namespace LiberaFx.Unity
             PoolDispatches += spawns ? 2 : 1;
         }
 
-        static void EnsureBatch(Pool pool, Chunk chunk)
-        {
-            if (pool.instructions == null)
-            {
-                pool.instructions = new ComputeBuffer[2];
-                for (var stage = 0; stage < 2; ++stage)
-                {
-                    pool.instructions[stage] = new ComputeBuffer(Math.Max(1, pool.packets[stage].Length / 4), 16);
-                    pool.instructions[stage].SetData(pool.packets[stage]);
-                }
-            }
-            chunk.registers ??= new ComputeBuffer(Math.Max(1, chunk.slots * pool.capacity * Math.Max(1, pool.registerCount)), 4);
-        }
-
         internal struct Totals
         {
-            public long pools, chunks, slots, usedSlots, bytes, usedBytes, allocations;
+            public long pools, chunks, slots, usedSlots, bytes, usedBytes;
+            public long allocations; // chunks made since the start
+            public bool waiting; // an empty chunk
         }
 
         internal static Totals Read()
         {
-            var totals = new Totals { allocations = Allocations };
-            foreach (var list in pools.Values)
-                foreach (var pool in list)
-                {
-                    totals.pools++;
-                    foreach (var chunk in pool.chunks)
-                    {
-                        totals.chunks++;
-                        totals.slots += chunk.slots;
-                        totals.usedSlots += chunk.live;
-                        totals.bytes += chunk.slots * pool.SlotBytes;
-                        totals.usedBytes += chunk.live * pool.SlotBytes;
-                    }
-                }
-            return totals;
+            if (core == 0) return default;
+            var totals = new NativeGpuPoolTotals { structSize = (uint)sizeof(NativeGpuPoolTotals) };
+            Require(NativeGpuWork.libera_gpu_pools_totals(core, ref totals));
+            return new Totals
+            {
+                pools = (long)totals.pools, chunks = (long)totals.chunks, slots = (long)totals.slots, usedSlots = (long)totals.usedSlots,
+                bytes = (long)totals.bytes, usedBytes = (long)totals.usedBytes, allocations = (long)totals.allocations, waiting = totals.waiting != 0,
+            };
         }
     }
 }

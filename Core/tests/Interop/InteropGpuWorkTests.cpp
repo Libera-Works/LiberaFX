@@ -34,6 +34,43 @@ auto externalsKnown(const LiberaGpuWorkList& list, uint32_t given) -> bool
 
 } // namespace
 
+// liberafx/GpuPool.h; the rules themselves are in GpuPoolTests.cpp.
+static void pools()
+{
+    auto handle = LiberaGpuPoolsHandle{};
+    LIBERAFX_CHECK(libera_gpu_pools_create(&handle) == LIBERA_OK && libera_gpu_pools_create(nullptr) == LIBERA_INVALID_ARGUMENT);
+    const std::uint32_t kernel[] = {1, 2, 3}, changed[] = {1, 2, 4};
+    auto packets = LiberaGpuPoolPacket{kernel, sizeof(kernel)};
+    auto program = LiberaGpuPoolProgram{sizeof(LiberaGpuPoolProgram), 256, 512, 8, &packets, 1};
+    LiberaGpuPoolSlot first{}, second{}, other{}, none{};
+    LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &first) == LIBERA_OK && first.newChunk == 1 && first.slot == 0 && first.slots > 1);
+    LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &second) == LIBERA_OK && second.newChunk == 0 && second.slot == 1 &&
+        second.chunk == first.chunk && second.slots == first.slots);
+    packets.data = changed;
+    LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &other) == LIBERA_OK && other.pool != first.pool && other.chunk != first.chunk);
+    auto totals = LiberaGpuPoolTotals{sizeof(LiberaGpuPoolTotals)};
+    LIBERAFX_CHECK(libera_gpu_pools_totals(handle, &totals) == LIBERA_OK && totals.pools == 2 && totals.chunks == 2 && totals.usedSlots == 3 &&
+        totals.slots == 2u * first.slots && totals.allocations == 2 && totals.waiting == 0 && totals.usedBytes == 3 * (totals.bytes / totals.slots));
+    LIBERAFX_CHECK(libera_gpu_pools_drop(handle, &second) == LIBERA_OK && libera_gpu_pools_drop(handle, &other) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_gpu_pools_totals(handle, &totals) == LIBERA_OK && totals.pools == 1 && totals.usedSlots == 2 && totals.allocations == 1);
+
+    const uint32_t* freed = nullptr;
+    auto count = 0u;
+    LIBERAFX_CHECK(libera_gpu_pools_give_back(handle, &first, 1) == LIBERA_OK && libera_gpu_pools_give_back(handle, &first, 1) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_gpu_pools_give_back(handle, &second, 1) == LIBERA_OK && libera_gpu_pools_totals(handle, &totals) == LIBERA_OK && totals.waiting == 1);
+    LIBERAFX_CHECK(libera_gpu_pools_trim(handle, 2.9, -1, &freed, &count) == LIBERA_OK && count == 0);
+    LIBERAFX_CHECK(libera_gpu_pools_trim(handle, 2.9, 0, &freed, &count) == LIBERA_OK && count == 1 && freed[0] == first.chunk);
+    LIBERAFX_CHECK(libera_gpu_pools_totals(handle, &totals) == LIBERA_OK && totals.pools == 0 && totals.bytes == 0 && totals.waiting == 0);
+
+    program.capacity = 0;
+    LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &none) == LIBERA_OK && none.chunk == LIBERA_GPU_POOL_NONE && none.newChunk == 0);
+    LIBERAFX_CHECK(libera_gpu_pools_give_back(handle, &none, 1) == LIBERA_INVALID_ARGUMENT);
+    program.structSize = 4;
+    LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &none) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_gpu_pools_release(handle) == LIBERA_OK && libera_gpu_pools_release(handle) == LIBERA_INVALID_HANDLE);
+    LIBERAFX_CHECK(libera_gpu_pools_give_back(handle, &first, 1) == LIBERA_INVALID_HANDLE);
+}
+
 int main()
 {
     LIBERAFX_CHECK(libera_gpu_work_create(nullptr) == LIBERA_INVALID_ARGUMENT);
@@ -555,6 +592,7 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_gpu_work_make(work, nullptr, &list) == LIBERA_INVALID_ARGUMENT && libera_gpu_work_make(work, &inputs, nullptr) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_gpu_work_release(work) == LIBERA_OK && libera_gpu_work_release(work) == LIBERA_INVALID_HANDLE);
+    pools();
     std::puts("GPU work lists, C ABI: ok");
     return 0;
 }

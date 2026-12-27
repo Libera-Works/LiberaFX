@@ -397,6 +397,35 @@ namespace LiberaFx.Unity
         public NativeGpuWorkFluid2D* fluid2Ds;
     }
 
+    // liberafx/GpuPool.h: where the particles of GPU systems live (docs/design/gpu-children.md §8.3).
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeGpuPoolPacket
+    {
+        public void* data;
+        public ulong size;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeGpuPoolProgram
+    {
+        public uint structSize, capacity, customWords, registerWords;
+        public NativeGpuPoolPacket* packets;
+        public uint packetCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuPoolSlot
+    {
+        public uint pool, chunk, slot, slots, newChunk;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativeGpuPoolTotals
+    {
+        public uint structSize, waiting;
+        public ulong pools, chunks, slots, usedSlots, bytes, usedBytes, allocations;
+    }
+
     internal static unsafe class NativeGpuWork
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -420,6 +449,20 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_work_fluid2d_needs_step(NativeFluid2DSettings* settings, NativeGpuWorkFluid2DState* state,
             uint readers, uint lost, uint* needed);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_pools_create(out ulong pools);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_pools_release(ulong pools);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_pools_take(ulong pools, NativeGpuPoolProgram* program, out NativeGpuPoolSlot slot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_pools_drop(ulong pools, in NativeGpuPoolSlot slot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_pools_give_back(ulong pools, in NativeGpuPoolSlot slot, double now);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_pools_trim(ulong pools, double now, double hold, out uint* chunks, out uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_pools_totals(ulong pools, ref NativeGpuPoolTotals totals);
 
         /// <summary>All four rows of value.</summary>
         internal static void Matrix(float* rows, in Matrix4x4 value)
@@ -448,8 +491,10 @@ namespace LiberaFx.Unity
                 sizeof(NativeGpuWorkTopologySurface) != 144 || sizeof(NativeGpuWorkEventsClear) != 16 || sizeof(NativeGpuWorkStepBuffers) != 52 ||
                 sizeof(NativeGpuWorkStepValues) != 152 || sizeof(NativeGpuWorkStep) != 216 || sizeof(NativeGpuWorkStepMember) != 16 ||
                 sizeof(NativeGpuWorkStepBatch) != 88 || sizeof(NativeGpuWorkFluid3D) != 208 || sizeof(NativeGpuWorkFluid3DState) != 32 ||
-                sizeof(NativeGpuWorkFluid3DSpray) != 16 || sizeof(NativeGpuWorkFluid2D) != 184 || sizeof(NativeGpuWorkFluid2DState) != 24)
-                throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h.");
+                sizeof(NativeGpuWorkFluid3DSpray) != 16 || sizeof(NativeGpuWorkFluid2D) != 184 || sizeof(NativeGpuWorkFluid2DState) != 24 ||
+                sizeof(NativeGpuPoolPacket) != 16 || sizeof(NativeGpuPoolProgram) != 32 || sizeof(NativeGpuPoolSlot) != 20 ||
+                sizeof(NativeGpuPoolTotals) != 64)
+                throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h or GpuPool.h.");
         }
     }
 }

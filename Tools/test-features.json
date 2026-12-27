@@ -1672,6 +1672,8 @@
         "Core/Source/Gpu/LbGpuStepOrder.cpp",
         "Core/tests/Gpu/GpuStepOrderTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuStepOrder.cpp",
+        "Core/include/liberafx/GpuPool.h",
+        "Core/Source/Interop/LbInteropGpuPool.cpp",
         "Core/tests/Gpu/GpuPoolTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuPool.cpp",
         "Core/include/liberafx/engine/Gpu/LbGpuWork.h",

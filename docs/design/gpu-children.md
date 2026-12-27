@@ -187,8 +187,8 @@ at each copy and mix; Godot keeps players with fixed steps out of the world scop
 
 ### 8.3 Pool storage
 
-Core decides (`LbGpuPool.h`, #574): the pool of a program, its chunks, the slot, growth, hold time and release. The engine makes, clears and frees buffers. Unreal uses it; Unity and Godot still have the same
-rules in their own code, with a first chunk of up to 8 MiB, until they take the class over.
+Core decides (`LbGpuPool.h`, C ABI `liberafx/GpuPool.h`, #574): the pool of a program, its chunks, the slot, growth, hold time and release. The engines make, clear and free the buffers of a chunk, in an array by
+Core's chunk number. All three use it.
 
 - **Chunks never move and never grow**, so nothing is copied and bindings stay valid. A full pool gets a chunk as large as all before it. Until #574 Unreal had one buffer that doubled with a copy and was halved.
 - **First chunk:** as many slots as fit into 1 MiB, at most 32 and at least one. Every chunk takes dispatches of its own. If each pool began at one slot, 16 systems would lie in 5 chunks; small systems therefore begin
@@ -196,6 +196,7 @@ rules in their own code, with a first chunk of up to 8 MiB, until they take the 
 - **Bound of a chunk:** one dispatch (65,535 × 64 threads), and 256 MiB each of particles with custom data and of the scratch registers. So a chunk is always one batch. A system over the threads of a dispatch has its own buffers.
 - **Slot:** the lowest free one of the first chunk that has one.
 - **Release:** a chunk that has been empty for 2 s goes, and a pool with its last chunk. One system that lives on keeps its whole chunk.
+- **Same program:** capacity, custom words, registers and the bytes of both kernels. Unity adds the table of the project's interpreter and the compute shader.
 - One set of pools for the process: on the render thread in Unreal and Godot, on the main thread in Unity.
 
 The 2 s hold keeps a pool alive for a game that spawns and destroys the same effect every few frames (hits,
