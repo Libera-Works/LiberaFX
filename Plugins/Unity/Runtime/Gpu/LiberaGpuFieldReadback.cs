@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -31,19 +30,34 @@ namespace LiberaFx.Unity
 
         readonly LiberaGpuKeptBuffers work; // null: no reduction. The lists make none for it
         readonly float cell;
+        readonly Download[] downloads = new Download[Ring];
         GraphicsBuffer cells;
-        int pending, step;
+        int step;
         int run; // counts the stops: a table that was asked for before the last one is dropped
         double[] points = Array.Empty<double>();
         ulong[] ids = Array.Empty<ulong>();
         int latencySteps;
         bool fresh, disposed;
+        // A table while it is read: on the main thread, one after another.
+        static readonly double[] decoded = new double[Slots * 3];
+        static readonly ulong[] keys = new ulong[Slots];
+
+        // One table on its way. Kept with its delegate, for a new one every step would be garbage.
+        sealed class Download
+        {
+            internal readonly Action<AsyncGPUReadbackRequest> received;
+            internal bool busy;
+            internal int step, run; // when it was asked for
+
+            internal Download(LiberaGpuFieldReadback owner) => received = request => owner.Received(request, this);
+        }
 
         // reduction false: a Fluid 3D's work list clears the table, fills it and asks for the read-back.
         internal LiberaGpuFieldReadback(LiberaGpuFieldSourcePayload source, bool reduction = true)
         {
             if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("GPU Field sources need AsyncGPUReadback.");
             cell = (float)source.cell;
+            for (var index = 0; index < Ring; ++index) downloads[index] = new Download(this);
             if (!reduction) return;
             LiberaGpuModules.FieldReduce.Load(); // here, not in the first step
             work = new LiberaGpuKeptBuffers();
@@ -56,7 +70,7 @@ namespace LiberaFx.Unity
         {
             ++step;
             table = null;
-            if (!Enabled || pending >= Ring) return false; // never wait
+            if (!Enabled || Free() == null) return false; // never wait
             cells ??= new GraphicsBuffer(GraphicsBuffer.Target.Structured, Words, 4);
             if (work != null) cells.SetData(Zero);
             table = cells;
@@ -69,10 +83,18 @@ namespace LiberaFx.Unity
         /// <summary>A download of the table is asked for now: who receives it.</summary>
         internal Action<AsyncGPUReadbackRequest> Taken()
         {
-            var enqueued = step;
-            var asked = run;
-            ++pending;
-            return request => Received(request, enqueued, asked);
+            var download = Free() ?? throw new InvalidOperationException("Every download of the table is on its way.");
+            download.busy = true;
+            download.step = step;
+            download.run = run;
+            return download.received;
+        }
+
+        Download Free()
+        {
+            foreach (var download in downloads)
+                if (!download.busy) return download;
+            return null;
         }
 
         /// <summary>Set by the render scope each frame: a Field collected these tags in the last advance.</summary>
@@ -92,33 +114,36 @@ namespace LiberaFx.Unity
             Finish();
         }
 
-        void Received(AsyncGPUReadbackRequest request, int enqueued, int asked)
+        void Received(AsyncGPUReadbackRequest request, Download download)
         {
-            --pending;
-            if (disposed || asked != run || request.hasError) return;
+            download.busy = false;
+            if (disposed || download.run != run || request.hasError) return;
             var words = request.GetData<uint>();
             if (words.Length < Words) return;
-            var decoded = new List<double>();
-            var keys = new List<ulong>();
+            var count = 0;
             for (var slot = 0; slot < Slots; ++slot)
             {
                 var entry = HeaderWords + slot * SlotWords;
                 if (words[entry] == 0 || words[entry + 1] == 0) continue;
                 var key = words[entry] - 1;
-                double count = words[entry + 1];
-                var grid = new double[] { (key & 1023u) - 512.0, ((key >> 10) & 1023u) - 512.0, ((key >> 20) & 1023u) - 512.0 };
+                double particles = words[entry + 1];
                 for (var axis = 0; axis < 3; ++axis)
-                    decoded.Add((grid[axis] + (words[entry + 2 + axis] + 0.5 * count) / (count * 1024.0)) * cell);
-                keys.Add(key);
+                    decoded[count * 3 + axis] = (((key >> (axis * 10)) & 1023u) - 512.0 + (words[entry + 2 + axis] + 0.5 * particles) / (particles * 1024.0)) * cell;
+                keys[count++] = key;
             }
-            points = decoded.ToArray();
-            ids = keys.ToArray();
-            latencySteps = step - enqueued;
+            if (ids.Length != count) // the host takes whole arrays
+            {
+                points = new double[count * 3];
+                ids = new ulong[count];
+            }
+            Array.Copy(decoded, points, count * 3);
+            Array.Copy(keys, ids, count);
+            latencySteps = step - download.step;
             fresh = true;
             ++Deliveries;
         }
 
-        /// <summary>The newest decoded points (simulation space), once.</summary>
+        /// <summary>The newest decoded points (simulation space), once. The next table may be written into the same arrays.</summary>
         internal bool Consume(out double[] newest, out ulong[] cellIds)
         {
             newest = points;

@@ -125,7 +125,8 @@ namespace LiberaFx.Unity.Editor
 
         static void Play(string file = "lights-fake.lfxp", bool byHand = false)
         {
-            var variable = file.StartsWith("per-view") ? "LIBERAFX_DRAW_ORDER_FIXTURES" : "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES";
+            var variable = file.StartsWith("per-view") ? "LIBERAFX_DRAW_ORDER_FIXTURES" : file.StartsWith("fluid") ? "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES" :
+                "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES";
             var directory = Environment.GetEnvironmentVariable(variable);
             Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply " + variable + ".");
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
@@ -287,9 +288,9 @@ namespace LiberaFx.Unity.Editor
             Action advance = () => result = effect.AdvancePreview(time);
             var empty = 0;
             var wrong = "";
-            foreach (var file in new[] { null, "per-view-gpu.lfxp", "lights-fake.lfxp", "lights.lfxp", "lights-gpu-fake.lfxp", "lights-gpu.lfxp", "per-view-gpu-decal.lfxp" })
+            foreach (var file in new[] { null, "per-view-gpu.lfxp", "lights-fake.lfxp", "lights.lfxp", "lights-gpu-fake.lfxp", "lights-gpu.lfxp", "per-view-gpu-decal.lfxp", "fluid-fields.lfxp" })
             {
-                if (file != null) Play(file, true);
+                if (file != null) Play(file, true); // the last one: a Fluid 2D and a Fluid 3D that are read back for a Field
                 time = 0;
                 int stepped = 0, drawn = int.MaxValue;
                 for (var frame = 0; frame < First + Counted; ++frame)

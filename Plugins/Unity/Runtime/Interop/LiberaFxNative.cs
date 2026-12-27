@@ -885,25 +885,16 @@ namespace LiberaFx.Unity
                     points ??= Array.Empty<double>();
                     ids ??= Array.Empty<ulong>();
                     if (points.Length != ids.Length * 3) return NativeResult.InvalidArgument;
-                    var encoded = new IntPtr[Math.Max(tags.Length, 1)];
-                    try
+                    var names = stackalloc IntPtr[Math.Max(tags.Length, 1)];
+                    var size = TextSize(tags);
+                    Span<byte> text = size <= 1024 ? stackalloc byte[size] : new byte[size];
+                    fixed (byte* first = text)
+                    fixed (double* xyz = points)
+                    fixed (ulong* keys = ids)
                     {
-                        for (var index = 0; index < tags.Length; ++index)
-                        {
-                            var bytes = StrictUtf8.GetBytes(tags[index] + "\0");
-                            encoded[index] = System.Runtime.InteropServices.Marshal.AllocHGlobal(bytes.Length);
-                            System.Runtime.InteropServices.Marshal.Copy(bytes, 0, encoded[index], bytes.Length);
-                        }
-                        fixed (IntPtr* names = encoded)
-                        fixed (double* xyz = points)
-                        fixed (ulong* keys = ids)
-                            return Native.libera_spawnable_host_set_gpu_field_source(Alive, source, tags.Length == 0 ? null : names,
-                                (uint)tags.Length, ids.Length == 0 ? null : xyz, ids.Length == 0 ? null : keys, (uint)ids.Length);
-                    }
-                    finally
-                    {
-                        foreach (var name in encoded)
-                            if (name != IntPtr.Zero) System.Runtime.InteropServices.Marshal.FreeHGlobal(name);
+                        WriteText(tags, text, first, names);
+                        return Native.libera_spawnable_host_set_gpu_field_source(Alive, source, tags.Length == 0 ? null : names,
+                            (uint)tags.Length, ids.Length == 0 ? null : xyz, ids.Length == 0 ? null : keys, (uint)ids.Length);
                     }
                 }
                 internal bool GpuFieldSourceCollected(uint source) =>

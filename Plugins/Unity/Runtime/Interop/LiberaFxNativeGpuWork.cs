@@ -307,7 +307,7 @@ namespace LiberaFx.Unity
         public NativeGpuWorkStepMember* members;
     }
 
-    /// <summary>The memory of a Fluid 3D between frames: Core's. default: it has not started.</summary>
+    /// <summary>The memory of a Fluid 2D between frames: Core's. default: it has not started.</summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeGpuWorkFluid2DState
     {
@@ -329,6 +329,7 @@ namespace LiberaFx.Unity
         public uint reserved;
     }
 
+    /// <summary>The memory of a Fluid 3D between frames: Core's. default: it has not started.</summary>
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct NativeGpuWorkFluid3DState
     {

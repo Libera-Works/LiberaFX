@@ -584,6 +584,9 @@ int main()
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 0);
         fluid.volumeHeat = LIBERA_GPU_WORK_UNBOUND; // only one of the two textures
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        fluid.volumeHeat = 12;
+        fluid.structSize = 0; // a record of another version
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         inputs.fluid3DCount = 0;
     }
     // A Fluid 2D: the same way.
@@ -620,6 +623,8 @@ int main()
         LIBERAFX_CHECK(list.readbackCount == 1 && list.readbacks[0].tag == 23);
         LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_FLUID2D && list.resources[7].external == 7 && list.resources[7].kind == 1);
         fluid.state = nullptr;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        fluid.structSize = 0; // a record of another version
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         inputs.fluid2DCount = 0;
     }

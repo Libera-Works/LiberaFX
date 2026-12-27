@@ -34,6 +34,8 @@ namespace LiberaFx.Unity
     {
         IntPtr readback;
         int slot = -1; // to fill in this frame
+        // Who receives the grid of a slot: kept, for a new one every frame would be garbage.
+        Action<AsyncGPUReadbackRequest>[] received = Array.Empty<Action<AsyncGPUReadbackRequest>>();
         readonly double[] matrix = new double[16];
         float[] cells;
 
@@ -97,7 +99,15 @@ namespace LiberaFx.Unity
         {
             var asked = slot;
             slot = -1;
-            return request => Received(request, asked);
+            while (received.Length <= asked) Receive(received.Length);
+            return received[asked];
+        }
+
+        // Core names the slots 0, 1, 2 ...
+        void Receive(int of)
+        {
+            Array.Resize(ref received, of + 1);
+            received[of] = request => Received(request, of);
         }
 
         /// <summary>A step that failed: the download that ForCpu began and nobody asked for.</summary>
