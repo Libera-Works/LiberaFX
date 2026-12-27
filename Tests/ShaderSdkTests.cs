@@ -128,11 +128,18 @@ internal static partial class ShaderSdkTests
                 Regex.Matches(item.Output.Content, @"^extern const char\* const kLb\w+;$", RegexOptions.Multiline).Count ==
                     Regex.Matches(item.Output.Sources[0].Content, @"^const char\* const kLb\w+ =$", RegexOptions.Multiline).Count &&
                 manifests[Path.Combine("Plugins/Godot", ShaderSdk.ManifestFileName)].Contains(
-                    $"\"sources\": [\n        \"{item.Output.Sources[0].Path}\"", StringComparison.Ordinal)) &&
-            !manifests.Where(item => item.Key.Contains("Unreal", StringComparison.Ordinal)).Any(item => item.Value.Contains("\"sources\"", StringComparison.Ordinal)),
-            "Godot headers declare the constants extern and the manifest lists the .cpp that defines them; Unreal has no sources.");
-        var second = shaders.Where(item => item.Backend.Id != "godot" && item.Output.Sources.Count != 0).ToArray();
-        Require(second.Length == 1 && second[0].Module.Id == "gpu-particle" && second[0].Backend.Id == "unity" &&
+                    $"\"sources\": [\n        \"{item.Output.Sources[0].Path}\"", StringComparison.Ordinal)),
+            "Godot headers declare the constants extern and the manifest lists the .cpp that defines them.");
+        // #574: a module that Core's work lists name has its parameter struct, shader classes and tables in a .cpp of the Unreal plugin.
+        var listed = shaders.Where(item => item.Backend.Id == "unreal" && item.Output.Sources.Count != 0).ToArray();
+        Require(listed.Any(item => item.Module.Id == "gpu-particle-sort") && listed.All(item => item.Profile == ShaderProfiles.Compute &&
+                item.Output.Sources is [var source] && source.Path.EndsWith("Module.generated.cpp", StringComparison.Ordinal) &&
+                source.Content.Contains($"const FLiberaGpuModule& {item.Module.Prefix}Module()", StringComparison.Ordinal) &&
+                item.Module.Kernels.All(kernel => source.Content.Contains($"LIBERA_GPU_WORK_KERNEL({item.Module.Prefix}, {kernel.Name}, ", StringComparison.Ordinal)) &&
+                manifests.Single(entry => entry.Key.Contains("Unreal", StringComparison.Ordinal)).Value.Contains($"\"{source.Path}\"", StringComparison.Ordinal)),
+            "Unreal's compute modules for work lists have one generated .cpp with every kernel, and the manifest lists it.");
+        var second = shaders.Where(item => item.Backend.Id == "unity" && item.Output.Sources.Count != 0).ToArray();
+        Require(second.Length == 1 && second[0].Module.Id == "gpu-particle" &&
             second[0].Output.Sources.Single() is { Path: "Runtime/Resources/LiberaGpuParticleD3D12.compute" } dxc && dxc.Content == "#pragma use_dxc\n" + second[0].Output.Content,
             "Only Unity's GPU particle shader is written a second time, with the same text for the DXC compiler (#577).");
         Require(Compatibility(root) == ShaderSdk.ShaderAbi, "SDK/compatibility.json records the same shader ABI.");
