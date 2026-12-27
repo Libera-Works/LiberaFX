@@ -27,5 +27,7 @@ inline constexpr std::uint32_t kLbGpuMetadata = 1;
 inline constexpr std::uint32_t kLbGpuRendererBindings = 1;
 // LFBK baked data file (.lfxbake).
 inline constexpr std::uint32_t kLbBakedData = 1;
+// LFRS render target slot block, which only Core writes and reads (docs/design/slot-list-binary.md).
+inline constexpr std::uint32_t kLbTargetSlotBlock = 1;
 
 } // namespace liberafx::formatVersions

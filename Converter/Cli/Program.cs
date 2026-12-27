@@ -31,6 +31,7 @@ internal static class Converter
         }
         if (args is ["parameters", .. var parameterOptions]) return ParametersCommand.Run(parameterOptions);
         if (args is ["globals", .. var globalOptions]) return GlobalsCommand.Run(globalOptions);
+        if (args is ["slots", .. var slotOptions]) return SlotsCommand.Run(slotOptions);
         if (args is ["upgrade", var upgradeInput, .. var upgradeOptions]) return await UpgradeCommand.RunAsync(upgradeInput, upgradeOptions);
         if (args is ["bake", var bakeInput, var bakeOutput, .. var bakeOptions])
         {
@@ -288,6 +289,8 @@ internal static class Converter
         writer.WriteLine("Parameters: write the shader files of the project's material parameters; --verify writes nothing and exits with 1 when they are stale.");
         writer.WriteLine("       LiberaFxConverter globals --project <project.lfxsettings> --plugin unreal|unity|godot|c --outdir <directory> [--verify]");
         writer.WriteLine("Globals: write the ids and typed functions of the project's Global Game I/O for game code; --verify as above.");
+        writer.WriteLine("       LiberaFxConverter slots --project <project.lfxsettings> --output <file> [--verify]");
+        writer.WriteLine("Slots: write the project's render target slots as the binary block that a game reads; --verify as above.");
         writer.WriteLine("Shaders: generate engine shaders from Core/Shared/Shaders modules (Libera Shader SDK); --verify only reports stale files.");
     }
 

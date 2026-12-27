@@ -94,6 +94,7 @@ add_library(liberafx_runtime STATIC
     Source/Fields/LbWorldFieldSdf.cpp
     Source/Renderer/LbPostProcessModules.cpp
     Source/Renderer/LbRenderTargetSlots.cpp
+    Source/Renderer/LbTargetSlotBlock.cpp
     Source/Host/LbSpawnableHostPostProcess.cpp
     Source/PointSets/LbPointSetFreeze.cpp
     Source/PointSets/LbGpuPointSetSource.cpp

@@ -1,8 +1,11 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Package/LbJson.h"
 #include "liberafx/engine/Renderer/LbRenderTargetSlots.h"
+#include "liberafx/engine/Renderer/LbTargetSlotBlock.h"
 #include "../TestCheck.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -10,6 +13,7 @@
 #include <iterator>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // #574 the project's render target slots: Core's reader and its C interface against the cases that the editor's reader follows too.
@@ -65,6 +69,39 @@ LiberaResult readC(const std::string& from, LiberaRenderTargetSlot* slots, std::
     return libera_render_target_slots_read(reinterpret_cast<const std::uint8_t*>(from.data()), from.size(), slots, capacity, &count, message, sizeof message);
 }
 
+bool same(const draw::TargetSlotView& view, const std::vector<draw::TargetSlot>& slots)
+{
+    auto equal = view.size() == slots.size();
+    for (auto index = std::size_t{}; equal && index < slots.size(); ++index)
+    {
+        const auto& record = view.slot(index);
+        const auto& slot = slots[index];
+        equal = view.name(index) == slot.name && view.name(index).data()[slot.name.size()] == 0 && record.clear == slot.clear && record.blend == static_cast<std::uint8_t>(slot.blend) &&
+            record.format == static_cast<std::uint8_t>(slot.format) && record.usedChannels == slot.usedChannels && (record.inUse != 0) == slot.inUse &&
+            (record.depthTest != 0) == slot.depthTest;
+    }
+    return equal;
+}
+
+// #589 the block of a list gives the same slots, in C++ and in C, and the C interface makes the same block.
+void block(const std::string& from, const std::vector<draw::TargetSlot>& slots, const LiberaRenderTargetSlot* records)
+{
+    auto bytes = std::vector<std::uint8_t>{};
+    auto error = std::string{};
+    auto loaded = draw::TargetSlotBlock{};
+    LIBERAFX_CHECK(draw::writeTargetSlots(slots, bytes, error) && bytes.size() <= draw::kLbMaxTargetSlotBlock);
+    LIBERAFX_CHECK(loaded.load(bytes.data(), bytes.size(), error) && !loaded.copied() && same(loaded.slots(), slots));
+    std::uint8_t converted[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES];
+    auto size = 0u, count = 0u;
+    char message[256];
+    LIBERAFX_CHECK(libera_render_target_slots_convert(reinterpret_cast<const std::uint8_t*>(from.data()), from.size(), converted, sizeof converted, &size,
+        message, sizeof message) == LIBERA_OK && std::equal(bytes.begin(), bytes.end(), converted, converted + size));
+    LiberaRenderTargetSlot read[LIBERA_RENDER_TARGET_SLOTS]{};
+    read[0].structSize = sizeof read[0];
+    LIBERAFX_CHECK(libera_render_target_slots_view(converted, size, read, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message) == LIBERA_OK &&
+        count == slots.size() && (count == 0 || std::memcmp(read, records, count * sizeof read[0]) == 0));
+}
+
 void check(const json::Value& item, const json::Value& list)
 {
     const auto from = text(list);
@@ -96,6 +133,132 @@ void check(const json::Value& item, const json::Value& list)
             (record.inUse != 0) == slot.inUse && (record.depthTest != 0) == slot.depthTest && record.usedChannels == slot.usedChannels &&
             record.format == static_cast<std::uint32_t>(slot.format) && std::memcmp(record.clear, slot.clear.data(), sizeof record.clear) == 0);
     }
+    block(from, slots, records);
+}
+
+// One block as it lies in a file: "A" (Max, in use, no depth test, 3 channels, clear 1 0 -2 0.5) and "Bc" (Multiply, 1 channel). When this changes,
+// the format has changed: docs/design/slot-list-binary.md section 3.
+constexpr std::uint8_t kLbFixed[] = {
+    'L', 'F', 'R', 'S', 1, 0, 0, 0, 101, 0, 0, 0, 2, 0, 0, 0, 32, 0, 0, 0, 32, 0, 0, 0, 96, 0, 0, 0, 5, 0, 0, 0,
+    0, 0, 0x80, 0x3f, 0, 0, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0x3f, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1, 3, 1, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 4, 0, 1, 0, 1, 0, 0, 0,
+    'A', 0, 'B', 'c', 0};
+
+void fixedBlock()
+{
+    const auto list = std::string(R"([{"name":"A","channels":[{"label":"x"},{},{"label":"z"},{}],"blend":"Max","clear":[1,0,-2,0.5],"clearMode":"InUse","depthTest":false},)"
+        R"({"name":"Bc","channels":[{"label":"x"},{},{},{}],"blend":"Multiply","clear":[0,0,0,0]}])");
+    auto slots = std::vector<draw::TargetSlot>{};
+    auto bytes = std::vector<std::uint8_t>{};
+    auto error = std::string{};
+    LIBERAFX_CHECK(draw::readTargetSlots(list, slots, error) && draw::writeTargetSlots(slots, bytes, error));
+    LIBERAFX_CHECK(std::equal(bytes.begin(), bytes.end(), std::begin(kLbFixed), std::end(kLbFixed)));
+
+    // At each address: in place where the structs may stand, else one copy. More may lie behind the block.
+    alignas(16) std::uint8_t place[2048]{};
+    auto view = draw::TargetSlotView{};
+    for (auto shift = std::size_t{}; shift < 8; ++shift)
+    {
+        std::memset(place, 0xcd, sizeof place);
+        std::memcpy(place + shift, kLbFixed, sizeof kLbFixed);
+        auto loaded = draw::TargetSlotBlock{};
+        LIBERAFX_CHECK(loaded.load(place + shift, sizeof place - shift, error) && loaded.copied() == (shift % 4 != 0) && same(loaded.slots(), slots));
+        const auto* first = reinterpret_cast<const std::uint8_t*>(&loaded.slots().slot(0));
+        LIBERAFX_CHECK((first == place + shift + 32) == !loaded.copied());
+        LIBERAFX_CHECK(draw::viewTargetSlots(place + shift, sizeof kLbFixed, view, error) == !loaded.copied() && (view.size() == 0) == loaded.copied());
+    }
+
+    std::memcpy(place, kLbFixed, sizeof kLbFixed);
+    const auto refused = [&](const void* from, std::size_t size, const char* says)
+    {
+        auto loaded = draw::TargetSlotBlock{};
+        const auto read = loaded.load(from, size, error);
+        if (read || error.find(says) == std::string::npos) std::printf("'%s' is not refused for '%s'\n", error.c_str(), says);
+        return !read && loaded.slots().size() == 0 && error.find(says) != std::string::npos;
+    };
+    for (auto size = std::size_t{}; size < sizeof kLbFixed; ++size) LIBERAFX_CHECK(refused(place, size, size < 4 ? "not a slot block" : "cut off"));
+    LIBERAFX_CHECK(refused(nullptr, 5, "no slot block"));
+    // As a machine with the other byte order would have written it.
+    auto swapped = std::array<std::uint8_t, sizeof kLbFixed>{};
+    std::copy(std::begin(kLbFixed), std::end(kLbFixed), swapped.begin());
+    for (auto word = std::size_t{}; word + 4 <= 96; word += 4) std::reverse(swapped.begin() + word, swapped.begin() + word + 4);
+    LIBERAFX_CHECK(refused(swapped.data(), swapped.size(), "other byte order"));
+    // What games passed before.
+    for (const auto* json : {"[]", "{}", " \r\n\t{ \"renderTargetSlots\": [] }", "\xEF\xBB\xBF[ ]"}) LIBERAFX_CHECK(refused(json, std::strlen(json), "is JSON"));
+    LIBERAFX_CHECK(refused("something else", 14, "not a slot block"));
+
+    const auto word = [&](std::size_t at, std::uint32_t value, const char* says)
+    {
+        std::memcpy(place, kLbFixed, sizeof kLbFixed);
+        std::memcpy(place + at, &value, 4);
+        return refused(place, sizeof kLbFixed, says);
+    };
+    LIBERAFX_CHECK(word(4, 2, "version 2") && word(4, 0, "version 0"));
+    for (const auto value : {0xffffffffu, 0x80000000u, 0xfffffff0u, 0xfffffffcu})
+    {
+        LIBERAFX_CHECK(word(8, value, "cut off"));
+        for (const auto at : {12, 16, 20, 24, 28}) LIBERAFX_CHECK(word(static_cast<std::size_t>(at), value, "header"));
+        for (const auto at : {48, 52, 80, 84}) LIBERAFX_CHECK(word(static_cast<std::size_t>(at), value, "its name"));
+    }
+    LIBERAFX_CHECK(word(8, 31, "header") && word(8, 100, "header") && word(12, 9, "header") && word(16, 0, "header") && word(16, 34, "header") &&
+        word(16, 40, "header") && word(20, 28, "header") && word(24, 0, "header") && word(24, 97, "header") && word(28, 6, "header") && word(28, 4, "Slot 2"));
+    LIBERAFX_CHECK(word(52, 0, "its name") && word(52, 2, "its name") && word(52, 3, "its name") && word(48, 1, "its name") && word(84, 65, "its name"));
+    for (const auto value : {0x7f800000u, 0xff800000u, 0x7fc00000u}) LIBERAFX_CHECK(word(36, value, "Slot 1 of the slot block is damaged: its clear value"));
+    const auto byte = [&](std::size_t at, std::uint8_t value, const char* says)
+    {
+        std::memcpy(place, kLbFixed, sizeof kLbFixed);
+        place[at] = value;
+        return refused(place, sizeof kLbFixed, says);
+    };
+    LIBERAFX_CHECK(byte(56, 0, "its blend") && byte(56, 5, "its blend") && byte(57, 3, "its format") && byte(58, 5, "used channels") && byte(59, 2, "a flag") &&
+        byte(60, 2, "a flag") && byte(88, 255, "Slot 2"));
+
+    // The writer refuses what the reader would.
+    const auto unwritten = [&](const std::vector<draw::TargetSlot>& from) { return !draw::writeTargetSlots(from, bytes, error) && bytes.empty() && !error.empty(); };
+    auto wrong = slots;
+    wrong[1].blend = draw::SlotBlend::Slot;
+    LIBERAFX_CHECK(unwritten(wrong) && error.find("Slot 2") != std::string::npos);
+    wrong = slots;
+    wrong[0].name.clear();
+    LIBERAFX_CHECK(unwritten(wrong) && unwritten(std::vector<draw::TargetSlot>(9, slots[0])));
+    wrong[0].name = std::string(65, 'n');
+    LIBERAFX_CHECK(unwritten(wrong));
+    // The largest block.
+    auto most = std::vector<draw::TargetSlot>(8, slots[0]);
+    for (auto& slot : most) slot.name = std::string(64, static_cast<char>('a' + (&slot - most.data())));
+    LIBERAFX_CHECK(draw::writeTargetSlots(most, bytes, error) && bytes.size() == draw::kLbMaxTargetSlotBlock);
+    auto loaded = draw::TargetSlotBlock{};
+    std::memcpy(place + 1, bytes.data(), bytes.size());
+    LIBERAFX_CHECK(loaded.load(place + 1, bytes.size(), error) && loaded.copied() && same(loaded.slots(), most));
+
+    // No block at all: the default slots, the same as those of a project without a list.
+    LIBERAFX_CHECK(draw::readTargetSlots("{}", slots, error) && loaded.load(nullptr, 0, error) && !loaded.copied() && same(loaded.slots(), slots));
+}
+
+void blockInterface()
+{
+    auto size = 9u, count = 9u;
+    char message[256];
+    std::uint8_t bytes[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES];
+    const auto convert = [&](std::string_view from, std::uint8_t* to, std::uint32_t capacity)
+    { return libera_render_target_slots_convert(reinterpret_cast<const std::uint8_t*>(from.data()), from.size(), to, capacity, &size, message, sizeof message); };
+    LIBERAFX_CHECK(convert("{}", nullptr, 0) == LIBERA_INSUFFICIENT_WORK && size == 75);
+    LIBERAFX_CHECK(convert("{}", nullptr, 80) == LIBERA_INVALID_ARGUMENT && size == 0);
+    LIBERAFX_CHECK(convert("[", bytes, sizeof bytes) == LIBERA_INVALID_ARGUMENT && size == 0 && !std::strcmp(message, "The slot list is not JSON."));
+    LIBERAFX_CHECK(convert("{}", bytes, 75) == LIBERA_OK && size == 75 && message[0] == 0);
+    LIBERAFX_CHECK(libera_render_target_slots_convert(nullptr, 5, bytes, sizeof bytes, &size, nullptr, 0) == LIBERA_INVALID_ARGUMENT &&
+        libera_render_target_slots_convert(nullptr, 0, bytes, sizeof bytes, nullptr, nullptr, 0) == LIBERA_INVALID_ARGUMENT &&
+        libera_render_target_slots_convert(nullptr, 0, bytes, sizeof bytes, &size, nullptr, 0) == LIBERA_OK && size == 75);
+    LiberaRenderTargetSlot one[2]{};
+    const auto view = [&](const std::uint8_t* from, std::uint64_t length, std::uint32_t capacity)
+    { return libera_render_target_slots_view(from, length, one, capacity, &count, message, sizeof message); };
+    LIBERAFX_CHECK(view(bytes, 75, 2) == LIBERA_INVALID_ARGUMENT && count == 0); // no structSize
+    one[0].structSize = sizeof one[0];
+    LIBERAFX_CHECK(view(kLbFixed, sizeof kLbFixed, 1) == LIBERA_INSUFFICIENT_WORK && count == 2 && one[0].name[0] == 0);
+    LIBERAFX_CHECK(view(kLbFixed, sizeof kLbFixed, 2) == LIBERA_OK && count == 2 && !std::strcmp(one[1].name, "Bc") && one[0].clear[2] == -2 && one[0].inUse == 1);
+    LIBERAFX_CHECK(view(nullptr, 0, 2) == LIBERA_OK && count == 1 && !std::strcmp(one[0].name, "Distortion"));
+    LIBERAFX_CHECK(view(nullptr, 3, 2) == LIBERA_INVALID_ARGUMENT && view(bytes, 74, 2) == LIBERA_INVALID_ARGUMENT && !std::strcmp(message, "The slot block is cut off."));
+    LIBERAFX_CHECK(libera_render_target_slots_view(bytes, 75, one, 2, nullptr, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
 }
 
 void cInterface()
@@ -142,6 +305,8 @@ int main()
     for (const auto& item : cases["lists"].items()) check(item, item["list"]);
     for (const auto& item : cases["files"].items()) check(item, item["file"]);
     cInterface();
+    fixedBlock();
+    blockInterface();
     std::puts("render target slots: ok");
     return 0;
 }

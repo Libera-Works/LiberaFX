@@ -52,6 +52,7 @@ enum { LIBERA_DRAW_BOUNDS_AUTO = 0, LIBERA_DRAW_BOUNDS_FIXED = 1, LIBERA_DRAW_BO
    textures: one for each slot and view, in the format of the record or its own choice. */
 enum { LIBERA_RENDER_TARGET_RG16F = 0, LIBERA_RENDER_TARGET_RGBA16F = 1, LIBERA_RENDER_TARGET_RGBA8 = 2 };
 enum { LIBERA_RENDER_TARGET_SLOTS = 8 }; /* a project has at most this many */
+enum { LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES = 808 }; /* the largest block of libera_render_target_slots_convert */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderTargetSlot {
     uint32_t structSize;
     uint32_t blend;        /* LIBERA_DRAW_SLOT_BLEND_ADD to _MULTIPLY; a draw's own slotBlend comes first */
@@ -67,6 +68,16 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderTargetSlot {
    *count is always set. LIBERA_INVALID_ARGUMENT: message (may be null) names the slot and the value that is wrong.
    LIBERA_INSUFFICIENT_WORK: capacity is smaller than *count, nothing is written. LIBERA_RENDER_TARGET_SLOTS records are enough. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_target_slots_read(const uint8_t* json, uint64_t byteCount,
+    LiberaRenderTargetSlot* slots, uint32_t capacity, uint32_t* count, char* message, uint64_t messageCapacity);
+/* For the tools of an engine, when it imports or exports (docs/design/slot-list-binary.md): the same list as a block that a game reads
+   without JSON. *size is always set. LIBERA_INVALID_ARGUMENT: as above. LIBERA_INSUFFICIENT_WORK: capacity is smaller than *size, nothing is
+   written. LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES are enough. Do not keep a block for another version of LIBERA FX: convert the list again. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_target_slots_convert(const uint8_t* json, uint64_t byteCount,
+    uint8_t* block, uint32_t capacity, uint32_t* size, char* message, uint64_t messageCapacity);
+/* For the game: the slots of a block, at any address; byteCount may be larger than the block. No JSON is read and no memory allocated. null
+   and 0 bytes give the default slots. Records, *count and results as for libera_render_target_slots_read; message says why a block is
+   refused: damaged, another version, the other byte order, or JSON. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_target_slots_view(const uint8_t* block, uint64_t byteCount,
     LiberaRenderTargetSlot* slots, uint32_t capacity, uint32_t* count, char* message, uint64_t messageCapacity);
 /* The part of the view's size that a slot's texture gets, 0.0625 to 1, from what the game asks for; 0: refuse it (not above 0). */
 LIBERA_INTEROP_API float LIBERA_INTEROP_CALL libera_render_target_slot_scale(double scale);

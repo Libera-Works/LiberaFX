@@ -1,6 +1,6 @@
 # The render target slot list as binary data (#589)
 
-Status: design, 2026-12-27. Nothing is built; the code waits for the lists of #574. Decided by the user: a game does not parse JSON while it runs, one basic struct
+Status: design, 2026-12-27. Core and the converter's command line are built (§8, request 1); the engines still read JSON. Decided by the user: a game does not parse JSON while it runs, one basic struct
 in Core, the game reads it nearly as it is, and byte order is handled properly (comments in #589). The design is accepted, with the decisions of §7.
 
 It is the pattern for other small project data (globals, project shaders). Not for the packages of effects: those get a design of their own.
@@ -76,14 +76,14 @@ Record, 32 bytes:
 Not checked again: the letters of the names and names that appear twice. The writer has refused those.
 
 **Alignment.** The structs need 4 bytes (`alignof`). The view is made in place only when the address has that alignment. Otherwise the bytes are copied once, at load, into memory that has it, and the view
-is made there. `loadTargetSlots` does both: it holds the copy when there is one, and says which way it went, so a test can see it. The view itself refuses an address that is not aligned; it never reads from one.
+is made there. `TargetSlotBlock::load` does both: it has a place of 808 bytes for the copy, so it allocates nothing, and says which way it went, so a test can see it. The view itself refuses an address that is not aligned; it never reads from one.
 
 **A big endian machine.** None is supported today. The way for it: one pass that swaps the words of a copy at load, after the magic said so. Then the check and the view are the same code. The words to swap come from
 the definition of §5, not from a list by hand. The pass is not written before such a machine exists, but the refusal is there from the start.
 
 ## 5. One definition
 
-The structs in `LbRenderTargetSlots.h` are the definition. Each offset and size of §3 has a `static_assert`, and a build for a big endian machine stops with a message.
+The structs in `LbTargetSlotBlock.h` are the definition. Each offset and size of §3 has a `static_assert`, and a build for a big endian machine stops with a message.
 
 A generator like `Write-GpuLayout.py` (#291) pays off when a second language writes or reads the bytes. Here only Core does. The packages of effects are written in C#, so they need it; it is made there, and these structs move into it.
 
@@ -96,7 +96,7 @@ The default list becomes a constant in Core. A test holds it to `Editor/Assets/R
 | Unity | the importer of `project.lfxsettings` exists (for the globals) and stores the block in the same asset. A file in a Resources folder is used without a call, as the globals are | `SetSlotDefinitions` takes the imported asset, or the bytes. The variant with JSON moves to the editor assembly |
 | Unreal | the path in the settings stays for the editor. It is imported into an asset that the settings refer to; the asset is in memory at game start (§7) | reads the block. `SetLiberaRenderTargetSlots` takes structs already and stays. `ParseLiberaRenderTargetSlots` becomes editor code |
 | Godot | the export plugin writes the block; a project setting names the list, as for the globals. A game that runs from the editor converts when it starts, because nothing was exported | `set_slot_definitions` takes a `PackedByteArray` |
-| Own engine | `libera_render_target_slots_convert(json)` in its tools, or the converter's command line | `libera_render_target_slots_view(bytes)` |
+| Own engine | `libera_render_target_slots_convert(json)` in its tools, or `LiberaFxConverter slots` | `libera_render_target_slots_view(bytes)` |
 
 - This changes public functions, so it lands before the RC. A call with JSON fails with a message that names the new way.
 - What Unity and Unreal make for the game from the view (names as `string` and `FName`) is still allocated, once per list.
@@ -105,7 +105,7 @@ The default list becomes a constant in Core. A test holds it to `Editor/Assets/R
 - `RenderTargetSlotCases.json`, the cases of the reader, also go through the writer and the view: the same values come back.
 - One block as fixed bytes in the test, compared byte for byte with what the writer makes.
 - Refused: the fixed block with its words swapped, JSON, a block cut at every length, each offset and count at its largest value, an address that is not aligned given to the view.
-- The same block at an aligned address and at each of the 3 others: `loadTargetSlots` gives the same values, uses the first in place and copies the others once.
+- The same block at an aligned address and at each of the 3 others: `load` gives the same values, uses the first in place and copies the others once.
 - In each engine: a game with a list of its own draws into its slot (the present slot tests, with the block). A packaged Unreal game too, as staging is where it can fail.
 - The CI check of #589 "no JSON reader in game code" can then list the slot files.
 

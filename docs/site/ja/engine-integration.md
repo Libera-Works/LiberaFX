@@ -757,6 +757,18 @@ libera_render_target_slots_read(json, byteCount, slots, LIBERA_RENDER_TARGET_SLO
 
 1 件ごとに、名前、ブレンド、クリアの値と方法、深度テスト、足りるフォーマットが入ります。一覧のないファイルなら、既定のスロット Distortion が返ります。一覧に間違いがあれば `LIBERA_INVALID_ARGUMENT` が返り、`message` にスロットの名前と値が入ります。
 
+製品のゲームは、JSON を読む必要がありません。ツールで取り込む時や書き出す時に一覧を変換し、できたブロックをゲームに渡します。
+
+```c
+/* ツール。コマンドでも同じことができる: LiberaFxConverter slots --project project.lfxsettings --output slots.bytes */
+uint8_t block[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES]; uint32_t size = 0;
+libera_render_target_slots_convert(json, byteCount, block, sizeof block, &size, message, sizeof message);
+/* ゲーム。同じ内容が返る。JSON は読まず、メモリーも確保しない */
+libera_render_target_slots_view(block, size, slots, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message);
+```
+
+ブロックは、どのアドレスにあってもかまいません。別の版の LIBERA FX で作ったブロックは断るので、一覧を変換し直してください。
+
 ### 以前の Post Process Screen ノードから {#post-process-screen-node}
 
 プレビュー版には **ポストプロセス（画面）**（Post Process Screen）ノードがありました。Output Property に置き換えてください。

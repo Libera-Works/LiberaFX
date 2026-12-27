@@ -47,6 +47,7 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 | GPU executable payload (`{"version":1,"programs":[…]}`) | `FormatVersions.GpuExecutablePayload` | `formatVersions::kLbGpuExecutablePayload` |
 | LGPK register packet header | `FormatVersions.GpuPacket` | `formatVersions::kLbGpuPacket` |
 | LFBK baked data (`.lfxbake`) | `FormatVersions.BakedData` | `formatVersions::kLbBakedData` |
+| LFRS render target slot block ([slot-list-binary.md](slot-list-binary.md)); only Core writes and reads it | `FormatVersions.TargetSlotBlock` | `formatVersions::kLbTargetSlotBlock` |
 
 Some sub-tables and side formats carry their own version 1:
 

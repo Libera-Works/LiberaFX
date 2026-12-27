@@ -140,6 +140,7 @@ public static class RenderTargetTests
         {
             Slots();
         SharedCases();
+            SlotBlock();
             Cards();
             Menus();
             Cpu();
@@ -211,6 +212,57 @@ public static class RenderTargetTests
             "Target order: Framebuffer (only when a renderer draws into it), project slots in order, unknown last; " +
             "free slots exclude those in use.");
         RenderTargets.ResetCurrent();
+    }
+
+    /// <summary>#589: LiberaFxConverter slots writes the block of the project's list; Core's tests check what is in it.</summary>
+    private static void SlotBlock()
+    {
+        var root = Directory.CreateTempSubdirectory("libera-slots").FullName;
+        try
+        {
+            var (settings, output) = (Path.Combine(root, "project.lfxsettings"), Path.Combine(root, "game", "slots.bytes"));
+            string Exits(int code, string label, params string[] arguments)
+            {
+                var start = new System.Diagnostics.ProcessStartInfo(TestEnvironment.ConverterExecutable())
+                    { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = root };
+                foreach (var argument in (string[])["slots", .. arguments]) start.ArgumentList.Add(argument);
+                using var process = System.Diagnostics.Process.Start(start)!;
+                var error = process.StandardError.ReadToEndAsync();
+                var text = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+                Require(process.ExitCode == code, $"slots, {label}: exit code {process.ExitCode}, expected {code}. {text}{error.Result}");
+                return text + error.Result;
+            }
+            string[] Both(params string[] more) => ["--project", settings, "--output", output, .. more];
+            ProjectSettingsFile.Save(settings, ProjectSettings.Empty);
+            Exits(1, "--verify without a block", Both("--verify"));
+            Require(!Directory.Exists(Path.GetDirectoryName(output)), "--verify writes nothing.");
+            Exits(0, "a project without a list", Both());
+            var standard = File.ReadAllBytes(output);
+            Require(standard.AsSpan().StartsWith("LFRS"u8) && standard.Length == 75 && standard.AsSpan().EndsWith("Distortion\0"u8), "It gives the default slot.");
+            ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { RenderTargetSlots = [RenderTargets.DefaultSlots[0] with { Name = "Mask" }, RenderTargets.DefaultSlots[0]] });
+            Exits(1, "--verify after a change", Both("--verify"));
+            Require(File.ReadAllBytes(output).SequenceEqual(standard), "--verify leaves the old block.");
+            Exits(0, "after a change", Both());
+            Require(File.ReadAllBytes(output).AsSpan().EndsWith("Mask\0Distortion\0"u8), "The block holds the project's slots, in their order.");
+            var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(output, old);
+            Exits(0, "nothing to do", Both());
+            Exits(0, "--verify", Both("--verify"));
+            Require(File.GetLastWriteTimeUtc(output) == old, "An unchanged block is not written again.");
+            File.WriteAllText(settings, File.ReadAllText(settings).Replace("\"Add\"", "\"Subtract\""));
+            Require(Exits(1, "a wrong list", Both()).Contains("Subtract") && File.GetLastWriteTimeUtc(output) == old, "A wrong list is named, and the block stays.");
+            Exits(1, "a missing project", "--project", settings + "x", "--output", output);
+            Exits(2, "no output", "--project", settings);
+            ProjectSettingsFile.Save(settings, ProjectSettings.Empty);
+            File.WriteAllText(output, "something else");
+            Exits(1, "a file of something else", Both());
+            Require(File.ReadAllText(output) == "something else", "It is left as it is.");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     /// <summary>#574: Core reads the same list for the engines. Both readers follow Core/tests/Renderer/RenderTargetSlotCases.json.</summary>

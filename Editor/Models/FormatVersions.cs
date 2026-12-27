@@ -39,4 +39,6 @@ public static class FormatVersions
     public const int GpuExecutablePayload = 1;
     /// <summary>LFBK baked data file (.lfxbake; docs/design/bake.md).</summary>
     public const int BakedData = 1;
+    /// <summary>LFRS render target slot block; only Core writes and reads it (docs/design/slot-list-binary.md).</summary>
+    public const int TargetSlotBlock = 1;
 }

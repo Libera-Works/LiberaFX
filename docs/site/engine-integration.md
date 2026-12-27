@@ -865,6 +865,18 @@ libera_render_target_slots_read(json, byteCount, slots, LIBERA_RENDER_TARGET_SLO
 Each record holds the name, the blend, the clear value and mode, the depth test and a format that is enough for the slot. A file without a
 list gives the default slot, Distortion. A list with a mistake gives `LIBERA_INVALID_ARGUMENT`, and `message` names the slot and the value.
 
+A shipped game does not have to read JSON. Convert the list when your tools import or export, and give the game the block:
+
+```c
+/* tools; the command line does the same: LiberaFxConverter slots --project project.lfxsettings --output slots.bytes */
+uint8_t block[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES]; uint32_t size = 0;
+libera_render_target_slots_convert(json, byteCount, block, sizeof block, &size, message, sizeof message);
+/* game: the same records, without JSON and without allocating memory */
+libera_render_target_slots_view(block, size, slots, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message);
+```
+
+The block may stand at any address. A block of another version of LIBERA FX is refused: convert the list again.
+
 ### From the node Post Process Screen {#post-process-screen-node}
 
 Preview versions had a node **Post Process Screen**. Replace it with Output Properties:
