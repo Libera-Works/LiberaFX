@@ -42,6 +42,15 @@ for effect in plan["effects"]:
         behind.set_actor_scale3d(unreal.Vector(0.1, 0.25, 3))
         behind.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
 
+# A level may have the component for the live preview, which a shipping game cannot do: it must load all the same (#574).
+subobjects = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+made, why = subobjects.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=subobjects.k2_gather_subobject_data_for_instance(actor)[0],
+                                                                     new_class=unreal.LiberaEditorConnectionComponent))
+connection = actor.get_component_by_class(unreal.LiberaEditorConnectionComponent)
+if not connection:
+    raise SystemExit(f"LEVEL FAILED: no component for the live preview: {why}")
+connection.set_editor_property("auto_connect", True)
+
 if not unreal.EditorLoadingAndSavingUtils.save_map(world, plan["level"]):
     raise SystemExit(f"LEVEL FAILED: {plan['level']} cannot be saved")
 unreal.EditorAssetLibrary.save_directory(plan["folder"], only_if_is_dirty=False)

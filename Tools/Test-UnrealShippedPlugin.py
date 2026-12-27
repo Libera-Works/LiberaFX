@@ -49,7 +49,7 @@ def commands_and_failures(folder: Path) -> None:
         script = programs['build']
         if 'Build-UnrealBinaryPlugin.py' in ' '.join(command):
             place = Path(command[command.index('--output-directory') + 1]) / 'UE5.9' / PLUGIN
-            script = f'import pathlib; p = pathlib.Path({str(place)!r}); p.mkdir(parents=True); (p / "a.cpp").write_text("a")\n' + programs['stage']
+            script = f'import pathlib; p = pathlib.Path({str(place)!r}); (p / "Source/M").mkdir(parents=True); (p / "a.cpp").write_text("a"); (p / "Source/M/M.Build.cs").write_text("m")\n' + programs['stage']
         return subprocess.Popen([sys.executable, '-c', script], **options)
 
     def build(how=unreal_ship_build.build_warm, place: Path = folder / 'w') -> str:
@@ -65,6 +65,18 @@ def commands_and_failures(folder: Path) -> None:
     try:
         write(folder / 'UE', {'Engine/Build/Build.version': '{"MajorVersion": 5, "MinorVersion": 9}'})
         engine, output = Engine.at(folder / 'UE'), folder / 'w'
+        built = f'w/p/Plugins/{PLUGIN}/Intermediate/Build/Win64/x64/UnrealGame'
+        with_preview = 'x libera_live_preview_create'
+        check('did not write which objects' in build(), 'A build without the lists of the build tool passes.')
+        objects = {'Development': '{"OutputFiles": ["a.cpp.obj"]}', 'Shipping': '{"OutputFiles": ["a.cpp.obj", "Module.M.1.cpp.obj"]}'}
+        write(folder, {f'{built}/{configuration}/M/M.precompiled': text for configuration, text in objects.items()})
+        write(folder, {f'{built}/{configuration}/M/{name}': 'other' for configuration in objects for name in ('a.cpp.obj', 'Module.M.1.cpp.obj')})
+        check('or this check does not find it' in build(), 'A development game without the live preview passes.')
+        write(folder, {f'{built}/Development/M/a.cpp.obj': with_preview, f'{built}/Shipping/M/Module.M.1.cpp.obj': with_preview})
+        check('contains the live preview: Module.M.1.cpp.obj' in build(), 'A shipping game with the live preview passes.')
+        # What an older build left: an object that is in no list, and a module that is gone.
+        write(folder, {f'{built}/Shipping/M/Module.M.1.cpp.obj': 'other', f'{built}/Shipping/M/gone.cpp.obj': with_preview,
+                       f'{built}/Shipping/Gone/Gone.precompiled': objects['Development'], f'{built}/Shipping/Gone/a.cpp.obj': with_preview})
         said = build()
         check(said == '', f'A build that passes fails: {said}')
         text = ' '.join(commands[-1])

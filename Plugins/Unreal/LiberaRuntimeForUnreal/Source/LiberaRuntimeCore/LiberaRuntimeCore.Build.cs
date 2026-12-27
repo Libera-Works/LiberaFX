@@ -24,18 +24,8 @@ public class LiberaRuntimeCore : ModuleRules
         PublicDefinitions.Add("LIBERA_RUNTIME_CORE_API=LIBERARUNTIMECORE_API");
         PublicDefinitions.Add("LIBERA_RIBBON_API=LIBERARUNTIMECORE_API");
         PublicDefinitions.Add("LIBERA_PROCEDURAL_API=LIBERARUNTIMECORE_API");
-        PublicDefinitions.Add("LIBERA_LIVE_PREVIEW_API=LIBERARUNTIMECORE_API");
-        // The live preview asks who runs the editor and who it is.
-        if (Target.Platform == UnrealTargetPlatform.Win64)
-            PublicSystemLibraries.Add("Advapi32.lib");
 
-        var pluginRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
-        var coreRoot = Path.Combine(pluginRoot, "Source", "ThirdParty", "LiberaRuntimeCore");
-        var developmentPath = Path.Combine(pluginRoot, ".libera-core-source-path");
-        if (!Directory.Exists(coreRoot) && File.Exists(developmentPath))
-        {
-            coreRoot = Path.GetFullPath(File.ReadAllText(developmentPath).Trim());
-        }
+        var coreRoot = FindCore(ModuleDirectory);
         if (!File.Exists(Path.Combine(coreRoot, "Source", "Vm", "LbVfxProgram.cpp")) ||
             !File.Exists(Path.Combine(coreRoot, "Source", "Vm", "LbVfxInstance.cpp")))
         {
@@ -49,5 +39,14 @@ public class LiberaRuntimeCore : ModuleRules
         {
             ExternalDependencies.AddRange(Directory.GetFiles(Path.Combine(coreRoot, directory), "*", SearchOption.AllDirectories));
         }
+    }
+
+    /// The folder with Core's Source and include: copied into the plugin, or the one that a linked plugin names.
+    public static string FindCore(string moduleDirectory)
+    {
+        var pluginRoot = Path.GetFullPath(Path.Combine(moduleDirectory, "..", ".."));
+        var copied = Path.Combine(pluginRoot, "Source", "ThirdParty", "LiberaRuntimeCore");
+        var developmentPath = Path.Combine(pluginRoot, ".libera-core-source-path");
+        return !Directory.Exists(copied) && File.Exists(developmentPath) ? Path.GetFullPath(File.ReadAllText(developmentPath).Trim()) : copied;
     }
 }

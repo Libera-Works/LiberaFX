@@ -10,6 +10,7 @@ refuses, showed first when a release was packaged. Two ways:
 
 Both need a short place: the work folder of Select-Tests is too deep for them. So the caller gives one, and the logs go elsewhere."""
 import filecmp
+import json
 import os
 import re
 import shutil
@@ -98,6 +99,22 @@ def stage(engine: Engine, staging: Path, log: Path) -> None:
     _run(_script('--dry-run', '--engine-version', engine.version, '--output-directory', str(staging)), log, 'Staging the plugin failed')
 
 
+def check_shipping(plugin: Path) -> None:
+    """The shipping game has no code of the live preview (#574), and the development game has it, so this check sees it."""
+    found = {}
+    for configuration in ('Development', 'Shipping'):
+        # The list of the build tool: objects of an older build stay in the folder, and a module that is gone keeps its list.
+        lists = [file for file in (plugin / 'Intermediate/Build').glob(f'**/UnrealGame/{configuration}/*/*.precompiled') if (plugin / 'Source' / file.stem).is_dir()]
+        if not lists:
+            raise PackagingFailed(f'The build tool did not write which objects belong to the {configuration} game.')
+        objects = {file.parent / name for file in lists for name in json.loads(file.read_text('utf-8-sig'))['OutputFiles']}
+        found[configuration] = sorted(file.name for file in objects if b'libera_live_preview_' in file.read_bytes())
+    if found['Shipping']:
+        raise PackagingFailed(f"The shipping game contains the live preview: {', '.join(found['Shipping'])}")
+    if not found['Development']:
+        raise PackagingFailed('The development game has no live preview, or this check does not find it.')
+
+
 def build_warm(engine: Engine, place: Path, output: Path) -> None:
     """In place: p (the project) and s (the staging, deleted at the end). In output: the logs."""
     project, staging = place / 'p', place / 's'
@@ -118,6 +135,7 @@ def build_warm(engine: Engine, place: Path, output: Path) -> None:
                        for name, configuration in TARGETS]
             started = time.monotonic()
             _run(unreal_build.with_own_log([str(engine.build_tool), *targets, '-WaitMutex', f'-MaxParallelActions={COMPILERS}'], output / 'build-tool/Log.txt'), output / 'build.log', f'The shipped plugin does not build for Unreal {engine.version}')
+            check_shipping(plugin)
             print(f'Built in {time.monotonic() - started:.0f}s, without the staging and the wait for the lock')
     finally:
         files.remove_tree(staging, ignore_errors=True)

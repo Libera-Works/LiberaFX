@@ -37,12 +37,5 @@ public class LiberaRuntimeForUnreal : ModuleRules
         }
         if (Target.bBuildEditor)
             PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "Slate", "SlateCore", "ProceduralMeshComponent" });
-        var supportsEditorTransport =
-            Target.Platform == UnrealTargetPlatform.Win64 ||
-            Target.Platform == UnrealTargetPlatform.Mac ||
-            Target.IsInPlatformGroup(UnrealPlatformGroup.Unix);
-        PrivateDefinitions.Add("LIBERA_WITH_EDITOR_TRANSPORT=" + (supportsEditorTransport ? "1" : "0"));
-        if (supportsEditorTransport)
-            PrivateDependencyModuleNames.AddRange(new[] { "libWebSockets", "OpenSSL", "SSL", "Sockets" });
     }
 }

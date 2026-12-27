@@ -8,7 +8,7 @@
 
 class ULiberaEffectComponent;
 class ULiberaSpawnableAsset;
-struct FLiberaEditorConnectionState;
+struct ILiberaEditorConnection;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLiberaPreviewUpdated,
     ELiberaRuntimeResult, Result, int64, Sequence);
@@ -110,11 +110,10 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
 
 private:
-    friend struct FLiberaEditorConnectionState;
+    friend struct FLiberaEditorConnectionState; // the live preview, in the module LiberaLivePreview
     bool BeginConnection();
-    bool ReadConnectionStatus();
     void CloseConnection(bool restoreEffect);
-    TSharedPtr<FLiberaEditorConnectionState, ESPMode::NotThreadSafe> State;
+    TSharedPtr<ILiberaEditorConnection, ESPMode::NotThreadSafe> State;
     FGuid ViewerId = FGuid::NewGuid();
 
     UPROPERTY(Transient)

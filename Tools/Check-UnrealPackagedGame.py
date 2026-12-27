@@ -31,14 +31,33 @@ from liberatools.packaging import PLUGIN, PackagingFailed
 from liberatools.unreal_game import PackagedGame
 
 
-CODE = '''#include "LiberaEffectComponent.h"
+CODE = '''#include "LiberaEditorConnectionComponent.h"
+#include "LiberaEffectComponent.h"
+#include "Engine/World.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
+#include "UObject/UObjectIterator.h"
 
-// A game that uses the plugin's component from its own code links the plugin's library.
+// A game that uses the plugin's component from its own code links the plugin's library. It writes down what the level's component for
+// the live preview says, as a Shipping game has no log.
 class FNAMEModule : public FDefaultGameModuleImpl
 {
-    virtual void StartupModule() override { Component = ULiberaEffectComponent::StaticClass(); }
+    virtual void StartupModule() override
+    {
+        Component = ULiberaEffectComponent::StaticClass();
+        FWorldDelegates::OnWorldTickStart.AddLambda([this](UWorld* World, ELevelTick, float)
+        {
+            if (bTold || !World || !World->IsGameWorld() || !World->HasBegunPlay()) return;
+            bTold = true;
+            auto Text = FString(TEXT("no component"));
+            for (TObjectIterator<ULiberaEditorConnectionComponent> Each; Each; ++Each)
+                if (Each->GetWorld() == World) Text = Each->Status;
+            FFileHelper::SaveStringToFile(Text, *(FPaths::ProjectSavedDir() / TEXT("preview.txt")));
+        });
+    }
     UClass* Component = nullptr;
+    bool bTold = false;
 };
 IMPLEMENT_PRIMARY_GAME_MODULE(FNAMEModule, NAME, "NAME");
 '''
@@ -56,6 +75,8 @@ class Effect(NamedTuple):
 EFFECTS = (Effect('CpuFountain', 'CPU particles'), Effect('GpuCurlTurbulence', 'GPU particles, sorted', sorted=True), Effect('ProceduralEnergyBall', 'Procedural Material'),
            Effect('FluidFire', '2D fluid', away=-1000), Effect('FieldFluidCarry', '3D fluid', away=-600), Effect('DistortionShockwave', 'post process (distortion)', bars=True),
            Effect('CpuFountain', "the project's limits", away=600, limited=True))
+PREVIEW = b'unrealPackagePreview'               # what the live preview says to the editor
+NO_PREVIEW = 'This build has no live preview.'  # what the component says in a Shipping game when the level starts
 COLUMNS = 4
 WIDTH, HEIGHT = 1280, 720
 DISTANCE, FIELD_OF_VIEW = 1500.0, 60.0          # cm and degrees
@@ -138,6 +159,14 @@ def missing_files(staged: str) -> list[str]:
     return [f'the package lacks {name}' for name in NEEDED if name.lower() not in names]
 
 
+def live_preview_in(configuration: str, program: bytes) -> list[str]:
+    """Only a development game can talk with the LIBERA FX editor (#574). The level has the component for it in both."""
+    there = PREVIEW in program
+    if configuration == 'Shipping':
+        return ['Shipping: the game contains the live preview'] if there else []
+    return [] if there else [f'{configuration}: the game has no live preview, or this check does not find it']
+
+
 class Check(PackagedGame):
     def __init__(self, options: argparse.Namespace):
         super().__init__(options, 'LiberaPackCode' if options.code else 'LiberaPack')
@@ -191,7 +220,9 @@ r.DefaultFeature.AutoExposure=False
         def pictures() -> list[Path]:
             return sorted(file for place in places if place.is_dir() for file in place.rglob('MovieFrame*.*'))
         log = self.logs / f'{self.name}-play-{configuration}.log'
-        wrong = missing_files((archive / 'files.txt').read_text(encoding='utf-8'))
+        programs = sorted((archive / 'Windows' / self.name / 'Binaries/Win64').glob('*.exe'))
+        wrong = live_preview_in(configuration, b''.join(program.read_bytes() for program in programs))
+        wrong += missing_files((archive / 'files.txt').read_text(encoding='utf-8'))
         with self.locks.held('unreal', f'start the packaged game {self.name}, {configuration} (3 min)'), open(log, 'wb') as output:
             process = engine_run.start([str(game), '-RenderOffscreen', '-windowed', f'-ResX={WIDTH}', f'-ResY={HEIGHT}', '-ForceRes', '-unattended', '-nosound', '-benchmark',
                                         f'-fps={FPS}', f'-seconds={SECONDS}', '-dumpmovie', '-stdout', '-log'], stdout=output, stderr=subprocess.STDOUT)
@@ -201,6 +232,11 @@ r.DefaultFeature.AutoExposure=False
         said = log.read_text(encoding='utf-8', errors='replace').splitlines()
         wrong += [f'{configuration}: {line.strip()}' for line in dict.fromkeys(said) if 'Error: ' in line and 'libera' in line.lower()][:20]
         wrong += [f'{configuration}: a crash report: {file}' for place in places if place.is_dir() for file in place.rglob('CrashContext.runtime-xml')]
+        if self.options.code:
+            said = [file.read_text(encoding='utf-8-sig') for place in places if place.is_dir() for file in place.rglob('preview.txt')]
+            print(f'{configuration}: the component for the live preview says: {said}')
+            if said != [NO_PREVIEW]:
+                wrong.append(f"{configuration}: the level's component for the live preview must say '{NO_PREVIEW}', but there is: {said}")
         taken = pictures()[:FPS * SECONDS]
         print(f'{configuration}: {len(taken)} pictures')
         if len(taken) < FPS:

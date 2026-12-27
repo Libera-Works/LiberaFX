@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
-#include "Components/LiberaEditorConnectionStatistics.h"
+#include "LiberaEditorConnectionStatistics.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Dom/JsonObject.h"

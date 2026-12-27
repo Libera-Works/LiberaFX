@@ -87,7 +87,7 @@ int32 CurrentVariant();
 void Apply(const UWorld* world, FSceneView& view);
 /// #146/#185 editor preview: a fixed distance in metres every view uses instead of its own (negative = Auto, the view's
 /// distance). Game thread.
-void SetDistanceOverride(double metres);
+LIBERARUNTIMEFORUNREAL_API void SetDistanceOverride(double metres);
 double DistanceOverride();
 /// The quality tier LOD uses: the game's (or the profile's default) tier, else the project's default tier baked into
 /// the scope's drawLevels (projectDefault; High when the project keeps it).

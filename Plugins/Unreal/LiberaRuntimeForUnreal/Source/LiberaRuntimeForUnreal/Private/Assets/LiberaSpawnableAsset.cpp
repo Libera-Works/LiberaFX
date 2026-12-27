@@ -26,12 +26,6 @@
 #endif
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
-#if LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL
-THIRD_PARTY_INCLUDES_START
-#include <openssl/sha.h>
-THIRD_PARTY_INCLUDES_END
-#endif
-
 namespace
 {
 // A scope's GPU work read by Core (liberafx::gpu_payload::readGpuPayload), as the runtime will read it at play.

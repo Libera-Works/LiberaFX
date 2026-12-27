@@ -58,6 +58,8 @@ with tempfile.TemporaryDirectory() as name:
 staged = '\n'.join(f'LiberaPack\\{name.replace("/", chr(92))}\t2026-12-25' for name in packaged.NEEDED)
 check(packaged.missing_files(staged) == [], 'Files that are in the package are missing.')
 check(len(packaged.missing_files('')) == len(packaged.NEEDED), 'An empty package has the files.')
+for configuration, program, good in (('Shipping', b'MZ', True), ('Shipping', b'MZ' + packaged.PREVIEW, False), ('Development', b'MZ', False), ('Development', packaged.PREVIEW, True)):
+    check((packaged.live_preview_in(configuration, program) == []) == good, f'The live preview in a {configuration} game: {program!r}')
 for effect in packaged.EFFECTS:
     check((paths.REPOSITORY / f'Editor/Assets/Samples/{effect.sample}.lfxproj').is_file(), f'There is no sample {effect.sample}.')
 

@@ -495,6 +495,9 @@ Live editor connection
   growing pauses, only with the same editor; never after DisconnectFromEditor.
   While the editor hangs without closing, the preview waits and goes on with it.
   Editor restart changes the token/certificate. Pair the new values again.
+  A shipping build has no live preview: levels with the component still load, but
+  it does not connect, and Status says so. Development builds have it, packaged
+  ones too. In your own code, look at bIsConnected before you rely on it.
   For UE on another machine/OS, switch on Edit > Settings > Servers > "Allow preview
   from other computers" in LIBERA FX (off by default: a connection is refused until
   then), set Host to the editor machine's reachable IPv4

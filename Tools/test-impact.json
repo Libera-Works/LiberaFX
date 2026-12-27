@@ -496,7 +496,7 @@
     },
     {
       "name": "What GCC and Clang compile beside Core's own sources (#462)",
-      "globs": ["Core/tests/**", "Core/examples/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/**/LbUnreal*.cpp",
+      "globs": ["Core/tests/**", "Core/examples/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/*/Private/**/LbUnreal*.cpp",
         "Tools/Compile-Core.py", "Tools/liberatools/core_compile.py", "Tools/test-skip-allowlist.json"],
       "exclude": ["**/*.md", "**/*.txt"],
       "suites": ["core-compile"]

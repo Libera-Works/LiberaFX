@@ -15,6 +15,7 @@
   "Modules": [
     { "Name": "LiberaRuntimeCore", "Type": "Runtime", "LoadingPhase": "Default" },
     { "Name": "LiberaRuntimeForUnreal", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "LiberaLivePreview", "Type": "Runtime", "LoadingPhase": "Default", "TargetConfigurationDenyList": [ "Shipping" ] },
     { "Name": "LiberaRuntimeForUnrealEditor", "Type": "Editor", "LoadingPhase": "Default" },
     { "Name": "LiberaGpuRuntime", "Type": "Runtime", "LoadingPhase": "PostConfigInit" },
     { "Name": "LiberaGpuEditor", "Type": "Editor", "LoadingPhase": "Default" }

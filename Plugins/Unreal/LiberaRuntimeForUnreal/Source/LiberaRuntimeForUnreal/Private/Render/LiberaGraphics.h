@@ -16,7 +16,7 @@ void LiberaWarnOfEmptyValues(const liberafx::SpawnableHost& host, const UObject&
 
 // #391 (docs/design/target-renderers.md §12): the renderer that draws this world, by its id in the engine definition
 // (Unreal.json). It cannot change while Unreal runs: the settings are read when it starts.
-std::string LiberaRendererId(const UWorld* world);
+LIBERARUNTIMEFORUNREAL_API std::string LiberaRendererId(const UWorld* world);
 
 // Whether GPU particles and fluids can run in it: they need shader model 5. Without it the other parts of the effect play.
 bool LiberaRunsGpuPrograms(const UWorld* world);

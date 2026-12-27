@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/StaticArray.h"
 #include "RenderGraphFwd.h"
 #include "UObject/StrongObjectPtr.h"
 

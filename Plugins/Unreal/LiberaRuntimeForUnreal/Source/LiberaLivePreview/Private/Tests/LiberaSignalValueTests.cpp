@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaEffectComponent.h"
-#include "Components/LiberaEditorConnectionStatistics.h"
+#include "LiberaEditorConnectionStatistics.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
 #include "RenderingThread.h"

@@ -22,9 +22,10 @@ from liberatools.packaging import PLUGIN, UNREAL_INSTALLER, PackagingFailed
 MANIFEST = '.libera-install-manifest.json'
 CORE_IN_PLUGIN = 'Source/ThirdParty/LiberaRuntimeCore'
 WRAPPERS = 'Source/LiberaRuntimeCore/Private'
+PREVIEW_WRAPPERS = 'Source/LiberaLivePreview/Private'   # the live preview library: a module that a shipping game does not get
 NATIVE = f'{WRAPPERS}/Vm/LiberaRuntimeCoreNative.cpp'
 MATERIAL = 'Materials/MF_LiberaColor'
-MODULES = {'LiberaGpuEditor', 'LiberaGpuRuntime', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor'}
+MODULES = {'LiberaGpuEditor', 'LiberaGpuRuntime', 'LiberaLivePreview', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor'}
 
 
 def check(condition, message: str) -> None:
@@ -60,7 +61,7 @@ def check_contents(plugin: Path) -> None:
     packaged, core = plugin / CORE_IN_PLUGIN / 'Source', sources(paths.REPOSITORY / 'Core/Source', '*.cpp')
     check('Vm/LbVfxProgram.cpp' in core and sources(packaged, '*.cpp') == core, 'The Core sources in the plugin are not those of the repository.')
     included = Counter()
-    for wrapper in (plugin / WRAPPERS).rglob('*.cpp'):
+    for wrapper in (*(plugin / WRAPPERS).rglob('*.cpp'), *(plugin / PREVIEW_WRAPPERS).rglob('*.cpp')):
         included.update(name.removeprefix('Source/') for name in re.findall(r'^#include "([^"]+\.cpp)"', wrapper.read_text(encoding='utf-8-sig'), re.MULTILINE))
     # The C ABI (LbInterop*.cpp) is for the native library; the Unreal module calls Core directly.
     wrong = [f'{name} {included[name]} times' for name in core if included[name] != (0 if name.rsplit('/', 1)[-1].startswith('LbInterop') else 1)]
@@ -69,6 +70,13 @@ def check_contents(plugin: Path) -> None:
     # plugin, which no engine test builds: a tools-only file would break every user's build unnoticed.
     generated = sources(plugin / WRAPPERS, 'Generated/*.cpp')
     check(not generated, f"Core files without a wrapper in LiberaRuntimeCore/Private: {[(plugin / WRAPPERS / name).read_text().splitlines()[1] for name in generated]}")
+    generated = sources(plugin / PREVIEW_WRAPPERS, 'Generated/*.cpp')
+    check(not generated, f"Core files of the live preview without a wrapper in LiberaLivePreview/Private: {generated}")
+    strays = [name for name in core if included[name] and name.startswith('Live/Preview/') and
+              any(f'{name}"' in wrapper.read_text(encoding='utf-8-sig') for wrapper in (plugin / WRAPPERS).rglob('*.cpp'))]
+    check(not strays, f'A shipping game would contain the live preview, as LiberaRuntimeCore compiles {strays}')
+    leaning = [name for name in sources(plugin / 'Source', '*.Build.cs') if 'LiberaLivePreview.' not in name and '"LiberaLivePreview"' in (plugin / 'Source' / name).read_text(encoding='utf-8-sig')]
+    check(not leaning, f'No module may depend on LiberaLivePreview, which a shipping game does not have: {leaning}')
     repository = paths.REPOSITORY / 'Plugins/Unreal' / PLUGIN
     missing = [name for name in sources(repository / 'Shaders', '*.us?') if not (plugin / 'Shaders' / name).is_file()]
     check((repository / 'Shaders').is_dir() and not missing, f'Shaders are missing: {missing}')

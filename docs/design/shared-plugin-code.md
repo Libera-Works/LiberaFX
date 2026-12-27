@@ -108,7 +108,10 @@ connection is tried again. Godot uses it too, through `LiberaPreviewConnection`:
 - *Unity:* a second native library, `liberafx_live_preview`, beside `liberafx_native`; its .meta allows the Unity editor only. It has its own copy of the Core parts it uses, so only bytes, texts and numbers
   cross its border, never a handle of `liberafx_native`.
 - *Unreal:* a module of its own with the library, the socket and what drives them, which a shipping target does not build. It uses the two runtime modules, never the reverse. `ULiberaEditorConnectionComponent` stays
-  in the runtime as a shell, because levels may contain it; the module registers itself with it when it is loaded. Without the module the component says that this build has no live preview. Not built yet.
+  in the runtime as a shell, because levels may contain it; the module registers itself with it when it is loaded. Without the module the component says that this build has no live preview.
+  The module is `LiberaLivePreview`, of the type Runtime with `"TargetConfigurationDenyList": ["Shipping"]` in the .uplugin. Unreal uses this list for every target, also for a project that is packaged with the
+  prebuilt plugin, and again when it loads modules. The type DeveloperTool was not taken: it is also off in Test builds, and a project can turn it on for shipping. The rule is that of the asset override:
+  the editor and development builds have it, also packaged ones. `unreal-ship` looks into the objects of the shipping game, and `Check-UnrealPackagedGame.py` into the finished one, whose level has the component.
 - *Godot:* the library is linked into the extension of the editor and of debug builds, and left out of the release template. Not built yet.
 
 *Not a step to a preview inside the editor* (decided 2026-12-26): no renderer of effects runs in the editor's process, because a crash of the renderer would take the author's unsaved work with it. A preview without an engine would be a separate program that connects through this library, as an engine does; it is not planned now. The engine's live preview stays the main one, as a game's post process, materials and lights only work there. The small pictures on the node cards stay in the editor.

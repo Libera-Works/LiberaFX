@@ -1,12 +1,11 @@
-# Unreal compiles Core through the LbUnreal<Name>.cpp wrappers of LiberaRuntimeCore and may merge several of
+# Unreal compiles Core through the LbUnreal<Name>.cpp wrappers of LiberaRuntimeCore and LiberaLivePreview and may merge several of
 # them into one unity translation unit, so no two Core files may declare the same name in a scope both can see
 # (#143). LIBERAFX_UNITY_CHECK compiles exactly the files those wrappers include as one translation unit, once in
 # order and once reversed, so a clash fails here instead of in an Unreal build. Off by default; CI turns it on.
 option(LIBERAFX_UNITY_CHECK "Compile the Core files Unreal wraps as single unity translation units" OFF)
 if(LIBERAFX_UNITY_CHECK)
-    set(_lfxWrapperDir
-        "${CMAKE_CURRENT_SOURCE_DIR}/../Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private")
-    file(GLOB_RECURSE _lfxWrappers "${_lfxWrapperDir}/LbUnreal*.cpp")
+    set(_lfxWrapperDir "${CMAKE_CURRENT_SOURCE_DIR}/../Plugins/Unreal/LiberaRuntimeForUnreal/Source")
+    file(GLOB_RECURSE _lfxWrappers "${_lfxWrapperDir}/LiberaRuntimeCore/Private/LbUnreal*.cpp" "${_lfxWrapperDir}/LiberaLivePreview/Private/LbUnreal*.cpp")
     if(NOT _lfxWrappers)
         message(FATAL_ERROR "LIBERAFX_UNITY_CHECK: no Unreal wrappers under ${_lfxWrapperDir}")
     endif()

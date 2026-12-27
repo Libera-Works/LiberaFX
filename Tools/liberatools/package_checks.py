@@ -253,13 +253,18 @@ def check_godot(folder: Path) -> None:
 
 
 def check_unreal_descriptor(text: bytes) -> None:
-    """A prebuilt plugin is off until a project turns it on: only then Unreal packages a project without code together with the plugin (#522)."""
+    """A prebuilt plugin is off until a project turns it on: only then Unreal packages a project without code together with the plugin (#522).
+    A shipping game does not get the module that talks with the editor (#574)."""
     try:
-        enabled = json.loads(text.decode('utf-8-sig')).get('EnabledByDefault')
+        descriptor = json.loads(text.decode('utf-8-sig'))
+        enabled = descriptor.get('EnabledByDefault')
     except ValueError as error:
         raise PackagingFailed(f'The .uplugin cannot be read: {error}') from error
     if enabled is not False:
         raise PackagingFailed(f'The .uplugin needs "EnabledByDefault": false, not {json.dumps(enabled)}.')
+    preview = [module for module in descriptor.get('Modules', ()) if module.get('Name') == 'LiberaLivePreview']
+    if len(preview) != 1 or 'Shipping' not in preview[0].get('TargetConfigurationDenyList', ()):
+        raise PackagingFailed('The .uplugin must have the module LiberaLivePreview once, with "Shipping" in its TargetConfigurationDenyList.')
 
 
 def check_artifact(artifact: Path, engine: str) -> str:

@@ -185,8 +185,9 @@ class Installation:
                     refuse_links(start / folder, start)
                     for file in files_below(start / folder):
                         copy(file, end / file.relative_to(start))
-        private, wrapped = stage / 'Source/LiberaRuntimeCore/Private', set()
-        for wrapper in private.rglob('*.cpp'):
+        # The live preview library is in a module of its own, which a shipping game does not get.
+        core, preview, wrapped = stage / 'Source/LiberaRuntimeCore/Private', stage / 'Source/LiberaLivePreview/Private', set()
+        for wrapper in (*core.rglob('*.cpp'), *preview.rglob('*.cpp')):
             for source in re.findall(r'^#include\s+"([^"\r\n]+\.cpp)"', wrapper.read_text(encoding='utf-8-sig'), re.MULTILINE):
                 wrapped.add('Source/' + source.replace('\\', '/').removeprefix('Source/'))
         for file in sorted((bundle / 'Source').rglob('*.cpp')):
@@ -194,7 +195,7 @@ class Installation:
             # The C ABI (LbInterop*.cpp) is for the native library: the Unreal module calls Core directly.
             if source in wrapped or file.name.startswith('LbInterop'):
                 continue
-            wrapper = private / f"Generated/LiberaNative_{hashlib.sha256(source.encode()).hexdigest()[:12].upper()}.cpp"
+            wrapper = (preview if source.startswith('Source/Live/Preview/') else core) / f"Generated/LiberaNative_{hashlib.sha256(source.encode()).hexdigest()[:12].upper()}.cpp"
             wrapper.parent.mkdir(exist_ok=True)
             wrapper.write_text(f'#include "HAL/Platform.h"\n#include "{source}"\n', encoding='utf-8', newline='\n')
 
