@@ -153,6 +153,13 @@ internal static partial class ShaderSdkTests
         Require(godotSort.Output.Sources is [_, var table] && table.Content.Contains("made{kernels, 7, 6, 80, 80}", StringComparison.Ordinal) &&
             Regex.Matches(table.Content, @"::kLbGpuParticleSort(\w+)\}").Select(match => match.Groups[1].Value).SequenceEqual(godotSort.Module.Kernels.Select(kernel => kernel.Name)),
             "Godot's module file of the sort has the text of every kernel, in the module's order.");
+        // The step of the particles reads textures, so Godot's table says what each slot is. A module of buffers has no such list.
+        var godotStep = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "godot");
+        Require(Regex.Match(godotStep.Output.Sources[^1].Content, @"GpuWorkSlot slots\[\]\{(.+?)\};").Groups[1].Value.Split(", ").SequenceEqual(
+                godotStep.Module.Resources.Select(resource => "GpuWorkSlot::" + resource.Kind switch
+                    { ShaderResourceKind.Texture2D => "Texture", ShaderResourceKind.Sampler => "Sampler", _ => "Buffer" })) &&
+            !godotSort.Output.Sources[1].Content.Contains("GpuWorkSlot", StringComparison.Ordinal),
+            "Godot's module file of the particles names the kind of every slot.");
         Require(Compatibility(root) == ShaderSdk.ShaderAbi, "SDK/compatibility.json records the same shader ABI.");
 
         var stale = ShaderGenerator.Write(root, shaders, verify: true);
