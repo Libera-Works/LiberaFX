@@ -8,8 +8,6 @@
 #include "LiberaProceduralMaterialShader.h"
 #include "Shaders/LiberaGpuParticle.h"
 #include "Shaders/LiberaGpuRenderGraph.h"
-#include "Shaders/LiberaGpuModelInstances.h"
-#include "Shaders/LiberaGpuSpriteInstances.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -90,12 +88,6 @@ constexpr auto kLbPushConstantBytes = 128u;
 // QualityTier at 144 (#109, tier + 1, 0 = not provided), ParticleBase at 148, FinishTime and FinishProgress at 152 (#290), ViewProjection at 160 (#124, effect space),
 // #394 ParticleLayout at 176, 192 bytes.
 constexpr auto kLbRenderParameterBytes = 192u;
-inline constexpr auto& kLbModelInstancesSource = liberafx::gpu::shaders::kLbGpuModelInstances;
-// gpu-model-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, Rows[6].
-constexpr auto kLbModelParameterBytes = 144u;
-// gpu-sprite-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, SpriteInfo, Rows[6].
-inline constexpr auto& kLbSpriteInstancesSource = liberafx::gpu::shaders::kLbGpuSpriteInstances;
-constexpr auto kLbSpriteParameterBytes = 160u;
 // Copies the GPU sprite channels 4-19 (four float4 per instance) into the RGBA32F texture the sprite
 // material include reads, sprites::kLbInstancesPerRow instances per row (LiberaFxGodotSprites.h), and each
 // instance's drawn slot (#168) into the R32F texture the procedural sprite material reads when sorted.
@@ -212,10 +204,13 @@ auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array
     std::uint32_t capacity, std::uint32_t stride, std::uint32_t positionOffset, std::uint32_t mode, PackedInt64Array& order,
     String& error, const PackedInt64Array* plan = nullptr) -> Result;
 #endif
-auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, Emitter& emitter) -> bool;
+// #574 what the instance kernels of an emitter have in common.
+auto instancesInput(const Emitter& emitter) -> gpu_work::InstancesInput;
+auto instanceBuffers(const EmitterResources& resources, const RID& instances) -> GpuInstanceBuffers;
+auto recordModelInstances(RenderingDevice& device, const GpuWorkPrograms& programs, Emitter& emitter) -> bool;
 // GPU sprites: quad instances into the MultiMesh buffer, then channels 4-19 into their data texture.
-auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, const RID& channelShader,
-    const RID& channelPipeline, Emitter& emitter) -> bool;
+auto recordSpriteInstances(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& channelShader, const RID& channelPipeline,
+    Emitter& emitter) -> bool;
 // The sprite's quad MultiMesh and material, attached under root (Impl::attachEmitter).
 auto makeSpriteMaterial(const Emitter& emitter) -> Ref<Material>;
 // A procedural GPU sprite: the procedural pixel interpreter fed from the published particle state.

@@ -3,6 +3,7 @@
 // pass puts them in the draw's range of the shared texture (Render/LiberaFxGodotMaterialParameters.h).
 #pragma once
 
+#include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -33,10 +34,8 @@ auto worldAxes(const std::array<float, 12>& effectToHost) -> WorldAxes; // affin
 
 // One draw's bindings (render thread), made again when a buffer they name is another one.
 struct GpuParameterPass final {
-    godot::RID constants, valueSet, ownSet;
-    godot::RID outputs, order, channels;
-    std::uint32_t capacity = 0, flags = 0;
-    WorldAxes axes{};
+    GpuKeptBuffers work; // #574 of Core's pass
+    godot::RID ownSet, channels;
 };
 
 // What a frame of one draw writes: capacity particles times parts instances, as its instance kernel wrote them.

@@ -6,6 +6,7 @@
 #include "LiberaFxGodotGpuDecals.h"
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuSort.h"
+#include "LiberaFxGodotGpuInstances.h"
 #include "LiberaFxGodotGpuLive.h"
 #include "LiberaFxGodotGpuDrawBox.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
@@ -179,7 +180,8 @@ struct GpuViewVariant {
     std::uint64_t visualId = 0;
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
-    godot::RID modelParameters, modelUniforms, spriteCustom, spriteChannels, spriteChannelUniforms;
+    GpuKeptBuffers instanceWork; // #574 of the instance kernel
+    godot::RID spriteCustom, spriteChannels, spriteChannelUniforms;
     godot::Ref<godot::Texture2DRD> spriteChannelTexture;
     // A GPU metaball group: its own surface (set up by present, then given a node by the next main-thread update).
     GpuMetaballResources metaballSurface;
@@ -254,8 +256,7 @@ struct EmitterResources {
         swap(renderUniforms, other.renderUniforms);
         swap(renderOutput, other.renderOutput);
         swap(renderOutputTexture, other.renderOutputTexture);
-        swap(modelParameters, other.modelParameters);
-        swap(modelUniforms, other.modelUniforms);
+        swap(instanceWork, other.instanceWork);
         swap(spriteTimeline, other.spriteTimeline);
         swap(spriteCustom, other.spriteCustom);
         swap(spriteChannels, other.spriteChannels);
@@ -319,9 +320,9 @@ struct EmitterResources {
     // RGBA32F presentation of the output rows (diagnostics).
     godot::RID renderStorage, renderRegisters, renderOutputs, renderParameters, renderUniforms, renderOutput;
     godot::Ref<godot::Texture2DRD> renderOutputTexture;
-    // GPU Model and Sprite Renderers: the instance kernel's parameters (UBO) and bindings; it writes
+    // GPU Model and Sprite Renderers: the instance kernel's parameters and bindings (#574, LiberaFxGodotGpuInstances.h); it writes
     // the MultiMesh's own GPU buffer (Transform3D + custom data = color, 16 floats per instance).
-    godot::RID modelParameters, modelUniforms;
+    GpuKeptBuffers instanceWork;
     // GPU Sprite Renderer (sprite-materials.md): the sprite timeline records, channels 4-19 of every
     // instance (4 float4 each) and their RGBA32F copy the material reads (sprites::kLbInstancesPerRow).
     godot::RID spriteTimeline, spriteCustom, spriteChannels, spriteChannelUniforms;

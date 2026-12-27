@@ -70,8 +70,8 @@ auto makeSpriteMaterial(const Emitter& emitter) -> Ref<Material>
 
 // GPU Sprite Renderer: the sprite Render Graph outputs become quad instances in the MultiMesh's GPU
 // buffer (gpu-sprite-instances), then channels 4-19 are copied into the material's data texture.
-auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, const RID& channelShader,
-    const RID& channelPipeline, Emitter& emitter) -> bool
+auto recordSpriteInstances(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& channelShader, const RID& channelPipeline,
+    Emitter& emitter) -> bool
 {
     auto& resourceOwner = emitter.particleResources();
     auto* server = RenderingServer::get_singleton();
@@ -79,63 +79,38 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     const auto parts = spriteParts(emitter);
     const auto instances = emitter.capacity * parts;
     if (instances == 0) return true;
-    if (!resourceOwner.modelUniforms.is_valid())
+    if (!resourceOwner.spriteChannelUniforms.is_valid())
     {
-        const auto buffer = server->multimesh_get_buffer_rd_rid(resourceOwner.multiMesh->get_rid());
-        resourceOwner.modelParameters = device.uniform_buffer_create(kLbSpriteParameterBytes);
-        if (!buffer.is_valid() || !resourceOwner.modelParameters.is_valid()) return false;
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, resourceOwner.drawParticles())); // #250
-        bindings.append(storageUniform(1, resourceOwner.renderOutputs));
-        bindings.append(storageUniform(2, resourceOwner.spriteTimeline));
-        bindings.append(storageUniform(3, buffer));
-        bindings.append(storageUniform(4, resourceOwner.spriteCustom));
-        bindings.append(storageUniform(5, resourceOwner.drawOrder()));
-        bindings.append(storageUniform(6, resourceOwner.particleSort.drawnSlots));
-        auto parameters = Ref<RDUniform>{};
-        parameters.instantiate();
-        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(7);
-        parameters->add_id(resourceOwner.modelParameters);
-        bindings.append(parameters);
-        resourceOwner.modelUniforms = device.uniform_set_create(bindings, shader, 0);
         auto channelBindings = TypedArray<RDUniform>{};
         channelBindings.append(storageUniform(0, resourceOwner.spriteCustom));
         channelBindings.append(imageUniform(1, resourceOwner.spriteChannels));
         channelBindings.append(storageUniform(2, resourceOwner.particleSort.drawnSlots));
         channelBindings.append(imageUniform(3, resourceOwner.particleSort.slotImage));
         resourceOwner.spriteChannelUniforms = device.uniform_set_create(channelBindings, channelShader, 0);
-        if (!resourceOwner.modelUniforms.is_valid() || !resourceOwner.spriteChannelUniforms.is_valid()) return false;
+        if (!resourceOwner.spriteChannelUniforms.is_valid()) return false;
     }
-    auto parameters = PackedByteArray{};
-    if (parameters.resize(kLbSpriteParameterBytes) != OK) return false;
-    parameters.fill(0);
-    auto* data = parameters.ptrw();
-    putWord(data, emitter.capacity);
-    putWord(data + 4, emitter.renderStride);
-    putWord(data + 8, emitter.particleResources().drawBase()); // #278 ParticleBase
-    // Slots: position, right, up; MoreSlots: size, color; SpriteInfo: parts, frame blending, has a timeline.
-    for (auto slot = 0u; slot < 3; ++slot) putWord(data + 16 + slot * 4, emitter.renderSlots[slot]);
-    putWord(data + 32, emitter.renderSlots[3]);
-    putWord(data + 36, emitter.renderSlots[4]);
-    putWord(data + 48, std::max(1u, parts));
-    putWord(data + 52, emitter.frameBlend ? 1u : 0u);
-    putWord(data + 56, emitter.hasSpriteAnimation ? 1u : 0u);
-    putWord(data + 60, resourceOwner.ordered() ? 1u : 0u); // SpriteInfo.w: sorted (#168)
-    // Rows 0-2: effect world to host world; rows 3-5: the quad's own axes (its Z toward the viewer).
-    const auto rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
-    for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, rows[index]);
-    for (auto row = 0u; row < 3; ++row) putFloat(data + 112 + (row * 4 + row) * 4, row == 2 ? sprites::quadNormalSign(rows.data()) : 1.0f);
-    if (device.buffer_update(resourceOwner.modelParameters, 0, kLbSpriteParameterBytes, parameters) != OK) return false;
+    auto input = instancesInput(emitter);
+    const auto slot = [&](std::size_t index) { return static_cast<std::int32_t>(emitter.renderSlots[index]); };
+    input.position = slot(0);
+    input.right = slot(1);
+    input.up = slot(2);
+    input.size = slot(3);
+    input.color = slot(4);
+    input.parts = parts;
+    input.frameBlend = emitter.frameBlend ? 1u : 0u;
+    input.animation = emitter.hasSpriteAnimation ? 1u : 0u;
+    spriteInstanceRows(input, anchoredRows(emitter).data()); // relative to the sort anchor, where the node sits (sort-order.md)
+    auto buffers = instanceBuffers(resourceOwner, server->multimesh_get_buffer_rd_rid(resourceOwner.multiMesh->get_rid()));
+    buffers.timeline = resourceOwner.spriteTimeline;
+    buffers.channels = resourceOwner.spriteCustom;
+    buffers.drawnSlots = resourceOwner.particleSort.drawnSlots;
+    buffers.room = instances;
     auto push = PackedByteArray{};
     if (push.resize(16) != OK) return false;
     push.fill(0);
     putWord(push.ptrw(), instances);
-    const auto list = device.compute_list_begin();
-    if (list < 0) return false;
-    device.compute_list_bind_compute_pipeline(list, pipeline);
-    device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
-    dispatchInstances(device, list, resourceOwner.live, kLbLiveInstanceGroups, (instances + 63) / 64);
+    auto list = std::int64_t{-1};
+    if (!recordInstances(device, programs, gpu_work::Module::SpriteInstances, input, buffers, resourceOwner.instanceWork, &list)) return false;
     if (!resourceOwner.materialShared) // #300: a shared material has no channel texture of this draw
     {
         device.compute_list_add_barrier(list);

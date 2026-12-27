@@ -26,8 +26,7 @@ void swapPresentation(EmitterResources& resources, GpuViewVariant& variant)
     swap(resources.material, variant.material);
     swap(resources.multiMesh, variant.multiMesh);
     swap(resources.visualId, variant.visualId);
-    swap(resources.modelParameters, variant.modelParameters);
-    swap(resources.modelUniforms, variant.modelUniforms);
+    swap(resources.instanceWork, variant.instanceWork);
     swap(resources.spriteCustom, variant.spriteCustom);
     swap(resources.spriteChannels, variant.spriteChannels);
     swap(resources.spriteChannelUniforms, variant.spriteChannelUniforms);
@@ -110,13 +109,14 @@ void freeDevice(godot::RenderingDevice& device, GpuViewVariant& variant)
     if (variant.metaball) releaseMetaball(device, variant.metaballSurface);
     // The uniform sets reference the buffers (and the MultiMesh buffer): free them first.
     releaseParameterPass(device, variant.parameterPass);
-    for (auto* set : {&variant.modelUniforms, &variant.spriteChannelUniforms})
+    variant.instanceWork.release(device);
+    for (auto* set : {&variant.spriteChannelUniforms})
     {
         if (set->is_valid() && device.uniform_set_is_valid(*set)) device.free_rid(*set);
         *set = godot::RID{};
     }
     if (variant.spriteChannelTexture.is_valid()) variant.spriteChannelTexture->set_texture_rd_rid(godot::RID{});
-    for (auto* resource : {&variant.modelParameters, &variant.spriteCustom, &variant.spriteChannels})
+    for (auto* resource : {&variant.spriteCustom, &variant.spriteChannels})
     {
         if (resource->is_valid()) device.free_rid(*resource);
         *resource = godot::RID{};
@@ -310,8 +310,8 @@ auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device
         // #285 a per-camera group sorts for its own camera (the sort reads the view rows).
         ok = (!perCamera || recordRenderGraph(device, renderPipeline, emitter) &&
                 recordParticleSort(device, sortPrograms, emitter)) &&
-            recordModelInstances(device, modelShader, modelPipeline, emitter) &&
-            recordSpriteInstances(device, spriteShader, spritePipeline, channelShader, channelPipeline, emitter);
+            recordModelInstances(device, modelPrograms, emitter) &&
+            recordSpriteInstances(device, spritePrograms, channelShader, channelPipeline, emitter);
         swapPresentation(resources, variant);
     }
     // Group 0 again: the outputs later passes read are the emitter's own.

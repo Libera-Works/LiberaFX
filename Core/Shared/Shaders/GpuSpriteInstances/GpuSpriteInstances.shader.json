@@ -55,7 +55,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuSpriteInstancesModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuSpriteInstances.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuSpriteInstancesModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuSpriteInstances.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuSpriteInstances" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuSpriteInstances.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuSpriteInstancesModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuSpriteInstances" }
       }
     }
   }

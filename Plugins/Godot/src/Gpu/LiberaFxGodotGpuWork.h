@@ -27,13 +27,17 @@ struct GpuWorkModule {
     std::uint32_t kernelCount, resources, constantsSize;
 };
 auto gpuParticleSortModule() -> const GpuWorkModule&;
+auto gpuParametersModule() -> const GpuWorkModule&;
+auto gpuSpriteModule() -> const GpuWorkModule&;
+auto gpuModelModule() -> const GpuWorkModule&;
 
 // The compute programs of one module, shared by every player and owned by sharedCompute: never free them here.
 struct GpuWorkPrograms {
     std::vector<godot::RID> shaders, pipelines;
 
     auto ready() const -> bool { return !pipelines.empty(); }
-    auto create(godot::RenderingDevice& device, gpu_work::Module module, godot::String& error) -> Result;
+    // kernels: a bit for each one wanted; the others can follow in a later call.
+    auto create(godot::RenderingDevice& device, gpu_work::Module module, godot::String& error, std::uint32_t kernels = 0xffffffffu) -> Result;
 };
 
 // The buffers that lists make for one renderer, and the uniform sets of its kernels. They are kept from list to list; a buffer grows.
@@ -41,8 +45,12 @@ class GpuKeptBuffers final {
 public:
     // The buffer of this name, with at least count entries. A new one is zeroed. Not valid: no memory.
     auto get(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t slot, std::uint32_t stride, std::uint32_t count) -> godot::RID;
-    // The set of a kernel. A buffer that is not valid is one the kernel does not read; Godot wants one all the same.
-    auto uniforms(godot::RenderingDevice& device, const godot::RID& shader, std::vector<godot::RID>& buffers) -> godot::RID;
+    // Use this buffer for a name instead of making one: it stays the caller's. Before each list that uses it.
+    void lend(std::uint32_t module, std::uint32_t slot, std::uint64_t bytes, const godot::RID& buffer);
+    // The constants of a dispatch that are too many for push constants. Uploaded when they changed. Not inside a compute list.
+    auto constants(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t dispatch, const std::uint8_t* values, std::uint32_t bytes) -> godot::RID;
+    // The set of a kernel; parameters: its uniform buffer, if it has one. A buffer that is not valid is one the kernel does not read; Godot wants one all the same.
+    auto uniforms(godot::RenderingDevice& device, const godot::RID& shader, std::vector<godot::RID>& buffers, const godot::RID& parameters = {}) -> godot::RID;
     void release(godot::RenderingDevice& device);
 
     // Room for recordGpuWork, kept from frame to frame: the buffers of the list, a set for each run of dispatches, one binding, and the bytes
@@ -55,18 +63,26 @@ private:
         std::uint32_t module, slot;
         std::uint64_t bytes;
         godot::RID buffer;
+        bool lent;
+    };
+    struct Constants {
+        std::uint32_t module, dispatch;
+        std::vector<std::uint8_t> values;
+        godot::RID buffer;
     };
     struct Set {
-        godot::RID shader, set;
+        godot::RID shader, set, parameters;
         std::vector<godot::RID> buffers;
     };
     std::vector<Buffer> kept;
+    std::vector<Constants> uniformBuffers;
     std::vector<Set> sets;
 };
 
 // Records a list whose dispatches are all of one module, in one compute list. given: the external buffers. result: a resource of the list,
-// whose buffer comes back in resultBuffer.
+// whose buffer comes back in resultBuffer. open: the compute list stays open for passes of the caller, who ends it.
 auto recordGpuWork(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const gpu_work::List& list, const godot::RID* given,
-    std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, godot::RID& resultBuffer) -> bool;
+    std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, godot::RID& resultBuffer,
+    std::int64_t* open = nullptr) -> bool;
 
 } // namespace liberafx::godot_adapter::gpu_detail

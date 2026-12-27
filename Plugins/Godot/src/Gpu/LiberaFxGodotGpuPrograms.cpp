@@ -39,9 +39,9 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
     if ((!own && !program(kLbComputeSource, "LiberaFX LGPK v1", shader, pipeline)) ||
         !program(kLbPublishSource, "LiberaFX GPU particle presentation", publishShader, publishPipeline) ||
         !program(kLbRenderGraphSource, "LiberaFX GPU Render Graph", renderShader, renderPipeline) ||
-        !program(kLbModelInstancesSource, "LiberaFX GPU model instances", modelShader, modelPipeline) ||
+        modelPrograms.create(*device, gpu_work::Module::ModelInstances, error) != Result::Ok ||
         // GPU sprites (sprite-materials.md): quad instances, and their channels' copy into a texture.
-        !program(kLbSpriteInstancesSource, "LiberaFX GPU sprite instance shader", spriteShader, spritePipeline) ||
+        spritePrograms.create(*device, gpu_work::Module::SpriteInstances, error) != Result::Ok ||
         !program(kLbSpriteChannelsSource, "LiberaFX GPU sprite channel shader", channelShader, channelPipeline))
         return Result::NotReady;
     // The rest only when a system of the package, or of one of its templates, uses them.

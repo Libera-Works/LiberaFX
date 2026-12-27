@@ -709,12 +709,11 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
             if (!recordLiveOrder(device, impl_->livePipelines, emitter)) // #295
                 return fail(error, "Could not count the live GPU instances", Result::NotReady);
-            if (!recordModelInstances(device, impl_->modelShader, impl_->modelPipeline, emitter))
+            if (!recordModelInstances(device, impl_->modelPrograms, emitter))
             {
                 return fail(error, "Could not write the GPU model instances", Result::NotReady);
             }
-            if (!recordSpriteInstances(device, impl_->spriteShader, impl_->spritePipeline, impl_->channelShader,
-                    impl_->channelPipeline, emitter))
+            if (!recordSpriteInstances(device, impl_->spritePrograms, impl_->channelShader, impl_->channelPipeline, emitter))
             {
                 return fail(error, "Could not write the GPU sprite instances", Result::NotReady);
             }

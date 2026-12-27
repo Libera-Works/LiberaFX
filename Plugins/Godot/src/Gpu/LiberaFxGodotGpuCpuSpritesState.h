@@ -68,15 +68,15 @@ void main()
 // The compute pipelines every CPU sprite shares, made on the render thread; sharedCompute owns them (#304).
 struct Pipelines final {
     RenderingDevice* device = nullptr;
-    RID renderShader, renderPipeline, spriteShader, spritePipeline, channelShader, channelPipeline;
+    RID renderShader, renderPipeline, channelShader, channelPipeline;
     // #265: the batch Render Graph (GpuRenderGraphBatch), compiled the first time a batch draws.
     RID batchShader, batchPipeline;
     // #265: copies a batch's particle values (float4 words) into its values texture (6 texels a value, 256 a row).
     RID valuesShader, valuesPipeline;
-    RID modelShader, modelPipeline, mirrorShader, mirrorPipeline; // #285 stage 2, created with the first model
+    RID mirrorShader, mirrorPipeline; // #285 stage 2, created with the first model
     RID reachShader, reachPipeline; // #310: gpu-instance-reach
     RID reachWorldShader, reachWorldPipeline; // #375: its MeasureWorld, the first time a draw passes World Offset
-    GpuWorkPrograms sort;
+    GpuWorkPrograms sort, spriteInstances, modelInstances; // the last with the first model
 
     auto createValues(String& error) -> Result
     {
@@ -108,7 +108,7 @@ void main() {
     auto create(String& error) -> Result
     {
         auto result = compute(kLbRenderGraphSource, "Render Graph", renderShader, renderPipeline, error);
-        if (result == Result::Ok) result = compute(kLbSpriteInstancesSource, "instance shader", spriteShader, spritePipeline, error);
+        if (result == Result::Ok) result = spriteInstances.create(*device, gpu_work::Module::SpriteInstances, error);
         if (result == Result::Ok) result = compute(kLbSpriteChannelsSource, "channel shader", channelShader, channelPipeline, error);
         if (result == Result::Ok) result = compute(liberafx::gpu::shaders::kLbGpuInstanceReachMeasure, "reach shader", reachShader, reachPipeline, error);
         return result;
@@ -124,8 +124,8 @@ void main() {
     // #285 stage 2: the model-instances kernel and the mirror pass, the first time a model takes the chain.
     auto createModel(String& error) -> Result
     {
-        if (modelPipeline.is_valid() && mirrorPipeline.is_valid()) return Result::Ok;
-        auto result = compute(kLbModelInstancesSource, "model instance shader", modelShader, modelPipeline, error);
+        if (modelInstances.ready() && mirrorPipeline.is_valid()) return Result::Ok;
+        auto result = modelInstances.create(*device, gpu_work::Module::ModelInstances, error);
         if (result == Result::Ok) result = compute(kLbCpuModelMirrorSource, "model mirror shader", mirrorShader, mirrorPipeline, error);
         return result;
     }
@@ -154,9 +154,10 @@ struct CpuSpriteGpu::State final {
     RenderingDevice* device = nullptr;
     std::uint32_t capacity = 0; // particles the buffers hold
     RID particles, custom, packet, registers, outputs, renderParameters, renderUniforms;
-    RID timeline, spriteCustom, channels, spriteParameters, spriteUniforms, channelUniforms, boundBuffer;
-    // #285 stage 2, models: the model-instances parameters and bindings, the mirror pass's bindings and its seen word.
-    RID modelParameters, modelUniforms, mirrorUniforms, mirrorSeen, boundMirror;
+    RID timeline, spriteCustom, channels, channelUniforms, boundBuffer;
+    GpuKeptBuffers instanceWork; // #574 of the instance kernel
+    // #285 stage 2, models: the mirror pass's bindings (boundBuffer and boundMirror) and its seen word.
+    RID mirrorUniforms, mirrorSeen, boundMirror;
     RID reachWord, reachUniforms, reachBuffer; // #310: the reduced reach (two words), its bindings and the instance buffer they name
     RID reachWorldUniforms; // #375
     std::atomic<bool> mirrorPending{false}, mirrorRead{false}, mirrored{false};
@@ -188,7 +189,8 @@ struct CpuSpriteGpu::State final {
     {
         if (!device) return;
         releaseParameterPass(*device, parameterPass);
-        for (auto* set : {&renderUniforms, &spriteUniforms, &channelUniforms, &batchUniforms, &modelUniforms, &mirrorUniforms,
+        instanceWork.release(*device);
+        for (auto* set : {&renderUniforms, &channelUniforms, &batchUniforms, &mirrorUniforms,
                  &reachUniforms, &reachWorldUniforms})
             freeRid(*device, *set, true);
         freeRid(*device, segmentOf);
@@ -208,7 +210,7 @@ struct CpuSpriteGpu::State final {
         releaseSized();
         if (device)
         {
-            for (auto* rid : {&packet, &renderParameters, &timeline, &spriteParameters, &segments, &modelParameters, &mirrorSeen, &reachWord})
+            for (auto* rid : {&packet, &renderParameters, &timeline, &segments, &mirrorSeen, &reachWord})
                 freeRid(*device, *rid);
             releaseValues();
         }
@@ -325,7 +327,6 @@ struct CpuSpriteGpu::State final {
             std::memcpy(bytes.ptrw(), program.packet.data(), program.packet.size());
             packet = device->storage_buffer_create(static_cast<std::uint32_t>(bytes.size()), bytes);
             renderParameters = device->uniform_buffer_create(kLbRenderParameterBytes);
-            spriteParameters = device->uniform_buffer_create(kLbSpriteParameterBytes);
             auto records = PackedByteArray{};
             records.resize(static_cast<std::int64_t>(std::max<std::size_t>(4, (config.timeline.size() + 3) / 4 * 4) * 4));
             records.fill(0);
@@ -333,13 +334,10 @@ struct CpuSpriteGpu::State final {
             timeline = device->storage_buffer_create(static_cast<std::uint32_t>(records.size()), records);
             reachWord = storage(*device, 8);
             if (config.model)
-            {
-                modelParameters = device->uniform_buffer_create(kLbModelParameterBytes);
                 mirrorSeen = storage(*device, 16);
-            }
-            if (!packet.is_valid() || !renderParameters.is_valid() || !spriteParameters.is_valid() || !timeline.is_valid() ||
+            if (!packet.is_valid() || !renderParameters.is_valid() || !timeline.is_valid() ||
                 !reachWord.is_valid() ||
-                (config.model && (!modelParameters.is_valid() || !mirrorSeen.is_valid())))
+                (config.model && !mirrorSeen.is_valid()))
                 return fail(error, "Could not allocate the CPU sprite GPU program", Result::InsufficientWork);
         }
         releaseSized();
@@ -388,30 +386,6 @@ struct CpuSpriteGpu::State final {
         return Result::Ok;
     }
 
-    // Render thread: the sprite-instances bindings, for the MultiMesh's current buffer.
-    auto bindInstances(const RID& buffer) -> bool
-    {
-        if (buffer == boundBuffer && spriteUniforms.is_valid() && device->uniform_set_is_valid(spriteUniforms)) return true;
-        freeRid(*device, spriteUniforms, true);
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, particles));
-        bindings.append(storageUniform(1, outputs));
-        bindings.append(storageUniform(2, timeline));
-        bindings.append(storageUniform(3, buffer));
-        bindings.append(storageUniform(4, spriteCustom));
-        bindings.append(storageUniform(5, sort.order));
-        bindings.append(storageUniform(6, sort.drawnSlots));
-        auto parameters = Ref<RDUniform>{};
-        parameters.instantiate();
-        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(7);
-        parameters->add_id(spriteParameters);
-        bindings.append(parameters);
-        spriteUniforms = device->uniform_set_create(bindings, pipelines->spriteShader, 0);
-        boundBuffer = spriteUniforms.is_valid() ? buffer : RID{};
-        return spriteUniforms.is_valid();
-    }
-
     // #265 render thread: room for members segments and the batch Render Graph's bindings.
     auto bindBatch(std::uint32_t members) -> bool
     {
@@ -442,33 +416,17 @@ struct CpuSpriteGpu::State final {
         return batchUniforms.is_valid();
     }
 
-    // #285 stage 2, render thread: the model-instances and mirror bindings, for the MultiMeshes' current buffers.
-    auto bindModel(const RID& buffer, const RID& mirror) -> bool
+    // #285 stage 2, render thread: the mirror pass's bindings, for the MultiMeshes' current buffers.
+    auto bindMirror(const RID& buffer, const RID& mirror) -> bool
     {
-        if (buffer == boundBuffer && mirror == boundMirror && modelUniforms.is_valid() && mirrorUniforms.is_valid() &&
-            device->uniform_set_is_valid(modelUniforms) && device->uniform_set_is_valid(mirrorUniforms))
-            return true;
-        freeRid(*device, modelUniforms, true);
+        if (buffer == boundBuffer && mirror == boundMirror && mirrorUniforms.is_valid() && device->uniform_set_is_valid(mirrorUniforms)) return true;
         freeRid(*device, mirrorUniforms, true);
-        // gpu-model-instances: 0 Particles, 1 Outputs, 2 Instances, 3 Order, 4 Parameters.
         auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, particles));
-        bindings.append(storageUniform(1, outputs));
-        bindings.append(storageUniform(2, buffer));
-        bindings.append(storageUniform(3, sort.order));
-        auto parameters = Ref<RDUniform>{};
-        parameters.instantiate();
-        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(4);
-        parameters->add_id(modelParameters);
-        bindings.append(parameters);
-        modelUniforms = device->uniform_set_create(bindings, pipelines->modelShader, 0);
-        auto mirrorBindings = TypedArray<RDUniform>{};
-        mirrorBindings.append(storageUniform(0, buffer));
-        mirrorBindings.append(storageUniform(1, mirror));
-        mirrorBindings.append(storageUniform(2, mirrorSeen));
-        mirrorUniforms = device->uniform_set_create(mirrorBindings, pipelines->mirrorShader, 0);
-        const auto bound = modelUniforms.is_valid() && mirrorUniforms.is_valid();
+        bindings.append(storageUniform(0, buffer));
+        bindings.append(storageUniform(1, mirror));
+        bindings.append(storageUniform(2, mirrorSeen));
+        mirrorUniforms = device->uniform_set_create(bindings, pipelines->mirrorShader, 0);
+        const auto bound = mirrorUniforms.is_valid();
         boundBuffer = bound ? buffer : RID{};
         boundMirror = bound ? mirror : RID{};
         return bound;
@@ -477,6 +435,8 @@ struct CpuSpriteGpu::State final {
     // Render thread: the frame's Render Graph, sort, instances and channels.
     void record(const RID& multiMesh, const RID& mirrorMultiMesh, const CpuSpriteGpuFrame& frame,
         const std::shared_ptr<State>& self);
+    // What the two instance kernels have in common, and their pass; the compute list stays open.
+    auto recordInstancePass(gpu_work::InstancesInput& input, const RID& buffer, const CpuSpriteGpuFrame& frame, bool sortedFrame) -> std::int64_t;
     void recordModel(const RID& buffer, const RID& mirror, const CpuSpriteGpuFrame& frame, bool sortedFrame,
         const std::shared_ptr<State>& self);
     void recordParameters(const CpuSpriteGpuFrame& frame, bool sortedFrame); // #300, after the instances

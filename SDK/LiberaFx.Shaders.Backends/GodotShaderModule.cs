@@ -14,8 +14,6 @@ internal static class GodotShaderModule
             if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
                 throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers only, not {resource.Kind} '{resource.Name}'.");
         var size = GlslDialect.ConstantBlockSize(module);
-        if (size > GlslDialect.PushConstantLimit)
-            throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows push constants only, and {size} bytes are too many.");
         if (size != ShaderModuleLayout.Of(module).Size)
             throw new InvalidDataException($"Shader module '{module.Id}': its constants do not lie as in a work list.");
         var name = module.Prefix.StartsWith("Libera", StringComparison.Ordinal) ? module.Prefix["Libera".Length..] : module.Prefix;

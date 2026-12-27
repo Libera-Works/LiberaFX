@@ -861,59 +861,53 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitt
     return true;
 }
 
+auto instancesInput(const Emitter& emitter) -> gpu_work::InstancesInput
+{
+    const auto& resources = emitter.particleResources();
+    auto input = gpu_work::InstancesInput{};
+    input.count = emitter.capacity;
+    input.particleBase = resources.drawBase(); // #278
+    input.outputStride = emitter.renderStride;
+    input.sorted = resources.ordered() ? 1u : 0u;
+    return input;
+}
+
+auto instanceBuffers(const EmitterResources& resources, const RID& instances) -> GpuInstanceBuffers
+{
+    auto buffers = GpuInstanceBuffers{};
+    buffers.particles = resources.drawParticles(); // #250
+    buffers.outputs = resources.renderOutputs;
+    buffers.order = resources.drawOrder();
+    buffers.instances = instances;
+    if (resources.live.enabled) buffers.groups = resources.live.counts; // #295
+    buffers.groupsOffset = kLbLiveInstanceGroups;
+    return buffers;
+}
+
 // GPU Model Renderer: the Render Graph outputs become the MultiMesh's instances, written straight
-// into its GPU buffer by the shader SDK's gpu-model-instances kernel (no readback, no CPU copy).
-auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID& pipeline, Emitter& emitter) -> bool
+// into its GPU buffer by the gpu-model-instances kernel (no readback, no CPU copy).
+auto recordModelInstances(RenderingDevice& device, const GpuWorkPrograms& programs, Emitter& emitter) -> bool
 {
     auto& resourceOwner = emitter.particleResources();
     auto* server = RenderingServer::get_singleton();
     if (!emitter.model || resourceOwner.multiMesh.is_null() || !server) return true;
-    if (!resourceOwner.modelUniforms.is_valid())
-    {
-        const auto instances = server->multimesh_get_buffer_rd_rid(resourceOwner.multiMesh->get_rid());
-        resourceOwner.modelParameters = device.uniform_buffer_create(kLbModelParameterBytes);
-        if (!instances.is_valid() || !resourceOwner.modelParameters.is_valid()) return false;
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, resourceOwner.drawParticles())); // #250
-        bindings.append(storageUniform(1, resourceOwner.renderOutputs));
-        bindings.append(storageUniform(2, instances));
-        bindings.append(storageUniform(3, resourceOwner.drawOrder()));
-        auto parameters = Ref<RDUniform>{};
-        parameters.instantiate();
-        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(4);
-        parameters->add_id(resourceOwner.modelParameters);
-        bindings.append(parameters);
-        resourceOwner.modelUniforms = device.uniform_set_create(bindings, shader, 0);
-        if (!resourceOwner.modelUniforms.is_valid()) return false;
-    }
-    auto parameters = PackedByteArray{};
-    if (parameters.resize(kLbModelParameterBytes) != OK) return false;
-    parameters.fill(0);
-    auto* data = parameters.ptrw();
-    putWord(data, emitter.capacity);
-    putWord(data + 4, emitter.renderStride);
-    putWord(data + 8, resourceOwner.drawBase()); // #278 ParticleBase
-    for (auto slot = 0u; slot < 4; ++slot) putWord(data + 16 + slot * 4, emitter.modelSlots[slot]);
-    putWord(data + 32, emitter.modelSlots[4]);
-    putWord(data + 36, emitter.modelSlots[5]);
-    putWord(data + 40, resourceOwner.ordered() ? 1u : 0u); // MoreSlots.z: sorted
+    auto input = instancesInput(emitter);
+    const auto slot = [&](std::size_t index) { return static_cast<std::int32_t>(emitter.modelSlots[index]); };
+    input.position = slot(0);
+    input.right = slot(1);
+    input.up = slot(2);
+    input.zAxis = slot(3);
+    input.scale = slot(4);
+    input.color = slot(5);
     // Rows 0-2: effect to host (affine); rows 3-5: its inverse's linear part (host model space to effect).
     const auto e = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
-    const auto basis = Basis(Vector3(e[0], e[1], e[2]), Vector3(e[4], e[5], e[6]), Vector3(e[8], e[9], e[10]));
-    const auto inverse = basis.inverse();
-    for (auto index = 0u; index < 12; ++index) putFloat(data + 48 + index * 4, e[index]);
+    const auto inverse = Basis(Vector3(e[0], e[1], e[2]), Vector3(e[4], e[5], e[6]), Vector3(e[8], e[9], e[10])).inverse();
+    std::copy(e.begin(), e.end(), input.rows[0]);
     for (auto row = 0; row < 3; ++row)
-        for (auto column = 0; column < 3; ++column)
-            putFloat(data + 96 + (row * 4 + column) * 4, static_cast<float>(inverse.rows[row][column]));
-    if (device.buffer_update(resourceOwner.modelParameters, 0, kLbModelParameterBytes, parameters) != OK) return false;
-    const auto list = device.compute_list_begin();
-    if (list < 0) return false;
-    device.compute_list_bind_compute_pipeline(list, pipeline);
-    device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
-    dispatchInstances(device, list, resourceOwner.live, kLbLiveInstanceGroups, (emitter.capacity + 63) / 64);
-    device.compute_list_end();
-    return recordEmitterParameters(device, emitter) && recordLiveCommands(device, emitter);
+        for (auto column = 0; column < 3; ++column) input.rows[3 + row][column] = static_cast<float>(inverse.rows[row][column]);
+    return recordInstances(device, programs, gpu_work::Module::ModelInstances, input,
+               instanceBuffers(resourceOwner, server->multimesh_get_buffer_rd_rid(resourceOwner.multiMesh->get_rid())), resourceOwner.instanceWork) &&
+        recordEmitterParameters(device, emitter) && recordLiveCommands(device, emitter);
 }
 
 } // namespace gpu_runtime_detail

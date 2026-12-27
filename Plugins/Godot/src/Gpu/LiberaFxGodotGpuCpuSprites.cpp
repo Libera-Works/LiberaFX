@@ -265,7 +265,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     const auto instances = count * parts();
     const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
     const auto mirror = config.model && mirrorMultiMesh.is_valid() ? server->multimesh_get_buffer_rd_rid(mirrorMultiMesh) : RID{};
-    if (!buffer.is_valid() || (config.model ? !mirror.is_valid() || !bindModel(buffer, mirror) : !bindInstances(buffer))) return;
+    if (!buffer.is_valid() || (config.model && (!mirror.is_valid() || !bindMirror(buffer, mirror)))) return;
     const auto batch = !frame.members.empty();
     if (batch)
     {
@@ -365,37 +365,21 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         recordModel(buffer, mirror, frame, sortedFrame, self);
         return;
     }
-    // gpu-sprite-instances Parameters: Capacity, OutputStride, Slots (position, right, up), MoreSlots (size, color, the
-    // CPU flag), SpriteInfo (parts, frame blending, has a timeline, sorted), Rows 0-2 (effect world to the instance's
-    // space) and 3-5 (the quad's own axes: its Z toward the viewer).
-    auto sprite = PackedByteArray{};
-    sprite.resize(kLbSpriteParameterBytes);
-    sprite.fill(0);
-    auto* data = sprite.ptrw();
-    putWord(data, count);
-    putWord(data + 4, program.stride);
-    putWord(data + 12, layout);
-    for (auto slot = 0u; slot < 3; ++slot) putWord(data + 16 + slot * 4, static_cast<std::uint32_t>(std::max(program.slots[slot], 0)));
-    putWord(data + 32, static_cast<std::uint32_t>(std::max(program.slots[3], 0)));
-    putWord(data + 36, static_cast<std::uint32_t>(std::max(program.slots[4], 0)));
-    putWord(data + 40, 1u);
-    putWord(data + 48, parts());
-    putWord(data + 52, config.frameBlend ? 1u : 0u);
-    putWord(data + 56, config.timeline.empty() ? 0u : 1u);
-    putWord(data + 60, sortedFrame ? 1u : 0u);
-    for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, frame.instanceRows[index]);
-    for (auto row = 0u; row < 3; ++row) putFloat(data + 112 + (row * 4 + row) * 4, row == 2 ? sprites::quadNormalSign(frame.instanceRows.data()) : 1.0f);
-    device->buffer_update(spriteParameters, 0, kLbSpriteParameterBytes, sprite);
+    auto input = gpu_work::InstancesInput{};
+    input.size = static_cast<std::int32_t>(std::max(program.slots[3], 0));
+    input.color = static_cast<std::int32_t>(std::max(program.slots[4], 0));
+    input.parts = parts();
+    input.cpuSprite = 1;
+    input.frameBlend = config.frameBlend ? 1u : 0u;
+    input.animation = config.timeline.empty() ? 0u : 1u;
+    spriteInstanceRows(input, frame.instanceRows.data());
     auto push = PackedByteArray{};
     push.resize(16);
     push.fill(0);
     putWord(push.ptrw(), instances);
     const auto measures = beginReach(buffer, frame);
-    auto list = device->compute_list_begin();
+    const auto list = recordInstancePass(input, buffer, frame, sortedFrame);
     if (list < 0) return;
-    device->compute_list_bind_compute_pipeline(list, pipelines->spritePipeline);
-    device->compute_list_bind_uniform_set(list, spriteUniforms, 0);
-    device->compute_list_dispatch(list, (instances + 63) / 64, 1, 1);
     if (config.channelImage)
     {
         device->compute_list_add_barrier(list);
@@ -408,6 +392,32 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     device->compute_list_end();
     if (measures) readReach(self);
     recordParameters(frame, sortedFrame);
+}
+
+auto CpuSpriteGpu::State::recordInstancePass(gpu_work::InstancesInput& input, const RID& buffer, const CpuSpriteGpuFrame& frame, bool sortedFrame)
+    -> std::int64_t
+{
+    const auto& program = *config.program->program;
+    input.count = frame.count;
+    input.particleLayout = config.program->particleLayout; // #394: which rows the uploaded particles have
+    input.outputStride = program.stride;
+    input.sorted = sortedFrame ? 1u : 0u;
+    input.position = static_cast<std::int32_t>(std::max(program.slots[0], 0));
+    input.right = static_cast<std::int32_t>(std::max(program.slots[1], 0));
+    input.up = static_cast<std::int32_t>(std::max(program.slots[2], 0));
+    auto buffers = GpuInstanceBuffers{};
+    buffers.particles = particles;
+    buffers.outputs = outputs;
+    buffers.order = sort.order;
+    buffers.instances = buffer;
+    buffers.timeline = timeline;
+    buffers.channels = spriteCustom;
+    buffers.drawnSlots = sort.drawnSlots;
+    buffers.room = capacity * parts();
+    auto list = std::int64_t{-1};
+    const auto recorded = recordInstances(*device, config.model ? pipelines->modelInstances : pipelines->spriteInstances,
+        config.model ? gpu_work::Module::ModelInstances : gpu_work::Module::SpriteInstances, input, buffers, instanceWork, &list);
+    return recorded ? list : -1;
 }
 
 void CpuSpriteGpu::State::recordParameters(const CpuSpriteGpuFrame& frame, bool sortedFrame)
@@ -474,23 +484,13 @@ void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, cons
     const std::shared_ptr<State>& self)
 {
     const auto& program = *config.program->program;
-    const auto layout = config.program->particleLayout; // #394: which rows the uploaded particles have
     const auto count = frame.count;
-    auto parameters = PackedByteArray{};
-    parameters.resize(kLbModelParameterBytes);
-    parameters.fill(0);
-    auto* data = parameters.ptrw();
-    const auto slot = [&](std::size_t index) { return static_cast<std::uint32_t>(std::max(program.slots[index], 0)); };
-    putWord(data, count);
-    putWord(data + 4, program.stride);
-    putWord(data + 12, layout);
-    for (auto index = 0u; index < 4; ++index) putWord(data + 16 + index * 4, slot(index)); // position, X, Y, Z axes
-    putWord(data + 32, slot(4)); // scale
-    putWord(data + 36, slot(5)); // colour
-    putWord(data + 40, sortedFrame ? 1u : 0u);
-    for (auto index = 0u; index < 12; ++index) putFloat(data + 48 + index * 4, frame.instanceRows[index]);
-    for (auto index = 0u; index < 12; ++index) putFloat(data + 96 + index * 4, frame.modelRows[index]);
-    device->buffer_update(modelParameters, 0, kLbModelParameterBytes, parameters);
+    auto input = gpu_work::InstancesInput{};
+    input.zAxis = static_cast<std::int32_t>(std::max(program.slots[3], 0));
+    input.scale = static_cast<std::int32_t>(std::max(program.slots[4], 0));
+    input.color = static_cast<std::int32_t>(std::max(program.slots[5], 0));
+    std::copy(frame.instanceRows.begin(), frame.instanceRows.end(), input.rows[0]);
+    std::copy(frame.modelRows.begin(), frame.modelRows.end(), input.rows[3]);
     auto zero = PackedByteArray{};
     zero.resize(16);
     zero.fill(0);
@@ -500,11 +500,8 @@ void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, cons
     push.fill(0);
     putWord(push.ptrw(), count);
     const auto measures = beginReach(buffer, frame);
-    const auto list = device->compute_list_begin();
+    const auto list = recordInstancePass(input, buffer, frame, sortedFrame);
     if (list < 0) return;
-    device->compute_list_bind_compute_pipeline(list, pipelines->modelPipeline);
-    device->compute_list_bind_uniform_set(list, modelUniforms, 0);
-    device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
     if (measures) recordReach(list, count, frame); // before the mirror pass takes the mirrored members away
     device->compute_list_add_barrier(list);
     device->compute_list_bind_compute_pipeline(list, pipelines->mirrorPipeline);

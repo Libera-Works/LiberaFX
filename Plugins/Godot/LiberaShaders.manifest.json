@@ -1095,7 +1095,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuInstanceParameters.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuInstanceParameters.cpp"
+        "src/Gpu/Shaders/LiberaGpuInstanceParameters.cpp",
+        "src/Gpu/Modules/LiberaGpuInstanceParametersModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1369,7 +1370,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuModelInstances.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuModelInstances.cpp"
+        "src/Gpu/Shaders/LiberaGpuModelInstances.cpp",
+        "src/Gpu/Modules/LiberaGpuModelInstancesModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1970,7 +1972,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuSpriteInstances.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuSpriteInstances.cpp"
+        "src/Gpu/Shaders/LiberaGpuSpriteInstances.cpp",
+        "src/Gpu/Modules/LiberaGpuSpriteInstancesModule.generated.cpp"
       ],
       "bindings": [
         {
