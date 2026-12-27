@@ -278,11 +278,11 @@ def measure(args: argparse.Namespace) -> int:
                         rows.append({'engine': engine, 'build': build.name, 'run': run, 'case': names[(stem.removesuffix('-drawn'), int(children))],
                             'children': int(children), 'drawn': engine == 'godot' or drawn, 'mode': mode, 'round': int(turn),
                             'ms': float(ms), 'cpu': float(cpu), 'groups': float(groups)})
-    if rows:
-        with open(args.work / 'gpu-live.csv', 'w', encoding='utf-8', newline='') as file:
-            writer = csv.DictWriter(file, fieldnames=list(rows[0]))
-            writer.writeheader()
-            writer.writerows(rows)
+                    if rows:  # after every start: a run that is stopped keeps what it has
+                        with open(args.work / 'gpu-live.csv', 'w', encoding='utf-8', newline='') as file:
+                            writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+                            writer.writeheader()
+                            writer.writerows(rows)
     for engine in engines:
         here = [row for row in rows if row['engine'] == engine]
         if here:
