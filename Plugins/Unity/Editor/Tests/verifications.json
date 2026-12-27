@@ -1548,7 +1548,8 @@
     "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunBuiltin": {
       "pipelines": ["builtin"],
       "env": {
-        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check",
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
       },
       "draws": true,
       "timeoutSeconds": 900,
@@ -1567,7 +1568,8 @@
     "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunUrp": {
       "pipelines": ["urp"],
       "env": {
-        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check",
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
       },
       "draws": true,
       "timeoutSeconds": 900,

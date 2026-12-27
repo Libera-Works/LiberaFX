@@ -4,6 +4,7 @@
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuMetaball.h"
 #include "LiberaFxGodotGpuDecals.h"
+#include "LiberaFxGodotGpuLights.h"
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuInstances.h"
@@ -119,6 +120,12 @@ struct EmitterConfig {
     // back and placed as Decal nodes (LiberaFxGodotGpuDecals.cpp); Max angle in degrees.
     bool decal = false;
     double decalMaxAngle = 180;
+    // #150 a GPU Light Renderer ("builtin:light"): position, color, brightness and radius (modelSlots); LiberaFxGodotGpuLights.h.
+    bool light = false;
+    draw::LightType lightType = draw::LightType::Fake;
+    std::uint32_t lightMaximum = 0;
+    // Its rows become objects of the scene or of the picture: there is no draw node.
+    auto withoutNode() const -> bool { return decal || light; }
     // GPU constraint solver (#108, #469, metadata.constraints): the Constraints in the order they run; none = no solver passes.
     std::vector<GpuConstraintConfig> constraints;
     draw::Model modelSource;
@@ -293,6 +300,7 @@ struct EmitterResources {
         swap(topologies, other.topologies);
         swap(metaballSurface, other.metaballSurface);
         swap(decals, other.decals);
+        swap(lights, other.lights);
         swap(constraintSolver, other.constraintSolver);
         swap(fieldReadback, other.fieldReadback);
         swap(particleGathers, other.particleGathers);
@@ -381,6 +389,7 @@ struct EmitterResources {
     GpuMetaballResources metaballSurface;
     // A GPU Decal Renderer's readback ring and Decal nodes (EmitterConfig::decal); released by releaseGpuDecals.
     std::shared_ptr<GpuDecalState> decals;
+    std::shared_ptr<GpuLightState> lights; // #150 (EmitterConfig::light); released by releaseGpuLights
     // The constraint solver's scratch and uniform sets (EmitterConfig::constraints); released by releaseConstraints.
     GpuConstraintResources constraintSolver;
     std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.

@@ -83,7 +83,13 @@ void LiberaFxEffect::_notification(int what)
     case NOTIFICATION_ENTER_TREE: entersTree(); return;
     case NOTIFICATION_READY: ready(); return;
     case NOTIFICATION_INTERNAL_PROCESS: process(get_process_delta_time()); return;
-    case NOTIFICATION_EXIT_TREE: leavesTree(); return;
+    case NOTIFICATION_EXIT_TREE:
+        if (playback_ && playback_->gpu) playback_->gpu->showLights(false);
+        leavesTree();
+        return;
+    case NOTIFICATION_VISIBILITY_CHANGED:
+        if (playback_ && playback_->gpu) playback_->gpu->showLights(is_inside_tree() && is_visible_in_tree());
+        return;
     default: break;
     }
     if (what == NOTIFICATION_POST_ENTER_TREE && std::exchange(clipWaits_, false) && active_) beginClip();

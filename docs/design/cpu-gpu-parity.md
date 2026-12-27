@@ -102,7 +102,7 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | M | yes | yes |
 | 6 | Ribbon: Width and Tint, attributes and velocity of points | M to L | yes | perhaps |
 | 7 | Warm-up | L | no | no |
-| 8 | Light Renderer for GPU particles | L | yes | yes |
+| 8 | Light Renderer for GPU particles (#150) | **done** 2026-12-27 | yes | yes |
 | 9 | Random Int; Emit from Shape with Normal and Location | M | yes | no |
 
 Emit from Shape is in 141 of the 354 CPU particles, so its part of item 9 comes before items 6 to 8. Integrate Motion is in 258; it came
@@ -270,11 +270,11 @@ worth having, and the project format would have to change after the RC. So d sho
 | Attributes of a particle | 8 | 14 | 1 | 0 | 0 |
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
-| Renderer cards | 5 | 0 | 1 | 0 | 0 |
-| Settings, pins and Render Outputs of the cards that both have | 121 | 5 | 1 | 0 | 5 |
+| Renderer cards | 6 | 0 | 0 | 0 | 0 |
+| Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
 | Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 578 | 78 | 38 | 12 | 28 |
+| **Together** | 595 | 78 | 37 | 12 | 29 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -308,12 +308,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
 | setting | `Ribbon.exposureCompensation` | GPU | Only a GPU ribbon can be made brighter on its card. |
-
-### Item 8: Light Renderer
-
-| Where | What | Only on | Why |
-| --- | --- | --- | --- |
-| card | `Light` | CPU | GPU particles have no Light Renderer. |
 
 ### Item 9: Random Int and Emit from Shape
 
@@ -403,7 +397,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | render | `EmitterRate` | CPU | It belongs into Emission. |
 | emitter | `particleId` | GPU | The slot in the buffer of the graphics card, from 0 and used again. A CPU particle has none. |
 | type | `Matrix` | GPU | Not a type an author can give an attribute. |
-| setting | `Decal.flowId`, `Metaball.flowId`, `Model.flowId`, `Sprite.flowId` | GPU | Ties the card to its step in the kernel workspace. |
+| setting | `Decal.flowId`, `Light.flowId`, `Metaball.flowId`, `Model.flowId`, `Sprite.flowId` | GPU | Ties the card to its step in the kernel workspace. |
 | setting | `Decal.particleMaterialBindings` | GPU | Nothing reads it: a Decal takes no Procedural Material. It can go. |
 | particle | `particle pin emitterPosition` | GPU | An old pin. A wire to it is an error, and the place of the card does the same. |
 | particle | `particle.fieldCell` | GPU | The cell size of a particle that writes a Field on the GPU; the CPU needs none. |

@@ -46,6 +46,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID emptyField;
     auto stepContext() const -> GpuStepContext { return {&stepPrograms, fieldSampler, emptyField, emptyWorldFields}; }
     std::vector<Emitter> emitters;
+    std::uint64_t lightRoot = 0; // #150: the node of the last advance, for showLights
     // #274: the template pools (render thread) and this frame's rounds.
     std::vector<GpuBatchRound> batchRounds;
     // #399: children of GPU Event Points that had no room, over all systems since this playback began.

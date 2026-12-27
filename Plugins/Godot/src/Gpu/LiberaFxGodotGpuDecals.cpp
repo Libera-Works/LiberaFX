@@ -8,55 +8,14 @@
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/world3d.hpp>
-#include <godot_cpp/variant/callable_custom.hpp>
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
 
-
-namespace gpu_decals_detail {
-
-// One ring slot's download callback; owns only a weak state, so a late download after release is dropped.
-class RowsCallable final : public CallableCustom {
-public:
-    RowsCallable(const std::shared_ptr<GpuDecalState>& state, std::uint32_t slot) : state_(state), slot_(slot) {}
-    uint32_t hash() const override { return static_cast<uint32_t>(reinterpret_cast<std::uintptr_t>(this)); }
-    String get_as_text() const override { return "LiberaFX GPU decal readback"; }
-    CompareEqualFunc get_compare_equal_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a == b; }; }
-    CompareLessFunc get_compare_less_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a < b; }; }
-    bool is_valid() const override { return true; }
-    ObjectID get_object() const override { return ObjectID{}; }
-    int get_argument_count(bool& valid) const override
-    {
-        valid = true;
-        return 1;
-    }
-    void call(const Variant** arguments, int count, Variant&, GDExtensionCallError& error) const override
-    {
-        error.error = GDEXTENSION_CALL_OK;
-        const auto state = state_.lock();
-        if (!state) return;
-        std::lock_guard<std::mutex> guard(state->lock);
-        state->pending[slot_] = false;
-        if (count < 1 || arguments[0]->get_type() != Variant::PACKED_BYTE_ARRAY) return;
-        const auto bytes = PackedByteArray(*arguments[0]);
-        state->latest.resize(static_cast<std::size_t>(bytes.size()) / 4u);
-        if (!state->latest.empty()) std::memcpy(state->latest.data(), bytes.ptr(), state->latest.size() * 4u);
-        state->fresh = true;
-        ++state->received;
-    }
-
-private:
-    std::weak_ptr<GpuDecalState> state_;
-    std::uint32_t slot_;
-};
-
-} // namespace gpu_decals_detail
 
 void attachGpuDecals(Emitter& emitter)
 {
@@ -78,44 +37,6 @@ void attachGpuDecals(Emitter& emitter)
 
 namespace gpu_decals_detail {
 
-// One download of the Render Graph output rows into state's ring unless every slot is in flight.
-auto readBack(RenderingDevice& device, Emitter& emitter, const std::shared_ptr<GpuDecalState>& shared) -> bool
-{
-    auto& resources = emitter.particleResources();
-    if (!shared || !resources.renderOutputs.is_valid()) return true;
-    auto slot = -1;
-    {
-        std::lock_guard<std::mutex> guard(shared->lock);
-        for (auto index = 0u; index < GpuDecalState::Ring && slot < 0; ++index)
-            if (!shared->pending[index])
-            {
-                shared->pending[index] = true;
-                slot = static_cast<int>(index);
-            }
-    }
-    if (slot < 0) return true; // every download in flight: skip, never wait
-    const auto bytes = static_cast<std::uint32_t>(emitter.capacity) * emitter.renderStride * 4u;
-    if (device.buffer_get_data_async(resources.renderOutputs,
-            Callable(memnew(gpu_decals_detail::RowsCallable(shared, static_cast<std::uint32_t>(slot)))), 0, bytes) != OK)
-    {
-        std::lock_guard<std::mutex> guard(shared->lock);
-        shared->pending[slot] = false;
-        return false;
-    }
-    std::lock_guard<std::mutex> guard(shared->lock);
-    ++shared->queued;
-    return true;
-}
-
-} // namespace gpu_decals_detail
-
-auto recordGpuDecalReadback(RenderingDevice& device, Emitter& emitter) -> bool
-{
-    return gpu_decals_detail::readBack(device, emitter, emitter.particleResources().decals);
-}
-
-namespace gpu_decals_detail {
-
 // The LOD view layers of one decal (#146/#185; Godot culls decals by the camera's cull mask, so they are updated every
 // frame because the cameras move).
 void applyLayers(const RID& instance, Emitter& emitter, const GpuDecalState& state)
@@ -129,12 +50,7 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
     for (auto index = std::uint32_t{}; index < state.active && index < state.instances.size(); ++index)
         applyLayers(state.instances[index], emitter, state);
     auto rows = std::vector<float>{};
-    {
-        std::lock_guard<std::mutex> guard(state.lock);
-        if (!state.fresh) return;
-        state.fresh = false;
-        rows.swap(state.latest);
-    }
+    if (!takeRows(state, rows)) return;
     const auto stride = static_cast<std::size_t>(emitter.renderStride);
     const auto& slots = emitter.modelSlots; // position, xAxis, yAxis, zAxis, size, color (the model renderer's order)
     // Effect world to the GPU root's space: the coordinate basis, then the instance origin (#144 stage 5).

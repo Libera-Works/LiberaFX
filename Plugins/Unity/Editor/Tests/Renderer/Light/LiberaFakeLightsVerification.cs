@@ -123,16 +123,17 @@ namespace LiberaFx.Unity.Editor
             cameras[1].transform.LookAt(new Vector3(-1, Floor, 0));
         }
 
-        static void Play(string file = "lights-fake.lfxp")
+        static void Play(string file = "lights-fake.lfxp", bool byHand = false)
         {
-            var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES");
-            Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES.");
+            var variable = file.StartsWith("per-view") ? "LIBERAFX_DRAW_ORDER_FIXTURES" : "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES";
+            var directory = Environment.GetEnvironmentVariable(variable);
+            Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply " + variable + ".");
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, file)));
             var owner = new GameObject("Lights");
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>()) == NativeResult.Ok, "Configure: " + effect.LastError);
+            Require(effect.ConfigureForSession(asset, ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>(), byHand) == NativeResult.Ok, "Configure: " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
         }
@@ -267,6 +268,130 @@ namespace LiberaFx.Unity.Editor
             yield return Wait();
             Same(Look("gone", 1, 0)[0], dark[0], "the effect is gone");
             foreach (var step in EngineLights(dark)) yield return step;
+            foreach (var step in GpuLights(dark)) yield return step;
+            foreach (var step in Allocations()) yield return step;
+        }
+
+        // #388: after its first frames an effect takes no managed memory, in its own step and in the cameras that draw it. The counts of
+        // the cameras are compared with an empty scene, as the render pipeline has its own.
+        static IEnumerable Allocations()
+        {
+            const int First = 30, Counted = 10;
+            var target = new RenderTexture(Size, Size, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+            foreach (var camera in cameras) camera.targetTexture = target;
+            var tag = cameras[0].gameObject.AddComponent<LiberaFxRenderViews>(); // the other camera has no list
+            tag.Views = new[] { "Game", "Extra" };
+            Action render = () => { foreach (var camera in cameras) camera.Render(); };
+            var time = 0.0;
+            var result = NativeResult.Ok;
+            Action advance = () => result = effect.AdvancePreview(time);
+            var empty = 0;
+            var wrong = "";
+            // #388: GPU sprites are not covered here. per-view-gpu.lfxp still takes memory for each picture; add it when that is repaired.
+            foreach (var file in new[] { null, "lights-fake.lfxp", "lights.lfxp", "lights-gpu-fake.lfxp", "lights-gpu.lfxp" })
+            {
+                if (file != null) Play(file, true);
+                time = 0;
+                int stepped = 0, drawn = int.MaxValue;
+                for (var frame = 0; frame < First + Counted; ++frame)
+                {
+                    time += 1.0 / 60;
+                    var counts = frame >= First;
+                    if (file != null)
+                    {
+                        if (counts) stepped += LiberaManagedAllocations.Count(advance);
+                        else advance();
+                        Require(result == NativeResult.Ok, file + ": " + result + ", " + effect.LastError);
+                    }
+                    if (counts) drawn = Math.Min(drawn, LiberaManagedAllocations.Count(render));
+                    else render();
+                    yield return Wait();
+                }
+                if (file == null)
+                {
+                    empty = drawn;
+                    continue;
+                }
+                report += file + ": " + stepped + " allocations in " + Counted + " steps; a picture " + drawn + ", without an effect " + empty + "\n";
+                if (stepped != 0 || drawn > empty)
+                    wrong += file + ": " + stepped + " allocations in " + Counted + " steps, " + drawn + " in a picture, " + empty + " without an effect. ";
+                Object.Destroy(effect.gameObject);
+                yield return Wait();
+                yield return Wait();
+            }
+            foreach (var camera in cameras) camera.targetTexture = null;
+            target.Release();
+            Object.Destroy(target);
+            Object.Destroy(tag);
+            Require(wrong == "", "Ordinary frames take memory. " + wrong);
+        }
+
+        // The same five lights from GPU particles (lights-gpu-fake.lfxp), alone and behind those of the CPU; then as engine lights.
+        static IEnumerable GpuLights(Color[][] dark)
+        {
+            Play("lights-gpu-fake.lfxp");
+            for (var frame = 0; frame < 6; ++frame) yield return Wait();
+            Require(effect.Statistics.MissingRenderers.Count == 0, "GPU lights are not missing.");
+            var runtime = effect.GetComponentInChildren<LiberaGpuParticleRuntime>();
+            var seen = Look("gpu", 1, 2 * PassesPerCamera);
+            for (var index = 0; index < 2; ++index) Lit(seen[index], dark[index], cameras[index], "GPU particles, camera " + index);
+
+            // Its rows are evaluated once a step, by the first camera that sees its box; without one not at all, and there is no pass.
+            var place = cameras[1].transform.position;
+            var turn = cameras[1].transform.rotation;
+            foreach (var camera in cameras) camera.transform.SetPositionAndRotation(new Vector3(0, 0, 60), Quaternion.identity);
+            yield return Wait();
+            var evaluations = runtime.LightEvaluations;
+            Look("gpu-away", 1, 0);
+            Require(runtime.LightEvaluations == evaluations, "Rows that no camera needs were evaluated.");
+            cameras[0].transform.SetPositionAndRotation(new Vector3(0, 10, 0), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+            cameras[1].transform.SetPositionAndRotation(place, turn);
+            yield return Wait();
+            evaluations = runtime.LightEvaluations;
+            Look("gpu-back", 1, 2 * PassesPerCamera);
+            Require(runtime.LightEvaluations == evaluations + 1, "Two cameras evaluated the rows " + (runtime.LightEvaluations - evaluations) + " times.");
+
+            Msaa(4);
+            var darkSmooth = Dark(4);
+            var smooth = Look("gpu-msaa", 4, Passes(4));
+            for (var index = 0; index < 2; ++index) Lit(smooth[index], darkSmooth[index], cameras[index], "GPU particles with MSAA, camera " + index);
+            Msaa(1);
+
+            var gpu = effect;
+            Play("lights-fake.lfxp");
+            effects = 2;
+            for (var frame = 0; frame < 6; ++frame) yield return Wait();
+            seen = Look("gpu-and-cpu", 1, 2 * PassesPerCamera);
+            for (var index = 0; index < 2; ++index) Lit(seen[index], dark[index], cameras[index], "GPU and CPU particles, camera " + index);
+            effects = 1;
+            Object.Destroy(effect.gameObject);
+            Object.Destroy(gpu.gameObject);
+            yield return Wait();
+            yield return Wait();
+            Same(Look("gpu-gone", 1, 0)[0], dark[0], "the GPU lights are gone");
+
+            var perObject = QualitySettings.pixelLightCount;
+            QualitySettings.pixelLightCount = 8;
+            foreach (var standIn in new[] { false, true })
+            {
+                var name = standIn ? "GPU stand-in" : "GPU engine lights";
+                LiberaFxFakeLights.Refused = standIn;
+                Play(standIn ? "lights-gpu-fake.lfxp" : "lights-gpu.lfxp");
+                for (var frame = 0; frame < 6; ++frame) yield return Wait();
+                runtime = effect.GetComponentInChildren<LiberaGpuParticleRuntime>();
+                runtime.FlushLightsForVerification();
+                Require(runtime.EngineLightObjects.Count == 3, name + ": " + runtime.EngineLightObjects.Count + " lights, expected 3.");
+                seen = Look(name.Replace(' ', '-'), 1, 0);
+                for (var index = 0; index < 2; ++index) Surface(seen[index], dark[index], cameras[index], name + ", camera " + index);
+                effect.gameObject.SetActive(false);
+                Same(Look("gpu-engine-hidden", 1, 0)[0], dark[0], name + ": a hidden effect");
+                Object.Destroy(effect.gameObject);
+                yield return Wait();
+                yield return Wait();
+                Require(Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0, name + ": no light is left.");
+            }
+            LiberaFxFakeLights.Refused = false;
+            QualitySettings.pixelLightCount = perObject;
         }
 
         // lights.lfxp asks for engine lights, three at once: the particles with the lowest ids, at x = -3, -2 and -1. The same three where the
@@ -591,13 +716,15 @@ namespace LiberaFx.Unity.Editor
             return Mathf.Abs(place.x) <= 19 && Mathf.Abs(place.z) <= 19;
         }
 
+        static int effects = 1; // that shine at the same places
+
         // How strongly the lights raise the colour that is there.
         static float Weight(Color before, Vector3 place)
         {
             var arrives = 0f;
             for (var light = 0; light < 5; ++light) arrives += 2 * LightAt(new Vector3(light - 3, 0, 0), place);
             var top = Mathf.Max(before.r, before.g, before.b);
-            return .4f / (top + .004f) * (.2f + .8f * top / (top + .006f)) * arrives;
+            return .4f / (top + .004f) * (.2f + .8f * top / (top + .006f)) * arrives * effects;
         }
 
         // Core's falloff and the wrap of a quarter, for the floor.

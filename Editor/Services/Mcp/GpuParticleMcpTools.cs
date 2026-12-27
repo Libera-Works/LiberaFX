@@ -15,7 +15,7 @@ public sealed class GpuParticleMcpTools
 {
     // The features of a renderer (Editor/Assets/Engines/EngineFeatures.json) that decide about a GPU Particle.
     private const string PushedByHelp = "parameter pushedBy: the name of a Field that the fluid can see; its Force pushes the fluid at each cell. A wire into the pin pushedBy counts before the name. Several Fields go through a Composite Field.";
-    private static readonly string[] GpuFeatures = ["gpuParticles", "gpuSurfaceMaterials", "sceneDepth", "decals"];
+    private static readonly string[] GpuFeatures = ["gpuParticles", "gpuSurfaceMaterials", "sceneDepth", "decals", "lights"];
     private static string Json(object value) => JsonSerializer.Serialize(value, GpuParticleEditorService.Json);
     private static async Task<string> OnUi(Func<string> action) =>
         await Dispatcher.UIThread.InvokeAsync(() =>

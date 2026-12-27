@@ -179,13 +179,17 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
             c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset, c.linkOffset, c.restScaleOffset,
             c.tensionOffset, c.collideRadius, c.collideFriction, {c.shapes.begin(), c.shapes.begin() + c.shapeCount * 8}});
     if (renderer.kind != payload::RendererKind::Sprite && renderer.kind != payload::RendererKind::Model &&
-        renderer.kind != payload::RendererKind::Metaball && renderer.kind != payload::RendererKind::Decal)
+        renderer.kind != payload::RendererKind::Metaball && renderer.kind != payload::RendererKind::Decal &&
+        renderer.kind != payload::RendererKind::Light)
         return fail(error, "Unknown GPU renderer kind " + String::num_int64(static_cast<std::int64_t>(renderer.kind)),
             Result::UnsupportedBinary); // #302: never drawn as another kind
     out.model = renderer.kind == payload::RendererKind::Model;
     out.metaball = renderer.kind == payload::RendererKind::Metaball;
     out.decal = renderer.kind == payload::RendererKind::Decal;
     out.decalMaxAngle = renderer.decal.maxAngle;
+    out.light = renderer.kind == payload::RendererKind::Light;
+    out.lightType = renderer.light.type;
+    out.lightMaximum = renderer.light.maximum;
     for (const auto& resource : program.resources)
     {
         const auto slot = resource.slot;
@@ -202,7 +206,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
             break;
         }
     }
-    if (const auto read = target(renderer.target, out.model || out.metaball || out.decal || renderer.material == "builtin:engine-material",
+    if (const auto read = target(renderer.target, out.model || out.metaball || out.withoutNode() || renderer.material == "builtin:engine-material",
             out.target, error); read != Result::Ok)
         return read;
     out.sort = draw_order::fromCore(renderer.target, view);

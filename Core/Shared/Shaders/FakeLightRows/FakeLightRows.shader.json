@@ -1,0 +1,43 @@
+{
+  // The fake lights of GPU particles (#150, docs/design/light-renderer.md section 6): the rows of a GPU Light Renderer's
+  // Render Graph become lights of the fake-light module, behind those that the CPU wrote, and the counts of its draws.
+  // Nothing goes back to the CPU. Per camera, before the Copy pass: Collect once per card, then Finish once.
+  "schemaVersion": 1,
+  "id": "fake-light-rows",
+  "version": 1,
+  "prefix": "LiberaFakeLightRows",
+  "source": "FakeLightRows.lsl",
+  "resources": [
+    // The Render Graph's rows, Rows.y floats a particle. A dead particle's row is zero.
+    { "name": "Outputs", "kind": "buffer", "type": "float" },
+    // The Lights of the fake-light module: 2 float4 per light, in camera space.
+    { "name": "Lights", "kind": "rwBuffer", "type": "float4" },
+    // 0 the lights so far: the CPU's before the first Collect. After Finish two indirect draws (vertices, instances, 0, 0):
+    // 4-7 the balls of the Light pass, 8-11 the triangle of Copy, Normals and Resolve; both 0 vertices without a light.
+    { "name": "Counts", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    // The rows' space to camera space (x right, y up, z forward, host units).
+    { "name": "ToCamera0", "type": "float4" },
+    { "name": "ToCamera1", "type": "float4" },
+    { "name": "ToCamera2", "type": "float4" },
+    // Where position, color, brightness and radius stand in a row.
+    { "name": "Slots", "type": "uint4" },
+    // x particles, y floats a row, z how many lights Lights holds.
+    { "name": "Rows", "type": "uint4" },
+    // x host units in a metre of the rows; y the colour's factor: that of a light at one host unit.
+    { "name": "Scale", "type": "float4" }
+  ],
+  "kernels": [
+    { "name": "Collect", "threads": [64, 1, 1] },
+    { "name": "Finish", "threads": [1, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unity": { "path": "Runtime/Resources/LiberaFakeLightRows.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaFakeLightRows.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fakeLightRows" }
+      }
+    }
+  }
+}

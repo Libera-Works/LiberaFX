@@ -90,6 +90,12 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
             return Result::Ok;
         }
+        if (emitter.light)
+        {
+            attachGpuLights(emitter); // #150: no draw node
+            attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
+            return Result::Ok;
+        }
         if (emitter.metaball)
         {
             // A GPU Metaball Renderer: the surface the metaball kernels write, drawn by index from the
@@ -678,8 +684,10 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
             }
-            if (emitter.decal && !recordGpuDecalReadback(device, emitter)) // #175
+            if (emitter.decal && !recordRowsReadback(device, emitter, emitter.particleResources().decals)) // #175
                 return fail(error, "Could not read back the GPU decal rows", Result::NotReady);
+            if (!recordGpuLights(device, emitter)) // #150
+                return fail(error, "Could not read back the GPU light rows", Result::NotReady);
             // #181: GPU ribbons with an Engine Material expand their built strips for this frame's camera.
             if (!recordTopologySurfaces(device, impl_->topologyPipelines, emitter.topologyDraws, emitter.particleResources().topologies))
             {
@@ -863,7 +871,16 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     }
     for (auto& emitter : impl_->emitters)
         if (emitter.decal) placeGpuDecals(emitter, *root); // #175: the newest rows that arrived
+    showLights(true);
     return Result::Ok;
+}
+
+void PackageGpuRenderer::showLights(bool visible)
+{
+    auto* root = impl_ ? Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->lightRoot)) : nullptr;
+    if (!root) return;
+    for (auto& emitter : impl_->emitters)
+        if (placeGpuLights(emitter, *root, visible) != Result::Ok) UtilityFunctions::push_error("LIBERA FX: Godot could not make an engine light.");
 }
 
 auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed,

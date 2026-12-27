@@ -20,7 +20,8 @@
 // LiberaProjectRendererVerification and Godot's project_renderer_smoke: the effect plays and its decal is placed, the two draws
 // of the project's renderer are not. They are counted when their scope starts (the root and one instance of a group), the
 // statistics name the renderer, and one warning says it, once per name and run. project-renderer.decal.lfxp is the same
-// effect with decals in place of those draws. -LiberaVisualCheckFixtures=<dir>.
+// effect with decals in place of those draws. The Light Renderers of CPU and GPU particles (#150, Tests/LightsFixture.cs) are left out the
+// same way until Unreal makes lights. -LiberaVisualCheckFixtures=<dir>.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaProjectRendererMissingTest, "Libera.Runtime.ProjectRendererMissing",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -31,6 +32,8 @@ bool FLiberaProjectRendererMissingTest::RunTest(const FString&)
         return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaVisualCheckFixtures"));
     AddExpectedMessage(TEXT("no renderer 'tests.renderers.fx/Rings' is registered, so its draw is left out."), ELogVerbosity::Warning,
         EAutomationExpectedMessageFlags::Contains, 1);
+    AddExpectedMessage(TEXT("no renderer 'Light Renderer' is registered, so its draw is left out."), ELogVerbosity::Warning,
+        EAutomationExpectedMessageFlags::Contains, -1); // another test of this run may have said it
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
         .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
@@ -41,7 +44,7 @@ bool FLiberaProjectRendererMissingTest::RunTest(const FString&)
         world->DestroyWorld(false);
         GEngine->DestroyWorldContext(world);
     };
-    const auto play = [&](const TCHAR* file, int32 decalCount, int64 leftOut)
+    const auto play = [&](const TCHAR* file, int32 decalCount, int64 leftOut, const TCHAR* name = TEXT("tests.renderers.fx/Rings"))
     {
         TArray<uint8> bytes;
         if (!TestTrue(FString(TEXT("Read ")) + file, FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file)))) return;
@@ -77,7 +80,7 @@ bool FLiberaProjectRendererMissingTest::RunTest(const FString&)
             if (TestNotNull(TEXT("The counter rendererMissing"), counter))
                 TestEqual(FString(file) + TEXT(": draws left out"), counter->Value, leftOut);
             TestEqual(FString(file) + TEXT(": the missing renderers"), FString::Join(statistics.MissingRenderers, TEXT(", ")),
-                FString(leftOut == 0 ? TEXT("") : TEXT("tests.renderers.fx/Rings")));
+                FString(leftOut == 0 ? TEXT("") : name));
             effect->Stop();
         }
         actor->Destroy();
@@ -85,6 +88,8 @@ bool FLiberaProjectRendererMissingTest::RunTest(const FString&)
     play(TEXT("project-renderer.decal.lfxp"), 9, 0);
     play(TEXT("project-renderer.lfxp"), 1, 2);
     play(TEXT("project-renderer.lfxp"), 1, 2);
+    play(TEXT("lights.lfxp"), 0, 1, TEXT("Light Renderer"));
+    play(TEXT("lights-gpu.lfxp"), 0, 1, TEXT("Light Renderer"));
     return !HasAnyErrors();
 }
 

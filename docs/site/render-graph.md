@@ -225,7 +225,7 @@ decal projects along −Y Axis onto the surfaces inside the box. Color tints the
 
 ## Light contract
 
-Used by **CPU Light Renderer** and **Direct Light Renderer** ([Light renderer](light-renderer.md)).
+Used by **CPU Light Renderer**, **GPU Light Renderer** and **Direct Light Renderer** ([Light renderer](light-renderer.md)).
 
 | Output | Type | Space | Default |
 |---|---|---|---|

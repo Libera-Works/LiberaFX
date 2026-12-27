@@ -20,15 +20,24 @@ namespace LiberaFx.Unity
             internal int count;
         }
 
+        // The lights of one GPU Light Renderer: the rows of its Render Graph, which stay on the GPU.
+        internal sealed class Rows
+        {
+            internal LiberaGpuParticleRuntime runtime;
+            internal LiberaFxDrawSort sort;
+        }
+
         // What one camera draws this frame.
         internal sealed class View
         {
             internal Vector4[] rows = System.Array.Empty<Vector4>(); // 2 per light, FakeLight.shader.json
             internal int count;                                      // lights in rows
-            internal GraphicsBuffer buffer;
+            internal readonly List<Rows> gpu = new List<Rows>();     // drawn behind them
+            internal GraphicsBuffer buffer, counts;
             internal uint step; // n of its last picture, 0: none
             internal int idle;
             internal float unitsPerMetre;
+            internal Matrix4x4 toCamera; // Unity's
         }
 
         enum Pass { Copy, Normals, Light, Resolve, ResolveNear, ResolveFar }
@@ -37,6 +46,9 @@ namespace LiberaFx.Unity
         const int IdleFrames = 120;   // without a light: then the buffer goes
 
         static readonly List<Set> sets = new List<Set>();
+        static readonly List<Rows> gpuSets = new List<Rows>();
+        static readonly uint[] firstCounts = new uint[12];
+        static readonly int[] rowNumbers = new int[4];
         static readonly Vector4[] constants = new Vector4[5];
         static readonly Dictionary<Camera, View> views = new Dictionary<Camera, View>();
         static readonly List<Camera> gone = new List<Camera>();
@@ -47,6 +59,11 @@ namespace LiberaFx.Unity
             unprojectId = Shader.PropertyToID("_Unproject"), depthReadId = Shader.PropertyToID("_DepthRead"),
             optionsId = Shader.PropertyToID("_Options"), copyId = Shader.PropertyToID("_LiberaFakeLightPicture"),
             normalsId = Shader.PropertyToID("_LiberaFakeLightNormals"), targetId = Shader.PropertyToID("_LiberaFakeLightSum");
+        static readonly int outputsId = Shader.PropertyToID("_Outputs"), countsId = Shader.PropertyToID("_Counts"),
+            slotsId = Shader.PropertyToID("_Slots"), rowsId = Shader.PropertyToID("_Rows"), scaleId = Shader.PropertyToID("_Scale"),
+            toCamera0Id = Shader.PropertyToID("_ToCamera0"), toCamera1Id = Shader.PropertyToID("_ToCamera1"), toCamera2Id = Shader.PropertyToID("_ToCamera2");
+        static ComputeShader collect;
+        static int collectKernel, finishKernel;
         static Material material;
         static Shader shader;
         static double resolution;
@@ -88,6 +105,19 @@ namespace LiberaFx.Unity
 
         internal static void Remove(Set set) => sets.Remove(set);
 
+        internal static Rows Add(LiberaGpuParticleRuntime runtime, LiberaFxDrawSort sort)
+        {
+            var rows = new Rows { runtime = runtime, sort = sort };
+            gpuSets.Add(rows);
+            LiberaFxFakeLightBuiltin.Listen();
+            return rows;
+        }
+
+        internal static void Remove(Rows rows) => gpuSets.Remove(rows);
+
+        // Whether this graphics card can also take the lights of GPU particles.
+        internal static bool RowsAvailable => Available && SystemInfo.supportsIndirectArgumentsBuffer;
+
         static bool Sees(Camera camera, GameObject owner, LiberaFxDrawSort sort)
         {
             if ((camera.cullingMask & 1 << owner.layer) == 0) return false;
@@ -99,10 +129,11 @@ namespace LiberaFx.Unity
         // The lights that camera sees, or null: then nothing is recorded for it.
         internal static unsafe View Prepare(Camera camera)
         {
-            if (sets.Count == 0 && views.Count == 0) return null;
+            if (sets.Count == 0 && gpuSets.Count == 0 && views.Count == 0) return null;
             if (!camera || camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection) return null;
             views.TryGetValue(camera, out var view);
             if (view != null) view.count = 0;
+            view?.gpu.Clear();
             var toCamera = camera.worldToCameraMatrix; // z points towards the viewer
             var lanes = stackalloc double[12];
             for (var lane = 0; lane < 12; ++lane) lanes[lane] = lane < 8 ? toCamera[lane / 4, lane % 4] : -toCamera[2, lane % 4];
@@ -117,10 +148,18 @@ namespace LiberaFx.Unity
                 fixed (NativeLight* lights = set.lights)
                     view.count = (int)NativeLights.libera_fake_light_rows(lights, (uint)set.count, lanes, set.unitsPerMetre, rows, (uint)view.count, (uint)view.rows.Length / 2);
             }
+            foreach (var rows in gpuSets)
+            {
+                if (!rows.runtime || !rows.runtime.isActiveAndEnabled || !Sees(camera, rows.runtime.gameObject, rows.sort) || !rows.runtime.LightsReach(camera)) continue;
+                view ??= views[camera] = new View();
+                view.unitsPerMetre = rows.runtime.LightUnits;
+                view.gpu.Add(rows);
+            }
             if (view == null) return null;
-            if (view.count != 0)
+            if (view.count != 0 || view.gpu.Count != 0)
             {
                 view.idle = 0;
+                view.toCamera = toCamera;
                 return view;
             }
             view.step = 0;
@@ -131,6 +170,7 @@ namespace LiberaFx.Unity
         static void Forget(Camera camera, View view)
         {
             view.buffer?.Release();
+            view.counts?.Release();
             views.Remove(camera);
             gone.Clear();
             foreach (var pair in views)
@@ -138,6 +178,7 @@ namespace LiberaFx.Unity
             foreach (var key in gone)
             {
                 views[key].buffer?.Release();
+                views[key].counts?.Release();
                 views.Remove(key);
             }
         }
@@ -160,15 +201,18 @@ namespace LiberaFx.Unity
             var n = (int)view.step;
             int smallWidth = (width + n - 1) / n, smallHeight = (height + n - 1) / n;
             var count = view.count;
-            // At the limit there were probably more: Core says so once.
-            NativeLights.libera_fake_light_room((uint)count, count == MaximumLights ? 1ul : 0ul, out var notice);
+            var particles = count == MaximumLights ? 1ul : 0ul; // the CPU lights alone reach the limit
+            foreach (var rows in view.gpu) particles += (ulong)rows.runtime.LightCapacity;
+            var room = (int)NativeLights.libera_fake_light_room((uint)count, particles, out var notice);
             if (notice != System.IntPtr.Zero) Debug.LogWarning(System.Runtime.InteropServices.Marshal.PtrToStringAnsi(notice));
-            if (view.buffer == null || view.buffer.count < count * 2)
+            if (view.buffer == null || view.buffer.count < room * 2)
             {
                 view.buffer?.Release();
-                view.buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.Max(count * 4, 64), 16);
+                view.buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.Max(room > count ? room * 2 : room * 4, 64), 16);
             }
-            commands.SetBufferData(view.buffer, view.rows, 0, 0, count * 2);
+            if (count != 0) commands.SetBufferData(view.buffer, view.rows, 0, 0, count * 2);
+            var counted = view.gpu.Count != 0;
+            if (counted) Collect(commands, view, count, room);
             commands.SetGlobalBuffer(lightsId, view.buffer);
 
             // The picture lies in a texture as Unity draws it: its row 0 is the bottom of the view. Where rows count downwards,
@@ -215,11 +259,11 @@ namespace LiberaFx.Unity
             else
             {
                 commands.SetGlobalTexture(pictureId, picture);
-                Draw(commands, Pass.Copy, copyId, 3, false);
+                Draw(commands, Pass.Copy, copyId, 3, false, counted ? view.counts : null, 32);
             }
-            Draw(commands, Pass.Normals, normalsId, 3, false);
+            Draw(commands, Pass.Normals, normalsId, 3, false, counted ? view.counts : null, 32);
             commands.SetGlobalTexture(smallNormalId, normalsId);
-            Draw(commands, Pass.Light, targetId, count * BallVertices, true);
+            Draw(commands, Pass.Light, targetId, count * BallVertices, true, counted ? view.counts : null, 16);
             commands.SetGlobalTexture(pictureId, copyId);
             commands.SetGlobalTexture(sumId, targetId);
             if (samples is RenderTargetIdentifier own && own != target) commands.SetRenderTarget(target, own);
@@ -230,11 +274,11 @@ namespace LiberaFx.Unity
             {
                 if (samples != null && !OneLastDraw)
                 {
-                    commands.DrawProcedural(Matrix4x4.identity, material, (int)Pass.ResolveNear, MeshTopology.Triangles, 3);
-                    commands.DrawProcedural(Matrix4x4.identity, material, (int)Pass.ResolveFar, MeshTopology.Triangles, 3);
+                    Triangle(commands, Pass.ResolveNear, 3, counted ? view.counts : null, 32);
+                    Triangle(commands, Pass.ResolveFar, 3, counted ? view.counts : null, 32);
                     ++RecordedPasses;
                 }
-                else commands.DrawProcedural(Matrix4x4.identity, material, (int)Pass.Resolve, MeshTopology.Triangles, 3);
+                else Triangle(commands, Pass.Resolve, 3, counted ? view.counts : null, 32);
                 ++RecordedPasses;
             }
             commands.ReleaseTemporaryRT(copyId);
@@ -242,11 +286,53 @@ namespace LiberaFx.Unity
             commands.ReleaseTemporaryRT(targetId);
         }
 
-        static void Draw(CommandBuffer commands, Pass pass, int target, int vertices, bool clear)
+        // The rows of the GPU particles become lights behind the first `count`, and the counts of the draws (Shaders/FakeLightRows).
+        static void Collect(CommandBuffer commands, View view, int count, int room)
+        {
+            if (!collect)
+            {
+                collect = Resources.Load<ComputeShader>("LiberaFakeLightRows");
+                collectKernel = collect.FindKernel("Collect");
+                finishKernel = collect.FindKernel("Finish");
+            }
+            view.counts ??= new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, firstCounts.Length, 4);
+            firstCounts[0] = (uint)count;
+            commands.SetBufferData(view.counts, firstCounts);
+            commands.SetComputeBufferParam(collect, collectKernel, lightsId, view.buffer);
+            commands.SetComputeBufferParam(collect, collectKernel, countsId, view.counts);
+            commands.SetComputeBufferParam(collect, finishKernel, countsId, view.counts);
+            foreach (var rows in view.gpu)
+            {
+                var place = rows.runtime.LightRows(out var outputs, out var stride, out var slots);
+                var toCamera = view.toCamera * place;
+                var units = rows.runtime.LightUnits;
+                commands.SetComputeBufferParam(collect, collectKernel, outputsId, outputs);
+                commands.SetComputeVectorParam(collect, toCamera0Id, toCamera.GetRow(0));
+                commands.SetComputeVectorParam(collect, toCamera1Id, toCamera.GetRow(1));
+                commands.SetComputeVectorParam(collect, toCamera2Id, -toCamera.GetRow(2)); // Unity's camera looks along -z
+                commands.SetComputeIntParams(collect, slotsId, slots);
+                rowNumbers[0] = rows.runtime.LightCapacity;
+                rowNumbers[1] = stride;
+                rowNumbers[2] = room;
+                commands.SetComputeIntParams(collect, rowsId, rowNumbers);
+                commands.SetComputeVectorParam(collect, scaleId, new Vector4(units, units * units, 0, 0));
+                commands.DispatchCompute(collect, collectKernel, (rows.runtime.LightCapacity + 63) / 64, 1, 1);
+            }
+            commands.DispatchCompute(collect, finishKernel, 1, 1, 1);
+        }
+
+        static void Triangle(CommandBuffer commands, Pass pass, int vertices, GraphicsBuffer counts, int at)
+        {
+            if (counts == null) commands.DrawProcedural(Matrix4x4.identity, material, (int)pass, MeshTopology.Triangles, vertices);
+            else commands.DrawProceduralIndirect(Matrix4x4.identity, material, (int)pass, MeshTopology.Triangles, counts, at);
+        }
+
+        // counts, at: where the GPU wrote the numbers of the draw, or null.
+        static void Draw(CommandBuffer commands, Pass pass, int target, int vertices, bool clear, GraphicsBuffer counts, int at)
         {
             commands.SetRenderTarget(target, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             if (clear) commands.ClearRenderTarget(false, true, Color.clear);
-            commands.DrawProcedural(Matrix4x4.identity, material, (int)pass, MeshTopology.Triangles, vertices);
+            Triangle(commands, pass, vertices, counts, at);
             ++RecordedPasses;
         }
     }

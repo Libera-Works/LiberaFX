@@ -2,6 +2,7 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 
@@ -45,7 +46,31 @@ public static class LightRendererTests
         // The sample lights its surroundings with the heads of its trails.
         Require(Lights(ParticleSamples.Create(ParticleSamples.CpuTrailLights)).Count == 1, "CpuTrailLights has one Light Renderer.");
         ReadsCamera();
-        Console.WriteLine("PASS Light Renderer: cards, package, limits, camera, sample");
+        Gpu();
+        Console.WriteLine("PASS Light Renderer: cards, package, limits, camera, sample, GPU card");
+    }
+
+    // The card of GPU particles: the same settings and the same contract, in a "builtin:light" binding.
+    private static void Gpu()
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == LightRenderer.GpuTypeName);
+        var cpu = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == LightRenderer.TypeName);
+        Require(definition.Card(RendererCardContext.GpuParticle)?.Targets.SequenceEqual(["framebuffer"]) == true &&
+            definition.RenderGraph!.Outputs.Select(slot => (slot.Id, slot.PortType)).SequenceEqual(cpu.RenderGraph!.Outputs.Select(slot => (slot.Id, slot.PortType))),
+            "GPU particles have the same light card, with the same outputs.");
+        foreach (var (type, maximum) in new[] { (LightRenderer.Engine, 3), (LightRenderer.Fake, LightRenderer.MaximumLights) })
+        {
+            var graph = LightsFixture.GpuGraph(type, out _, maximum);
+            GraphValidator.ValidateDocument(graph);
+            var programs = SpawnableGroupPackage.Compile(graph).RootGpuPrograms;
+            var binding = JsonDocument.Parse(programs).RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
+            Require(binding.GetProperty("renderer").GetString() == "builtin:light" && binding.GetProperty("material").GetString() == "builtin:light" &&
+                binding.GetProperty("light").GetProperty("lightType").GetString() == type && binding.GetProperty("light").GetProperty("maxLights").GetInt32() == maximum &&
+                binding.GetProperty("renderGraph").GetProperty("outputs").EnumerateArray().Select(output => output.GetProperty("id").GetString()).Order()
+                    .SequenceEqual(["brightness", "color", "position", "radius"]), $"GPU {type}, {maximum} are packaged: " + binding.GetRawText());
+        }
+        Rejected(() => SpawnableGroupPackage.Compile(LightsFixture.GpuGraph("spot", out _)), "Light type must be");
+        Rejected(() => SpawnableGroupPackage.Compile(LightsFixture.GpuGraph(LightRenderer.Engine, out _, 0)), "from 1 to 4096");
     }
 
     // As a decal (#285): it compiles with its view dependence, it is no problem of the editor, and its card says that it follows one camera.

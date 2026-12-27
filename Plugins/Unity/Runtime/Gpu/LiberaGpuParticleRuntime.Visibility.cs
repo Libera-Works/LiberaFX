@@ -26,9 +26,9 @@ namespace LiberaFx.Unity
             // The name is read once (Object.name makes a new string on every read).
             var label = drawVisibility.Labeled(1) ? null : name;
             // #236: nothing is built while no camera draws the card at its quality tier and LOD band.
-            // Decals are scene objects that follow LOD themselves (LiberaFxLodViews.DrawnAnywhere).
+            // Decals and lights are scene objects that follow LOD themselves (LiberaFxLodViews.DrawnAnywhere).
             MarkLodFade();
-            if (gpuProgram?.IsDecal != true && !LiberaFxLodViews.Builds(drawSort, transform))
+            if (gpuProgram?.LandsOnScene != true && !LiberaFxLodViews.Builds(drawSort, transform))
             {
                 drawVisibility.MarkOff(1, kind, label);
                 buildRender = false;
@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
         // #285: a material that reads LOD Fade keeps its draw in the transition window, also before its first draw.
         void MarkLodFade()
         {
-            if (gpuProgram == null || gpuProgram.IsDecal) return;
+            if (gpuProgram == null || gpuProgram.LandsOnScene) return;
             if (gpuProgram.IsModel)
             {
                 if (modelMaterials != null)

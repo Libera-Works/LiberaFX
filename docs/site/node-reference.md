@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 489 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 490 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -54,7 +54,7 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (10)](#family-group-emitters)
   - [CPU Particles (54)](#family-group-cpu-particles)
-  - [GPU (8)](#family-2)
+  - [GPU (9)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
@@ -3780,6 +3780,19 @@ This reference covers 489 built-in authoring definitions. Some typed variants ar
 - **Needs from the engine:** GPU particles, Decals ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Max angle `maxAngle` (`float`): `180`
+
+<span id="node-gpuparticlelightrenderer"></span>
+#### GPU Light Renderer
+
+`GpuParticleLightRenderer` — Lets live GPU particles light the scene around them. The Render Graph gives each light its Position, Color (alpha multiplies), Brightness (1 lights a white matte surface one metre away to white) and Radius in metres, as on the CPU Light Renderer. Light type: a Fake light is drawn over the picture straight from the rows on the GPU, with no delay and for any number of particles; an Engine light is a real light of the engine, so the rows are read back and the lights follow the particles 2-3 frames late, and at most Engine lights at once particles are one, the strongest first. Neither has shadows: the light goes through walls, so keep the Radius small near thin ones.
+
+- **Inputs:** None
+- **Outputs:** None
+- **Usable in:** particle level
+- **Needs from the engine:** GPU particles, Lights ([what each renderer can draw](engine-differences.md#renderers))
+- **Settings and defaults:**
+  - Light type `lightType` (`string`): `"fake"`
+  - Engine lights at once `maxLights` (`int`): `8`
 
 <span id="node-gpuparticlemetaballrenderer"></span>
 #### GPU Metaball Renderer

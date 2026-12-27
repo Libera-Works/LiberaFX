@@ -4,6 +4,7 @@ extends SceneTree
 # brightness 2 and radius 3 m; three are lights at once, the ones with the lowest ids: x = -3, -2 and -1. They light a white
 # floor 1 m below exactly as three OmniLight3D of energy 2, range 3 and attenuation 2 at the same places. lights-fake.lfxp asks
 # for fake lights; the Compatibility renderer makes engine lights of them and says so once (Forward+ and Mobile: fake_lights_smoke).
+# lights-gpu.lfxp has the same lights from GPU particles (Forward+ and Mobile), a few frames later.
 # Hidden or freed, the effect leaves no light.
 # Fixtures: LiberaFx.Tests --visual-check-fixtures.
 const SIZE := 256
@@ -61,7 +62,17 @@ func run() -> void:
 	effect.free()
 	black(await look(null, "lights-freed"), "a freed effect leaves no light")
 
-	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		effect = play("lights-gpu.lfxp")
+		await look(effect, "lights-gpu-first")
+		same(await look(effect, "lights-gpu"), expected, "GPU particles light the floor as three lamps")
+		effect.visible = false
+		black(await look(null, "lights-gpu-hidden"), "hidden GPU particles give no light")
+		effect.visible = true
+		same(await look(null, "lights-gpu-shown"), expected, "shown again they do")
+		effect.free()
+		black(await look(null, "lights-gpu-freed"), "freed GPU particles leave no light")
+	else:
 		for turn in 2:
 			effect = play("lights-fake.lfxp")
 			seen = await look(effect, "lights-fake")

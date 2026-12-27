@@ -71,6 +71,13 @@ auto Tracker::sees(const godot::AABB& local, const godot::Transform3D& toWorld) 
     return std::any_of(others_.begin(), others_.end(), [&](const auto& planes) { return inside(planes, box); });
 }
 
+auto Tracker::seenBy(const godot::Camera3D& camera, const godot::AABB& box) -> bool
+{
+    auto planes = Planes{};
+    readPlanes(camera, planes);
+    return inside(planes, box);
+}
+
 auto Tracker::build(std::uint64_t key, bool seen, const char* kind, const std::uint8_t* nodeId, bool lodOff) -> bool
 {
     auto& label = labels_[key];

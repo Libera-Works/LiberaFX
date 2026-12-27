@@ -77,7 +77,7 @@ namespace LiberaFx.Unity
                 decalMaterial = materials.Length == 0 ? null : ResolveMetaballMaterial(nodeId, null, materials, textures, inputs, null,
                     "GPU Decal Renderer " + nodeId);
             }
-            else if (!isModel)
+            else if (!isModel && !gpuProgram.IsLight)
             {
                 sizeScale = (float)renderer.sizeScale;
                 spriteMaterial = ResolveSpriteMaterial(payload.String(NativeDescriptions.StringRendererMaterial, index, 0),
@@ -99,7 +99,7 @@ namespace LiberaFx.Unity
             try
             {
                 LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
-                    isModel || isMetaball || isDecal ? null : spriteMaterial.engineMaterial, programTextures, generatedIds);
+                    spriteMaterial == null ? null : spriteMaterial.engineMaterial, programTextures, generatedIds);
             }
             catch (ArgumentException error)
             {

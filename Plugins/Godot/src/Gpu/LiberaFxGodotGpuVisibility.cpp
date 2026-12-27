@@ -16,6 +16,7 @@ namespace liberafx::godot_adapter {
 void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budgetHidden)
 {
     if (root) visibility.beginFrame(*root, skipUnseen);
+    lightRoot = root ? static_cast<std::uint64_t>(root->get_instance_id()) : 0;
     for (auto& emitter : emitters)
     {
         auto seen = true;
@@ -24,6 +25,8 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
         // Slot draws (#131, #132) are drawn by Libera's own pass or a layer view: always build. A hidden node is not drawn.
         if (node && !emitter.target.renderTexture)
             seen = node->is_visible_in_tree() && visibility.sees(node->get_aabb(), node->get_global_transform());
+        if (const auto& lights = emitter.particleResources().lights) // #150
+            seen = needsGpuLights(emitter, !root || (root->is_visible_in_tree() && visibility.sees(lights->box, godot::Transform3D())));
         const auto kind = emitter.metaball ? 5u : 4u;
         const auto* container = emitter.instanceId != 0 ? emitter.containerId.data() : nullptr;
         // #236 (quality-lod.md §8.1.5): no camera's band draws the emitter this frame (the same key and anchor as the
@@ -59,12 +62,14 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
             gpu_detail::updateTopologyViewVariants(emitter.topologyDraws[index], topology);
         }
         // #233: an effect the budget hides builds nothing either (the same Off path; it keeps simulating).
-        const auto lodOff = budgetHidden || node && !emitter.decal && !emitter.target.renderTexture &&
+        const auto lodOff = budgetHidden || node && !emitter.withoutNode() && !emitter.target.renderTexture &&
             !draw_order::drawnAnywhere(emitter.sort, static_cast<std::uint64_t>(node->get_instance_id()), emitter.lodUnitsPerMetre,
                 emitter.sortAnchor, emitter.lodTier);
+        const auto lightsOff = emitter.light && emitter.particleResources().lights && emitter.sort.levels.table && emitter.sort.levels.entry >= 0 &&
+            !draw_order::drawnAnywhere(emitter.sort, emitter.particleResources().lights->key, emitter.lodUnitsPerMetre, emitter.sortAnchor, emitter.lodTier);
         emitter.buildRender = visibility.build(
             visibility::Tracker::key(emitter.nodeId.data(), container, emitter.instanceId, kind), seen,
-            emitter.metaball ? "gpuMetaball" : "gpuParticle", emitter.nodeId.data(), lodOff);
+            emitter.light ? "gpuLight" : emitter.metaball ? "gpuMetaball" : "gpuParticle", emitter.nodeId.data(), lodOff || lightsOff);
     }
 }
 

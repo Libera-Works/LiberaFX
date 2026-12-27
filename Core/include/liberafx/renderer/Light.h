@@ -70,7 +70,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightCardOutput {
    description afterwards. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_light_card_create(
     LiberaRenderDescriptionHandle description, uint32_t draw, LiberaLightCardHandle* outCard);
-/* For lights of GPU particles; no effect has such a card yet. lightType as in LiberaDrawInfo. */
+/* A GPU Light Renderer (LIBERA_GPU_RENDERER_LIGHT): lightType and lightMaximum of its LiberaGpuRendererInfo. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_light_card_create_gpu(
     uint32_t lightType, uint32_t maximum, LiberaLightCardHandle* outCard);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_light_card_destroy(LiberaLightCardHandle card);

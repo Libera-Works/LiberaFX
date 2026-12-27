@@ -82,6 +82,13 @@ void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const
         emitter.lodTier = tier;
         emitter.lodUnitsPerMetre = owner.coordinates.unitsPerMetre;
         auto& resources = emitter.particleResources();
+        if (resources.lights) // #150
+        {
+            auto box = godot::AABB{};
+            const auto at = godot::Transform3D(godot::Basis(), anchor);
+            if (emitter.bounds.present && emitter.bounds.fixed) bounds::resolve(emitter.bounds, scopeOwner, at, {}, box);
+            resources.lights->box = box.size == godot::Vector3() ? godot::AABB{} : at.xform(box);
+        }
         if (resources.visualId != 0)
         {
             placeNode(resources.visualId, anchor, emitter.sort, emitter.bounds, scopeOwner, tier);

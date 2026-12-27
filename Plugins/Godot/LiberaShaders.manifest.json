@@ -22,6 +22,62 @@
       "bindings": []
     },
     {
+      "module": "fake-light-rows",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaFakeLightRows.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaFakeLightRows.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": 0
+        },
+        {
+          "name": "Lights",
+          "engineName": "_Lights",
+          "slot": 1
+        },
+        {
+          "name": "Counts",
+          "engineName": "_Counts",
+          "slot": 2
+        },
+        {
+          "name": "ToCamera0",
+          "engineName": "pc.ToCamera0",
+          "slot": -1
+        },
+        {
+          "name": "ToCamera1",
+          "engineName": "pc.ToCamera1",
+          "slot": -1
+        },
+        {
+          "name": "ToCamera2",
+          "engineName": "pc.ToCamera2",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "pc.Slots",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "pc.Rows",
+          "slot": -1
+        },
+        {
+          "name": "Scale",
+          "engineName": "pc.Scale",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fake-light",
       "moduleVersion": 1,
       "profile": "raster",

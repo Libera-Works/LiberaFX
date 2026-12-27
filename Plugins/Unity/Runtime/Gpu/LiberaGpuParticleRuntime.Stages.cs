@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
 
         LiberaGpuStagedState ILiberaGpuStagedDraw.EvaluateStage(Camera camera, Vector3 emitterPosition, bool slot)
         {
-            if (!IsConfigured || gpuProgram.IsDecal || gpuProgram.IsMetaball ||
+            if (!IsConfigured || gpuProgram.LandsOnScene || gpuProgram.IsMetaball ||
                 (slotSprites != null || slotRenderer != null) != slot || spriteAnimation?.partCount == 0 ||
                 (gpuProgram.IsModel ? modelMesh == null : spriteInstances == null || slotSprites == null && spriteMaterial?.material == null))
                 return LiberaGpuStagedState.Alone;

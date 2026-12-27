@@ -135,6 +135,8 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuPointSets.cpp
     src/Gpu/LiberaFxGodotGpuEventSpawn.cpp
     src/Gpu/LiberaFxGodotGpuDecals.cpp
+    src/Gpu/LiberaFxGodotGpuLights.cpp
+    src/Gpu/LiberaFxGodotGpuRows.cpp
     src/Gpu/LiberaFxGodotGpuDrawBox.cpp
     src/Gpu/LiberaFxGodotGpuSprites.cpp
     src/Gpu/LiberaFxGodotGpuCpuSprites.cpp

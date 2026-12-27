@@ -100,6 +100,7 @@ struct Constraints final {
 //   Model:    position 3, xAxis 3, yAxis 3, zAxis 3, scale 3, color 4
 //   Metaball: position 3, radius 1, weight 1, color 4
 //   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (#175, read back for engine decals)
+//   Light:    position 3, color 4, brightness 1, radius 1 (#150: drawn as fake lights, or read back for engine lights)
 //   Ribbon:   position 3 at 0, size 2 at 3, color 4 at 5, normal 3 at 9 (stride 12); with widthDirection 3 at 12 (#494) stride 15
 struct RenderProgram final {
     std::vector<std::uint8_t> packet;
@@ -108,7 +109,7 @@ struct RenderProgram final {
     std::array<std::int32_t, 6> slots{-1, -1, -1, -1, -1, -1};
 };
 
-enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2, Decal = 3 };
+enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2, Decal = 3, Light = 4 };
 
 // A renderer binding (rendererBindings): one per RenderSprite flow step, in flow order.
 struct Renderer final {
@@ -137,6 +138,7 @@ struct Renderer final {
     // #175 Decal: Max angle. The engine reads the Render Graph rows back (2-3 frames late) and places one engine decal
     // per live particle, as for the CPU Decal Renderer (docs/site/decal-renderer.md).
     draw::Decal decal;
+    draw::LightSettings light; // #150 Light: fake lights from the rows on the GPU, engine lights from the rows read back
     draw::MaterialParameters materialParameters; // #300 Sprite, Model
     draw::SoftParticles soft; // #219 Sprite with a built-in default material: soft particles and camera fade
     std::optional<draw::Model> model; // Model: the model with its Material pin already applied by the compiler

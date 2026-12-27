@@ -2,11 +2,14 @@
 // picture, the normals at 1/n of its size, the sum of all lights there, and the sum onto the picture.
 // With MSAA (Forward+) the depth has several samples a pixel: the small passes read the first, the last pass runs once per
 // sample and writes the multisampled picture, so an edge takes the light of each of its surfaces.
+// Lights of GPU particles are put behind those of the CPU by compute passes (Core/Shared/Shaders/FakeLightRows), which also count
+// them: the passes above are then drawn indirectly, with no vertex where no light lives.
 #include "LiberaFxGodotFakeLights.h"
 #include "LiberaFxGodotColourTarget.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "liberafx/engine/Renderer/LbFakeLight.h"
 #include "Shaders/LiberaFakeLight.h"
+#include "Shaders/LiberaFakeLightRows.h"
 
 #include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
@@ -40,13 +43,23 @@ using namespace godot;
 
 namespace {
 using RD = RenderingDevice;
-constexpr auto kLbIdleFrames = 120; // without a light: then the targets go
+constexpr auto kLbLightBytes = std::uint32_t{32};
+constexpr auto kLbIdleFrames = 120;                  // without a light: then the targets go
 
 enum Program : int { Copy, Normals, Light, Resolve, kLbPrograms };
 // The resources of FakeLight.shader.json, in its order: their bindings.
 enum Binding : int { Lights, SceneDepth, SceneNormal, Picture, SmallNormal, Sum };
 
 using Constants = draw::FakeLightConstants; // a push constant
+
+struct RowConstants final { // FakeLightRows.shader.json, constants
+    float toCamera[12];
+    std::uint32_t slots[4], rows[4];
+    float scale[4];
+};
+static_assert(sizeof(RowConstants) == 24 * sizeof(float));
+constexpr auto kLbCountBytes = std::uint32_t{48}; // counter, then the arguments of the balls and of a whole picture
+constexpr auto kLbBallArguments = std::uint32_t{16}, kLbPictureArguments = std::uint32_t{32};
 
 auto device() -> RD*
 {
@@ -70,7 +83,8 @@ struct Pass final {
     std::map<std::pair<int, bool>, RID> shaders;                              // program, multisampled depth
     std::map<std::tuple<int, bool, std::int64_t, int>, RID> pipelines;        // the same, target's format and samples
     std::map<std::int64_t, std::pair<RID, RID>> framebuffers;                 // texture id -> texture, framebuffer
-    RID sampler, copy, normals, sum, lights;
+    std::array<RID, 2> rowShaders, rowPipelines; // Collect, Finish
+    RID sampler, copy, normals, sum, lights, counts;
     Vector2i copySize, sumSize;
     std::int64_t copyFormat = -1;
     std::uint32_t lightCapacity = 0;
@@ -87,6 +101,8 @@ struct Pass final {
         freeTargets(*rd);
         for (auto& [key, rid] : pipelines) release(*rd, rid);
         for (auto& [key, rid] : shaders) release(*rd, rid);
+        for (auto& rid : rowPipelines) release(*rd, rid);
+        for (auto& rid : rowShaders) release(*rd, rid);
         release(*rd, sampler);
     }
 
@@ -96,7 +112,7 @@ struct Pass final {
         for (auto& [id, item] : framebuffers)
             if (item.second.is_valid() && rd.framebuffer_is_valid(item.second)) rd.free_rid(item.second);
         framebuffers.clear();
-        for (auto* rid : {&copy, &normals, &sum, &lights}) release(rd, *rid);
+        for (auto* rid : {&copy, &normals, &sum, &lights, &counts}) release(rd, *rid);
         copySize = sumSize = Vector2i{};
         lightCapacity = 0;
         copyFormat = -1;
@@ -168,7 +184,8 @@ struct Pass final {
         return rd.texture_create(wanted, view);
     }
 
-    auto prepare(RD& rd, Vector2i size, Vector2i small, RD::DataFormat format, const std::vector<float>& rows) -> bool
+    auto prepare(RD& rd, Vector2i size, Vector2i small, RD::DataFormat format, const std::vector<float>& rows,
+        std::uint32_t gpuLights) -> bool
     {
         if (!sampler.is_valid())
         {
@@ -192,10 +209,10 @@ struct Pass final {
             sumSize = small;
         }
         const auto bytes = static_cast<std::uint32_t>(rows.size() * sizeof(float));
-        if (lightCapacity < bytes)
+        if (const auto wanted = bytes + gpuLights * kLbLightBytes; lightCapacity < wanted)
         {
             release(rd, lights);
-            lightCapacity = std::max(bytes * 2, 1024u);
+            lightCapacity = std::max(gpuLights ? wanted : wanted * 2, 1024u);
             lights = rd.storage_buffer_create(lightCapacity);
         }
         if (!copy.is_valid() || !normals.is_valid() || !sum.is_valid() || !lights.is_valid() || !sampler.is_valid())
@@ -204,11 +221,85 @@ struct Pass final {
             lightCapacity = 0;
             return fail("a target was not made.");
         }
+        if (bytes == 0) return true;
         auto data = PackedByteArray{};
         data.resize(bytes);
         std::memcpy(data.ptrw(), rows.data(), bytes);
         rd.buffer_update(lights, 0, bytes, data);
         return true;
+    }
+
+    // The living lights of the GPU cards behind those of the CPU, and the arguments of every draw.
+    auto collectRows(RD& rd, const CameraList& list, const Vector3& eye, std::uint32_t cpuLights, std::uint32_t capacity) -> bool
+    {
+        static constexpr const char* names[] = {"LiberaFX Fake Light Rows", "LiberaFX Fake Light Counts"};
+        const char* const sources[] = {liberafx::gpu::shaders::kLbFakeLightRowsCollect, liberafx::gpu::shaders::kLbFakeLightRowsFinish};
+        for (auto index = std::size_t{}; index < rowPipelines.size(); ++index)
+        {
+            if (rowPipelines[index].is_valid()) continue;
+            auto source = Ref<RDShaderSource>{};
+            source.instantiate();
+            source->set_stage_source(RD::SHADER_STAGE_COMPUTE, String::utf8(sources[index]));
+            const auto spirv = cachedSpirv(rd, source);
+            if (const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(RD::SHADER_STAGE_COMPUTE); !message.is_empty())
+                return fail(message);
+            if (!rowShaders[index].is_valid()) rowShaders[index] = rd.shader_create_from_spirv(spirv, names[index]);
+            rowPipelines[index] = rowShaders[index].is_valid() ? rd.compute_pipeline_create(rowShaders[index]) : RID{};
+            if (!rowPipelines[index].is_valid()) return fail("a compute pass was not made.");
+        }
+        auto start = PackedByteArray{};
+        start.resize(kLbCountBytes);
+        start.fill(0);
+        std::memcpy(start.ptrw(), &cpuLights, sizeof(cpuLights));
+        if (!counts.is_valid()) counts = rd.storage_buffer_create(kLbCountBytes, start, RD::STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT);
+        else rd.buffer_update(counts, 0, kLbCountBytes, start);
+        if (!counts.is_valid()) return fail("a buffer was not made.");
+
+        const auto run = [&](std::size_t index, const RID& outputs, const RowConstants& constants, std::uint32_t groups) {
+            auto uniforms = TypedArray<RDUniform>{};
+            auto binding = 0;
+            for (const auto& buffer : {outputs, lights, counts})
+            {
+                auto value = Ref<RDUniform>{};
+                value.instantiate();
+                value->set_binding(binding++);
+                value->set_uniform_type(RD::UNIFORM_TYPE_STORAGE_BUFFER);
+                value->add_id(buffer);
+                uniforms.append(value);
+            }
+            const auto set = rd.uniform_set_create(uniforms, rowShaders[index], 0);
+            if (!set.is_valid()) return fail("a compute pass was not made.");
+            auto push = PackedByteArray{};
+            push.resize(sizeof(RowConstants));
+            std::memcpy(push.ptrw(), &constants, sizeof(RowConstants));
+            const auto pass = rd.compute_list_begin();
+            rd.compute_list_bind_compute_pipeline(pass, rowPipelines[index]);
+            rd.compute_list_bind_uniform_set(pass, set, 0);
+            rd.compute_list_set_push_constant(pass, push, sizeof(RowConstants));
+            rd.compute_list_dispatch(pass, groups, 1, 1);
+            rd.compute_list_end();
+            rd.free_rid(set);
+            return true;
+        };
+        auto constants = RowConstants{};
+        constants.rows[2] = capacity;
+        for (const auto& card : list.gpu)
+        {
+            const auto& at = card.rows.toWorld; // to the camera, whose z is backward
+            for (auto row = 0; row < 3; ++row)
+            {
+                const auto turn = row == 2 ? -1.0f : 1.0f;
+                for (auto column = 0; column < 3; ++column) constants.toCamera[row * 4 + column] = turn * static_cast<float>(at.basis.rows[row][column]);
+                constants.toCamera[row * 4 + 3] = turn * static_cast<float>(at.origin[row] - eye[row]);
+            }
+            std::copy(card.rows.slots.begin(), card.rows.slots.end(), constants.slots);
+            constants.rows[0] = card.rows.capacity;
+            constants.rows[1] = card.rows.stride;
+            constants.scale[0] = card.unitsPerMetre;
+            constants.scale[1] = card.unitsPerMetre * card.unitsPerMetre; // of a light at one host unit
+            if (!run(0, card.rows.outputs, constants, (card.rows.capacity + 63) / 64)) return false;
+        }
+        return run(1, list.gpu.front().rows.outputs, constants, 1);
     }
 
     auto pipeline(RD& rd, int program, bool manySamples, std::int64_t format, RD::TextureSamples samples) -> RID
@@ -247,7 +338,7 @@ struct Pass final {
     }
 
     auto draw(RD& rd, int program, bool manySamples, const RID& target, const RID& unread, std::initializer_list<Bound> resources, const Constants& constants,
-        std::uint32_t vertices, bool clear) -> bool
+        std::uint32_t vertices, bool clear, bool indirect) -> bool
     {
         // Godot wants every resource that the shader declares: one that this pass does not read is `unread`, which may not be the target.
         auto bound = std::array<RID, Sum + 1>{};
@@ -281,7 +372,8 @@ struct Pass final {
         push.resize(sizeof(Constants));
         std::memcpy(push.ptrw(), &constants, sizeof(Constants));
         rd.draw_list_set_push_constant(list, push, sizeof(Constants));
-        rd.draw_list_draw(list, false, 1, vertices);
+        if (indirect) rd.draw_list_draw_indirect(list, false, counts, program == Light ? kLbBallArguments : kLbPictureArguments);
+        else rd.draw_list_draw(list, false, 1, vertices);
         rd.draw_list_end();
         rd.free_rid(set);
         return true;
@@ -317,8 +409,14 @@ struct Pass final {
             const auto& rows = views > 1 ? eyeRows : list.rows;
             const auto format = rd.texture_get_format(picture);
             const auto cpuLights = static_cast<std::uint32_t>(rows.size() / 8);
-            if (const auto* notice = draw::fakeLightNotice(list.limit)) UtilityFunctions::push_warning(notice);
-            if (format.is_null() || !prepare(rd, size, small, format->get_format(), rows)) return;
+            auto particles = std::uint64_t{};
+            for (const auto& card : list.gpu) particles += card.rows.capacity;
+            auto limit = list.limit;
+            const auto gpuLights = draw::fakeLightRoom(cpuLights, particles, limit) - cpuLights;
+            if (const auto* notice = draw::fakeLightNotice(limit)) UtilityFunctions::push_warning(notice);
+            if (format.is_null() || !prepare(rd, size, small, format->get_format(), rows, gpuLights)) return;
+            const auto indirect = !list.gpu.empty();
+            if (indirect && !collectRows(rd, list, eye, cpuLights, cpuLights + gpuLights)) return;
             // Clip = projection * (x, y, -forward, 1), y down, depth 1 near and 0 far.
             const auto projection = views > 1 ? scene.get_view_projection(view) : scene.get_cam_projection();
             const auto& p = projection.columns;
@@ -336,11 +434,11 @@ struct Pass final {
             seen.unitsPerMetre = list.unitsPerMetre;
             const auto c = draw::fakeLightConstants(seen);
             const auto normalSource = engineNormal.is_valid() ? engineNormal : picture; // not read then
-            if (!draw(rd, Copy, false, copy, picture, {{Picture, picture}}, c, 3, false) ||
-                !draw(rd, Normals, manySamples, normals, picture, {{SceneDepth, depth}, {SceneNormal, normalSource}}, c, 3, false) ||
-                !draw(rd, Light, manySamples, sum, picture, {{SceneDepth, depth}, {SmallNormal, normals}}, c, cpuLights * draw::kLbFakeLightVertices, true) ||
+            if (!draw(rd, Copy, false, copy, picture, {{Picture, picture}}, c, 3, false, indirect) ||
+                !draw(rd, Normals, manySamples, normals, picture, {{SceneDepth, depth}, {SceneNormal, normalSource}}, c, 3, false, indirect) ||
+                !draw(rd, Light, manySamples, sum, picture, {{SceneDepth, depth}, {SmallNormal, normals}}, c, cpuLights * draw::kLbFakeLightVertices, true, indirect) ||
                 !draw(rd, Resolve, manySamples, target, copy,
-                    {{SceneDepth, depth}, {SceneNormal, normalSource}, {Picture, copy}, {SmallNormal, normals}, {Sum, sum}}, c, 3, false))
+                    {{SceneDepth, depth}, {SceneNormal, normalSource}, {Picture, copy}, {SmallNormal, normals}, {Sum, sum}}, c, 3, false, indirect))
                 return;
         }
     }

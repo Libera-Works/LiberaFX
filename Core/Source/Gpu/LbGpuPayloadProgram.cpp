@@ -182,7 +182,8 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
     else if (kind == "builtin:model") out.kind = RendererKind::Model;
     else if (kind == "builtin:metaball") out.kind = RendererKind::Metaball;
     else if (kind == "builtin:decal") out.kind = RendererKind::Decal;
-    else return reader.fail(where + ".renderer", "expected builtin:sprite, builtin:model, builtin:metaball or builtin:decal");
+    else if (kind == "builtin:light") out.kind = RendererKind::Light;
+    else return reader.fail(where + ".renderer", "expected builtin:sprite, builtin:model, builtin:metaball, builtin:decal or builtin:light");
     out.material = std::string(item["material"].string());
     if (!item["material"].isString() || out.material.size() > kLbMaxIdentityBytes)
         return reader.fail(where + ".material", "expected a material");
@@ -198,6 +199,11 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
         if (out.proceduralMaterial || out.proceduralTexture ||
             !(out.material == "builtin:default-decal" || (out.material == "builtin:engine-material" && !out.materials.empty())))
             return reader.fail(where + ".material", "a decal renderer draws with builtin:default-decal or an engine material");
+    }
+    else if (out.kind == RendererKind::Light)
+    {
+        if (out.proceduralMaterial || out.proceduralTexture || !out.materials.empty() || out.material != "builtin:light")
+            return reader.fail(where + ".material", "a light takes no material");
     }
     else if (out.kind != RendererKind::Model)
     {
@@ -233,7 +239,8 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
     {
         const auto text = std::string(item["sortMode"].string());
         if (!parseParticleSortMode(text.c_str(), out.sortMode) ||
-            (out.sortMode != ParticleSortMode::None && (out.kind == RendererKind::Metaball || out.kind == RendererKind::Decal)))
+            (out.sortMode != ParticleSortMode::None && (out.kind == RendererKind::Metaball || out.kind == RendererKind::Decal ||
+                out.kind == RendererKind::Light)))
             return reader.fail(where + ".sortMode", "must be none, viewDepth, distance, oldestFirst or youngestFirst (Sprite / Model)");
     }
     if (item.has("sortMethod"))
@@ -270,6 +277,17 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
             return reader.fail(where + ".decal", "a decal renderer needs maxAngle in (0, 180]");
         if (out.target.kind != draw::TargetKind::Framebuffer || out.frameBlend || out.spriteAnimation)
             return reader.fail(where, "a decal renderer draws into the scene only, without sprite data");
+    }
+    if (out.kind == RendererKind::Light)
+    {
+        const auto& settings = item["light"];
+        const auto type = settings["lightType"].string();
+        auto maximum = std::int64_t{};
+        if (!settings.isObject() || (type != "fake" && type != "engine") || !reader.whole(settings["maxLights"], 1, draw::kLbMaxLights, maximum))
+            return reader.fail(where + ".light", "a light renderer needs lightType fake or engine, and maxLights 1..4096");
+        out.light = {type == "engine" ? draw::LightType::Engine : draw::LightType::Fake, static_cast<std::uint32_t>(maximum)};
+        if (out.target.kind != draw::TargetKind::Framebuffer || out.frameBlend || out.spriteAnimation)
+            return reader.fail(where, "a light renderer draws into the scene only, without sprite data");
     }
     if (out.kind == RendererKind::Model)
     {

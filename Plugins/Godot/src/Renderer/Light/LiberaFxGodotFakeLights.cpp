@@ -2,6 +2,7 @@
 // LiberaFxGodotFakeLightPass.cpp.
 #include "LiberaFxGodotFakeLights.h"
 #include "liberafx/engine/Renderer/LbFakeLight.h"
+#include "LiberaFxGodotDrawVisibility.h"
 #include "LiberaFxGodotLodViews.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotWorld.h"
@@ -105,8 +106,8 @@ namespace {
 std::vector<Shown> cameras;
 std::vector<lod_views::CameraGroup> groups;
 
-// The cameras that draw the card, in `cameras`.
-void findCameras(const Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer)
+// The cameras that draw the card, in `cameras`; box: only those whose view it touches.
+void findCameras(const Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer, const AABB* box)
 {
     cameras.clear();
     const auto world = worldOf(node);
@@ -115,17 +116,28 @@ void findCameras(const Node3D& node, std::uint64_t instanceKey, std::uint32_t vi
     {
         auto* camera = Object::cast_to<Camera3D>(ObjectDB::get_instance(group.camera));
         if (!camera || !camera->is_inside_tree() || camera->get_world_3d() != world) continue;
+        if (box && !visibility::Tracker::seenBy(*camera, *box)) continue;
         ensureEffect(*camera);
         cameras.push_back({group.camera, camera->get_camera_transform()});
     }
 }
 } // namespace
 
+void show(Set& set, const Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer, const GpuRows& rows, const AABB& box,
+    double unitsPerMetre)
+{
+    findCameras(node, instanceKey, viewLayer, box.size == Vector3() ? nullptr : &box);
+    const auto guard = std::lock_guard(set.mutex);
+    set.cameras = cameras;
+    set.rows = rows;
+    set.unitsPerMetre = static_cast<float>(unitsPerMetre);
+}
+
 void show(Set& set, const Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer, const std::vector<draw::Light>& lights,
     double unitsPerMetre)
 {
     if (lights.empty()) cameras.clear();
-    else findCameras(node, instanceKey, viewLayer);
+    else findCameras(node, instanceKey, viewLayer, nullptr);
     const auto guard = std::lock_guard(set.mutex);
     set.cameras = cameras;
     set.lights = lights;
@@ -137,6 +149,7 @@ void hide(Set& set)
     const auto guard = std::lock_guard(set.mutex);
     set.cameras.clear();
     set.lights.clear();
+    set.rows = {};
 }
 
 void setResolution(double resolution)
@@ -194,6 +207,7 @@ auto nearestCamera(const State& all, const Transform3D& transform) -> std::uint6
 void collect(std::uint64_t camera, const Transform3D& transform, CameraList& out)
 {
     out.rows.clear();
+    out.gpu.clear();
     out.limit = false;
     auto& all = state();
     const auto guard = std::lock_guard(all.mutex);
@@ -214,6 +228,11 @@ void collect(std::uint64_t camera, const Transform3D& transform, CameraList& out
         if (std::none_of(set->cameras.begin(), set->cameras.end(), [&](const auto& shown) { return shown.camera == camera; })) continue;
         const auto unit = set->unitsPerMetre;
         out.unitsPerMetre = unit;
+        if (set->rows.outputs.is_valid())
+        {
+            out.gpu.push_back({set->rows, unit});
+            out.gpu.back().rows.toWorld = toCamera * set->rows.toWorld;
+        }
         draw::addFakeLights(set->lights.data(), set->lights.size(), lanes, unit, out.rows, out.limit);
     }
 }

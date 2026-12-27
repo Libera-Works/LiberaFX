@@ -32,6 +32,11 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
                 if (read != Result::Ok)
                     return fail(error, "The GPU ribbon renderer's material or its textures are unbound", read);
             }
+            if (config.light) // #150: it has no material
+            {
+                config.spriteMaterial = sprites::MaterialChoice{};
+                continue;
+            }
             if (config.decal)
             {
                 // #175 a decal: one white texel (the whole box in the colour, #282), or the textures of a bound Engine Material (BaseMaterial3D).

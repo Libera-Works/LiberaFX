@@ -57,7 +57,7 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
         result = constraintPrograms.create(*device, gpu_work::Module::Constraint, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return config.sortMode != 0; })) // #168
         result = sortPrograms.create(*device, gpu_work::Module::ParticleSort, error);
-    if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.decal && !config.metaball; })) // #295
+    if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.withoutNode() && !config.metaball; })) // #295
         result = livePipelines.create(*device, error);
     if (result == Result::Ok && any([](const EmitterConfig& config) { return !config.materialParameters.empty(); })) // #300
         result = gpu_detail::prepareParameterPrograms(*device,

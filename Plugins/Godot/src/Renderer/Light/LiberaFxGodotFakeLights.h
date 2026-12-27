@@ -8,9 +8,11 @@
 
 #include <godot_cpp/classes/compositor_effect.hpp>
 #include <godot_cpp/classes/render_data.hpp>
+#include <godot_cpp/variant/aabb.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -25,11 +27,20 @@ struct Shown final {
     godot::Transform3D transform;
 };
 
+// The Render Graph output rows of a GPU Light Renderer on the rendering device; no buffer: there are none.
+struct GpuRows final {
+    godot::RID outputs;
+    std::uint32_t capacity = 0, stride = 0;
+    std::array<std::uint32_t, 4> slots{}; // position, color, brightness, radius
+    godot::Transform3D toWorld;
+};
+
 // The fake lights of one card in one instance. The card owns it; the list of the process only looks at it.
 struct Set final {
     std::mutex mutex;
     std::vector<Shown> cameras; // empty: nothing is seen
     std::vector<draw::Light> lights;
+    GpuRows rows; // a GPU Light Renderer's, instead of lights
     float unitsPerMetre = 1;
 };
 
@@ -39,6 +50,9 @@ auto create() -> std::shared_ptr<Set>;
 // The cameras of node's world that draw the card (instanceKey, viewLayer: LiberaFxGodotLodViews.h) get these lights this frame.
 void show(Set& set, const godot::Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer, const std::vector<draw::Light>& lights,
     double unitsPerMetre);
+// The same for the rows of a GPU card, for the cameras whose view its box (in the world's axes, holds what the lights reach) touches.
+void show(Set& set, const godot::Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer, const GpuRows& rows,
+    const godot::AABB& box, double unitsPerMetre);
 void hide(Set& set);
 
 // The wanted size of the sum for the whole game (LiberaFxQuality.set_fake_light_resolution): 0 automatic, else a ratio. A value
@@ -53,10 +67,15 @@ auto usedResolution(std::uint64_t camera) -> double;
 // floats each, camera space with z forward (LiberaFakeLight, resource Lights).
 struct CameraList final {
     std::vector<float> rows;
+    struct Gpu final {
+        GpuRows rows;                       // toWorld: to the camera instead, z backward
+        float unitsPerMetre = 1;
+    };
+    std::vector<Gpu> gpu;
     float unitsPerMetre = 1;
     bool limit = false; // lights were left out
 
-    auto empty() const -> bool { return rows.empty(); }
+    auto empty() const -> bool { return rows.empty() && gpu.empty(); }
 };
 void collect(std::uint64_t camera, const godot::Transform3D& transform, CameraList& out);
 void used(std::uint64_t camera, const godot::Transform3D& transform, std::uint32_t step); // step 0: nothing drawn

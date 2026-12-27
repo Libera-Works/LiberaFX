@@ -352,6 +352,13 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         definition.GpuNodeIds.Add(id);
         for (const auto& renderer : program.renderers)
         {
+            // #150 Unreal makes no lights for the GPU Light Renderer yet: left out, counted and named as the CPU's.
+            if (renderer.kind == lbgpu::RendererKind::Light)
+            {
+                MissingRenderers.AddUnique(TEXT("Light Renderer"));
+                ++definition.MissingRenderers;
+                continue;
+            }
             if (renderer.proceduralMaterial)
                 definition.GpuProceduralMaterials.FindOrAdd(id).Add(Text(renderer.flowId), IdText(*renderer.proceduralMaterial));
             if (!ReadGpuRenderer(renderer, gpuIndex, definition)) return false;

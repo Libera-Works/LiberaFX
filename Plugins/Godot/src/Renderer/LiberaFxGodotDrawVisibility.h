@@ -19,6 +19,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace godot { class Camera3D; }
+
 namespace liberafx::godot_adapter::visibility {
 
 class Tracker final {
@@ -28,6 +30,8 @@ public:
     // Whether a box (local to toWorld) is inside the frustum of the player's viewport or, only looked at when it is not,
     // of another drawing viewport of its world (LiberaFxGodotViewports.h).
     auto sees(const godot::AABB& local, const godot::Transform3D& toWorld) const -> bool;
+    // The same for one camera and a box in the world's axes.
+    static auto seenBy(const godot::Camera3D& camera, const godot::AABB& box) -> bool;
     // One call per frame and draw: true when its render data must be built. kind is the debugger label. lodOff (#236,
     // quality-lod.md §8.1.5): no camera draws it at its quality tier and LOD band, so nothing is built (state Off).
     auto build(std::uint64_t key, bool seen, const char* kind, const std::uint8_t* nodeId, bool lodOff = false) -> bool;

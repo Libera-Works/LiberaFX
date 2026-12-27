@@ -153,7 +153,7 @@ auto recordDrawBox(RenderingDevice& device, GpuDrawBoxes& boxes, Emitter& emitte
     auto& resources = emitter.particleResources();
     const auto& place = emitter.drawBoxPlace;
     auto* server = RenderingServer::get_singleton();
-    if (!place.valid || emitter.metaball || emitter.decal || resources.multiMesh.is_null() || !server) return true;
+    if (!place.valid || emitter.metaball || emitter.withoutNode() || resources.multiMesh.is_null() || !server) return true;
     const auto instances = emitter.capacity * (emitter.model ? 1u : std::max(1u, gpu_runtime_detail::spriteParts(emitter)));
     const auto buffer = server->multimesh_get_buffer_rd_rid(resources.multiMesh->get_rid());
     if (instances == 0 || !buffer.is_valid()) return true;

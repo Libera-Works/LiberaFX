@@ -132,7 +132,7 @@ void decideLive(const Emitter& emitter, const Ref<Mesh>& mesh, GpuLiveResources&
 {
     live.enabled = live.lodsDrawCapacity = false;
     // A Render Texture slot reads the instance rows itself and a decal has no instances.
-    if (!liveDraw || emitter.target.renderTexture || emitter.decal || emitter.metaball ||
+    if (!liveDraw || emitter.target.renderTexture || emitter.withoutNode() || emitter.metaball ||
         emitter.capacity * spriteParts(emitter) < kLbLiveMinimumInstances) return;
     // Godot picks a mesh LOD per draw but an indirect command holds the full mesh's index count. No mesh yet: a Procedural
     // Model, which has no LODs.

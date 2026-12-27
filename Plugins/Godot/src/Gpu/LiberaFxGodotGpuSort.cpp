@@ -49,7 +49,7 @@ auto setupParticleSort(RenderingDevice& device, Emitter& emitter, String& error)
     const auto sorted = emitter.sortMode > 0 && emitter.sortMode < 5 && emitter.capacity > 1 && !emitter.metaball;
     if (!sort.prepare(device, sorted, emitter.capacity))
         return fail(error, "Could not allocate the GPU particle draw order", Result::InsufficientWork);
-    if (emitter.model || emitter.metaball || emitter.decal) return Result::Ok;
+    if (emitter.model || emitter.metaball || emitter.withoutNode()) return Result::Ok;
     // A sprite: the slot each quad instance draws and its R32F copy (sprites::kLbInstancesPerRow per row).
     const auto instances = std::max(1u, emitter.capacity * std::max(1u, spriteParts(emitter)));
     auto slots = PackedByteArray{};

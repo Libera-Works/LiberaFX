@@ -61,9 +61,17 @@ namespace LiberaFx.Unity
         // #175 a GPU Decal Renderer: float offsets of position, xAxis, yAxis, zAxis, size and color; its rows are read
         // back and placed as URP decals (LiberaGpuParticleRuntime.Decal.cs).
         internal readonly int[] decalSlots = new int[6];
+        internal readonly int[] lightSlots = new int[4]; // position, color, brightness, radius
         public bool IsModel { get; }
         public bool IsMetaball { get; }
         public bool IsDecal { get; }
+        /// <summary>#150 a GPU Light Renderer: its rows are lights (LiberaGpuParticleRuntime.Light.cs).</summary>
+        public bool IsLight { get; }
+        /// <summary>Not drawn per camera with the particles: what it shows are decals or lights of the scene.</summary>
+        internal bool LandsOnScene => IsDecal || IsLight;
+        internal bool EngineLights { get; }
+        internal uint LightMaximum { get; }
+        internal uint LightViewDependent { get; }
         public double DecalMaxAngle { get; } = 180;
         /// <summary>#285: what a decal's Render Graph reads of the camera (LIBERA_VIEW_DEPENDENT_* bits).</summary>
         internal uint DecalViewDependent { get; }
@@ -152,17 +160,24 @@ namespace LiberaFx.Unity
             var renderer = new NativeGpuRendererInfo { structSize = (uint)sizeof(NativeGpuRendererInfo) };
             NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_renderer(payload.Handle, index, rendererIndex, ref renderer),
                 "libera_gpu_payload_renderer");
-            if (renderer.kind > NativeDescriptions.RendererDecal) // #302: never drawn as another kind
+            if (renderer.kind > NativeDescriptions.RendererLight) // #302: never drawn as another kind
                 throw new NotSupportedException("Unknown GPU renderer kind " + renderer.kind + ".");
             IsModel = renderer.kind == NativeDescriptions.RendererModel;
             IsMetaball = renderer.kind == NativeDescriptions.RendererMetaball;
             IsDecal = renderer.kind == NativeDescriptions.RendererDecal;
+            IsLight = renderer.kind == NativeDescriptions.RendererLight;
+            if (IsLight)
+            {
+                EngineLights = renderer.lightType != 0;
+                LightMaximum = renderer.lightMaximum;
+                LightViewDependent = renderer.viewDependent;
+            }
             if (IsDecal)
             {
                 DecalMaxAngle = renderer.decalMaxAngle;
                 DecalViewDependent = renderer.viewDependent;
             }
-            SortMode = IsMetaball || IsDecal || renderer.sortMode > 4 ? 0u : renderer.sortMode;
+            SortMode = IsMetaball || LandsOnScene || renderer.sortMode > 4 ? 0u : renderer.sortMode;
             SortMethod = SortMode == 0 ? 0u : renderer.sortMethod;
             SortResolution = renderer.sortResolution;
             SortBox = renderer.boundsMode == 1;
@@ -171,11 +186,11 @@ namespace LiberaFx.Unity
                 sortBoxCenter[lane] = renderer.boundsCenter[lane];
                 sortBoxExtent[lane] = renderer.boundsExtent[lane];
             }
-            var slots = IsMetaball ? metaballSlots : IsDecal ? decalSlots : IsModel ? modelSlots : renderSlots;
+            var slots = IsMetaball ? metaballSlots : IsDecal ? decalSlots : IsLight ? lightSlots : IsModel ? modelSlots : renderSlots;
             for (var slot = 0; slot < slots.Length; ++slot) slots[slot] = renderer.renderSlots[slot];
             renderStride = (int)renderer.renderStride;
             renderRegisters = (int)renderer.renderRegisters;
-            if (!IsMetaball && !IsDecal) materialParameters = LiberaFxMaterialParameters.Read(payload, index, rendererIndex);
+            if (!IsMetaball && !LandsOnScene) materialParameters = LiberaFxMaterialParameters.Read(payload, index, rendererIndex);
             renderWords = Words(payload.Values<byte>(NativeDescriptions.ValuesRendererRenderGraph, index, rendererIndex));
         }
 

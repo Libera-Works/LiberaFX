@@ -19,6 +19,59 @@
       "bindings": []
     },
     {
+      "module": "fake-light-rows",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaFakeLightRows.compute",
+      "bindings": [
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": -1
+        },
+        {
+          "name": "Lights",
+          "engineName": "_Lights",
+          "slot": -1
+        },
+        {
+          "name": "Counts",
+          "engineName": "_Counts",
+          "slot": -1
+        },
+        {
+          "name": "ToCamera0",
+          "engineName": "_ToCamera0",
+          "slot": -1
+        },
+        {
+          "name": "ToCamera1",
+          "engineName": "_ToCamera1",
+          "slot": -1
+        },
+        {
+          "name": "ToCamera2",
+          "engineName": "_ToCamera2",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "_Slots",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "_Rows",
+          "slot": -1
+        },
+        {
+          "name": "Scale",
+          "engineName": "_Scale",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fake-light",
       "moduleVersion": 1,
       "profile": "raster",

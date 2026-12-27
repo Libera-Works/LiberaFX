@@ -150,7 +150,7 @@ auto ensureSpriteStorage(godot::RenderingDevice& device, const Emitter& emitter,
 auto PackageGpuRenderer::Impl::materialReadsLodFade(Emitter& emitter) -> bool
 {
     const auto& levels = emitter.sort.levels;
-    if (!levels.table || levels.entry < 0 || emitter.decal || emitter.target.renderTexture) return false;
+    if (!levels.table || levels.entry < 0 || emitter.withoutNode() || emitter.target.renderTexture) return false;
     auto& resources = emitter.particleResources();
     if (lod_fade_material::reads(godot::Ref<godot::Material>(resources.material))) return true;
     if (lod_fade_material::reads(emitter.modelMaterial)) return true; // #380
@@ -163,7 +163,7 @@ void PackageGpuRenderer::Impl::updateViewVariants(Emitter& emitter, godot::Geome
     const auto fades = emitter.materialReadsLodFade;
     auto& resources = emitter.particleResources();
     const auto key = node ? static_cast<std::uint64_t>(node->get_instance_id()) : 0u;
-    const auto presentable = node && !emitter.decal && !emitter.target.renderTexture &&
+    const auto presentable = node && !emitter.withoutNode() && !emitter.target.renderTexture &&
         (emitter.metaball ? resources.material.is_valid() : resources.multiMesh.is_valid());
     // #285: a draw that reads the camera (view rows, projection, a View Depth / Distance sort) splits per camera.
     constexpr auto kPerCamera = draw::kLbViewDependentViewRows | draw::kLbViewDependentProjection | draw::kLbViewDependentSort;

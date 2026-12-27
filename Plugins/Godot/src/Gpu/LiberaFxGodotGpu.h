@@ -109,6 +109,7 @@ public:
     // outside the camera frustum (false = always build); per-draw state and totals for debuggers and tests.
     void setSkipUnseenDraws(bool skip) noexcept;
     auto drawVisibility() const -> godot::Array;
+    void showLights(bool visible); // #150: the effect was shown, hidden or left the tree, also while it is paused
     void drawVisibilityTotals(std::int64_t& built, std::int64_t& skipped, std::int64_t& skipping) const;
     // #128 (LiberaFxGodotGpuStatistics.cpp): GPU particle slots and buffer bytes of the live emitters and fluids
     // (added to capacity and bytes) and every fluid the pool cap dropped (added to fluidDrops).

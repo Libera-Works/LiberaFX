@@ -1,0 +1,37 @@
+{
+  "descriptionKey": "RenderGraph.Help.GpuLight",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000084",
+  "namespace": "LiberaFx",
+  "kind": "GpuParticleLightRenderer",
+  "name": "GPU Light Renderer",
+  "displayNameKey": "RenderGraph.Node.GpuLight",
+  "group": "GPU",
+  "groupNameKey": "Gpu.Group",
+  "rendererTarget": "Gpu",
+  "rendererCards": {
+    "gpuParticle": { "name": "GPU Light Renderer", "displayNameKey": "RenderGraph.Node.GpuLight", "targets": ["framebuffer"] }
+  },
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "needs": ["gpuParticles", "lights"],
+  "places": { "particle": "usable" },
+  "inputPorts": [],
+  "outputPorts": [],
+  "parameters": [
+    { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "lightType", "name": "Light type", "displayNameKey": "Light.Parameter.Type", "type": "string", "defaultValue": "fake",
+      "editor": { "kind": "choices", "choices": [
+        { "value": "fake", "name": "Fake light", "displayNameKey": "Light.Type.Fake" },
+        { "value": "engine", "name": "Engine light", "displayNameKey": "Light.Type.Engine" } ] } },
+    { "id": "maxLights", "name": "Engine lights at once", "displayNameKey": "Light.Parameter.Maximum", "type": "int", "defaultValue": 8 }
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } },
+      { "id": "brightness", "name": "Brightness", "displayNameKey": "RenderGraph.Output.Brightness", "portType": "Float", "space": "None", "default": { "value": [1] } },
+      { "id": "radius", "name": "Radius", "displayNameKey": "RenderGraph.Output.Radius", "portType": "Float", "space": "Length", "default": { "value": [3] } }
+    ]
+  }
+}

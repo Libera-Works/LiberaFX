@@ -533,14 +533,15 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
     static const Slot metaball[] = {{"position", 3, -1}, {"radius", 1, -1}, {"weight", 1, -1}, {"color", 4, -1}};
     static const Slot decal[] = {{"position", 3, -1}, {"xAxis", 3, -1}, {"yAxis", 3, -1}, {"zAxis", 3, -1}, {"size", 3, -1},
         {"color", 4, -1}};
+    static const Slot light[] = {{"position", 3, -1}, {"color", 4, -1}, {"brightness", 1, -1}, {"radius", 1, -1}};
     static const Slot strip[] = {{"position", 3, 0}, {"size", 2, 3}, {"color", 4, 5}, {"normal", 3, 9},
         {"widthDirection", 3, 12}};
     const Slot* slots = ribbon ? strip : kind == RendererKind::Model ? model : kind == RendererKind::Metaball ? metaball
-        : kind == RendererKind::Decal ? decal : sprite;
+        : kind == RendererKind::Decal ? decal : kind == RendererKind::Light ? light : sprite;
     const auto count = ribbon ? (stride == 15 ? 5u : 4u) : kind == RendererKind::Model || kind == RendererKind::Decal ? 6u
-        : kind == RendererKind::Metaball ? 4u : 5u;
+        : kind == RendererKind::Metaball || kind == RendererKind::Light ? 4u : 5u;
     // Outputs have unique ids; the contract outputs have their widths. Sprite and model graphs may carry more
-    // outputs (custom data); metaball and ribbon graphs only theirs.
+    // outputs (custom data); metaball, light and ribbon graphs only theirs.
     const auto& outputs = graph["outputs"];
     auto ids = std::unordered_set<std::string_view>{};
     for (auto index = 0u; index < outputs.size(); ++index)
@@ -561,7 +562,7 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
             out.slots[slot] = static_cast<std::int32_t>(offset);
             matched = true;
         }
-        if (!matched && (ribbon || kind == RendererKind::Metaball))
+        if (!matched && (ribbon || kind == RendererKind::Metaball || kind == RendererKind::Light))
             return reader.fail(at, "output " + std::string(output["id"].string()) + " is not in the renderer contract");
     }
     for (auto slot = 0u; slot < count; ++slot)

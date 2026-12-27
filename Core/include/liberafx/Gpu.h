@@ -79,7 +79,8 @@ enum { LIBERA_GPU_RESOURCE_TEXTURE2D = 0, LIBERA_GPU_RESOURCE_SCENE_DEPTH = 1 };
 /* The fluid output a generated resource or draw binding reads. */
 enum { LIBERA_GPU_OUTPUT_NONE = 0, LIBERA_GPU_OUTPUT_DYE = 1, LIBERA_GPU_OUTPUT_COLOR = 2, LIBERA_GPU_OUTPUT_FIELD = 3 };
 enum { LIBERA_GPU_RENDERER_SPRITE = 0, LIBERA_GPU_RENDERER_MODEL = 1, LIBERA_GPU_RENDERER_METABALL = 2,
-    LIBERA_GPU_RENDERER_DECAL = 3 /* #175: Render Graph rows read back, one engine decal per live particle */ };
+    LIBERA_GPU_RENDERER_DECAL = 3, /* #175: Render Graph rows read back, one engine decal per live particle */
+    LIBERA_GPU_RENDERER_LIGHT = 4 /* #150: position 3, color 4, brightness 1, radius 1 per live particle */ };
 enum { LIBERA_GPU_TOPOLOGY_CHAIN = 0, LIBERA_GPU_TOPOLOGY_TRAIL = 1, LIBERA_GPU_TOPOLOGY_RADIAL = 2,
     LIBERA_GPU_TOPOLOGY_SPATIAL = 3, LIBERA_GPU_TOPOLOGY_SHORTEST_PATH = 4, LIBERA_GPU_TOPOLOGY_PROPAGATION = 5,
     LIBERA_GPU_TOPOLOGY_SEQUENTIAL = 6, LIBERA_GPU_TOPOLOGY_CUSTOM = 7,
@@ -274,6 +275,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     /* #285 why the renderer depends on the camera (LIBERA_VIEW_DEPENDENT_* bits, Renderer.h); 0 = evaluate
        once and share between cameras. */
     uint32_t viewDependent, reserved1;
+    /* #150 Light: LIBERA_LIGHT_* and how many particles may be engine lights at once. */
+    uint32_t lightType, lightMaximum;
 } LiberaGpuRendererInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {

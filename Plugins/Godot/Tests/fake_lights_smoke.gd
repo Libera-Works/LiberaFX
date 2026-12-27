@@ -7,6 +7,7 @@ extends SceneTree
 # The slanting camera then stands outside, at the border of and inside the lights, and its near plane cuts them (#558). A box in the
 # light shows the edges: half the size may not look different from the full size there.
 # With MSAA Forward+ draws the same, and Mobile makes engine lights and says so once.
+# lights-gpu-fake.lfxp has the same lights from GPU particles: alone, behind those of the CPU, and out of view.
 const SIZE := 512
 const FLOOR := -1.0
 # Of the box in the light. Measured before and after #558: 64 and 1 (Mobile 36 and 8), with MSAA 211 and 154.
@@ -16,6 +17,7 @@ var failures := 0
 var world: World3D
 var views: Array[SubViewport] = []
 var mobile := false
+var effects := 1 # that light the floor at once
 
 
 class NoteLog:
@@ -97,12 +99,58 @@ func run() -> void:
 	same((await look(null, "fake-freed"))[0], dark[0], "nothing changes when the targets go")
 	effect = play()
 	lit((await look(effect, "fake-again"))[0], dark[0], views[0].get_camera_3d(), "after a pause")
+	await gpu(effect, dark, quality)
 	# The program ends while the light is on.
 	OS.remove_logger(log)
 	quality.free()
 	if failures == 0:
 		print("PASS: fake lights light the floor as the formula says, in every size of the sum")
 	quit(1 if failures > 0 else 0)
+
+
+# cpu: the effect that plays. dark: without one.
+func gpu(cpu: Variant, dark: Array, quality: Variant) -> void:
+	var particles: Variant = play("lights-gpu-fake.lfxp")
+	effects = 2
+	await look(cpu, "fake-gpu-first")
+	var seen := await look(particles, "fake-gpu-and-cpu")
+	for index in 2:
+		lit(seen[index], dark[index], views[index].get_camera_3d(), "GPU and CPU particles, camera %d" % index)
+	effects = 1
+	cpu.visible = false
+	await look(cpu, "fake-gpu-cpu-hidden")
+	seen = await look(particles, "fake-gpu")
+	for index in 2:
+		lit(seen[index], dark[index], views[index].get_camera_3d(), "GPU particles, camera %d" % index)
+	same(seen[2], dark[2], "another world gets no light of GPU particles")
+	# Hidden and shown without another step.
+	particles.visible = false
+	same((await look(null, "fake-gpu-hidden"))[0], dark[0], "hidden GPU particles give no light")
+	particles.visible = true
+	lit((await look(null, "fake-gpu-shown"))[0], dark[0], views[0].get_camera_3d(), "GPU particles shown again")
+	# Out of view there is no pass.
+	var camera := views[1].get_camera_3d()
+	var before := camera.global_transform
+	camera.look_at_from_position(Vector3(0, 0, 300), Vector3(0, 0, 400))
+	await look(particles, "fake-gpu-away")
+	check(quality.get_used_fake_light_resolution(camera) == 0.0, "a camera that sees no GPU light has no pass")
+	check(quality.get_used_fake_light_resolution(views[0].get_camera_3d()) > 0.0, "the other camera has")
+	camera.global_transform = before
+	if not mobile:
+		for item in views:
+			item.msaa_3d = Viewport.MSAA_4X
+		particles.visible = false
+		var rough := await look(particles, "fake-gpu-msaa-none")
+		particles.visible = true
+		seen = await look(particles, "fake-gpu-msaa")
+		for index in 2:
+			lit(seen[index], rough[index], views[index].get_camera_3d(), "GPU particles with MSAA, camera %d" % index)
+		for item in views:
+			item.msaa_3d = Viewport.MSAA_DISABLED
+	particles.free()
+	same((await look(null, "fake-gpu-gone"))[0], dark[0], "freed GPU particles leave no light")
+	cpu.visible = true
+	await look(cpu, "fake-gpu-end")
 
 
 # The lights stand at x -3 to 1, y 0 and reach 3 m.
@@ -192,11 +240,11 @@ func view(of: World3D, from_above: bool) -> void:
 	item.add_child(ground)
 
 
-func play() -> Variant:
+func play(file := "lights-fake.lfxp") -> Variant:
 	var effect: Variant = ClassDB.instantiate("LiberaFxEffect")
 	views[0].add_child(effect)
 	effect.set_process_internal(false)
-	check(effect._play_package(FileAccess.get_file_as_bytes("res://lights-fake.lfxp")) == 0, "lights-fake.lfxp plays: %s" % effect.get_gpu_error())
+	check(effect._play_package(FileAccess.get_file_as_bytes("res://" + file)) == 0, "%s plays: %s" % [file, effect.get_gpu_error()])
 	return effect
 
 
@@ -234,7 +282,7 @@ func lit(seen: Image, dark: Image, camera: Camera3D, label: String) -> void:
 			var before := dark.get_pixel(x, y)
 			var arrives := 0.0
 			for light in 5:
-				arrives += 2.0 * light_at(Vector3(light - 3, 0, 0), place)
+				arrives += 2.0 * effects * light_at(Vector3(light - 3, 0, 0), place)
 			var top := maxf(before.r, maxf(before.g, before.b))
 			var weight := 0.4 / (top + 0.004) * (0.2 + 0.8 * top / (top + 0.006)) * arrives
 			var after := seen.get_pixel(x, y)

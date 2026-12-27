@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 489 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 490 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -54,7 +54,7 @@ title: 標準ノード図鑑
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (10)](#family-group-emitters)
   - [CPU Particle (54)](#family-group-cpu-particles)
-  - [GPU (8)](#family-2)
+  - [GPU (9)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
@@ -3780,6 +3780,19 @@ title: 標準ノード図鑑
 - **エンジンに必要な機能:** GPU Particle、デカール（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 最大の角度 `maxAngle` (`float`): `180`
+
+<span id="node-gpuparticlelightrenderer"></span>
+#### GPU Light Renderer
+
+`GpuParticleLightRenderer` — 生存している GPU パーティクルが、周りの景色を照らします。Render Graph で、位置、色（アルファは掛けます）、Brightness（1 で、1 m 先の白いつや消し面が白くなる強さ）、Radius（光が消える距離、m）を決めます。CPU Light Renderer と同じです。Light type：Fake light は、GPU の行からそのまま画面の上に描くので、遅れがなく、数の制限もほぼありません。Engine light はエンジンの本物のライトなので、行を CPU へ読み戻します。そのため、ライトはパーティクルに 2〜3 フレーム遅れて付いていき、Engine lights at once の数まで、強いものから選びます。どちらにも影はありません。光は壁を通り抜けるので、薄い壁の近くでは Radius を小さくしてください。
+
+- **入力:** なし
+- **出力:** なし
+- **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** GPU Particle、ライト（[レンダラーごとの表](engine-differences.md#renderers)）
+- **設定と既定値:**
+  - ライトの種類 `lightType` (`string`): `"fake"`
+  - エンジンのライトが同時に光る数 `maxLights` (`int`): `8`
 
 <span id="node-gpuparticlemetaballrenderer"></span>
 #### GPU Metaball Renderer

@@ -281,6 +281,7 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     }
     for (const auto& renderer : program.renderers)
     {
+        if (renderer.kind == lbgpu::RendererKind::Light) continue; // #150: left out, the component names it
         if (RenderStep(renderer, newFlow.AddDefaulted_GetRef())) continue;
         error = FString::Printf(TEXT("Unknown GPU renderer kind %u."), static_cast<uint32>(renderer.kind));
         return false;

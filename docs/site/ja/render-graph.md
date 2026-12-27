@@ -228,7 +228,7 @@ Model が[Vertex Animation](vertex-animation.md)の間は、CPU Model Renderer �
 
 ## Light の契約
 
-**CPU Light Renderer**・**Direct Light Renderer** が使います（[Light のレンダラー](light-renderer.md)）。
+**CPU Light Renderer**・**GPU Light Renderer**・**Direct Light Renderer** が使います（[Light のレンダラー](light-renderer.md)）。
 
 | 出力 | 型 | 空間 | 既定 |
 |---|---|---|---|

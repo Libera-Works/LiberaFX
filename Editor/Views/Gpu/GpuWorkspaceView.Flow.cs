@@ -663,7 +663,8 @@ public partial class GpuWorkspaceView : UserControl
         def.Kind == GpuRenderGraph.SpriteRendererKind ? GpuSpriteRenderer.Sprite
         : def.Kind == GpuRenderGraph.ModelRendererKind ? GpuSpriteRenderer.Model
         : def.Kind == GpuRenderGraph.MetaballRendererKind ? GpuSpriteRenderer.Metaball
-        : def.Kind == GpuRenderGraph.DecalRendererKind ? GpuSpriteRenderer.Decal : null;
+        : def.Kind == GpuRenderGraph.DecalRendererKind ? GpuSpriteRenderer.Decal
+        : def.Kind == GpuRenderGraph.LightRendererKind ? GpuSpriteRenderer.Light : null;
 
     /// <summary>Adds a GPU renderer under a Target: a render step (Sprite / Model / Metaball) or a GPU Ribbon Renderer.</summary>
     internal void AddRenderer(GpuWorkspaceViewModel vm, GraphNodeDefinition def, string? slot)

@@ -22,6 +22,8 @@ public sealed record GpuKernelPacket(string Id, KernelStage Stage, string Base64
 public sealed record GpuMetaballSettings(double IsoLevel, double VoxelSize, int MaxGridResolution);
 /// <summary>#175 "builtin:decal": the GPU Decal Renderer's Max angle (degrees, (0, 180]).</summary>
 public sealed record GpuDecalSettings(double MaxAngle);
+/// <summary>#150 "builtin:light": the GPU Light Renderer's settings, as on the CPU card.</summary>
+public sealed record GpuLightSettings(string LightType, int MaxLights);
 public sealed record GpuRendererBinding(string FlowId, string Renderer, string Material, double SizeScale,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ParticleSpriteAnimation? SpriteAnimation = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralTexture = null,
@@ -46,6 +48,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>#175 "builtin:decal": an engine decal per live particle, placed by the read-back Render Graph rows.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuDecalSettings? Decal { get; init; }
+    /// <summary>#150 "builtin:light": a fake light is drawn from the Render Graph rows, an engine light is placed by the read-back rows.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuLightSettings? Light { get; init; }
     /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FrameBlend { get; init; }
@@ -1061,6 +1066,19 @@ public static class GpuProgramDeliveryService
                     renderGraph)
                 {
                     Decal = new GpuDecalSettings(maxAngle),
+                    Target = target,
+                    ViewDependent = viewBits, // #285
+                    Bounds = bounds
+                };
+            }
+            if (settings.Renderer == GpuSpriteRenderer.Light)
+            {
+                var (lightType, maxLights) = LightRenderer.Read(renderer);
+                if (target.Kind != "framebuffer")
+                    throw new InvalidDataException($"Light renderer '{renderer.Name}' draws into the scene only (no render target).");
+                return new GpuRendererBinding(f.Id, "builtin:light", "builtin:light", 1, RenderGraph: renderGraph)
+                {
+                    Light = new GpuLightSettings(lightType, maxLights),
                     Target = target,
                     ViewDependent = viewBits, // #285
                     Bounds = bounds

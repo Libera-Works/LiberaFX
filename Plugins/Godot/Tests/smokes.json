@@ -3439,6 +3439,10 @@
         {
           "from": "visual-check/lights-fake.lfxp",
           "to": "lights-fake.lfxp"
+        },
+        {
+          "from": "visual-check/lights-gpu.lfxp",
+          "to": "lights-gpu.lfxp"
         }
       ],
       "repoFiles": [],
@@ -3458,6 +3462,10 @@
         {
           "from": "visual-check/lights-fake.lfxp",
           "to": "lights-fake.lfxp"
+        },
+        {
+          "from": "visual-check/lights-gpu-fake.lfxp",
+          "to": "lights-gpu-fake.lfxp"
         }
       ],
       "repoFiles": [],
