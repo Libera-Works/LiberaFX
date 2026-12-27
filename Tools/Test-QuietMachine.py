@@ -166,7 +166,8 @@ def only_the_right_one(engine: str) -> None:
     for since in (None, 0.0, born - 3, born + 3):
         processes.stop(process.pid, since)
     check(process.poll() is None, 'a process that started at another time is not ended')
-    with mock.patch.object(processes, 'start_time', lambda pid, real=processes.start_time: born - 60 if pid == process.pid else real(pid)):
+    before = processes.start_time(os.getpid()) - 60   # not from the child: this script may be older than a minute by now
+    with mock.patch.object(processes, 'start_time', lambda pid, real=processes.start_time: before if pid == process.pid else real(pid)):
         check(process.pid not in processes.tree(os.getpid()), 'a process older than its parent is not its child')
     # The id of the child goes to a process of somebody else while the tree is read.
     name = '_windows_list' if processes.WINDOWS else '_mac_list' if processes.MAC else '_linux_list'
