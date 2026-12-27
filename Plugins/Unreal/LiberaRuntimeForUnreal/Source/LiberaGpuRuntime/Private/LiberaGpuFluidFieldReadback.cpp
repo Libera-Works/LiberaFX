@@ -100,11 +100,6 @@ void FLiberaGpuFluidFieldReadback::TakeArrived()
     }
 }
 
-void FLiberaGpuFluidFieldReadback::Enqueue(FRDGBuilder& graph, int32 slot, FRDGBufferRef grid)
-{
-    AddEnqueueCopyPass(graph, Take(slot), grid, Bytes());
-}
-
 FRHIGPUBufferReadback* FLiberaGpuFluidFieldReadback::Take(int32 slot)
 {
     if (!Readbacks[slot]) Readbacks[slot] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.FluidFieldReadback"));

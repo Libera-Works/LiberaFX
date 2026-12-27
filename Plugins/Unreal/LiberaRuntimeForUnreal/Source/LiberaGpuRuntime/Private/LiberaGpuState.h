@@ -124,59 +124,6 @@ struct FLiberaGpuFluid2DConfiguration
     }
 };
 
-template<typename Shader>
-inline void AddLiberaFluidComputePass(FRDGBuilder& graph,
-    const TShaderMapRef<Shader>& shader, const liberafx::gpu::Fluid2DDispatch& dispatch,
-    const liberafx::gpu::Fluid2DUniforms& uniforms,
-    const TArray<FRDGBufferRef>& fields, FRDGTextureRef output,
-    uint32 width, uint32 height, const TCHAR* eventName, FRDGBufferRef worldFields = nullptr, FRHITexture* sourceMap = nullptr)
-{
-    auto parameters = graph.AllocParameters<typename Shader::FParameters>();
-    parameters->LiberaFluidSourceMap = sourceMap; // FlowMap only
-    parameters->LiberaFluidSourceMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-    // Every kernel declares the module's World Field buffer.
-    if (!worldFields)
-    {
-        static const uint32 none = 0;
-        worldFields = CreateStructuredBuffer(graph, TEXT("LiberaFluid.NoWorldFields"), 4, 1, &none, 4);
-    }
-    parameters->LiberaFluidWorldFieldData = graph.CreateSRV(worldFields);
-    parameters->LiberaFluidWorldFieldWordCount = uniforms.worldFieldWordCount;
-    for (auto index = 0; index < 5; ++index)
-    {
-        const auto& value = uniforms.placement[index];
-        parameters->LiberaFluidPlacement[index] = FVector4f(value[0], value[1], value[2], value[3]);
-    }
-    if (dispatch.read0 != liberafx::gpu::Fluid2DField::None)
-        parameters->LiberaFluidRead0 = graph.CreateSRV(fields[static_cast<int32>(dispatch.read0)]);
-    if (dispatch.read1 != liberafx::gpu::Fluid2DField::None)
-        parameters->LiberaFluidRead1 = graph.CreateSRV(fields[static_cast<int32>(dispatch.read1)]);
-    if (dispatch.write0 != liberafx::gpu::Fluid2DField::None)
-        parameters->LiberaFluidWrite0 = graph.CreateUAV(fields[static_cast<int32>(dispatch.write0)]);
-    if (dispatch.write1 != liberafx::gpu::Fluid2DField::None)
-        parameters->LiberaFluidWrite1 = graph.CreateUAV(fields[static_cast<int32>(dispatch.write1)]);
-    if (dispatch.pass == liberafx::gpu::Fluid2DPass::RenderDye ||
-        dispatch.pass == liberafx::gpu::Fluid2DPass::RenderFields ||
-        dispatch.pass == liberafx::gpu::Fluid2DPass::RenderColor)
-    {
-        parameters->LiberaFluidOutput = graph.CreateUAV(output);
-    }
-    parameters->LiberaFluidGrid = FVector4f(uniforms.grid[0], uniforms.grid[1], uniforms.grid[2], uniforms.grid[3]);
-    parameters->LiberaFluidDomain = FVector4f(uniforms.domain[0], uniforms.domain[1], uniforms.domain[2], uniforms.domain[3]);
-    parameters->LiberaFluidSource = FVector4f(uniforms.source[0], uniforms.source[1], uniforms.source[2], uniforms.source[3]);
-    parameters->LiberaFluidForce = FVector4f(uniforms.force[0], uniforms.force[1], uniforms.force[2], uniforms.force[3]);
-    parameters->LiberaFluidColor = FVector4f(uniforms.color[0], uniforms.color[1], uniforms.color[2], uniforms.color[3]);
-    parameters->LiberaFluidModel = FVector4f(uniforms.model[0], uniforms.model[1], uniforms.model[2], uniforms.model[3]);
-    parameters->LiberaFluidReaction = FVector4f(uniforms.reaction[0], uniforms.reaction[1], uniforms.reaction[2], uniforms.reaction[3]);
-    for (auto index = 0; index < 25; ++index)
-    {
-        const auto& value = uniforms.forceNodes[index];
-        parameters->LiberaFluidForceNodes[index] = FVector4f(value[0], value[1], value[2], value[3]);
-    }
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s", eventName), shader, parameters,
-        FIntVector(FMath::DivideAndRoundUp(width, 8u), FMath::DivideAndRoundUp(height, 8u), 1));
-}
-
 struct FLiberaGpuPixelMaterial
 {
     FTextureReferenceRHIRef PixelProgram, PixelTextures[LIBERA_PIXEL_MAX_TEXTURES];
@@ -368,20 +315,18 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TArray<TRefCountPtr<FRDGPooledBuffer>> Programs;
     bool bFluid2D = false;
     liberafx::gpu::Fluid2DSettings FluidSettings;
-    // A Flow Map: its texture, whether all of it is there (a streamed one may come in later), and the readers whose grid was made.
+    liberafx::gpu_work::Fluid2DWork FluidWork; // of its steps so far; {} starts it anew
+    // A Flow Map: its texture, and whether all of it is there (a streamed one may come in later).
     FTextureReferenceRHIRef FluidTexture;
     std::atomic<bool> bFluidTextureWhole{false};
-    uint32 FluidServed = 0;
     float FluidSizeScale = 100;
     FMatrix44f FluidLocalToWorld = FMatrix44f::Identity;
     bool bFluidVisible = true;
-    double FluidDiscardedDelta = 0;
     TArray<TRefCountPtr<FRDGPooledBuffer>> FluidFields;
     // #123: the pooled grid set behind FluidFields and the outputs; returned on Stop or destruction.
     TUniquePtr<FLiberaFluidGridLease> FluidGrid;
     // The pool cap refused the grid: the fluid does not run (counted once, never retried).
     bool bFluidDropped = false;
-    bool bFluidStarted = false; // the grids hold this fluid, not what the pool left in them
     // Effect space in Unreal world for pushing Fields.
     FMatrix44f FluidEffectToHost = FMatrix44f::Identity;
     // Tests: the pushing Field rows and word count of the last fluid step.
@@ -389,7 +334,6 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TRefCountPtr<IPooledRenderTarget> FluidOutput;
     TRefCountPtr<IPooledRenderTarget> FluidFieldOutput;
     TRefCountPtr<IPooledRenderTarget> FluidColorOutput;
-    double FluidSimulationTime = 0;
 #if WITH_DEV_AUTOMATION_TESTS
     TArray<uint8> TestInitialParticles;
 #endif

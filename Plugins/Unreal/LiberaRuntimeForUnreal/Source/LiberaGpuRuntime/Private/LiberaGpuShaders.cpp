@@ -6,25 +6,6 @@
 #include "LiberaGpuPointSetPublish.h"
 
 IMPLEMENT_GLOBAL_SHADER(FLiberaSceneDepthLinearizeCS, "/LiberaGpu/Private/LiberaSceneDepth.usf", "Linearize", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidClearCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "Clear", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidAdvectVelocityCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "AdvectVelocity", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidApplyForcesCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "ApplyForces", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidDivergenceCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "Divergence", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidJacobiCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "Jacobi", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidProjectVelocityCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "ProjectVelocity", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidAdvectDyeCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "AdvectDye", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPublishCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "Publish", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidRenderDyeCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "RenderDye", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidInitializeWaterCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "InitializeWater", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidShallowWaterCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "ShallowWater", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidRenderFieldsCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "RenderFields", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidRenderColorCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "RenderColor", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFieldGridCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FieldGrid", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFieldGridGpuCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FieldGridGpu", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidFlowMapCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "FlowMap", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidMoveWaterCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "MoveWater", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidWaterNormalCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "WaterNormal", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluidSharpenWaterCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "SharpenWater", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlaneVS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfaceVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlanePS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfacePS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuBillboardVS, "/LiberaGpu/Private/LiberaGpuBillboard.usf", "MainVS", SF_Vertex);

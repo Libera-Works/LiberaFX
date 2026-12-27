@@ -1,5 +1,6 @@
 // FLiberaGpuState: render views, sprite timelines, Fluid 2D dispatch; particle resources and leases.
 #include "LiberaGpuState.h"
+#include "LiberaGpuWork.h"
 #include "Render/LiberaRenderViewTokens.h"
 
 using liberafx::gpu::kLbGpuParticleStrideBytes;
@@ -83,9 +84,7 @@ FMatrix44f FLiberaGpuState::FluidDomainToHost() const
 
 void FLiberaGpuState::RestartFluid(FRHICommandListImmediate& commands)
 {
-    bFluidStarted = false;
-    FluidSimulationTime = 0;
-    FluidServed = 0;
+    FluidWork = {};
     if (Volume) Volume->Stop(commands);
     if (FluidField) FluidField->ForgetGrid();
     if (FieldReadback) FieldReadback->Forget(); // the points of a Fluid 3D
@@ -94,18 +93,13 @@ void FLiberaGpuState::RestartFluid(FRHICommandListImmediate& commands)
 void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& gpuFrame)
 {
     using namespace liberafx::gpu;
+    using namespace liberafx::gpu_work;
     auto frame = Fluid2DFrame{};
-
     if (!makeFluid2DFrame(FluidSettings, gpuFrame.Delta, frame)) return;
-    const auto readers = FluidField ? FluidField->Readers.load() : 0u;
-    updateFluidServed(readers, FluidField && FluidField->Copies.takeLost(), FluidServed);
-    if (fluid2DStandsStill(FluidSettings, readers, FluidServed))
-    {
-        if (FluidField) FluidField->TakeArrived();
-        return;
-    }
-    FluidDiscardedDelta += frame.discardedDelta;
-    if (FluidFields.Num() != 7 || !FluidFields.IsValidIndex(0) || !FluidFields[0])
+    const auto needed = fluid2DNeedsStep(FluidWork, FluidSettings, FluidField ? FluidField->Readers.load() : 0u, FluidField && FluidField->Copies.takeLost());
+    if (FluidField) FluidField->TakeArrived();
+    if (!needed) return;
+    if (FluidFields.Num() != kLbFluid2DFields || !FluidFields[0])
     {
         // #123: the grids and outputs come from the pool (an idle set after Prewarm or a previous play).
         if (bFluidDropped) return;
@@ -123,192 +117,58 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
         FluidOutput = FluidGrid->Grid.Outputs[0];
         FluidFieldOutput = FluidGrid->Grid.Outputs[1];
         FluidColorOutput = FluidGrid->Grid.Outputs[2];
-        bFluidStarted = false;
+        FluidWork = {};
     }
-    const auto firstUse = !bFluidStarted;
-    bFluidStarted = true;
-    FRDGBuilder graph(commandList);
-    auto fields = TArray<FRDGBufferRef>{};
-    fields.SetNum(7);
-    for (auto index = 0; index < fields.Num(); ++index)
-    {
-        fields[index] = graph.RegisterExternalBuffer(FluidFields[index]);
-        if (firstUse) AddClearUAVPass(graph, graph.CreateUAV(fields[index]), 0);
-    }
-    auto output = graph.RegisterExternalTexture(FluidOutput.GetReference());
-    auto fieldOutput = graph.RegisterExternalTexture(FluidFieldOutput.GetReference());
-    auto colorOutput = graph.RegisterExternalTexture(FluidColorOutput.GetReference());
-    if (firstUse)
-    {
-        AddClearUAVPass(graph, graph.CreateUAV(output), FLinearColor::Transparent);
-        AddClearUAVPass(graph, graph.CreateUAV(fieldOutput), FLinearColor::Transparent);
-        AddClearUAVPass(graph, graph.CreateUAV(colorOutput), FLinearColor::Transparent);
-    }
+    if (FluidWork.started != 0 && frame.substeps == 0) return; // what the readers have stays
 
-    auto plan = Fluid2DPlan{};
-    if (!makeFluid2DPlan(FluidSettings, plan)) return;
-    // Pushed by: the packed World Fields, and the domain placement in effect space
-    // (domain metres -> surface units -> Unreal world -> effect).
-    const auto* worldWords = gpuFrame.WorldFields.Get();
-    auto wordCount = 0u;
-    const auto worldFields = AddLiberaGpuWorldFieldWords(graph, FluidSettings.pushedBy >= 0 ? worldWords : nullptr, 0, FluidSettings.inLoop != 0,
-        TEXT("LiberaFluid.WorldFields"), wordCount);
-    if (FluidField) FluidField->BeginGrid(graph);
+    FRDGBuilder graph(commandList);
+    auto inputs = TArray<FLiberaGpuWorkInput, TInlineAllocator<16>>{};
+    const auto give = [&](const FLiberaGpuWorkInput& input) { return uint32(inputs.Add(input)); };
+    auto step = Fluid2DStep{};
+    step.delta = gpuFrame.Delta;
+    // Domain metres -> surface units -> Unreal world -> effect.
     const auto domainToEffect = FLiberaGpuFluid2DConfiguration::DomainToEffect(FluidDomainToHost(), FluidEffectToHost, FluidSizeScale);
-    double domainToEffectColumns[16];
+    auto matrix = std::array<double, 16>{};
     for (auto row = 0; row < 4; ++row)
-        for (auto column = 0; column < 4; ++column) domainToEffectColumns[column * 4 + row] = domainToEffect.M[row][column];
-    const auto placeDomain = [&](Fluid2DUniforms& uniforms)
+        for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = step.domainToEffect[row * 4 + column] = domainToEffect.M[row][column];
+    const auto cells = graph.RegisterExternalBuffer(FluidFields[int32(Fluid2DField::Divergence)]); // holds the grids after the steps
+    for (auto index = 0; index < FluidFields.Num(); ++index) step.fields[index] = give({graph.RegisterExternalBuffer(FluidFields[index])});
+    const auto image = [&](const TRefCountPtr<IPooledRenderTarget>& output)
     {
-        uniforms.worldFieldWordCount = wordCount;
-        setFluid2DDomainToEffect(uniforms, domainToEffectColumns);
+        const auto texture = graph.RegisterExternalTexture(output);
+        graph.SetTextureAccessFinal(texture, ERHIAccess::SRVMask);
+        return give({nullptr, nullptr, nullptr, graph.CreateUAV(texture)});
     };
-    TShaderMapRef<FLiberaFluidClearCS> clearShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidAdvectVelocityCS> advectVelocityShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidApplyForcesCS> applyForcesShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidDivergenceCS> divergenceShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidJacobiCS> jacobiShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidProjectVelocityCS> projectVelocityShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidAdvectDyeCS> advectDyeShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidPublishCS> publishShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidRenderDyeCS> renderDyeShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidInitializeWaterCS> initializeWaterShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidShallowWaterCS> shallowWaterShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidRenderFieldsCS> renderFieldsShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    TShaderMapRef<FLiberaFluidRenderColorCS> renderColorShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    if (firstUse && (FluidSettings.model == 1 || FluidSettings.model == 2))
-    {
-        const auto uniforms = makeFluid2DUniforms(FluidSettings, 0);
-        const auto initialize = Fluid2DDispatch{Fluid2DPass::InitializeWater, Fluid2DField::None,
-            Fluid2DField::None, Fluid2DField::Dye};
-        AddLiberaFluidComputePass(graph, initializeWaterShader, initialize, uniforms, fields, output,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitializeWater"), worldFields);
-        const auto render = Fluid2DDispatch{Fluid2DPass::RenderDye, Fluid2DField::Dye};
-        AddLiberaFluidComputePass(graph, renderDyeShader, render, uniforms, fields, output,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialWaterOutput"), worldFields);
-        const auto raw = Fluid2DDispatch{Fluid2DPass::RenderFields, Fluid2DField::Velocity, Fluid2DField::Dye};
-        AddLiberaFluidComputePass(graph, renderFieldsShader, raw, uniforms, fields, fieldOutput,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialFields"), worldFields);
-        const auto color = Fluid2DDispatch{Fluid2DPass::RenderColor, Fluid2DField::Dye};
-        AddLiberaFluidComputePass(graph, renderColorShader, color, uniforms, fields, colorOutput,
-            FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.InitialColor"), worldFields);
-    }
-    for (auto substep = uint32{0}; substep < frame.substeps; ++substep)
-    {
-        auto uniforms = makeFluid2DUniforms(FluidSettings, frame.stepDelta, FluidSimulationTime);
-        placeDomain(uniforms);
-        FluidLastUniforms = uniforms;
-        FluidSimulationTime += frame.stepDelta;
-        for (auto index = uint32{0}; index < plan.count; ++index)
-        {
-            const auto& dispatch = plan.passes[index];
-            switch (dispatch.pass)
-            {
-            case Fluid2DPass::Clear:
-                AddLiberaFluidComputePass(graph, clearShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Clear"), worldFields);
-                break;
-            case Fluid2DPass::AdvectVelocity:
-                AddLiberaFluidComputePass(graph, advectVelocityShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.AdvectVelocity"), worldFields);
-                break;
-            case Fluid2DPass::ApplyForces:
-                AddLiberaFluidComputePass(graph, applyForcesShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ApplyForces"), worldFields);
-                break;
-            case Fluid2DPass::Divergence:
-                AddLiberaFluidComputePass(graph, divergenceShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Divergence"), worldFields);
-                break;
-            case Fluid2DPass::Jacobi:
-                AddLiberaFluidComputePass(graph, jacobiShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Jacobi"), worldFields);
-                break;
-            case Fluid2DPass::ProjectVelocity:
-                AddLiberaFluidComputePass(graph, projectVelocityShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ProjectVelocity"), worldFields);
-                break;
-            case Fluid2DPass::AdvectDye:
-                AddLiberaFluidComputePass(graph, advectDyeShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.AdvectDye"), worldFields);
-                break;
-            case Fluid2DPass::MoveWater:
-                AddLiberaFluidComputePass(graph, TShaderMapRef<FLiberaFluidMoveWaterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), dispatch, uniforms,
-                    fields, output, FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.MoveWater"), worldFields);
-                break;
-            case Fluid2DPass::WaterNormal:
-                AddLiberaFluidComputePass(graph, TShaderMapRef<FLiberaFluidWaterNormalCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), dispatch, uniforms,
-                    fields, output, FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.WaterNormal"), worldFields);
-                break;
-            case Fluid2DPass::SharpenWater:
-                AddLiberaFluidComputePass(graph, TShaderMapRef<FLiberaFluidSharpenWaterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), dispatch, uniforms,
-                    fields, output, FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.SharpenWater"), worldFields);
-                break;
-            case Fluid2DPass::Publish:
-                AddLiberaFluidComputePass(graph, publishShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.Publish"), worldFields);
-                break;
-            case Fluid2DPass::RenderDye:
-                AddLiberaFluidComputePass(graph, renderDyeShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderDye"), worldFields);
-                break;
-            case Fluid2DPass::ShallowWater:
-                AddLiberaFluidComputePass(graph, shallowWaterShader, dispatch, uniforms, fields, output,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.ShallowWater"), worldFields);
-                break;
-            case Fluid2DPass::InitializeWater:
-                break;
-            case Fluid2DPass::FlowMap:
-                AddLiberaFluidComputePass(graph, TShaderMapRef<FLiberaFluidFlowMapCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), dispatch, uniforms,
-                    fields, output, FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FlowMap"), worldFields, FluidTexture.GetReference());
-                break;
-            case Fluid2DPass::RenderFields:
-                AddLiberaFluidComputePass(graph, renderFieldsShader, dispatch, uniforms, fields, fieldOutput,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderFields"), worldFields);
-                break;
-            case Fluid2DPass::RenderColor:
-                AddLiberaFluidComputePass(graph, renderColorShader, dispatch, uniforms, fields, colorOutput,
-                    FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.RenderColor"), worldFields);
-                break;
-            }
-        }
-    }
-    // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, for its readers.
-    // That of the CPU first: its copy is queued before the GPU's is written over it.
+    step.dye = image(FluidOutput);
+    step.raw = image(FluidFieldOutput);
+    step.color = image(FluidColorOutput);
+    if (auto* texture = FluidTexture.GetReference()) step.sourceMap = give({nullptr, nullptr, texture});
+    step.sourceMapWhole = bFluidTextureWhole.load() || FluidSettings.model != 4 ? 1 : 0;
+    if (const auto* words = gpuFrame.WorldFields.Get(); FluidSettings.pushedBy >= 0 && words && !words->IsEmpty())
+        step.worldFields = give({AddLiberaGpuWorldFieldWords(graph, words, 0, FluidSettings.inLoop != 0, TEXT("LiberaFluid.WorldFields"), step.worldFieldWords)});
+    // Fluid Field (field-kinds.md §7.1): the coarse grids for its readers.
+    FRHIGPUBufferReadback* readback = nullptr;
+    auto copySlot = -1;
     if (FluidField)
     {
-        FluidField->TakeArrived();
-        auto uniforms = makeFluid2DUniforms(FluidSettings, 0, FluidSimulationTime);
-        placeDomain(uniforms);
-        auto matrix = std::array<double, 16>{};
-        for (auto row = 0; row < 4; ++row)
-            for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = domainToEffect.M[row][column];
-        const auto cells = fields[int32(Fluid2DField::Divergence)];
-        if (const auto slot = FluidField->Copies.begin(FluidField->GridReaders(), matrix); slot >= 0)
+        FluidField->BeginGrid(graph);
+        copySlot = FluidField->Copies.begin(FluidField->GridReaders(), matrix);
+        if (copySlot >= 0)
         {
-            TShaderMapRef<FLiberaFluidFieldGridCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-            AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridDispatch, uniforms, fields, output,
-                FluidField->Source.Dims.X, FluidField->Source.Dims.Y, TEXT("LiberaFluid.FieldGrid"), worldFields);
-            FluidField->Enqueue(graph, slot, cells);
-            if (bFluidTextureWhole.load() && frame.substeps != 0) FluidServed |= kLbFluidReadByCpu;
+            step.cpuGrid = 1;
+            readback = FluidField->Take(copySlot);
         }
-        if (FluidField->ReadByGpu())
-        {
-            TShaderMapRef<FLiberaFluidFieldGridGpuCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-            AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridGpuDispatch, uniforms, fields, output,
-                FluidField->Source.GpuDims[0], FluidField->Source.GpuDims[1], TEXT("LiberaFluid.FieldGridGpu"), worldFields);
-            FluidField->GridMade(graph, cells, matrix);
-            if (bFluidTextureWhole.load() && frame.substeps != 0) FluidServed |= kLbFluidReadByGpu;
-        }
+        step.gpuGrid = FluidField->ReadByGpu() ? 1 : 0;
     }
-    for (auto index = 0; index < FluidFields.Num(); ++index)
-        FluidFields[index] = graph.ConvertToExternalBuffer(fields[index]);
-    FluidOutput = graph.ConvertToExternalTexture(output);
-    FluidFieldOutput = graph.ConvertToExternalTexture(fieldOutput);
-    FluidColorOutput = graph.ConvertToExternalTexture(colorOutput);
-    graph.SetTextureAccessFinal(output, ERHIAccess::SRVMask);
-    graph.SetTextureAccessFinal(fieldOutput, ERHIAccess::SRVMask);
-    graph.SetTextureAccessFinal(colorOutput, ERHIAccess::SRVMask);
+
+    static auto builder = Builder{}; // render thread; keeps its memory
+    builder.reset();
+    const auto result = addFluid2DStep(builder, FluidWork, FluidSettings, step);
+    const auto list = builder.view();
+    if (!result.recorded && copySlot >= 0) FluidField->Copies.abandon(copySlot); // no list, no copy
+    if (result.recorded && result.substeps != 0) FMemory::Memcpy(&FluidLastUniforms, list.data + result.constants, sizeof(FluidLastUniforms));
+    AddLiberaGpuWork(graph, list, inputs, nullptr, nullptr, GMaxRHIFeatureLevel, MakeArrayView(&readback, 1));
+    if (step.gpuGrid && result.recorded) FluidField->GridMade(graph, cells, matrix);
     graph.Execute();
 }
 

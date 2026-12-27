@@ -69,61 +69,6 @@ static_assert(FLiberaGpuEffectValues::FieldMappingsRow == int32(liberafx::gpu::k
     FLiberaGpuEffectValues::FieldMappingsRowCount == int32(liberafx::gpu::kLbGpuFieldMappingRowCount),
     "The Owner Discontinuity rows follow the texture-slot rows (GpuParticle.lsl LiberaGpuDiscontinuityRow).");
 
-#define LIBERA_FLUID_PARAMETERS \
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaFluidRead0) \
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaFluidRead1) \
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaFluidWrite0) \
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaFluidWrite1) \
-    SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture2D<float4>, LiberaFluidOutput) \
-    SHADER_PARAMETER(FVector4f, LiberaFluidGrid) \
-    SHADER_PARAMETER(FVector4f, LiberaFluidDomain) \
-    SHADER_PARAMETER(FVector4f, LiberaFluidSource) \
-    SHADER_PARAMETER(FVector4f, LiberaFluidForce) \
-    SHADER_PARAMETER(FVector4f, LiberaFluidColor) \
-    SHADER_PARAMETER(FVector4f, LiberaFluidModel) \
-    SHADER_PARAMETER(FVector4f, LiberaFluidReaction) \
-    SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidForceNodes, [25]) \
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaFluidWorldFieldData) \
-    SHADER_PARAMETER_ARRAY(FVector4f, LiberaFluidPlacement, [5]) \
-    SHADER_PARAMETER(uint32, LiberaFluidWorldFieldWordCount) \
-    SHADER_PARAMETER_TEXTURE(Texture2D, LiberaFluidSourceMap) \
-    SHADER_PARAMETER_SAMPLER(SamplerState, LiberaFluidSourceMapSampler)
-
-#define LIBERA_DECLARE_FLUID_SHADER(ClassName) \
-class ClassName final : public FGlobalShader \
-{ \
-    DECLARE_GLOBAL_SHADER(ClassName); \
-    SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, ) \
-        LIBERA_FLUID_PARAMETERS \
-    END_SHADER_PARAMETER_STRUCT() \
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
-    { return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); } \
-};
-
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidClearCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidAdvectVelocityCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidApplyForcesCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidDivergenceCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidJacobiCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidProjectVelocityCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidAdvectDyeCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidPublishCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidRenderDyeCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidInitializeWaterCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidShallowWaterCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidRenderFieldsCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidRenderColorCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidFieldGridCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidFieldGridGpuCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidFlowMapCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidMoveWaterCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidWaterNormalCS)
-LIBERA_DECLARE_FLUID_SHADER(FLiberaFluidSharpenWaterCS)
-
-#undef LIBERA_DECLARE_FLUID_SHADER
-#undef LIBERA_FLUID_PARAMETERS
-
 // One parameter struct for both stages, named as in the shader SDK module fluid-2d-surface.
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluidSurfaceShaderParameters, )
     SHADER_PARAMETER_RDG_TEXTURE(Texture2D, LiberaFluid2DSurfaceDye)

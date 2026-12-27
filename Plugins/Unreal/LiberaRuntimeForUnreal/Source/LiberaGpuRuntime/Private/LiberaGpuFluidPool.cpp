@@ -64,37 +64,9 @@ bool AllocateGrid(const FluidGridKey& key, FLiberaFluidGrid& grid)
     return true;
 }
 
-template<typename Shader>
-void WarmComputePipeline(FRHICommandListImmediate& commandList)
-{
-    TShaderMapRef<Shader> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-    if (shader.IsValid()) PipelineStateCache::GetAndOrCreateComputePipelineState(commandList, shader.GetComputeShader(), false);
-}
-
 void WarmFluidPipelines(FRHICommandListImmediate& commandList, bool fluid2D, bool fluid3D)
 {
-    if (fluid2D)
-    {
-        WarmComputePipeline<FLiberaFluidClearCS>(commandList);
-        WarmComputePipeline<FLiberaFluidAdvectVelocityCS>(commandList);
-        WarmComputePipeline<FLiberaFluidApplyForcesCS>(commandList);
-        WarmComputePipeline<FLiberaFluidDivergenceCS>(commandList);
-        WarmComputePipeline<FLiberaFluidJacobiCS>(commandList);
-        WarmComputePipeline<FLiberaFluidProjectVelocityCS>(commandList);
-        WarmComputePipeline<FLiberaFluidAdvectDyeCS>(commandList);
-        WarmComputePipeline<FLiberaFluidPublishCS>(commandList);
-        WarmComputePipeline<FLiberaFluidRenderDyeCS>(commandList);
-        WarmComputePipeline<FLiberaFluidInitializeWaterCS>(commandList);
-        WarmComputePipeline<FLiberaFluidShallowWaterCS>(commandList);
-        WarmComputePipeline<FLiberaFluidRenderFieldsCS>(commandList);
-        WarmComputePipeline<FLiberaFluidRenderColorCS>(commandList);
-        WarmComputePipeline<FLiberaFluidFieldGridCS>(commandList);
-        WarmComputePipeline<FLiberaFluidFieldGridGpuCS>(commandList);
-        WarmComputePipeline<FLiberaFluidFlowMapCS>(commandList);
-        WarmComputePipeline<FLiberaFluidMoveWaterCS>(commandList);
-        WarmComputePipeline<FLiberaFluidWaterNormalCS>(commandList);
-        WarmComputePipeline<FLiberaFluidSharpenWaterCS>(commandList);
-    }
+    if (fluid2D) WarmLiberaGpuModule(commandList, LiberaFluidModule());
     if (fluid3D)
     {
         WarmLiberaGpuModule(commandList, LiberaFluid3DModule());

@@ -119,7 +119,7 @@ double ULiberaGpuEffectRuntime::ReadFluidTimeForTest()
 {
     if (!State || (!State->Volume && !FluidConfiguration)) return -1;
     FlushRenderingCommands();
-    return State->Volume ? State->Volume->Work.time : State->FluidSimulationTime;
+    return State->Volume ? State->Volume->Work.time : State->FluidWork.time;
 }
 
 void ULiberaGpuEffectRuntime::ReadFluidFieldStateForTest(uint32& readers, int32& grids, int32& pending)
@@ -570,7 +570,7 @@ bool ULiberaGpuEffectRuntime::ReadFluid2DForTest(TArray<FVector4f>& velocity, TA
     report = FString::Printf(TEXT("Fluid2D readback: %dx%d, words %u, placement"), grid.X, grid.Y, State->FluidLastUniforms.worldFieldWordCount);
     for (const auto& row : State->FluidLastUniforms.placement)
         report += FString::Printf(TEXT(" (%g %g %g %g)"), row[0], row[1], row[2], row[3]);
-    report += FString::Printf(TEXT(" grid.z %g simulated %.3f"), State->FluidLastUniforms.grid[2], State->FluidSimulationTime);
+    report += FString::Printf(TEXT(" grid.z %g simulated %.3f"), State->FluidLastUniforms.grid[2], State->FluidWork.time);
     return true;
 }
 

@@ -63,6 +63,7 @@ const FLiberaGpuModule& LiberaGpuMetaballModule();
 const FLiberaGpuModule& LiberaGpuParticleBlendModule();
 const FLiberaGpuModule& LiberaGpuReachModule();
 const FLiberaGpuModule& LiberaGpuModule();
+const FLiberaGpuModule& LiberaFluidModule(); // Fluid 2D
 const FLiberaGpuModule& LiberaFluid3DModule();
 const FLiberaGpuModule& LiberaFluid3DSurfaceEventsModule();
 const FLiberaGpuModule& LiberaFluid3DTextureModule();

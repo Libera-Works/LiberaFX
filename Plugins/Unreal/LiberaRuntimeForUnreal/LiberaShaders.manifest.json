@@ -118,6 +118,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaFluid2D.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid2DModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Read0",

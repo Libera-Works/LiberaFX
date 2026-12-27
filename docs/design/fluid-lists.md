@@ -1,6 +1,6 @@
 # Fluids as lists of GPU work (#574, step 4)
 
-Status: 2026-12-28. Requests 1 and 2 are built: Core makes the list of a Fluid 3D (`LbGpuWorkFluids.h`), and Unreal steps its Fluid 3D from it. The executors of Unity and Godot still refuse Repeats, read-backs and textures to write. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
+Status: 2026-12-28. Requests 1, 2 and 5 are built: Core makes the lists of a Fluid 3D and of a Fluid 2D (`LbGpuWorkFluids.h`), and Unreal steps both from them. The executors of Unity and Godot still refuse Repeats, read-backs and textures to write. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
 
 ## 1. What each plugin writes today
 
@@ -32,6 +32,7 @@ One state for each fluid, and one call a frame:
 - `addFluid3DStep(builder, work, input)`: adds everything of the frame. Input: settings, delta, the matrices of the box, the indexes of the external resources, and what is wanted (volume textures, spray sets, CPU grid with
   its read-back slot, GPU grid, cells).
 - `addFluid3DStop(builder, work, ...)`: what a stop has to clear.
+- `Fluid2DWork`, `addFluid2DStep`: the same for 2D. A stop is `work = {}`, as a 2D fluid has no spray. `fluid2DNeedsStep` says before a frame whether a Flow Map stands still, so the plugin takes no read-back slot for it.
 - The plugin gets back the number of substeps and whether anything was recorded. A delta of 0 gives an empty list for a fluid that has started, but clears the spray of the last frame.
 
 Fields, volume textures, nodes, World Field words and read-back buffers live longer than a list, so the plugin makes them and passes them in. The pool of the grids stays as it is (step 5 decides about pools).
@@ -72,17 +73,20 @@ Fields, volume textures, nodes, World Field words and read-back buffers live lon
 | 2 | Unreal: 3D through the list, texture and read-back items; the old code goes | see below |
 | 3 | Unity, 3D | the same |
 | 4 | Godot, 3D | the same |
-| 5 | 2D, one request for each engine | the same |
+| 5 | Core and Unreal, 2D | the same |
+| 6 | Unity, 2D | the same |
+| 7 | Godot, 2D | the same |
 
 Proof for each engine: the same picture as before, with the tests of the fluids (smoke, fire, water, a push from a Field, spray, both grids, off and on), and no new allocation in a frame. **No timing for each step** (user,
 2026-12-27, request 1450): the code moves to Core even when it costs speed at first. This replaces the stop rule on GPU and CPU time that stood here.
 
-What changes on purpose: a frame without a step (delta 0) of a fluid that has started records nothing but the clearing of the last spray. Unreal wrote the grids, the cells and the volume textures again before, from the same fields.
+What changes on purpose: a frame without a step (delta 0) of a fluid that has started records nothing but the clearing of the last spray. Unreal wrote the grids, the cells and the volume textures again before, from the same fields. The same holds for 2D.
+
+The first picture of a 2D fluid is rendered for every model, as Unity did. Unreal and Godot cleared the textures of smoke, fire and Flow Maps instead. The kernels write exactly zeros from fields of zeros, so both give the same texels.
 
 ## 5. Open
 
 - Unity's executor runs its command buffer at once, so a list that is made in the fluid's step runs before the particles that read it. The sort makes its list later, before a camera draws. So a fluid makes a list of its own, and the cost of
   one more command buffer for each fluid has to be measured in request 3; one list for all fluids of a scope is the way out.
-- The first picture of 2D smoke, fire and Flow Maps: whether Unity's rendered one and the cleared one of the others have the same texels. To be looked at first in request 5.
 - Order of request 1 and `GpuWork.h`: its resource record has no size of its own, so `clear` and `kind` go into it before it lands, with the sort in Unity. The list has one: Repeat and Read-back go to its end with request 1. An executor refuses
   what it does not know.

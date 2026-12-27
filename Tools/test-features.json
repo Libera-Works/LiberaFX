@@ -3196,6 +3196,9 @@
         "Tests/FluidInspectorRoutingTests.cs",
         "Tests/ResourcePlanAuthoringTests.cs",
         "Core/tests/Gpu/Fluid2DContractTests.cpp",
+        "Core/Source/Gpu/LbGpuWorkFluid2D.cpp",
+        "Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h",
+        "Core/tests/Gpu/GpuWorkFluid2DTests.cpp",
         "Core/tests/Gpu/Fluid2DWaterTests.cpp",
         "Core/Source/Gpu/Fluid2DReference.cmake",
         "Core/Source/Gpu/LbFluid2DReference.h",
@@ -3217,7 +3220,7 @@
       "ui": ["--fluid-2d"],
       "tests": {
         "dotnet": ["--fluid-2d", "--fluid-material"],
-        "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_water_tests", "liberafx_fluid2d_contract_fixture_tests"],
+        "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_water_tests", "liberafx_gpu_work_fluid2d_tests", "liberafx_fluid2d_contract_fixture_tests"],
         "unreal": [
           "Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer",
           "Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer",

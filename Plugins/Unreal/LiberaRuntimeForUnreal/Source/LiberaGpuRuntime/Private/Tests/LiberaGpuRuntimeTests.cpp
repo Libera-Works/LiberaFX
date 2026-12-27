@@ -1125,7 +1125,7 @@ bool FLiberaGpuFluid2DExecutionTest::RunTest(const FString& parameters)
     TestTrue(TEXT("Positive logical Y velocity advects the displayed plume upward"),
         fadedWeight > 0 && fadedCentroidY / fadedWeight < planeCentroidY / planeAlpha);
     TestTrue(TEXT("Excess long-frame delta is discarded and counted"),
-        oddState->FluidDiscardedDelta > 0.1);
+        oddState->FluidWork.discarded > 0.1);
     for (auto fieldIndex = 0; fieldIndex < 7; ++fieldIndex)
     {
         auto values = TArray<FVector4f>{};

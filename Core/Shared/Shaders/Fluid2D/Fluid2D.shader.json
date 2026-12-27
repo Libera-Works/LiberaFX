@@ -78,7 +78,8 @@
         "unity": { "inserts": { "colorRow": "snippets/color-row.lsl" } }
       },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaFluid2D.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaFluid2D.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid2DModule.generated.cpp" },
         "unity": { "path": "Runtime/Fields/LiberaFluid2D.compute" },
         "godot": { "path": "src/Fields/LiberaFluid2DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2D" }
       }

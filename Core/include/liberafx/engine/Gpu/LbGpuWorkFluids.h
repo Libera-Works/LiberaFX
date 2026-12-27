@@ -3,6 +3,7 @@
 // The work of a fluid as a list (docs/design/fluid-lists.md, #574): the first start, the substeps, spray, the grids for its readers and the volume
 // textures. The engine keeps the buffers and a Fluid3DWork, uploads what the readers' Fields say, and records the list.
 
+#include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 
@@ -59,5 +60,45 @@ LIBERA_RUNTIME_CORE_API auto addFluid3DStep(Builder& builder, Fluid3DWork& work,
 
 // The fluid stops: the next step starts it anew. Adds what clears its spray; input: only fields, sprays and sprayCount are read.
 LIBERA_RUNTIME_CORE_API void addFluid3DStop(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSettings& settings, const Fluid3DStep& input);
+
+inline constexpr std::uint32_t kLbFluid2DFields = 7; // gpu::Fluid2DField without None
+
+// The memory of a Fluid 2D between frames, as Fluid3DWork. {}: the next step starts it anew.
+struct Fluid2DWork {
+    std::uint32_t started = 0;
+    std::uint32_t served = 0; // a Flow Map: the readers (kLbFluidReadByCpu, kLbFluidReadByGpu) that have its grid
+    double time = 0;          // of the simulation, seconds
+    double discarded = 0;     // time that was longer than the steps of a frame may take, in all
+};
+
+// Buffers and textures are external, by index; kLbUnbound: there is none.
+struct Fluid2DStep {
+    std::uint32_t structSize = sizeof(Fluid2DStep);
+    double delta = 0;
+    float domainToEffect[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // row-major, for column vectors
+    std::uint32_t fields[kLbFluid2DFields] = {};  // by gpu::Fluid2DField
+    std::uint32_t dye = 0, raw = 0, color = 0;    // textures to write: rgba16f premultiplied; rgba32f velocity, density, temperature; rgba16f straight
+    std::uint32_t worldFields = kLbUnbound, worldFieldWords = 0; // of the Fields that push it, with the grids behind them
+    std::uint32_t sourceMap = kLbUnbound;         // the texture of a Flow Map; without one it is not usable
+    std::uint32_t sourceMapWhole = 1;             // 0: some of it comes in later, so its readers are not served yet
+    std::uint32_t sourceMapFromBottom = 0;        // 1: the first row of the texture is the last of the picture
+    std::uint32_t cpuGrid = 0, cpuGridTag = 0;    // 1: the coarse grid for the CPU, which is read back
+    std::uint32_t gpuGrid = 0;                    // 1: the coarse grid for the GPU; Divergence holds it after the list
+};
+
+struct Fluid2DStepResult {
+    std::uint32_t valid = 0;     // 0: the settings, the delta or the matrix are not usable. Nothing was added, and the fluid is as it was
+    std::uint32_t recorded = 0;  // 1: the fluid wrote its fields and textures, and what was asked for is made
+    std::uint32_t substeps = 0;
+    std::uint32_t constants = 0; // gpu::Fluid2DUniforms of the last substep, in List::data; for tests
+};
+
+// Before a frame takes a read-back or keeps a grid for it. False: a Flow Map stands still, and every reader has its grid; the frame needs no step.
+// readers: now; lost: a read-back for the CPU did not arrive.
+LIBERA_RUNTIME_CORE_API auto fluid2DNeedsStep(Fluid2DWork& work, const gpu::Fluid2DSettings& settings, std::uint32_t readers, bool lost) noexcept -> bool;
+
+// Adds the work of one frame. A delta of 0 starts a fluid that has not started: its textures show how it begins. Else it adds nothing.
+LIBERA_RUNTIME_CORE_API auto addFluid2DStep(Builder& builder, Fluid2DWork& work, const gpu::Fluid2DSettings& settings, const Fluid2DStep& input)
+    -> Fluid2DStepResult;
 
 } // namespace liberafx::gpu_work

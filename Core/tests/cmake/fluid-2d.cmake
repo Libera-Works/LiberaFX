@@ -22,3 +22,7 @@ endif()
 add_test(NAME liberafx_fluid2d_water_tests COMMAND liberafx_fluid2d_water_tests)
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_fluid2d_contract_fixture_tests)
+
+add_executable(liberafx_gpu_work_fluid2d_tests tests/Gpu/GpuWorkFluid2DTests.cpp)
+target_link_libraries(liberafx_gpu_work_fluid2d_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_gpu_work_fluid2d_tests COMMAND liberafx_gpu_work_fluid2d_tests)
