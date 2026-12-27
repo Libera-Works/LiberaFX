@@ -94,12 +94,11 @@ def _probe(ci: Ci, candidate: Candidate, commit: str, items: list[Item], step: P
         waiting = unknown
 
 
-def _suspect(selections: list[dict], item: Item) -> tuple[int, str]:
+def _suspects(selections: list[dict], item: Item) -> tuple[list[int], str]:
     """The feature graph's guess among the requests that can still be the cause: which one selects this test by its own files (3),
-    through a feature that depends on them (2), or because it runs every test of the kind (1). The first of the best, and why;
-    0 without any."""
-    best = best_score = 0
-    best_text = ''
+    through a feature that depends on them (2), or because it runs every test of the kind (1). All of the best, and why the
+    first is one."""
+    best, best_score, best_text = [], 0, ''
     for index in range(item.low + 1, item.high + 1):
         selection, score, text = selections[index - 1], 0, ''
         for test in item.tests:
@@ -114,7 +113,9 @@ def _suspect(selections: list[dict], item: Item) -> tuple[int, str]:
             if not score and (test in selection['tests'] or tests.every(test) in selection['tests']):
                 score, text = 1, f'{test} <- this change selects it without naming a feature'
         if score > best_score:
-            best, best_score, best_text = index, score, text
+            best, best_score, best_text = [index], score, text
+        elif score and score == best_score:
+            best.append(index)
     return best, best_text
 
 
@@ -140,13 +141,15 @@ def find_causes(ci: Ci, candidate: Candidate, items: list[Item], folder: RunFold
         build.set_worktree(ci, candidate.commit, folder.path)   # the newest feature graph names the most
         selections = [tests.select(ci, step.before, step.commit) if step.before != step.commit else {'tests': [], 'why': []} for step in steps]
         for item in rest:
-            index, why = _suspect(selections, item)
-            if index:
-                item.guess = f"request {steps[index - 1].request['id']}: {why}"
+            suspects, why = _suspects(selections, item)
+            if suspects:
+                item.guess = f"request {steps[suspects[0] - 1].request['id']}: {why}"
     while open_items := [item for item in rest if item.high - item.low > 1]:
         item = open_items[0]
-        index, _ = _suspect(selections, item)
-        # The pair around the suspect first; a wrong guess moves the bounds past it, and without one the rest is halved.
+        suspects, _ = _suspects(selections, item)
+        # The pair around the suspect first; a wrong guess moves the bounds past it. Several that are as likely are halved, and
+        # without any the rest is.
+        index = suspects[len(suspects) // 2] if suspects else 0
         at = index - 1 if index and index - 1 > item.low else index if index and index < item.high else (item.low + item.high) // 2
         inside = [other for other in open_items if other.low < at < other.high]
         fails = _probe(ci, candidate, steps[at - 1].commit, inside, folder.step(f'first-{at}'), base_text + _with(candidate, at), items)

@@ -108,7 +108,8 @@ Only failed tests are run again. For each failed test:
 2. **The batch head alone.** It fails there too: *not from any request*.
 3. **Which request.** The candidate is a row of prefixes: head, head + r1, head + r1 + r2, ... The test passes on the first and fails on
    the last, so there is one request where it turns. The feature graph names the suspect (failed test, feature, files, request) and the
-   prefixes just before and with that request are tried first. A wrong guess only narrows the search, which then halves the rest. The
+   prefixes just before and with that request are tried first. A wrong guess only narrows the search, which then halves the rest;
+   requests that are equally likely are halved too. The
    result is always a pair: *passes without this request, fails with it*, everything else equal.
 
 A failure that only two requests make together is found the same way and goes to the later one; the result names what it was tested on.

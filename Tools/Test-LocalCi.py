@@ -150,6 +150,19 @@ def one_of_three_is_bad(world: World) -> None:
     check(world.head() != head and world.in_batch('features/b.txt') == 'fine', 'the good ones land without the bad one')
 
 
+def equally_likely_requests_are_halved(world: World) -> None:
+    """Eight requests on top of each other that all name the test: one after the other would take six runs."""
+    names, below = [f'change{number}' for number in range(1, 9)], BATCH
+    for number, name in enumerate(names, 1):
+        world.change(name, {'features/a.txt': f"{'BROKEN' if number >= 6 else 'better'} {number}\n"}, below)
+        below = name
+    requests = [world.submit(name) for name in names]
+    world.run_once()
+    world.is_state(green=tuple(requests[:5]), failed=requests[5], blocked=tuple(requests[6:]))
+    steps = [name for name in steps_of(world) if name.startswith('first-')]
+    check(steps == ['first-4', 'first-6', 'first-5'], f'the search takes the half each time: {steps}')
+
+
 def rejected_during_the_search(world: World) -> None:
     world.config(collectMinutes=0, retest='all')
     world.change('one', {'features/a.txt': BETTER})
@@ -1572,7 +1585,7 @@ def the_scripts_change(world: World) -> None:
 
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
-    conflict_at_submit, a_merge_commit_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, a_gap_at_submit, the_real_check_apart, called_from_another_checkout, the_check_breaks,
+    conflict_at_submit, a_merge_commit_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, equally_likely_requests_are_halved, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, a_gap_at_submit, the_real_check_apart, called_from_another_checkout, the_check_breaks,
     a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, new_tests_run, names_of_new_tests, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, a_skip_fails_alone_too, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
@@ -1624,6 +1637,7 @@ MUTATIONS = [
     ('isolate', "[*candidate.steps, *candidate.conflicts]}", "[]}", a_repair_during_the_run, 'a repair that stands on a request of the candidate is not taken'),
     ('runner', "                self.earlier = notes\n                self.repaired", "                self.repaired", a_repair_during_the_search, 'what the search had found is lost'),
     ('isolate', "if other.key in fails:", "if other.key not in fails:", clash_and_new_test, 'the search goes the wrong way'),
+    ('isolate', "suspects[len(suspects) // 2]", "suspects[0]", equally_likely_requests_are_halved, 'the search tries one request after the other'),
     ('isolate', "if git.test_exists(ci, commit, test) or", "if True or", clash_and_new_test, 'a test that is not there yet is run'),
     ('isolate', "if _BROKEN in last.gaps:", "if False:", the_check_breaks, 'a hiccup of the check blames a request'),
     ('isolate', "gaps or [_BROKEN] if code", "gaps if code", the_check_breaks, 'a check that breaks passes'),
