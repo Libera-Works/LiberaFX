@@ -14,6 +14,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuParametersParameters, )
     SHADER_PARAMETER(FUintVector4, LiberaGpuParametersInfo)
     SHADER_PARAMETER_ARRAY(FUintVector4, LiberaGpuParametersOffsets, [9])
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuParametersValues, [36])
+    SHADER_PARAMETER(uint32, Ld309a2e5LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuParametersStage, FLiberaGpuParametersParameters)

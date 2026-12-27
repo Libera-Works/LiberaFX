@@ -17,6 +17,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuRenderBatchParameters, )
     SHADER_PARAMETER(FVector4f, LiberaGpuRenderBatchViewProjection)
     SHADER_PARAMETER(uint32, LiberaGpuRenderBatchPositionSlot)
     SHADER_PARAMETER(uint32, LiberaGpuRenderBatchParticleLayout)
+    SHADER_PARAMETER(uint32, L38d83906LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuRenderBatchStage, FLiberaGpuRenderBatchParameters)

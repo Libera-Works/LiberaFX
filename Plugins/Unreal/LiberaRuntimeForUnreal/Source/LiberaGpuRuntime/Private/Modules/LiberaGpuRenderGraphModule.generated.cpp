@@ -20,6 +20,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuRenderParameters, )
     SHADER_PARAMETER(float, LiberaGpuRenderFinishProgress)
     SHADER_PARAMETER(FVector4f, LiberaGpuRenderViewProjection)
     SHADER_PARAMETER(uint32, LiberaGpuRenderParticleLayout)
+    SHADER_PARAMETER(uint32, Lf4df4bdaLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuRenderStage, FLiberaGpuRenderParameters)

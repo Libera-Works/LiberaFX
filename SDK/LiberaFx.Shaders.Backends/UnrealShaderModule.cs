@@ -9,6 +9,20 @@ namespace LiberaFx.Shaders.Backends;
 /// </summary>
 internal static class UnrealShaderModule
 {
+    /// <summary>
+    /// A name that changes with the names, types and order of a struct's members (their text, as it is written). Unreal's cache of compiled
+    /// shaders knows a parameter struct by a hash that takes only the first half of each member's name
+    /// (FShaderParametersMetadata::FMember::HashLayout counts characters as bytes, 5.8 and 5.9). Two members of one type and length that change
+    /// places, such as ParticleBase and OutputStride, would get the shader compiled before, which reads them the old way round. The first half
+    /// of this name is the key.
+    /// </summary>
+    internal static string LayoutKey(string members)
+    {
+        var hash = 2166136261u; // FNV-1a
+        foreach (var character in members) hash = unchecked((hash ^ character) * 16777619u);
+        return $"L{hash:x8}LayoutKey";
+    }
+
     public static string Write(ShaderModule module, ShaderProfileOutput output, ShaderEmitContext context)
     {
         var prefix = module.Prefix;
@@ -18,6 +32,7 @@ internal static class UnrealShaderModule
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append("#include \"../LiberaGpuWork.h\"\n#include \"../LiberaGpuStages.h\"\n#include \"ShaderParameterStruct.h\"\n\n");
         text.Append($"BEGIN_SHADER_PARAMETER_STRUCT({parameters}, )\n");
+        var members = text.Length;
         foreach (var resource in module.Resources)
             text.Append(resource.Kind switch
             {
@@ -38,6 +53,8 @@ internal static class UnrealShaderModule
                 : $"    SHADER_PARAMETER({type}, {prefix}{constant.Name})\n");
             copies.Append($"            {{STRUCT_OFFSET(FParameters, {prefix}{constant.Name}), {constant.Offset}, {constant.Bytes}}},\n");
         }
+        var key = LayoutKey(text.ToString(members, text.Length - members)); // before the Append, which writes its line piece by piece
+        text.Append($"    SHADER_PARAMETER(uint32, {key}) // no shader reads it: UnrealShaderModule.LayoutKey\n");
         text.Append("END_SHADER_PARAMETER_STRUCT()\n\n");
         text.Append($"LIBERA_GPU_STAGE_PASS(F{prefix}Stage, {parameters})\n\n");
         foreach (var kernel in module.Kernels) text.Append($"LIBERA_GPU_WORK_KERNEL({prefix}, {kernel.Name}, \"{virtualPath}\")\n");

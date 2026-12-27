@@ -159,9 +159,38 @@ internal static partial class ShaderSdkTests
         Require(stale.Count == 0, "Committed shaders match the modules. Run: LiberaFxConverter shaders\n" + string.Join("\n", stale));
 
         LineEnds(root);
+        LayoutKeys(listed.Select(item => (item.Module, item.Output)));
         var raster = Raster(root);
         CompileHlsl(shaders.Concat(raster).ToArray());
         Console.WriteLine("Shader SDK tests passed.");
+    }
+
+    // #574: Unreal's cache of compiled shaders takes only the first half of each member's name (UnrealShaderModule.LayoutKey). Two members that
+    // change places must give another struct to that hash too, or the shader compiled before reads them the old way round without a word.
+    private static void LayoutKeys(IEnumerable<(ShaderModule Module, ShaderOutput Output)> modules)
+    {
+        var output = new ShaderProfileOutput("Shaders/Private/Test.usf", ModulePath: "Test.generated.cpp");
+        // What the engine's hash sees of a struct: macro, type, length and first half of each name.
+        string Seen(ShaderModule module, bool key)
+        {
+            var text = UnrealShaderModule.Write(module, output, ShaderEmitContext.Current);
+            var lines = Regex.Matches(text, @"^    SHADER_PARAMETER(\w*)\((.+), (\w+)(, \[\d+\])?\)", RegexOptions.Multiline);
+            return string.Join("\n", lines.Where(line => key || !line.Groups[3].Value.EndsWith("LayoutKey", StringComparison.Ordinal))
+                .Select(line => $"{line.Groups[1]} {line.Groups[2]} {line.Groups[3].Length} {line.Groups[3].Value[..(line.Groups[3].Length / 2)]}{line.Groups[4]}"));
+        }
+        var any = modules.First().Module with { Prefix = "LiberaGpuMetaball" };
+        ShaderConstant one = new("ParticleBase", "uint"), two = new("OutputStride", "uint");
+        ShaderResource left = new("SourceLeft", ShaderResourceKind.Buffer, "uint"), right = new("SourceNext", ShaderResourceKind.Buffer, "uint");
+        var first = any with { Resources = [left, right], Constants = [one, two] };
+        foreach (var (moved, what) in new[] { (first with { Constants = [two, one] }, "constants"), (first with { Resources = [right, left] }, "buffers") })
+        {
+            Require(Seen(first, key: false) == Seen(moved, key: false), $"Two {what} of one type and length that change places look the same to Unreal's hash.");
+            Require(Seen(first, key: true) != Seen(moved, key: true), $"The layout key tells two orders of {what} apart.");
+        }
+        Require(Seen(first, key: true) == Seen(first with { Version = first.Version + 1 }, key: true), "The layout key depends on the members only.");
+        foreach (var (module, own) in modules)
+            Require(Regex.Matches(own.Sources[0].Content, @"^    SHADER_PARAMETER\(uint32, L[0-9a-f]{8}LayoutKey\)", RegexOptions.Multiline).Count == 1,
+                $"Unreal's module '{module.Id}' has one layout key.");
     }
 
     // A checkout has LF or CRLF; the generated files may not depend on it. What reaches a generated file is a module's own files and the

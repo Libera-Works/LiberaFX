@@ -16,6 +16,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuParticleSortParameters, )
     SHADER_PARAMETER(FUintVector4, LiberaGpuParticleSortInfo)
     SHADER_PARAMETER(FUintVector4, LiberaGpuParticleSortPass)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuParticleSortCamera, [2])
+    SHADER_PARAMETER(uint32, L59f80c40LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuParticleSortStage, FLiberaGpuParticleSortParameters)
