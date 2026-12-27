@@ -27,4 +27,25 @@ case are different names. `Editor/Models/Graph/NameId.cs` is the twin for the co
 
 The camera, the owner and the discontinuity (`FrameInputs`) are written by the index of their port, which is found once when the effect is loaded.
 
-Not built yet: numbers that the game can keep for its own calls, and numbers for names that several effects share (Point Sets, targets, tags).
+## The game gets the number once
+
+A game that calls an effect in every frame gets the number of the name once, and gives the number instead of the text.
+
+- **The number is the `NameId`, not the index of a port.** It needs no effect, it is the same for every effect, and it stays right when a
+  package is loaded again. An index would be a little faster, but after a reload it could point to another port and nobody would notice.
+- **One path.** The calls by text make the number and go on as the calls by number. So there is one set of rules, and an unknown number has the
+  result of an unknown name. 0, a default name and an empty text are "no name": *NodeNotFound*, and a Stop with it stops at once.
+- **An unknown text can have the number of a port.** Then the call reaches that port. The check at the export and at the load is only for the
+  names of one program; for a text of the game the chance is about 1 in 2^64 for each name.
+- **What has it:** set, get and clear a property, send a Signal, stop with a Signal; for an effect and for one spawned instance. Globals have
+  had their ids before.
+- **C ABI:** `libera_name_id`, and `..._by_id` beside each call by name. Core's own functions take a `NameId`, and a text becomes one on its way in.
+- **Unity:** `LiberaFxName`, a readonly struct with the text and the number, for a static field. No implicit conversion from a string: it would
+  hide the calculation in every call.
+- **Unreal:** `FLiberaName`, a struct for C++ and Blueprint. It calculates the number when the text is set or loaded, and saves only the text.
+  C++ has overloads. Blueprint has nodes for Set Property and Send Signal only, to keep the list of nodes short.
+- **Godot:** `LiberaFxEffect.name_id("Speed")` gives an `int`, and the methods that take it end in `_id`, because GDScript has no overloads.
+  A log message can show only the number.
+
+Not built yet: numbers for names that several effects share (Point Sets, slots of bones, targets, tags). They need their own rule for two names
+with one number.

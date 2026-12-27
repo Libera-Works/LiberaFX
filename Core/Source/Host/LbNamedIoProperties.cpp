@@ -131,7 +131,7 @@ auto NamedIo::Impl::publishProperties() noexcept -> Result
     return Result::Ok;
 }
 
-auto NamedIo::setProperty(const char* name, const double* values, std::size_t width) noexcept -> Result
+auto NamedIo::setProperty(NameId name, const double* values, std::size_t width) noexcept -> Result
 {
     if (impl_->executing)
     {
@@ -221,7 +221,7 @@ auto NamedIo::Impl::readProperty(const named_io_detail::Port& port, std::array<d
     return Result::Ok;
 }
 
-auto NamedIo::property(const char* name, double values[16], std::uint8_t& width) const noexcept -> Result
+auto NamedIo::property(NameId name, double values[16], std::uint8_t& width) const noexcept -> Result
 {
     if (impl_->executing)
     {
@@ -246,7 +246,7 @@ auto NamedIo::property(const char* name, double values[16], std::uint8_t& width)
     return result;
 }
 
-auto NamedIo::clearProperty(const char* name, const Program& program) noexcept -> Result
+auto NamedIo::clearProperty(NameId name, const Program& program) noexcept -> Result
 {
     if (impl_->executing)
     {
@@ -283,7 +283,7 @@ auto NamedIo::clearProperty(const char* name, const Program& program) noexcept -
     return result;
 }
 
-auto NamedIo::setStartProperty(const char* name, const double* values, std::size_t width, const Program& program) noexcept
+auto NamedIo::setStartProperty(NameId name, const double* values, std::size_t width, const Program& program) noexcept
     -> Result
 {
     if (impl_->executing) return Result::Busy;
@@ -309,7 +309,7 @@ void NamedIo::editProperty(const std::uint8_t nodeId[16], std::uint8_t component
             const auto lane = row * rowWidth + component;
             port.edited[lane] = value;
             port.editedLanes = static_cast<std::uint16_t>(port.editedLanes | 1u << lane);
-            if (port.hasStart && !port.fromGame) (void)clearProperty(port.name.c_str(), program);
+            if (port.hasStart && !port.fromGame) (void)clearProperty(impl_->idOf(port), program);
             return;
         }
     }
@@ -343,7 +343,7 @@ auto NamedIo::Impl::writeSignalValue(named_io_detail::Port& port, const double* 
     return result;
 }
 
-auto NamedIo::setSignalValue(const char* name, const double* values, std::size_t width) noexcept -> Result
+auto NamedIo::setSignalValue(NameId name, const double* values, std::size_t width) noexcept -> Result
 {
     if (impl_->executing)
     {
@@ -358,7 +358,7 @@ auto NamedIo::setSignalValue(const char* name, const double* values, std::size_t
     return value ? impl_->writeSignalValue(*value, values, width) : Result::InvalidValueType;
 }
 
-auto NamedIo::checkSignal(const char* name, const double* values, std::size_t width) const noexcept -> Result
+auto NamedIo::checkSignal(NameId name, const double* values, std::size_t width) const noexcept -> Result
 {
     auto signal = impl_->find(name, NamedIoKind::InputSignal);
     if (!signal)

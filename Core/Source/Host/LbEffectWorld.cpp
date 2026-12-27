@@ -933,7 +933,7 @@ Result EffectWorld::findByGameTags(const GameTagQuery &query, SpawnableHost **ho
     return Result::Ok;
 }
 
-Result EffectWorld::applyGameTagOperation(const GameTagQuery &query, GameTagOperation operation, const char *signal,
+Result EffectWorld::applyGameTagOperation(const GameTagQuery &query, GameTagOperation operation, NameId signal,
                                           GameTagOperationResult &out) noexcept
 {
     out = {};

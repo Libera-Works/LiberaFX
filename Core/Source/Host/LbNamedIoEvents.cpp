@@ -127,7 +127,7 @@ auto NamedIo::observeSignal(void* context, const std::uint8_t nodeId[16]) noexce
     return Result::Ok;
 }
 
-auto NamedIo::emitSignal(const char* name) noexcept -> Result
+auto NamedIo::emitSignal(NameId name) noexcept -> Result
 {
     if (!impl_->dispatching)
     {

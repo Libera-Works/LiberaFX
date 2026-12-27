@@ -10,6 +10,7 @@
 
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbNameId.h"
 
 #include <array>
 #include <cstddef>
@@ -100,7 +101,7 @@ public:
     // An Output Property of the effect that sent it, as it was then (docs/design/game-api.md §8); effect coordinates, a World
     // value absolute. Until the first advance of its world after nextSignal gave the event. NodeNotFound: no such Output
     // Property. NotReady: that advance has begun. QueueRejected: too many were unread.
-    Result signalProperty(const GlobalSignalEvent& signal, const char* name, double values[16], std::uint8_t& width,
+    Result signalProperty(const GlobalSignalEvent& signal, NameId name, double values[16], std::uint8_t& width,
                           EventPropertyPort* port = nullptr) const noexcept;
     GlobalGameIoStatistics statistics() const noexcept;
 

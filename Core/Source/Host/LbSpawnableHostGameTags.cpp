@@ -55,7 +55,7 @@ void SpawnableHost::Impl::resetGameState() noexcept
     gameTags.resize(packageGameTags.size()); // the package's tags come first and are never changed
     gameHidden = false;
     gameFrozen = false;
-    stopSignalSent.clear();
+    stopSignalSent = {};
 }
 
 auto SpawnableHost::setGameTags(const char *const *tags, std::size_t count) noexcept -> Result
@@ -121,7 +121,7 @@ auto SpawnableHost::frozen() const noexcept -> bool { return impl_->gameFrozen; 
 
 auto SpawnableHost::stopped() const noexcept -> bool { return impl_->rootScope.stopped; }
 
-auto SpawnableHost::stopWithSignal(const char *signal, StopOutcome &outcome) noexcept -> Result
+auto SpawnableHost::stopWithSignal(NameId signal, StopOutcome &outcome) noexcept -> Result
 {
     auto &host = *impl_;
     outcome = StopOutcome::Killed;
@@ -130,10 +130,9 @@ auto SpawnableHost::stopWithSignal(const char *signal, StopOutcome &outcome) noe
         outcome = StopOutcome::AlreadySignalled;
         return Result::Ok;
     }
-    const auto named = signal && *signal;
     // Only a Signal input without a value can be sent by name alone; any other answer means the effect has no way to
     // hear it, so it is killed.
-    const auto listens = named && host.gameIo && host.gameIo->checkSignal(signal, nullptr, 0) == Result::Ok;
+    const auto listens = signal && host.gameIo && host.gameIo->checkSignal(signal, nullptr, 0) == Result::Ok;
     if (!listens) return stop();
     if (host.stopSignalSent == signal)
     {
@@ -150,20 +149,14 @@ auto SpawnableHost::stopWithSignal(const char *signal, StopOutcome &outcome) noe
     // #290: with the event queue full the Signal was heard; the next advance finishes its work.
     // An effect that cannot take it (not started, or failed) cannot decide its own end either: it is killed.
     if (result != Result::Ok && result != Result::QueueRejected) return stop();
-    try
-    {
-        host.stopSignalSent = signal;
-    }
-    catch (...)
-    {
-    }
+    host.stopSignalSent = signal;
     outcome = StopOutcome::Signalled;
     return Result::Ok;
 }
 
 void SpawnableHost::linkEffectWorld(EffectWorld *world) noexcept { impl_->effectWorld = world; }
 auto SpawnableHost::linkedEffectWorld() const noexcept -> EffectWorld * { return impl_->effectWorld; }
-Result SpawnableHost::applyGameTagOperation(GameTagOperation operation, const char* signal,
+Result SpawnableHost::applyGameTagOperation(GameTagOperation operation, NameId signal,
                                            StopOutcome& outcome) noexcept
 {
     outcome = StopOutcome::AlreadySignalled;

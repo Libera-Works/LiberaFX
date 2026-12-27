@@ -303,24 +303,32 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_dispatch_signal(
       true);
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal(
-    LiberaSpawnableHostHandle host, const char *name) {
-  if (!name)
-    return LIBERA_INVALID_ARGUMENT;
+uint64_t LIBERA_INTEROP_CALL libera_name_id(const char *name, uint64_t length) {
+  return name ? liberafx::NameId(std::string_view(name, static_cast<std::size_t>(length))).value : 0;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId) {
   return guardedSpawnable(
       host,
       [&]() -> LiberaResult {
         auto native = findSpawnableHost(host);
-        return native ? toLiberaResult(native->fireGameSignal(name))
+        return native ? toLiberaResult(native->fireGameSignal(liberafx::NameId::of(nameId)))
                       : LIBERA_INVALID_HANDLE;
       },
       true);
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value(
-    LiberaSpawnableHostHandle host, const char *name, uint32_t kind,
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal(
+    LiberaSpawnableHostHandle host, const char *name) {
+  return name ? libera_spawnable_host_fire_game_signal_by_id(host, liberafx::NameId(name).value)
+              : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId, uint32_t kind,
     const double *values, uint32_t width) {
-  if (!name || (kind != LIBERA_SIGNAL_VALUE_NUMERIC && !liberafx::hostSpatialKind(static_cast<liberafx::SpatialValueKind>(kind))))
+  if (kind != LIBERA_SIGNAL_VALUE_NUMERIC && !liberafx::hostSpatialKind(static_cast<liberafx::SpatialValueKind>(kind)))
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(
       host,
@@ -330,49 +338,73 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value(
           return LIBERA_INVALID_HANDLE;
         return toLiberaResult(
             kind == LIBERA_SIGNAL_VALUE_NUMERIC
-                ? native->fireGameSignal(name, values, width)
+                ? native->fireGameSignal(liberafx::NameId::of(nameId), values, width)
                 : native->fireGameSpatialSignal(
-                      name, static_cast<liberafx::SpatialValueKind>(kind),
+                      liberafx::NameId::of(nameId), static_cast<liberafx::SpatialValueKind>(kind),
                       values, width));
       },
       true);
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property(
-    LiberaSpawnableHostHandle host, const char *name, const double *values,
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value(
+    LiberaSpawnableHostHandle host, const char *name, uint32_t kind,
+    const double *values, uint32_t width) {
+  return name ? libera_spawnable_host_fire_game_signal_value_by_id(host, liberafx::NameId(name).value, kind, values, width)
+              : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId, const double *values,
     uint32_t width) {
-  if (!name || (width && !values))
+  if (width && !values)
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);
-    return native ? toLiberaResult(native->setGameProperty(name, values, width))
+    return native ? toLiberaResult(native->setGameProperty(liberafx::NameId::of(nameId), values, width))
                   : LIBERA_INVALID_HANDLE;
   });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_game_property(
-    LiberaSpawnableHostHandle host, const char *name, double values[16], uint32_t *outWidth) {
-  if (!name || !values || !outWidth)
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property(
+    LiberaSpawnableHostHandle host, const char *name, const double *values,
+    uint32_t width) {
+  return name ? libera_spawnable_host_set_game_property_by_id(host, liberafx::NameId(name).value, values, width)
+              : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_game_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId, double values[16], uint32_t *outWidth) {
+  if (!values || !outWidth)
     return LIBERA_INVALID_ARGUMENT;
   *outWidth = 0;
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);
     if (!native) return LIBERA_INVALID_HANDLE;
     auto width = std::uint8_t{};
-    const auto result = native->gameProperty(name, values, width);
+    const auto result = native->gameProperty(liberafx::NameId::of(nameId), values, width);
     if (result == liberafx::Result::Ok) *outWidth = width;
     return toLiberaResult(result);
   });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_clear_game_property(
-    LiberaSpawnableHostHandle host, const char *name) {
-  if (!name)
-    return LIBERA_INVALID_ARGUMENT;
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_game_property(
+    LiberaSpawnableHostHandle host, const char *name, double values[16], uint32_t *outWidth) {
+  return name ? libera_spawnable_host_get_game_property_by_id(host, liberafx::NameId(name).value, values, outWidth)
+              : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_clear_game_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId) {
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);
-    return native ? toLiberaResult(native->clearGameProperty(name)) : LIBERA_INVALID_HANDLE;
+    return native ? toLiberaResult(native->clearGameProperty(liberafx::NameId::of(nameId))) : LIBERA_INVALID_HANDLE;
   });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_clear_game_property(
+    LiberaSpawnableHostHandle host, const char *name) {
+  return name ? libera_spawnable_host_clear_game_property_by_id(host, liberafx::NameId(name).value)
+              : LIBERA_INVALID_ARGUMENT;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_start_game_property(
@@ -498,11 +530,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_target(
   });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_instance_property(
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_instance_property_by_id(
     LiberaSpawnableHostHandle host, uint64_t generation,
     const uint8_t containerId[16], LiberaGeneratorInstance instance,
-    const char *name, const double *values, uint32_t width) {
-  if (!containerId || !name || !values)
+    uint64_t nameId, const double *values, uint32_t width) {
+  if (!containerId || !values)
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);
@@ -514,15 +546,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_instance_property(
     std::memcpy(target.scope.containerId, containerId, 16);
     target.scope.instanceId = instance;
     return toLiberaResult(
-        native->setInstanceProperty(target, name, values, width));
+        native->setInstanceProperty(target, liberafx::NameId::of(nameId), values, width));
   });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_instance_property(
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_instance_property(
     LiberaSpawnableHostHandle host, uint64_t generation,
     const uint8_t containerId[16], LiberaGeneratorInstance instance,
-    const char *name, double values[16], uint32_t *outWidth) {
-  if (!containerId || !name || !values || !outWidth)
+    const char *name, const double *values, uint32_t width) {
+  return name ? libera_spawnable_host_set_instance_property_by_id(host, generation, containerId, instance,
+                    liberafx::NameId(name).value, values, width)
+              : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_instance_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t generation,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance,
+    uint64_t nameId, double values[16], uint32_t *outWidth) {
+  if (!containerId || !values || !outWidth)
     return LIBERA_INVALID_ARGUMENT;
   *outWidth = 0;
   return guardedSpawnable(host, [&]() -> LiberaResult {
@@ -535,18 +576,27 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_instance_property(
     std::memcpy(target.scope.containerId, containerId, 16);
     target.scope.instanceId = instance;
     auto width = uint8_t{};
-    auto result = native->instanceProperty(target, name, values, width);
+    auto result = native->instanceProperty(target, liberafx::NameId::of(nameId), values, width);
     if (result == liberafx::Result::Ok)
       *outWidth = width;
     return toLiberaResult(result);
   });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal(
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_instance_property(
     LiberaSpawnableHostHandle host, uint64_t generation,
     const uint8_t containerId[16], LiberaGeneratorInstance instance,
-    const char *name) {
-  if (!containerId || !name)
+    const char *name, double values[16], uint32_t *outWidth) {
+  return name ? libera_spawnable_host_get_instance_property_by_id(host, generation, containerId, instance,
+                    liberafx::NameId(name).value, values, outWidth)
+              : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_by_id(
+    LiberaSpawnableHostHandle host, uint64_t generation,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance,
+    uint64_t nameId) {
+  if (!containerId)
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(
       host,
@@ -559,16 +609,25 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal(
         target.scope.kind = liberafx::SpawnableScopeKind::Instance;
         std::memcpy(target.scope.containerId, containerId, 16);
         target.scope.instanceId = instance;
-        return toLiberaResult(native->fireInstanceSignal(target, name));
+        return toLiberaResult(native->fireInstanceSignal(target, liberafx::NameId::of(nameId)));
       },
       true);
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_value(
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal(
     LiberaSpawnableHostHandle host, uint64_t generation,
     const uint8_t containerId[16], LiberaGeneratorInstance instance,
-    const char *name, uint32_t kind, const double *values, uint32_t width) {
-  if (!containerId || !name || (kind != LIBERA_SIGNAL_VALUE_NUMERIC && !liberafx::hostSpatialKind(static_cast<liberafx::SpatialValueKind>(kind))))
+    const char *name) {
+  return name ? libera_spawnable_host_fire_instance_signal_by_id(host, generation, containerId, instance,
+                    liberafx::NameId(name).value)
+              : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_value_by_id(
+    LiberaSpawnableHostHandle host, uint64_t generation,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance,
+    uint64_t nameId, uint32_t kind, const double *values, uint32_t width) {
+  if (!containerId || (kind != LIBERA_SIGNAL_VALUE_NUMERIC && !liberafx::hostSpatialKind(static_cast<liberafx::SpatialValueKind>(kind))))
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(
       host,
@@ -582,10 +641,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_valu
         std::memcpy(target.scope.containerId, containerId, 16);
         target.scope.instanceId = instance;
         return toLiberaResult(native->fireInstanceSignal(
-            target, name, values, width,
+            target, liberafx::NameId::of(nameId), values, width,
             kind == LIBERA_SIGNAL_VALUE_NUMERIC ? -1 : static_cast<int>(kind)));
       },
       true);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_value(
+    LiberaSpawnableHostHandle host, uint64_t generation,
+    const uint8_t containerId[16], LiberaGeneratorInstance instance,
+    const char *name, uint32_t kind, const double *values, uint32_t width) {
+  return name ? libera_spawnable_host_fire_instance_signal_value_by_id(host, generation, containerId, instance,
+                    liberafx::NameId(name).value, kind, values, width)
+              : LIBERA_INVALID_ARGUMENT;
 }
 
 LiberaResult LIBERA_INTEROP_CALL

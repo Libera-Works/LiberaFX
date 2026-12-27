@@ -16,6 +16,7 @@
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Host/LbJobScheduler.h"
 #include "liberafx/engine/Host/LbThreads.h"
+#include "liberafx/engine/Math/LbNameId.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -237,33 +238,33 @@ public:
     // emitter. `system`: the GPU program's node id. False, and all zero, when they are not spread.
     bool gpuBirthSpread(const SpawnableScope& scope, const std::uint8_t system[16], std::uint32_t step, float out[32]) const noexcept;
     Result dispatchSignal(const std::uint8_t nodeId[16]);
-    Result fireGameSignal(const char* name);
+    Result fireGameSignal(NameId name);
     // #196: fires an Input Signal that carries a value (width = its type's: 1, 2, 3, 4 or 16), in effect
     // coordinates. The value is written first, so what the signal starts reads this firing's value. A valued
     // signal fired without a value, or a value for a signal without one, is InvalidValueType.
-    Result fireGameSignal(const char* name, const double* values, std::size_t width);
+    Result fireGameSignal(NameId name, const double* values, std::size_t width);
     // #196: the same with an engine value converted once by the coordinate basis (as setGameSpatialProperty).
-    Result fireGameSpatialSignal(const char* name, SpatialValueKind kind, const double* values, std::size_t width);
+    Result fireGameSpatialSignal(NameId name, SpatialValueKind kind, const double* values, std::size_t width);
     // Also before the start step, which then reads it.
-    Result setGameProperty(const char* name, const double* values, std::size_t width);
+    Result setGameProperty(NameId name, const double* values, std::size_t width);
     // #290: a root property in effect coordinates. An Input Property: the value that holds now, the game's or else the
     // package's. An Output Property: the last completed step's (NotReady before the start). NotReady once stopped.
-    Result gameProperty(const char* name, double values[16], std::uint8_t& width) const;
+    Result gameProperty(NameId name, double values[16], std::uint8_t& width) const;
     // #290: what the package declares for the value of that name, a property's or a valued Signal's (isWorld: it is a place
     // in the world), or null. Valid as long as the host.
-    const NamedIoPort* gameValuePort(const char* name) const noexcept;
+    const NamedIoPort* gameValuePort(NameId name) const noexcept;
     // Back to the value of the placed effect (setStartGameProperty) or else the package's, read by the next step.
-    Result clearGameProperty(const char* name);
+    Result clearGameProperty(NameId name);
     // #424: the value this placed effect gives an Input Property in place of the package's Initial value; null: the package's
     // again. It holds until the game sets one. PackageGameIoPort::settable says which properties take one.
-    Result setStartGameProperty(const char* name, const double* values, std::size_t width);
-    Result setInstanceProperty(const SpawnableDebugTarget& target, const char* name,
+    Result setStartGameProperty(NameId name, const double* values, std::size_t width);
+    Result setInstanceProperty(const SpawnableDebugTarget& target, NameId name,
                                const double* values, std::size_t width);
-    Result instanceProperty(const SpawnableDebugTarget& target, const char* name,
+    Result instanceProperty(const SpawnableDebugTarget& target, NameId name,
                             double values[16], std::uint8_t& width);
-    Result fireInstanceSignal(const SpawnableDebugTarget& target, const char* name);
+    Result fireInstanceSignal(const SpawnableDebugTarget& target, NameId name);
     // #196: an Instance Input Signal with a value (effect coordinates; spatialKind < 0 means no conversion).
-    Result fireInstanceSignal(const SpawnableDebugTarget& target, const char* name, const double* values,
+    Result fireInstanceSignal(const SpawnableDebugTarget& target, NameId name, const double* values,
                               std::size_t width, int spatialKind = -1);
     Result instancePortName(const std::uint8_t containerId[16], std::size_t index,
                             const char*& name) const noexcept;
@@ -360,7 +361,7 @@ public:
     Result fieldOrigin(const SpawnableScope& scope, double out[3]) const noexcept;
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
-    Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);
+    Result setGameSpatialProperty(NameId name, SpatialValueKind kind, const double* values, std::size_t width);
     Result setHostQuality(const HostQualitySnapshot& snapshot);
     // The last snapshot setHostQuality accepted (Unprovided before the first). Owner thread, between
     // advances: engines pass it to Render Graph evaluators so Scalability follows the same tier (#109).
@@ -413,11 +414,11 @@ public:
     EffectWorld* linkedEffectWorld() const noexcept;
     // Stop with an optional Signal name (GameTagOperation::Stop): see StopOutcome. An effect that cannot take the
     // Signal (not started, failed) is killed. NotReady once stopped or finished.
-    Result stopWithSignal(const char* signal, StopOutcome& outcome) noexcept;
+    Result stopWithSignal(NameId signal, StopOutcome& outcome) noexcept;
     // One game-tag operation on this instance (what EffectWorld::applyGameTagOperation does to each match, and what an
     // engine does to a player it found): Hide hides, HideAndFreeze hides and freezes, Show shows and thaws, Stop is
     // stopWithSignal (Ok with nothing done, outcome AlreadySignalled, once stopped or finished).
-    Result applyGameTagOperation(GameTagOperation operation, const char* signal, StopOutcome& outcome) noexcept;
+    Result applyGameTagOperation(GameTagOperation operation, NameId signal, StopOutcome& outcome) noexcept;
     // What the instance costs the budget now: [0] 1, [1] live CPU particles of every scope, [2] the GPU particle slots
     // the engine last reported (EngineStatistics::gpuCapacity). Owner thread, between advances.
     std::array<std::uint64_t, kLbBudgetCostCount> budgetCosts() const noexcept;
@@ -492,7 +493,7 @@ public:
     // Instance Output Signal its instance's. As NamedIo::property gives values. Until the first advance after the event was
     // taken. NodeNotFound: no such Output Property. NotReady: the effect has advanced since. QueueRejected: too many were
     // unread (StatisticsCounter::SignalPropertyDrops). InvalidArgument: not the event of an Output Signal.
-    Result eventProperty(const NamedIoEvent& event, const char* name, double values[16], std::uint8_t& width,
+    Result eventProperty(const NamedIoEvent& event, NameId name, double values[16], std::uint8_t& width,
                          EventPropertyPort* port = nullptr) const noexcept;
     // The names that this effect's Output Signal events can have, one per line, each once: the effect's own, then those of
     // its Spawnable Groups' instances. Not the global ones, which go to GlobalGameIo.
@@ -740,11 +741,12 @@ private:
     Result forceTerminateImpl(const SpawnableScope& scope);
     Result dispatchSignalImpl(const std::uint8_t nodeId[16]);
     Result notifyEndRequestImpl(const SpawnableScope& scope, const std::uint8_t nodeId[16]);
-    Result setGamePropertyImpl(const char* name, const double* values, std::size_t width);
+    Result setGamePropertyImpl(NameId name, const double* values, std::size_t width);
     // #593: the Input Property at an index in the package's gameIoPorts.
     Result setGamePropertyAt(std::uint32_t port, const double* values, std::size_t width);
-    // name null: the Input Signal at index port, whose value was checked (#290, a global one).
-    Result fireGameSignalImpl(const char* name, const double* values, std::size_t width, std::size_t port = 0);
+    // port: the Input Signal at that index, whose value was checked (#290, a global one); the name does not count then.
+    Result fireGameSignalImpl(NameId name, const double* values, std::size_t width, std::size_t port = kLbByName);
+    static constexpr auto kLbByName = static_cast<std::size_t>(-1);
     Result setHostQualityImpl(const HostQualitySnapshot& snapshot);
     Result prepareForPoolReuse() noexcept;
     Result resetForPoolReuse() noexcept;

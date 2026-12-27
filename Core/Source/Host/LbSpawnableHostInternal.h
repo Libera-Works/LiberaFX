@@ -384,6 +384,7 @@ struct SpawnableHost::Impl final {
     const SpawnablePackageTemplate *data = nullptr;
     std::uint8_t depth = 1;
     Program program;
+    std::vector<NameId> portNames; // #593: of the program's Game I/O ports
     std::vector<CustomNodeBinding> bindings;
     spawnable_host_detail::SpawnCallbackContext spawnContext;
     std::vector<std::array<std::uint8_t, 16>> outputIds;
@@ -481,7 +482,7 @@ struct SpawnableHost::Impl final {
   void passSender(TemplateState *owner, std::uint64_t scopeTag) noexcept;
   auto markSender(std::uint64_t scopeTag) noexcept -> Result;
   void tellGone(const InstanceInfo &instance, GoneReason reason) noexcept;
-  std::string stopSignalSent;
+  NameId stopSignalSent;
   EffectWorld *effectWorld = nullptr;
   static auto readGameTags(const json::Value &root, std::vector<std::string> &out) -> Result;
   // #394: what the host reads from the package's render configurations, once for each EffectPlan (LbEffectPlan.cpp).
@@ -950,24 +951,13 @@ struct SpawnableHost::Impl final {
   }
 
   // A game-facing port (signal values excluded). With value, a signal's value port, if any (#196).
-  auto findPort(TemplateState &state, const char *name, NamedIoKind kind,
+  auto findPort(TemplateState &state, NameId name, NamedIoKind kind,
                 ProgramGameIoPort &out, ProgramGameIoPort *value = nullptr) const noexcept -> bool {
-    if (!name) {
-      return false;
-    }
-    auto length = std::size_t{};
-    while (length <= 128 && name[length]) {
-      ++length;
-    }
-    if (!length || length > 128) {
-      return false;
-    }
-    for (auto index = std::size_t{}; index < state.program.gameIoPortCount();
-         ++index) {
+    for (auto index = std::size_t{}; name && index < state.portNames.size(); ++index) {
+      if (state.portNames[index] != name) continue;
       auto port = ProgramGameIoPort{};
       if (state.program.gameIoPort(index, port) && !port.signalValue &&
-          port.kind == static_cast<std::uint8_t>(kind) &&
-          std::strcmp(port.name, name) == 0) {
+          port.kind == static_cast<std::uint8_t>(kind)) {
         out = port;
         if (value) {
           auto next = ProgramGameIoPort{};

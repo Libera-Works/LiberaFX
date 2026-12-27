@@ -151,18 +151,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_state(LiberaSpawnabl
     });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop_with_signal(LiberaSpawnableHostHandle host, const char* signal,
-                                                           uint32_t* outOutcome)
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop_with_signal_by_id(LiberaSpawnableHostHandle host, uint64_t signalId,
+                                                                 uint32_t* outOutcome)
 {
     if (outOutcome) *outOutcome = LIBERA_STOP_KILLED;
     return guardedSpawnable(host, [&]() -> LiberaResult {
         auto* native = findSpawnableHost(host);
         if (!native) return LIBERA_INVALID_HANDLE;
         auto outcome = liberafx::StopOutcome::Killed;
-        const auto result = native->stopWithSignal(signal, outcome);
+        const auto result = native->stopWithSignal(liberafx::NameId::of(signalId), outcome);
         if (outOutcome) *outOutcome = static_cast<uint32_t>(outcome);
         return toLiberaResult(result);
     });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop_with_signal(LiberaSpawnableHostHandle host, const char* signal,
+                                                           uint32_t* outOutcome)
+{
+    return libera_spawnable_host_stop_with_signal_by_id(host, liberafx::NameId(signal).value, outOutcome);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_matches_game_tags(LiberaSpawnableHostHandle host,

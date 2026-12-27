@@ -177,6 +177,11 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 - **作成時のオプション。** `LiberaInstanceOptions` に `size = sizeof`、ゲームタグ、そしてシード、タイムスケール、予算の優先度、非表示で開始、凍結して開始のうち指定するものの `flags` を入れ、`libera_spawnable_host_pool_acquire_with_options` を呼びます。
 - **プロパティ。** `libera_spawnable_host_set_game_property` は最初の advance の前でも使えるので、時刻 0 のバーストからその値が見えます。`libera_spawnable_host_get_game_property` は、Input Property なら今の値、Output Property なら最後に終わったステップの値を返します。`libera_spawnable_host_clear_game_property` は始まりの値に戻します。パッケージの初期値か、自分で渡した値です。
 - **始まりの値。** `libera_package_read_game_io_port` は、再生する前にパッケージのポートを読みます。名前、種類、個数、初期値がわかるので、インスペクターの一覧を作れます。`LIBERA_GAME_IO_PORT_SETTABLE` の付いたポートには、`libera_spawnable_host_set_start_game_property` で、置いたエフェクト 1 つだけの始まりの値を渡せます。最初の advance の前に呼んでください。ゲームが入れた値は、どちらよりも優先されます。
+- **名前を番号で。** 毎フレーム呼ぶときは、`libera_name_id` で名前の番号を一度だけ取り、名前が `_by_id` で終わる関数を使います。プロパティの設定・読み取り・クリア、Signal の送信、Signal での停止と、生成された 1 つのインスタンスへの同じ呼び出しにあります。番号を取るのにエフェクトは要らず、どのエフェクトでも同じ番号です。ファイルには保存しないでください。0 は「名前なし」です。
+  ```c
+  uint64_t speed = libera_name_id("Speed", 5);                                        /* 一度だけ */
+  libera_spawnable_host_set_game_property_by_id(host, speed, &value, 1);              /* 毎フレーム */
+  ```
 - **最初の advance。**最初の advance の前の Signal は `LIBERA_NOT_READY` です。
 - **状態。** `libera_spawnable_host_game_state` はビットを返します。非表示、凍結と、停止・終了中・終了済みのどれか 1 つです。すでに終わったエフェクトへの Stop と Finish は `LIBERA_OK` を返します。
 - **手動で進める。** 遠いエフェクトを間引くには、`libera_effect_world_advance` のほとんどのフレームで `LIBERA_FRAME_HOLD` を渡します。シミュレーションは動かず、Field はワールドに残ります。N フレームごとに `LIBERA_FRAME_ALL_STEPS` を渡し、たまった時間を `delta` に入れます。すべてのステップが動き、時間は捨てられません。ワールドなしなら `libera_spawnable_host_advance_by(host, seconds)` が同じことをします。1 回に渡せるのは 10 秒まで（`LIBERA_ADVANCE_BY_MAXIMUM_SECONDS`）です。25 秒前に始まったように再生するには、最初の advance の後に 3 回に分けて呼びます。

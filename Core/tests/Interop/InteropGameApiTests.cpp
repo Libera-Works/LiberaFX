@@ -237,10 +237,14 @@ struct Property final
     std::uint32_t width = 99;
     LiberaResult result = LIBERA_OK;
 };
+auto idOf(const char *name) -> std::uint64_t { return libera_name_id(name, std::strlen(name)); }
 auto get(LiberaSpawnableHostHandle host, const char *name) -> Property
 {
-    auto out = Property{};
+    auto out = Property{}, byId = Property{};
     out.result = libera_spawnable_host_get_game_property(host, name, out.values, &out.width);
+    byId.result = libera_spawnable_host_get_game_property_by_id(host, idOf(name), byId.values, &byId.width);
+    require(byId.result == out.result && byId.width == out.width && std::memcmp(byId.values, out.values, sizeof(out.values)) == 0,
+            std::string("The number of ") + name + " reads the same as the name.");
     return out;
 }
 auto holds(const Property &property, const double (&expected)[3]) -> bool
@@ -330,6 +334,71 @@ void properties(const Bytes &bytes)
         check(libera_spawnable_host_release(host), "release");
     }
     check(libera_spawnable_host_pool_release(pool), "release pool");
+}
+
+// #593: each call by number does what the one by name does, also with a mistake.
+void byNumber(const Bytes &bytes, const Bytes &listener)
+{
+    require(libera_name_id(nullptr, 0) == 0 && libera_name_id("", 0) == 0 && libera_name_id("targets", 6) == idOf("target"),
+            "No text is no name, and the length counts.");
+    const double owner[12]{1, 0, 0, 10, 0, 1, 0, 20, 0, 0, 1, 30};
+    const double target[3]{11, 22, 33};
+    auto named = Host(bytes), numbered = Host(bytes);
+    const auto same = [&](const std::string &what) {
+        for (const auto *name : {"target", "echo", "relative"})
+        {
+            const auto a = get(named.value, name), b = get(numbered.value, name);
+            require(a.result == b.result && a.width == b.width && std::memcmp(a.values, b.values, sizeof(a.values)) == 0,
+                    what + ": " + name + " differs.");
+        }
+    };
+    const auto step = [&](double time, double delta) {
+        check(libera_spawnable_host_advance(named.value, time, delta), "advance");
+        check(libera_spawnable_host_advance(numbered.value, time, delta), "advance");
+    };
+    check(libera_spawnable_host_set_owner_matrix(named.value, owner), "owner");
+    check(libera_spawnable_host_set_owner_matrix(numbered.value, owner), "owner");
+    check(libera_spawnable_host_set_game_property(named.value, "target", target, 3), "set");
+    check(libera_spawnable_host_set_game_property_by_id(numbered.value, idOf("target"), target, 3), "set by number");
+    step(0, 0);
+    require(holds(get(numbered.value, "echo"), target), "The start step reads what the number set.");
+    same("set");
+    check(libera_spawnable_host_set_game_spatial_property(named.value, "target", 0, owner, 3), "place");
+    check(libera_spawnable_host_set_game_spatial_property_by_id(numbered.value, idOf("target"), 0, owner, 3), "place by number");
+    step(1, 1);
+    same("place");
+    check(libera_spawnable_host_clear_game_property(named.value, "target"), "clear");
+    check(libera_spawnable_host_clear_game_property_by_id(numbered.value, idOf("target")), "clear by number");
+    step(2, 1);
+    same("clear");
+    for (const auto wrong : {std::uint64_t{0}, idOf("no such"), idOf("Target")})
+    {
+        auto none = Property{};
+        require(libera_spawnable_host_set_game_property_by_id(numbered.value, wrong, target, 3) == LIBERA_NODE_NOT_FOUND &&
+                    libera_spawnable_host_get_game_property_by_id(numbered.value, wrong, none.values, &none.width) == LIBERA_NODE_NOT_FOUND &&
+                    libera_spawnable_host_clear_game_property_by_id(numbered.value, wrong) == LIBERA_NODE_NOT_FOUND &&
+                    libera_spawnable_host_fire_game_signal_by_id(numbered.value, wrong) == LIBERA_NODE_NOT_FOUND,
+                "0 and a number without a port are unknown names.");
+    }
+    require(libera_spawnable_host_fire_game_signal(named.value, "") == LIBERA_NODE_NOT_FOUND &&
+                libera_spawnable_host_set_game_property(named.value, "", target, 3) == LIBERA_NODE_NOT_FOUND,
+            "An empty text is an unknown name, never another port.");
+
+    auto hears = Host(listener);
+    require(libera_spawnable_host_fire_game_signal_by_id(hears.value, idOf("trigger")) == LIBERA_NOT_READY, "Not started.");
+    check(libera_spawnable_host_advance(hears.value, 0, 0), "start");
+    require(libera_spawnable_host_fire_game_signal_by_id(hears.value, 0) == LIBERA_NODE_NOT_FOUND &&
+                libera_spawnable_host_fire_game_signal(hears.value, "") == LIBERA_NODE_NOT_FOUND, "No name fires nothing.");
+    const auto one = 1.0;
+    require(libera_spawnable_host_fire_game_signal_value_by_id(hears.value, idOf("trigger"), LIBERA_SIGNAL_VALUE_NUMERIC, &one, 1) ==
+                LIBERA_INVALID_VALUE_TYPE, "This Signal takes no value.");
+    auto outcome = std::uint32_t{};
+    check(libera_spawnable_host_stop_with_signal_by_id(hears.value, idOf("trigger"), &outcome), "stop by number");
+    require(outcome == LIBERA_STOP_SIGNALLED, "The effect heard it.");
+    check(libera_spawnable_host_stop_with_signal(hears.value, "trigger", &outcome), "stop by name");
+    require(outcome == LIBERA_STOP_ALREADY_SIGNALLED, "The name is the same Signal.");
+    check(libera_spawnable_host_stop_with_signal_by_id(hears.value, 0, &outcome), "stop");
+    require(outcome == LIBERA_STOP_KILLED, "No name stops at once.");
 }
 
 void signalBeforeStart(const Bytes &bytes)
@@ -806,6 +875,7 @@ void run(const std::filesystem::path &root)
     properties(read(root / "gameio" / "WorldPosition.lfxp"));
     initialValues(read(root / "gameio" / "InitialValues.lfxp"));
     signalBeforeStart(listener);
+    byNumber(read(root / "gameio" / "WorldPosition.lfxp"), listener);
     noGraphicsWarning(root);
     renderer(listener);
     std::cout << "PASS: options, states and properties of one effect\n";

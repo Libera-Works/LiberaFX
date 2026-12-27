@@ -215,6 +215,10 @@ auto SpawnableHost::Impl::initialize() -> Result {
     if (result != Result::Ok) {
       return result;
     }
+    state.portNames.reserve(state.program.gameIoPortCount());
+    for (auto port = ProgramGameIoPort{}; state.program.gameIoPort(state.portNames.size(), port);) {
+      state.portNames.push_back(NameId(port.name));
+    }
     prepareLiveInputs(state);
     result = giveInputs(state);
     if (result != Result::Ok) {

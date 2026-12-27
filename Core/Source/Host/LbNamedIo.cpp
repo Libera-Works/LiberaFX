@@ -30,6 +30,7 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
         return Result::InvalidArgument;
     }
     auto name = std::string(source.name, length);
+    const auto id = NameId(std::string_view(name));
     // #196: a signal value follows its signal (Input Property after Input Signal, Output Property after Output
     // Signal) with the same name.
     if (source.signalValue &&
@@ -50,7 +51,7 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
     }
     for (const auto& existing : ports)
     {
-        if (existing.name == name && existing.kind != NamedIoKind::OwnerMatrix &&
+        if (idOf(existing) == id && existing.kind != NamedIoKind::OwnerMatrix &&
             source.kind != NamedIoKind::OwnerMatrix &&
             !(source.signalValue && &existing == &ports.back()) && !source.signalPosition)
         {
@@ -161,6 +162,7 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
         }
     }
     ports.push_back(std::move(port));
+    names.push_back(id);
     return Result::Ok;
 }
 
@@ -200,6 +202,7 @@ auto NamedIo::createInto(ImplPtr impl, const NamedIoPort* ports, std::size_t cou
     {
         auto& instance = impl->instance;
         impl->ports.reserve(count);
+        impl->names.reserve(count);
         for (auto i = std::size_t{}; i < count; ++i)
         {
             auto result = impl->addPort(ports[i]);

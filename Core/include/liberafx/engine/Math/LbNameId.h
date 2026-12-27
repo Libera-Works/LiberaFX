@@ -44,6 +44,14 @@ struct NameId final
 
     constexpr NameId() noexcept = default;
     constexpr explicit NameId(std::string_view name) noexcept : value(name.empty() ? 0 : hashText(name)) {}
+    // Not explicit: a call that takes a name takes the number, and a text becomes one on its way in. null: no name.
+    constexpr NameId(const char* name) noexcept : NameId(name ? std::string_view(name) : std::string_view()) {}
+    static constexpr auto of(std::uint64_t value) noexcept -> NameId
+    {
+        auto id = NameId{};
+        id.value = value;
+        return id;
+    }
 
     constexpr explicit operator bool() const noexcept { return value != 0; }
     friend constexpr auto operator==(NameId a, NameId b) noexcept -> bool { return a.value == b.value; }

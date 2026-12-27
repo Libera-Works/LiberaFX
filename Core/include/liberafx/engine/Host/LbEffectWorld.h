@@ -4,6 +4,7 @@
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbThreads.h"
+#include "liberafx/engine/Math/LbNameId.h"
 
 namespace liberafx
 {
@@ -142,7 +143,7 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // now (later instances are not affected); signal is the Stop's Signal name (null or empty: kill).
     Result findByGameTags(const GameTagQuery &query, SpawnableHost **hosts, std::size_t capacity,
                           std::size_t &count) const noexcept;
-    Result applyGameTagOperation(const GameTagQuery &query, GameTagOperation operation, const char *signal,
+    Result applyGameTagOperation(const GameTagQuery &query, GameTagOperation operation, NameId signal,
                                  GameTagOperationResult &out) noexcept;
     // The instances the world keeps (statistics and tests).
     std::size_t instanceCount() const noexcept;

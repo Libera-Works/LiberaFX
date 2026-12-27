@@ -501,16 +501,16 @@ auto SpawnableHost::dispatchSignalImpl(const std::uint8_t nodeId[16]) -> Result 
   return host.recordOperationResult(result);
 }
 
-auto SpawnableHost::fireGameSignal(const char *name) -> Result {
+auto SpawnableHost::fireGameSignal(NameId name) -> Result {
   return fireGameSignal(name, nullptr, 0);
 }
 
-auto SpawnableHost::fireGameSignal(const char *name, const double *values,
+auto SpawnableHost::fireGameSignal(NameId name, const double *values,
                                    std::size_t width) -> Result {
   return fireGameSignalImpl(name, values, width);
 }
 
-auto SpawnableHost::fireGameSpatialSignal(const char *name, SpatialValueKind kind,
+auto SpawnableHost::fireGameSpatialSignal(NameId name, SpatialValueKind kind,
                                           const double *values, std::size_t width) -> Result {
   if (!values || width == 0 || width > 16) return Result::InvalidValueType;
   auto converted = std::array<double, 16>{};
@@ -518,7 +518,7 @@ auto SpawnableHost::fireGameSpatialSignal(const char *name, SpatialValueKind kin
   return result == Result::Ok ? fireGameSignalImpl(name, converted.data(), width) : result;
 }
 
-auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
+auto SpawnableHost::fireGameSignalImpl(NameId name, const double *values,
                                        std::size_t width, std::size_t port) -> Result {
   auto &host = *impl_;
   if (host.operationActive) {
@@ -535,7 +535,8 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
     return host.failure;
   }
   // #196: a wrong name or value is the caller's mistake: rejected without running anything or failing the effect.
-  if (name) {
+  const auto byName = port == kLbByName;
+  if (byName) {
     if (const auto checked = host.gameIo->checkSignal(name, values, width); checked != Result::Ok) return checked;
   }
   // The last Signal waits for room in the event queue: this one would take its value away.
@@ -550,7 +551,7 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
     result = host.lifecycle->validateSignalTime(host.rootScope.age);
   }
   if (result == Result::Ok) {
-    result = name ? host.gameIo->fireSignal(name, values, width, host.rootScope.age, host.options.instructionBudget)
+    result = byName ? host.gameIo->fireSignal(name, values, width, host.rootScope.age, host.options.instructionBudget)
                   : host.gameIo->firePort(port, values, width, host.rootScope.age, host.options.instructionBudget);
     if (result == Result::Ok && values) ++host.valuedSignalFirings;
   }
@@ -572,12 +573,12 @@ auto SpawnableHost::fireGameSignalImpl(const char *name, const double *values,
   return host.recordOperationResult(result);
 }
 
-auto SpawnableHost::setGameProperty(const char *name, const double *values,
+auto SpawnableHost::setGameProperty(NameId name, const double *values,
                                     std::size_t width) -> Result {
   return setGamePropertyImpl(name, values, width);
 }
 
-auto SpawnableHost::setGamePropertyImpl(const char *name, const double *values,
+auto SpawnableHost::setGamePropertyImpl(NameId name, const double *values,
                                         std::size_t width) -> Result {
   if (impl_->rootScope.forced) return Result::NotReady;
   return impl_->gameIo ? impl_->gameIo->setProperty(name, values, width)
@@ -589,32 +590,33 @@ auto SpawnableHost::setGamePropertyAt(std::uint32_t port, const double *values, 
   return impl_->gameIo->setProperty(port, values, width);
 }
 
-auto SpawnableHost::gameProperty(const char *name, double values[16], std::uint8_t &width) const -> Result {
+auto SpawnableHost::gameProperty(NameId name, double values[16], std::uint8_t &width) const -> Result {
   if (!values) return Result::InvalidArgument;
   if (impl_->rootScope.stopped || !impl_->gameIo) return Result::NotReady;
   return impl_->gameIo->property(name, values, width);
 }
 
-auto SpawnableHost::gameValuePort(const char *name) const noexcept -> const NamedIoPort * {
-  if (!name) return nullptr;
-  for (const auto &port : impl_->gameIoPorts)
-    if ((port.kind == NamedIoKind::InputProperty || port.kind == NamedIoKind::OutputProperty) && port.name &&
-        std::strcmp(port.name, name) == 0) return &port;
+auto SpawnableHost::gameValuePort(NameId name) const noexcept -> const NamedIoPort * {
+  for (auto index = std::size_t{}; name && impl_->gameIo && index < impl_->gameIoPorts.size(); ++index) {
+    const auto &port = impl_->gameIoPorts[index];
+    if ((port.kind == NamedIoKind::InputProperty || port.kind == NamedIoKind::OutputProperty) &&
+        impl_->gameIo->impl_->names[index] == name) return &port;
+  }
   return nullptr;
 }
 
-auto SpawnableHost::clearGameProperty(const char *name) -> Result {
+auto SpawnableHost::clearGameProperty(NameId name) -> Result {
   if (impl_->rootScope.forced || !impl_->gameIo) return Result::NotReady;
   return impl_->gameIo->clearProperty(name, impl_->parentProgram);
 }
 
-auto SpawnableHost::setStartGameProperty(const char *name, const double *values, std::size_t width) -> Result {
+auto SpawnableHost::setStartGameProperty(NameId name, const double *values, std::size_t width) -> Result {
   if (impl_->rootScope.forced || !impl_->gameIo) return Result::NotReady;
   return impl_->gameIo->setStartProperty(name, values, width, impl_->parentProgram);
 }
 
 auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
-                                        const char *name, const double *values,
+                                        NameId name, const double *values,
                                         std::size_t width) -> Result {
   auto &host = *impl_;
   if (host.operationActive) {
@@ -654,7 +656,7 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
 }
 
 auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
-                                     const char *name, double values[16],
+                                     NameId name, double values[16],
                                      std::uint8_t &width) -> Result {
   if (impl_->operationActive) {
     return Result::Busy;
@@ -698,7 +700,7 @@ auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
 }
 
 auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
-                                       const char *name) -> Result {
+                                       NameId name) -> Result {
   return fireInstanceSignal(target, name, nullptr, 0);
 }
 
@@ -710,7 +712,7 @@ struct SignalValueOverride {
 } // namespace spawnable_host_detail
 
 auto SpawnableHost::fireInstanceSignal(const SpawnableDebugTarget &target,
-                                       const char *name, const double *values,
+                                       NameId name, const double *values,
                                        std::size_t width, int spatialKind) -> Result {
   if (impl_->operationActive) {
     return Result::Busy;

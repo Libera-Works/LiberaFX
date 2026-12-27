@@ -396,11 +396,11 @@ auto GlobalGameIo::nextSignal(GlobalSignalEvent& out) noexcept -> bool
     return true;
 }
 
-auto GlobalGameIo::signalProperty(const GlobalSignalEvent& signal, const char* name, double values[16],
+auto GlobalGameIo::signalProperty(const GlobalSignalEvent& signal, NameId name, double values[16],
                                   std::uint8_t& width, EventPropertyPort* port) const noexcept -> Result
 {
     width = 0;
-    if (!name || !values) return Result::InvalidArgument;
+    if (!values) return Result::InvalidArgument;
     if (signal.properties == signal_properties::kLbNone) return Result::NodeNotFound;
     if (signal.properties == signal_properties::kLbOver) return Result::QueueRejected;
     const auto lock = std::lock_guard<std::mutex>(impl_->mutex);

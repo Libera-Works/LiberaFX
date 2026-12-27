@@ -33,7 +33,7 @@ inline auto nextNumber(std::uint32_t next, bool nothingKept) noexcept -> std::ui
 // The Output Properties of one kind of sender: the effect, or the instances of one template.
 struct Layout final {
     struct Field final {
-        std::string name;
+        NameId name;
         std::uint32_t port = 0; // of the sender's program
         std::uint32_t lane = 0;
         std::uint8_t width = 0;
@@ -42,17 +42,17 @@ struct Layout final {
     std::vector<Field> fields;
     std::uint32_t lanes = 0;
 
-    void add(const char* name, std::size_t port, std::uint8_t width, EventPropertyPort is = {})
+    void add(NameId name, std::size_t port, std::uint8_t width, EventPropertyPort is = {})
     {
         fields.push_back({name, static_cast<std::uint32_t>(port), lanes, width, is});
         lanes += width;
     }
-    auto read(const char* name, const double* values, double out[16], std::uint8_t& width,
+    auto read(NameId name, const double* values, double out[16], std::uint8_t& width,
               EventPropertyPort* is = nullptr) const noexcept -> Result
     {
         for (const auto& field : fields)
         {
-            if (std::strcmp(field.name.c_str(), name) != 0) continue;
+            if (field.name != name) continue;
             std::copy_n(values + field.lane, field.width, out);
             width = field.width;
             if (is) *is = field.is;

@@ -435,7 +435,7 @@ void GlobalGameIoReader::fire(Link& link, bool fresh) noexcept
             try
             {
                 // A failure is the effect's own (SpawnableHost records it), as with a Signal of its own ports.
-                const auto result = link.host->fireGameSignalImpl(nullptr, signal.width ? signal.values.data() : nullptr,
+                const auto result = link.host->fireGameSignalImpl(NameId{}, signal.width ? signal.values.data() : nullptr,
                                                                   signal.width, globals[binding.global].port);
                 if (result == Result::QueueRejected && !link.host->impl_->pendingPump) return false; // too many values
             }

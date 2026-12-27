@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/engine/Host/LbLifetime.h"
+#include "liberafx/engine/Math/LbNameId.h"
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -90,17 +91,17 @@ public:
     // storage, discards prior inputs/publications and attaches the new handles.
     Result resetBindings() noexcept;
     // Accepted from the creation on. A World value set before the origin is known moves with it (setOrigin).
-    Result setProperty(const char* name, const double* values, std::size_t width) noexcept;
+    Result setProperty(NameId name, const double* values, std::size_t width) noexcept;
     // #593: the same for the port at an index of the list that this was created with.
     Result setProperty(std::size_t port, const double* values, std::size_t width) noexcept;
     // #290: an Input Property's value that holds now, or an Output Property's of the last completed evaluation (NotReady
     // before the start); World values are absolute. A name belongs to one port only.
-    Result property(const char* name, double values[16], std::uint8_t& width) const noexcept;
+    Result property(NameId name, double values[16], std::uint8_t& width) const noexcept;
     // #290: an Input Property back to the program's own value.
-    Result clearProperty(const char* name, const Program& program) noexcept;
+    Result clearProperty(NameId name, const Program& program) noexcept;
     // #424: what this placed effect starts the property with in place of the program's value; null: the program's again. It
     // holds until the game sets one, and clearProperty goes back to it. Not for a place in the world (InvalidValueType).
-    Result setStartProperty(const char* name, const double* values, std::size_t width, const Program& program) noexcept;
+    Result setStartProperty(NameId name, const double* values, std::size_t width, const Program& program) noexcept;
     // An editor changed one number of the package's value while the effect plays: clearProperty goes back to it, and a value
     // that this placed effect has of its own stays.
     void editProperty(const std::uint8_t nodeId[16], std::uint8_t component, double value, const Program& program) noexcept;
@@ -128,21 +129,21 @@ public:
                          std::size_t instructionBudget, const std::uint8_t lifeNodeId[16],
                          Lifetime& lifetime) noexcept;
     Result update(double time) noexcept;
-    Result fireSignal(const char* name, double time, std::size_t instructionBudget) noexcept;
+    Result fireSignal(NameId name, double time, std::size_t instructionBudget) noexcept;
     // #196: fires a signal that carries a value. width must be the value port's (0 with values null for a signal
     // without one). The value is written first, so the work the signal starts reads this firing's value.
-    Result fireSignal(const char* name, const double* values, std::size_t width, double time,
+    Result fireSignal(NameId name, const double* values, std::size_t width, double time,
                       std::size_t instructionBudget) noexcept;
     // #196: writes a valued signal's value (relative to the origin for World ports) without firing: for hosts that
     // dispatch the signal themselves. InvalidValueType when the signal has no value or width differs.
-    Result setSignalValue(const char* name, const double* values, std::size_t width) noexcept;
+    Result setSignalValue(NameId name, const double* values, std::size_t width) noexcept;
     // #196: the checks fireSignal makes before it runs anything (name, value count, finite values), so a host can
     // reject a bad call without treating it as a failure of the effect.
-    Result checkSignal(const char* name, const double* values, std::size_t width) const noexcept;
+    Result checkSignal(NameId name, const double* values, std::size_t width) const noexcept;
     Result fireLifecycleSignal(const SignalHandle& signal, double time, std::size_t instructionBudget) noexcept;
     Result fireDeferredSignal(double time, std::size_t instructionBudget) noexcept;
     // Intended for a compiled output-signal callback. Only queues a record.
-    Result emitSignal(const char* name) noexcept;
+    Result emitSignal(NameId name) noexcept;
     // #369: until called again, an Output Signal whose value node is one of these carries that value instead of its own.
     // The caller keeps the list alive and ends with (null, 0).
     void setTravelling(const NamedIoTravel* values, std::size_t count) noexcept;

@@ -95,6 +95,7 @@ struct ExecutionScope final {
 struct NamedIo::Impl {
     Instance& instance;
     std::vector<named_io_detail::Port> ports;
+    std::vector<NameId> names; // #593: of each port, side by side for find
     named_io_detail::NamedIoEventRing events;
     std::size_t instructionBudget = 10000;
     bool started = false;
@@ -121,22 +122,18 @@ struct NamedIo::Impl {
         return more <= events.room() || (growing && events.makeRoom(more));
     }
 
-    auto find(const char* name, NamedIoKind kind) noexcept -> named_io_detail::Port*
+    auto find(NameId name, NamedIoKind kind) noexcept -> named_io_detail::Port*
     {
-        auto length = std::size_t{};
-        if (!named_io_detail::validName(name, length))
+        for (auto index = std::size_t{}; name && index < names.size(); ++index)
         {
-            return nullptr;
-        }
-        for (auto& port : ports)
-        {
-            if (port.kind == kind && !port.signalValue && !port.signalPosition && port.name.size() == length &&
-                std::memcmp(port.name.data(), name, length) == 0)
-            {
-                return &port;
-            }
+            auto& port = ports[index];
+            if (names[index] == name && port.kind == kind && !port.signalValue && !port.signalPosition) return &port;
         }
         return nullptr;
+    }
+    auto idOf(const named_io_detail::Port& port) const noexcept -> NameId
+    {
+        return names[static_cast<std::size_t>(&port - ports.data())];
     }
 
     // #196: the value port of the signal at index, or null.

@@ -300,6 +300,16 @@ auto main() -> int
         require(libera_spawnable_host_get_instance_property(host.value, generation, container.data(),
             first, "result", values.data(), &width) == LIBERA_OK && width == 1 && values[0] == speed,
             "Targeted property did not reach its output.");
+        const auto id = [](const char *name) { return libera_name_id(name, std::strlen(name)); };
+        require(libera_spawnable_host_get_instance_property_by_id(host.value, generation, container.data(),
+            first, id("result"), values.data(), &width) == LIBERA_OK && width == 1 && values[0] == speed &&
+            libera_spawnable_host_set_instance_property_by_id(host.value, generation, container.data(),
+            first, id("speed"), &speed, 1) == LIBERA_OK, "The numbers of the names reach the instance.");
+        for (const auto wrong : {std::uint64_t{0}, id("result"), id("no such")})
+            require(libera_spawnable_host_set_instance_property_by_id(host.value, generation, container.data(),
+                first, wrong, &speed, 1) == LIBERA_NODE_NOT_FOUND &&
+                libera_spawnable_host_fire_instance_signal_by_id(host.value, generation, container.data(),
+                first, wrong) == LIBERA_NODE_NOT_FOUND, "A number without an input of the instance is refused.");
         require(libera_spawnable_host_get_instance_property(host.value, generation, container.data(),
             second, "result", values.data(), &width) == LIBERA_OK && values[0] == 0,
             "Targeted property leaked into its sibling.");
@@ -310,8 +320,8 @@ auto main() -> int
             second, "matrixResult", values.data(), &width) == LIBERA_OK && width == 16 &&
             values[0] == 1 && values[5] == 1 && values[10] == 1 && values[15] == 1 && values[3] == 0,
             "An untouched sibling must retain the identity Matrix default.");
-        require(libera_spawnable_host_fire_instance_signal(host.value, generation, container.data(),
-            first, "ping") == LIBERA_OK, "Targeted signal failed.");
+        require(libera_spawnable_host_fire_instance_signal_by_id(host.value, generation, container.data(),
+            first, id("ping")) == LIBERA_OK, "Targeted signal failed.");
         auto event = LiberaGameIoEvent{};
         auto has = std::uint32_t{};
         require(libera_spawnable_host_next_game_io_event(host.value, &event, &has) == LIBERA_OK &&

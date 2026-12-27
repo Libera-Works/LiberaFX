@@ -109,10 +109,10 @@ void SpawnableHost::Impl::releaseSignalProperties() noexcept {
   store.keepFrom(oldest);
 }
 
-auto SpawnableHost::eventProperty(const NamedIoEvent &event, const char *name, double values[16],
+auto SpawnableHost::eventProperty(const NamedIoEvent &event, NameId name, double values[16],
                                   std::uint8_t &width, EventPropertyPort *port) const noexcept -> Result {
   width = 0;
-  if (!name || !values || event.kind != NamedIoKind::OutputSignal) return Result::InvalidArgument;
+  if (!values || event.kind != NamedIoKind::OutputSignal) return Result::InvalidArgument;
   if (event.properties == kLbNone) return Result::NodeNotFound;
   if (event.properties == kLbOver) return Result::QueueRejected;
   if (impl_->operationActive) return Result::Busy;

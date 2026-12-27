@@ -132,13 +132,13 @@ auto NamedIo::update(double time) noexcept -> Result
     return status == Result::Ok ? impl_->publishProperties() : status;
 }
 
-auto NamedIo::fireSignal(const char* name, double time,
+auto NamedIo::fireSignal(NameId name, double time,
                          std::size_t instructionBudget) noexcept -> Result
 {
     return fireSignal(name, nullptr, 0, time, instructionBudget);
 }
 
-auto NamedIo::fireSignal(const char* name, const double* values, std::size_t width, double time,
+auto NamedIo::fireSignal(NameId name, const double* values, std::size_t width, double time,
                          std::size_t instructionBudget) noexcept -> Result
 {
     if (impl_->executing)

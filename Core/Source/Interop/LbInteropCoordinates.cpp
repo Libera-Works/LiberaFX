@@ -94,14 +94,20 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_coordinate_basis(
             {{basis->axisX, basis->axisY, basis->axisZ}, basis->unitsPerMetre}));
     });
 }
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property(
-    LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width) {
-    if (!name || kind > 8) return LIBERA_INVALID_ARGUMENT;
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId, uint32_t kind, const double* values, uint32_t width) {
+    if (kind > 8) return LIBERA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LiberaResult {
         auto native = findSpawnableHost(host);
-        return native ? toLiberaResult(native->setGameSpatialProperty(name,
+        return native ? toLiberaResult(native->setGameSpatialProperty(liberafx::NameId::of(nameId),
             static_cast<liberafx::SpatialValueKind>(kind), values, width)) : LIBERA_INVALID_HANDLE;
     });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property(
+    LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width) {
+    return name ? libera_spawnable_host_set_game_spatial_property_by_id(host, liberafx::NameId(name).value, kind, values, width)
+              : LIBERA_INVALID_ARGUMENT;
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_info(LiberaSpawnableHostHandle host, LiberaFixedStepInfo* info) {
     if (!info) return LIBERA_INVALID_ARGUMENT;

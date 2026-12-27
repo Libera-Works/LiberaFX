@@ -326,6 +326,39 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_apply_ga
     LiberaEffectWorldHandle world, const LiberaTagQuery* query, uint32_t operation, const char* signal,
     LiberaGameTagResult* outResult);
 
+/* #593: a name as a number, so that a call of every frame hands over no text. Get the number once and keep it: it needs no
+   effect, is the same for every effect, engine and run, and stays right when a package is loaded again. Not for a file: a
+   later version may calculate it in another way. name: UTF-8 of length bytes without a NUL; 0 for no text ("no name"). */
+LIBERA_INTEROP_API uint64_t LIBERA_INTEROP_CALL libera_name_id(const char* name, uint64_t length);
+/* The calls above by number. Each does what the one by name does, which makes the number and calls this one. 0 or a number
+   that the effect has no port for: as an unknown name (LIBERA_NODE_NOT_FOUND; the Stop kills). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId, const double* values, uint32_t width);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId, uint32_t kind, const double* values, uint32_t width);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_game_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId, double values[16], uint32_t* outWidth);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_clear_game_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_value_by_id(
+    LiberaSpawnableHostHandle host, uint64_t nameId, uint32_t kind, const double* values, uint32_t width);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_instance_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t generation, const uint8_t containerId[16],
+    LiberaGeneratorInstance instance, uint64_t nameId, const double* values, uint32_t width);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_instance_property_by_id(
+    LiberaSpawnableHostHandle host, uint64_t generation, const uint8_t containerId[16],
+    LiberaGeneratorInstance instance, uint64_t nameId, double values[16], uint32_t* outWidth);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_by_id(
+    LiberaSpawnableHostHandle host, uint64_t generation, const uint8_t containerId[16],
+    LiberaGeneratorInstance instance, uint64_t nameId);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_instance_signal_value_by_id(
+    LiberaSpawnableHostHandle host, uint64_t generation, const uint8_t containerId[16],
+    LiberaGeneratorInstance instance, uint64_t nameId, uint32_t kind, const double* values, uint32_t width);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop_with_signal_by_id(
+    LiberaSpawnableHostHandle host, uint64_t signalId, uint32_t* outOutcome);
+
 #pragma pack(pop)
 
 #ifdef LIBERA_INTEROP_ASSERT
