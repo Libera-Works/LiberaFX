@@ -81,20 +81,20 @@ internal static partial class WorldFieldTests
         if (pushed) return WithLocalFields(graph, [], ("Blower", "Ink", FluidPushes.Pin));
         return wire ? WithLocalFields(graph, [Kind("WorldFieldProcedural", "Calm", ("strength", 0d)), Kind(WorldFieldTable.CompositeKind, "Both")],
             ("Ink", "Both", "a"), ("Calm", "Both", "b")) : graph;
+    }
 
-        // Reader puts its first particle at (1, 0, 0), as the product of (1, 1, 1) and (1, 0, 0): here a sum.
-        static GraphSnapshot At(GraphSnapshot graph, string system, double[] place)
+    // Reader puts its first particle at (1, 0, 0), as the product of (1, 1, 1) and (1, 0, 0): here a sum.
+    private static GraphSnapshot At(GraphSnapshot graph, string system, double[] place)
+    {
+        GraphNodeSnapshot Move(GraphNodeSnapshot node) => node with
         {
-            GraphNodeSnapshot Move(GraphNodeSnapshot node) => node with
+            ChildGraph = node.ChildGraph is not { } child ? null : child with
             {
-                ChildGraph = node.ChildGraph is not { } child ? null : child with
-                {
-                    Nodes = [.. child.Nodes.Select(inner => inner.Kind.Value != "MultiplyVector3" ? Move(inner)
-                        : Node("AddVector3", Parameter("b", "vector3", place.Select(value => value - 1).ToArray())) with { Id = inner.Id })]
-                }
-            };
-            return graph with { Nodes = [.. graph.Nodes.Select(node => node.Name == system ? Move(node) : node)] };
-        }
+                Nodes = [.. child.Nodes.Select(inner => inner.Kind.Value != "MultiplyVector3" ? Move(inner)
+                    : Node("AddVector3", Parameter("b", "vector3", place.Select(value => value - 1).ToArray())) with { Id = inner.Id })]
+            }
+        };
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node.Name == system ? Move(node) : node)] };
     }
 
     // The factor .8125 of the particles becomes what an F-Curve table gives there, which is 1: with a wrong curve they stand elsewhere.

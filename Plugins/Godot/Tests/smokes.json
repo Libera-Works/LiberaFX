@@ -2712,6 +2712,14 @@
           "to": "fluid-late.lfxp"
         },
         {
+          "from": "wf/fluid-placed.lfxp",
+          "to": "fluid-placed.lfxp"
+        },
+        {
+          "from": "wf/fluid-placed.txt",
+          "to": "fluid-placed.txt"
+        },
+        {
           "from": "wf/particles-stop-points.lfxp",
           "to": "particles-stop-points.lfxp"
         },

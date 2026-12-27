@@ -65,8 +65,22 @@ void validation()
     LIBERAFX_CHECK(!wf::detail::makeFluid(wf::kLbIdentity, boxMin, boxSize, one, bad, out));
     auto singular = wf::kLbIdentity;
     singular[0] = 0;
+    LIBERAFX_CHECK(wf::detail::makeFluid(singular, boxMin, boxSize, one, cell, out));
+    singular[0] = NAN;
     LIBERAFX_CHECK(!wf::detail::makeFluid(singular, boxMin, boxSize, one, cell, out));
     LIBERAFX_CHECK(wf::detail::makeFluid(wf::kLbIdentity, boxMin, boxSize, one, cell, out));
+}
+
+// A fluid that grows from nothing (Draw Matrix of scale 0) is a source from the start, but no point is in it.
+void scaledToNothing()
+{
+    auto frame = wf::Frame{};
+    std::uint32_t collected = 0;
+    frame.addFluid(fluid({0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}, {"Smoke"}, 1, &collected));
+    const auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
+    const auto *view = frame.bind(&definitions, 2, definitions, wf::kLbIdentity);
+    const double p[3] = {0, 0, 0};
+    LIBERAFX_CHECK(collected != 0 && wf::sample(*view, 0, p).inside == 0 && wf::sample(*view, 0, p).count == 0);
 }
 
 void sampling()
@@ -166,6 +180,8 @@ void packing()
     auto flat = turned;
     flat[2] = flat[6] = flat[10] = 0;
     LIBERAFX_CHECK(!pack::placeFluidGrid(words.data(), words.size(), 0, flat.data(), boxMin, boxSize, dims));
+    for (std::size_t row = 0; row < 3; ++row) // the shader's grid coordinate is -1 at every point
+        for (std::size_t k = 0; k < 4; ++k) LIBERAFX_CHECK(asFloat(words[header + row * 4 + k]) == (k == 3 ? -1.0f : 0.0f));
     LIBERAFX_CHECK(!pack::placeFluidGrid(words.data(), words.size(), 0, turned.data(), boxMin, boxSize, others));
     LIBERAFX_CHECK(!pack::placeFluidGrid(words.data(), words.size(), 2, turned.data(), boxMin, boxSize, dims));
     LIBERAFX_CHECK(words[header + 15] == 0);
@@ -515,6 +531,7 @@ void sizes()
 int main()
 {
     validation();
+    scaledToNothing();
     sampling();
     overlapAndSelf();
     packing();

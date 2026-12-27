@@ -25,6 +25,9 @@ struct FLiberaGpuFluidFieldReadback
     std::atomic<int32> GridsMade{0}; // tests: grids made on the GPU
     // Render thread only.
     TUniquePtr<FRHIGPUBufferReadback> Readbacks[liberafx::gpu::kLbFluidReadbackSlots];
+    // Set after the dispatch that Play() queues to fill the textures (#590). The effect has not placed the fluid then, and Readers may
+    // already be those of the first frame, because the game thread is ahead: a grid of it would stand at the spawn placement.
+    bool bStarted = false;
 
     // Tests: how many of the next read-backs of all fluids come back empty.
     static inline std::atomic<int32> LoseNext{0};
@@ -41,8 +44,9 @@ struct FLiberaGpuFluidFieldReadback
     void ForgetGrid();
 
     uint32 Bytes() const { return uint32(Source.CellCount()) * 16u; }
-    // Render thread: whether something on the GPU read this fluid in the last advance.
-    bool ReadByGpu() const { return (Readers.load() & liberafx::gpu::kLbFluidReadByGpu) != 0; }
+    // Render thread: who gets the grid of this dispatch (kLbFluidReadBy...).
+    uint32 GridReaders() const { return bStarted ? Readers.load() : 0u; }
+    bool ReadByGpu() const { return (GridReaders() & liberafx::gpu::kLbFluidReadByGpu) != 0; }
 
     // Render thread, once a frame: takes the readbacks that are there.
     void TakeArrived();

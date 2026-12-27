@@ -463,6 +463,14 @@ namespace LiberaFx.Unity
                     PublishGpuPointSets(host);
                 }
             }
+            // Domain to world: the coordinate basis and O times the Draw Matrix (identity when unconnected). A scope
+            // without a host (standalone fluid checks) keeps the fluid at the host world origin.
+            // Before the hand-off below: a fluid is registered as a Field source where it stands.
+            if (host != null)
+                foreach (var fluid in fluidPrograms)
+                    fluid.UpdateTransform(host.EffectToHostMatrix() *
+                        ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows),
+                        host.EffectToHostMatrix());
             ApplyVolumes(host);
             if (gpuPrograms.Count != 0 || volumePrograms.Count != 0) HandOffFieldSources(host);
             HandOffFluidFieldSources(host);
@@ -503,13 +511,6 @@ namespace LiberaFx.Unity
                 if (prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null && gpuEmissionOpen)
                     ReadBurst(host, gpu, prep, -1);
             }
-            // Domain to world: the coordinate basis and O times the Draw Matrix (identity when unconnected). A scope
-            // without a host (standalone fluid checks) keeps the fluid at the host world origin.
-            if (host != null)
-                foreach (var fluid in fluidPrograms)
-                    fluid.UpdateTransform(host.EffectToHostMatrix() *
-                        ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows),
-                        host.EffectToHostMatrix());
             previousLocalTime = localTime;
         }
 

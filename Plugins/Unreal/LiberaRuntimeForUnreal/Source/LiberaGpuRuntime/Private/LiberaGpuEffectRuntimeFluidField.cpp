@@ -68,6 +68,19 @@ bool ULiberaGpuEffectRuntime::GetFluidFieldBox(double boxMin[3], double boxSize[
     return true;
 }
 
+std::array<double, 16> ULiberaGpuEffectRuntime::GetFluidDomainToEffect() const
+{
+    auto placed = FMatrix44f::Identity;
+    if (const auto* flat = FluidConfiguration.Get())
+        placed = FLiberaGpuFluid2DConfiguration::DomainToEffect(
+            FLiberaGpuFluid2DConfiguration::DomainToHost(flat->LocalToWorld, flat->Settings.model), flat->EffectToHost, flat->SizeScale);
+    else if (Fluid3DConfiguration) placed = Fluid3DConfiguration->DomainToEffect();
+    auto matrix = std::array<double, 16>{};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = placed.M[row][column];
+    return matrix;
+}
+
 void ULiberaGpuEffectRuntime::SetFluidFieldReaders(uint32 readers)
 {
     if (State && State->FluidField) State->FluidField->Readers.store(readers);

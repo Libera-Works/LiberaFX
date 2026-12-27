@@ -125,7 +125,8 @@ inline std::size_t blockWords(const std::uint32_t *words, std::size_t count) noe
 
 // Writes the header of grid `index`: where its box is, how its velocity turns, and where its cells are. domainToEffect maps
 // the fluid's domain metres to its effect's space (row-major, column vectors); the grid fills [boxMin, boxMin + boxSize].
-// False (the grid stands still) when the matrix is singular or not finite, or dims are not those of the block.
+// False when the matrix is not finite or dims are not those of the block (the grid stands still), or when the fluid is
+// scaled to nothing: then the header is written too, and no point is inside.
 inline bool placeFluidGrid(std::uint32_t *words, std::size_t count, std::uint32_t index, const double *domainToEffect,
     const double *boxMin, const double *boxSize, const std::uint32_t *dims) noexcept
 {
@@ -150,7 +151,15 @@ inline bool placeFluidGrid(std::uint32_t *words, std::size_t count, std::uint32_
     const double cofactors[3][3] = {{minor(1, 2, 1, 2), -minor(0, 2, 1, 2), minor(0, 1, 1, 2)},
         {-minor(1, 2, 0, 2), minor(0, 2, 0, 2), -minor(0, 1, 0, 2)}, {minor(1, 2, 0, 1), -minor(0, 2, 0, 1), minor(0, 1, 0, 1)}};
     const auto det = m[0][0] * cofactors[0][0] + m[0][1] * cofactors[1][0] + m[0][2] * cofactors[2][0];
-    if (!std::isfinite(det) || det == 0) return false;
+    if (!std::isfinite(det)) return false;
+    // Scaled to nothing, or too small for a float: every point is one cell outside, and no cells are read.
+    const auto nowhere = [&] {
+        const float outside[12] = {0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1};
+        std::memcpy(words + read.header, outside, sizeof outside);
+        words[read.header + 15] = 0;
+        return false;
+    };
+    if (det == 0) return nowhere();
     float out[24]{};
     for (auto row = 0; row < 3; ++row)
     {
@@ -165,7 +174,7 @@ inline bool placeFluidGrid(std::uint32_t *words, std::size_t count, std::uint32_
         out[row * 4 + 3] = static_cast<float>(offset);
     }
     for (const auto value : out)
-        if (!std::isfinite(value)) return false;
+        if (!std::isfinite(value)) return nowhere();
     auto *header = words + read.header;
     std::memcpy(header, out, 12 * sizeof(float));
     for (auto k = 0; k < 3; ++k) header[12 + k] = dims[k];

@@ -236,6 +236,8 @@ public:
     const FLiberaGpuFluidField* GetFluidField() const;
     // The coarse grid's box in domain metres (liberafx::gpu::kLbFluid2DFieldGrid / kLbFluid3DFieldGrid).
     bool GetFluidFieldBox(double boxMin[3], double boxSize[3]) const;
+    // Where the last presentation placed the fluid: domain metres to effect space (as ConsumeFluidField's matrix).
+    std::array<double, 16> GetFluidDomainToEffect() const;
     void SetFluidFieldReaders(uint32 readers);
     void SetFluidGrid(uint32 grid);
     bool ConsumeFluidField(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latencySteps);

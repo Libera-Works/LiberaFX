@@ -55,6 +55,8 @@ func run() -> void:
 		return
 	if not await late(viewport):
 		return
+	if not await placed(viewport, 2) or not await placed(viewport, 0):
+		return
 	# The Crystal counts itself and the one point of the GPU particles; the reader of the Particle Field is inside them.
 	if not await seen(viewport, "particles-stop-points", 1.0) or not await seen(viewport, "particles-stop-grid", 0.0):
 		return
@@ -109,6 +111,33 @@ func late(viewport: Variant) -> bool:
 	player.queue_free()
 	return check(times.size() == 2 and times.all(func(time: float) -> bool: return absf(time - (20.0 / 60.0 - 0.108)) < 0.001),
 		"fluid-late: they simulate from their birth on (%s)" % [times])
+
+
+# #574: Inside in the first steps, before any grid came back, and on Low without one: 1 in each fluid, 0 at the origin. The
+# first step takes no time.
+func placed(viewport: Variant, tier: int) -> bool:
+	const NAME := "fluid-placed"
+	player = load_player(viewport)
+	set_tier(tier)
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % NAME)) == 0, "%s plays: %s" % [NAME, player.get_gpu_error()]):
+		return false
+	player.set_process_internal(false)
+	var readers := FileAccess.get_file_as_string("res://%s.txt" % NAME).strip_edges().split(" ")
+	for frame in range(6):
+		if not await step(tier, 1, 0.0 if frame == 0 else 1.0 / 60.0):
+			return false
+		if frame == 0:
+			continue
+		var inside := []
+		for reader in readers:
+			var values: PackedFloat64Array = player.call("_test_read_cpu_particles", reader)
+			inside.append(values[7] if values.size() >= 10 else -1.0)
+		print("%s, tier %d, step %d: inside %s" % [NAME, tier, frame, inside])
+		if not check(inside == [1.0, 1.0, 0.0], "%s: step %d on tier %d finds the flat fluid, the volume, and nothing at the origin (%s)" % [NAME, frame, tier, inside]):
+			return false
+	player.stop()
+	player.queue_free()
+	return true
 
 
 # What a particle of the CPU reads: more than `without` while the GPU particles are on, `without` while they are off and after

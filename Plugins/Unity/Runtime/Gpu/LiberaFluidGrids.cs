@@ -151,8 +151,8 @@ namespace LiberaFx.Unity
                 fixed (double* size = entry.grid.boxSize)
                 fixed (uint* dims = entry.grid.dims)
                     placed = Native.libera_world_field_place_fluid_grid(data, (uint)count, (uint)index, domainToEffect, min, size, dims);
-                if (placed != NativeResult.Ok) continue; // a flat fluid stands still
-                worldField.SetData(words, (int)read.header, (int)read.header, HeaderWords);
+                worldField.SetData(words, (int)read.header, (int)read.header, HeaderWords); // also of a fluid scaled to nothing: no point is in it
+                if (placed != NativeResult.Ok) continue;
                 LiberaFluidGrids.Install(cells, worldField, read.cells, read.cellCount);
             }
         }

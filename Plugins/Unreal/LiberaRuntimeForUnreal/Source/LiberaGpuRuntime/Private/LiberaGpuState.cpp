@@ -78,10 +78,7 @@ FRDGBufferRef FLiberaGpuState::SpriteBuffer(FRDGBuilder &graph, const FLiberaGpu
 
 FMatrix44f FLiberaGpuState::FluidDomainToHost() const
 {
-    auto matrix = FluidLocalToWorld;
-    if (FluidSettings.model == 2)
-        for (auto row = 0; row < 4; ++row) Swap(matrix.M[row][1], matrix.M[row][2]);
-    return matrix;
+    return FLiberaGpuFluid2DConfiguration::DomainToHost(FluidLocalToWorld, FluidSettings.model);
 }
 
 void FLiberaGpuState::RestartFluid(FRHICommandListImmediate& commands)
@@ -162,12 +159,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     const auto worldFields = AddLiberaGpuWorldFieldWords(graph, FluidSettings.pushedBy >= 0 ? worldWords : nullptr, 0, FluidSettings.inLoop != 0,
         TEXT("LiberaFluid.WorldFields"), wordCount);
     if (FluidField) FluidField->BeginGrid(graph);
-    auto domainToEffect = FMatrix44f::Identity;
-    {
-        auto scale = FMatrix44f::Identity;
-        scale.M[0][0] = scale.M[1][1] = scale.M[2][2] = FluidSizeScale;
-        domainToEffect = FluidEffectToHost.Inverse() * FluidDomainToHost() * scale;
-    }
+    const auto domainToEffect = FLiberaGpuFluid2DConfiguration::DomainToEffect(FluidDomainToHost(), FluidEffectToHost, FluidSizeScale);
     double domainToEffectColumns[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) domainToEffectColumns[column * 4 + row] = domainToEffect.M[row][column];
@@ -297,7 +289,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
         for (auto row = 0; row < 4; ++row)
             for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = domainToEffect.M[row][column];
         const auto cells = fields[int32(Fluid2DField::Divergence)];
-        if (const auto slot = FluidField->Copies.begin(FluidField->Readers.load(), matrix); slot >= 0)
+        if (const auto slot = FluidField->Copies.begin(FluidField->GridReaders(), matrix); slot >= 0)
         {
             TShaderMapRef<FLiberaFluidFieldGridCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
             AddLiberaFluidComputePass(graph, shader, kLbFluid2DFieldGridDispatch, uniforms, fields, output,

@@ -106,6 +106,21 @@ struct FLiberaGpuFluid2DConfiguration
     FMatrix44f EffectToHost = FMatrix44f::Identity;
     FLiberaGpuFluidField FluidField;
     TStrongObjectPtr<UTexture2D> Texture; // of a Flow Map
+
+    // Domain metres (shallow water lies flat) -> surface units -> host -> effect.
+    static FMatrix44f DomainToHost(const FMatrix44f& localToWorld, uint32 model)
+    {
+        auto matrix = localToWorld;
+        if (model == 2)
+            for (auto row = 0; row < 4; ++row) Swap(matrix.M[row][1], matrix.M[row][2]);
+        return matrix;
+    }
+    static FMatrix44f DomainToEffect(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, float sizeScale)
+    {
+        auto scale = FMatrix44f::Identity;
+        scale.M[0][0] = scale.M[1][1] = scale.M[2][2] = sizeScale;
+        return effectToHost.Inverse() * domainToHost * scale;
+    }
 };
 
 template<typename Shader>

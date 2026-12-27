@@ -93,7 +93,8 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
         gridToDomain[k * 4 + k] = boxSize[k] / dims[k];
         gridToDomain[k * 4 + 3] = boxMin[k];
     }
-    if (!invert(multiply(domainToWorld, gridToDomain), out.worldToGrid)) return false;
+    // A Draw Matrix that is scaled to nothing, as at the start of a fluid that grows: every point is one cell outside.
+    if (!invert(multiply(domainToWorld, gridToDomain), out.worldToGrid)) out.worldToGrid = {0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, 1};
     for (auto k = 0; k < 3; ++k) out.dims[k] = dims[k];
     out.cells.clear();
     if (!cells) return true;

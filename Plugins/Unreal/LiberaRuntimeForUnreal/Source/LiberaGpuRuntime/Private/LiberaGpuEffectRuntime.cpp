@@ -868,6 +868,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid3D)([state](FRHICommandListImmediate& commands)
         {
             state->Dispatch(commands, FLiberaGpuFrame{});
+            if (state->FluidField) state->FluidField->bStarted = true;
         });
     }
     else if (FluidConfiguration)
@@ -900,6 +901,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid)([state](FRHICommandListImmediate& commands)
         {
             state->DispatchFluid(commands, FLiberaGpuFrame{});
+            if (state->FluidField) state->FluidField->bStarted = true;
         });
     }
     else

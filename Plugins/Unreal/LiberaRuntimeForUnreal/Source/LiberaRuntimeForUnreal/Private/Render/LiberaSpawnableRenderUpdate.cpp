@@ -518,13 +518,6 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 if (Owner.SetGpuFieldSourceDrawMatrix(source, fieldDraw) != ELiberaRuntimeResult::Ok)
                     return Fail(TEXT("Cannot place GPU particles in the World Field."));
             }
-            if (gpu->GetFluidField())
-            {
-                const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
-                uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
-                    instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
-                if (!PublishFluidField(*instance, *gpu, FCrc::MemCrc32(key, sizeof(key)), fieldDraw, stopped)) return false;
-            }
             if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->GetParticleFieldCount() > 0)
             {
                 const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
@@ -554,6 +547,14 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             {
                 return Fail(gpu->LastError.IsEmpty()
                     ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);
+            }
+            // After its presentation: a fluid is registered as a Field source where it stands.
+            if (gpu->GetFluidField())
+            {
+                const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
+                uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
+                    instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
+                if (!PublishFluidField(*instance, *gpu, FCrc::MemCrc32(key, sizeof(key)), stopped)) return false;
             }
             // It is scheduled without simulation (no delta; a burst counter is consumed and dropped); its particles are cleared
             // once and it resumes empty, a fluid from its start.

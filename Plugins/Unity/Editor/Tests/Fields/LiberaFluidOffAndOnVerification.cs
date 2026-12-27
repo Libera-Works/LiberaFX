@@ -14,6 +14,7 @@ namespace LiberaFx.Unity.Editor
     /// "particles-stop-points.lfxp" and "particles-stop-grid.lfxp" are the same for GPU particles that World Fields collect and that a
     /// Particle Field gathers; they are born once, so the CPU may read nothing of them from the moment they are off.
     /// "particles-stop-sets.lfxp" is the same for the Point Sets that they publish.
+    /// "fluid-placed.lfxp" has a Fluid 2D and a Fluid 3D away from the origin: a Field finds them where they stand from the first step.
     /// The step before the fluid goes off asks for a read-back, which is fetched only after that. Fixtures: CommentImageSmokeTests
     /// --world-field-fixtures DIR; set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES=DIR. Exits the Editor (0 = pass).
     /// </summary>
@@ -34,6 +35,8 @@ namespace LiberaFx.Unity.Editor
                 Paused(directory, "fluid-stop-grid", Grids);
                 Paused(directory, "fluid-stop-points", Points);
                 Late(directory);
+                Placed(directory, 2);
+                Placed(directory, 0);
                 Check(directory, "fluid-stop-grid", 2, Grids);
                 Check(directory, "fluid-stop-points", 1, Points);
                 Check(directory, "particles-stop-points", 1, ParticlePoints);
@@ -54,7 +57,7 @@ namespace LiberaFx.Unity.Editor
             LiberaVerification.End(failure == null ? 0 : 1);
         }
 
-        static GameObject Play(string directory, string name)
+        static GameObject Play(string directory, string name, int tier = 2)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var bytes = File.ReadAllBytes(Path.Combine(directory, name + ".lfxp"));
@@ -63,7 +66,7 @@ namespace LiberaFx.Unity.Editor
             var owner = new GameObject(name);
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
-            LiberaFxQuality.Tier = 2;
+            LiberaFxQuality.Tier = tier;
             Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok,
                 name + ": configure: " + effect.LastError);
             owner.SetActive(true);
@@ -132,6 +135,24 @@ namespace LiberaFx.Unity.Editor
             Debug.Log($"fluid-late: the fluids have simulated {string.Join(", ", times)} s");
             Require(times.Length == 2 && times.All(seconds => Math.Abs(seconds - (20 / 60d - .108)) < .001),
                 $"fluid-late: they simulate from their birth on: {string.Join(", ", times)}");
+            effect.Stop();
+            UnityEngine.Object.DestroyImmediate(owner);
+        }
+
+        // #574: Inside in the first steps, before any grid came back, and on Low without one: 1 in each fluid, 0 at the origin.
+        static void Placed(string directory, int tier)
+        {
+            const string name = "fluid-placed";
+            var owner = Play(directory, name, tier);
+            var readers = File.ReadAllText(Path.Combine(directory, name + ".txt")).Trim().Split(' ').Select(id => new NativeSignal(id).Id).ToArray();
+            for (var frame = 0; frame < 5; ++frame)
+            {
+                Step(tier);
+                var inside = readers.Select(reader => effect.InspectCpuParticle(reader, 0, out var particle) == NativeResult.Ok ? particle.ColorA : -1).ToArray();
+                Debug.Log($"{name}, tier {tier}, step {frame + 1}: inside {string.Join(" ", inside)}, received {Text(Grids())}");
+                Require(inside.SequenceEqual(new[] { 1f, 1f, 0f }),
+                    $"{name}: step {frame + 1} on tier {tier} finds the flat fluid, the volume, and nothing at the origin: {string.Join(" ", inside)}");
+            }
             effect.Stop();
             UnityEngine.Object.DestroyImmediate(owner);
         }

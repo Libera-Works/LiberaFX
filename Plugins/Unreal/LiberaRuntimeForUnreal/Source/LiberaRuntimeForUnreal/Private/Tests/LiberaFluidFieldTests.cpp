@@ -387,7 +387,7 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
             LiberaTestFrame::EndAndWaitForGpu();
         }
     };
-    const auto start = [&](const TCHAR* name)
+    const auto start = [&](const TCHAR* name, int32 tier = 2)
     {
         auto bytes = TArray<uint8>{};
         if (!TestTrue(TEXT("Read package"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, FString(name) + TEXT(".lfxp"))))) return false;
@@ -407,7 +407,7 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
         component->Package = asset;
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
-        SetLiberaQualityTier(2);
+        SetLiberaQualityTier(tier);
         return TestEqual(TEXT("Plays"), component->Play(), ELiberaRuntimeResult::Ok);
     };
     const auto stop = [&](const TCHAR* name)
@@ -530,6 +530,31 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
         TestEqual(TEXT("Both late fluids play"), fluids, 2);
         stop(name);
     };
+    // #574: Inside in the first steps, before any grid came back, and on Low without one: 1 in each fluid, 0 at the origin. The first
+    // step takes no time.
+    const auto placed = [&](int32 tier)
+    {
+        const auto* name = TEXT("fluid-placed");
+        auto text = FString{};
+        if (!TestTrue(TEXT("Read the ids"), FFileHelper::LoadFileToString(text, *FPaths::Combine(directory, TEXT("fluid-placed.txt")))) || !start(name, tier)) return;
+        auto ids = TArray<FString>{};
+        text.TrimStartAndEnd().ParseIntoArray(ids, TEXT(" "));
+        TestEqual(TEXT("fluid-placed.txt names three readers"), ids.Num(), 3);
+        tick(tier, 1, 0);
+        for (auto step = 1; step <= 5; ++step)
+        {
+            tick(tier, 1);
+            for (auto index = 0; index < ids.Num(); ++index)
+            {
+                auto system = FGuid{};
+                auto color = FVector4{};
+                if (!TestTrue(TEXT("The id parses"), FGuid::Parse(ids[index], system)) || !read(system, color)) continue;
+                TestEqual(FString::Printf(TEXT("%s, tier %d, step %d: inside at reader %d (the flat fluid, the volume, the origin)"), name, tier, step, index),
+                    color.W, index < 2 ? 1. : 0.);
+            }
+        }
+        stop(name);
+    };
     // The points, the lines and the events that GPU particles publish as Point Sets, as a particle of the CPU and one of the GPU count them: 16 of
     // each while they are on, none from the moment they are off (the CPU: one frame later).
     const auto sets = [&](int32 frames)
@@ -572,6 +597,8 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
         stop(name);
     };
     late();
+    placed(2);
+    placed(0);
     play(TEXT("fluid-stop-grid"), ERead::FluidGrid);
     play(TEXT("fluid-stop-points"), ERead::Points);
     // #549: GPU particles. The Crystal counts itself and their one point; the other reads a Particle Field of them.

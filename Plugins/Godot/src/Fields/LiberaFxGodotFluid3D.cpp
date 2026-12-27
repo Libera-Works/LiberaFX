@@ -350,6 +350,16 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             return fail(detail, "Fluid 3D placement must be invertible", Result::InvalidArgument);
         state->domainToWorld = domainToWorld;
         state->domainRelative = domainRelative;
+        const auto domainToEffect = effectToWorld.affine_inverse() * domainRelative;
+        auto columns = std::array<float, 16>{};
+        for (auto row = 0; row < 3; ++row)
+        {
+            for (auto column = 0; column < 3; ++column) columns[column * 4 + row] = static_cast<float>(domainToEffect.basis.rows[row][column]);
+            columns[12 + row] = static_cast<float>(domainToEffect.origin[row]);
+        }
+        columns[15] = 1;
+        // A fluid that is off or takes no step is a Field source where it stands, too.
+        if (state->resources.fluidField) state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
         impl_->updateLight(*state, domainToWorld);
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
@@ -408,20 +418,8 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
                 return fail(detail, "Cannot read the World Fields of a Fluid 3D", fields);
             state->resources.worldFieldWords = static_cast<std::uint32_t>(words.size() / 4);
         }
-        const auto domainToEffect = effectToWorld.affine_inverse() * domainRelative;
-        auto columns = std::array<float, 16>{};
-        for (auto row = 0; row < 3; ++row)
-        {
-            for (auto column = 0; column < 3; ++column) columns[column * 4 + row] = static_cast<float>(domainToEffect.basis.rows[row][column]);
-            columns[12 + row] = static_cast<float>(domainToEffect.origin[row]);
-        }
-        columns[15] = 1;
         state->resources.frame = gpu_detail::fluidGridFrame();
-        if (state->resources.fluidField)
-        {
-            state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
-            state->resources.fluidField->frame.store(state->resources.frame);
-        }
+        if (state->resources.fluidField) state->resources.fluidField->frame.store(state->resources.frame);
         if (!state->started)
         {
             // Start: allocation is zeroed; water fills its level and Published holds the first state.

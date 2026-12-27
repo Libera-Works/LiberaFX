@@ -597,12 +597,32 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (result != Result::Ok) {
             return result;
         }
-        // Before the ways out below: every fluid has a light, also one that no Field pushes.
+        // Before the ways out below: every fluid has a light, also one that no Field pushes. Effect -> world is the coordinate
+        // basis (never the owner's transform); the fluid surface is drawTransform scaled.
         auto effectToWorld = Transform3D{};
         effectToHost(host.coordinateBasis(), Transform3D{}, effectToWorld);
         if (state->material.is_valid() && state->lightAxes != effectToWorld.basis) {
             state->lightAxes = effectToWorld.basis;
             state->material->set_shader_parameter("effect_to_world", state->lightAxes);
+        }
+        // Relative to O on both sides (effect basis and surface), so nothing far from the origin is rounded.
+        const auto surfaceToWorld = state->drawRelative;
+        const auto s = static_cast<real_t>(state->program.sizeScale);
+        const auto shallow = state->program.settings.model == 2;
+        const auto domain = Transform3D(Basis(Vector3(s, 0, 0), shallow ? Vector3(0, 0, s) : Vector3(0, s, 0),
+            shallow ? Vector3(0, s, 0) : Vector3(0, 0, s)), Vector3());
+        const auto domainToEffect = effectToWorld.affine_inverse() * surfaceToWorld * domain;
+        auto columns = std::array<double, 16>{};
+        for (auto row = 0; row < 3; ++row) {
+            for (auto column = 0; column < 3; ++column) {
+                columns[column * 4 + row] = domainToEffect.basis.rows[row][column];
+            }
+            columns[12 + row] = domainToEffect.origin[row];
+        }
+        columns[15] = 1;
+        // A fluid that is off or takes no step is a Field source where it stands, too.
+        if (state->resources.fluidField) {
+            state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
         }
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
@@ -627,8 +647,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             continue;
         }
         // Pushed by (docs/design/fluid-fields.md section 6): this scope's World Fields as of this frame's advance,
-        // and the domain (centred metres) placed in effect space: effect -> world is the coordinate basis
-        // (never the owner's transform); the fluid surface is drawTransform scaled.
+        // and the domain (centred metres) placed in effect space (columns).
         auto scope = SpawnableScope{};
         if (state->program.instanceId != 0) {
             scope.kind = SpawnableScopeKind::Instance;
@@ -658,24 +677,8 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
             return error(detail, "Cannot read the World Fields of a fluid", fields);
         }
         state->resources.worldFieldWords = static_cast<std::uint32_t>(bytes.size() / 4);
-        // Relative to O on both sides (effect basis and surface), so nothing far from the origin is rounded.
-        const auto surfaceToWorld = state->drawRelative;
-        const auto s = static_cast<real_t>(state->program.sizeScale);
-        const auto shallow = state->program.settings.model == 2;
-        const auto domain = Transform3D(Basis(Vector3(s, 0, 0), shallow ? Vector3(0, 0, s) : Vector3(0, s, 0),
-            shallow ? Vector3(0, s, 0) : Vector3(0, 0, s)), Vector3());
-        const auto domainToEffect = effectToWorld.affine_inverse() * surfaceToWorld * domain;
-        auto columns = std::array<double, 16>{};
-        for (auto row = 0; row < 3; ++row) {
-            for (auto column = 0; column < 3; ++column) {
-                columns[column * 4 + row] = domainToEffect.basis.rows[row][column];
-            }
-            columns[12 + row] = domainToEffect.origin[row];
-        }
-        columns[15] = 1;
         state->resources.frame = gpu_detail::fluidGridFrame();
         if (state->resources.fluidField) {
-            state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
             state->resources.fluidField->frame.store(state->resources.frame);
         }
         impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, bytes, columns);

@@ -166,7 +166,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         auto matrix = std::array<double, 16>{};
         for (auto row = 0; row < 4; ++row)
             for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = DomainToEffect.M[row][column];
-        if (const auto slot = fluidField->Copies.begin(fluidField->Readers.load(), matrix); slot >= 0)
+        if (const auto slot = fluidField->Copies.begin(fluidField->GridReaders(), matrix); slot >= 0)
         {
             AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parametersFor(kLbFluid3DFieldGridDispatch, constants),
                 groupsOf(grid.Dims.X, grid.Dims.Y, grid.Dims.Z), TEXT("FieldGrid"));

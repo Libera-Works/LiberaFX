@@ -3,8 +3,7 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 
-bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, uint32 source,
-    const double* fieldDraw, bool stopped)
+bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, uint32 source, bool stopped)
 {
     const auto* field = gpu.GetFluidField();
     double boxMin[3], boxSize[3];
@@ -23,8 +22,7 @@ bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& inst
     const auto flowing = fresh && collected && cells.Num() == field->CellCount() * 4;
     // Grids arrive a few frames late; once nobody collects, the source goes still again.
     if (registered && !flowing && (collected || !FluidFieldSourcesWithFlow.Contains(source))) return true;
-    if (!flowing)
-        for (auto index = 0; index < 16; ++index) domainToEffect[index] = fieldDraw[index];
+    if (!flowing) domainToEffect = gpu.GetFluidDomainToEffect();
     const uint32 dims[3] = {uint32(field->Dims.X), uint32(field->Dims.Y), uint32(field->Dims.Z)};
     if (Owner.SetFluidFieldSource(source, field->Tags, domainToEffect.data(), boxMin, boxSize, dims,
             flowing ? cells.GetData() : nullptr) !=

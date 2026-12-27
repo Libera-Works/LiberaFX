@@ -111,6 +111,31 @@ internal static partial class WorldFieldTests
             graph with { Nodes = [.. graph.Nodes, ink with { Name = "Ink" }, smoke], AutoDestroyWhenIdle = false }));
     }
 
+    // #574 fluid-placed.lfxp: a Fluid 2D at (5, 0, 0) and a Fluid 3D at (-5, 0, 0), both off on Low. "Flat" and "Volume" read Inside in them,
+    // "Origin" where they would be without their Draw Matrix. A fluid that has not flowed yet is a Field source as well.
+    private static GraphSnapshot StandingFluids()
+    {
+        var fluids = GraphLayers.LocalField(FluidFieldFixture())!.ChildGraph!.Nodes;
+        var (ink, smoke) = (fluids.Single(node => node.Kind.Value == "Fluid2D"), fluids.Single(node => node.Kind.Value == "Fluid3D"));
+        var flow = WithFlag(Field("WorldFieldCollectFluids", "Flow", ["Libera.Ink", "Libera.Smoke"]), excludeSelf: false);
+        var graph = WithField(new GraphSnapshot([], []), flow);
+        // The flat one has its middle at its place and is 1/64 m thick, the other has a corner there: this is in both.
+        foreach (var (name, x) in new[] { ("Flat", 5d), ("Volume", -5d), ("Origin", 0d) })
+            graph = At(Reader(name, graph, "Flow", ("influence", null), ("count", null), ("velocity", "x"), ("inside", null)), name, [x + .25, .25, .004]);
+        var (right, left) = (Node("Transform", Parameter("position", "vector3", new[] { 5d, 0, 0 })), Node("Transform", Parameter("position", "vector3", new[] { -5d, 0, 0 })));
+        graph = WithLocalFields(Staying(graph), [ink, smoke, right, left]);
+        graph = graph with
+        {
+            AutoDestroyWhenIdle = false,
+            Nodes = [.. graph.Nodes.Select(node => node.ChildGraph is { } local && local.Nodes.Any(inner => inner.Id == ink.Id)
+                ? node with { ChildGraph = local with { Connections = [.. local.Connections, new(right.Id, ink.Id, "drawMatrix", "value"), new(left.Id, smoke.Id, "drawMatrix", "value")] } }
+                : node)]
+        };
+        graph = RibbonTestGraphs.Direct(graph);
+        foreach (var fluid in new[] { ink.Id, smoke.Id }) graph = DrawLevelsEdits.SetTierOn(graph, fluid, 0, false);
+        return graph;
+    }
+
     // #391 (Libera.Runtime.FluidOffAndOn): fluids that the CPU reads and that are off on Low. fluid-stop-grid.lfxp: both fluids of the fixture
     // above; fluid-stop-points.lfxp: a Fluid 3D whose dense cells World Fields collect.
     private static void WriteStoppingFluids(string directory)
@@ -127,6 +152,10 @@ internal static partial class WorldFieldTests
         };
         File.WriteAllBytes(Path.Combine(directory, "fluid-late.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(
             new GraphSnapshot([start, delay, late], [new(start.Id, delay.Id, "signal", "then"), new(delay.Id, late.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false }))));
+        var placed = StandingFluids();
+        File.WriteAllBytes(Path.Combine(directory, "fluid-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(placed)));
+        File.WriteAllText(Path.Combine(directory, "fluid-placed.txt"),
+            string.Join(' ', new[] { "Flat", "Volume", "Origin" }.Select(name => placed.Nodes.Single(node => node.Name == name).Id.ToString("D"))));
         foreach (var (name, source) in new[] { ("grid", RibbonTestGraphs.Direct(FluidFieldFixture())), ("points", ParticleSamples.Create("Fluid3DWorldField")) })
         {
             var graph = source;
