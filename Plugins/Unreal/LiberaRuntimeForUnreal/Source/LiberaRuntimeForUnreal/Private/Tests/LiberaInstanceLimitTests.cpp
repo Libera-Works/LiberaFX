@@ -13,6 +13,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "RHI.h"
 
 // #376: a fast weapon with more instances than its limit (Tests/InstanceLimitFixtures.cs). The effect goes on, says once
 // which Spawnable Group is at which limit, and spawns again when there is room.
