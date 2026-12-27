@@ -10,27 +10,6 @@
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuRenderGraph, TEXT("LiberaFX GPU Render Graph"));
 
-#define LIBERA_GPU_BIND_FLOWMAP_TEXTURE(Index) \
-    case Index: parameters.LiberaGpuFlowMap##Index = texture; break
-
-void BindFlowMapTexture(FLiberaGpuInterpreterCS::FParameters& parameters, int32 textureIndex, FRHITexture* texture)
-{
-    switch (textureIndex)
-    {
-        LIBERA_GPU_BIND_FLOWMAP_TEXTURE(0);
-        LIBERA_GPU_BIND_FLOWMAP_TEXTURE(1);
-        LIBERA_GPU_BIND_FLOWMAP_TEXTURE(2);
-        LIBERA_GPU_BIND_FLOWMAP_TEXTURE(3);
-        default:
-        {
-            checkNoEntry();
-            break;
-        }
-    }
-}
-
-#undef LIBERA_GPU_BIND_FLOWMAP_TEXTURE
-
 FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& origin,
     const liberafx::CoordinateBasis* basis, const FVector* effectOrigin)
 {

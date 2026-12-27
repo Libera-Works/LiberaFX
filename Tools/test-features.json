@@ -1681,6 +1681,7 @@
         "SDK/LiberaFx.Shaders.Backends/UnrealShaderModule.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuBatch.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleStep.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuOnlyInstanceTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuPoolScopeTests.cpp",

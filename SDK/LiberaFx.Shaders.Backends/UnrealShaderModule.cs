@@ -23,12 +23,19 @@ internal static class UnrealShaderModule
         return $"L{hash:x8}LayoutKey";
     }
 
+    private static string KindOf(ShaderResource resource) => resource.Kind switch
+    {
+        ShaderResourceKind.Texture2D => ", FLiberaGpuModule::EKind::Texture",
+        ShaderResourceKind.Sampler => ", FLiberaGpuModule::EKind::Sampler",
+        _ => ""
+    };
+
     public static string Write(ShaderModule module, ShaderProfileOutput output, ShaderEmitContext context)
     {
         var prefix = module.Prefix;
         var parameters = $"F{prefix}Parameters";
         var virtualPath = "/LiberaGpu/" + output.Path.Replace('\\', '/').Split("Shaders/", 2)[^1];
-        var label = prefix.StartsWith("LiberaGpu", StringComparison.Ordinal) ? "LiberaGpu." + prefix["LiberaGpu".Length..] : prefix;
+        var label = prefix.StartsWith("LiberaGpu", StringComparison.Ordinal) ? ("LiberaGpu." + prefix["LiberaGpu".Length..]).TrimEnd('.') : prefix;
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append("#include \"../LiberaGpuWork.h\"\n#include \"../LiberaGpuStages.h\"\n#include \"ShaderParameterStruct.h\"\n\n");
         text.Append($"BEGIN_SHADER_PARAMETER_STRUCT({parameters}, )\n");
@@ -38,7 +45,9 @@ internal static class UnrealShaderModule
             {
                 ShaderResourceKind.Buffer => $"    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<{resource.ElementType}>, {prefix}{resource.Name})\n",
                 ShaderResourceKind.RwBuffer => $"    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<{resource.ElementType}>, {prefix}{resource.Name})\n",
-                _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers only, not {resource.Kind} '{resource.Name}'.")
+                ShaderResourceKind.Texture2D => $"    SHADER_PARAMETER_TEXTURE(Texture2D, {prefix}{resource.Name})\n",
+                ShaderResourceKind.Sampler => $"    SHADER_PARAMETER_SAMPLER(SamplerState, {prefix}{resource.Name})\n",
+                _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read and samplers, not {resource.Kind} '{resource.Name}'.")
             });
         var copies = new StringBuilder();
         var (constants, size) = ShaderModuleLayout.Of(module);
@@ -65,7 +74,7 @@ internal static class UnrealShaderModule
         text.Append($"        made.Stage = F{prefix}Stage::FTypeInfo::GetStructMetadata();\n        made.Stride = sizeof(FParameters);\n");
         text.Append("        made.Bindings = {\n");
         foreach (var resource in module.Resources)
-            text.Append($"            {{STRUCT_OFFSET(FParameters, {prefix}{resource.Name}), {(resource.IsWritable ? "true" : "false")}, TEXT(\"{label}.{resource.Name}\")}},\n");
+            text.Append($"            {{STRUCT_OFFSET(FParameters, {prefix}{resource.Name}), {(resource.IsWritable ? "true" : "false")}, TEXT(\"{label}.{resource.Name}\"){KindOf(resource)}}},\n");
         text.Append("        };\n        made.Copies = {\n").Append(copies).Append("        };\n");
         text.Append($"        made.ConstantsSize = {size};\n        made.Kernels = {{\n");
         foreach (var kernel in module.Kernels) text.Append($"            {{&F{prefix}{kernel.Name}WorkCS::GetStaticType(), TEXT(\"{label}.{kernel.Name}\")}},\n");

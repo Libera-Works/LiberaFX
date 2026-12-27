@@ -5,8 +5,6 @@
 #include "LiberaGpuParticleFieldReadback.h"
 #include "LiberaGpuPointSetPublish.h"
 
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuInterpreterCS, "/LiberaGpu/Private/LiberaGpuInterpreter.usf", "Simulate", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPrepareSpawnCS, "/LiberaGpu/Private/LiberaGpuInterpreter.usf", "PrepareSpawn", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaSceneDepthLinearizeCS, "/LiberaGpu/Private/LiberaSceneDepth.usf", "Linearize", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidClearCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "Clear", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidAdvectVelocityCS, "/LiberaGpu/Private/LiberaFluid2D.usf", "AdvectVelocity", SF_Compute);

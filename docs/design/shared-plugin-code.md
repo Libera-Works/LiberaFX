@@ -228,8 +228,10 @@ command that is not in this table adds it here first. "Used today" is a search t
 Live instances in Godot (`LiberaFxGodotGpuLive`) need indirect groups as well. The read-back *call* stays in the plugin; Core says what is read, and what the words mean.
 
 **On lists in Unreal** (`LbGpuWork.h` and `Core/Source/Gpu/LbGpuWork*.cpp`; the plugin keeps the buffers that live between frames): the sort; the material parameters, instances
-and Render Graph of sprites and models; the snapshot and copy of Point Sets; the boxes of draws; the Constraints; the gathers of Fields; the strips between particles with the Render Graph and the surface of ribbons; the metaball surface; the mix of particles between two steps; the reach of instances that is read back for bounds. The GPU step and its pools wait until the checks of recorded
-frames (§2.5) are gone from its middle.
+and Render Graph of sprites and models; the snapshot and copy of Point Sets; the boxes of draws; the Constraints; the gathers of Fields; the strips between particles with the Render Graph and the surface of ribbons; the metaball surface; the mix of particles between two steps; the reach of instances that is read back for bounds. The step of one
+GPU system and of the systems of one pool (`addParticleStep`, `addParticleBatch`): births, clears, rows of instances and groups. When Constraints stand between Spawn and Update, the step comes in two lists,
+and what the first one made is an external buffer of the second. A list may bind textures to read (`kLbTexture`), which the caller gives; the executor sets the linear, clamping sampler. The pools themselves, their growth
+and the choice of who shares a step are still in the plugin.
 
 **On lists in Unity and Godot:** the sort; the Render Graph, instances and material parameters of sprites and models, from the GPU and from the CPU, alone and in batches; the metaball surface; the mix of particles
 between two steps; the boxes of draws and ribbons; the reach of CPU instances; Point Set sources and their installs; the constraint solver; particles as sources of

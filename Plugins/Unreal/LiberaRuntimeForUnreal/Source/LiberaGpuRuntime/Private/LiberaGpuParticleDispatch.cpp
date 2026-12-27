@@ -2,9 +2,11 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuConstraints.h"
 #include "LiberaGpuPointSetPublish.h"
+#include "LiberaGpuParticleStep.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 #include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
+#include "Containers/StaticArray.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include <atomic>
 
@@ -92,6 +94,45 @@ FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts()
         GLiberaGpuStageGroups.load(), GLiberaGpuStagedSystems.load(), GLiberaGpuStagePasses.load(),
         GLiberaGpuStageDispatches.load(), GLiberaGpuLonePasses.load(), uint64(GLiberaGpuInstanceWorks.load()),
         uint64(GLiberaGpuKeptInstanceWorks.load())};
+}
+
+namespace step_work = liberafx::gpu_work;
+
+step_work::ParticleStepInput LiberaGpuParticleStep(const FLiberaGpuFrame& frame, uint32 capacity, const FVector4f* fieldMappings)
+{
+    auto input = step_work::ParticleStepInput{};
+    input.capacity = capacity;
+    input.particleStride = liberafx::gpu::kLbGpuParticleRowBytes;
+    input.qualityTier = frame.QualityTier;
+    input.spawnStart = frame.SpawnStart;
+    input.spawnCount = frame.SpawnCount;
+    input.spawnTotal = frame.SpawnTotal; // #213: ids continue across the ring wrap
+    input.emitterSeed = frame.Seed;
+    input.spawnPerSlot = GLiberaGpuLiveOnly ? 0 : 1;
+    input.deltaTime = frame.Delta;
+    input.time = frame.Time;
+    for (auto axis = 0; axis < 3; ++axis) input.emitterPosition[axis] = frame.Position[axis];
+    for (auto row = 0; row < 4; ++row)
+        for (auto lane = 0; lane < 4; ++lane) input.emitterRows[row][lane] = frame.EmitterTransform.M[row][lane];
+    input.fieldMappings = &fieldMappings->X;
+    return input;
+}
+
+TArrayView<FRDGBufferRef> AddLiberaGpuParticleWork(FRDGBuilder& graph, const step_work::List& list, const FLiberaGpuStepInputs& inputs,
+    const TCHAR* profile)
+{
+    RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuSimulate, "LiberaGpu.Simulate");
+    auto passes = uint64(list.dispatchCount), uploads = uint64(0), groups = uint64(0);
+    for (auto index = 0u; index < list.resourceCount; ++index)
+    {
+        passes += list.resources[index].clear != 0 ? 1 : 0;
+        uploads += list.resources[index].dataSize != 0 ? 1 : 0;
+    }
+    for (auto index = 0u; index < list.dispatchCount; ++index)
+        if (list.dispatches[index].kernel == 0) groups += list.dispatches[index].groups[0]; // Simulate, not PrepareSpawn
+    LiberaGpuCountDispatch(0, passes, uploads);
+    LiberaGpuCountSimulationGroups(groups);
+    return AddLiberaGpuWork(graph, list, inputs.Values, nullptr, profile);
 }
 
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
@@ -191,14 +232,13 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             Programs.Add(graph.ConvertToExternalBuffer(program));
         }
     }
-    auto shader = TShaderRef<FLiberaGpuInterpreterCS>(TShaderMapRef<FLiberaGpuInterpreterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)));
     // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none). #140: only the
     // words before the GPU Point Set regions are uploaded; the scope's sources install their snapshots there.
     auto worldFieldWords = 0u;
     auto worldFields = AddLiberaGpuWorldFieldUpload(graph, frame.WorldFields.Get(), frame.PointSets, *ProfileName, worldFieldWords);
     ++GLiberaGpuUploads;
     // #175 GPU Event Points: the copies the last frame recorded were read by this frame's snapshot (recorded before the
-    // systems step), so the frame's first step starts from a cleared buffer; a cleared stand-in without events.
+    // systems step), so the step's list clears them first. Without events it has a stand-in.
     auto events = FRDGBufferRef{};
     const auto eventCopies = EventCopies();
     if (eventCopies != 0)
@@ -213,11 +253,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             events = graph.RegisterExternalBuffer(resourceOwner->Events);
         }
     }
-    else
-    {
-        events = graph.CreateBuffer(LiberaGpuParticlesDesc(1), TEXT("LiberaGpu.NoEvents"));
-    }
-    AddClearUAVPass(graph, graph.CreateUAV(events), 0u); ++GLiberaGpuPasses;
     // #212: SpawnState (its initial words on the first step) and whether this step takes the Event Points: the first
     // step after a new snapshot of the set.
     const auto eventSpawn = EventSpawnPerEvent != 0;
@@ -242,18 +277,11 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 resourceOwner->bEventsTaken |= takeEvents;
             }
     }
-    else
-    {
-        spawnState = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, liberafx::gpu::event_spawn::kLbEventSpawnStateWords),
-            TEXT("LiberaGpu.NoSpawnState"));
-        AddClearUAVPass(graph, graph.CreateUAV(spawnState), 0u); ++GLiberaGpuPasses;
-    }
     // #108, #469: Begin and the links of the first Constraint after Spawn, the Constraints after Update, each further one behind its
     // links (one transient scratch a step, one persistent Links buffer).
     auto constraintBuffers = Constraints.IsEmpty() ? FLiberaGpuConstraintBuffers{}
         : CreateLiberaGpuConstraintBuffers(graph, Constraints, ConstraintLinks, uint32(Capacity));
     // Solve writes the links it breaks after the particle events, when an Event Points set reads them.
-    constraintBuffers.Events = events;
     constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
         ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
     ConstraintSpawnTotal = LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity));
@@ -266,101 +294,61 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         AddTopologyPasses(graph, particles, nullptr, frame.Time, ELiberaGpuTopologyStage::All, constraint);
         AddLiberaGpuConstraintLinkPasses(graph, Constraints, constraint, constraintBuffers, constraintStep, Topologies);
     };
+    // Spawn and Update, with the solver between and behind them.
+    auto fieldMappings = TStaticArray<FVector4f, FLiberaGpuEffectValues::FieldMappingsRowCount>{};
+    auto inputs = FLiberaGpuStepInputs{};
+    FRHITexture* textures[kLbLiberaGpuFlowMapTextureCount] = {};
+    PrepareSimulationInputs(frame, fieldMappings.GetData(), textures);
+    auto values = LiberaGpuParticleStep(frame, uint32(Capacity), fieldMappings.GetData());
+    values.particleBase = resourceOwner->ParticleBase(); // #278
+    values.worldFieldWords = worldFieldWords;
+    values.eventSpawn = eventSpawn ? 1 : 0;
+    values.takeEvents = takeEvents ? 1 : 0;
+    values.clearEvents = 1;
+    inputs.Add(inputs.Buffers.particles, {particles});
+    inputs.Add(inputs.Buffers.customData, {customData});
+    inputs.Add(inputs.Buffers.registers, {registers});
+    inputs.Add(inputs.Buffers.worldFields, {worldFields});
+    if (events) inputs.Add(inputs.Buffers.events, {events});
+    if (spawnState) inputs.Add(inputs.Buffers.spawnState, {spawnState});
+    for (auto index = 0; index < kLbLiberaGpuFlowMapTextureCount; ++index) inputs.Add(inputs.Buffers.textures[index], {nullptr, nullptr, textures[index]});
+    auto spawns = false, updates = false; // tests have programs with one kernel
     for (const auto& step : Flow)
     {
-        if (step.Kind != TEXT("Spawn") && step.Kind != TEXT("Update")) continue;
-        if (step.Kind == TEXT("Update") && !Constraints.IsEmpty())
+        const auto spawn = step.Kind == TEXT("Spawn");
+        if (!spawn && step.Kind != TEXT("Update")) continue;
+        (spawn ? spawns : updates) = true;
+        inputs.Add(spawn ? inputs.Buffers.spawnProgram : inputs.Buffers.updateProgram, {graph.RegisterExternalBuffer(Programs[step.Index])});
+    }
+    const auto record = [&](step_work::ParticleStepPart part)
+    {
+        static auto builder = step_work::Builder{}; // render thread; keeps its memory
+        builder.reset();
+        const auto made = step_work::addParticleStep(builder, values, inputs.Buffers, part);
+        const auto buffers = AddLiberaGpuParticleWork(graph, builder.view(), inputs, *ProfileName);
+        if (part != step_work::ParticleStepPart::Spawn || buffers.IsEmpty()) return;
+        // The second list goes on with what the first one made.
+        events = buffers[made.events];
+        inputs.Add(inputs.Buffers.events, {events});
+        inputs.Add(inputs.Buffers.spawnState, {buffers[made.spawnState]});
+        inputs.Add(inputs.Buffers.fieldMappings, {buffers[made.fieldMappings]});
+        values.clearEvents = 0;
+    };
+    if (Constraints.IsEmpty() || !updates)
+    {
+        record(spawns && updates ? step_work::ParticleStepPart::All : spawns ? step_work::ParticleStepPart::Spawn : step_work::ParticleStepPart::Update);
+    }
+    else
+    {
+        record(step_work::ParticleStepPart::Spawn);
+        constraintBuffers.Events = events;
+        AddLiberaGpuConstraintBeginPass(graph, Constraints, constraintBuffers, constraintStep);
+        linkConstraint(0);
+        record(step_work::ParticleStepPart::Update);
+        for (auto constraint = 0; constraint < Constraints.Num(); ++constraint)
         {
-            AddLiberaGpuConstraintBeginPass(graph, Constraints, constraintBuffers, constraintStep);
-            linkConstraint(0);
-        }
-        const auto& kernel = Kernels[step.Index];
-        auto program = graph.RegisterExternalBuffer(Programs[step.Index]);
-        auto dispatch = [&](uint32 start, uint32 count, uint32 bornBefore)
-        {
-            RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuSimulate, "LiberaGpu.Simulate");
-            auto parameters = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
-            auto fieldMappings = TArray<FVector4f>{};
-            fieldMappings.SetNumUninitialized(FLiberaGpuEffectValues::FieldMappingsRowCount);
-            FRHITexture* textures[kLbLiberaGpuFlowMapTextureCount] = {};
-            PrepareSimulationInputs(frame, fieldMappings.GetData(), textures);
-            for (auto textureIndex = 0; textureIndex < kLbLiberaGpuFlowMapTextureCount; ++textureIndex)
-                BindFlowMapTexture(*parameters, textureIndex, textures[textureIndex]);
-            parameters->LiberaGpuParticles = graph.CreateUAV(particles);
-            parameters->LiberaGpuCustomData = graph.CreateUAV(customData);
-            parameters->LiberaGpuRegisters = graph.CreateUAV(registers);
-            parameters->LiberaGpuInstructions = graph.CreateSRV(program);
-            parameters->LiberaGpuEvents = graph.CreateUAV(events);
-            parameters->LiberaGpuSpawnState = graph.CreateUAV(spawnState);
-            parameters->LiberaGpuSpawnRange = 0;
-            parameters->LiberaGpuReserved = 0;
-            parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
-            parameters->LiberaGpuWorldFieldWordCount = worldFieldWords;
-            parameters->LiberaGpuFlowMapSampler = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-            parameters->LiberaGpuCapacity = Capacity;
-            parameters->LiberaGpuParticleBase = resourceOwner->ParticleBase(); // #278
-            parameters->LiberaGpuSpawnStart = start;
-            parameters->LiberaGpuSpawnCount = count;
-            parameters->LiberaGpuDeltaTime = frame.Delta;
-            parameters->LiberaGpuTime = frame.Time;
-            parameters->LiberaGpuEmitterSeed = frame.Seed;
-            parameters->LiberaGpuSpawnTotal = bornBefore; // #213: ids continue across the ring wrap
-            parameters->LiberaGpuQualityTier = frame.QualityTier;
-            parameters->LiberaGpuEmitterPosition = FVector4f(frame.Position, 0.0f);
-            for (auto row = 0; row < 4; ++row)
-                parameters->LiberaGpuEmitterRows[row] = FVector4f(frame.EmitterTransform.M[row][0], frame.EmitterTransform.M[row][1],
-                    frame.EmitterTransform.M[row][2], frame.EmitterTransform.M[row][3]);
-            // Counts, stage and the default-age flag are read from the packet header by the shader.
-            ++GLiberaGpuUploads;
-            parameters->LiberaGpuFieldMappings = graph.CreateSRV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.FieldMappings"),
-                sizeof(FVector4f), fieldMappings.Num(), fieldMappings.GetData(), fieldMappings.Num() * sizeof(FVector4f)));
-            parameters->LiberaGpuInstances = parameters->LiberaGpuFieldMappings; // #274: not read by one system
-            if (eventSpawn && step.Kind == TEXT("Spawn"))
-            {
-                // #212: PrepareSpawn with the host's count (bit 31: take the events), then the range from SpawnState.
-                auto prepare = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
-                *prepare = *parameters;
-                prepare->LiberaGpuSpawnCount = count | (takeEvents ? liberafx::gpu::event_spawn::kLbEventSpawnTakeEvents : 0u);
-                parameters->LiberaGpuSpawnCount = liberafx::gpu::event_spawn::kLbEventSpawnFromState;
-                TShaderMapRef<FLiberaGpuPrepareSpawnCS> prepareShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-                ++GLiberaGpuPasses;
-                FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.PrepareSpawn", *ProfileName), prepareShader, prepare, FIntVector(1, 1, 1));
-            }
-            // #309: a Spawn over the host's range takes one thread a spawn; a range decided on the GPU takes
-            // one a slot, as Update does.
-            auto threads = uint32(Capacity);
-            if (GLiberaGpuLiveOnly && step.Kind == TEXT("Spawn") && !eventSpawn)
-            {
-                parameters->LiberaGpuSpawnRange = liberafx::gpu_batch::kLbSpawnRangePass;
-                threads = liberafx::gpu_batch::spawnThreads(count, uint32(Capacity));
-            }
-            ++GLiberaGpuPasses;
-            const auto groups = FMath::DivideAndRoundUp(threads, 64u);
-            LiberaGpuCountSimulationGroups(groups);
-            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s", *ProfileName, *kernel.Id),
-                shader, parameters, FIntVector(groups, 1, 1));
-        };
-        if (step.Kind == TEXT("Spawn") && eventSpawn)
-        {
-            dispatch(frame.SpawnStart, frame.SpawnCount, frame.SpawnTotal); // one pass: the shader wraps the GPU-decided range (ids from SpawnState)
-        }
-        else if (step.Kind == TEXT("Spawn"))
-        {
-            // #274: one pass; the shader reads the range modulo the ring, so the Spawn Index and ids run on across the
-            // wrap (the same range a batched dispatch reads from its Instances row).
-            const auto count = FMath::Min(frame.SpawnCount, uint32(Capacity));
-            if (count) dispatch(frame.SpawnStart % uint32(Capacity), count, frame.SpawnTotal);
-        }
-        else
-        {
-            // #437: Update knows this step's births by the same range as Spawn, also by one that the GPU decided (#502).
-            const auto count = eventSpawn ? liberafx::gpu::event_spawn::kLbEventSpawnFromState : FMath::Min(frame.SpawnCount, uint32(Capacity));
-            dispatch(count ? frame.SpawnStart % uint32(Capacity) : 0u, count, frame.SpawnTotal);
-            for (auto constraint = 0; constraint < Constraints.Num(); ++constraint)
-            {
-                if (constraint > 0) linkConstraint(constraint);
-                AddLiberaGpuConstraintSolvePasses(graph, Constraints, constraint, constraintBuffers, constraintStep);
-            }
+            if (constraint > 0) linkConstraint(constraint);
+            AddLiberaGpuConstraintSolvePasses(graph, Constraints, constraint, constraintBuffers, constraintStep);
         }
     }
     if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399

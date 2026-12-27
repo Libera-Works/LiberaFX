@@ -1,4 +1,5 @@
 #include "../LiberaGpuState.h"
+#include "../LiberaGpuWork.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "TextureResource.h"
@@ -231,7 +232,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuInterpreterShaderCompileTest,
 
 bool FLiberaGpuInterpreterShaderCompileTest::RunTest(const FString& parameters)
 {
-    TShaderMapRef<FLiberaGpuInterpreterCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+    const auto shader = GetGlobalShaderMap(GMaxRHIFeatureLevel)->GetShader(LiberaGpuModule().Kernels[0].Type);
     TestTrue(TEXT("GPU interpreter shader is compiled for the current feature level"), shader.IsValid());
     return true;
 }

@@ -610,6 +610,127 @@ int main()
         const std::uint32_t none[2] = {}, some[2] = {0x40000001u, 0x3f800000u}; // 2 and 1
         LIBERAFX_CHECK(work::reachOf(none) == -1 && work::reachOf(some) == 3);
     }
+    // ---- A step of particle systems ----
+    {
+        auto step = work::ParticleStepInput{};
+        step.capacity = 200;
+        step.particleBase = 400;
+        step.spawnStart = 398; // of the ring: 198, so it wraps
+        step.spawnCount = 5;
+        step.spawnTotal = 398;
+        step.emitterSeed = 9;
+        step.emitterPosition[1] = 6;
+        step.emitterRows[3][2] = 7;
+        float mappings[35 * 4] = {};
+        mappings[139] = 3;
+        step.fieldMappings = mappings;
+        auto buffers = work::ParticleStepBuffers{0, 1, 2, 3, 4, 5, {6, 7, 8, 9}};
+        const auto bound = [&](const work::Dispatch& dispatch, std::uint32_t slot) -> const work::Resource&
+        { return list.resources[list.bindings[dispatch.bindings + slot]]; };
+
+        builder.reset();
+        work::addParticleStep(builder, step, buffers);
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 2);
+        const auto& spawn = list.dispatches[0];
+        const auto& update = list.dispatches[1];
+        LIBERAFX_CHECK(spawn.kernel == 0 && spawn.constantsSize == 128 && spawn.groups[0] == 1 && update.groups[0] == 4 && spawn.step < update.step);
+        for (const auto* dispatch : {&spawn, &update}) // #437: both know the births
+            LIBERAFX_CHECK(word(list, *dispatch, 0) == 200 && word(list, *dispatch, 1) == 198 && word(list, *dispatch, 2) == 5 &&
+                word(list, *dispatch, 6) == 398 && word(list, *dispatch, 11) == 400 && number(*dispatch, 13) == 6 && number(*dispatch, 30) == 7);
+        LIBERAFX_CHECK(word(list, spawn, 8) == 0xffffffffu && word(list, update, 8) == 0); // #309: one thread a spawn
+        LIBERAFX_CHECK(bound(spawn, 3).external == 4 && bound(update, 3).external == 5);
+        LIBERAFX_CHECK(bound(spawn, 5).clear == 1 && bound(spawn, 5).stride == 16 && bound(spawn, 5).count == 5 && bound(spawn, 13).count == 16);
+        LIBERAFX_CHECK(list.bindings[spawn.bindings + 8] == work::kLbUnbound);
+        LIBERAFX_CHECK(bound(spawn, 9).kind == work::kLbTexture && bound(spawn, 12).kind == work::kLbTexture && bound(spawn, 12).external == 9);
+        auto last = 0.0f;
+        std::memcpy(&last, list.data + bound(update, 6).dataOffset + 139 * 4, 4);
+        LIBERAFX_CHECK(bound(update, 6).dataSize == 35 * 16 && last == 3);
+
+        // No births: Update alone. Tests may ask for one thread a slot.
+        step.spawnCount = 0;
+        builder.reset();
+        work::addParticleStep(builder, step, buffers);
+        LIBERAFX_CHECK(builder.view().dispatchCount == 1 && word(builder.view(), builder.view().dispatches[0], 1) == 0);
+        step.spawnCount = 900; // more than the ring has
+        step.spawnPerSlot = 1;
+        builder.reset();
+        work::addParticleStep(builder, step, buffers);
+        list = builder.view();
+        LIBERAFX_CHECK(word(list, list.dispatches[0], 2) == 200 && word(list, list.dispatches[0], 8) == 0 && list.dispatches[0].groups[0] == 4);
+
+        // In two parts, for the constraint solver; the first one alone clears.
+        step.spawnPerSlot = 0;
+        step.clearEvents = 1;
+        buffers.events = 10;
+        builder.reset();
+        const auto first = work::addParticleStep(builder, step, buffers, work::ParticleStepPart::Spawn);
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 1 && list.resources[first.events].clear == 1 && list.resources[first.events].external == 10);
+        LIBERAFX_CHECK(list.resources[first.spawnState].clear == 1 && list.resources[first.fieldMappings].dataSize == 35 * 16);
+        step.clearEvents = 0;
+        buffers.spawnState = 11;
+        buffers.fieldMappings = 12;
+        builder.reset();
+        work::addParticleStep(builder, step, buffers, work::ParticleStepPart::Update);
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 1 && list.dataSize == 128 && bound(list.dispatches[0], 6).external == 12);
+        for (auto index = 0u; index < list.resourceCount; ++index)
+            LIBERAFX_CHECK(list.resources[index].external != work::kLbUnbound && list.resources[index].clear == 0);
+
+        // #212: the GPU decides the births.
+        step.spawnCount = 3;
+        step.eventSpawn = 1;
+        step.takeEvents = 1;
+        builder.reset();
+        work::addParticleStep(builder, step, buffers);
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[0].kernel == 2 && list.dispatches[0].groups[0] == 1);
+        LIBERAFX_CHECK(word(list, list.dispatches[0], 2) == (3u | 0x80000000u));
+        LIBERAFX_CHECK(word(list, list.dispatches[1], 2) == 0xffffffffu && list.dispatches[1].groups[0] == 4 && word(list, list.dispatches[1], 8) == 0);
+        LIBERAFX_CHECK(word(list, list.dispatches[2], 2) == 0xffffffffu);
+        step.capacity = 0;
+        builder.reset();
+        work::addParticleStep(builder, step, buffers);
+        LIBERAFX_CHECK(builder.view().dispatchCount == 0 && builder.view().resourceCount == 0);
+    }
+    {
+        // Slots 3 and 5 of a pool; slot 4 has no step.
+        float mappings[35 * 4] = {8};
+        auto one = work::ParticleStepInput{}, two = work::ParticleStepInput{};
+        one.spawnCount = 70;
+        one.deltaTime = 0.5f;
+        two.spawnStart = 130;
+        two.spawnCount = 10;
+        two.fieldMappings = mappings;
+        const work::ParticleBatchMember members[] = {{3, &one}, {5, &two}};
+        auto batch = work::ParticleBatchInput{};
+        batch.capacity = 100;
+        batch.registerWords = 12;
+        batch.memberCount = 2;
+        batch.members = members;
+        const auto buffers = work::ParticleStepBuffers{0, 1, work::kLbUnbound, 2, 3, 4, {5, 6, 7, 8}};
+        builder.reset();
+        work::addParticleBatch(builder, batch, buffers);
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 2);
+        const auto& spawn = list.dispatches[0];
+        const auto& update = list.dispatches[1];
+        LIBERAFX_CHECK(spawn.groups[0] == 2 && update.groups[0] == 5); // 80 births, 3 slots of 100
+        LIBERAFX_CHECK(word(list, spawn, 1) == 3 && word(list, spawn, 2) == 0xfffffffeu && word(list, spawn, 11) == 300);
+        LIBERAFX_CHECK(word(list, spawn, 8) == 0xffffffffu && word(list, update, 8) == 0);
+        LIBERAFX_CHECK(list.resources[list.bindings[spawn.bindings + 2]].count == 3 * 100 * 12);
+        const auto& rows = list.resources[list.bindings[update.bindings + 7]];
+        const auto row = [&](std::uint32_t index) { auto value = std::uint32_t{}; std::memcpy(&value, list.data + rows.dataOffset + index * 4, 4); return value; };
+        LIBERAFX_CHECK(rows.dataSize == 3 * 8 * 16 && row(1) == 70 && row(4) == 0x3f000000u && row(7) == 0x3f800000u);
+        for (auto index = 32u; index < 60; ++index) LIBERAFX_CHECK(row(index) == 0); // not active
+        LIBERAFX_CHECK(row(64) == 30 && row(65) == 10 && row(64 + 28) == 70 && row(64 + 29) == 70); // its mappings, its first thread
+        const auto& maps = list.resources[list.bindings[update.bindings + 6]];
+        auto value = 0.0f;
+        std::memcpy(&value, list.data + maps.dataOffset + 70 * 16, 4);
+        LIBERAFX_CHECK(maps.dataSize == 3 * 35 * 16 && value == 8);
+        LIBERAFX_CHECK(work::particleBatchSlots(1000, 8) == 4194 && work::particleBatchSlots(1000, 64) == 1048 && work::particleBatchSlots(100000000, 1) == 1);
+    }
     std::puts("GPU work lists: ok");
     return 0;
 }

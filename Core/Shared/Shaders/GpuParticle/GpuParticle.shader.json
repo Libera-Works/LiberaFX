@@ -91,7 +91,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuInterpreter.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuInterpreter.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuParticle.compute", "direct3D12Path": "Runtime/Resources/LiberaGpuParticleD3D12.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticle.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticle" }
       }

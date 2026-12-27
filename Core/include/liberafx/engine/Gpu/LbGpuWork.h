@@ -25,7 +25,7 @@ namespace liberafx::gpu_work {
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
-    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21,
+    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22,
     Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
@@ -439,5 +439,58 @@ struct ReachInput {
 LIBERA_RUNTIME_CORE_API auto addReach(Builder& builder, const ReachInput& input, std::uint32_t instances, std::uint32_t outputs) -> std::uint32_t;
 // Of the words read back: the reach in host units, or -1 when no instance was drawn.
 LIBERA_RUNTIME_CORE_API auto reachOf(const std::uint32_t words[2]) noexcept -> double;
+
+// ---- A step of GPU particle systems (GpuParticle.lsl) ----
+
+inline constexpr std::uint32_t kLbStepTextures = 4;
+
+struct ParticleStepInput {
+    std::uint32_t structSize = sizeof(ParticleStepInput);
+    std::uint32_t capacity = 0;                   // particles; 0: nothing runs
+    std::uint32_t particleBase = 0;               // #278: the first in the pool; of a batch it follows from the slot
+    std::uint32_t particleStride = 16;            // the element size of the engine's particle buffers, for a stand-in
+    std::uint32_t worldFieldWords = 0, qualityTier = 0; // tier + 1; 0: not given
+    std::uint32_t spawnStart = 0, spawnCount = 0; // the host's range of the ring, not wrapped
+    std::uint32_t spawnTotal = 0, emitterSeed = 0; // births before this step
+    std::uint32_t eventSpawn = 0, takeEvents = 0; // #212: the GPU decides the range; this step takes the events
+    std::uint32_t clearEvents = 0;                // the events begin as zeros: the first step after their snapshot was read
+    std::uint32_t spawnPerSlot = 0;               // tests: Spawn has one thread a slot, not one a spawn (#309)
+    float deltaTime = 0, time = 0;
+    float emitterPosition[3] = {}, emitterRows[4][4] = {};
+    const float* fieldMappings = nullptr;         // gpu_batch::kLbFieldMappingRows rows of four; none: zeros
+};
+// The external buffers and textures, by index. The sampler of the textures is linear and clamps: its binding is kLbUnbound.
+struct ParticleStepBuffers {
+    std::uint32_t particles = 0, customData = 0;
+    std::uint32_t registers = kLbUnbound;         // a batch may do without: its own buffer then
+    std::uint32_t worldFields = 0;
+    std::uint32_t spawnProgram = 0, updateProgram = 0;
+    std::uint32_t textures[kLbStepTextures] = {};
+    std::uint32_t events = kLbUnbound, spawnState = kLbUnbound; // none: zeros that nobody reads
+    std::uint32_t fieldMappings = kLbUnbound;     // of the Spawn part, for the Update part
+};
+// Spawn and Update in two lists when something stands between them (addConstraintBegin). The resources of the first list are the external
+// buffers of the second, so that nothing is made twice.
+enum class ParticleStepPart : std::uint32_t { All = 0, Spawn = 1, Update = 2 };
+struct ParticleStepResources { std::uint32_t events = kLbUnbound, spawnState = kLbUnbound, fieldMappings = kLbUnbound; };
+
+LIBERA_RUNTIME_CORE_API auto addParticleStep(Builder& builder, const ParticleStepInput& input, const ParticleStepBuffers& buffers,
+    ParticleStepPart part = ParticleStepPart::All) -> ParticleStepResources;
+
+// Systems of one pool and one program in one dispatch for each kernel (#274, #278).
+struct ParticleBatchMember {
+    std::uint32_t slot = 0;                  // in the pool
+    const ParticleStepInput* step = nullptr; // its time, births, emitter and field mappings; the rest is the batch's
+};
+struct ParticleBatchInput {
+    std::uint32_t structSize = sizeof(ParticleBatchInput);
+    std::uint32_t capacity = 0;              // of each slot
+    std::uint32_t registerWords = 0;         // of a particle, the most that a member needs
+    std::uint32_t particleStride = 16, spawnPerSlot = 0; // as in ParticleStepInput
+    std::uint32_t memberCount = 0;
+    const ParticleBatchMember* members = nullptr; // by slot, each slot once; from the first to the last at most particleBatchSlots
+};
+LIBERA_RUNTIME_CORE_API auto particleBatchSlots(std::uint32_t capacity, std::uint32_t registerWords) noexcept -> std::uint32_t;
+LIBERA_RUNTIME_CORE_API void addParticleBatch(Builder& builder, const ParticleBatchInput& input, const ParticleStepBuffers& buffers);
 
 } // namespace liberafx::gpu_work

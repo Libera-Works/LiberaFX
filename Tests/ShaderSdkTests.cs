@@ -101,7 +101,7 @@ internal static partial class ShaderSdkTests
         Require(Throws(() => ShaderModule.Load(Fixture3D("""{ "name": "Volume", "kind": "rwTexture3D" }"""))),
             "An rwTexture3D needs a format.");
         // GPU particles: 4 texture slots (limit gpu-texture-slots); buffers the kernel only reads are SRVs.
-        var particle = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").AllText();
+        var particle = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").Output.Content; // without its .cpp of the module
         Require(particle.Contains("Texture2D<float4> LiberaGpuFlowMap3;", StringComparison.Ordinal) &&
             !particle.Contains("LiberaGpuFlowMap4", StringComparison.Ordinal) &&
             Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 5 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,

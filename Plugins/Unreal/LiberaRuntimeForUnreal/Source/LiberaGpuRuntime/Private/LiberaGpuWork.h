@@ -12,7 +12,8 @@ class FLiberaGpuStages;
 struct FLiberaGpuModule
 {
     struct FCopy { uint16 To, From, Size; };    // constants of a list -> the parameter struct
-    struct FBinding { uint16 Offset; bool bWrite; const TCHAR* Name; };
+    enum class EKind : uint8 { Buffer, Texture, Sampler }; // a sampler is linear and clamps; a list has kLbUnbound for it
+    struct FBinding { uint16 Offset; bool bWrite; const TCHAR* Name; EKind Kind = EKind::Buffer; };
     struct FKernel { FShaderType* Type; const TCHAR* Name; }; // Name: a literal, graph passes keep the pointer
     const FShaderParametersMetadata* Parameters = nullptr;
     const FShaderParametersMetadata* Stage = nullptr; // kLbStagePassDispatches of them, first member of the struct
@@ -60,12 +61,14 @@ const FLiberaGpuModule& LiberaGpuTopologySurfaceModule();
 const FLiberaGpuModule& LiberaGpuMetaballModule();
 const FLiberaGpuModule& LiberaGpuParticleBlendModule();
 const FLiberaGpuModule& LiberaGpuReachModule();
+const FLiberaGpuModule& LiberaGpuModule();
 
-// A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null.
+// A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null. Texture: for a texture to read.
 struct FLiberaGpuWorkInput
 {
     FRDGBufferRef Buffer = nullptr;
     FRDGBufferSRVRef View = nullptr;
+    FRHITexture* Texture = nullptr;
 };
 
 // Records the list and returns its buffers by resource index, in the memory of the graph. Render thread. profile: goes before the names of its passes.
