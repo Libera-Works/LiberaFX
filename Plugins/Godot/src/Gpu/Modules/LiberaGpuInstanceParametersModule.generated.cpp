@@ -8,7 +8,7 @@ auto gpuParametersModule() -> const GpuWorkModule&
         {"LiberaFX gpu-instance-parameters Write", liberafx::gpu::shaders::kLbGpuInstanceParametersWrite},
         {"LiberaFX gpu-instance-parameters WriteWorld", liberafx::gpu::shaders::kLbGpuInstanceParametersWriteWorld},
     };
-    static const GpuWorkModule made{kernels, 2, 3, 752};
+    static const GpuWorkModule made{kernels, 2, 3, 752, 752};
     return made;
 }
 }

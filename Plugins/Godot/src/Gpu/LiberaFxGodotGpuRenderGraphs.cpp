@@ -2,58 +2,43 @@
 // (#128; gpu-topology-render: Evaluate runs the Ribbon renderer's packet once per built strip point, Frame keeps the
 // Normal-twisted sides of each strip continuous and writes the points back before Args and Publish).
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotGpuInstances.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "Shaders/LiberaGpuTopologyRender.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace liberafx::godot_adapter {
 
 namespace gpu_runtime_detail {
 
-auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool
+auto recordRenderGraph(RenderingDevice& device, const gpu_detail::GpuWorkPrograms& programs, Emitter& emitter) -> bool
 {
-    const auto& resourceOwner = emitter.particleResources();
-    if (!resourceOwner.renderUniforms.is_valid())
-    {
-        return true;
-    }
-    auto parameters = PackedByteArray{};
-    if (parameters.resize(kLbRenderParameterBytes) != OK)
-    {
-        return false;
-    }
-    parameters.fill(0);
-    auto* data = parameters.ptrw();
-    putWord(data, emitter.capacity);
-    putWord(data + 4, emitter.renderStride);
-    putFloat(data + 8, emitter.renderTime);
-    putFloat(data + 12, emitter.sizeScale);
-    for (auto index = 0u; index < emitter.renderRows.size(); ++index)
-    {
-        putFloat(data + 16 + index * 4, emitter.renderRows[index]);
-    }
-    // #109: Scalability / Quality Tier in the Render Graph follow the same tier as the simulation.
-    putWord(data + 144, emitter.qualityTier);
-    putWord(data + 148, emitter.particleResources().drawBase()); // #278 ParticleBase
-    putFloat(data + 152, emitter.finish[0]); // #290 FinishTime, FinishProgress
-    putFloat(data + 156, emitter.finish[1]);
-    for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, emitter.renderProjection[lane]);
-    if (device.buffer_update(resourceOwner.renderParameters, 0, kLbRenderParameterBytes, parameters) != OK)
-    {
-        return false;
-    }
-    const auto list = device.compute_list_begin();
-    if (list < 0)
-    {
-        return false;
-    }
-    device.compute_list_bind_compute_pipeline(list, pipeline);
-    device.compute_list_bind_uniform_set(list, resourceOwner.renderUniforms, 0);
-    device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
-    device.compute_list_end();
-    return true;
+    auto& resourceOwner = emitter.particleResources();
+    if (!resourceOwner.renderStorage.is_valid()) return true;
+    auto input = gpu_work::RenderGraphInput{};
+    input.count = emitter.capacity;
+    input.particleBase = resourceOwner.drawBase(); // #278
+    input.outputStride = emitter.renderStride;
+    input.qualityTier = emitter.qualityTier; // #109: the same tier as the simulation
+    input.packetSize = static_cast<std::uint64_t>(emitter.renderPacket.size());
+    input.packet = emitter.renderPacket.ptr();
+    input.time = emitter.renderTime;
+    input.sizeScale = emitter.sizeScale;
+    input.finishTime = emitter.finish[0]; // #290
+    input.finishProgress = emitter.finish[1];
+    std::copy_n(emitter.renderRows.begin(), 16, input.view);
+    std::copy_n(emitter.renderRows.begin() + 16, 16, input.draw);
+    std::copy_n(emitter.renderProjection.begin(), 4, input.projection);
+    auto buffers = gpu_detail::GpuGraphBuffers{};
+    buffers.particles = resourceOwner.drawParticles(); // #250
+    buffers.program = resourceOwner.renderStorage;
+    buffers.custom = resourceOwner.drawCustom(); // #127 Render Particle Orientation
+    buffers.outputs = resourceOwner.renderOutputs;
+    buffers.outputBytes = std::uint64_t{emitter.capacity} * std::max(1u, emitter.renderStride) * 4;
+    return gpu_detail::recordGraph(device, programs, input, buffers, resourceOwner.graphWork);
 }
 
 } // namespace gpu_runtime_detail

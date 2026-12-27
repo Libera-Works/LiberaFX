@@ -250,10 +250,8 @@ struct EmitterResources {
         swap(registers, other.registers);
         swap(registerCount, other.registerCount);
         swap(renderStorage, other.renderStorage);
-        swap(renderRegisters, other.renderRegisters);
         swap(renderOutputs, other.renderOutputs);
-        swap(renderParameters, other.renderParameters);
-        swap(renderUniforms, other.renderUniforms);
+        swap(graphWork, other.graphWork);
         swap(renderOutput, other.renderOutput);
         swap(renderOutputTexture, other.renderOutputTexture);
         swap(instanceWork, other.instanceWork);
@@ -316,9 +314,10 @@ struct EmitterResources {
     std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
     godot::RID registers; // Simulation registers (#225): capacity x registerCount words, word-major.
     std::uint32_t registerCount = 0;
-    // Render Graph (renderer bindings): packet, registers, output rows, parameters (UBO) and the
+    // Render Graph (renderer bindings): packet, output rows, what its work list makes (#574) and the
     // RGBA32F presentation of the output rows (diagnostics).
-    godot::RID renderStorage, renderRegisters, renderOutputs, renderParameters, renderUniforms, renderOutput;
+    godot::RID renderStorage, renderOutputs, renderOutput;
+    GpuKeptBuffers graphWork;
     godot::Ref<godot::Texture2DRD> renderOutputTexture;
     // GPU Model and Sprite Renderers: the instance kernel's parameters and bindings (#574, LiberaFxGodotGpuInstances.h); it writes
     // the MultiMesh's own GPU buffer (Transform3D + custom data = color, 16 floats per instance).

@@ -24,7 +24,8 @@ auto refuse(const char* what) -> bool
 
 auto moduleOf(gpu_work::Module module) -> const GpuWorkModule&
 {
-    static const GpuWorkModule* const modules[]{&gpuParticleSortModule(), &gpuParametersModule(), &gpuSpriteModule(), &gpuModelModule()}; // in the order of gpu_work::Module
+    static const GpuWorkModule* const modules[]{&gpuParticleSortModule(), &gpuParametersModule(), &gpuSpriteModule(), &gpuModelModule(),
+        &gpuRenderModule(), &gpuRenderBatchModule()}; // in the order of gpu_work::Module
     return *modules[static_cast<std::uint32_t>(module)];
 }
 } // namespace
@@ -206,7 +207,7 @@ auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, con
         if (!sets.back().is_valid()) return false;
     }
     auto& push = kept.push;
-    if (pushes && push.size() != module.constantsSize && push.resize(module.constantsSize) != OK) return false;
+    if (pushes && push.size() != module.declaredSize && push.resize(module.declaredSize) != OK) return false;
     auto* pushed = pushes ? push.ptrw() : nullptr; // once: this too is a call into the engine
     const auto list = device.compute_list_begin();
     if (list < 0) return false;
@@ -220,8 +221,8 @@ auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, con
         if (!continues(index)) device.compute_list_bind_uniform_set(list, sets[run++], 0);
         if (pushes)
         {
-            std::memcpy(pushed, work.data + dispatch.constants, module.constantsSize);
-            device.compute_list_set_push_constant(list, push, module.constantsSize);
+            std::memcpy(pushed, work.data + dispatch.constants, module.declaredSize);
+            device.compute_list_set_push_constant(list, push, module.declaredSize);
         }
         if (dispatch.indirect != gpu_work::kLbUnbound) device.compute_list_dispatch_indirect(list, buffers[dispatch.indirect], dispatch.indirectOffset);
         else device.compute_list_dispatch(list, dispatch.groups[0], dispatch.groups[1], dispatch.groups[2]);

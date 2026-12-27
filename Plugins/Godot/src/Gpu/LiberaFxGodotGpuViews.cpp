@@ -301,14 +301,14 @@ auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device
             frame.voxelSize = emitter.metaballVoxelSize;
             frame.maxGridResolution = static_cast<std::uint32_t>(emitter.metaballMaxGridResolution);
             frame.rows = anchoredRows(emitter);
-            ok = (!perCamera || recordRenderGraph(device, renderPipeline, emitter)) &&
+            ok = (!perCamera || recordRenderGraph(device, graphPrograms, emitter)) &&
                 recordMetaball(device, metaballPipelines, frame, variant.metaballSurface);
             continue;
         }
         if (!emitter.model && !ensureSpriteStorage(device, emitter, variant)) return false;
         swapPresentation(resources, variant);
         // #285 a per-camera group sorts for its own camera (the sort reads the view rows).
-        ok = (!perCamera || recordRenderGraph(device, renderPipeline, emitter) &&
+        ok = (!perCamera || recordRenderGraph(device, graphPrograms, emitter) &&
                 recordParticleSort(device, sortPrograms, emitter)) &&
             recordModelInstances(device, modelPrograms, emitter) &&
             recordSpriteInstances(device, spritePrograms, channelShader, channelPipeline, emitter);
@@ -316,7 +316,7 @@ auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device
     }
     // Group 0 again: the outputs later passes read are the emitter's own.
     if (!emitter.viewGroupRows.empty()) useView(emitter, emitter.viewGroupRows.front());
-    return ok && (!perCamera || recordRenderGraph(device, renderPipeline, emitter));
+    return ok && (!perCamera || recordRenderGraph(device, graphPrograms, emitter));
 }
 
 void PackageGpuRenderer::Impl::releaseViewVariants(EmitterResources& resources)

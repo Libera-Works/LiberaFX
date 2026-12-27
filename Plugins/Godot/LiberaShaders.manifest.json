@@ -1800,7 +1800,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuRenderGraphBatch.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuRenderGraphBatch.cpp"
+        "src/Gpu/Shaders/LiberaGpuRenderGraphBatch.cpp",
+        "src/Gpu/Modules/LiberaGpuRenderGraphBatchModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1876,7 +1877,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuRenderGraph.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuRenderGraph.cpp"
+        "src/Gpu/Shaders/LiberaGpuRenderGraph.cpp",
+        "src/Gpu/Modules/LiberaGpuRenderGraphModule.generated.cpp"
       ],
       "bindings": [
         {

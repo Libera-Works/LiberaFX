@@ -331,7 +331,7 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
 }
 
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
-    const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
+    const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField,
     const RID& emptyWorldFields, Emitter& emitter, String& error) -> Result
 {
     auto& resourceOwner = emitter.particleResources();
@@ -437,7 +437,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         }
         kernel.packet.clear();
     }
-    // Render Graph: packet, registers, output rows and parameters. Fixtures without a sprite
+    // Render Graph: packet and output rows; the rest is the work list's (#574). Fixtures without a sprite
     // Render Graph keep a one-float output row that publication ignores.
     const auto renderRegisterCount = packetRegisters(emitter.renderPacket);
     const auto renderBytes = std::uint64_t{emitter.capacity} * std::max(1u, emitter.renderStride) * 4;
@@ -450,10 +450,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         }
         resourceOwner.renderStorage = device.storage_buffer_create(static_cast<std::uint32_t>(emitter.renderPacket.size()),
             emitter.renderPacket);
-        resourceOwner.renderRegisters = device.storage_buffer_create(static_cast<std::uint32_t>(renderRegisterBytes));
-        resourceOwner.renderParameters = device.uniform_buffer_create(kLbRenderParameterBytes);
-        if (!resourceOwner.renderStorage.is_valid() || !resourceOwner.renderRegisters.is_valid() ||
-            !resourceOwner.renderParameters.is_valid())
+        if (!resourceOwner.renderStorage.is_valid())
         {
             return fail(error, "Could not allocate GPU Render Graph storage", Result::InsufficientWork);
         }
@@ -462,28 +459,6 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     if (!resourceOwner.renderOutputs.is_valid())
     {
         return fail(error, "Could not allocate GPU Render Graph outputs", Result::InsufficientWork);
-    }
-    if (renderRegisterCount != 0)
-    {
-        auto bindings = TypedArray<RDUniform>{};
-        // gpu-render-graph@4: 0 Particles, 1 CustomData (#127, Render Particle Orientation), 2 Instructions,
-        // 3 Registers, 4 Outputs, 5 Parameters. #250: the particles drawn.
-        bindings.append(storageUniform(0, resourceOwner.drawParticles()));
-        bindings.append(storageUniform(1, resourceOwner.drawCustom()));
-        bindings.append(storageUniform(2, resourceOwner.renderStorage));
-        bindings.append(storageUniform(3, resourceOwner.renderRegisters));
-        bindings.append(storageUniform(4, resourceOwner.renderOutputs));
-        auto parameters = Ref<RDUniform>{};
-        parameters.instantiate();
-        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(5);
-        parameters->add_id(resourceOwner.renderParameters);
-        bindings.append(parameters);
-        resourceOwner.renderUniforms = device.uniform_set_create(bindings, renderShader, 0);
-        if (!resourceOwner.renderUniforms.is_valid())
-        {
-            return fail(error, "Could not bind the GPU Render Graph", Result::NotReady);
-        }
     }
     const auto usage = RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT;
     if (!device.texture_is_format_supported_for_usage(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, usage))

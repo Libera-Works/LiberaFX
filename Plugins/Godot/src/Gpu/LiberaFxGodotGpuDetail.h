@@ -7,7 +7,6 @@
 #include "LiberaFxGodotProcedural.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "Shaders/LiberaGpuParticle.h"
-#include "Shaders/LiberaGpuRenderGraph.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -81,13 +80,11 @@ static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<floa
 // FlowMap0..3, 13 SpawnState; 3, 4, 7 and 8 are readonly; 128-byte
 // push constants).
 inline constexpr auto& kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticleSimulate;
-inline constexpr auto& kLbRenderGraphSource = liberafx::gpu::shaders::kLbGpuRenderGraph;
 constexpr auto kLbFlowMapBinding = 8;
 constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
 // QualityTier at 144 (#109, tier + 1, 0 = not provided), ParticleBase at 148, FinishTime and FinishProgress at 152 (#290), ViewProjection at 160 (#124, effect space),
 // #394 ParticleLayout at 176, 192 bytes.
-constexpr auto kLbRenderParameterBytes = 192u;
 // Copies the GPU sprite channels 4-19 (four float4 per instance) into the RGBA32F texture the sprite
 // material include reads, sprites::kLbInstancesPerRow instances per row (LiberaFxGodotSprites.h), and each
 // instance's drawn slot (#168) into the R32F texture the procedural sprite material reads when sorted.
@@ -146,7 +143,7 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
 
 // emptyWorldFields: a zeroed WorldFieldData buffer for kernels that do not use it.
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
-    const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField, const RID& renderShader,
+    const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField,
     const RID& emptyWorldFields, Emitter& emitter, String& error) -> Result;
 
 // Main thread, each frame after publishParticles: the depth picture and its mapping for the Scene Depth slots of this frame.
@@ -190,8 +187,8 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitt
     const GpuEventSpawnPipeline* eventSpawnPipeline = nullptr) -> bool;
 
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own
-// compute list (the parameters are a uniform buffer updated just before). No-op without a graph.
-auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool;
+// compute list. No-op without a graph.
+auto recordRenderGraph(RenderingDevice& device, const gpu_detail::GpuWorkPrograms& programs, Emitter& emitter) -> bool;
 // #168 the draw order (LiberaFxGodotGpuSort.cpp): its buffers at emitter setup, and per frame after the Render Graph
 // the sort of Core's list (#574) when the renderer has a Sort Mode.
 auto setupParticleSort(RenderingDevice& device, Emitter& emitter, String& error) -> Result;

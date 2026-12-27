@@ -25,11 +25,14 @@ struct GpuWorkKernel {
 struct GpuWorkModule {
     const GpuWorkKernel* kernels;
     std::uint32_t kernelCount, resources, constantsSize;
+    std::uint32_t declaredSize; // of the constants without the padding at the end: what push constants must have
 };
 auto gpuParticleSortModule() -> const GpuWorkModule&;
 auto gpuParametersModule() -> const GpuWorkModule&;
 auto gpuSpriteModule() -> const GpuWorkModule&;
 auto gpuModelModule() -> const GpuWorkModule&;
+auto gpuRenderModule() -> const GpuWorkModule&;
+auto gpuRenderBatchModule() -> const GpuWorkModule&;
 
 // The compute programs of one module, shared by every player and owned by sharedCompute: never free them here.
 struct GpuWorkPrograms {

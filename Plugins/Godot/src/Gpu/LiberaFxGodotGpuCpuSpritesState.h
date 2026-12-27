@@ -9,7 +9,6 @@
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotMaterialParameters.h"
 #include "Shaders/LiberaGpuInstanceReach.h"
-#include "Shaders/LiberaGpuRenderGraphBatch.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Particles/LbParticleSort.h"
 #include "liberafx/LiberaFX.h"
@@ -68,15 +67,14 @@ void main()
 // The compute pipelines every CPU sprite shares, made on the render thread; sharedCompute owns them (#304).
 struct Pipelines final {
     RenderingDevice* device = nullptr;
-    RID renderShader, renderPipeline, channelShader, channelPipeline;
-    // #265: the batch Render Graph (GpuRenderGraphBatch), compiled the first time a batch draws.
-    RID batchShader, batchPipeline;
+    RID channelShader, channelPipeline;
     // #265: copies a batch's particle values (float4 words) into its values texture (6 texels a value, 256 a row).
     RID valuesShader, valuesPipeline;
     RID mirrorShader, mirrorPipeline; // #285 stage 2, created with the first model
     RID reachShader, reachPipeline; // #310: gpu-instance-reach
     RID reachWorldShader, reachWorldPipeline; // #375: its MeasureWorld, the first time a draw passes World Offset
-    GpuWorkPrograms sort, spriteInstances, modelInstances; // the last with the first model
+    GpuWorkPrograms graph, sort, spriteInstances, modelInstances; // the last with the first model
+    GpuWorkPrograms batchGraph; // #265: compiled the first time a batch draws
 
     auto createValues(String& error) -> Result
     {
@@ -96,8 +94,7 @@ void main() {
 
     auto createBatch(String& error) -> Result
     {
-        if (batchPipeline.is_valid()) return Result::Ok;
-        return compute(liberafx::gpu::shaders::kLbGpuRenderGraphBatch, "batch Render Graph", batchShader, batchPipeline, error);
+        return batchGraph.ready() ? Result::Ok : batchGraph.create(*device, gpu_work::Module::RenderGraphBatch, error);
     }
 
     auto compute(const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> Result
@@ -107,7 +104,7 @@ void main() {
 
     auto create(String& error) -> Result
     {
-        auto result = compute(kLbRenderGraphSource, "Render Graph", renderShader, renderPipeline, error);
+        auto result = graph.create(*device, gpu_work::Module::RenderGraph, error);
         if (result == Result::Ok) result = spriteInstances.create(*device, gpu_work::Module::SpriteInstances, error);
         if (result == Result::Ok) result = compute(kLbSpriteChannelsSource, "channel shader", channelShader, channelPipeline, error);
         if (result == Result::Ok) result = compute(liberafx::gpu::shaders::kLbGpuInstanceReachMeasure, "reach shader", reachShader, reachPipeline, error);
@@ -153,7 +150,8 @@ struct CpuSpriteGpu::State final {
     std::shared_ptr<Pipelines> pipelines;
     RenderingDevice* device = nullptr;
     std::uint32_t capacity = 0; // particles the buffers hold
-    RID particles, custom, packet, registers, outputs, renderParameters, renderUniforms;
+    RID particles, custom, packet, outputs;
+    GpuKeptBuffers graphWork; // #574 of the Render Graph
     RID timeline, spriteCustom, channels, channelUniforms, boundBuffer;
     GpuKeptBuffers instanceWork; // #574 of the instance kernel
     // #285 stage 2, models: the mirror pass's bindings (boundBuffer and boundMirror) and its seen word.
@@ -164,7 +162,7 @@ struct CpuSpriteGpu::State final {
     GpuParticleSortResources sort;
     GpuParameterPass parameterPass; // #300
     // #265 batch frames: the members' segments and each particle's member, grown by powers of two (members: segments).
-    RID segments, segmentOf, batchUniforms;
+    RID segments, segmentOf;
     std::uint32_t segmentCapacity = 0;
     PackedByteArray segmentOfBytes; // render thread scratch
     Uploads particleUploads, customUploads, valueUploads; // render thread
@@ -189,8 +187,9 @@ struct CpuSpriteGpu::State final {
     {
         if (!device) return;
         releaseParameterPass(*device, parameterPass);
+        graphWork.release(*device);
         instanceWork.release(*device);
-        for (auto* set : {&renderUniforms, &channelUniforms, &batchUniforms, &mirrorUniforms,
+        for (auto* set : {&channelUniforms, &mirrorUniforms,
                  &reachUniforms, &reachWorldUniforms})
             freeRid(*device, *set, true);
         freeRid(*device, segmentOf);
@@ -199,7 +198,7 @@ struct CpuSpriteGpu::State final {
         reachBuffer = RID{};
         sort.buffers.release(*device);
         sort.order = RID{};
-        for (auto* rid : {&particles, &custom, &registers, &outputs, &spriteCustom, &channels, &sort.drawnSlots,
+        for (auto* rid : {&particles, &custom, &outputs, &spriteCustom, &channels, &sort.drawnSlots,
                  &sort.slotImage})
             freeRid(*device, *rid);
         capacity = 0;
@@ -210,7 +209,7 @@ struct CpuSpriteGpu::State final {
         releaseSized();
         if (device)
         {
-            for (auto* rid : {&packet, &renderParameters, &timeline, &segments, &mirrorSeen, &reachWord})
+            for (auto* rid : {&packet, &timeline, &segments, &mirrorSeen, &reachWord})
                 freeRid(*device, *rid);
             releaseValues();
         }
@@ -326,7 +325,6 @@ struct CpuSpriteGpu::State final {
             bytes.resize(static_cast<std::int64_t>(program.packet.size()));
             std::memcpy(bytes.ptrw(), program.packet.data(), program.packet.size());
             packet = device->storage_buffer_create(static_cast<std::uint32_t>(bytes.size()), bytes);
-            renderParameters = device->uniform_buffer_create(kLbRenderParameterBytes);
             auto records = PackedByteArray{};
             records.resize(static_cast<std::int64_t>(std::max<std::size_t>(4, (config.timeline.size() + 3) / 4 * 4) * 4));
             records.fill(0);
@@ -335,7 +333,7 @@ struct CpuSpriteGpu::State final {
             reachWord = storage(*device, 8);
             if (config.model)
                 mirrorSeen = storage(*device, 16);
-            if (!packet.is_valid() || !renderParameters.is_valid() || !timeline.is_valid() ||
+            if (!packet.is_valid() || !timeline.is_valid() ||
                 !reachWord.is_valid() ||
                 (config.model && !mirrorSeen.is_valid()))
                 return fail(error, "Could not allocate the CPU sprite GPU program", Result::InsufficientWork);
@@ -350,50 +348,34 @@ struct CpuSpriteGpu::State final {
         particles = storage(*device, std::uint64_t{size} * gpu::gpuUploadWords(config.program->particleLayout) * 4);
         segmentOf = storage(*device, std::uint64_t{size} * 4);
         custom = storage(*device, std::uint64_t{size} * config.program->customStride * 4);
-        registers = storage(*device, std::uint64_t{size} * std::max(1u, program.registers) * 4); // #225: register words
         outputs = storage(*device, std::uint64_t{size} * std::max(1u, program.stride) * 4);
         spriteCustom = storage(*device, std::uint64_t{instances} * kLbInstanceBytes);
         channels = texture(*device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, sprites::kLbInstancesPerRow * 4u, rows);
         sort.drawnSlots = storage(*device, std::uint64_t{instances} * 4);
         sort.slotImage = texture(*device, RenderingDevice::DATA_FORMAT_R32_SFLOAT, sprites::kLbInstancesPerRow, rows);
-        if (!particles.is_valid() || !custom.is_valid() || !registers.is_valid() || !outputs.is_valid() ||
+        if (!particles.is_valid() || !custom.is_valid() || !outputs.is_valid() ||
             !spriteCustom.is_valid() || !channels.is_valid() || !sort.drawnSlots.is_valid() ||
             !sort.slotImage.is_valid() || !segmentOf.is_valid() || !sort.prepare(*device, sorted(), size))
             return fail(error, "Could not allocate the CPU sprite GPU buffers", Result::InsufficientWork);
-        // gpu-render-graph@4: 0 Particles, 1 CustomData, 2 Instructions, 3 Registers, 4 Outputs, 5 Parameters.
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, particles));
-        bindings.append(storageUniform(1, custom));
-        bindings.append(storageUniform(2, packet));
-        bindings.append(storageUniform(3, registers));
-        bindings.append(storageUniform(4, outputs));
-        auto parameters = Ref<RDUniform>{};
-        parameters.instantiate();
-        parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(5);
-        parameters->add_id(renderParameters);
-        bindings.append(parameters);
-        renderUniforms = device->uniform_set_create(bindings, pipelines->renderShader, 0);
         auto channelBindings = TypedArray<RDUniform>{};
         channelBindings.append(storageUniform(0, spriteCustom));
         channelBindings.append(imageUniform(1, channels));
         channelBindings.append(storageUniform(2, sort.drawnSlots));
         channelBindings.append(imageUniform(3, sort.slotImage));
         channelUniforms = device->uniform_set_create(channelBindings, pipelines->channelShader, 0);
-        if (!renderUniforms.is_valid() || !channelUniforms.is_valid())
+        if (!channelUniforms.is_valid())
             return fail(error, "Could not bind the CPU sprite GPU buffers", Result::NotReady);
         capacity = size;
         return Result::Ok;
     }
 
-    // #265 render thread: room for members segments and the batch Render Graph's bindings.
-    auto bindBatch(std::uint32_t members) -> bool
+    // #265 render thread: room for members segments, and the batch Render Graph.
+    auto prepareBatch(std::uint32_t members) -> bool
     {
         String error;
         if (pipelines->createBatch(error) != Result::Ok) return false;
         if (members > segmentCapacity || !segments.is_valid())
         {
-            freeRid(*device, batchUniforms, true);
             freeRid(*device, segments);
             auto size = 16u;
             while (size < members) size <<= 1;
@@ -401,19 +383,7 @@ struct CpuSpriteGpu::State final {
             if (!segments.is_valid()) return false;
             segmentCapacity = size;
         }
-        if (batchUniforms.is_valid() && device->uniform_set_is_valid(batchUniforms)) return true;
-        // gpu-render-graph-batch@1: 0 Particles, 1 CustomData, 2 Instructions, 3 Registers, 4 Outputs, 5 Segments,
-        // 6 SegmentOf; the constants are push constants.
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, particles));
-        bindings.append(storageUniform(1, custom));
-        bindings.append(storageUniform(2, packet));
-        bindings.append(storageUniform(3, registers));
-        bindings.append(storageUniform(4, outputs));
-        bindings.append(storageUniform(5, segments));
-        bindings.append(storageUniform(6, segmentOf));
-        batchUniforms = device->uniform_set_create(bindings, pipelines->batchShader, 0);
-        return batchUniforms.is_valid();
+        return true;
     }
 
     // #285 stage 2, render thread: the mirror pass's bindings, for the MultiMeshes' current buffers.

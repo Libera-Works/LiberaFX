@@ -46,11 +46,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.publishUniforms);
             }
         emitter.publishUniforms = RID{};
-        if (emitter.renderUniforms.is_valid() && device->uniform_set_is_valid(emitter.renderUniforms))
-        {
-            device->free_rid(emitter.renderUniforms);
-        }
-        emitter.renderUniforms = RID{};
+        emitter.graphWork.release(*device);
         freeViewVariants(*device, emitter);
         // Its uniform set references the MultiMesh buffer: free it before the MultiMesh goes.
         emitter.instanceWork.release(*device);
@@ -68,8 +64,8 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         {
             emitter.renderOutputTexture->set_texture_rd_rid(RID{});
         }
-        for (auto* resource : {&emitter.renderStorage, &emitter.renderRegisters,
-            &emitter.renderOutputs, &emitter.renderParameters, &emitter.renderOutput, &emitter.registers,
+        for (auto* resource : {&emitter.renderStorage,
+            &emitter.renderOutputs, &emitter.renderOutput, &emitter.registers,
             &emitter.spriteTimeline, &emitter.spriteCustom, &emitter.spriteChannels})
         {
             if (resource->is_valid())

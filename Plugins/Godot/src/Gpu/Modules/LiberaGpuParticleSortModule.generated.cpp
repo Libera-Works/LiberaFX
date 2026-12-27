@@ -13,7 +13,7 @@ auto gpuParticleSortModule() -> const GpuWorkModule&
         {"LiberaFX gpu-particle-sort Bases", liberafx::gpu::shaders::kLbGpuParticleSortBases},
         {"LiberaFX gpu-particle-sort Scatter", liberafx::gpu::shaders::kLbGpuParticleSortScatter},
     };
-    static const GpuWorkModule made{kernels, 7, 6, 80};
+    static const GpuWorkModule made{kernels, 7, 6, 80, 80};
     return made;
 }
 }

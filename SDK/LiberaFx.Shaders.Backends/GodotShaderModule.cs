@@ -14,8 +14,11 @@ internal static class GodotShaderModule
             if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
                 throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers only, not {resource.Kind} '{resource.Name}'.");
         var size = GlslDialect.ConstantBlockSize(module);
-        if (size != ShaderModuleLayout.Of(module).Size)
+        var layout = ShaderModuleLayout.Of(module);
+        if (size != layout.Size)
             throw new InvalidDataException($"Shader module '{module.Id}': its constants do not lie as in a work list.");
+        // Godot wants exactly the declared bytes of a push constant block, without the padding at its end.
+        var declared = layout.Constants.Max(constant => constant.Offset + constant.Bytes);
         var name = module.Prefix.StartsWith("Libera", StringComparison.Ordinal) ? module.Prefix["Libera".Length..] : module.Prefix;
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append("#include \"../LiberaFxGodotGpuWork.h\"\n");
@@ -25,7 +28,7 @@ internal static class GodotShaderModule
         text.Append("    static const GpuWorkKernel kernels[]{\n");
         foreach (var (kernel, symbol) in module.Kernels.Zip(symbols))
             text.Append($"        {{\"LiberaFX {module.Id} {kernel.Name}\", {output.CppNamespace}::{symbol}}},\n");
-        text.Append($"    }};\n    static const GpuWorkModule made{{kernels, {module.Kernels.Count}, {module.Resources.Count}, {size}}};\n");
+        text.Append($"    }};\n    static const GpuWorkModule made{{kernels, {module.Kernels.Count}, {module.Resources.Count}, {size}, {declared}}};\n");
         return text.Append("    return made;\n}\n}\n").ToString();
     }
 }

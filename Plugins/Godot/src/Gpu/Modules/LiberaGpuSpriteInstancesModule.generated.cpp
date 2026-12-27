@@ -7,7 +7,7 @@ auto gpuSpriteModule() -> const GpuWorkModule&
     static const GpuWorkKernel kernels[]{
         {"LiberaFX gpu-sprite-instances Instances", liberafx::gpu::shaders::kLbGpuSpriteInstances},
     };
-    static const GpuWorkModule made{kernels, 1, 7, 160};
+    static const GpuWorkModule made{kernels, 1, 7, 160, 160};
     return made;
 }
 }

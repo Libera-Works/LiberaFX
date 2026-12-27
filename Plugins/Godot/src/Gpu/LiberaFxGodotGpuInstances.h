@@ -23,4 +23,14 @@ void spriteInstanceRows(gpu_work::InstancesInput& input, const float* effectToHo
 auto recordInstances(godot::RenderingDevice& device, const GpuWorkPrograms& programs, gpu_work::Module module, const gpu_work::InstancesInput& input,
     const GpuInstanceBuffers& buffers, GpuKeptBuffers& kept, std::int64_t* open = nullptr) -> bool;
 
+// The Render Graph of a renderer for one camera: a row for every particle into outputs, which stays the caller's. With segments and segmentOf a
+// batch of several effects' draws (#265). Its own compute list; a graph that cannot run records nothing.
+struct GpuGraphBuffers {
+    godot::RID particles, program, custom, outputs;
+    std::uint64_t outputBytes = 0; // of the whole buffer
+    godot::RID segments, segmentOf;
+};
+auto recordGraph(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const gpu_work::RenderGraphInput& input, const GpuGraphBuffers& buffers,
+    GpuKeptBuffers& kept) -> bool;
+
 } // namespace liberafx::godot_adapter::gpu_detail

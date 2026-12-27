@@ -344,7 +344,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 if (impl_->seeds) emitter.seed = impl_->seeds->systemSeed(emitter.nodeId.data(), emitter.seed);
                 auto result = impl_->runOnRenderThread([&]() {
                     const auto setup = setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
-                        impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->renderShader, impl_->emptyWorldFields, emitter, error);
+                        impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->emptyWorldFields, emitter, error);
                     auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
                         emitter.particles, emitter.drawParticles(), emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                     if (topologies == Result::Ok && emitter.metaball)
@@ -675,7 +675,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     return fail(error, "Could not publish GPU particle presentation", Result::NotReady);
                 continue;
             }
-            if (!recordRenderGraph(device, impl_->renderPipeline, emitter))
+            if (!recordRenderGraph(device, impl_->graphPrograms, emitter))
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
             }

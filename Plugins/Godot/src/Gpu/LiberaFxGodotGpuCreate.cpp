@@ -249,7 +249,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
             for (auto& emitter : impl->emitters) {
                 impl->activeCapacity += emitter.capacity;
                 result = setupEmitter(*impl->device, impl->shader, impl->publishShader, impl->publishPipeline,
-                    impl->fieldSampler, impl->emptyField, impl->renderShader, impl->emptyWorldFields, emitter, error);
+                    impl->fieldSampler, impl->emptyField, impl->emptyWorldFields, emitter, error);
                 if (result == Result::Ok) {
                     result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.drawParticles(), emitter.capacity,
                         emitter.topologyDraws, emitter.topologies, error);
