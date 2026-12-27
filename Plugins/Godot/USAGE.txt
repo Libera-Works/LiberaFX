@@ -134,8 +134,9 @@ Without -DGODOT_CPP_DIR, CMake uses the GODOT_CPP_DIR environment variable,
 then .ci\godot-cpp in the repository, and stops with a message if neither
 holds a godot-cpp checkout.
 
-Copy liberafx.gdextension and bin\liberafx_godot.dll into your Godot project
-with that relative layout; open the project in Godot to discover the
+Copy liberafx.gdextension, bin\liberafx_godot.dll and
+bin\liberafx_godot.release.dll into your Godot project with that relative
+layout (Godot takes the second one for release exports; it has no live preview); open the project in Godot to discover the
 extension. Add a LiberaFxEffect node. Keep `.lfxp` files under `res://` and include `*.lfxp` in the Godot export preset's non-resource file filter. A packaged game does not need the .lfxproj, the Converter, or
 a copy of godot-cpp.
 

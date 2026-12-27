@@ -31,13 +31,15 @@ def arguments(parser, engine: str, library: str) -> None:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--plugin', type=files.full_path, help=f'the folder {packaging.COPY_READY[engine].folder} of a release')
     source.add_argument('--library', type=files.full_path, help=f'a release build of {library}: the plugin is put together from this checkout, as a release does it')
-    parser.add_argument('--converter', type=files.full_path, required=True, help='LiberaFxConverter, of the same version')
+    parser.add_argument('--converter', type=files.full_path, help='LiberaFxConverter, of the same version')
     parser.add_argument('--output', type=files.full_path, required=True, help='a folder with a short path, for the project, the games and the pictures')
     parser.add_argument('--only', default='', help='the names of some shots, to look into a fault')
     parser.add_argument('--allow-dirty', action='store_true', help='--library with changes that are not committed')
 
 
 def start(options) -> None:
+    if not options.converter:
+        raise SystemExit('--converter is needed: the game gets the effects of this checkout.')
     ONLY.extend(engine_run.split_names(options.only))
     use_some_cores()
 
@@ -59,7 +61,8 @@ def install_plugin(engine: str, options, target: Path) -> None:
     with packaging.scratch(options.output, 'sdk') as artifact:
         packaging.export_sdk(paths.REPOSITORY, engine, artifact / 'Source', allow_dirty=options.allow_dirty)
         for place in packaging.COPY_READY[engine].required:
-            source = options.library if place.endswith('.dll') else paths.REPOSITORY / f'Plugins/{engine}' / Path(place).name
+            beside = options.library.with_name(Path(place).name)   # Godot's library for release exports is beside the other one
+            source = beside if place.endswith('.release.dll') else options.library if place.endswith('.dll') else paths.REPOSITORY / f'Plugins/{engine}' / Path(place).name
             (artifact / 'Native' / place).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, artifact / 'Native' / place)
         packaging.stage_copy_ready(paths.REPOSITORY, engine, artifact)

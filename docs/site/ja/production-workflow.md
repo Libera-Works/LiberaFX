@@ -371,6 +371,9 @@ func connect_desktop(invitation_json: String, public_pem: String) -> Error:
 接続が切れると、1 秒から 16 秒まで間隔を延ばしながら、最大 5 回つなぎ直します。相手は同じエディターだけで、確認も毎回すべて行います。
 それでもつながらないときに `connection_closed` が出ます。自分で切断した後は、勝手に接続しません。
 
+エディターとデバッグ用の書き出しで使えます。リリース用の書き出しでは別のライブラリ `bin/liberafx_godot.release.*` が使われ、ライブプレビューは入りません。
+接続スクリプトのあるシーンはそのまま読み込めますが、接続すると `ERR_UNAVAILABLE` が返ります。
+
 接続後は LIBERA FX で編集・再生して Godot の画面を確認します。
 接続中の専用 Player を別途 Play／Stop／advance しないでください。
 後方シークは再生成・再実行、上限120秒です。追い付き処理には上限があり、

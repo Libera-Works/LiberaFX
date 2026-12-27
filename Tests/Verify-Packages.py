@@ -59,7 +59,7 @@ def godot(work: Path) -> str:
     export('Godot', work / 'godot')
     manifest = package_checks.check_manifest(work / 'godot', 'Godot')
     extension = (work / 'godot/Plugins/Godot/liberafx.gdextension').read_text(encoding='utf-8')
-    if missing := [word for word in ('liberafx_godot_init', 'windows.x86_64', 'linux.x86_64', 'macos.arm64') if word not in extension]:
+    if missing := [word for word in ('liberafx_godot_init', 'windows.debug.x86_64', 'windows.release.x86_64', 'linux.release.x86_64', 'macos.release.arm64') if word not in extension]:
         raise packaging.PackagingFailed(f"liberafx.gdextension lacks {', '.join(missing)}.")
     return f"{len(manifest['files'])} files"
 

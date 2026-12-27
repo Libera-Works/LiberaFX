@@ -57,5 +57,7 @@ private:
 };
 
 void registerLiveGameClasses();
+// LiberaPreviewConnection. The library of release templates has LiberaFxGodotNoPreview.cpp in place of the live preview.
+void registerPreviewConnection();
 
 } // namespace liberafx::godot_adapter

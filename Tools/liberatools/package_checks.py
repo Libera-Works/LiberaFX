@@ -243,13 +243,20 @@ def check_godot(folder: Path) -> None:
     text = (folder / 'liberafx.gdextension').read_text(encoding='utf-8')
     if not re.search(r'entry_symbol\s*=\s*"liberafx_godot_init"', text):
         raise PackagingFailed('liberafx.gdextension lacks entry_symbol = "liberafx_godot_init".')
-    for system, required in (('windows.x86_64', True), ('linux.x86_64', False), ('macos.arm64', False)):
-        entry = re.search(rf'{re.escape(system)}\s*=\s*"([^"]+)"', text)
-        if not entry:
-            raise PackagingFailed(f'liberafx.gdextension lacks the library of {system}.')
-        library = folder / entry[1].lstrip('./\\')
-        if required or library.exists():
+    for system, required in (('windows.{}.x86_64', True), ('linux.{}.x86_64', False), ('macos.{}.arm64', False)):
+        libraries = []
+        for kind in ('debug', 'release'):
+            entry = re.search(rf'^{re.escape(system.format(kind))}\s*=\s*"([^"]+)"', text, re.MULTILINE)
+            if not entry:
+                raise PackagingFailed(f'liberafx.gdextension lacks the library of {system.format(kind)}.')
+            libraries.append(folder / entry[1].lstrip('./\\'))
+        if not required and not any(library.exists() for library in libraries):
+            continue
+        for library, preview in zip(libraries, (True, False)):
             check_library(library)
+            # #574: a release export has no code that talks with the LIBERA FX editor.
+            if (b'LiberaPreviewConnection' in library.read_bytes()) != preview:
+                raise PackagingFailed(f"The library {'has no' if preview else 'for release exports contains the'} live preview: {library}")
 
 
 def check_unreal_descriptor(text: bytes) -> None:

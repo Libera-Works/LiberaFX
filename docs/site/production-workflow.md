@@ -395,6 +395,10 @@ A lost connection is tried again up to five times, with pauses from 1 to 16 seco
 always to the same editor and with all checks again. `connection_closed` comes when that
 is over. After Disconnect nothing connects by itself.
 
+This works in the editor and in debug exports. A release export takes a library of its own,
+`bin/liberafx_godot.release.*`, which has no live preview: a scene with the connection script still loads, but
+connecting returns `ERR_UNAVAILABLE`.
+
 After connecting, author/play in LIBERA FX and inspect the Godot viewport.
 Do not separately play, stop or advance the dedicated player while attached.
 Backward seeks rebuild/replay up to 120 seconds; catch-up is bounded and not

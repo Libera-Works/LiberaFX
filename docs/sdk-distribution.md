@@ -348,7 +348,7 @@ all three engine adapters.
 | --- | --- |
 | Unreal | Call `FLiberaNativeNodes::Register` from a separate project module's `StartupModule`, before loading effects. See `Plugins/Unreal/Examples/LiberaProjectNodes`. |
 | Unity | Build the C ABI plugin from the source SDK with `-DLIBERAFX_PROJECT_NODE_SOURCES=<absolute-source-path>` and replace the bundled native library with the result for each target platform. |
-| Godot | Build the GDExtension from the source SDK with the same CMake option and replace the matching extension library. Keep the `.gdextension` and DLL layout unchanged. |
+| Godot | Build the GDExtension from the source SDK with the same CMake option and replace both matching extension libraries: `liberafx_godot` for the editor and debug exports, `liberafx_godot.release` for release exports. Keep the `.gdextension` and DLL layout unchanged. |
 
 For Unity and Godot, `CustomScaleNode.cpp` is a complete example. Use its
 `liberafx::host::projectNodes()` entry point to return one immutable descriptor
@@ -497,7 +497,7 @@ not part of CPU stepping.
 Build `Plugins\Godot` from the staged source with a separate
 `godot-cpp` checkout supplying the 4.8 API: pass `-DGODOT_CPP_DIR=<checkout>`,
 set the `GODOT_CPP_DIR` environment variable, or put it in `.ci\godot-cpp`. Copy `liberafx.gdextension` and
-the matching DLL into the Godot project and add a `LiberaFxEffect` node.
+both DLLs into the Godot project (`liberafx_godot.release.dll` is for release exports) and add a `LiberaFxEffect` node.
 Convert `.lfxproj` to `.lfxp` using the Converter from the full authoring
 repository before copying the bytecode into the project. See the included
 `Plugins\Godot\USAGE.txt` for exact build, installation, and smoke

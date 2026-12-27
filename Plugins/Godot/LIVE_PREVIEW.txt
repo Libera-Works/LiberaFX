@@ -26,6 +26,10 @@ A lost connection is tried again up to five times, with pauses from 1 to 16
 seconds, always to the same editor and with all checks again; `connection_closed`
 comes when that is over. After `disconnect_preview()` nothing connects by itself.
 
+This works in the editor and in debug exports. A release export takes
+bin/liberafx_godot.release.*, which has no live preview: a scene with this node
+still loads, but connecting returns `ERR_UNAVAILABLE`, and `status_text()` says so.
+
 The connection uses the existing local WSS protocol and certificate fingerprint.
 The host sends the compiled `.lfxp` package to peers advertising `godotPackagePreview`. Live Preview uses the package path; there is no standalone raw-bytecode preview mode. The player must expose
 `get_playback_generation()`; without it package connection returns

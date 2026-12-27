@@ -93,7 +93,9 @@ func status_text() -> String:
 			return "Connected: previewing package #%d." % sequence if sequence > 0 else "Connected to LIBERA FX."
 		State.RECONNECTING:
 			return "Connection lost. Connecting again (%d of %d)..." % [_connection.get_attempt(), _connection.get_attempt_count()]
-	return PROBLEMS[_connection.get_problem()] if _connection != null else PROBLEMS[0]
+	if _connection != null:
+		return PROBLEMS[_connection.get_problem()]
+	return PROBLEMS[0] if ClassDB.class_exists(&"LiberaPreviewConnection") else "This build has no live preview."
 
 
 func disconnect_preview() -> void:

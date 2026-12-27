@@ -4,9 +4,12 @@ compatibility_minimum = "4.8"
 reloadable = false
 
 [libraries]
-windows.x86_64 = "./bin/liberafx_godot.dll"
-linux.x86_64 = "./bin/libliberafx_godot.so"
-macos.arm64 = "./bin/libliberafx_godot.dylib"
+windows.debug.x86_64 = "./bin/liberafx_godot.dll"
+linux.debug.x86_64 = "./bin/libliberafx_godot.so"
+macos.debug.arm64 = "./bin/libliberafx_godot.dylib"
+windows.release.x86_64 = "./bin/liberafx_godot.release.dll"
+linux.release.x86_64 = "./bin/libliberafx_godot.release.so"
+macos.release.arm64 = "./bin/libliberafx_godot.release.dylib"
 
 [icons]
 LiberaFxEffect = "./icon.png"

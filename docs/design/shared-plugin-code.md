@@ -112,7 +112,9 @@ connection is tried again. Godot uses it too, through `LiberaPreviewConnection`:
   The module is `LiberaLivePreview`, of the type Runtime with `"TargetConfigurationDenyList": ["Shipping"]` in the .uplugin. Unreal uses this list for every target, also for a project that is packaged with the
   prebuilt plugin, and again when it loads modules. The type DeveloperTool was not taken: it is also off in Test builds, and a project can turn it on for shipping. The rule is that of the asset override:
   the editor and development builds have it, also packaged ones. `unreal-ship` looks into the objects of the shipping game, and `Check-UnrealPackagedGame.py` into the finished one, whose level has the component.
-- *Godot:* the library is linked into the extension of the editor and of debug builds, and left out of the release template. Not built yet.
+- *Godot:* the library is linked into the extension of the editor and of debug builds, and left out of the release template. Godot picks one library file for each kind of build, so the extension is linked
+  twice from the same objects: `liberafx_godot` and `liberafx_godot.release`, which has an empty function in place of the class `LiberaPreviewConnection`. The .gdextension names the second for release exports.
+  The script `liberafx_live_preview.gd` stays, because scenes may contain it; there it says that this build has no live preview. `package_checks.py` looks into both libraries.
 
 *Not a step to a preview inside the editor* (decided 2026-12-26): no renderer of effects runs in the editor's process, because a crash of the renderer would take the author's unsaved work with it. A preview without an engine would be a separate program that connects through this library, as an engine does; it is not planned now. The engine's live preview stays the main one, as a game's post process, materials and lights only work there. The small pictures on the node cards stay in the editor.
 

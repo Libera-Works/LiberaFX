@@ -163,14 +163,18 @@ def windows_library(*imports: str, machine=0x8664, dll=0x2000, exports=0x1100) -
 
 
 PREVIEW = b'libera_live_preview_create\0'   # as the name of an export stands in a library
+GODOT_PREVIEW = b'LiberaPreviewConnection\0'
 LINUX = b'\x7fELF\x02\x01' + bytes(10) + struct.pack('<HH', 3, 0x3E) + bytes(44)
 MAC = struct.pack('<I', 0xFEEDFACF) + bytes(60)
 GDEXTENSION = '''[configuration]
 entry_symbol = "liberafx_godot_init"
 [libraries]
-windows.x86_64 = "bin/liberafx_godot.dll"
-linux.x86_64 = "./bin/libliberafx_godot.so"
-macos.arm64 = "bin/libliberafx_godot.dylib"
+windows.debug.x86_64 = "bin/liberafx_godot.dll"
+linux.debug.x86_64 = "./bin/libliberafx_godot.so"
+macos.debug.arm64 = "bin/libliberafx_godot.dylib"
+windows.release.x86_64 = "bin/liberafx_godot.release.dll"
+linux.release.x86_64 = "./bin/libliberafx_godot.release.so"
+macos.release.arm64 = "bin/libliberafx_godot.release.dylib"
 '''
 
 
@@ -255,13 +259,17 @@ def copy_ready(repository: Path, folder: Path) -> None:
     godot.mkdir()
     packaging.export_sdk(repository, 'Godot', godot / 'Source')
     shutil.copy2(godot / 'Source/VERSION.json', godot)
-    write(godot / 'Native', {'win-x64/liberafx.gdextension': GDEXTENSION, 'win-x64/bin/liberafx_godot.dll': windows_library(), 'linux-x64/bin/libliberafx_godot.so': LINUX})
+    write(godot / 'Native', {'win-x64/liberafx.gdextension': GDEXTENSION, 'win-x64/bin/liberafx_godot.dll': windows_library() + GODOT_PREVIEW, 'win-x64/bin/liberafx_godot.release.dll': windows_library(),
+                             'linux-x64/bin/libliberafx_godot.so': LINUX + GODOT_PREVIEW, 'linux-x64/bin/libliberafx_godot.release.so': LINUX})
     packaging.stage_copy_ready(repository, 'Godot', godot)
     check({'bin/liberafx_godot.dll', 'bin/libliberafx_godot.so', 'liberafx.gdextension', 'THIRD-PARTY-NOTICES.txt', 'shaders/params/lodfade.gdshaderinc', 'samples/one/one.tscn'}
           < listed(godot / 'liberafx'), 'The Godot folder misses files.')
     package_checks.check_artifact(godot, 'Godot')
     wrong('lacks entry_symbol', 'liberafx/liberafx.gdextension', GDEXTENSION.replace('godot_init', 'other'), godot)
-    wrong('lacks the library of macos.arm64', 'liberafx/liberafx.gdextension', GDEXTENSION.replace('macos.arm64', 'macos.x'), godot)
+    wrong('lacks the library of macos.release.arm64', 'liberafx/liberafx.gdextension', GDEXTENSION.replace('macos.release', 'macos.x'), godot)
+    wrong('for release exports contains the live preview', 'liberafx/bin/liberafx_godot.release.dll', windows_library() + GODOT_PREVIEW, godot)
+    wrong('has no live preview', 'liberafx/bin/libliberafx_godot.so', LINUX, godot)
+    wrong('libliberafx_godot.release.so', 'liberafx/bin/libliberafx_godot.release.so', None, godot)
     wrong('native Windows x64 DLL', 'liberafx/bin/liberafx_godot.dll', None, godot)
     wrong('Not a 64-bit x86 ELF', 'liberafx/bin/libliberafx_godot.so', MAC, godot)
     wrong('file of the Godot addon', 'liberafx/shaders/params/lodfade.gdshaderinc', None, godot)

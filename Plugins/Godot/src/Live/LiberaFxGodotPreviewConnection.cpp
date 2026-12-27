@@ -1,4 +1,5 @@
 #include "LiberaFxGodotPreviewConnection.h"
+#include "LiberaFxGodotLiveGame.h"
 
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/object.hpp>
@@ -323,5 +324,7 @@ void LiberaPreviewConnection::_bind_methods()
     ClassDB::bind_method(D_METHOD("socket_received", "socket", "message", "is_text"), &Self::socket_received);
     ClassDB::bind_method(D_METHOD("socket_closed", "socket"), &Self::socket_closed);
 }
+
+void registerPreviewConnection() { godot::ClassDB::register_class<LiberaPreviewConnection>(); }
 
 } // namespace liberafx::godot_adapter

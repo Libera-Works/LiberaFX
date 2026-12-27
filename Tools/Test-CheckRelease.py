@@ -75,8 +75,10 @@ def make_downloads(work: Path) -> tuple[Path, list[Path], str]:
     native = {'Unity': {'win-x64/liberafx_native.dll': fixtures.windows_library(), 'win-x64/liberafx_live_preview.dll': fixtures.windows_library() + fixtures.PREVIEW,
                         'linux-x64/libliberafx_live_preview.so': fixtures.LINUX + fixtures.PREVIEW, 'osx-arm64/libliberafx_live_preview.dylib': fixtures.MAC + fixtures.PREVIEW,
                         'linux-x64/libliberafx_native.so': fixtures.LINUX, 'osx-arm64/libliberafx_native.dylib': fixtures.MAC},
-              'Godot': {'win-x64/liberafx.gdextension': fixtures.GDEXTENSION, 'win-x64/bin/liberafx_godot.dll': fixtures.windows_library(),
-                        'linux-x64/bin/libliberafx_godot.so': fixtures.LINUX, 'osx-arm64/bin/libliberafx_godot.dylib': fixtures.MAC}}
+              'Godot': {'win-x64/liberafx.gdextension': fixtures.GDEXTENSION, 'win-x64/bin/liberafx_godot.dll': fixtures.windows_library() + fixtures.GODOT_PREVIEW,
+                        'win-x64/bin/liberafx_godot.release.dll': fixtures.windows_library(),
+                        'linux-x64/bin/libliberafx_godot.so': fixtures.LINUX + fixtures.GODOT_PREVIEW, 'linux-x64/bin/libliberafx_godot.release.so': fixtures.LINUX,
+                        'osx-arm64/bin/libliberafx_godot.dylib': fixtures.MAC + fixtures.GODOT_PREVIEW, 'osx-arm64/bin/libliberafx_godot.release.dylib': fixtures.MAC}}
     for engine in ('Unity', 'Godot', 'Unreal'):
         artifact = downloads / f'LiberaFor{engine}-{VERSION}'
         artifact.mkdir()

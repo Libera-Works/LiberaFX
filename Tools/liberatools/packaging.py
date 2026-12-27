@@ -196,8 +196,10 @@ COPY_READY = {
                                                           'record_repair', 'record_dialog', 'renderer_check', 'globals_inspector', 'preview_pictures',
                                                           'live_preview', 'package_preview', 'parameter_node', 'resource_adapter', 'statistics_overlay')),
                      *(f'shaders/{name}.gdshaderinc' for name in ('libera_color', 'libera_sprite', 'libera_metaball', 'params/exposure', 'params/lodfade', 'params/parameters')), 'shaders/post_process'),
-        {'win-x64/liberafx.gdextension': 'liberafx.gdextension', 'win-x64/bin/liberafx_godot.dll': 'bin/liberafx_godot.dll'},
-        {'linux-x64/bin/libliberafx_godot.so': 'bin/libliberafx_godot.so', 'osx-arm64/bin/libliberafx_godot.dylib': 'bin/libliberafx_godot.dylib'})}
+        {'win-x64/liberafx.gdextension': 'liberafx.gdextension', 'win-x64/bin/liberafx_godot.dll': 'bin/liberafx_godot.dll',
+         'win-x64/bin/liberafx_godot.release.dll': 'bin/liberafx_godot.release.dll'},   # release exports take it: no live preview (#574)
+        {'linux-x64/bin/libliberafx_godot.so': 'bin/libliberafx_godot.so', 'osx-arm64/bin/libliberafx_godot.dylib': 'bin/libliberafx_godot.dylib',
+         'linux-x64/bin/libliberafx_godot.release.so': 'bin/libliberafx_godot.release.so', 'osx-arm64/bin/libliberafx_godot.release.dylib': 'bin/libliberafx_godot.release.dylib'})}
 
 
 def stage_copy_ready(repository: Path, engine: str, artifact: Path) -> None:

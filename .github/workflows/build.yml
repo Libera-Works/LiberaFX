@@ -449,10 +449,10 @@ jobs:
         include:
           - runner: ubuntu-24.04
             rid: linux-x64
-            file: libliberafx_godot.so
+            extension: so
           - runner: macos-15
             rid: osx-arm64
-            file: libliberafx_godot.dylib
+            extension: dylib
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -472,9 +472,11 @@ jobs:
           $cmakeArgs = @('-S', 'Plugins/Godot', '-B', $build, '-DCMAKE_BUILD_TYPE=Release', "-DGODOT_CPP_DIR=$godotCpp")
           if ('${{ matrix.rid }}' -eq 'osx-arm64') { $cmakeArgs += '-DCMAKE_OSX_ARCHITECTURES=arm64' }
           cmake @cmakeArgs
-          cmake --build $build --target liberafx_godot --parallel 2
+          cmake --build $build --target liberafx_godot liberafx_godot_release --parallel 2
           $out = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'godot-native-out/bin')
-          Copy-Item -LiteralPath (Join-Path $build 'bin/${{ matrix.file }}') -Destination $out.FullName
+          foreach ($library in 'libliberafx_godot', 'libliberafx_godot.release') {
+            Copy-Item -LiteralPath (Join-Path $build "bin/$library.${{ matrix.extension }}") -Destination $out.FullName
+          }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: godot-native-${{ matrix.rid }}
@@ -558,10 +560,12 @@ jobs:
           $source = Join-Path $env:RUNNER_TEMP 'sdk/Source/Plugins/Godot'
           $godotCpp = Join-Path $env:GITHUB_WORKSPACE '.ci/godot-cpp'
           cmake -S $source -B $build -G 'Visual Studio 17 2022' -A x64 "-DGODOT_CPP_DIR=$godotCpp"
-          cmake --build $build --config Release --target liberafx_godot --parallel 2
+          cmake --build $build --config Release --target liberafx_godot liberafx_godot_release --parallel 2
           $native = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'sdk/Native/win-x64')
           $bin = New-Item -ItemType Directory -Path (Join-Path $native.FullName 'bin')
-          Copy-Item -LiteralPath (Join-Path $build 'bin/Release/liberafx_godot.dll') -Destination $bin.FullName
+          foreach ($library in 'liberafx_godot.dll', 'liberafx_godot.release.dll') {
+            Copy-Item -LiteralPath (Join-Path $build "bin/Release/$library") -Destination $bin.FullName
+          }
           Copy-Item -LiteralPath (Join-Path $source 'liberafx.gdextension') -Destination $native.FullName
       - uses: actions/download-artifact@v4
         if: matrix.engine == 'Godot'

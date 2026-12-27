@@ -292,3 +292,15 @@ endif()
 set_target_properties(liberafx_godot PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+
+# The same library for release templates, without the live preview (#574): the .gdextension names it for release exports. Everything
+# else is compiled once.
+add_library(liberafx_godot_release SHARED src/Live/LiberaFxGodotNoPreview.cpp
+    $<FILTER:$<TARGET_OBJECTS:liberafx_godot>,EXCLUDE,LiberaFxGodotPreviewConnection|doc_source>)
+target_include_directories(liberafx_godot_release PRIVATE src/Live src/Host)
+target_link_libraries(liberafx_godot_release PRIVATE godot::cpp LiberaRuntimeCore)
+target_compile_features(liberafx_godot_release PRIVATE cxx_std_17)
+set_target_properties(liberafx_godot_release PROPERTIES
+    OUTPUT_NAME liberafx_godot.release
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
