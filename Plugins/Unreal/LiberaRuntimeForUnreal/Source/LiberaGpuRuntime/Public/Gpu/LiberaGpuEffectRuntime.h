@@ -30,6 +30,8 @@ struct FLiberaGpuDispatchCounts
     uint64 SimulationGroups = 0;
     /// #336: groups of drawn systems that shared their stages, and the systems in them.
     uint64 StageGroups = 0, StagedSystems = 0;
+    uint64 StagePasses = 0, StageDispatches = 0; // graph passes of the shared stages, and the dispatches in them
+    uint64 LonePasses = 0; // the same work of a system that shares no stage: one dispatch a pass
 };
 LIBERAGPURUNTIME_API FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts();
 class ULiberaFluidOutputTexture;

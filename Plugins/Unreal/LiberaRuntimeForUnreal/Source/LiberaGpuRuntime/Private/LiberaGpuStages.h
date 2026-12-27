@@ -6,6 +6,10 @@
 #include "RenderGraphUtils.h"
 #include "ShaderParameterStruct.h"
 
+void LiberaGpuCountStagePass(uint64 dispatches); // LiberaGpuParticleDispatch.cpp
+void LiberaGpuCountLonePass(); // a dispatch that has a graph pass of its own, outside the shared stages
+struct FLiberaGpuModule; // LiberaGpuWork.h
+
 // In the order they run. Dispatches of one stage (and step) never read what another of them writes.
 enum class ELiberaGpuStage : uint8 { RenderGraph, Sort, SpriteInstances, ModelInstances, InstanceParameters }; // names: LiberaGpuStages.cpp
 
@@ -57,6 +61,7 @@ struct TLiberaGpuStage final : FLiberaGpuStage
                 {
                     for (auto index = 0; index < runs.Num(); ++index) runs[index](commands, pass->Systems[index]);
                 });
+            LiberaGpuCountStagePass(uint64(FMath::Min(kLbStagePassDispatches, Dispatches.Num() - first)));
         }
         Dispatches.Reset();
     }
@@ -81,6 +86,10 @@ public:
                 FComputeShaderUtils::Dispatch(commands, shader, values, groups);
             }});
     }
+
+    // The same for a dispatch of a work list (#574). parameters live as long as the graph.
+    void AddWork(ELiberaGpuStage stage, int32 step, const FLiberaGpuModule& module, const TShaderRef<FShader>& shader, const uint8* parameters,
+        const FIntVector& groups);
 
     // A buffer read after the stages: all of them become readable at once, not one before each reader.
     void AddResult(FRDGBufferRef buffer)
@@ -112,5 +121,9 @@ void AddLiberaGpuStageDispatch(FRDGBuilder& graph, FLiberaGpuStages* stages, ELi
     const TShaderMapRef<FShader>& shader, typename FShader::FParameters* parameters, FIntVector groups)
 {
     if (stages) stages->Add<FPass>(stage, step, shader, parameters, groups);
-    else FComputeShaderUtils::AddPass(graph, MoveTemp(event), shader, parameters, groups);
+    else
+    {
+        FComputeShaderUtils::AddPass(graph, MoveTemp(event), shader, parameters, groups);
+        LiberaGpuCountLonePass();
+    }
 }

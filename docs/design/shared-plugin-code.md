@@ -1,6 +1,6 @@
 # Shared plugin code (#574)
 
-Status: plan, 2026-12-26. The order of the moves, the rule and limits of §5 and §6 and the trial of §3.1 are accepted; nothing is moved or measured yet.
+Status: 2026-12-27. The order of the moves and the rule and limits of §5 and §6 are accepted. The trial of §3.1 succeeded, so the list is the way for all GPU work: the sort in Unreal is moved, the rest is not.
 
 The same code is written in three plugins, so a feature costs three times the work, and an integration in an own engine is large.
 This page says what is written three times, what Core should take over, in which order, and what a person writes by hand afterwards.
@@ -72,7 +72,7 @@ one struct for C++ and C with `structSize`.
 | --- | --- | --- |
 | step, sort, topology, Constraints, Point Sets, gather and reduce of Fields, metaball surface, draw boxes, fluid steps, light grid, spray | fake lights, blur, distortion, fluid volume: the passes fit; the place in the frame, multisampling, stereo and a readable copy of the picture stay in the plugin | draws through engine materials (sprites, models, ribbons, decals), asset textures, the read-back call, the engine's main light |
 
-*Stays in the plugin:* the executor (about 400 to 600 lines), making buffers, hand-over to the scene. In Unreal the shader SDK generates parameter structs and shader classes; the
+*Stays in the plugin:* the executor (limit 500 lines, §3.3), making buffers, hand-over to the scene. In Unreal the shader SDK generates parameter structs and shader classes; the
 render graph still sees every resource and sets the barriers. In Godot a renderer without a compute device has no GPU particles today, and that does not change.
 
 *Lines away, after adding the executor:* 3,500 Unreal, 3,300 Unity, 6,000 Godot, of about 6,600 / 7,000 / 11,000 in these features. The same work planned feature by feature
@@ -93,6 +93,8 @@ Preview motion, quality, distance and Signals come out as plain values, debug li
 *Lines away:* 3,000 Unreal, 1,900 Unity, 1,500 Godot (from the sizes of discovery, session and matching, less what searches assets).
 *Speed:* none in a game. *Danger:* low for games; medium for safety, because the checks of the user, the program and the certificate move, so they move first with their tests.
 *Proof:* the preview tests of the three engines, and one test of the library alone against the real editor.
+
+*Not a step to a preview inside the editor* (decided 2026-12-26): no renderer of effects runs in the editor's process, because a crash of the renderer would take the author's unsaved work with it. A preview without an engine would be a separate program that connects through this library, as an engine does; it is not planned now. The engine's live preview stays the main one, as a game's post process, materials and lights only work there. The small pictures on the node cards stay in the editor.
 
 ### 2.3 Choice of draws: batches, LOD, order
 
@@ -138,6 +140,7 @@ their tests. [engine-differences](../site/engine-differences.md) names "the debu
 | Fake lights; the passes stay as they are until step 6 of §4 | #150 |
 | Fluids: constants of the draw, read-back of the coarse grid; the order of the frame waits for the trial | #574 |
 | Boxes and culling | #571 |
+| Vertices of a Procedural Model for the engine: axes, units, pivot, winding, tangent sign, box. Unreal first; Godot and Unity still do the same steps in their own code | #394 |
 
 ## 3. Where the plugins differ today
 
@@ -157,23 +160,77 @@ Found while reading. None of them was run. Each needs a look before it is called
 
 ### 3.1 The trial of the list
 
-One feature, one engine: the **sort in Unreal**. It is small, and its tests are exact. Today's code stays beside it, behind a switch for tests, until the comparison is done; one path lands.
+One feature, one engine: the **sort in Unreal**. It is small, and its tests are exact. The old code stood beside it until the comparison was done and is gone; only the list landed.
 
 - First the smallest program: a generated struct and a shader found without its class, compiled in 5.8 and 5.9, also in a cooked shipping build.
 - Then the same results, the same number of graph passes and shared groups, with 1 and 100 systems.
 - Then times, old and new in turn, with 1, 100 and 500 systems.
 
-**Stop rule.** If the GPU time is worse, or the CPU time is worse by more than the noise, the general list is not built. Then Core gives only the order (kernel, resources, constants, groups),
+**Result (2026-12-27): it succeeded.** The list is built further, feature by feature (§4).
+
+- It compiles and links in Unreal 5.8 and 5.9, for the editor, a game and Shipping. Packaged Development and Shipping games of both versions sort their GPU particles.
+- The order of the particles equals the reference in all six cases of the exact test, Cells and Buckets among them, before and after.
+- Graph passes and dispatches a frame are the same: 38 passes for one system; 273 passes and 3,900 dispatches for 100 systems; 1,170 and 18,374 for 500.
+- Times, Unreal 5.9 on a quiet computer, one view of 512 x 512, systems of 256 sorted particles, milliseconds a frame. "New - old" is the mean of 10 pairs of rounds with its 95 % interval.
+
+| Systems | Value | Old | New | New - old |
+| ---: | --- | ---: | ---: | ---: |
+| 1 | whole frame | 1.990 | 1.990 | 0.000 ± 0.031 |
+| 1 | GPU at work | 0.476 | 0.477 | 0.000 ± 0.001 |
+| 100 | whole frame | 6.520 | 6.409 | -0.111 ± 0.093 |
+| 100 | render thread | 5.019 | 4.914 | -0.105 ± 0.084 |
+| 100 | GPU at work | 1.162 | 1.161 | -0.001 ± 0.001 |
+| 500 | whole frame | 27.963 | 27.746 | -0.218 ± 0.166 |
+| 500 | render thread | 20.840 | 20.559 | -0.282 ± 0.097 |
+| 500 | wait for the GPU at the end of the frame | 2.309 | 2.354 | **+0.045 ± 0.033** |
+| 500 | GPU at work | 3.906 | 3.905 | -0.001 ± 0.003 |
+
+One value lost: the wait at the end of the frame with 500 systems. So a second measurement read the time in which the GPU really worked ("GPU at work"), and that is equal. In the second measurement the processor's times
+were noisier: its frames differ by -0.245 ± 0.291 (100) and -0.036 ± 0.399 (500), so the small gain of the first one is not confirmed. The wait was longer again with 100 systems (+0.054 ± 0.039). Why it grows while neither the
+work of the GPU nor the frame does is not known. Without a view nothing is sorted, and nothing differs beyond the noise.
+
+**Stop rule** (not reached). If the GPU time is worse, or the CPU time is worse by more than the noise, the general list is not built. Then Core gives only the order (kernel, resources, constants, groups),
 and each plugin goes on binding by hand.
 
 **Open before the list becomes public C ABI:** who names the kernels (a number from the manifest needs a rule for old plugins), how a plugin says "I could not make this buffer",
 one convention for matrices, and how long a list may live. Proposed: a list is one block of memory without pointers into Core, valid until the next frame.
 
+### 3.2 What the sort costs in lines
+
+All lines of a file, with blank lines and comments. "Counted": the code exists. "Estimated": from reading today's code. Without tests.
+
+| Part | Unreal | Unity | Godot | Own engine |
+| --- | --- | --- | --- | --- |
+| Sort today, by hand | 187 (counted) | 165 (estimated part of a file of 221) | 210 (estimated part of a file of 327), and 25 in the CPU sprites | - |
+| Sort in the plugin with the list; Core also turns the camera and the sort plan into the shader's words | 41 (counted) | 30 (estimated) | 35 (estimated) | 15 to 20 (estimated) |
+| Executor, once for all features, as far as the sort needs it | 222 (counted) | 120 to 150 (estimated) | 170 to 200 (estimated) | 150 to 250 (estimated) |
+| Parameter struct and shader classes | 69, generated (counted) | none | none | none |
+
+Once for all engines: 282 lines in Core and 62 in the shader SDK (counted). So for the sort alone the lines by hand in Unreal grow from 187 to 263. The executor pays from the second or third feature on.
+
+### 3.3 What the executor learns next
+
+**Limit: 500 lines of executor for each plugin and for an own engine**, counted as in §3.2, with everything below. This is an estimate: about twice what the sort needs. A feature that needs a kind of
+command that is not in this table adds it here first. "Used today" is a search through the code of the three plugins, not a full reading.
+
+| Step (§4) | Feature | New for the executor | Used today |
+| ---: | --- | --- | --- |
+| 1 | Sort | buffers of this frame, first contents, direct groups, shared stages | done in Unreal |
+| 3 | Sort in Unity and Godot | buffers that are kept between frames and grow | both keep them today |
+| 4 | 3D fluid, 2D fluid | 3D and 2D textures to read, write and sample; clear; copy; a group of commands repeated with other constants; read-back with a tag | textures, clear, copy and read-back in the plugins' fluid files |
+| 5 | GPU step and pools | kept buffers in chunks; upload of ranges; clear; copy of ranges when a pool grows | clear and copy in the pool files |
+| 5 | Topology, metaball surface | indirect groups, and draws whose arguments the GPU wrote | indirect in Unreal for both |
+| 5 | Point Sets, Fields, draw boxes (#571) | read-back that arrives some frames late, with a tag that names the effect | in all three |
+| 5 | Constraints | clear; the same repeated group as the fluids | clear |
+| 6 | Lights, blur, distortion | a second kind of list: passes with our own shaders, render target slots, a texture of the scene as an input | in the plugins' raster code |
+
+Live instances in Godot (`LiberaFxGodotGpuLive`) need indirect groups as well. The read-back *call* stays in the plugin; Core says what is read, and what the words mean.
+
 ## 4. Order
 
 | Step | What | Lines away (Unreal / Unity / Godot) | Danger | C ABI |
 | ---: | --- | --- | --- | --- |
-| 1 | Trial: sort in Unreal | about 0 | low | no |
+| 1 | Trial: sort in Unreal. Done, §3.1 | about 0 | low | no |
 | 2 | Delete the checks of recorded frames | 1,300 / 1,100 / 2,500 | low | **yes, before RC** |
 | 3 | List and executor in all three, sort first | with 4 to 6: 3,500 / 3,300 / 6,000 | medium | **yes, before RC** |
 | 4 | 3D fluid, then 2D fluid | in 3 | medium | uses 3 |
@@ -203,8 +260,92 @@ Only the first number is counted: `Core/examples/MinimalAdapter/MinimalAdapter.c
 | Fluids | 2,300 | 150 | 250 |
 | Live preview | 2,200 | 100 | 150 |
 
-**How CI checks it.** A small example engine in `Core/examples`, one file for each level, C ABI only, no window. Its executor writes a log of the commands, which is compared as the logs of
+**How CI checks it.** A small example engine in `Core/examples`, one file for each level, C ABI only, no window. Its executor (at most 500 lines, §3.3) writes a log of the commands, which is compared as the logs of
 `MinimalAdapter` are. A test counts the lines of each file that are not blank and not a comment, and fails above the limit. Raising a limit is a decision and is written here.
+
+### 5.1 Feature by feature
+
+**Rule (user, 2026-12-26).** An engine connects LIBERA FX one feature at a time: first particles, see them move, then the next feature, each written and checked on its own.
+Nothing of a later stage is needed to finish an earlier one.
+
+This is the design. Only the pilot's sort exists. All lines are estimates, for what is added at that stage. Stages 3 to 5 are "GPU particles" in the table above. Stages 2, 6 and 7 have no limit there yet; they get one when the example engine has them.
+
+| Stage | What you see | What the engine writes | Lines | New commands of the executor |
+| ---: | --- | --- | ---: | --- |
+| 0 | A log: the effect starts, sends events, ends | load, advance, events | 300 | none, there is no executor |
+| 1 | CPU sprites move | one quad, instances, a material | 400 | none |
+| 2 | CPU models and ribbons | instances of an own mesh; a buffer for the strips that Core builds | 150 | none |
+| 3 | GPU particles move | the executor, and a draw of its instance buffer | 700 | kept and one-frame buffers, upload, clear, direct dispatch, barrier |
+| 4 | Transparent GPU particles in the right order | nothing but switching it on, if stage 3 is right | 0 to 20 | none |
+| 5 | GPU ribbons and metaballs | a draw whose arguments are in a buffer | 100 | indirect groups, copy |
+| 6 | Culling by the real box; effects that react to GPU particles | the engine's read-back call | 60 | read-back with a tag |
+| 7 | Render Targets and moving textures | textures, one raster pass | 250 | 2D textures, samplers, a pass with our shader |
+| 8 | Fluids | the place in the frame, a volume draw | 150 | 3D textures, repeated groups |
+| any time after 1 | Live preview: the picture follows the editor | three callbacks (§2.2) | 100 | none |
+
+Four things differ from the first proposal, because of what the code does. CPU models and ribbons need no GPU work, so they come before the executor. The sort needs **no** command that GPU particles
+do not need already: its groups are plain numbers. Indirect groups belong to ribbons and metaballs. Live preview depends on none of the GPU stages, and is most useful early.
+Open: whether still Procedural Textures can come at stage 1.
+
+### 5.2 Core knows what the engine has
+
+Three parts of this exist already, and there will be no second mechanism beside them:
+
+- The engine definition (`renderers[].features` in the engine's JSON file, [custom-engine.md](../site/custom-engine.md#renderers)) says for each feature `yes`, `limited`, `no` with `then: leftOut`, or `unknown`. The editor warns the author from it.
+- `libera_package_read_needs` says at the import what a package needs.
+- `libera_spawnable_host_set_renderer` tells a host which entry of `renderers` draws.
+
+What is missing is the running game. Today each plugin leaves the parts out by its own code and with its own message. Accepted by the coordinator on 2026-12-26, to be built before the release candidate:
+
+- The engine gives Core its definition once at the start: the same file, so that the editor and the game cannot disagree. At run time `no`, `unknown` and a feature that is not named all count as missing.
+- Core has one table from feature to stage, and from stage to commands. An engine lists features, never commands.
+- Core leaves the parts out before it describes a draw or makes a list. A list therefore never holds a command the engine lacks, and an executor that gets an unknown one stops with an error.
+- One message for each effect: "Effect 'Fire': the card 'Smoke' is left out, because this engine has no fluids yet (stage 8)." The rest of the effect plays. The three plugins then use it too, and their own code for this goes.
+
+`libera_package_read_needs` has 8 bits for 21 features and names no card. A list in the package replaces it (decided 2026-12-26, agreed with the game needs of #394): the converter writes
+one row for each need, with its side (1: from the game, 2: a feature of the engine), the need's name, a detail such as the camera view, and the card's id and name. So a new need requires no new format
+and no new function. A package without the list: every game need, and no statement about features. #394 brings the list with side 1; side 2, the message and the features file come from #574.
+
+### 5.3 A check for each stage that needs no test tools
+
+This is the most important part: a wrong binding should be found **at its command**, not in a black picture. The author calls one function. No file, no window and no test framework is needed.
+
+```c
+/* The engine's side: record the first commandCount commands of the list on its GPU, wait, and copy one buffer back. */
+typedef LiberaResult (LIBERA_INTEROP_CALL *LiberaGpuCheckRun)(void* user, const LiberaGpuWorkList* list,
+    uint32_t commandCount, uint32_t resource, void* destination, uint64_t size);
+
+LiberaResult libera_gpu_check(uint32_t stage, LiberaGpuCheckRun run, void* user, LiberaGpuCheckResult* result);
+```
+
+`run` is the engine's own executor with a wait and a copy at the end, about 20 lines. `result` says "right", or names the first command whose result differs, its kernel, the buffer, the element, and the two values:
+
+> Sort, command 3 of 29 (Step, j 1, k 4): buffer Keys, element 6 is (0x41200000, 6), expected (0x41100000, 7). The commands before it are right.
+> Look at: the barrier after command 2, the constants of command 3.
+
+*How it finds the command.* Core runs the whole list first and compares all buffers that it wrote. When they are right, it is done. Otherwise it runs the list again with fewer commands and halves the
+range, which takes about five more runs for 29 commands. Each run starts from fresh buffers.
+
+**The sort is the first check.** Its exact test already runs in all three engines and compares whole orders. Three things have to change:
+
+1. The test compares the final order only. The check needs the contents after **every** command: for 100 slots 29 commands with a table of 1 KB each, for Cells and Buckets 5 commands. That is small enough to ship as data. The kernels' own source makes it, through the step that compiles `.lsl` as C++ for Core's reference (`LslToCpp.cmake`), so nobody writes the kernels a second time. The sort's kernels are not in that step yet.
+2. The input must give the same bits on every GPU: positions on a grid of 0.25 and a camera that looks along an axis, as the Cells and Buckets cases have it. The exact cases use a slanted camera, and there only the order is compared.
+3. 100 slots, so that the table has 128 entries and two thread groups. One group would hide a wrong group count.
+
+**What a check cannot promise.**
+
+- *A missing barrier can go unnoticed.* A small dispatch is often finished before the next one starts. So the check also has a long case, 65,536 entries and 137 commands, compared at the end only and halved only when it is wrong. "Right" still means "not seen", so the page for own engines also says to switch on the graphics API's validation layer.
+- *Bytes after N frames are not equal on every GPU* for a program with sine, power or division. The check of stage 3 uses a program with additions and multiplications by powers of two, which is exact. All other programs need a tolerance and are not part of the check.
+- *The draw is not covered.* Stages 1, 2 and 7 can compare what goes into the instance buffer and the constants, but the picture stays for the eye. Each of these stages has one effect with a drawing of what it must look like.
+
+Nothing of this is built before the trial of §3.1 is decided. If the general list is not built, the check stays possible, with the plugin's own dispatches in place of the list.
+
+### 5.4 The example engine grows in the same stages
+
+The example of "How CI checks it" has one file for each stage. CI builds it nine times, each time with the files up to one stage only, and then:
+runs the check of that stage; plays one effect that needs more, and expects the message of §5.2 and the rest of the effect in the log; and counts the lines.
+So CI tests that a stage works without the later ones. It has no GPU, so its executor runs the kernels as the C++ of §5.3, and a second run with mistakes made on purpose (a binding swapped, a dispatch left out) must name that command.
+A missing barrier cannot be tried there, as a CPU runs the commands in order.
 
 ## 6. Rule for new features
 

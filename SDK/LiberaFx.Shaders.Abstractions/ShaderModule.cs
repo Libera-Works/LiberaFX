@@ -92,9 +92,12 @@ public sealed record ShaderProfileBackend
     public List<string> Imports { get; init; } = [];
 }
 
-/// <summary>Where a backend writes a profile, relative to its plugin root.</summary>
+/// <summary>
+/// Where a backend writes a profile, relative to its plugin root. ModulePath (Unreal, compute): a .cpp with the parameter struct, the
+/// shader classes and the tables that the executor of work lists (LiberaGpuWork.h, #574) reads; without it none is written.
+/// </summary>
 public sealed record ShaderProfileOutput(string Path, string? Guard = null, string? CppNamespace = null, string? CppSymbol = null,
-    string? ShaderName = null)
+    string? ShaderName = null, string? ModulePath = null)
 {
     /// <summary>Unity, compute only: a second file with the same text for the DXC compiler, which the plugin loads on Direct3D 12 (#577).</summary>
     public string? Direct3D12Path { get; init; }

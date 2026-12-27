@@ -42,7 +42,9 @@ public sealed class UnrealShaderBackend : BuiltInShaderBackend
         text.Append(ModuleAssembler.GuardStart(output.Guard));
         if (profile is ShaderProfiles.Compute or ShaderProfiles.Raster) text.Append("#include \"/Engine/Public/Platform.ush\"\n");
         text.Append(assembled.Body).Append(ModuleAssembler.GuardEnd(output.Guard));
-        return new(output.Path, text.ToString(), assembled.Bindings);
+        var result = new ShaderOutput(output.Path, text.ToString(), assembled.Bindings);
+        return output.ModulePath is { } path && profile == ShaderProfiles.Compute
+            ? result with { Sources = [new(path, UnrealShaderModule.Write(module, output, context))] } : result;
     }
 }
 

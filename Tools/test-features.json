@@ -1682,6 +1682,13 @@
       "paths": [
         "Core/include/liberafx/engine/Gpu/LbGpuBatch.h",
         "Core/Source/Gpu/LbGpuBatch.cpp",
+        "Core/include/liberafx/engine/Gpu/LbGpuWork.h",
+        "Core/Source/Gpu/LbGpuWork.cpp",
+        "Core/tests/Gpu/GpuWorkTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuWork.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuWork.*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Modules/**",
+        "SDK/LiberaFx.Shaders.Backends/UnrealShaderModule.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuBatch.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp",

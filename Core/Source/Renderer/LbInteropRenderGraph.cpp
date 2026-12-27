@@ -1,4 +1,5 @@
 #include "../Interop/LbInteropInternal.h"
+#include "liberafx/engine/Gpu/LbGpuWork.h"
 #include "liberafx/engine/Particles/LbParticleSort.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 
@@ -145,15 +146,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_sort_plan(uint32_t mode, ui
     const auto result = liberafx::particleSortPlan(lbSortSettings(mode, method, resolution), cameraToWorld, boxCentre,
         boxExtent, out);
     if (result != liberafx::Result::Ok) return toLiberaResult(result);
-    std::memset(plan, 0, 528 * sizeof(uint32_t));
-    plan[0] = out.method;
-    plan[1] = out.digits;
-    plan[2] = out.cellsPerAxis;
-    plan[3] = out.mode;
-    std::memcpy(plan + 4, out.boxMin, 12);
-    std::memcpy(plan + 7, out.invCell, 12);
-    std::memcpy(plan + 10, &out.keyMin, 4);
-    std::memcpy(plan + 11, &out.keyScale, 4);
-    std::memcpy(plan + 16, out.cellRanks, sizeof out.cellRanks);
+    std::uint32_t words[liberafx::gpu_work::kLbSortPlanWords];
+    liberafx::gpu_work::sortPlanWords(out, words);
+    std::memcpy(plan, words, sizeof words);
     return LIBERA_OK;
 }

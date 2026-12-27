@@ -18,6 +18,7 @@ namespace
 std::atomic<uint64> GLiberaGpuGraphs{0}, GLiberaGpuPasses{0}, GLiberaGpuUploads{0}; // #274
 std::atomic<uint64> GLiberaGpuSimulationGroups{0}; // #309
 std::atomic<uint64> GLiberaGpuStageGroups{0}, GLiberaGpuStagedSystems{0}; // #336
+std::atomic<uint64> GLiberaGpuStagePasses{0}, GLiberaGpuStageDispatches{0}, GLiberaGpuLonePasses{0};
 }
 
 bool GLiberaGpuLiveOnly = true;
@@ -31,6 +32,17 @@ void LiberaGpuCountStages(uint64 systems)
 {
     ++GLiberaGpuStageGroups;
     GLiberaGpuStagedSystems += systems;
+}
+
+void LiberaGpuCountStagePass(uint64 dispatches)
+{
+    ++GLiberaGpuStagePasses;
+    GLiberaGpuStageDispatches += dispatches;
+}
+
+void LiberaGpuCountLonePass()
+{
+    ++GLiberaGpuLonePasses;
 }
 
 void LiberaGpuCountDispatch(uint64 graphs, uint64 passes, uint64 uploads)
@@ -51,7 +63,8 @@ FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts()
 {
     return {GLiberaGpuGraphs.load(), GLiberaGpuPasses.load(), GLiberaGpuUploads.load(),
         uint64(FMath::Max<int64>(0, GLiberaGpuLiveResources.load())), GLiberaGpuSimulationGroups.load(),
-        GLiberaGpuStageGroups.load(), GLiberaGpuStagedSystems.load()};
+        GLiberaGpuStageGroups.load(), GLiberaGpuStagedSystems.load(), GLiberaGpuStagePasses.load(),
+        GLiberaGpuStageDispatches.load(), GLiberaGpuLonePasses.load()};
 }
 
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,

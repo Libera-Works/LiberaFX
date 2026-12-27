@@ -16,6 +16,7 @@ for that, so Windows asks once for each new path whether it may use the network.
 It takes the engine locks itself. Look at <work>/<project>-<configuration>.png too: nothing here knows whether an effect looks right."""
 import argparse
 import contextlib
+import json
 import math
 import os
 import shutil
@@ -36,10 +37,11 @@ class Effect(NamedTuple):
     shows: str
     away: float = 0.0       # cm behind the others; a small effect stands before them
     bars: bool = False      # something for a distortion to bend
+    sorted: bool = False    # its GPU sprites are sorted by View Depth, so the game needs the shaders of the sort (#574)
     limited: bool = False   # one more than the project's profile allows, and the farthest: a game that has the profile does not draw it
 
 
-EFFECTS = (Effect('CpuFountain', 'CPU particles'), Effect('GpuCurlTurbulence', 'GPU particles'), Effect('ProceduralEnergyBall', 'Procedural Material'),
+EFFECTS = (Effect('CpuFountain', 'CPU particles'), Effect('GpuCurlTurbulence', 'GPU particles, sorted', sorted=True), Effect('ProceduralEnergyBall', 'Procedural Material'),
            Effect('FluidFire', '2D fluid', away=-1000), Effect('FieldFluidCarry', '3D fluid', away=-600), Effect('DistortionShockwave', 'post process (distortion)', bars=True),
            Effect('CpuFountain', "the project's limits", away=600, limited=True))
 COLUMNS = 4
@@ -53,6 +55,24 @@ ALIKE = 4.0                                      # so many times more may one ga
 LEVEL = '/Game/LiberaPackaged/L_Packaged'
 # What the plugin reads from the disk while a game runs: <plugin>/... and the project's own profile (docs/site/scalability.md).
 NEEDED = ('Plugins/LiberaRuntimeForUnreal/Resources/RenderTargets.json', 'Config/LiberaFx.lfxprofile')
+
+
+def sort_sprites(project: Path) -> None:
+    """Gives every GPU sprite renderer of the project the sort mode View Depth."""
+    described = json.loads(project.read_text(encoding='utf-8-sig'))
+    found = 0
+    graphs = [described]
+    while graphs:
+        for node in graphs.pop()['Nodes']:
+            if node.get('ChildGraph'):
+                graphs.append(node['ChildGraph'])
+            if node['Kind'] == 'GpuParticleSpriteRenderer':
+                others = [parameter for parameter in node['Parameters'] or [] if parameter['Id'] != 'sortMode']
+                node['Parameters'] = [*others, {'Id': 'sortMode', 'Type': 'string', 'Value': 'ViewDepth'}]
+                found += 1
+    if not found:
+        raise PackagingFailed(f'{project.name} has no GPU sprites to sort')
+    project.write_text(json.dumps(described), encoding='utf-8')
 
 
 def cells() -> list[tuple[float, float, tuple[int, int, int, int]]]:
@@ -135,6 +155,8 @@ class Check:
         projects.mkdir()
         for sample in {effect.sample for effect in EFFECTS}:
             shutil.copy2(paths.REPOSITORY / f'Editor/Assets/Samples/{sample}.lfxproj', projects)
+        for sample in {effect.sample for effect in EFFECTS if effect.sorted}:
+            sort_sprites(projects / f'{sample}.lfxproj')
         self.run([self.options.converter, 'batch', projects, packages], 'convert', 10, 'Converting the samples failed')
         described = {'FileVersion': 3, 'EngineAssociation': self.engine.version, 'Plugins': [{'Name': PLUGIN, 'Enabled': True},
                      {'Name': 'PythonScriptPlugin', 'Enabled': True, 'TargetAllowList': ['Editor']}]}

@@ -1,0 +1,92 @@
+#pragma once
+
+// #574 (docs/design/shared-plugin-code.md §2.1): the GPU work of a feature as a plain list. Core decides what runs, in which order, on which
+// buffers and with which constants; each engine has one executor that makes the buffers and records the dispatches. Internal for now: what is
+// open before it becomes C ABI is in §3.1 of that page.
+//
+// A list is valid until its builder is reset. It has no "if": every condition is decided before.
+
+#include "liberafx/engine/Particles/LbParticleSort.h"
+
+#include <cstdint>
+#include <vector>
+
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
+namespace liberafx::gpu_work {
+
+// The shader modules (Core/Shared/Shaders) whose kernels a list may name.
+enum class Module : std::uint32_t { ParticleSort = 0 };
+
+// The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
+enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4 };
+
+inline constexpr std::uint32_t kLbUnbound = 0xffffffffu; // a binding that the kernel does not read
+
+// A structured buffer: one the executor was given (external is its index), or one that lives for this list.
+struct Resource {
+    std::uint32_t external = kLbUnbound;
+    std::uint32_t stride = 0, count = 0;
+    std::uint32_t module = 0, slot = 0;       // the module and its resource that it is made for: its debug name
+    std::uint32_t dataOffset = 0, dataSize = 0; // its first contents, in List::data; size 0: none
+};
+
+struct Dispatch {
+    std::uint32_t module = 0, kernel = 0; // the kernel's index in *.shader.json
+    std::uint32_t stage = 0, step = 0;
+    std::uint32_t bindings = 0;           // the first in List::bindings; one for each resource of the module, in its order
+    std::uint32_t constants = 0, constantsSize = 0; // in List::data, as the module's constants lie in memory
+    std::uint32_t groups[3] = {1, 1, 1};
+};
+
+struct List {
+    std::uint32_t structSize = sizeof(List);
+    std::uint32_t resourceCount = 0, bindingCount = 0, dispatchCount = 0;
+    std::uint64_t dataSize = 0;
+    const Resource* resources = nullptr;
+    const std::uint32_t* bindings = nullptr;
+    const Dispatch* dispatches = nullptr;
+    const std::uint8_t* data = nullptr;
+};
+
+// Keeps its memory between lists.
+struct Builder final {
+    std::vector<Resource> resources;
+    std::vector<std::uint32_t> bindings;
+    std::vector<Dispatch> dispatches;
+    std::vector<std::uint8_t> data;
+
+    LIBERA_RUNTIME_CORE_API void reset() noexcept;
+    LIBERA_RUNTIME_CORE_API auto view() const noexcept -> List;
+};
+
+// ---- The sort of a renderer's particles (#168, #226; GpuParticleSort.lsl) ----
+
+inline constexpr std::uint32_t kLbSortPlanWords = 528;
+
+struct SortInput {
+    std::uint32_t structSize = sizeof(SortInput);
+    std::uint32_t count = 0;        // slots
+    std::uint32_t particleBase = 0; // #278: the first in the pool
+    std::uint32_t particleLayout = 0; // #394: 0, or the layout word of uploaded CPU particles
+    std::uint32_t outputStride = 0, positionSlot = 0, mode = 0;
+    std::uint32_t method = 0, resolution = 0; // ParticleSortMethod, ParticleSortSettings::resolution
+    std::uint32_t hasBox = 0;                 // Cells and Buckets need the renderer's Fixed box; without one the sort is exact
+    float view[16] = {};                      // camera to effect space, row-major, columns Right, Up, Forward, Position
+    double boxCenter[3] = {}, boxExtent[3] = {};
+    const std::uint32_t* plan = nullptr;      // tests: kLbSortPlanWords in place of the plan made from the values above
+};
+
+// The entries of the table that the sort writes.
+LIBERA_RUNTIME_CORE_API auto sortTableSize(std::uint32_t count) noexcept -> std::uint32_t;
+
+// GpuParticleSortPlan as the shader reads it.
+LIBERA_RUNTIME_CORE_API void sortPlanWords(const GpuParticleSortPlan& plan, std::uint32_t (&words)[kLbSortPlanWords]) noexcept;
+
+// Adds the passes. particles and outputs: external buffers. Returns the resource that holds (key, slot) by rank, or kLbUnbound when there is
+// nothing to sort (no sort mode, or fewer than two slots): the slots are then drawn as they are.
+LIBERA_RUNTIME_CORE_API auto addParticleSort(Builder& builder, const SortInput& input, std::uint32_t particles, std::uint32_t outputs) -> std::uint32_t;
+
+} // namespace liberafx::gpu_work

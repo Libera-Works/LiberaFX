@@ -1,0 +1,55 @@
+// #574 (docs/design/shared-plugin-code.md §2.1): the one executor of Core's GPU work lists (liberafx/engine/Gpu/LbGpuWork.h). It makes the
+// buffers of a list and records its dispatches, each as a graph pass of its own or with those of other systems (LiberaGpuStages.h).
+// It knows no feature: the parameters, shaders and constants of a module come from tables that the shader SDK writes.
+#pragma once
+#include "GlobalShader.h"
+#include "RenderGraphBuilder.h"
+#include "liberafx/engine/Gpu/LbGpuWork.h"
+
+class FLiberaGpuStages;
+
+// One shader module as the executor needs it.
+struct FLiberaGpuModule
+{
+    struct FCopy { uint16 To, From, Size; };    // constants of a list -> the parameter struct
+    struct FBinding { uint16 Offset; bool bWrite; const TCHAR* Name; };
+    struct FKernel { FShaderType* Type; const TCHAR* Name; }; // Name: a literal, graph passes keep the pointer
+    const FShaderParametersMetadata* Parameters = nullptr;
+    const FShaderParametersMetadata* Stage = nullptr; // kLbStagePassDispatches of them, first member of the struct
+    uint32 Stride = 0;                                // of one of them in Stage
+    TArray<FBinding> Bindings;
+    TArray<FCopy> Copies;
+    uint32 ConstantsSize = 0;
+    TArray<FKernel> Kernels;
+};
+
+// A kernel of a module, for the generated files in Modules/ (SDK/LiberaFx.Shaders.Backends/UnrealShaderModule.cs).
+#define LIBERA_GPU_WORK_KERNEL(Module, Kernel, Path) \
+    class F##Module##Kernel##WorkCS : public FGlobalShader \
+    { \
+        DECLARE_GLOBAL_SHADER(F##Module##Kernel##WorkCS); \
+        SHADER_USE_PARAMETER_STRUCT(F##Module##Kernel##WorkCS, FGlobalShader); \
+        using FParameters = F##Module##Parameters; \
+        static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
+        { \
+            return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
+        } \
+    }; \
+    IMPLEMENT_GLOBAL_SHADER(F##Module##Kernel##WorkCS, Path, #Kernel, SF_Compute);
+
+const FLiberaGpuModule& LiberaGpuParticleSortModule(); // Modules/LiberaGpuParticleSortModule.generated.cpp
+
+// A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null.
+struct FLiberaGpuWorkInput
+{
+    FRDGBufferRef Buffer = nullptr;
+    FRDGBufferSRVRef View = nullptr;
+};
+
+// Records the list and returns its buffers by resource index. Render thread.
+TArray<FRDGBufferRef, TInlineAllocator<8>> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
+    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages);
+
+// Records a dispatch whose parameters the caller has filled. Used by the stages too.
+void DispatchLiberaGpuWork(FRHIComputeCommandList& commands, const TShaderRef<FShader>& shader, const FShaderParametersMetadata* metadata,
+    const void* parameters, const FIntVector& groups);

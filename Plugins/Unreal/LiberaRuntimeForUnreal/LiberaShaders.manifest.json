@@ -1384,6 +1384,9 @@
       "moduleVersion": 2,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuParticleSort.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleSortModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",

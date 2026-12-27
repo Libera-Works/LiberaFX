@@ -3,3 +3,6 @@
 add_executable(liberafx_gpu_batch_tests tests/Gpu/GpuBatchTests.cpp)
 target_link_libraries(liberafx_gpu_batch_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_batch_tests COMMAND liberafx_gpu_batch_tests)
+add_executable(liberafx_gpu_work_tests tests/Gpu/GpuWorkTests.cpp)
+target_link_libraries(liberafx_gpu_work_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_gpu_work_tests COMMAND liberafx_gpu_work_tests)
