@@ -1176,6 +1176,7 @@
         "Core/tests/cmake/game-io.cmake",
         "docs/design/instance-game-io.md",
         "Editor/Models/Graph/GameIoSchema.cs",
+        "Editor/Models/Graph/NameId.cs", "Tests/NameIdTests.cs", "Core/include/liberafx/engine/Math/LbNameId.h", "Core/tests/Math/NameIdTests.cpp", "docs/design/names.md",
         "Editor/Models/Graph/InnerGameIoLowering.cs",
         "Tests/InitialValueTests.cs",
         "Core/Source/Package/LbPackageGameIo.cpp",
@@ -1230,7 +1231,7 @@
       "dependsOn": ["runtime-host"],
       "tests": {
         "dotnet": ["--initial-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--particle-signals", "--state-signals", "--source-batch-contracts", "--editor-checks"],
-        "ctest": ["liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_deliveries_tests", "liberafx_deliveries_fixture_tests", "liberafx_late_signal_tests", "liberafx_state_signal_tests", "liberafx_scene_binding_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"],
+        "ctest": ["liberafx_name_id_tests", "liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_deliveries_tests", "liberafx_deliveries_fixture_tests", "liberafx_late_signal_tests", "liberafx_state_signal_tests", "liberafx_scene_binding_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.Spawnable.SharedModelMemory", "Libera.Runtime.Spawnable.FluidMemory"],
         "godot": ["instance_property_smoke", "signal_value_smoke", "instance_limit_smoke"],
         "unity": [

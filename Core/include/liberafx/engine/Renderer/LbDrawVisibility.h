@@ -18,6 +18,8 @@
 // - With the tracker disabled (the per-card debug switch "Always build"), every call builds and nothing is counted as
 //   skipped.
 
+#include "liberafx/engine/Math/LbNameId.h"
+
 #include <cstdint>
 #include <unordered_map>
 
@@ -77,11 +79,9 @@ private:
 };
 
 // Stable 64-bit key for a draw from text (for example "<draw node id>/<card>"), FNV-1a.
-constexpr std::uint64_t drawKey(const char* text, std::uint64_t seed = 14695981039346656037ull) noexcept
+constexpr std::uint64_t drawKey(const char* text, std::uint64_t seed = name_id_detail::kLbOffset) noexcept
 {
-    auto hash = seed;
-    for (; text && *text; ++text) hash = (hash ^ static_cast<unsigned char>(*text)) * 1099511628211ull;
-    return hash;
+    return text ? hashText(text, seed) : seed;
 }
 
 } // namespace liberafx::visibility

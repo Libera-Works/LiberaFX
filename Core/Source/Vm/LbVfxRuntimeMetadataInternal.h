@@ -1,6 +1,10 @@
 #pragma once
 
 #include "LbVfxRuntimeBinaryInternal.h"
+#include "liberafx/engine/Math/LbNameId.h"
+
+#include <array>
+#include <string_view>
 
 namespace liberafx::vfx_runtime_detail {
 inline auto validUtf8(const std::uint8_t *text, std::size_t length) noexcept
@@ -60,6 +64,7 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
     return false;
   }
   auto cursor = offset + headerSize;
+  auto names = std::array<NameId, 256>{}; // of the ports so far
   auto signalRecord = static_cast<const std::uint8_t *>(nullptr);
   auto placedRecord = static_cast<const std::uint8_t *>(nullptr);
   for (auto port = std::uint16_t{}; port < portCount; ++port) {
@@ -145,7 +150,9 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
         }
       }
     }
-    for (auto previous = offset + headerSize; previous < cursor;) {
+    names[port] = NameId(std::string_view(reinterpret_cast<const char *>(data) + nameOffset, nameLength));
+    auto previousPort = std::size_t{};
+    for (auto previous = offset + headerSize; previous < cursor; ++previousPort) {
       auto previousRecord = data + previous;
       auto previousKind = previousRecord[64];
       auto previousBindingCount = previousRecord[67];
@@ -153,6 +160,10 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
       auto duplicateName = previousNameLength == nameLength &&
                            std::memcmp(data + previous + currentRecordSize,
                                        data + nameOffset, nameLength) == 0;
+      // #593: names are found by their number, so two names must not share one.
+      if (!duplicateName && names[previousPort] == names[port]) {
+        return false;
+      }
       // A position was compared with its Signal above, and the Signal's name with every earlier one.
       const auto signalPair = signalPosition || (signalValue && previous + currentRecordSize + previousNameLength + 1 == cursor);
       if (duplicateName && kind != 4 && previousKind != 4 && !signalPair) {

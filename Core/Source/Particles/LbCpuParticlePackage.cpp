@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <mutex>
 #include <unordered_map>
+#include "liberafx/engine/Math/LbNameId.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
 #include "LbCpuParticleBatchDecode.h"
@@ -21,8 +22,7 @@ ProgramBytesTable& programBytesTable()
 }
 std::shared_ptr<const std::vector<std::uint8_t>> internProgramBytes(const std::uint8_t* bytes, std::size_t count)
 {
-    auto hash = std::uint64_t{14695981039346656037ull};
-    for (auto index = std::size_t{}; index < count; ++index) hash = (hash ^ bytes[index]) * 1099511628211ull;
+    const auto hash = hashBytes(bytes, count);
     auto& table = programBytesTable();
     const auto lock = std::lock_guard<std::mutex>(table.mutex);
     const auto [begin, end] = table.entries.equal_range(hash);

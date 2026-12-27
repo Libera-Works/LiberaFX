@@ -30,6 +30,8 @@ public static class GameIoCompilationTests
                 new(inputSignal.Id, outputSignal.Id, "signal", "then")
             ]);
 
+        NameIdTests.Run(names => new([.. names.Select(name => Node(GraphNodeKind.InputSignal, ("name", name)))], []));
+
         GraphValidator.Validate(graph);
         var effectiveOutput = GameIoSchema.Effective(
             GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.OutputProperty),

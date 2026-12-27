@@ -34,12 +34,7 @@ internal sealed class ExecutionDebugConnection : IDisposable
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
     }
 
-    internal static ulong ProgramIdentity(ReadOnlySpan<byte> bytes)
-    {
-        var hash = 14695981039346656037UL;
-        foreach (var value in bytes) hash = unchecked((hash ^ value) * 1099511628211UL);
-        return hash;
-    }
+    internal static ulong ProgramIdentity(ReadOnlySpan<byte> bytes) => Models.Graph.NameId.Hash(bytes);
 
     public bool Send(ExecutionDebugCommand command, Guid id = default) => _commands.Writer.TryWrite((command, id));
 

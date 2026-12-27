@@ -561,6 +561,9 @@ public static class GameIoSchema
         }
         if (ports.Count > 256)
             throw new InvalidDataException("An effect supports at most 256 Game I/O ports.");
+        // #593: the runtime finds a name by its number.
+        if (NameId.Collision(ports.Select(port => port.Name)) is { } pair)
+            throw new InvalidDataException($"The Game I/O port names '{pair.First}' and '{pair.Second}' have the same number (hash). Change one of them.");
         return ports.AsReadOnly();
     }
 

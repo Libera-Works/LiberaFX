@@ -115,6 +115,7 @@
     <Compile Include="..\..\Editor\Models\Graph\GraphEnumBranchSchema.cs" Link="Models\GraphEnumBranchSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GraphLogicalSchema.cs" Link="Models\GraphLogicalSchema.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GameIoSchema.cs" Link="Models\GameIoSchema.cs" />
+    <Compile Include="..\..\Editor\Models\Graph\NameId.cs" Link="Models\NameId.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GlobalGameIo.cs" Link="Models\GlobalGameIo.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GlobalGameIoCard.cs" Link="Models\GlobalGameIoCard.cs" />
     <Compile Include="..\..\Editor\Models\Graph\GlobalGameIoLowering.cs" Link="Models\GlobalGameIoLowering.cs" />

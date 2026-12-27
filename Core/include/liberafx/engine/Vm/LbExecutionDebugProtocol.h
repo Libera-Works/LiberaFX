@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/engine/Math/LbNameId.h"
 #include "liberafx/engine/Vm/LbExecutionDebugger.h"
 
 namespace liberafx::host {
@@ -15,10 +16,7 @@ public:
     using Frame = std::array<std::uint8_t, kTrailerOffset + 32>;
     static std::uint64_t programIdentity(const std::uint8_t* bytes, std::size_t length) noexcept
     {
-        auto hash = UINT64_C(14695981039346656037);
-        for (auto i = std::size_t{}; i < length; ++i)
-            hash = (hash ^ bytes[i]) * UINT64_C(1099511628211);
-        return hash;
+        return hashBytes(bytes, length);
     }
     explicit ExecutionDebugProtocol(std::uint64_t identity, std::uint64_t generation = 0,
         const std::uint8_t* container = nullptr, std::uint64_t instance = 0) noexcept

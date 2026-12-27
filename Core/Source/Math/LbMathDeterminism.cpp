@@ -1,5 +1,6 @@
 #include "LbFloatPolicy.h"
 #include "liberafx/engine/Math/LbMathDeterminism.h"
+#include "liberafx/engine/Math/LbNameId.h"
 #include "../Vm/LbVmReference.h"
 #include "LbDeterministicMath.h"
 #include "LbFastMath.h"
@@ -29,13 +30,11 @@ constexpr std::uint64_t goldenFunctions = 0x25e3217b3d56e048ull;
 constexpr std::uint64_t goldenOperations = 0x07081ab1ef0a7f0full;
 constexpr auto functionSamples = 4096u;
 constexpr auto operationSamples = 256u;
-constexpr auto fnvOffset = 14695981039346656037ull;
-constexpr auto fnvPrime = 1099511628211ull;
 
 struct Digest final
 {
-    std::uint64_t value = fnvOffset;
-    void byte(std::uint8_t data) noexcept { value = (value ^ data) * fnvPrime; }
+    std::uint64_t value = name_id_detail::kLbOffset;
+    void byte(std::uint8_t data) noexcept { value = hashByte(value, data); }
     void word(std::uint32_t data) noexcept
     {
         for (auto shift = 0u; shift < 32; shift += 8) byte(static_cast<std::uint8_t>(data >> shift));

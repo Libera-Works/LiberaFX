@@ -166,7 +166,7 @@ A Game I/O node, or **Current Camera**, inside a Spawnable Group speaks for all 
 | **Output Signal** | One event for each instance that reaches it. The value is that of the instance that fired. |
 | **Output Property** | The game gets the value of the **youngest running instance**. When none runs, the last value stays and no event is sent. |
 
-* **One name is one entry.** Nodes with the same name, kind and Value Type share it, wherever they are. The same name with another kind or type is an error that names both nodes. Two nodes with one name directly in the root are refused.
+* **One name is one entry.** Nodes with the same name, kind and Value Type share it, wherever they are. The same name with another kind or type is an error that names both nodes. Two nodes with one name directly in the root are refused. In very rare cases two different names cannot be in one effect together. The export then names both: change one of them.
 * An **Output Signal** may fire in Spawnable Groups and in the rest of the effect under one name. Each event has the value of the place it was fired in. Outside of Spawnable Groups only one node can give the value.
 * If such a Signal goes through a **Delay** outside the group, the event has the last value an instance sent, or the value of the wire outside the group if there is one.
 * The [position](#signal-position) of an event is that of the instance that fired.
