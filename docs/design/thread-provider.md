@@ -115,6 +115,27 @@ the engine thread.
 | Unity | B: `LiberaFxWorkerThreads` starts background `System.Threading.Thread`s named `LiberaFX Worker n` that call `libera_worker_threads_main`, stopped and joined on quit and domain reload | `LiberaFxWorkerThreads.WorkerCount` (default processor count − 1, at most 7; 0 = one lane), set before the first effect plays | `LiberaFxSharedSimulation` |
 | Custom | A or B | the game's | `custom-engine.md` |
 
+**One task for each lane in Unreal (#394, 2026-12-27).** `ParallelFor` puts several indices into one task when it is asked for more
+indices than there are workers. The effect world advances on a worker and asks for workers + 1 lanes. So on a PC with up to 15
+workers each task got two lanes, one after the other, and the last task was kept for the thread that called. With 5 workers the
+simulation ran on two threads and three were idle. `RunParallelFor` now says `EParallelForFlags::Unbalanced` when there are fewer than two
+indices for each worker: one task for each index. `Libera.Runtime.ThreadLanes` checks that more than half of the lanes run at once.
+
+500 fountains with 1,000 live particles each, packaged game on a quiet machine, two rounds, ms per frame (round 1 / round 2). Measured with
+one task for each index in every call:
+
+| | Cores | Before | One task for each index |
+| --- | --- | --- | --- |
+| Game thread | 6 | 28.5 / 28.3 | 23.8 / 23.8 |
+| Render thread | 6 | 6.6 / 6.5 | 9.2 / 9.2 |
+| Game thread | 16 | 21.6 / 22.1 | 22.4 / 22.8 |
+
+On 16 cores only the packing of the sprites changed (64 jobs, one task each instead of two in a task), so calls with many indices keep the
+engine's own grouping. The render thread waits longer on 6 cores because all workers are busy; the game thread still decides the frame.
+
+Still open: a big effect alone in the world cuts its particles into as many equal parts as there are lanes. On a worker that is one part
+more than there are threads, so one thread does two parts.
+
 ## 6a. Scheduling order: a static weight, then measured time (user, 2026-12-16)
 
 The user asked for a cost weight known at compile time in the package, used for the first frames, then replaced by

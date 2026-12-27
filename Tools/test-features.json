@@ -1974,6 +1974,7 @@
         ],
         "unreal": [
           "Libera.Runtime.ThreadProvider",
+          "Libera.Runtime.ThreadLanes",
           "Libera.Runtime.EarlyAdvance",
           "Libera.Runtime.SharedSimulation",
           "Libera.Runtime.BigEffect"

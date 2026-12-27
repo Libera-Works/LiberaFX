@@ -26,6 +26,12 @@
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Transport/LiberaHandoffTimings.h"
+#include "Transport/LiberaTaskScheduler.h"
+#include "Async/TaskGraphInterfaces.h"
+#include "Async/Fundamental/Scheduler.h"
+#include "Tasks/Task.h"
+#include <atomic>
+#include <vector>
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaThreadProviderTest, "Libera.Runtime.ThreadProvider",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -310,6 +316,73 @@ bool FLiberaThreadProviderTest::RunTest(const FString&)
                                 ms(timed.Stages[1]), ms(timed.Stages[2]), ms(timed.Stages[3]), ms(timed.Stages[4]), ms(timed.Stages[5]),
                                 ms(timed.Stages[6]), ms(timed.Stages[7]), ms(timed.Stages[8])));
     }
+    return !HasAnyErrors();
+}
+
+// #394: the shared effect world advances on a worker and asks for one lane more than there are workers. The lanes have to
+// run side by side: each waits here until more than half of them are running, which no time of a frame decides. When the
+// engine puts two lanes into one task, that many never run at once.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaThreadLanesTest, "Libera.Runtime.ThreadLanes",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiberaThreadLanesTest::RunTest(const FString&)
+{
+    const auto workers = FTaskGraphInterface::Get().GetNumWorkerThreads();
+    const auto threads = FLiberaTaskScheduler::GetGameThreads();
+    if (workers < 4 || !threads.parallel())
+    {
+        LiberaTestSkip::Skip(*this, TEXT("workers:4"), TEXT("Fewer than four workers: the lanes cannot show that they run side by side."));
+        return true;
+    }
+    struct FLanes
+    {
+        std::atomic<int32> Running{0};
+        std::atomic<bool> LateOne{false};
+        std::vector<std::atomic<int32>> Runs;
+        int32 Needed = 0;
+        double Until = 0;
+    };
+    const auto run = [this, &threads](const TCHAR* where, int32 count, int32 needed, bool onWorker)
+    {
+        FLanes lanes; // on this stack: run() returns when all lanes have
+        lanes.Runs = std::vector<std::atomic<int32>>(static_cast<std::size_t>(count));
+        lanes.Needed = needed;
+        lanes.Until = FPlatformTime::Seconds() + 20; // only a failure waits as long
+        const auto body = [&lanes, &threads, count]
+        {
+            liberafx::parallelFor(threads, static_cast<uint32>(count), [](void* context, uint32 index) noexcept
+            {
+                auto& all = *static_cast<FLanes*>(context);
+                ++all.Runs[index];
+                ++all.Running;
+                while (all.Running < all.Needed && !all.LateOne)
+                {
+                    if (FPlatformTime::Seconds() > all.Until) all.LateOne = true;
+                    FPlatformProcess::YieldThread();
+                }
+            }, &lanes);
+        };
+        if (onWorker)
+        {
+            // Not Wait(): that would run a task that no worker has taken yet here, on the game thread.
+            auto onOne = false;
+            const auto task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [&body, &onOne]
+            {
+                onOne = LowLevelTasks::FScheduler::Get().IsWorkerThread();
+                body();
+            });
+            while (!task.IsCompleted()) FPlatformProcess::Sleep(0.001f);
+            TestTrue(TEXT("The call comes from a worker"), onOne);
+        }
+        else body();
+        TestFalse(FString::Printf(TEXT("%s: %d of %d lanes run at once"), where, needed, count), lanes.LateOne.load());
+        auto once = true;
+        for (const auto& runs : lanes.Runs) once &= runs == 1;
+        TestTrue(FString::Printf(TEXT("%s: every lane runs once"), where), once);
+    };
+    // Two lanes in a task: (workers + 1) / 2 tasks at most.
+    const auto count = workers + 1;
+    run(TEXT("From a worker"), count, count / 2 + 2, true);
+    run(TEXT("From the game thread"), count, count / 2 + 2, false);
     return !HasAnyErrors();
 }
 #endif

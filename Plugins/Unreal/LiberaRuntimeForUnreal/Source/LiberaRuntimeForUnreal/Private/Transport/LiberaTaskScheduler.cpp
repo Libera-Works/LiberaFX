@@ -66,8 +66,12 @@ auto FLiberaTaskScheduler::RunInBackground(void*, liberafx::ParallelTask task, v
 void FLiberaTaskScheduler::RunParallelFor(void*, uint32 count, liberafx::ParallelTask task, void* context) noexcept
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_ParallelFor);
+    // #394: with fewer than two indices for each worker, each index is a task of its own. Else a worker that asks for one lane more
+    // than there are workers gets two lanes in each task, and half of the workers stay idle. More indices are jobs, not lanes:
+    // the engine puts those together itself, which costs less on many cores.
+    const auto lanes = static_cast<int32>(count) < 2 * FTaskGraphInterface::Get().GetNumWorkerThreads();
     ParallelFor(TEXT("LiberaFX"), static_cast<int32>(count), 1, [task, context](int32 index)
     {
         task(context, static_cast<uint32_t>(index));
-    });
+    }, lanes ? EParallelForFlags::Unbalanced : EParallelForFlags::None);
 }

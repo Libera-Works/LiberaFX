@@ -725,7 +725,7 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | --- | --- | --- |
 | Logic | .NET | `--package-cost-weight` (smoke) |
 | Native | ctest | `liberafx_thread_provider_tests` (smoke), `liberafx_thread_provider_fixture_tests`, `liberafx_no_core_threads`, `liberafx_effect_world_tests`, `liberafx_effect_world_fixture_tests`, `liberafx_interop_playback_tests` |
-| Engine | Unreal | `Libera.Runtime.ThreadProvider` (smoke), `Libera.Runtime.EarlyAdvance`, `Libera.Runtime.SharedSimulation`, `Libera.Runtime.BigEffect` |
+| Engine | Unreal | `Libera.Runtime.ThreadProvider` (smoke), `Libera.Runtime.ThreadLanes`, `Libera.Runtime.EarlyAdvance`, `Libera.Runtime.SharedSimulation`, `Libera.Runtime.BigEffect` |
 | Engine | Godot | `thread_provider_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run` (smoke) |
 
