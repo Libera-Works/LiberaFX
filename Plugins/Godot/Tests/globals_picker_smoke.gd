@@ -15,7 +15,7 @@ const NODE := """extends Node
 func _initialize() -> void:
 	var folder := OS.get_cmdline_user_args()[0].path_join("picker")
 	DirAccess.make_dir_recursive_absolute(folder.path_join("addons/picker"))
-	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"picker\"\n[editor_plugins]\nenabled=PackedStringArray(\"res://addons/picker/plugin.cfg\")\n[libera_fx]\nruntime/globals_list=\"res://project.lfxsettings\"\n")
+	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"picker\"\n[editor_plugins]\nenabled=PackedStringArray(\"res://addons/picker/plugin.cfg\")\n[libera_fx]\nruntime/project_settings_file=\"res://project.lfxsettings\"\n")
 	write(folder, "node.gd", NODE)
 	write(folder, "addons/picker/plugin.cfg", PLUGIN)
 	for script in ["globals_picker_editor.gd", "liberafx_globals_inspector.gd"]:

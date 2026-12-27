@@ -74,7 +74,7 @@ auto projectSlots() -> std::vector<SlotDefinition>
 {
     auto slots = std::vector<SlotDefinition>{};
     auto error = std::string{};
-    const auto path = static_cast<godot::String>(godot::ProjectSettings::get_singleton()->get_setting(kLbGlobalsListSetting, ""));
+    const auto path = static_cast<godot::String>(godot::ProjectSettings::get_singleton()->get_setting(kLbProjectSettingsFileSetting, ""));
     if (!path.is_empty())
     {
         auto block = godot::PackedByteArray{};
@@ -87,7 +87,7 @@ auto projectSlots() -> std::vector<SlotDefinition>
         else if (const auto text = godot::FileAccess::get_file_as_string(path); text.is_empty()) error = "the file is missing or empty";
         else convert(text, block, error);
         if (error.empty() && readBlock(block, slots, error)) return slots;
-        godot::UtilityFunctions::push_error("LIBERA FX: the render target slots of ", path, " (", kLbGlobalsListSetting,
+        godot::UtilityFunctions::push_error("LIBERA FX: the render target slots of ", path, " (", kLbProjectSettingsFileSetting,
             ") cannot be used, so the default slot is: ", godot::String::utf8(error.c_str()));
     }
     readBlock({}, slots, error);

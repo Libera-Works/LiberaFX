@@ -34,7 +34,7 @@ func set_slots(json: String) -> bool:
 
 # #589: the project file that the setting names is used without a call, and the default slot without one.
 func project_file(json: String) -> bool:
-	const SETTING := "libera_fx/runtime/globals_list"
+	const SETTING := "libera_fx/runtime/project_settings_file"
 	const FILE := "user://slots.lfxsettings"
 	var before: Variant = ProjectSettings.get_setting(SETTING, "")
 	var file := FileAccess.open(FILE, FileAccess.WRITE)

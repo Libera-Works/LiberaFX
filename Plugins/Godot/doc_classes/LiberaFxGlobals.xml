@@ -4,7 +4,7 @@
 		The values and Signals that the running game shares with every effect in it.
 	</brief_description>
 	<description>
-		A singleton. The ids are the constants of the [code]libera_globals.gd[/code] that the LIBERA editor writes; it also has a function for each input. The project setting [code]libera_fx/runtime/globals_list[/code] names the editor's [code]project.lfxsettings[/code] with the names, types and initial values. The calls for values and for sending work from any thread; effects take what was set when their next frame begins. Results are Core result codes, 0 is Ok. In the editor no game runs, and the calls return 7 (NotReady).
+		A singleton. The ids are the constants of the [code]libera_globals.gd[/code] that the LIBERA editor writes; it also has a function for each input. The project setting [code]libera_fx/runtime/project_settings_file[/code] names the editor's [code]project.lfxsettings[/code] with the names, types and initial values. The calls for values and for sending work from any thread; effects take what was set when their next frame begins. Results are Core result codes, 0 is Ok. In the editor no game runs, and the calls return 7 (NotReady).
 	</description>
 	<tutorials>
 	</tutorials>

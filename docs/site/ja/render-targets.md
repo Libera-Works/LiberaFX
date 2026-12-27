@@ -93,7 +93,7 @@ AI クライアントにスタイル名を指定して `libera_create_particle_s
 残像を残すには、Distortion スロットの **クリア** を **InUse** にする必要があります。サンプルはプロジェクトの
 スロットを変えられないので、自分で設定してください。エディターでは **設定** ▸ **プロジェクト** ▸ **レンダーターゲット**、
 エンジンではそのエンジンが読むスロット一覧（Unreal の **Slot Definitions**、Unity の `Resources` にある `project.lfxsettings`、
-Godot の **Globals List** で指定した同じファイル）で、Distortion スロットに `"clearMode": "InUse"` を指定します。
+Godot の **Project Settings File** で指定した同じファイル）で、Distortion スロットに `"clearMode": "InUse"` を指定します。
 既定の **EveryFrame** のままだと毎フレームクリアされるので、四角形のあとには薄いゆらぎしか残りません。
 InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
@@ -193,7 +193,7 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
 ### Godot でのスロット {#slots-in-godot}
 
-エディターの `project.lfxsettings` を、**プロジェクト設定** ▸ **Libera Fx** ▸ **Runtime** ▸ **Globals List** で指定してください。
+エディターの `project.lfxsettings` を、**プロジェクト設定** ▸ **Libera Fx** ▸ **Runtime** ▸ **Project Settings File** で指定してください。
 呼び出しなしでそのスロットが使われます。書き出したゲームには、エクスポートプラグインが小さなバイナリの一覧を入れるので、ゲームは JSON を読みません。
 
 レンダラーがスロットへ

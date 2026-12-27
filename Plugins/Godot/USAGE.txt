@@ -203,9 +203,9 @@ Named Game I/O is available for packages:
   set_property(id, value), get_property(id), clear_property(id), send_signal(id,
   value = null) from any thread; bind_signal(id, handler), unbind_signal(id,
   handler) and signal_received on the main thread. The ids are in the generated
-  libera_globals.gd. Project Settings > Libera Fx > Runtime > Globals List names
-  the project.lfxsettings of the editor; the export plugin adds it to the game. Its
-  render target slots are used too.
+  libera_globals.gd. Project Settings > Libera Fx > Runtime > Project Settings File
+  names the project.lfxsettings of the editor; the export plugin adds it to the game.
+  Its render target slots are used too.
   @export_custom(PROPERTY_HINT_NONE, "libera_global") var wind: StringName is a
   list of the globals in the Inspector ("libera_global:input_property",
   ":input_signal" or ":output_signal" for one kind).
@@ -500,7 +500,7 @@ of LiberaRenderTargets:
   ClassDB.class_call_static("LiberaRenderTargets", "unregister_render_target", "Distortion")
 
 The slots are those of the project.lfxsettings that Project Settings > Libera Fx >
-Runtime > Globals List names, else one, Distortion. Also
+Runtime > Project Settings File names, else one, Distortion. Also
 set_slot_definitions(block) for another list, with a block of
 convert_slot_definitions(json) or LiberaFxConverter slots,
 reset_slot_definitions(), set_auto_create_default_slots(bool),

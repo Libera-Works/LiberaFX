@@ -393,7 +393,7 @@ GPU のプログラムも、CPU と同じく前のステップからの Emitter 
 | --- | --- |
 | Unreal | **Project Settings ▸ Plugins ▸ Libera Global Game I/O ▸ List File** で指定します。パッケージしたゲームで使うには、*Content* の下で、**Additional Non-Asset Directories to Package** に入っているフォルダーに置きます。 |
 | Unity | *Resources* という名前のフォルダーに、ファイル名を変えずに置きます。 |
-| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Globals List** で指定します。LIBERA FX プラグインが有効なら、書き出しにも含まれます。 |
+| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Project Settings File** で指定します。LIBERA FX プラグインが有効なら、書き出しにも含まれます。 |
 
 一覧がなくても、エフェクトが自分のグローバルを持ってきます。その場合、グローバルの値を読んだり決めたりできるのは、それを使うエフェクトが一度始まってからです。
 

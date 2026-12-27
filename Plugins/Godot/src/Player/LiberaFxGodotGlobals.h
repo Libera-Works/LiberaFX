@@ -22,8 +22,8 @@ namespace liberafx::godot_adapter {
 class LiberaFxEffect;
 class LiberaSharedEffectWorld;
 
-// Project Settings > Libera Fx > Runtime > Globals List: the editor's project.lfxsettings. The export plugin adds it to the game.
-inline constexpr auto kLbGlobalsListSetting = "libera_fx/runtime/globals_list";
+// Project Settings > Libera Fx > Runtime > Project Settings File: the editor's project.lfxsettings. The export plugin adds it to the game.
+inline constexpr auto kLbProjectSettingsFileSetting = "libera_fx/runtime/project_settings_file";
 
 class LiberaFxGlobals final : public godot::Object {
     GDCLASS(LiberaFxGlobals, godot::Object)

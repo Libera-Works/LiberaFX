@@ -108,7 +108,7 @@ The trail needs the Distortion slot's **Clear** set to **InUse**. A sample
 cannot change the project's slots, so do it yourself: in the editor
 **Settings** ▸ **Project** ▸ **Render Targets**, and in the engine the slot list it reads
 (Unreal **Slot Definitions**, Unity `project.lfxsettings` in `Resources`, Godot
-the same file under **Globals List**), with `"clearMode": "InUse"` on the Distortion slot.
+the same file under **Project Settings File**), with `"clearMode": "InUse"` on the Distortion slot.
 With the default **EveryFrame**, the slot is cleared every frame and only a
 faint haze follows the quad. See the warning about InUse
 [above](#fade-a-slot-over-time).
@@ -228,7 +228,7 @@ Bind slots with the world subsystem **Libera Render Target Subsystem**
 ### Slots in Godot
 
 Name the editor's `project.lfxsettings` in **Project Settings** ▸ **Libera Fx** ▸
-**Runtime** ▸ **Globals List**. Its slots are then used without a call. An exported
+**Runtime** ▸ **Project Settings File**. Its slots are then used without a call. An exported
 game gets them as a small binary list from the export plugin and reads no JSON.
 
 A player whose renderers draw into a slot puts the Libera post

@@ -7,7 +7,7 @@ extends EditorExportPlugin
 ## same project file go beside it as a small binary list, so the game reads no JSON for them (#589).
 
 const INTERPRETER_SETTING := "libera_fx/shaders/project_interpreter"
-const GLOBALS_SETTING := "libera_fx/runtime/globals_list"
+const PROJECT_FILE_SETTING := "libera_fx/runtime/project_settings_file"
 const SLOTS_EXTENSION := ".slots" # kLbSlotBlockExtension of the extension
 
 
@@ -17,7 +17,7 @@ func _get_name() -> String:
 
 func _export_begin(_features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
 	_add_named_file(INTERPRETER_SETTING, "the game would refuse the effects that use the project's shader functions")
-	_add_named_file(GLOBALS_SETTING, "the game would not know the globals of effects that are not playing")
+	_add_named_file(PROJECT_FILE_SETTING, "the game would not know the globals of effects that are not playing")
 	_add_slots()
 	_add_profiles("res://")
 
@@ -34,7 +34,7 @@ func _add_named_file(setting: String, without: String) -> void:
 
 
 func _add_slots() -> void:
-	var path := str(ProjectSettings.get_setting(GLOBALS_SETTING, ""))
+	var path := str(ProjectSettings.get_setting(PROJECT_FILE_SETTING, ""))
 	var text := "" if path.is_empty() else FileAccess.get_file_as_string(path)
 	if text.is_empty():
 		return # _add_named_file said it

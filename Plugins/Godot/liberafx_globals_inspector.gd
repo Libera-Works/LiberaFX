@@ -4,9 +4,9 @@ extends EditorInspectorPlugin
 ## StringName with the hint "libera_global":
 ##     @export_custom(PROPERTY_HINT_NONE, "libera_global") var wind: StringName
 ## "libera_global:input_property", ":input_signal" or ":output_signal" offers that kind alone. The names come from the file of the
-## project setting Libera Fx > Runtime > Globals List; what is stored is the id alone, so a rename changes nothing in the game.
+## project setting Libera Fx > Runtime > Project Settings File; what is stored is the id alone, so a rename changes nothing in the game.
 
-const SETTING := "libera_fx/runtime/globals_list"
+const SETTING := "libera_fx/runtime/project_settings_file"
 const HINT := "libera_global"
 const KINDS := {"inputProperty": "Input Property", "inputSignal": "Input Signal", "outputSignal": "Output Signal"}
 
@@ -45,7 +45,7 @@ func refresh() -> void:
 	_entries = []
 	problem = ""
 	if path.is_empty():
-		problem = "No list of globals. Set Project Settings > Libera Fx > Runtime > Globals List."
+		problem = "No list of globals. Set Project Settings > Libera Fx > Runtime > Project Settings File."
 	else:
 		var json := JSON.new()
 		if json.parse(text) != OK or not json.data is Dictionary:

@@ -33,10 +33,10 @@ void LiberaFxGlobals::initialize()
     singleton_ = memnew(LiberaFxGlobals);
     godot::Engine::get_singleton()->register_singleton("LiberaFxGlobals", singleton_);
     if (auto* settings = godot::ProjectSettings::get_singleton()) {
-        if (!settings->has_setting(kLbGlobalsListSetting)) settings->set_setting(kLbGlobalsListSetting, "");
-        settings->set_initial_value(kLbGlobalsListSetting, "");
+        if (!settings->has_setting(kLbProjectSettingsFileSetting)) settings->set_setting(kLbProjectSettingsFileSetting, "");
+        settings->set_initial_value(kLbProjectSettingsFileSetting, "");
         auto info = godot::Dictionary{};
-        info["name"] = kLbGlobalsListSetting;
+        info["name"] = kLbProjectSettingsFileSetting;
         info["type"] = godot::Variant::STRING;
         info["hint"] = godot::PROPERTY_HINT_FILE;
         info["hint_string"] = "*.lfxsettings";
@@ -58,12 +58,12 @@ std::shared_ptr<GlobalGameIo> LiberaFxGlobals::store()
     if (store_ || godot::Engine::get_singleton()->is_editor_hint()) return store_; // no game runs in the editor
     auto made = std::shared_ptr<GlobalGameIo>{};
     if (GlobalGameIo::create(made) != Result::Ok || made->setCoordinateBasis(CoordinateBasis::godot()) != Result::Ok) return nullptr;
-    const auto path = static_cast<godot::String>(godot::ProjectSettings::get_singleton()->get_setting(kLbGlobalsListSetting, ""));
+    const auto path = static_cast<godot::String>(godot::ProjectSettings::get_singleton()->get_setting(kLbProjectSettingsFileSetting, ""));
     if (!path.is_empty()) {
         const auto text = godot::FileAccess::get_file_as_string(path).utf8();
         hasList_ = text.length() > 0 && made->loadList(text.get_data(), static_cast<std::size_t>(text.length())) == Result::Ok;
         if (!hasList_)
-            godot::UtilityFunctions::push_error("LIBERA FX: ", path, " (", kLbGlobalsListSetting, ") is ",
+            godot::UtilityFunctions::push_error("LIBERA FX: ", path, " (", kLbProjectSettingsFileSetting, ") is ",
                 text.length() > 0 ? "not a valid list of globals. Save the project settings in the editor again."
                                   : "missing. Without it each effect brings its own globals with it.");
     }

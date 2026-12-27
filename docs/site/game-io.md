@@ -403,7 +403,7 @@ Add the generated file to the game's code, and tell the plugin where the list is
 | --- | --- |
 | Unreal | **Project Settings ▸ Plugins ▸ Libera Global Game I/O ▸ List File**. For a packaged game, keep the file in a folder below *Content* that is in **Additional Non-Asset Directories to Package**. |
 | Unity | Put it into a folder named *Resources*, with its name unchanged. |
-| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Globals List**. The export takes the file along while the LIBERA FX plugin is enabled. |
+| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Project Settings File**. The export takes the file along while the LIBERA FX plugin is enabled. |
 
 Without the list each effect brings its own globals with it: a global has a value and can be set once an effect that uses it has started.
 
