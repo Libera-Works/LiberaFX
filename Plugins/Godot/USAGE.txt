@@ -204,7 +204,8 @@ Named Game I/O is available for packages:
   value = null) from any thread; bind_signal(id, handler), unbind_signal(id,
   handler) and signal_received on the main thread. The ids are in the generated
   libera_globals.gd. Project Settings > Libera Fx > Runtime > Globals List names
-  the project.lfxsettings of the editor; the export plugin adds it to the game.
+  the project.lfxsettings of the editor; the export plugin adds it to the game. Its
+  render target slots are used too.
   @export_custom(PROPERTY_HINT_NONE, "libera_global") var wind: StringName is a
   list of the globals in the Inspector ("libera_global:input_property",
   ":input_signal" or ":output_signal" for one kind).
@@ -498,7 +499,11 @@ of LiberaRenderTargets:
       LiberaRenderTargets.FORMAT_RG16F, 0.5)
   ClassDB.class_call_static("LiberaRenderTargets", "unregister_render_target", "Distortion")
 
-also set_slot_definitions(json), set_auto_create_default_slots(bool),
+The slots are those of the project.lfxsettings that Project Settings > Libera Fx >
+Runtime > Globals List names, else one, Distortion. Also
+set_slot_definitions(block) for another list, with a block of
+convert_slot_definitions(json) or LiberaFxConverter slots,
+reset_slot_definitions(), set_auto_create_default_slots(bool),
 is_render_target_bound, get_slot_names and get_unbound_slots_in_use. A game
 texture is a RenderingDevice texture with sampling and colour attachment usage;
 it is drawn at its own size. A player with slot draws adds LiberaPostProcessEffect

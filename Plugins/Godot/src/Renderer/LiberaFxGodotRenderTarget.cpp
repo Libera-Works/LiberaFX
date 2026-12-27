@@ -24,7 +24,7 @@ auto fromCore(const draw::Target& in, bool layer, Target& out) -> bool
     if (!slotDefined(out.slot))
     {
         godot::UtilityFunctions::push_error(godot::String("LiberaFX: this project has no render target slot '") + out.slot.c_str() +
-            "' (LiberaRenderTargets.set_slot_definitions): define it as in the editor's project settings.");
+            "': define it in the editor's project settings, and name their project.lfxsettings in Project Settings > Libera Fx > Runtime > Globals List (or call LiberaRenderTargets.set_slot_definitions).");
         return false;
     }
     auto definition = SlotDefinition{};

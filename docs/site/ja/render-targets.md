@@ -93,7 +93,7 @@ AI クライアントにスタイル名を指定して `libera_create_particle_s
 残像を残すには、Distortion スロットの **クリア** を **InUse** にする必要があります。サンプルはプロジェクトの
 スロットを変えられないので、自分で設定してください。エディターでは **設定** ▸ **プロジェクト** ▸ **レンダーターゲット**、
 エンジンではそのエンジンが読むスロット一覧（Unreal の **Slot Definitions**、Unity の `Resources` にある `project.lfxsettings`、
-Godot の `set_slot_definitions`）で、Distortion スロットに `"clearMode": "InUse"` を指定します。
+Godot の **Globals List** で指定した同じファイル）で、Distortion スロットに `"clearMode": "InUse"` を指定します。
 既定の **EveryFrame** のままだと毎フレームクリアされるので、四角形のあとには薄いゆらぎしか残りません。
 InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
@@ -193,13 +193,18 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
 ### Godot でのスロット {#slots-in-godot}
 
+エディターの `project.lfxsettings` を、**プロジェクト設定** ▸ **Libera Fx** ▸ **Runtime** ▸ **Globals List** で指定してください。
+呼び出しなしでそのスロットが使われます。書き出したゲームには、エクスポートプラグインが小さなバイナリの一覧を入れるので、ゲームは JSON を読みません。
+
 レンダラーがスロットへ
 描くプレイヤーは、それを描くカメラのコンポジターへ Libera のポストプロセスエフェクトを自動で追加するので、
 サンプルでは準備はいりません。スロットの割り当ては **LiberaRenderTargets** の static メソッドで行います
 （GDScript では `ClassDB.class_call_static("LiberaRenderTargets", ...)`）。
 
-- `set_slot_definitions(json)`：プロジェクトのスロット一覧（エディターの `project.lfxsettings` の中身、
-  `RenderTargets.json`、スロットの配列のどれか）。
+- `set_slot_definitions(block)`：プロジェクトのファイルとは別の方法で渡すスロット一覧です。`convert_slot_definitions(json)` か
+  `LiberaFxConverter slots` が、`project.lfxsettings`、`RenderTargets.json`、スロットの配列のどれかから作ります。
+  変換はゲームをビルドするときに、同じバージョンの LIBERA FX で行ってください。
+- `reset_slot_definitions()`：プロジェクトのファイルの一覧に戻します。
 - `set_auto_create_default_slots(enabled)`（既定でオン）：すべてのスロットを、ビューごとにビューと同じ大きさの
   テクスチャに割り当てます（R と G だけを使うスロットは RG16F、それ以外は RGBA16F）。
 - `register_render_target_format(slot, format, resolution_scale)`：ビューごとのテクスチャを使います

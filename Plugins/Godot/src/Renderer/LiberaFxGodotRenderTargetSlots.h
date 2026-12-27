@@ -8,6 +8,7 @@
 
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/object.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
@@ -25,7 +26,10 @@ namespace liberafx::godot_adapter::render_targets {
 
 using Format = liberafx::draw::SlotFormat;
 
-// A slot of the project (RenderTargets.json "defaultSlots", or the game's set_slot_definitions), as Core reads it (#574).
+// An exported game has the slots of its project.lfxsettings in a file of that name and this behind it. liberafx_export_plugin.gd has it too.
+inline constexpr auto kLbSlotBlockExtension = ".slots";
+
+// A slot of the project (project.lfxsettings, or the game's set_slot_definitions), as Core reads it (#574).
 using SlotDefinition = liberafx::draw::TargetSlot;
 
 // How a bound slot is drawn: its definition, and the game's format and resolution scale of the per-view texture,
@@ -136,7 +140,11 @@ protected:
     static void _bind_methods();
 public:
     static godot::PackedStringArray get_slot_names();
-    static bool set_slot_definitions(const godot::String& json);
+    // #589 (docs/design/slot-list-binary.md): the block that convert_slot_definitions or LiberaFxConverter slots made, of this version.
+    static bool set_slot_definitions(const godot::PackedByteArray& block);
+    static void reset_slot_definitions(); // back to the project's own list
+    // For tools: a project.lfxsettings, a RenderTargets.json or an array of slots. Empty: they are not valid.
+    static godot::PackedByteArray convert_slot_definitions(const godot::String& json);
     static void set_auto_create_default_slots(bool enabled);
     static bool get_auto_create_default_slots();
     static bool register_render_target_format(const godot::String& slot, int format, double resolution_scale);

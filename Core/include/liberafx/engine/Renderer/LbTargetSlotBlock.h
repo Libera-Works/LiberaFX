@@ -77,6 +77,14 @@ private:
     std::size_t count_ = 0;
 };
 
+// One slot of a view as an engine keeps it.
+inline auto targetSlotOf(const TargetSlotView& view, std::size_t index) -> TargetSlot
+{
+    const auto& record = view.slot(index);
+    return {std::string(view.name(index)), static_cast<SlotBlend>(record.blend), record.clear, record.inUse != 0, record.depthTest != 0,
+        record.usedChannels, static_cast<SlotFormat>(record.format)};
+}
+
 // The block of slots that readTargetSlots gave. False: they break its rules (error says which), and out is empty.
 LIBERA_RUNTIME_CORE_API auto writeTargetSlots(const std::vector<TargetSlot>& slots, std::vector<std::uint8_t>& out, std::string& error) -> bool;
 

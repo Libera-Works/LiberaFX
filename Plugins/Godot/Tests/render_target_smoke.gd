@@ -27,6 +27,31 @@ func _initialize() -> void:
 	run.call_deferred()
 
 
+func set_slots(json: String) -> bool:
+	return ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions",
+			ClassDB.class_call_static("LiberaRenderTargets", "convert_slot_definitions", json))
+
+
+# #589: the project file that the setting names is used without a call, and the default slot without one.
+func project_file(json: String) -> bool:
+	const SETTING := "libera_fx/runtime/globals_list"
+	const FILE := "user://slots.lfxsettings"
+	var before: Variant = ProjectSettings.get_setting(SETTING, "")
+	var file := FileAccess.open(FILE, FileAccess.WRITE)
+	file.store_string(json)
+	file.close()
+	ProjectSettings.set_setting(SETTING, FILE)
+	ClassDB.class_call_static("LiberaRenderTargets", "reset_slot_definitions")
+	var names: PackedStringArray = ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names")
+	ProjectSettings.set_setting(SETTING, "")
+	ClassDB.class_call_static("LiberaRenderTargets", "reset_slot_definitions")
+	var without: PackedStringArray = ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names")
+	ProjectSettings.set_setting(SETTING, before)
+	DirAccess.remove_absolute(FILE)
+	return check(names == PackedStringArray(["Glow"]), "The project file gives the slots (%s)" % [names]) and check(
+			without == PackedStringArray([SLOT]), "Without a project file there is the default slot (%s)" % [without])
+
+
 func run() -> void:
 	artifact_dir = OS.get_environment("LIBERAFX_PIXEL_ARTIFACTS")
 	const EXTENSION = "res://liberafx.gdextension"
@@ -41,15 +66,22 @@ func run() -> void:
 		return
 	# #216: the editor's project.lfxsettings (an object with renderTargetSlots) is a slot list as it is.
 	var project := '{"version":1,"renderTargetSlots":[{"name":"Glow","channels":[{},{},{},{}],"blend":"Add","clear":[0,0,0,0]}],"sharedPointNames":[]}'
-	if not check(ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", project) and
+	if not check(set_slots(project) and
 			ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names") == PackedStringArray(["Glow"]),
 			"project.lfxsettings sets the slot list"):
 		return
 	# #574: a project that never changed its slots has no list in its file: the default slot, Distortion.
 	var defaults := '{"version":1,"sharedPointNames":[]}'
-	if not check(ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", defaults) and
+	if not check(set_slots(defaults) and
 			ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names") == PackedStringArray([SLOT]),
 			"The default slot list is restored"):
+		return
+	# #589: JSON given to the game is refused, and the slots stay.
+	print("The next error is meant: JSON is no slot list for a game.")
+	if not check(not ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", project.to_utf8_buffer()) and
+			ClassDB.class_call_static("LiberaRenderTargets", "get_slot_names") == PackedStringArray([SLOT]), "A game takes no JSON"):
+		return
+	if not project_file(project):
 		return
 	if not await framebuffer():
 		return

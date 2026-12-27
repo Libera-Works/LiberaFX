@@ -3397,7 +3397,6 @@
           "to": "liberafx_export_plugin.gd"
         }
       ],
-      "extension": false,
       "renderers": [
         "mobile"
       ],

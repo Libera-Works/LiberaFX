@@ -108,7 +108,7 @@ The trail needs the Distortion slot's **Clear** set to **InUse**. A sample
 cannot change the project's slots, so do it yourself: in the editor
 **Settings** ▸ **Project** ▸ **Render Targets**, and in the engine the slot list it reads
 (Unreal **Slot Definitions**, Unity `project.lfxsettings` in `Resources`, Godot
-`set_slot_definitions`), with `"clearMode": "InUse"` on the Distortion slot.
+the same file under **Globals List**), with `"clearMode": "InUse"` on the Distortion slot.
 With the default **EveryFrame**, the slot is cleared every frame and only a
 faint haze follows the quad. See the warning about InUse
 [above](#fade-a-slot-over-time).
@@ -227,14 +227,21 @@ Bind slots with the world subsystem **Libera Render Target Subsystem**
 
 ### Slots in Godot
 
+Name the editor's `project.lfxsettings` in **Project Settings** ▸ **Libera Fx** ▸
+**Runtime** ▸ **Globals List**. Its slots are then used without a call. An exported
+game gets them as a small binary list from the export plugin and reads no JSON.
+
 A player whose renderers draw into a slot puts the Libera post
 process effect on the compositor of the camera that draws it, so you need no
 setup for samples. Bind slots with the static methods of
 **LiberaRenderTargets** (from GDScript:
 `ClassDB.class_call_static("LiberaRenderTargets", ...)`):
 
-- `set_slot_definitions(json)`: your project's slot list (the text of the
-  editor's `project.lfxsettings`, a `RenderTargets.json` or a slot array).
+- `set_slot_definitions(block)`: a slot list that comes another way than the
+  project file. `convert_slot_definitions(json)` or `LiberaFxConverter slots`
+  makes the block from a `project.lfxsettings`, a `RenderTargets.json` or a slot
+  array. Convert when you build the game, with the same version of LIBERA FX.
+- `reset_slot_definitions()`: back to the list of the project file.
 - `set_auto_create_default_slots(enabled)` (on by default): every slot is
   bound to a texture of each view's size (RG16F when the slot uses only R and
   G, otherwise RGBA16F).

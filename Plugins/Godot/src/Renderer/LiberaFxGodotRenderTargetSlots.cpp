@@ -4,8 +4,13 @@
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotScreenValues.h"
+#include "../Player/LiberaFxGodotGlobals.h"
+#include "liberafx/engine/Renderer/LbTargetSlotBlock.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -43,13 +48,58 @@ auto state() -> State&
     return value;
 }
 
-// Under the lock: the plugin's slots on first use, and their automatic bindings while auto-create is on.
+// The slots of a block (#589). No bytes: the default slots.
+auto readBlock(const godot::PackedByteArray& bytes, std::vector<SlotDefinition>& out, std::string& error) -> bool
+{
+    auto block = draw::TargetSlotBlock{};
+    if (!block.load(bytes.is_empty() ? nullptr : bytes.ptr(), static_cast<std::size_t>(bytes.size()), error)) return false;
+    out.clear();
+    for (auto index = std::size_t{}; index < block.slots().size(); ++index) out.push_back(draw::targetSlotOf(block.slots(), index));
+    return true;
+}
+
+auto convert(const godot::String& json, godot::PackedByteArray& out, std::string& error) -> bool
+{
+    auto slots = std::vector<SlotDefinition>{};
+    auto bytes = std::vector<std::uint8_t>{};
+    if (!draw::readTargetSlots(json.utf8().get_data(), slots, error) || !draw::writeTargetSlots(slots, bytes, error)) return false;
+    out.resize(static_cast<std::int64_t>(bytes.size()));
+    std::copy(bytes.begin(), bytes.end(), out.ptrw());
+    return true;
+}
+
+// The slots of the project's project.lfxsettings. An exported game has them as a block beside it (liberafx_export_plugin.gd); one that runs
+// from the editor converts them here, as nothing was exported.
+auto projectSlots() -> std::vector<SlotDefinition>
+{
+    auto slots = std::vector<SlotDefinition>{};
+    auto error = std::string{};
+    const auto path = static_cast<godot::String>(godot::ProjectSettings::get_singleton()->get_setting(kLbGlobalsListSetting, ""));
+    if (!path.is_empty())
+    {
+        auto block = godot::PackedByteArray{};
+        const auto exported = path + godot::String(kLbSlotBlockExtension);
+        if (!godot::OS::get_singleton()->has_feature("editor"))
+        {
+            block = godot::FileAccess::get_file_as_bytes(exported);
+            if (block.is_empty()) error = "the exported game has no list of them. Export it with the LIBERA FX plugin enabled";
+        }
+        else if (const auto text = godot::FileAccess::get_file_as_string(path); text.is_empty()) error = "the file is missing or empty";
+        else convert(text, block, error);
+        if (error.empty() && readBlock(block, slots, error)) return slots;
+        godot::UtilityFunctions::push_error("LIBERA FX: the render target slots of ", path, " (", kLbGlobalsListSetting,
+            ") cannot be used, so the default slot is: ", godot::String::utf8(error.c_str()));
+    }
+    readBlock({}, slots, error);
+    return slots;
+}
+
+// Under the lock: the project's slots on first use, and their automatic bindings while auto-create is on.
 void ensureLoaded(State& value)
 {
     if (value.loaded) return;
     value.loaded = true;
-    auto error = std::string{};
-    draw::readTargetSlots("{}", value.definitions, error); // no list: the default slots
+    value.definitions = projectSlots();
     if (!value.autoCreate) return;
     for (const auto& slot : value.definitions)
         value.bindings[slot.name] = Binding{slot.format, 1.0f, godot::RID{}, true};
@@ -60,6 +110,20 @@ auto find(const State& value, const std::string& name) -> const SlotDefinition*
     for (const auto& slot : value.definitions)
         if (slot.name == name) return &slot;
     return nullptr;
+}
+
+void useSlots(std::vector<SlotDefinition>&& slots)
+{
+    auto& value = state();
+    std::lock_guard<std::mutex> lock(value.mutex);
+    value.loaded = true;
+    value.definitions = std::move(slots);
+    // The format of an automatic texture is its slot's.
+    for (auto binding = value.bindings.begin(); binding != value.bindings.end();)
+        binding = !binding->second.automatic && find(value, binding->first) ? std::next(binding) : value.bindings.erase(binding);
+    if (value.autoCreate)
+        for (const auto& slot : value.definitions)
+            if (!value.bindings.count(slot.name)) value.bindings[slot.name] = Binding{slot.format, 1.0f, godot::RID{}, true};
 }
 
 } // namespace
@@ -242,7 +306,9 @@ void LiberaRenderTargets::_bind_methods()
 {
     const auto name = get_class_static();
     godot::ClassDB::bind_static_method(name, godot::D_METHOD("get_slot_names"), &LiberaRenderTargets::get_slot_names);
-    godot::ClassDB::bind_static_method(name, godot::D_METHOD("set_slot_definitions", "json"), &LiberaRenderTargets::set_slot_definitions);
+    godot::ClassDB::bind_static_method(name, godot::D_METHOD("set_slot_definitions", "block"), &LiberaRenderTargets::set_slot_definitions);
+    godot::ClassDB::bind_static_method(name, godot::D_METHOD("reset_slot_definitions"), &LiberaRenderTargets::reset_slot_definitions);
+    godot::ClassDB::bind_static_method(name, godot::D_METHOD("convert_slot_definitions", "json"), &LiberaRenderTargets::convert_slot_definitions);
     godot::ClassDB::bind_static_method(name, godot::D_METHOD("set_auto_create_default_slots", "enabled"),
         &LiberaRenderTargets::set_auto_create_default_slots);
     godot::ClassDB::bind_static_method(name, godot::D_METHOD("get_auto_create_default_slots"),
@@ -269,25 +335,31 @@ godot::PackedStringArray LiberaRenderTargets::get_slot_names()
     return names;
 }
 
-bool LiberaRenderTargets::set_slot_definitions(const godot::String& json)
+bool LiberaRenderTargets::set_slot_definitions(const godot::PackedByteArray& block)
 {
     auto slots = std::vector<SlotDefinition>{};
-    auto error = std::string{};
-    if (!draw::readTargetSlots(json.utf8().get_data(), slots, error))
+    auto error = std::string{"The list is empty."};
+    if (block.is_empty() || !readBlock(block, slots, error))
     {
         godot::UtilityFunctions::push_error(godot::String("LiberaFX: invalid render target slot definitions: ") + godot::String::utf8(error.c_str()));
         return false;
     }
-    auto& value = state();
-    std::lock_guard<std::mutex> lock(value.mutex);
-    ensureLoaded(value);
-    value.definitions = std::move(slots);
-    for (auto binding = value.bindings.begin(); binding != value.bindings.end();)
-        binding = find(value, binding->first) ? std::next(binding) : value.bindings.erase(binding);
-    if (value.autoCreate)
-        for (const auto& slot : value.definitions)
-            if (!value.bindings.count(slot.name)) value.bindings[slot.name] = Binding{slot.format, 1.0f, godot::RID{}, true};
+    useSlots(std::move(slots));
     return true;
+}
+
+void LiberaRenderTargets::reset_slot_definitions()
+{
+    useSlots(projectSlots());
+}
+
+godot::PackedByteArray LiberaRenderTargets::convert_slot_definitions(const godot::String& json)
+{
+    auto block = godot::PackedByteArray{};
+    auto error = std::string{};
+    if (convert(json, block, error)) return block;
+    godot::UtilityFunctions::push_error(godot::String("LiberaFX: invalid render target slot definitions: ") + godot::String::utf8(error.c_str()));
+    return {};
 }
 
 void LiberaRenderTargets::set_auto_create_default_slots(bool enabled)
