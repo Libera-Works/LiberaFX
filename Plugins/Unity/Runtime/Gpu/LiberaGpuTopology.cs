@@ -141,6 +141,10 @@ namespace LiberaFx.Unity
         internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, LiberaFxMetaballMaterialInstance surfaceMaterial = null)
         {
             this.draw = draw ?? throw new ArgumentNullException(nameof(draw));
+            // The shaders of its lists: here, not in the first step.
+            LiberaGpuModules.Topology.Load();
+            if (draw.Custom) LiberaGpuModules.TopologyCustom.Load();
+            if (draw.subdivisions > 1) LiberaGpuModules.TopologyInterpolate.Load();
             if (surfaceMaterial != null) surface = new LiberaGpuTopologySurface((int)draw.surfaceVertices, surfaceMaterial);
             var shader = Shader.Find("Hidden/LiberaFx/GpuTopologyDraw");
             if (!shader || !shader.isSupported)

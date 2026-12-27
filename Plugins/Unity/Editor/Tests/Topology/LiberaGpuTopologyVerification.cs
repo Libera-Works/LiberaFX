@@ -125,6 +125,7 @@ namespace LiberaFx.Unity.Editor
                     Require(Math.Abs(offset.x - 1000) < 100 && Math.Abs(offset.y) < 100 && Math.Abs(offset.z - 500) < 100,
                         "The placed GPU Chain is built in effect world (system Draw Matrix x Ribbon renderer Matrix): " + report);
                 }
+                Require(LiberaGpuWork.LateLoads == "", "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads);
                 File.WriteAllText(ResultPath, report + "PASS: Unity builds every GPU topology rule like Unreal\n");
                 Finish(null);
             }

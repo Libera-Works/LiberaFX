@@ -42,6 +42,7 @@ namespace LiberaFx.Unity
         internal LiberaGpuParticleFieldGather(LiberaGpuParticleFieldPayload payload)
         {
             if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("GPU Particle Fields need AsyncGPUReadback.");
+            LiberaGpuModules.FieldGather.Load(); // here, not in the first step
             this.payload = payload;
             dims = new[] { (uint)payload.dims[0], (uint)payload.dims[1], (uint)payload.dims[2] };
             words = payload.CellCount * WordsPerCell;

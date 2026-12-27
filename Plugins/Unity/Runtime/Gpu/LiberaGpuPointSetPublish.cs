@@ -59,6 +59,9 @@ namespace LiberaFx.Unity
             this.payload = payload ?? throw new ArgumentNullException(nameof(payload));
             if (payload.regionWords == 0 || payload.scratchWords == 0 || payload.slots == 0)
                 throw new InvalidOperationException("A GPU Point Set publish has an empty region.");
+            // Here, not in the first step.
+            (payload.IsTopology ? LiberaGpuModules.PointSetTopology : LiberaGpuModules.PointSetParticles).Load();
+            LiberaGpuModules.PointSetInstall.Load();
             region = new GraphicsBuffer(GraphicsBuffer.Target.Structured, (int)payload.regionWords, 4);
             region.SetData(new uint[payload.regionWords]);
             scratch = new GraphicsBuffer(GraphicsBuffer.Target.Structured, (int)payload.scratchWords, 4);

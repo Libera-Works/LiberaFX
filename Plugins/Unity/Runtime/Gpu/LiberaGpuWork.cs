@@ -119,6 +119,8 @@ namespace LiberaFx.Unity
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
         internal static ulong Lists { get; private set; }
         internal static ulong Dispatches { get; private set; }
+        /// <summary>Tests: the shaders that a list had to load itself. Who asks for work loads them when it is made: a load can compile, or fail.</summary>
+        internal static string LateLoads { get; private set; } = "";
 
         // The number of a renderer in the next Run.
         static uint Owner(LiberaGpuKeptBuffers kept)
@@ -609,7 +611,11 @@ namespace LiberaFx.Unity
             {
                 ref var dispatch = ref list.dispatches[index];
                 var module = LiberaGpuModules.All[dispatch.module];
-                if (module.fresh) module.Load();
+                if (module.fresh && !module.shader)
+                {
+                    LateLoads += " " + module.Name;
+                    module.Load();
+                }
                 var shader = module.shader;
                 var kernel = module.kernels[dispatch.kernel];
                 if (module.bound[dispatch.kernel] != (int)dispatch.bindings)

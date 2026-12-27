@@ -111,6 +111,7 @@ namespace LiberaFx.Unity.Editor
                 if (!outOfBudget && (frames < CheckFrames || Time.time < startTime + 0.5f || points.HandOffs < 2)) return;
                 EditorApplication.update -= Check;
                 var report = Verify(swarm, points, Publish(swarm, true));
+                Require(LiberaGpuWork.LateLoads == "", "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads);
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU Point Set sources match Core's reference\n");
                 Finish(null);
             }

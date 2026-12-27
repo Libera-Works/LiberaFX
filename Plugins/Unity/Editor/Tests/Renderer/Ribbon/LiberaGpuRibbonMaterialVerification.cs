@@ -157,6 +157,7 @@ namespace LiberaFx.Unity.Editor
                 return;
             }
             EditorApplication.update -= Check;
+            Require(LiberaGpuWork.LateLoads == "", "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads);
             File.WriteAllText(ResultPath, report + "PASS: Unity draws GPU ribbons with their Material pin, as wide as their Size\n");
             Finish(null);
         }

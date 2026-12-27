@@ -27,6 +27,7 @@ namespace LiberaFx.Unity
             this.stride = checked((int)stride);
             this.words = words ?? throw new ArgumentNullException(nameof(words));
             this.registerCount = registerCount;
+            LiberaGpuModules.TopologyRender.Load(); // here, not in the first step
         }
 
         /// <summary>

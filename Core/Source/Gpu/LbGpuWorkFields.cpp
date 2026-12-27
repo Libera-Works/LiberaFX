@@ -35,7 +35,7 @@ auto addFieldGather(Builder& builder, const FieldGatherInput& input, std::uint32
     auto constants = FieldGatherConstants{{}, {input.dims[0], input.dims[1], input.dims[2], input.dims[0] * input.dims[1] * input.dims[2]},
         {input.particles, input.channel, 0, 0}, {input.customStride, input.customOffset, input.customWidth, 0}, {input.cell, 0, 0, 0}};
     std::memcpy(constants.gridRows, input.gridRows, sizeof constants.gridRows);
-    const auto rows = given(builder, particles, module, 0), custom = given(builder, customData, module, 1);
+    const auto rows = given(builder, particles, module, 0), custom = customData != kLbUnbound ? given(builder, customData, module, 1) : zeros(builder, 4, module, 1);
     const auto cells = made(builder, 4, input.words, module, 2);
     const auto bound = bind(builder, {rows, custom, cells});
     const auto values = append(builder.data, &constants, sizeof constants);

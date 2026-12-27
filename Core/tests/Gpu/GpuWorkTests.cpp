@@ -406,6 +406,13 @@ int main()
         LIBERAFX_CHECK(word(list, dispatch, 17) == 2 && word(list, dispatch, 20) == 9 && word(list, dispatch, 21) == 4 && word(list, dispatch, 22) == 3);
         LIBERAFX_CHECK(number(dispatch, 24) == 0.25f);
     }
+    // Without custom attributes: a buffer that an executor can make.
+    gather.channel = 0;
+    builder.reset();
+    work::addFieldGather(builder, gather, 0, work::kLbUnbound);
+    list = builder.view();
+    const auto& none = list.resources[list.bindings[list.dispatches[1].bindings + 1]];
+    LIBERAFX_CHECK(none.external == work::kLbUnbound && none.stride == 4 && none.count == 1 && none.dataSize == 4);
 
     {
         // Strips. Shortest Path with 3 passes: Neighbors, Seed, 3 x Relax with the pass in the rule, Build, Args.

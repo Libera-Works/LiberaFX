@@ -115,6 +115,7 @@ namespace LiberaFx.Unity.Editor
                     foreach (var words in new[] { 1000, 5000 }) gpu.SetWorldFieldData(new uint[words], words);
                     grown = gpu;
                     grownFrame = Time.frameCount;
+                    Require(LiberaGpuWork.LateLoads == "", "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads);
                     passed = report + "PASS: Unity GPU particles reach the World Field through AsyncGPUReadback like Unreal\n";
                     EditorApplication.update += PlayOn;
                     return;

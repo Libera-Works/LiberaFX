@@ -68,6 +68,7 @@ namespace LiberaFx.Unity
             this.customStride = customStride;
             try
             {
+                LiberaGpuModules.Constraint.Load(); // here, not in the first step
                 positions = new ComputeBuffer(checked(Math.Max(LiberaGpuConstraintMetadata.ScratchFloat4 * capacity, LiberaGpuConstraintMetadata.ScratchFloat4)), 16);
                 var linkWords = checked(LiberaGpuConstraintMetadata.LinkHeaderWords + LiberaGpuConstraintMetadata.LinkWordsPerParticle * capacity);
                 links = new ComputeBuffer(linkWords, 4);

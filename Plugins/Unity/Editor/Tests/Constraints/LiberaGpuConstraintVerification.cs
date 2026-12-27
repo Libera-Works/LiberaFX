@@ -58,6 +58,7 @@ namespace LiberaFx.Unity.Editor
                     VerifyRules(Play(directory, "gpu-constraint-rules", 30, 5)) +
                     VerifyBall(Play(directory, "gpu-constraint-ball", 120, 8)) +
                     VerifyTwo(Play(directory, "gpu-constraint-two", 120, 8));
+                Require(LiberaGpuWork.LateLoads == "", "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads);
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU constraints match Unreal\n");
                 Finish(null);
             }

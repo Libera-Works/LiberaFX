@@ -34,6 +34,7 @@ namespace LiberaFx.Unity
 
         readonly string resource;
         readonly string[] kernelNames;
+        internal string Name => resource;
         internal ComputeShader shader; // null before Load
         internal readonly int[] kernels; // of each kernel of the module, Unity's index
         internal readonly int[] slots;

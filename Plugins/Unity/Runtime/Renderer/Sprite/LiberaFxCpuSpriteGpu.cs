@@ -128,6 +128,7 @@ namespace LiberaFx.Unity
                 LiberaGpuModules.Render.Load();
                 (model ? LiberaGpuModules.Model : LiberaGpuModules.Sprite).Load();
                 if (this.sortMode != 0) LiberaGpuModules.ParticleSort.Load();
+                if (SystemInfo.supportsAsyncGPUReadback) LiberaGpuModules.Reach.Load(); // Measure
                 instructions = new ComputeBuffer(program.packet.Length / 4, 16);
                 instructions.SetData(program.packet);
                 var values = animation?.values;

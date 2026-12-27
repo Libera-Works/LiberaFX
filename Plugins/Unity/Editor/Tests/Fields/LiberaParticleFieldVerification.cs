@@ -96,6 +96,7 @@ namespace LiberaFx.Unity.Editor
                         if (cpu.w <= .01f || Enumerable.Range(0, 4).Any(lane => Math.Abs(gpu[lane] - cpu[lane]) >= 1e-3 * (1 + Math.Abs(cpu[lane])))) wrong += line;
                     }
                 Require(wrong.Length == 0, "The GPU's field differs from the CPU's: " + wrong);
+                Require(LiberaGpuWork.LateLoads == "", "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads);
                 File.WriteAllText(ResultPath, report + "PASS: Unity gathers GPU particles into the same Particle Field as Core gathers CPU particles\n");
                 Finish(null);
             }

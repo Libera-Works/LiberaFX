@@ -44,7 +44,9 @@ namespace LiberaFx.Unity
         {
             if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("GPU Field sources need AsyncGPUReadback.");
             cell = (float)source.cell;
-            if (reduction) work = new LiberaGpuKeptBuffers();
+            if (!reduction) return;
+            LiberaGpuModules.FieldReduce.Load(); // here, not in the first step
+            work = new LiberaGpuKeptBuffers();
         }
 
         internal float Cell => cell;

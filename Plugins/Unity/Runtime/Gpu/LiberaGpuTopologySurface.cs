@@ -54,6 +54,7 @@ namespace LiberaFx.Unity
             if (MaxVertices <= 0) throw new ArgumentOutOfRangeException(nameof(maxVertices));
             try
             {
+                LiberaGpuModules.TopologySurface.Load(); // here, not in the first frame that draws
                 var glueSource = Resources.Load<ComputeShader>("LiberaGpuMetaballMesh");
                 if (glueSource == null || !glueSource.HasKernel("CopyVertices"))
                     throw new InvalidOperationException("The GPU ribbon surface shaders are missing from Resources.");
