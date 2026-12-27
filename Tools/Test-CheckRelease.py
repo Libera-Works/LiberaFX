@@ -71,7 +71,9 @@ def make_downloads(work: Path) -> tuple[Path, list[Path], str]:
     revision, downloads = fixtures.git(repository, 'rev-parse', 'HEAD'), work / 'downloads'
     downloads.mkdir()
     packaging.export_sdk(repository, 'Core', downloads / f'LiberaSDK-source-{VERSION}', VERSION)
-    native = {'Unity': {'win-x64/liberafx_native.dll': fixtures.windows_library(), 'linux-x64/libliberafx_native.so': fixtures.LINUX, 'osx-arm64/libliberafx_native.dylib': fixtures.MAC},
+    native = {'Unity': {'win-x64/liberafx_native.dll': fixtures.windows_library(), 'win-x64/liberafx_live_preview.dll': fixtures.windows_library() + fixtures.PREVIEW,
+                        'linux-x64/libliberafx_live_preview.so': fixtures.LINUX + fixtures.PREVIEW, 'osx-arm64/libliberafx_live_preview.dylib': fixtures.MAC + fixtures.PREVIEW,
+                        'linux-x64/libliberafx_native.so': fixtures.LINUX, 'osx-arm64/libliberafx_native.dylib': fixtures.MAC},
               'Godot': {'win-x64/liberafx.gdextension': fixtures.GDEXTENSION, 'win-x64/bin/liberafx_godot.dll': fixtures.windows_library(),
                         'linux-x64/bin/libliberafx_godot.so': fixtures.LINUX, 'osx-arm64/bin/libliberafx_godot.dylib': fixtures.MAC}}
     for engine in ('Unity', 'Godot', 'Unreal'):

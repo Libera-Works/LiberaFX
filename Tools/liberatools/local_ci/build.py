@@ -36,6 +36,9 @@ def _hash(file: Path) -> str:
         return hashlib.file_digest(opened, 'sha256').hexdigest().upper()
 
 
+_UNITY_LIBRARIES = ('liberafx_native', 'liberafx_live_preview')   # the game's, and the editor's (#574)
+
+
 def _binaries(ci: Ci, engine: str) -> list[Path]:
     match engine:
         case 'godot':
@@ -44,7 +47,8 @@ def _binaries(ci: Ci, engine: str) -> list[Path]:
             platform = 'Win64' if processes.WINDOWS else 'Mac' if processes.MAC else 'Linux'
             folder, name = ci.worktree / _PLUGIN / 'Binaries' / platform, processes.library_name('UnrealEditor-*')
         case _:
-            folder, name = ci.work / ('native/Release' if processes.WINDOWS else 'native'), processes.library_name('liberafx_native')
+            folder = ci.work / ('native/Release' if processes.WINDOWS else 'native')
+            return [file for name in _UNITY_LIBRARIES for file in sorted(folder.rglob(processes.library_name(name)))]
     return sorted(folder.rglob(name))
 
 
@@ -61,9 +65,11 @@ def _foreign(ci: Ci, engine: str, binaries: list[Path]) -> str:
         if core and files.full_path(core) != files.full_path(ci.worktree / 'Core'):
             return f'the plugin compiles the Core of {core}'
     if engine == 'unity':
-        staged = Path(ci.config.unityProject, 'Assets/Plugins/x86_64', processes.library_name('liberafx_native'))
-        if not staged.is_file() or _hash(staged) != _hash(binaries[0]):
-            return 'the library in the Unity project is not the one just built'
+        for name in _UNITY_LIBRARIES:
+            built = next((file for file in binaries if file.name == processes.library_name(name)), None)
+            staged = Path(ci.config.unityProject, 'Assets/Plugins/x86_64', processes.library_name(name))
+            if built and (not staged.is_file() or _hash(staged) != _hash(built)):
+                return f'{staged.name} in the Unity project is not the one just built'
     return ''
 
 

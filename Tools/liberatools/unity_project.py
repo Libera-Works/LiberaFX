@@ -6,7 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import files, processes
+from . import files, paths, processes
 
 URP = 'com.unity.render-pipelines.universal'
 TIMELINE = 'com.unity.timeline'
@@ -195,3 +195,8 @@ def _copy_native(library: Path, project: Path) -> None:
     plugins.mkdir(parents=True, exist_ok=True)
     name = 'liberafx_native.dll' if processes.WINDOWS else 'libliberafx_native.dylib' if processes.MAC else 'libliberafx_native.so'
     shutil.copy2(library, plugins / name)
+    # #574: the live preview library, built beside it, with the .meta that keeps it out of players.
+    name = processes.library_name('liberafx_live_preview')
+    if (preview := library.with_name(name)).is_file():
+        shutil.copy2(preview, plugins / name)
+        shutil.copy2(paths.REPOSITORY / f'Tools/Packaging/Unity/{name}.meta', plugins / f'{name}.meta')

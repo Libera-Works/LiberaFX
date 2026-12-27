@@ -80,6 +80,8 @@ Use Debug for the test's MSVC shared-CRT allocation hook: it checks that 10,000
 scalar evaluate/default/read cycles allocate or reallocate no native heap.
 liberafx_runtime remains a static C++ library; only the bridge is a shared DLL.
 Unix visibility must also hide symbols compiled into the static runtime.
+The target liberafx_live_preview_shared makes liberafx_live_preview, which only the
+Unity editor uses: it connects with the LIBERA FX editor. A game does not contain it.
 
 Graph-authored ModelDraw Cube verification
 -----------------------------------------
@@ -142,6 +144,9 @@ shader compile without that fallback does not prove that Camera.Render drew.
      Windows x64: Runtime\Plugins\x86_64\liberafx_native.dll (Release)
      Linux x64: Runtime\Plugins\Linux\x86_64\libliberafx_native.so
      macOS arm64: Runtime\Plugins\macOS\libliberafx_native.dylib
+   For Connect to LIBERA FX also build liberafx_live_preview_shared and place
+   liberafx_live_preview (.dll, lib*.so, lib*.dylib) in the same folders under
+   Editor\Plugins. In the Plugin Inspector it is for the Editor only.
    Other OS/CPU targets need matching native binaries and Plugin Inspector
    platform/CPU selection. Do not import a Windows DLL as a macOS plugin.
    Windows requires the matching Visual C++ Redistributable; do not deploy Debug.

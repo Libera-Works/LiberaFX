@@ -182,9 +182,13 @@ class CopyReady:
 COPY_READY = {
     'Unity': CopyReady(
         'works.libera.liberafx', ('package.json', 'Runtime', 'Editor', 'Samples~', 'USAGE.txt', 'GPU-USAGE.txt'),
-        {'win-x64/liberafx_native.dll': 'Runtime/Plugins/x86_64/liberafx_native.dll'},
+        # The live preview library is for the editor only: a game has liberafx_native alone (#574).
+        {'win-x64/liberafx_native.dll': 'Runtime/Plugins/x86_64/liberafx_native.dll',
+         'win-x64/liberafx_live_preview.dll': 'Editor/Plugins/x86_64/liberafx_live_preview.dll'},
         {'linux-x64/libliberafx_native.so': 'Runtime/Plugins/Linux/x86_64/libliberafx_native.so',
-         'osx-arm64/libliberafx_native.dylib': 'Runtime/Plugins/macOS/libliberafx_native.dylib'}, metas=True, left_out=('Editor/Tests',)),
+         'osx-arm64/libliberafx_native.dylib': 'Runtime/Plugins/macOS/libliberafx_native.dylib',
+         'linux-x64/libliberafx_live_preview.so': 'Editor/Plugins/Linux/x86_64/libliberafx_live_preview.so',
+         'osx-arm64/libliberafx_live_preview.dylib': 'Editor/Plugins/macOS/libliberafx_live_preview.dylib'}, metas=True, left_out=('Editor/Tests',)),
     # THIRD-PARTY-NOTICES.txt: godot-cpp is linked into bin/liberafx_godot.* (#222).
     'Godot': CopyReady(
         'liberafx', ('samples', 'USAGE.txt', 'LIVE_PREVIEW.txt', 'THIRD-PARTY-NOTICES.txt', 'plugin.cfg', 'icon.png',

@@ -356,6 +356,9 @@ def unity_staging(root: Path) -> None:
         write(target / name, 'old')
     with contextlib.redirect_stdout(io.StringIO()) as text:
         unity_project.stage_package(repo, project, write(root / 'some.lib', 'native'))
+        check(not list((project / 'Assets/Plugins/x86_64').glob('*live_preview*')), 'Unity staging: a build without the live preview library')
+        write(root / processes.library_name('liberafx_live_preview'), 'preview')
+        unity_project.stage_package(repo, project, root / 'some.lib')
     staged = {path.relative_to(target).as_posix() for path in target.rglob('*') if path.is_file()}
     check(staged == {'Runtime/A.cs', 'Runtime/A.cs.meta', 'Runtime.meta'}, f'Unity staging: the package is {staged}')
     check(not (target / 'Dead').exists() and 'removed empty folder Dead' in text.getvalue(), 'Unity staging: an empty stale folder goes')
@@ -363,6 +366,8 @@ def unity_staging(root: Path) -> None:
     check(manifest['dependencies'].get('com.unity.splines') == '2.9.2', 'Unity staging: the packages are added')
     check('m_ActiveColorSpace: 1' in (project / 'ProjectSettings/ProjectSettings.asset').read_text(), 'Unity staging: Linear colour space')
     check(len(list((project / 'Assets/Plugins/x86_64').glob('*liberafx_native.*'))) == 1, 'Unity staging: the native library has its fixed name')
+    preview = project / 'Assets/Plugins/x86_64' / processes.library_name('liberafx_live_preview')
+    check(preview.read_text() == 'preview' and 'Standalone' not in Path(f'{preview}.meta').read_text(), 'Unity staging: the live preview library is for the editor only')
 
 
 # --- Unreal ----------------------------------------------------------------------------------------------------------

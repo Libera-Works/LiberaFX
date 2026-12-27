@@ -196,6 +196,23 @@ def check_manifest(source: Path, engine: str) -> dict:
     return manifest
 
 
+def meta_platforms(meta: Path) -> set[str]:
+    """The platforms a native plugin is on for, by its .meta: 'Editor', 'Win64' ..."""
+    return {name for name, on in re.findall(r'- first:\s+\w+: *(\w*)\s+second:\s+enabled: (\d)', meta.read_text(encoding='utf-8')) if on == '1'}
+
+
+def check_preview_apart(library: Path, meta: Path) -> None:
+    """#574: what talks with the LIBERA FX editor is a library of its own, for the Unity editor only. No game gets it, and the library of
+    the games does not contain it: an exported name stands as text in every kind of library."""
+    preview, platforms = 'liberafx_live_preview' in library.name, meta_platforms(meta)
+    if (b'libera_live_preview_create' in library.read_bytes()) != preview:
+        raise PackagingFailed(f"The library {'has no' if preview else 'contains the'} live preview: {library}")
+    if preview and platforms != {'Editor'}:
+        raise PackagingFailed(f"The live preview library is for the Unity editor only, but its .meta names {', '.join(sorted(platforms)) or 'nothing'}: {meta}")
+    if not preview and not platforms - {'Editor'}:
+        raise PackagingFailed(f'The .meta of the runtime library names no player: {meta}')
+
+
 def check_unity(folder: Path) -> None:
     for name in ('VERSION.json', 'LICENSE', 'package.json', 'USAGE.txt', 'GPU-USAGE.txt', 'Runtime/LiberaFx.Unity.asmdef', 'Editor/LiberaFx.Unity.Editor.asmdef'):
         need_file(folder / name, 'file of the Unity package')
@@ -209,6 +226,7 @@ def check_unity(folder: Path) -> None:
         if library.exists() or place in wanted.required.values():
             check_library(library)
             need_file(meta, '.meta of a native plugin')
+            check_preview_apart(library, meta)
         elif meta.exists():
             raise PackagingFailed(f'A .meta without its library: {meta}')
 

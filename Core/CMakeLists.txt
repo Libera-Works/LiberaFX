@@ -181,7 +181,6 @@ target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/Constraints/LbCpuParticleConstraints.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/Constraints/LbCpuParticleConstrainedPoints.cpp)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/UnityCheck.cmake")
-include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Live/Preview/LivePreview.cmake")
 add_library(LiberaRuntimeCore ALIAS liberafx_runtime)
 target_include_directories(liberafx_runtime PUBLIC include)
 target_compile_features(liberafx_runtime PUBLIC cxx_std_${LIBERAFX_CXX_STANDARD})
@@ -196,6 +195,7 @@ endif()
 target_compile_options(liberafx_runtime PRIVATE ${LIBERAFX_HIDDEN_NAME_ERRORS})
 
 option(LIBERAFX_BUILD_INTEROP "Build the native C ABI plugin" ON)
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Live/Preview/LivePreview.cmake")
 
 # C entry points that both the static runtime and the native DLL carry (ribbon and procedural), compiled once.
 # With the DLL they are built exported (LIBERA_INTEROP_BUILD: dllexport on Windows, default visibility elsewhere)

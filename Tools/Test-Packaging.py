@@ -81,7 +81,7 @@ def make_repository(root: Path) -> Path:
         packaging.UNREAL_INSTALLER: '', 'Plugins/Godot/samples/one/one.tscn': '',
         # A folder of the real addon is a folder here too.
         **{f'Plugins/Godot/{item}' + ('/one.gdshader' if (paths.REPOSITORY / 'Plugins/Godot' / item).is_dir() else ''): '' for item in godot.items if item != 'samples'},
-        **{f'Tools/Packaging/Unity/{Path(place).name}.meta': 'guid' for place in (*unity.required.values(), *unity.optional.values())}})
+        **{(meta := f'Tools/Packaging/Unity/{Path(place).name}.meta'): (paths.REPOSITORY / meta).read_text(encoding='utf-8') for place in (*unity.required.values(), *unity.optional.values())}})
     git(root.parent, 'init', '-q', str(root))
     git(root, 'add', '-A', '-f')
     git(root, 'commit', '-q', '-m', 'sources')
@@ -162,6 +162,7 @@ def windows_library(*imports: str, machine=0x8664, dll=0x2000, exports=0x1100) -
     return header.ljust(0x400, b'\0') + bytes(section)
 
 
+PREVIEW = b'libera_live_preview_create\0'   # as the name of an export stands in a library
 LINUX = b'\x7fELF\x02\x01' + bytes(10) + struct.pack('<HH', 3, 0x3E) + bytes(44)
 MAC = struct.pack('<I', 0xFEEDFACF) + bytes(60)
 GDEXTENSION = '''[configuration]
@@ -212,12 +213,15 @@ def copy_ready(repository: Path, folder: Path) -> None:
     shutil.copy2(unity / 'Source/VERSION.json', unity)
     fails('liberafx_native.dll', packaging.stage_copy_ready, repository, 'Unity', unity)
     check(not (unity / inside).exists(), 'A folder that misses its library was started.')
-    write(unity / 'Native', {'win-x64/liberafx_native.dll': windows_library(), 'osx-arm64/libliberafx_native.dylib': MAC})
+    write(unity / 'Native', {'win-x64/liberafx_native.dll': windows_library()})
+    fails('liberafx_live_preview.dll', packaging.stage_copy_ready, repository, 'Unity', unity)
+    write(unity / 'Native', {'win-x64/liberafx_live_preview.dll': windows_library() + PREVIEW, 'osx-arm64/libliberafx_native.dylib': MAC})
     packaging.stage_copy_ready(repository, 'Unity', unity)
     there = listed(unity / inside)
     check(there == {'package.json', 'USAGE.txt', 'GPU-USAGE.txt', 'LICENSE', 'VERSION.json', 'Runtime/LiberaFx.Unity.asmdef', 'Editor/LiberaFx.Unity.Editor.asmdef',
                     'Samples~/One/One.unity', 'Runtime/Plugins/x86_64/liberafx_native.dll', 'Runtime/Plugins/x86_64/liberafx_native.dll.meta', 'Runtime/Plugins/macOS/libliberafx_native.dylib',
-                    'Runtime/Plugins/macOS/libliberafx_native.dylib.meta'}, f'The Unity folder has {sorted(there)}.')
+                    'Runtime/Plugins/macOS/libliberafx_native.dylib.meta', 'Editor/Plugins/x86_64/liberafx_live_preview.dll',
+                    'Editor/Plugins/x86_64/liberafx_live_preview.dll.meta'}, f'The Unity folder has {sorted(there)}.')
     fails('already exists', packaging.stage_copy_ready, repository, 'Unity', unity)
     package_checks.check_artifact(unity, 'Unity')
     manifest = (unity / 'Source/sdk-manifest.json').read_text(encoding='utf-8')
@@ -235,6 +239,15 @@ def copy_ready(repository: Path, folder: Path) -> None:
     wrong('.meta without its library', f'{inside}/Runtime/Plugins/macOS/libliberafx_native.dylib', None)
     wrong('native Windows x64 DLL', f'{inside}/Runtime/Plugins/x86_64/liberafx_native.dll', None)
     wrong('Not a Mach-O', f'{inside}/Runtime/Plugins/macOS/libliberafx_native.dylib', LINUX)
+    preview = f'{inside}/Editor/Plugins/x86_64/liberafx_live_preview.dll'
+    wrong('native Windows x64 DLL', preview, None)
+    wrong('has no live preview', preview, windows_library())
+    wrong('contains the live preview', f'{inside}/Runtime/Plugins/x86_64/liberafx_native.dll', windows_library() + PREVIEW)
+    meta = (unity / f'{preview}.meta').read_text(encoding='utf-8')
+    player = '  - first:\n      Standalone: Win64\n    second:\n      enabled: 1\n      settings:\n        CPU: x86_64\n  userData:'
+    wrong('editor only, but its .meta names Editor, Win64', f'{preview}.meta', meta.replace('  userData:', player))
+    wrong('editor only', f'{preview}.meta', meta.replace('enabled: 0', 'enabled: 1'))
+    wrong('names no player', f'{inside}/Runtime/Plugins/x86_64/liberafx_native.dll.meta', meta)
     wrong('must not include the internal Editor/Tests', f'{inside}/Editor/Tests/T.cs', '')
     files.remove_tree(unity / inside / 'Editor/Tests')
     package_checks.check_artifact(unity, 'Unity')

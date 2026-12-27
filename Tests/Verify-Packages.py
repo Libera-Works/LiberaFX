@@ -40,17 +40,19 @@ def core(work: Path) -> str:
 
 
 def unity(work: Path) -> str:
-    artifact, build, library = work / 'unity', work / 'unity-build', 'win-x64/liberafx_native.dll'
+    artifact, build = work / 'unity', work / 'unity-build'
     artifact.mkdir()
     export('Unity', artifact / 'Source')
     shutil.copy2(artifact / 'Source/VERSION.json', artifact)
     call('cmake', '-S', artifact / 'Source/Core', '-B', build)
-    call('cmake', '--build', build, '--config', 'Release', '--target', 'liberafx_native', '--parallel', '4')
-    (artifact / 'Native' / library).parent.mkdir(parents=True)
-    shutil.copy2(build / 'Release/liberafx_native.dll', artifact / 'Native' / library)
+    call('cmake', '--build', build, '--config', 'Release', '--target', 'liberafx_native', 'liberafx_live_preview_shared', '--parallel', '4')
+    native = artifact / 'Native/win-x64'
+    native.mkdir(parents=True)
+    for name in ('liberafx_native.dll', 'liberafx_live_preview.dll'):
+        shutil.copy2(build / 'Release' / name, native)
     tool('Tools/Stage-CopyReadyEngineFolder.py', '--engine', 'Unity', '--artifact-root', artifact)
     tool('Tests/Verify-EngineSdkPackaging.py', '--engine', 'Unity', '--artifact-root', artifact)
-    return 'exports and imports of the native library, .meta files, layout'
+    return 'exports and imports of the native libraries, .meta files, layout, the live preview for the editor only'
 
 
 def godot(work: Path) -> str:

@@ -33,7 +33,7 @@
       "$comment": "Same folder and same options as native-build, without the native tests. For every suite that only loads the library. The two variables are MSBuild properties: the C++ files of one project compile side by side, together no more than the machine has processors.",
       "steps": [
         { "run": ["cmake", "-S", "Core", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
-        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel", "--target", "liberafx_native"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
+        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel", "--target", "liberafx_native", "liberafx_live_preview_shared"], "env": { "UseMultiToolTask": "true", "EnforceProcessCountAcrossBuilds": "true" } }
       ]
     },
     "native-build": {

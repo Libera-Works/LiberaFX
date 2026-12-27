@@ -410,10 +410,10 @@ jobs:
         include:
           - runner: ubuntu-24.04
             rid: linux-x64
-            file: libliberafx_native.so
+            extension: so
           - runner: macos-15
             rid: osx-arm64
-            file: libliberafx_native.dylib
+            extension: dylib
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -426,9 +426,11 @@ jobs:
           $cmakeArgs = @('-S', 'Core', '-B', $build, '-DCMAKE_BUILD_TYPE=Release')
           if ('${{ matrix.rid }}' -eq 'osx-arm64') { $cmakeArgs += '-DCMAKE_OSX_ARCHITECTURES=arm64' }
           cmake @cmakeArgs
-          cmake --build $build --target liberafx_native --parallel 2
+          cmake --build $build --target liberafx_native liberafx_live_preview_shared --parallel 2
           $out = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'unity-native-out')
-          Copy-Item -LiteralPath (Join-Path $build '${{ matrix.file }}') -Destination $out.FullName
+          foreach ($library in 'liberafx_native', 'liberafx_live_preview') {
+              Copy-Item -LiteralPath (Join-Path $build "lib$library.${{ matrix.extension }}") -Destination $out.FullName
+          }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: unity-native-${{ matrix.rid }}
@@ -525,9 +527,11 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $build = Join-Path $env:RUNNER_TEMP 'unity-build'
           cmake -S (Join-Path $env:RUNNER_TEMP 'sdk/Source/Core') -B $build -G 'Visual Studio 17 2022' -A x64
-          cmake --build $build --config Release --target liberafx_native --parallel 2
+          cmake --build $build --config Release --target liberafx_native liberafx_live_preview_shared --parallel 2
           $native = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'sdk/Native/win-x64')
-          Copy-Item -LiteralPath (Join-Path $build 'Release/liberafx_native.dll') -Destination $native.FullName
+          foreach ($library in 'liberafx_native.dll', 'liberafx_live_preview.dll') {
+              Copy-Item -LiteralPath (Join-Path $build "Release/$library") -Destination $native.FullName
+          }
       - uses: actions/download-artifact@v4
         if: matrix.engine == 'Unity'
         with:
