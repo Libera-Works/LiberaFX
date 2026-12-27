@@ -300,7 +300,7 @@ struct Lamps final {
                 const auto current = chain.slot && !chain.slot->sets.empty() ? chain.slot->sets[0].second : nullptr;
                 auto built = std::shared_ptr<const point_set::PointSet>{};
                 LIBERAFX_CHECK(registry.build(this, read, origin, current, built) == Result::Ok && built);
-                next->sets.emplace_back(read.key, std::move(built));
+                next->sets.emplace_back(pointSetSharedKey(read.key), std::move(built));
             }
             registry.endAdvance();
             next->revision = ++revision;

@@ -50,20 +50,25 @@ void convert(AttributeConversion conversion, const HostToEffect& map, const floa
     for (auto axis = 0; axis < 3; ++axis) lanes[axis] = static_cast<float>(turned[axis]);
     lanes[3] = host[3];
 }
-std::string viewKey(const std::vector<std::string>& names)
+constexpr auto kLbAlive = NameId{kLbSharedAliveAttribute}; // registered with the list itself, so no other text has it
+
+// One of a list twice, or "no name".
+bool wrongNames(SharedNames names)
 {
-    auto key = std::string{};
-    for (const auto& name : names)
-    {
-        key += name;
-        key += '\x1e';
-    }
-    return key;
+    for (auto i = std::size_t{}; i < names.count; ++i)
+        if (!names.data[i] || std::find(names.data, names.data + i, names.data[i]) != names.data + i) return true;
+    return false;
+}
+std::vector<NameId> registered(const std::vector<std::string>& names)
+{
+    auto ids = std::vector<NameId>{};
+    for (const auto& name : names) ids.push_back(sharedName(name));
+    return ids;
 }
 } // namespace shared_point_sets_detail
 using namespace shared_point_sets_detail;
 
-Registry::Name* Registry::findName(const std::string& name)
+Registry::Name* Registry::findName(NameId name)
 {
     const auto found = names_.find(name);
     return found == names_.end() ? nullptr : &found->second;
@@ -98,22 +103,27 @@ Result Registry::accept(Name& name, Publisher& publisher) const
     return Result::Ok;
 }
 
-Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText, const double* positions,
-                           const std::uint64_t* ids, std::size_t count, const std::vector<std::string>& attributeNames,
-                           const float* values, const CoordinateBasis& basis)
+Result Registry::setPoints(std::uint64_t publisher, const char* name, const double* positions, const std::uint64_t* ids,
+                           std::size_t count, const std::vector<std::string>& attributeNames, const float* values,
+                           const CoordinateBasis& basis)
 {
+    if (!validName(name)) return Result::InvalidArgument;
+    const auto attributes = registered(attributeNames);
+    return setPoints(publisher, sharedName(name), positions, ids, count, {attributes.data(), attributes.size()}, values, basis);
+}
+
+Result Registry::setPoints(std::uint64_t publisher, NameId nameId, const double* positions, const std::uint64_t* ids,
+                           std::size_t count, SharedNames attributeNames, const float* values, const CoordinateBasis& basis)
+{
+    const auto width = attributeNames.count;
     const auto aliveColumn = static_cast<std::size_t>(
-        std::find(attributeNames.begin(), attributeNames.end(), kLbSharedAliveAttribute) - attributeNames.begin());
-    const auto givesAlive = aliveColumn != attributeNames.size();
-    if (!validName(nameText.c_str()) || count > kLbMaxSharedPublisherPoints ||
-        attributeNames.size() > kLbMaxSharedAttributes + (givesAlive ? 1 : 0) ||
-        (count && (!positions || !ids || (!attributeNames.empty() && !values))))
+        std::find(attributeNames.data, attributeNames.data + width, kLbAlive) - attributeNames.data);
+    const auto givesAlive = aliveColumn != width;
+    if (count > kLbMaxSharedPublisherPoints || width > kLbMaxSharedAttributes + (givesAlive ? 1 : 0) ||
+        (count && (!positions || !ids || (width && !values))) || wrongNames(attributeNames))
         return Result::InvalidArgument;
-    for (auto i = std::size_t{}; i < attributeNames.size(); ++i)
-        if (attributeNames[i].empty() ||
-            std::find(attributeNames.begin(), attributeNames.begin() + i, attributeNames[i]) != attributeNames.begin() + i)
-            return Result::InvalidArgument;
-    if (count && (!finite(positions, count * 3) || (!attributeNames.empty() && !finite(values, count * attributeNames.size() * 4))))
+    if (!nameId) return Result::Ok; // a refused name: nobody reads it
+    if (count && (!finite(positions, count * 3) || (width && !finite(values, count * width * 4))))
         return Result::NonFinite;
     // Ids that rise, as the engines' components give them, are unique already.
     if (std::adjacent_find(ids, ids + count, std::greater_equal<>{}) != ids + count)
@@ -122,7 +132,7 @@ Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText,
         std::sort(sortedIds.begin(), sortedIds.end());
         if (std::adjacent_find(sortedIds.begin(), sortedIds.end()) != sortedIds.end()) return Result::InvalidArgument;
     }
-    auto* name = findName(nameText);
+    auto* name = findName(nameId);
     if (count == 0)
     {
         if (!name) return Result::Ok;
@@ -135,20 +145,20 @@ Result Registry::setPoints(std::uint64_t publisher, const std::string& nameText,
     }
     if (!name)
     {
+        if (!validName(sharedText(nameId))) return Result::InvalidArgument; // a lock, for a new name only
         if (names_.size() >= kLbMaxSharedNames) return Result::QueueRejected;
-        name = &names_[nameText];
+        name = &names_[nameId];
     }
     if (!name->publishers.count(publisher) && name->publishers.size() >= kLbMaxSharedPublishers) return Result::QueueRejected;
     auto entry = Publisher{};
     entry.ids.assign(ids, ids + count);
     entry.positions.assign(positions, positions + count * 3);
-    entry.attributeNames = attributeNames;
+    entry.attributeNames.assign(attributeNames.data, attributeNames.data + width);
     entry.basis = basis;
-    if (!attributeNames.empty()) entry.publishedValues.assign(values, values + count * attributeNames.size() * 4);
+    if (width) entry.publishedValues.assign(values, values + count * width * 4);
     if (givesAlive)
     {
         // Alive is no attribute of the schema: it says which points are there now.
-        const auto width = attributeNames.size();
         entry.attributeNames.erase(entry.attributeNames.begin() + static_cast<std::ptrdiff_t>(aliveColumn));
         entry.publishedValues.clear();
         entry.absent.resize(count);
@@ -180,23 +190,24 @@ Result Registry::removePublisher(std::uint64_t publisher)
     return Result::Ok;
 }
 
-Result Registry::setSchema(const std::string& nameText, const std::vector<std::string>& attributeNames, bool explicitSchema)
+Result Registry::setSchema(const char* nameText, const std::vector<std::string>& attributeNames, bool explicitSchema)
 {
-    if (!validName(nameText.c_str()) || attributeNames.size() > kLbMaxSharedAttributes) return Result::InvalidArgument;
-    for (auto i = std::size_t{}; i < attributeNames.size(); ++i)
-        if (attributeNames[i].empty() || attributeNames[i] == kLbSharedAliveAttribute ||
-            std::find(attributeNames.begin(), attributeNames.begin() + i, attributeNames[i]) != attributeNames.begin() + i)
-            return Result::InvalidArgument;
-    auto* name = findName(nameText);
+    if (!validName(nameText) || attributeNames.size() > kLbMaxSharedAttributes) return Result::InvalidArgument;
+    const auto attributes = registered(attributeNames);
+    if (wrongNames({attributes.data(), attributes.size()}) || std::find(attributes.begin(), attributes.end(), kLbAlive) != attributes.end())
+        return Result::InvalidArgument;
+    const auto nameId = sharedName(nameText);
+    if (!nameId) return Result::Ok; // a refused name: nobody reads it
+    auto* name = findName(nameId);
     if (!name)
     {
         if (!explicitSchema) return Result::Ok;
         if (names_.size() >= kLbMaxSharedNames) return Result::QueueRejected;
-        name = &names_[nameText];
+        name = &names_[nameId];
     }
     name->explicitSchema = explicitSchema;
-    if (explicitSchema) name->schema = attributeNames;
-    else name->schema = name->publishers.empty() ? std::vector<std::string>{} : name->publishers.begin()->second.attributeNames;
+    if (explicitSchema) name->schema = attributes;
+    else name->schema = name->publishers.empty() ? std::vector<NameId>{} : name->publishers.begin()->second.attributeNames;
     for (auto& [id, publisher] : name->publishers) (void)accept(*name, publisher);
     ++name->revision;
     return Result::Ok;
@@ -367,9 +378,9 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
     try
     {
         // #388: a reader that was here at the last advance finds its view and its cache without allocating.
-        auto entry = cache_.find(CacheSearch{host, read.key});
+        auto entry = cache_.find({host, read.key});
         const auto kept = entry != cache_.end() && entry->second.view->names == read.names;
-        auto& view = kept ? *entry->second.view : views_[viewKey(read.names)];
+        auto& view = kept ? *entry->second.view : views_[read.names];
         if (view.names.empty())
         {
             view.names = read.names;
@@ -377,14 +388,15 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
         }
         if (const auto status = update(view); status != Result::Ok) return status;
         // Where a name keeps an attribute: its place in the schema, -1 for Alive, -2 when the name lacks it.
-        const auto sourceOf = [](const Name& name, const std::string& attribute) {
-            if (attribute == kLbSharedAliveAttribute) return -1;
+        const auto sourceOf = [](const Name& name, NameId attribute) {
+            if (attribute == kLbAlive) return -1;
             const auto at = std::find(name.schema.begin(), name.schema.end(), attribute);
             return at == name.schema.end() ? -2 : static_cast<int>(at - name.schema.begin());
         };
         // Per name: readers, and the attributes it lacks.
         for (auto n = std::size_t{}; n < view.names.size(); ++n)
         {
+            if (!view.names[n]) continue; // a refused name has no points
             auto* name = findName(view.names[n]);
             if (!name)
             {
@@ -396,7 +408,7 @@ Result Registry::build(const void* host, const Read& read, const double origin[3
             for (const auto& attribute : read.attributes)
                 if (sourceOf(*name, attribute.name) == -2) ++name->missingAttributes;
         }
-        if (entry == cache_.end()) entry = cache_.try_emplace(CacheKey{host, read.key}).first;
+        if (entry == cache_.end()) entry = cache_.try_emplace({host, read.key}).first;
         auto& cached = entry->second;
         cached.view = &view;
         cached.seen = tick_;
@@ -489,15 +501,16 @@ std::vector<std::string> Registry::danglingReads() const
         if (name.readers == 0) continue;
         const auto filled = std::any_of(name.publishers.begin(), name.publishers.end(),
                                         [](const auto& item) { return !item.second.rejected && !item.second.ids.empty(); });
-        if (!filled) out.push_back(text);
+        if (const auto* known = filled ? nullptr : sharedText(text)) out.emplace_back(known);
     }
+    std::sort(out.begin(), out.end());
     return out;
 }
 
-Result Registry::stats(const std::string& nameText, NameStats& out) const
+Result Registry::stats(NameId nameId, NameStats& out) const
 {
     out = NameStats{};
-    const auto found = names_.find(nameText);
+    const auto found = names_.find(nameId);
     if (found == names_.end()) return Result::Ok;
     const auto& name = found->second;
     for (const auto& [id, publisher] : name.publishers)

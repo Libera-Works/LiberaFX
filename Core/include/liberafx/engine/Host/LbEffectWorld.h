@@ -188,6 +188,11 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     Result setSharedPoints(std::uint64_t publisher, const char *name, const double *positions, const std::uint64_t *ids,
                            std::size_t count, const char *const *attributeNames, std::size_t attributeCount,
                            const float *values, const CoordinateBasis &basis) noexcept;
+    // #593: the same with numbers of shared names (LbSharedName.h), without a lock for a name that the world knows. No name:
+    // nothing happens.
+    Result setSharedPoints(std::uint64_t publisher, NameId name, const double *positions, const std::uint64_t *ids,
+                           std::size_t count, SharedNames attributeNames, const float *values,
+                           const CoordinateBasis &basis) noexcept;
     // Removes a publisher from every name (an engine component that is destroyed).
     Result removeSharedPointPublisher(std::uint64_t publisher) noexcept;
     // Fixes a name's attribute names (the project registry); explicitSchema false hands it back to the first publisher.

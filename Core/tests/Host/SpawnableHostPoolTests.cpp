@@ -363,15 +363,15 @@ static void sharedPointAllocationCheck(const char* path)
     };
     play(4,"Readers of shared points nobody publishes allocated.");
     const double positions[]={1,2,3,4,5,6}; const std::uint64_t ids[]={1,2};
-    check(world->setSharedPoints(7,name.c_str(),positions,ids,2,nullptr,0,nullptr,CoordinateBasis{}));
+    check(world->setSharedPoints(7,name,positions,ids,2,SharedNames{},nullptr,CoordinateBasis{}));
     play(4,"Readers of published shared points allocated.");
-    check(world->sharedPointStats(name.c_str(),stats));
+    check(world->sharedPointStats(sharedText(name),stats));
     require(stats.publishers==1 && stats.points==2 && stats.readers==4,"The four effects do not read the published points.");
     check(pool->release(leases[3])); check(pool->release(leases[2]));
     play(2,"The remaining readers allocated after others had ended.");
     for (auto i=2u;i<4;++i) { frames[i]={}; check(pool->acquire(leases[i],frames[i].host)); }
     play(4,"Readers allocated after others had started.");
-    check(world->sharedPointStats(name.c_str(),stats));
+    check(world->sharedPointStats(sharedText(name),stats));
     require(stats.points==2 && stats.readers==4,"The restarted effects do not read the published points.");
     check(world->removeSharedPointPublisher(7));
     play(4,"Readers allocated after the publisher had gone.");

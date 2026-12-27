@@ -1,6 +1,7 @@
 #pragma once
 // #201 Shared Point Sets (docs/design/shared-point-sets.md): points that publishers (the game, later playing effects)
 // put under a shared name in the shared effect world, and that every effect reading the name gets as a Point Set.
+#include "liberafx/engine/Math/LbNameId.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <cstddef>
 #include <cstdint>
@@ -36,17 +37,17 @@ enum class AttributeConversion : std::uint8_t {
 inline constexpr std::uint32_t kLbAttributeConversions = 5;
 
 struct ReadAttribute final {
-    std::string name;
+    NameId name;
     std::uint32_t column = 0;
     AttributeConversion conversion = AttributeConversion::None;
 };
 
 // What one Point Set of a loaded effect reads (Point Set table kind 12): the names it gathers, in order, and for each
 // attribute it reads, the user column (0..kLbMaxUserColumns-1) the value lands in. `key` is the Point Set's identity in
-// the host's supplied sets (pointSetSharedKey).
+// the host's supplied sets (pointSetSharedKey). All names are shared names (LbSharedName.h).
 struct Read final {
-    std::string key;
-    std::vector<std::string> names;
+    NameId key;
+    std::vector<NameId> names;
     std::vector<ReadAttribute> attributes;
 };
 

@@ -299,12 +299,14 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
             const auto cost = cost_timing::SharedWork{host->costTimingSink()};
             for (const auto &read : host->sharedPointReads())
             {
+                if (!read.key) continue; // refused: two reads with one number (LbSharedName.h)
                 double origin[3] = {};
                 (void)host->origin(origin);
-                const auto current = host->sharedPointSet(read.key);
+                const auto key = pointSetSharedKey(read.key);
+                const auto current = host->sharedPointSet(key);
                 auto built = std::shared_ptr<const point_set::PointSet>{};
                 if (impl.sharedPoints.build(host, read, origin, current, built) == Result::Ok && built && built != current)
-                    host->publishSharedPointSet(read.key, std::move(built));
+                    host->publishSharedPointSet(key, std::move(built));
             }
         }
         impl.sharedPoints.endAdvance();
@@ -756,24 +758,34 @@ Result EffectWorld::setSharedPoints(std::uint64_t publisher, const char *name, c
                                     const float *values, const CoordinateBasis &basis) noexcept
 {
     if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
-    if (!name || !validCoordinateBasis(basis) || attributeCount > shared_points::kLbMaxSharedAttributes + 1 || // + Alive
-        (attributeCount && !attributeNames) || count > shared_points::kLbMaxSharedPublisherPoints)
+    if (!shared_points::validName(name) || attributeCount > shared_points::kLbMaxSharedAttributes + 1 || // + Alive
+        (attributeCount && !attributeNames))
+        return Result::InvalidArgument;
+    auto attributes = std::array<NameId, shared_points::kLbMaxSharedAttributes + 1>{};
+    for (auto i = std::size_t{}; i < attributeCount; ++i)
+    {
+        if (!attributeNames[i]) return Result::InvalidArgument;
+        attributes[i] = sharedName(attributeNames[i]);
+    }
+    return setSharedPoints(publisher, sharedName(name), positions, ids, count, {attributes.data(), attributeCount}, values, basis);
+}
+
+Result EffectWorld::setSharedPoints(std::uint64_t publisher, NameId name, const double *positions, const std::uint64_t *ids,
+                                    std::size_t count, SharedNames attributeNames, const float *values,
+                                    const CoordinateBasis &basis) noexcept
+{
+    if (impl_->owner != std::this_thread::get_id() || impl_->active) return Result::Busy;
+    if (!validCoordinateBasis(basis) || (attributeNames.count && !attributeNames.data) || (count && !positions) ||
+        count > shared_points::kLbMaxSharedPublisherPoints)
         return Result::InvalidArgument;
     try
     {
-        auto names = std::vector<std::string>{};
-        for (auto i = std::size_t{}; i < attributeCount; ++i)
-        {
-            if (!attributeNames[i]) return Result::InvalidArgument;
-            names.emplace_back(attributeNames[i]);
-        }
         // Converted once from the host to effect coordinates (#161, #162), kept absolute; setPoints checks that they are
         // finite. The attributes stay as given: the reading effect converts those with a fixed name (#367).
-        if (count && !positions) return Result::InvalidArgument;
         const auto map = HostToEffect{basis};
         auto canonical = std::vector<double>(count * 3);
         for (auto p = std::size_t{}; p < count; ++p) map.turn(positions + p * 3, map.metresPerUnit, canonical.data() + p * 3);
-        return impl_->sharedPoints.setPoints(publisher, name, canonical.data(), ids, count, names, values, basis);
+        return impl_->sharedPoints.setPoints(publisher, name, canonical.data(), ids, count, attributeNames, values, basis);
     }
     catch (const std::bad_alloc &)
     {
@@ -852,15 +864,7 @@ Result EffectWorld::danglingSharedRead(std::size_t index, char *name, std::size_
 Result EffectWorld::sharedPointStats(const char *name, shared_points::NameStats &out) const noexcept
 {
     out = {};
-    if (!name) return Result::InvalidArgument;
-    try
-    {
-        return impl_->sharedPoints.stats(name, out);
-    }
-    catch (const std::bad_alloc &)
-    {
-        return Result::InsufficientWork;
-    }
+    return name ? impl_->sharedPoints.stats(sharedName(name), out) : Result::InvalidArgument;
 }
 Result EffectWorld::setViews(const double *positions, std::size_t count, const std::uint64_t *scenes) noexcept
 {

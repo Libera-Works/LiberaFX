@@ -16,9 +16,9 @@
 namespace liberafx {
 
 struct SpawnableHostTestAccess {
-    static auto mesh(const SpawnableHost& host, const char* identity) -> std::shared_ptr<const point_set::PointSet> {
+    static auto mesh(const SpawnableHost& host, const PointSetKey& key) -> std::shared_ptr<const point_set::PointSet> {
         for (const auto& entry : host.impl_->pointSetMeshes->sets) {
-            if (entry.first == identity) return entry.second;
+            if (entry.first == key) return entry.second;
         }
         return {};
     }
@@ -96,7 +96,7 @@ void verifyBasis(const EngineTreeSpec& spec) {
     const std::uint32_t indices[] = {0, 1, 3, 0, 2, 3};
 
     LIBERAFX_CHECK(host->setPointSetMesh("mesh:tree", vertices.data(), 4, indices, 6) == Result::Ok);
-    auto mesh = SpawnableHostTestAccess::mesh(*host, "mesh:tree");
+    auto mesh = SpawnableHostTestAccess::mesh(*host, {"mesh:tree"});
     LIBERAFX_CHECK(mesh != nullptr);
 
     double p[4] = {};
@@ -138,8 +138,8 @@ void verifyBasis(const EngineTreeSpec& spec) {
         deltas[3 * 6 + 5] = spec.rightDir[2];
         LIBERAFX_CHECK(host->setPointSetMeshMorphs("mesh:tree", deltas.data(), 4, 1) == Result::Ok);
         const float full = 1.0f;
-        LIBERAFX_CHECK(host->setPointSetMeshMorphWeights("mesh:tree", &full, 1) == Result::Ok);
-        auto morphed = SpawnableHostTestAccess::mesh(*host, "mesh:tree");
+        LIBERAFX_CHECK(host->setPointSetMeshMorphWeights(sharedName("mesh:tree"), &full, 1) == Result::Ok);
+        auto morphed = SpawnableHostTestAccess::mesh(*host, {"mesh:tree"});
         LIBERAFX_CHECK(morphed != nullptr);
         LIBERAFX_CHECK(morphed->read({0, point_set::Domain::Point, 3, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 2.5, 0));
         const double invSqrt2 = 1.0 / std::sqrt(2.0);
@@ -160,8 +160,8 @@ void verifyBasis(const EngineTreeSpec& spec) {
             0, 1, 0, spec.upShift1m[1],
             0, 0, 1, spec.upShift1m[2]
         };
-        LIBERAFX_CHECK(host->setPointSetMeshPose("mesh:tree", pose, 1) == Result::Ok);
-        auto posed = SpawnableHostTestAccess::mesh(*host, "mesh:tree");
+        LIBERAFX_CHECK(host->setPointSetMeshPose(sharedName("mesh:tree"), pose, 1) == Result::Ok);
+        auto posed = SpawnableHostTestAccess::mesh(*host, {"mesh:tree"});
         LIBERAFX_CHECK(posed != nullptr);
         LIBERAFX_CHECK(posed->read({0, point_set::Domain::Point, 3, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 3, 0));
     }
@@ -177,7 +177,7 @@ void verifyBasis(const EngineTreeSpec& spec) {
         }
         for (auto& v : centred) v.tangent[3] = 1.0f;
         LIBERAFX_CHECK(host->setPointSetMesh("mesh:centred", centred.data(), 2, nullptr, 0) == Result::Ok);
-        auto set = SpawnableHostTestAccess::mesh(*host, "mesh:centred");
+        auto set = SpawnableHostTestAccess::mesh(*host, {"mesh:centred"});
         LIBERAFX_CHECK(set != nullptr);
         LIBERAFX_CHECK(set->read({0, point_set::Domain::Point, 0, 0, 0}, 0, p) == Result::Ok && near3(p, 0, -1, 0));
         LIBERAFX_CHECK(set->read({0, point_set::Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 1, 0));
@@ -186,7 +186,7 @@ void verifyBasis(const EngineTreeSpec& spec) {
     // A mesh without points is an empty set, not an error: an engine may have no vertices yet, and then it has no array either.
     LIBERAFX_CHECK(host->setPointSetMesh("mesh:empty", nullptr, 0, nullptr, 0) == Result::Ok);
     {
-        auto set = SpawnableHostTestAccess::mesh(*host, "mesh:empty");
+        auto set = SpawnableHostTestAccess::mesh(*host, {"mesh:empty"});
         LIBERAFX_CHECK(set != nullptr);
         LIBERAFX_CHECK(set->count(point_set::Domain::Point) == 0);
     }
@@ -203,8 +203,8 @@ void verifyBasis(const EngineTreeSpec& spec) {
             knots[16 + 9 + lane] = spec.forwardDir[lane];
             knots[13 + lane] = knots[16 + 13 + lane] = 1.0f;
         }
-        LIBERAFX_CHECK(host->setPointSetCurve("Rail", 0, 0, false, knots, 2) == Result::Ok);
-        auto rail = SpawnableHostTestAccess::mesh(*host, pointSetCurveKey("Rail", 0).c_str());
+        LIBERAFX_CHECK(host->setPointSetCurve(sharedName("Rail"), 0, 0, false, knots, 2) == Result::Ok);
+        auto rail = SpawnableHostTestAccess::mesh(*host, pointSetCurveKey("Rail", 0));
         LIBERAFX_CHECK(rail != nullptr);
         auto frame = point_set::CurveFrame{};
         LIBERAFX_CHECK(rail->curveFrame({0, point_set::Domain::Point, 1, 0, 0}, frame) == Result::Ok);

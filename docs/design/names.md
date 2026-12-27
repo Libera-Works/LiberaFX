@@ -65,5 +65,8 @@ refuse two of them with one number. `sharedName(text)` (`LbSharedName.h`, C: `li
 | Names | What has numbers |
 | --- | --- |
 | Tags of World Fields | `TagList` holds the number of each tag and of the tags that it lies under (`Wind.Gust` is also `Wind`), so a match is a search for a number. A shape, a query, GPU points and a fluid can be given by the numbers of their tags; while these stay the same, nothing is registered again. |
+| Point Sets: Shared Points and their attributes, slots of splines, points and bones, asset identities of meshes | `PointSetKey` is a name and what kind of set it has. An effect registers its names when its package is loaded. `SpawnableHost` and `EffectWorld` take the number in each call that is for every frame. |
 
-Not built yet: Point Sets, slots of bones and Render Views.
+`Alive` and `Game` are registered with the list itself, so no other text can have their numbers.
+
+Not built yet: Render Views.

@@ -1,3 +1,4 @@
+#include "liberafx/engine/Math/LbSharedName.h"
 #include "liberafx/engine/PointSets/LbBonePoints.h"
 #include "../Host/LbSpawnableHostInternal.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
@@ -192,15 +193,15 @@ auto choose(const std::string& list, const std::vector<std::string>& names) -> C
     return out;
 }
 
-auto setKey(const Read& read) -> std::string
+auto setKey(const Read& read) -> PointSetKey
 {
     const auto& columns = read.columns;
     const auto none = [](std::uint8_t column) { return column == kLbNoColumn; };
-    if (none(columns.alive) && none(columns.group) && none(columns.rotation) && none(columns.velocity)) return pointSetPointsKey(read.slot);
-    auto key = std::string("\x1f" "bones\x1f");
-    for (const auto column : {columns.alive, columns.group, columns.rotation, columns.velocity}) key += std::to_string(column) + '\x1f';
+    if (none(columns.alive) && none(columns.group) && none(columns.rotation) && none(columns.velocity)) return pointSetPointsKey(read.name);
+    auto values = std::uint64_t{};
+    for (const auto column : {columns.alive, columns.group, columns.rotation, columns.velocity}) values = values << 8 | column;
     // Which rotation it is makes no difference where nobody reads it.
-    return key + (columns.absolute && !none(columns.rotation) ? "a\x1f" : "r\x1f") + read.slot;
+    return pointSetBonesKey(read.name, values << 1 | (columns.absolute && !none(columns.rotation) ? 1u : 0u));
 }
 
 void Pose::resize(std::size_t points)
@@ -279,7 +280,7 @@ auto build(const Slot& slot, SlotSet& out) -> Result
     if (const auto result = set->configure(view); result != Result::Ok) return result;
     if (count)
         if (const auto result = set->setChains(std::move(chains)); result != Result::Ok) return result;
-    if (count && out.key != pointSetPointsKey(slot.name))
+    if (count && out.key != pointSetPointsKey(slot.id))
     {
         auto columns = std::vector<std::vector<float>>(point_set::kLbMaxUserColumns);
         const auto fill = [&](std::uint8_t column, auto value) {
@@ -447,16 +448,19 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
     if (!slot || !*slot || std::strlen(slot) > 1024 || !list || (!names && namesBytes) || (namesBytes && names[namesBytes - 1] != 0))
         return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
+    bones.clear();
+    message.clear();
+    const auto id = sharedName(slot);
+    if (!id) return Result::Ok; // a refused name: no slot
     try
     {
-        bones.clear();
-        message.clear();
         auto split = std::vector<std::string>{};
         for (auto at = std::uint32_t{}; at < namesBytes; at += static_cast<std::uint32_t>(split.back().size()) + 1) split.emplace_back(names + at);
         auto& slots = impl_->boneSlots;
-        auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return item.name == slot; });
+        auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return item.id == id; });
         auto next = found == slots.end() ? bone_points::Slot{} : *found;
         next.name = slot;
+        next.id = id;
         const auto before = std::move(next.choice);
         const auto pose = std::move(next.pose);
         const auto motion = std::move(next.motion);
@@ -481,7 +485,7 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
         {
             // The package decides who reads the slot, so this is asked once.
             auto known = pointSetPointSlots();
-            if (std::find(known.begin(), known.end(), next.name) != known.end()) next.sets.push_back({setKey({next.name, {}})});
+            if (std::find(known.begin(), known.end(), next.name) != known.end()) next.sets.push_back({pointSetPointsKey(id)});
             for (const auto& read : pointSetBoneReads())
             {
                 if (std::find(known.begin(), known.end(), read.slot) == known.end()) known.push_back(read.slot);
@@ -508,21 +512,30 @@ auto SpawnableHost::setPointSetBones(const char* slot, const char* list, const c
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
-auto SpawnableHost::pointSetBoneTurns(const char* slot) const noexcept -> bool
+auto SpawnableHost::pointSetBoneTurns(const char* slot) const noexcept -> bool { return slot && pointSetBoneTurns(sharedName(slot)); }
+
+auto SpawnableHost::pointSetBoneTurns(NameId slot) const noexcept -> bool
 {
     const auto& slots = impl_->boneSlots;
-    const auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return slot && item.name == slot; });
+    const auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return item.id == slot; });
     return found != slots.end() && found->readsTurns();
 }
 
 auto SpawnableHost::setPointSetBonePose(const char* slot, const float* matrices, std::uint32_t count, const float* bones,
     const float* rest) noexcept -> Result
 {
+    return slot ? setPointSetBonePose(sharedName(slot), matrices, count, bones, rest) : Result::InvalidArgument;
+}
+
+auto SpawnableHost::setPointSetBonePose(NameId slot, const float* matrices, std::uint32_t count, const float* bones,
+    const float* rest) noexcept -> Result
+{
     using namespace bone_points;
-    if (!slot || (!matrices && count)) return Result::InvalidArgument;
+    if (!matrices && count) return Result::InvalidArgument;
+    if (!slot && !count) return Result::Ok; // the slot that setPointSetBones refused
     if (impl_->operationActive) return Result::Busy;
     auto& slots = impl_->boneSlots;
-    const auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return item.name == slot; });
+    const auto found = std::find_if(slots.begin(), slots.end(), [&](const auto& item) { return item.id == slot; });
     if (found == slots.end() || found->choice.bones.size() != count) return Result::InvalidArgument;
     const auto absolute = found->readsAbsolute(), turns = found->readsTurns();
     if (turns && count && (!bones || !rest)) return Result::InvalidArgument;

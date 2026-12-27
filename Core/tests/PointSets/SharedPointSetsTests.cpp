@@ -271,7 +271,7 @@ void runTable()
     LIBERAFX_CHECK(library.load(table) == Result::Ok);
     LIBERAFX_CHECK(library.sources.size() == 1 && library.sources[0]->external == 3);
     LIBERAFX_CHECK(library.sources[0]->sharedNames.size() == 2 && library.sources[0]->sharedAttributes[1].column == 1);
-    LIBERAFX_CHECK(library.sources[0]->meshIdentity == pointSetSharedKey(library.sources[0]->slot));
+    LIBERAFX_CHECK(library.sources[0]->key == pointSetSharedKey(sharedName(library.sources[0]->slot)));
     LIBERAFX_CHECK(library.sources[0]->sharedAttributes[0].conversion == AttributeConversion::None);
     // #367: the conversion is in the high four bits of Flame's column byte; one that does not exist is not a package.
     const auto plainKey = library.sources[0]->slot;
@@ -428,7 +428,7 @@ void runFixedNames()
 void runDangling()
 {
     auto registry = Registry{};
-    const auto read = Read{"key", {"Castle/Torches", "SM_Chandelier_A/Candles"}, {{kLbSharedAliveAttribute, 0}}};
+    const auto read = Read{"key", {sharedName("Castle/Torches"), sharedName("SM_Chandelier_A/Candles")}, {{kLbSharedAliveAttribute, 0}}};
     const double origin[3] = {0, 0, 0};
     auto current = std::shared_ptr<const point_set::PointSet>{};
     registry.beginAdvance();
@@ -448,6 +448,27 @@ void runDangling()
     LIBERAFX_CHECK((registry.danglingReads() == std::vector<std::string>{"Castle/Torches"}));
 }
 
+// #593: the names are numbers here. Two texts with one number (NameIdTests.cpp): the second one gets no points and is no error.
+void runClash()
+{
+    const auto first = sharedName("gMPflVXtwGDXbIhP73TX"), second = sharedName("LtHf1prlU1bCeYZEdqWf");
+    LIBERAFX_CHECK(first && !second);
+    auto registry = Registry{};
+    const double a[] = {0, 1, 0}, b[] = {0, 5, 0}, origin[] = {0, 0, 0};
+    const std::uint64_t ids[] = {1};
+    LIBERAFX_CHECK(registry.setPoints(1, first, a, ids, 1, {}, nullptr) == Result::Ok);
+    LIBERAFX_CHECK(registry.setPoints(2, "LtHf1prlU1bCeYZEdqWf", b, ids, 1, {}, nullptr) == Result::Ok && registry.nameCount() == 1);
+    auto current = std::shared_ptr<const point_set::PointSet>{};
+    const auto both = advance(registry, Read{"key", {second, first}, {}}, origin, current);
+    LIBERAFX_CHECK(both->count(point_set::Domain::Point) == 1 && position(*both, 0)[1] == 1);
+    LIBERAFX_CHECK(registry.danglingReads().empty());
+    // A number that nobody registered is no name either, and attributes need names.
+    LIBERAFX_CHECK(registry.setPoints(1, NameId{"Nobody/Registered/This"}, a, ids, 1, {}, nullptr) == Result::InvalidArgument);
+    const NameId attributes[] = {second};
+    const float value[] = {1, 0, 0, 0};
+    LIBERAFX_CHECK(registry.setPoints(1, first, a, ids, 1, {attributes, 1}, value) == Result::InvalidArgument);
+}
+
 void runWorld()
 {
     auto world = std::unique_ptr<EffectWorld>{};
@@ -462,6 +483,13 @@ void runWorld()
     LIBERAFX_CHECK(world->sharedPointStats("SM_Chandelier_A/Candles", stats) == Result::Ok && stats.points == 1 && !stats.explicitSchema);
     LIBERAFX_CHECK(world->setSharedPointSchema("SM_Chandelier_A/Candles", attributes, 1, true) == Result::Ok);
     LIBERAFX_CHECK(world->sharedPointStats("SM_Chandelier_A/Candles", stats) == Result::Ok && stats.explicitSchema);
+    // #593: by number it is the same name.
+    const NameId numbers[] = {sharedName("Strength")};
+    const double two[] = {100, 200, 300, 1, 2, 3};
+    const std::uint64_t twoIds[] = {1, 2};
+    const float twoValues[] = {1, 0, 0, 0, 2, 0, 0, 0};
+    LIBERAFX_CHECK(world->setSharedPoints(1, sharedName("SM_Chandelier_A/Candles"), two, twoIds, 2, {numbers, 1}, twoValues, basis) == Result::Ok);
+    LIBERAFX_CHECK(world->sharedPointStats("SM_Chandelier_A/Candles", stats) == Result::Ok && stats.points == 2 && stats.publishers == 1);
     LIBERAFX_CHECK(world->removeSharedPointPublisher(1) == Result::Ok);
     LIBERAFX_CHECK(world->sharedPointStats("SM_Chandelier_A/Candles", stats) == Result::Ok && stats.publishers == 0);
     LIBERAFX_CHECK(world->setSharedPoints(1, nullptr, positions, ids, 1, nullptr, 0, nullptr, basis) == Result::InvalidArgument);
@@ -487,6 +515,7 @@ int main()
     runFixedNames();
     runTable();
     runDangling();
+    runClash();
     runWorld();
     std::puts("shared point sets: ok");
     return 0;

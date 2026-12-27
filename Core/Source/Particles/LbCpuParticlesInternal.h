@@ -399,15 +399,16 @@ struct PointSetSource final {
     // #110 Baked Points (table kind 8): built once at load from the frozen data.
     bool frozen = false;
     // #105 Engine Spline (kind 6: 1) and External Points (kind 7: 2) come from the host like a mesh, by slot;
-    // meshIdentity then holds pointSetCurveKey / pointSetPointsKey.
+    // the slot's name is then in `key`.
     std::uint8_t external = 0; // 3: #201 Shared Points (table kind 12), 4: #165 bones and sockets (kind 16)
     bone_points::Read bones; // external 4
     // #201 Shared Points: the shared names gathered and, per attribute read, its user column.
-    std::vector<std::string> sharedNames;
+    std::vector<NameId> sharedNames;
     std::vector<shared_points::ReadAttribute> sharedAttributes;
     std::string slot;
     std::uint32_t slotIndex = 0, slotCount = 1;
-    std::string meshIdentity;
+    std::string meshIdentity; // of a mesh
+    PointSetKey key;          // of what the host supplies
     std::uint64_t meshRevision = ~std::uint64_t{};
     // Tagged sets publish their points into the World Field (effect world, ids = index + 1).
     world_field::TagList tags;

@@ -569,6 +569,8 @@ public:
     // the coordinate basis converts it to effect space), between steps: vertices as LiberaProceduralModelVertex (position, normal, tangent, uv, uv2,
     // color) and triangles as index triples. vertexCount 0 clears it. The sets update at the
     // next step of every scope.
+    // #593: each call that is for every frame also takes the number of the shared name (sharedName, LbSharedName.h), so it
+    // needs no lock. A refused name ("no name") does nothing.
     std::vector<std::string> pointSetMeshIdentities() const;
     // #192: why a Point Set of this host is empty (its Procedural Model cannot be built with the points it reads), or which
     // Field is too large to linger, for the log of the engine: the next text, or false. One is given once, but it stays when it is longer than `most`. Read it after
@@ -594,6 +596,7 @@ public:
     Result setPointSetMeshSkin(const char* identity, const std::uint16_t* bones, const float* weights, std::uint32_t vertexCount,
         std::uint32_t boneCount, const char* boneNames = nullptr, std::uint32_t boneNamesBytes = 0) noexcept;
     Result setPointSetMeshPose(const char* identity, const float* matrices, std::uint32_t boneCount) noexcept;
+    Result setPointSetMeshPose(NameId identity, const float* matrices, std::uint32_t boneCount) noexcept;
     // #101 material sections of a mesh above, after setPointSetMesh: section k covers triangles [first[k], first[k + 1])
     // (first[0] = 0; the engine lists its sub-meshes in order). names (optional): sectionCount UTF-8 names, each
     // ending in '\0', namesBytes in all (Point Set Weight, Sections). A new mesh clears them.
@@ -603,12 +606,15 @@ public:
     // (position delta, normal delta; host space), then a weight a morph whenever they change (usually each frame).
     Result setPointSetMeshMorphs(const char* identity, const float* deltas, std::uint32_t vertexCount, std::uint32_t morphCount) noexcept;
     Result setPointSetMeshMorphWeights(const char* identity, const float* weights, std::uint32_t morphCount) noexcept;
+    Result setPointSetMeshMorphWeights(NameId identity, const float* weights, std::uint32_t morphCount) noexcept;
     // #105 Engine Splines. pointSetCurveSlots lists the slots the package's Engine Spline Point Sets name, each with
     // the most splines it holds. setPointSetCurve supplies spline `index` of a slot: `count` knots of 16 floats
     // (position 3, arrive 3, leave 3 as offsets from the knot, up 3, roll, scale 3) in host space; type 0 Bezier,
     // 1 Catmull-Rom. Call it again whenever the spline changes; count 0 clears it.
     const std::vector<PointSetCurveSlot>& pointSetCurveSlots() const noexcept;
     Result setPointSetCurve(const char* slot, std::uint32_t index, std::uint32_t type, bool closed, const float* knots,
+        std::uint32_t count) noexcept;
+    Result setPointSetCurve(NameId slot, std::uint32_t index, std::uint32_t type, bool closed, const float* knots,
         std::uint32_t count) noexcept;
     // #105 External Points: any point list of the game (enemies, hits), vertices in host space, no triangles.
     std::vector<std::string> pointSetPointSlots() const;
@@ -628,6 +634,7 @@ public:
     // points or sweeps along its curve. The copy shares its data. NotReady while it has no points.
     Result pointSet(const SpawnableScope& scope, std::size_t index, point_set::PointSet& set) const noexcept;
     Result setPointSetPoints(const char* slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept;
+    Result setPointSetPoints(NameId slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept;
     // #165 bones and sockets in an External Points slot (docs/design/bones.md). setPointSetBones, when the list or the
     // skeleton changes: `names` are the skeleton's bones and sockets, UTF-8, each ending in '\0', namesBytes in all.
     // `bones` receives one entry a point: the index of its name, or bone_points::kLbMissingBone. `message` receives what the
@@ -641,7 +648,10 @@ public:
     Result setPointSetBones(const char* slot, const char* list, const char* names, std::uint32_t namesBytes,
         std::vector<std::uint32_t>& bones, std::string& message) noexcept;
     bool pointSetBoneTurns(const char* slot) const noexcept;
+    bool pointSetBoneTurns(NameId slot) const noexcept;
     Result setPointSetBonePose(const char* slot, const float* matrices, std::uint32_t count, const float* bones = nullptr,
+        const float* rest = nullptr) noexcept;
+    Result setPointSetBonePose(NameId slot, const float* matrices, std::uint32_t count, const float* bones = nullptr,
         const float* rest = nullptr) noexcept;
     Result setBoneOwner(const double* matrix, bool jumped) noexcept;
     Result cpuFieldRead(const SpawnableScope& scope, std::size_t field, std::size_t first,
@@ -726,8 +736,10 @@ private:
     double lastAdvanceSeconds() const noexcept;
     friend struct SpawnableHostTestAccess;
     // #201: what the host holds under a shared read's key, and a new set for it (the shared effect world, before an advance).
-    std::shared_ptr<const point_set::PointSet> sharedPointSet(const std::string& key) const;
-    void publishSharedPointSet(const std::string& key, std::shared_ptr<const point_set::PointSet> set);
+    std::shared_ptr<const point_set::PointSet> sharedPointSet(const PointSetKey& key) const;
+    void publishSharedPointSet(const PointSetKey& key, std::shared_ptr<const point_set::PointSet> set);
+    Result supplyPointSet(const PointSetKey& key, const LiberaProceduralModelVertex* vertices, std::uint32_t vertexCount,
+        const std::uint32_t* indices, std::uint32_t indexCount) noexcept;
     Result publishBonePose(bone_points::Slot& slot); // #165: the slot's pose and velocities as new sets
     Result moveBonePoints(double seconds) noexcept; // #165: at the start of an advance, for the sets that read the velocity
     bool reserveEffectWorldExecution() noexcept;

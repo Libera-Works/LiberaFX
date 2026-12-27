@@ -1,4 +1,5 @@
 #include "../Host/LbSpawnableHostInternal.h"
+#include "liberafx/engine/Math/LbSharedName.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include <algorithm>
 #include <atomic>
@@ -87,13 +88,14 @@ bool splitNames(const char* names, std::uint32_t bytes, std::vector<std::string>
 
 // The registry is copy-on-write: each change publishes a new snapshot the worlds pick up at their next step. A snapshot
 // that nobody else holds takes the new set itself (#165: a new pose of a known name, every frame).
-void publishPointSetMesh(std::shared_ptr<const PointSetMeshes>& slot, const char* identity, std::shared_ptr<const point_set::PointSet> set)
+void publishPointSetMesh(std::shared_ptr<const PointSetMeshes>& slot, const PointSetKey& key, std::shared_ptr<const point_set::PointSet> set)
 {
+    if (!key.name) return; // "no name" is no set
     if (slot.use_count() == 1)
     {
         std::atomic_thread_fence(std::memory_order_acquire);
         const auto own = std::const_pointer_cast<PointSetMeshes>(slot);
-        const auto known = std::find_if(own->sets.begin(), own->sets.end(), [&](const auto& item) { return item.first == identity; });
+        const auto known = std::find_if(own->sets.begin(), own->sets.end(), [&](const auto& item) { return item.first == key; });
         if (known != own->sets.end())
         {
             known->second = std::move(set);
@@ -103,17 +105,17 @@ void publishPointSetMesh(std::shared_ptr<const PointSetMeshes>& slot, const char
     }
     auto next = std::make_shared<PointSetMeshes>(*slot);
     auto replaced = false;
-    for (auto& [name, existing] : next->sets)
-        if (name == identity) { existing = set; replaced = true; }
-    if (!replaced) next->sets.emplace_back(identity, std::move(set));
+    for (auto& [other, existing] : next->sets)
+        if (other == key) { existing = set; replaced = true; }
+    if (!replaced) next->sets.emplace_back(key, std::move(set));
     next->revision = slot->revision + 1;
     slot = std::move(next);
 }
 
-std::shared_ptr<const point_set::PointSet> findPointSetMesh(const std::shared_ptr<const PointSetMeshes>& slot, const char* identity)
+std::shared_ptr<const point_set::PointSet> findPointSetMesh(const std::shared_ptr<const PointSetMeshes>& slot, const PointSetKey& key)
 {
-    for (const auto& [name, set] : slot->sets)
-        if (name == identity) return set;
+    for (const auto& [other, set] : slot->sets)
+        if (other == key) return set;
     return {};
 }
 // #161: a basis with an odd number of swaps and negated axes mirrors (Godot's right-handed space to the effect's
@@ -130,13 +132,21 @@ bool mirrors(const CoordinateBasis& basis) noexcept
     }
     return odd;
 }
+// A name that a call gives as text. False: none, or too long.
+bool validText(const char* text) noexcept { return text && *text && std::strlen(text) <= 1024; }
 } // namespace cpu_particle_host_point_sets_detail
 using namespace cpu_particle_host_point_sets_detail;
 
 auto SpawnableHost::setPointSetMesh(const char* identity, const LiberaProceduralModelVertex* vertices, std::uint32_t vertexCount,
     const std::uint32_t* indices, std::uint32_t indexCount) noexcept -> Result
 {
-    if (!identity || !*identity || std::strlen(identity) > 1024) return Result::InvalidArgument;
+    return validText(identity) ? supplyPointSet({sharedName(identity)}, vertices, vertexCount, indices, indexCount) : Result::InvalidArgument;
+}
+
+auto SpawnableHost::supplyPointSet(const PointSetKey& key, const LiberaProceduralModelVertex* vertices, std::uint32_t vertexCount,
+    const std::uint32_t* indices, std::uint32_t indexCount) noexcept -> Result
+{
+    if (!key.name) return Result::Ok; // a refused name: no set
     if (impl_->operationActive) return Result::Busy;
     try
     {
@@ -167,7 +177,7 @@ auto SpawnableHost::setPointSetMesh(const char* identity, const LiberaProcedural
         view.indices = indices;
         view.indexCount = indexCount;
         if (const auto result = set->configure(view); result != Result::Ok) return result;
-        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        publishPointSetMesh(impl_->pointSetMeshes, key, std::move(set));
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -255,14 +265,14 @@ const std::vector<shared_points::Read>& SpawnableHost::sharedPointReads() const 
     return impl_->sharedPointReads;
 }
 
-std::shared_ptr<const point_set::PointSet> SpawnableHost::sharedPointSet(const std::string& key) const
+std::shared_ptr<const point_set::PointSet> SpawnableHost::sharedPointSet(const PointSetKey& key) const
 {
-    return findPointSetMesh(impl_->pointSetMeshes, key.c_str());
+    return findPointSetMesh(impl_->pointSetMeshes, key);
 }
 
-void SpawnableHost::publishSharedPointSet(const std::string& key, std::shared_ptr<const point_set::PointSet> set)
+void SpawnableHost::publishSharedPointSet(const PointSetKey& key, std::shared_ptr<const point_set::PointSet> set)
 {
-    publishPointSetMesh(impl_->pointSetMeshes, key.c_str(), std::move(set));
+    publishPointSetMesh(impl_->pointSetMeshes, key, std::move(set));
 }
 
 namespace cpu_particle_host_point_sets_detail {
@@ -287,7 +297,13 @@ using namespace cpu_particle_host_point_sets_detail;
 auto SpawnableHost::setPointSetCurve(const char* slot, std::uint32_t index, std::uint32_t type, bool closed, const float* knots,
     std::uint32_t count) noexcept -> Result
 {
-    if (!slot || !*slot || std::strlen(slot) > 1024 || index >= 64 || type > 1 || (!knots && count) || count == 1 ||
+    return validText(slot) ? setPointSetCurve(sharedName(slot), index, type, closed, knots, count) : Result::InvalidArgument;
+}
+
+auto SpawnableHost::setPointSetCurve(NameId slot, std::uint32_t index, std::uint32_t type, bool closed, const float* knots,
+    std::uint32_t count) noexcept -> Result
+{
+    if (index >= 64 || type > 1 || (!knots && count) || count == 1 ||
         count > point_set::kLbMaxCurveKnots)
         return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
@@ -325,7 +341,7 @@ auto SpawnableHost::setPointSetCurve(const char* slot, std::uint32_t index, std:
                 result != Result::Ok)
                 return result;
         }
-        publishPointSetMesh(impl_->pointSetMeshes, pointSetCurveKey(slot, index).c_str(), std::move(set));
+        publishPointSetMesh(impl_->pointSetMeshes, pointSetCurveKey(slot, index), std::move(set));
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -333,9 +349,14 @@ auto SpawnableHost::setPointSetCurve(const char* slot, std::uint32_t index, std:
 
 auto SpawnableHost::setPointSetPoints(const char* slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept -> Result
 {
-    if (!slot || !*slot || std::strlen(slot) > 1024 || (!vertices && count)) return Result::InvalidArgument;
+    return validText(slot) ? setPointSetPoints(sharedName(slot), vertices, count) : Result::InvalidArgument;
+}
+
+auto SpawnableHost::setPointSetPoints(NameId slot, const LiberaProceduralModelVertex* vertices, std::uint32_t count) noexcept -> Result
+{
+    if (!vertices && count) return Result::InvalidArgument;
     // The same conversion as a mesh, without triangles.
-    return setPointSetMesh(pointSetPointsKey(slot).c_str(), vertices, count, nullptr, 0);
+    return supplyPointSet(pointSetPointsKey(slot), vertices, count, nullptr, 0);
 }
 
 std::vector<std::string> SpawnableHost::pointSetSkinnedMeshIdentities() const
@@ -354,9 +375,11 @@ std::vector<std::string> SpawnableHost::pointSetSkinnedMeshIdentities() const
 auto SpawnableHost::setPointSetMeshSkin(const char* identity, const std::uint16_t* bones, const float* weights,
     std::uint32_t vertexCount, std::uint32_t boneCount, const char* boneNames, std::uint32_t boneNamesBytes) noexcept -> Result
 {
-    if (!identity || !*identity || (!boneNames && boneNamesBytes)) return Result::InvalidArgument;
+    if (!validText(identity) || (!boneNames && boneNamesBytes)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    const auto key = PointSetKey{sharedName(identity)};
+    if (!key.name) return Result::Ok; // a refused name: no set
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, key);
     if (!current || current->count(point_set::Domain::Point) != vertexCount) return Result::InvalidArgument;
     try
     {
@@ -365,7 +388,7 @@ auto SpawnableHost::setPointSetMeshSkin(const char* identity, const std::uint16_
         if (!splitNames(boneNames, boneNamesBytes, names) || (boneNamesBytes && names.size() != boneCount)) return Result::InvalidArgument;
         auto set = std::make_shared<point_set::PointSet>(*current);
         if (const auto result = set->setSkin(bones, weights, boneCount, names); result != Result::Ok) return result;
-        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        publishPointSetMesh(impl_->pointSetMeshes, key, std::move(set));
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -374,9 +397,11 @@ auto SpawnableHost::setPointSetMeshSkin(const char* identity, const std::uint16_
 auto SpawnableHost::setPointSetMeshSections(const char* identity, const std::uint32_t* first, std::uint32_t sectionCount,
     const char* names, std::uint32_t namesBytes) noexcept -> Result
 {
-    if (!identity || !*identity || (!first && sectionCount) || (!names && namesBytes)) return Result::InvalidArgument;
+    if (!validText(identity) || (!first && sectionCount) || (!names && namesBytes)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    const auto key = PointSetKey{sharedName(identity)};
+    if (!key.name) return Result::Ok; // a refused name: no set
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, key);
     if (!current) return Result::InvalidArgument;
     try
     {
@@ -384,7 +409,7 @@ auto SpawnableHost::setPointSetMeshSections(const char* identity, const std::uin
         if (!splitNames(names, namesBytes, split) || (namesBytes && split.size() != sectionCount)) return Result::InvalidArgument;
         auto set = std::make_shared<point_set::PointSet>(*current);
         if (const auto result = set->setSections(first, sectionCount, split); result != Result::Ok) return result;
-        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        publishPointSetMesh(impl_->pointSetMeshes, key, std::move(set));
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -393,9 +418,11 @@ auto SpawnableHost::setPointSetMeshSections(const char* identity, const std::uin
 auto SpawnableHost::setPointSetMeshMorphs(const char* identity, const float* deltas, std::uint32_t vertexCount,
     std::uint32_t morphCount) noexcept -> Result
 {
-    if (!identity || !*identity || (!deltas && vertexCount)) return Result::InvalidArgument;
+    if (!validText(identity) || (!deltas && vertexCount)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    const auto key = PointSetKey{sharedName(identity)};
+    if (!key.name) return Result::Ok; // a refused name: no set
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, key);
     if (!current || current->count(point_set::Domain::Point) != vertexCount || morphCount == 0 || morphCount > point_set::kLbMaxMorphs)
         return Result::InvalidArgument;
     try
@@ -418,7 +445,7 @@ auto SpawnableHost::setPointSetMeshMorphs(const char* identity, const float* del
         }
         auto set = std::make_shared<point_set::PointSet>(*current);
         if (const auto result = set->setMorphs(converted.data(), morphCount); result != Result::Ok) return result;
-        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        publishPointSetMesh(impl_->pointSetMeshes, key, std::move(set));
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -426,15 +453,21 @@ auto SpawnableHost::setPointSetMeshMorphs(const char* identity, const float* del
 
 auto SpawnableHost::setPointSetMeshMorphWeights(const char* identity, const float* weights, std::uint32_t morphCount) noexcept -> Result
 {
-    if (!identity || !*identity || !weights) return Result::InvalidArgument;
+    return validText(identity) ? setPointSetMeshMorphWeights(sharedName(identity), weights, morphCount) : Result::InvalidArgument;
+}
+
+auto SpawnableHost::setPointSetMeshMorphWeights(NameId identity, const float* weights, std::uint32_t morphCount) noexcept -> Result
+{
+    if (!weights) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    if (!identity) return Result::Ok; // a refused name: no set
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, {identity});
     if (!current || current->morphCount() != morphCount) return Result::InvalidArgument;
     try
     {
         auto set = std::make_shared<point_set::PointSet>(*current);
         if (const auto result = set->setMorphWeights(weights, morphCount); result != Result::Ok) return result;
-        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        publishPointSetMesh(impl_->pointSetMeshes, {identity}, std::move(set));
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -442,9 +475,15 @@ auto SpawnableHost::setPointSetMeshMorphWeights(const char* identity, const floa
 
 auto SpawnableHost::setPointSetMeshPose(const char* identity, const float* matrices, std::uint32_t boneCount) noexcept -> Result
 {
-    if (!identity || !*identity || !matrices) return Result::InvalidArgument;
+    return validText(identity) ? setPointSetMeshPose(sharedName(identity), matrices, boneCount) : Result::InvalidArgument;
+}
+
+auto SpawnableHost::setPointSetMeshPose(NameId identity, const float* matrices, std::uint32_t boneCount) noexcept -> Result
+{
+    if (!matrices) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
-    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    if (!identity) return Result::Ok; // a refused name: no set
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, {identity});
     if (!current || !current->skinned() || current->boneCount() != boneCount) return Result::InvalidArgument;
     try
     {
@@ -461,7 +500,7 @@ auto SpawnableHost::setPointSetMeshPose(const char* identity, const float* matri
         }
         auto set = std::make_shared<point_set::PointSet>(*current);
         if (const auto result = set->setPose(converted.data(), boneCount); result != Result::Ok) return result;
-        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        publishPointSetMesh(impl_->pointSetMeshes, {identity}, std::move(set));
         return Result::Ok;
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }

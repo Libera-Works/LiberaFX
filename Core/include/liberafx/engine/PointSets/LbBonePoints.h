@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/PointSets/LbPointSetKey.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <cstdint>
 #include <memory>
@@ -44,14 +45,15 @@ struct Columns final {
 struct Read final {
     std::string slot, list;
     Columns columns;
+    NameId name; // the slot's, a shared name
 };
-// The host's name of the set that such a read gets.
-LIBERA_RUNTIME_CORE_API std::string setKey(const Read& read);
+// The host's key of the set that such a read gets.
+LIBERA_RUNTIME_CORE_API PointSetKey setKey(const Read& read);
 
 // The set that one kind of read gets: the one the worlds read, and the one before it. A new pose is written into that one
 // when no reader holds it any more.
 struct SlotSet final {
-    std::string key;
+    PointSetKey key;
     Columns columns;
     std::shared_ptr<point_set::PointSet> live, before;
 };
@@ -80,6 +82,7 @@ struct Motion final {
 // One bone slot of a host: what its list chose, and where its points were last.
 struct Slot final {
     std::string name;
+    NameId id;
     Choice choice;
     bool chosen = false, posed = false;
     bool fresh = false; // a pose came in that no set has yet; the next advance makes them, with the velocity

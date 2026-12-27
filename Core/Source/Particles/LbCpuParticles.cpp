@@ -406,7 +406,7 @@ std::vector<PointSetCurveSlot> CpuParticleWorld::pointSetCurveSlots() const
     auto slots = std::vector<PointSetCurveSlot>{};
     for (const auto& source : impl_->pointSets->sources)
         if (source->external == 1 && std::none_of(slots.begin(), slots.end(), [&](const auto& slot) { return slot.name == source->slot; }))
-            slots.push_back({source->slot, source->slotCount});
+            slots.push_back({source->slot, source->slotCount, source->key.name});
     return slots;
 }
 
@@ -415,8 +415,8 @@ std::vector<shared_points::Read> CpuParticleWorld::sharedPointReads() const
     auto reads = std::vector<shared_points::Read>{};
     for (const auto& source : impl_->pointSets->sources)
         if (source->external == 3 &&
-            std::none_of(reads.begin(), reads.end(), [&](const auto& read) { return read.key == source->meshIdentity; }))
-            reads.push_back({source->meshIdentity, source->sharedNames, source->sharedAttributes});
+            std::none_of(reads.begin(), reads.end(), [&](const auto& read) { return read.key == source->key.name; }))
+            reads.push_back({source->key.name, source->sharedNames, source->sharedAttributes});
     return reads;
 }
 
@@ -424,7 +424,7 @@ std::vector<bone_points::Read> CpuParticleWorld::pointSetBoneReads() const
 {
     auto reads = std::vector<bone_points::Read>{};
     for (const auto& source : impl_->pointSets->sources)
-        if (source->external == 4 && std::none_of(reads.begin(), reads.end(), [&](const auto& read) { return bone_points::setKey(read) == source->meshIdentity; }))
+        if (source->external == 4 && std::none_of(reads.begin(), reads.end(), [&](const auto& read) { return bone_points::setKey(read) == source->key; }))
             reads.push_back(source->bones);
     return reads;
 }

@@ -27,7 +27,7 @@ using bone_points::kLbMissingBone;
 
 namespace liberafx {
 struct SpawnableHostTestAccess {
-    static auto set(const SpawnableHost& host, const std::string& key) -> std::shared_ptr<const point_set::PointSet> { return host.sharedPointSet(key); }
+    static auto set(const SpawnableHost& host, const PointSetKey& key) -> std::shared_ptr<const point_set::PointSet> { return host.sharedPointSet(key); }
 };
 }
 
@@ -353,7 +353,7 @@ void rotations(const Fixture& relative, const Fixture& absolute, const Coordinat
     auto one = Placed(relative, basis);
     LIBERAFX_CHECK(!one.host->pointSetBoneTurns("Bullets"));
     one.bones("hand, blade, tail", names, chosen);
-    LIBERAFX_CHECK(one.host->pointSetBoneTurns("Bullets") && !one.host->pointSetBoneTurns("Other") && !one.host->pointSetBoneTurns(nullptr));
+    LIBERAFX_CHECK(one.host->pointSetBoneTurns("Bullets") && one.host->pointSetBoneTurns(sharedName("Bullets")) && !one.host->pointSetBoneTurns("Other") && !one.host->pointSetBoneTurns(nullptr));
     const auto column = one.host->pointSetBoneReads()[0].columns;
     LIBERAFX_CHECK(!column.absolute && column.rotation != bone_points::kLbNoColumn && column.velocity != bone_points::kLbNoColumn);
     LIBERAFX_CHECK(one.host->setPointSetBonePose("Bullets", points.data(), 3) == Result::InvalidArgument);
@@ -371,7 +371,7 @@ void rotations(const Fixture& relative, const Fixture& absolute, const Coordinat
     two.bones("hand, blade, tail", names, chosen);
     LIBERAFX_CHECK(!two.host->pointSetBoneTurns("Bullets") && two.host->pointSetBoneReads()[0].columns.absolute);
     const auto plain = lanes(basis, {turned(1, 90), turned(2, 180), Matrix{}});
-    LIBERAFX_CHECK(two.host->setPointSetBonePose("Bullets", plain.data(), 3) == Result::Ok);
+    LIBERAFX_CHECK(two.host->setPointSetBonePose(sharedName("Bullets"), plain.data(), 3) == Result::Ok); // #593: by number
     two.step();
     sameNumbers(columnOf(two, column.rotation, 4), {0, kHalf, 0, kHalf, 0, 0, 1, 0, 0, 0, 0, 1});
     // The particle's offset (.25, .5, 1) turns with it: forward goes to the right.

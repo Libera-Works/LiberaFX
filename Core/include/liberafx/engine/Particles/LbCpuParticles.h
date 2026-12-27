@@ -1,6 +1,7 @@
 #pragma once
 #include "liberafx/engine/Host/LbMessageQueue.h"
 #include "liberafx/engine/PointSets/LbBonePoints.h"
+#include "liberafx/engine/PointSets/LbPointSetKey.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include "liberafx/engine/Math/LbSeeds.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
@@ -39,9 +40,9 @@ inline constexpr std::size_t kLbPointSetTopologySource = 0x10000;
 namespace point_set { class PointSet; struct SurfaceEdges; struct Texture; }
 // #103 Engine Mesh Point Sets: what the host was given, by asset identity. Immutable once
 // published; the host replaces the whole snapshot (and its revision) between steps.
-// #105 Engine Splines and External Points travel in the same snapshot under these keys.
+// #105 Engine Splines and External Points travel in the same snapshot under their own keys.
 struct PointSetMeshes final {
-    std::vector<std::pair<std::string, std::shared_ptr<const point_set::PointSet>>> sets;
+    std::vector<std::pair<PointSetKey, std::shared_ptr<const point_set::PointSet>>> sets;
     std::uint64_t revision = 0;
     // #102 Engine Textures read by Point Texture (docs/design/morph-colors.md), with their own revision: a new
     // texture rebuilds only the sets whose Point Attributes read it.
@@ -51,17 +52,11 @@ struct PointSetMeshes final {
 // What the Point Sets of a host tell its author (#192), each text once a build; and its Fields that are too large to linger,
 // each once. Worlds add from any thread.
 using PointSetMessages = MessageQueue;
-inline std::string pointSetCurveKey(const std::string& slot, std::uint32_t index)
-{
-    return std::string("" "curve") + slot + "" + std::to_string(index);
-}
-inline std::string pointSetPointsKey(const std::string& slot) { return std::string("" "points") + slot; }
-// #201 Shared Points (table kind 12): one key per distinct read (its names and attribute columns).
-inline std::string pointSetSharedKey(const std::string& read) { return std::string("\x1f" "shared\x1f") + read; }
 // An Engine Spline slot: its name and how many splines (consecutive sets) it holds at most.
 struct PointSetCurveSlot final {
     std::string name;
     std::uint32_t count = 1;
+    NameId id; // the shared name of the slot (#593)
 };
 
 // Whole-effect owner creates this once. All particles use contiguous caller

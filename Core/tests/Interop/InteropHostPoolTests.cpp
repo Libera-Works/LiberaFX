@@ -274,7 +274,9 @@ void reuseFixtures(const std::string& root)
         LiberaProceduralModelVertex points[2]{};
         points[1].position[0]=4; points[1].position[1]=5;
         for (auto& point : points) { point.normal[2]=1; point.color[0]=point.color[3]=1; }
-        check(libera_spawnable_host_set_point_set_points(host,"Hits",points,2));
+        // #593: by text and by number it is the same slot; the later call counts.
+        check(libera_spawnable_host_set_point_set_points(host,"Hits",points,1));
+        check(libera_spawnable_host_set_point_set_points_by_id(host,libera_shared_name("Hits",4),points,2));
     });
 }
 }

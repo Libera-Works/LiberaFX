@@ -1176,7 +1176,7 @@
         "Core/tests/cmake/game-io.cmake",
         "docs/design/instance-game-io.md",
         "Editor/Models/Graph/GameIoSchema.cs",
-        "Editor/Models/Graph/NameId.cs", "Tests/NameIdTests.cs", "Core/include/liberafx/engine/Math/LbNameId.h", "Core/tests/Math/NameIdTests.cpp", "Core/include/liberafx/engine/Math/LbSharedName.h", "Core/Source/Math/LbSharedName.cpp", "Core/tests/Math/SharedNameTests.cpp", "Core/include/liberafx/engine/Host/LbMessageQueue.h",
+        "Editor/Models/Graph/NameId.cs", "Tests/NameIdTests.cs", "Core/include/liberafx/engine/Math/LbNameId.h", "Core/tests/Math/NameIdTests.cpp", "Core/include/liberafx/engine/Math/LbSharedName.h", "Core/Source/Math/LbSharedName.cpp", "Core/tests/Math/SharedNameTests.cpp", "Core/include/liberafx/engine/Host/LbMessageQueue.h", "Core/include/liberafx/engine/PointSets/LbPointSetKey.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealSharedName.cpp", "docs/design/names.md",
         "Plugins/Unity/Runtime/Interop/LiberaFxPackageNames.cs", "Plugins/Unity/Runtime/Interop/LiberaFxName.cs", "Plugins/Unity/Runtime/Components/LiberaFxScopeKey.cs",
         "Editor/Models/Graph/InnerGameIoLowering.cs",

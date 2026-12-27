@@ -16,6 +16,12 @@ struct List final
     std::unordered_map<NameId, std::string> texts; // a text keeps its address
     std::set<std::string, std::less<>> refused;    // told once each
     MessageQueue clashes;
+
+    // Names with a meaning of their own, before any other text can have their number.
+    List()
+    {
+        for (const auto* name : {"Alive", "Game"}) texts.emplace(NameId{name}, name);
+    }
 };
 auto list() -> List&
 {

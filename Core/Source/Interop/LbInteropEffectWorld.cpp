@@ -325,6 +325,23 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_set_shared_points(LiberaEffectWo
                                                                 attributeCount, values, basisOf(*basis)));
         });
 }
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_shared_points_by_id(LiberaEffectWorldHandle handle, uint64_t publisher,
+                                                                      uint64_t name, const double *positions, const uint64_t *ids,
+                                                                      uint32_t count, const uint64_t *attributes,
+                                                                      uint32_t attributeCount, const float *values,
+                                                                      const LiberaCoordinateBasis *basis)
+{
+    auto attributeNames = NameNumbers{};
+    if (!basis || !attributeNames.read(attributes, attributeCount)) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            return toLiberaResult(owner->world->setSharedPoints(publisher, liberafx::NameId::of(name), positions, ids, count,
+                                                                attributeNames.names(), values, basisOf(*basis)));
+        });
+}
 int32_t LIBERA_INTEROP_CALL libera_effect_world_remove_shared_point_publisher(LiberaEffectWorldHandle handle, uint64_t publisher)
 {
     return guarded(

@@ -539,6 +539,63 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morph_
         return toLiberaResult(findSpawnableHost(host)->setPointSetMeshMorphWeights(identity, weights, morphCount));
     });
 }
+// #593: by the number of the shared name.
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_curve_by_id(
+    LiberaSpawnableHostHandle host, uint64_t slot, uint32_t index, uint32_t type, uint32_t closed, const float* knots, uint32_t count)
+{
+    if ((!knots && count) || closed > 1) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetCurve(liberafx::NameId::of(slot), index, type, closed == 1, knots, count));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_points_by_id(
+    LiberaSpawnableHostHandle host, uint64_t slot, const LiberaProceduralModelVertex* vertices, uint32_t count)
+{
+    if ((!vertices && count)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetPoints(liberafx::NameId::of(slot), vertices, count));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_bone_turns_by_id(
+    LiberaSpawnableHostHandle host, uint64_t slot, uint32_t* wanted)
+{
+    if (!wanted) return LIBERA_INVALID_ARGUMENT;
+    *wanted = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        *wanted = findSpawnableHost(host)->pointSetBoneTurns(liberafx::NameId::of(slot)) ? 1u : 0u;
+        return LIBERA_OK;
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bone_pose_by_id(
+    LiberaSpawnableHostHandle host, uint64_t slot, const float* matrices, uint32_t count, const float* bones, const float* rest)
+{
+    if (!matrices && count) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetBonePose(liberafx::NameId::of(slot), matrices, count, bones, rest));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_pose_by_id(
+    LiberaSpawnableHostHandle host, uint64_t identity, const float* matrices, uint32_t boneCount)
+{
+    if (!matrices) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetMeshPose(liberafx::NameId::of(identity), matrices, boneCount));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morph_weights_by_id(
+    LiberaSpawnableHostHandle host, uint64_t identity, const float* weights, uint32_t morphCount)
+{
+    if (!weights) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetMeshMorphWeights(liberafx::NameId::of(identity), weights, morphCount));
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh(
     LiberaSpawnableHostHandle host, const char* identity, const LiberaProceduralModelVertex* vertices, uint32_t vertexCount,
     const uint32_t* indices, uint32_t indexCount)

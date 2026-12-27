@@ -148,6 +148,24 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
     LiberaSpawnableHostHandle host, const char* slot, uint32_t* wanted);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bone_pose(
     LiberaSpawnableHostHandle host, const char* slot, const float* matrices, uint32_t count, const float* bones, const float* rest);
+/* #593: the calls that a game makes in every frame, by the number of the name (libera_shared_name). They take no lock. 0, no
+   name: nothing happens. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_shared_points_by_id(
+    LiberaEffectWorldHandle world, uint64_t publisher, uint64_t name, const double* positions, const uint64_t* ids,
+    uint32_t count, const uint64_t* attributes, uint32_t attributeCount, const float* values,
+    const LiberaCoordinateBasis* basis);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_pose_by_id(
+    LiberaSpawnableHostHandle host, uint64_t identity, const float* matrices, uint32_t boneCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_morph_weights_by_id(
+    LiberaSpawnableHostHandle host, uint64_t identity, const float* weights, uint32_t morphCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_curve_by_id(
+    LiberaSpawnableHostHandle host, uint64_t slot, uint32_t index, uint32_t type, uint32_t closed, const float* knots, uint32_t count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_points_by_id(
+    LiberaSpawnableHostHandle host, uint64_t slot, const struct LiberaProceduralModelVertex* vertices, uint32_t count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_bone_turns_by_id(
+    LiberaSpawnableHostHandle host, uint64_t slot, uint32_t* wanted);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_bone_pose_by_id(
+    LiberaSpawnableHostHandle host, uint64_t slot, const float* matrices, uint32_t count, const float* bones, const float* rest);
 /* #140 GPU particles and GPU topologies as Point Set sources (docs/design/gpu-point-set-sources.md). gpu_point_set_read_back
    sets *wanted to 1 when a CPU reader of the scope reads Point Set `set` (a GPU source): only then the engine reads its
    snapshot region back. set_gpu_point_set hands over one read-back region (count = gpu_point_set::regionWords words,

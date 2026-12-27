@@ -3,10 +3,10 @@
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbSharedName.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include <array>
 #include <cstdint>
-#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -22,13 +22,16 @@ class Registry final {
     // the host). values: count x attributeNames.size() x 4 floats. count 0 removes the publisher from the name.
     // basis: the publisher's axes and units, which values are still in; a read converts those with a fixed name (#367).
     // The reserved name Alive may be among the attributes: a point whose value is not above 0 is absent now (#374).
-    Result setPoints(std::uint64_t publisher, const std::string& name, const double* positions, const std::uint64_t* ids,
+    // All names are shared names (LbSharedName.h); "no name" gets no points. The call by text registers them.
+    Result setPoints(std::uint64_t publisher, NameId name, const double* positions, const std::uint64_t* ids,
+                     std::size_t count, SharedNames attributeNames, const float* values, const CoordinateBasis& basis = {});
+    Result setPoints(std::uint64_t publisher, const char* name, const double* positions, const std::uint64_t* ids,
                      std::size_t count, const std::vector<std::string>& attributeNames, const float* values,
                      const CoordinateBasis& basis = {});
     Result removePublisher(std::uint64_t publisher);
     // Fixes a name's attribute names (the project registry). explicitSchema false hands the schema back to the
     // first publisher. Publishers that no longer match are rejected (kept and counted, not merged).
-    Result setSchema(const std::string& name, const std::vector<std::string>& attributeNames, bool explicitSchema);
+    Result setSchema(const char* name, const std::vector<std::string>& attributeNames, bool explicitSchema);
     // Starts an advance: the slot clock ticks and the per-advance reader counts reset.
     void beginAdvance();
     // The Point Set one read of one host gets, relative to its origin. `current` is what the host holds under the
@@ -38,7 +41,7 @@ class Registry final {
                  std::shared_ptr<const point_set::PointSet>& out);
     // Drops build caches of hosts not seen since beginAdvance.
     void endAdvance();
-    Result stats(const std::string& name, NameStats& out) const;
+    Result stats(NameId name, NameStats& out) const;
     // #203 stage C: the names read at the last advance that no accepted publisher fills, in name order.
     std::vector<std::string> danglingReads() const;
     std::size_t nameCount() const noexcept { return names_.size(); }
@@ -48,7 +51,7 @@ class Registry final {
         std::vector<std::uint64_t> ids;
         std::vector<double> positions;
         std::vector<float> values; // in the name's schema order, 4 floats an attribute
-        std::vector<std::string> attributeNames; // as published
+        std::vector<NameId> attributeNames;      // as published
         std::vector<float> publishedValues;      // as published
         CoordinateBasis basis;
         std::vector<bool> absent;                // empty: every point is there
@@ -56,7 +59,7 @@ class Registry final {
         bool rejected = false;
     };
     struct Name final {
-        std::vector<std::string> schema;
+        std::vector<NameId> schema;
         bool explicitSchema = false;
         std::map<std::uint64_t, Publisher> publishers;
         std::uint64_t revision = 1;
@@ -74,7 +77,7 @@ class Registry final {
         std::vector<float> values; // the name's schema order
     };
     struct View final {
-        std::vector<std::string> names;
+        std::vector<NameId> names;
         std::vector<std::uint64_t> revisions;
         std::map<std::tuple<std::uint32_t, std::uint64_t, std::uint64_t>, std::uint32_t> lookup;
         std::vector<Slot> slots;
@@ -92,27 +95,11 @@ class Registry final {
     Result accept(Name& name, Publisher& publisher) const;
     Result update(View& view);
     static point_set::Chains chains(const View& view, const double origin[3]);
-    Name* findName(const std::string& name);
+    Name* findName(NameId name);
 
-    std::map<std::string, Name> names_;
-    std::map<std::string, View> views_;
-    // Host and the read's key. An entry is found without making a string (#388).
-    using CacheKey = std::pair<const void*, std::string>;
-    struct CacheSearch final {
-        const void* host;
-        const std::string& key;
-    };
-    struct CacheOrder final {
-        using is_transparent = void;
-        static bool less(const void* hostA, const std::string& keyA, const void* hostB, const std::string& keyB) noexcept
-        {
-            return hostA != hostB ? std::less<const void*>{}(hostA, hostB) : keyA < keyB;
-        }
-        bool operator()(const CacheKey& a, const CacheKey& b) const noexcept { return less(a.first, a.second, b.first, b.second); }
-        bool operator()(const CacheKey& a, const CacheSearch& b) const noexcept { return less(a.first, a.second, b.host, b.key); }
-        bool operator()(const CacheSearch& a, const CacheKey& b) const noexcept { return less(a.host, a.key, b.first, b.second); }
-    };
-    std::map<CacheKey, Cached, CacheOrder> cache_;
+    std::map<NameId, Name> names_;
+    std::map<std::vector<NameId>, View> views_;
+    std::map<std::pair<const void*, NameId>, Cached> cache_; // host and the read's key
     std::uint64_t tick_ = 0, lastKey_ = 0;
 };
 

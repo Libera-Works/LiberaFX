@@ -35,7 +35,7 @@ namespace liberafx
 {
 struct SpawnableHostTestAccess
 {
-    static std::shared_ptr<const point_set::PointSet> Set(const SpawnableHost &host, const std::string &key) { return host.sharedPointSet(key); }
+    static std::shared_ptr<const point_set::PointSet> Set(const SpawnableHost &host, const PointSetKey &key) { return host.sharedPointSet(key); }
 };
 }
 
@@ -292,7 +292,7 @@ bool FLiberaBoneSlotFrameTest::RunTest(const FString &)
             stage.Playback->ReadRootValue(FGuid::NewGuid(), unused, width); // waits for an advance in flight
             const auto *host = stage.Playback->GetNativeHostForFields();
             const auto names = host ? host->pointSetSkinnedMeshIdentities() : std::vector<std::string>{};
-            const auto set = names.empty() ? nullptr : liberafx::SpawnableHostTestAccess::Set(*host, names[0]);
+            const auto set = names.empty() ? nullptr : liberafx::SpawnableHostTestAccess::Set(*host, {names[0].c_str()});
             auto location = liberafx::point_set::Location{};
             location.index = static_cast<uint32>(vertex);
             double lanes[4] = {};

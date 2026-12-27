@@ -429,7 +429,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 if (!readText(name) || !shared_points::validName(name.c_str())) return Result::InvalidBinary;
                 key += name;
                 key += '\x1e';
-                source->sharedNames.push_back(std::move(name));
+                source->sharedNames.push_back(sharedName(name));
             }
             if (rest < 1 || *at > point_set::kLbMaxUserColumns) return Result::InvalidBinary;
             const auto attributes = *at;
@@ -444,16 +444,17 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 static_assert(point_set::kLbMaxUserColumns == 16, "a user column fits four bits");
                 ++at;
                 --rest;
+                const auto id = sharedName(name);
                 for (const auto& other : source->sharedAttributes)
-                    if (other.name == name || (other.column == column && other.conversion != shared_points::AttributeConversion::Normal &&
+                    if ((id && other.name == id) || (other.column == column && other.conversion != shared_points::AttributeConversion::Normal &&
                             conversion != shared_points::AttributeConversion::Normal)) return Result::InvalidBinary;
                 key += name + '=' + std::to_string(column);
                 if (conversion != shared_points::AttributeConversion::None) key += ':' + std::to_string(*(at - 1) >> 4);
                 key += ';';
-                source->sharedAttributes.push_back({std::move(name), column, conversion});
+                source->sharedAttributes.push_back({id, column, conversion});
             }
             source->slot = key;
-            source->meshIdentity = pointSetSharedKey(key);
+            source->key = pointSetSharedKey(sharedName(key));
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
@@ -489,7 +490,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             at += 5;
             rest -= 5;
             source->slot = bones.slot;
-            source->meshIdentity = bone_points::setKey(bones);
+            bones.name = sharedName(bones.slot);
+            source->key = bone_points::setKey(bones);
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
@@ -511,7 +513,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             if (kind == 6 && (!readU32(at, rest, source->slotIndex) || !readU32(at, rest, source->slotCount) ||
                 source->slotCount == 0 || source->slotCount > 64 || source->slotIndex >= source->slotCount))
                 return Result::InvalidBinary;
-            source->meshIdentity = kind == 6 ? pointSetCurveKey(source->slot, source->slotIndex) : pointSetPointsKey(source->slot);
+            const auto slot = sharedName(source->slot);
+            source->key = kind == 6 ? pointSetCurveKey(slot, source->slotIndex) : pointSetPointsKey(slot);
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
             source->set = std::move(empty);
@@ -528,6 +531,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             source->engineMesh = true;
             source->skinned = kind == 4;
             source->meshIdentity.assign(reinterpret_cast<const char*>(at), length);
+            source->key.name = sharedName(source->meshIdentity);
             at += length;
             rest -= length;
             auto empty = std::make_shared<point_set::PointSet>();
@@ -872,8 +876,8 @@ auto PointSetLibrary::refresh(double time) -> Result {
             if (!source->engineMesh || source->meshRevision == (*meshes)->revision) continue;
             source->meshRevision = (*meshes)->revision;
             auto found = std::shared_ptr<const point_set::PointSet>{};
-            for (const auto& [identity, set] : (*meshes)->sets)
-                if (identity == source->meshIdentity) found = set;
+            for (const auto& [key, set] : (*meshes)->sets)
+                if (key == source->key) found = set;
             if (found == source->set) continue;
             if (!found) {
                 auto empty = std::make_shared<point_set::PointSet>();

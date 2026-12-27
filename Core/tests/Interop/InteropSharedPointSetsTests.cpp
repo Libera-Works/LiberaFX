@@ -29,6 +29,13 @@ int main()
                                                          twoValues, &unreal) == LIBERA_OK);
     LIBERAFX_CHECK(libera_effect_world_shared_point_stats(handle, "SM_Chandelier_A/Candles", &stats) == LIBERA_OK);
     LIBERAFX_CHECK(stats.publishers == 1 && stats.points == 1);
+    // #593: by number it is the same name.
+    const std::uint64_t numbers[] = {libera_shared_name("Alive", 5), libera_shared_name("Strength", 8)};
+    const float numberValues[] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
+    LIBERAFX_CHECK(libera_effect_world_set_shared_points_by_id(handle, 5, libera_shared_name("SM_Chandelier_A/Candles", 23), two, twoIds, 2,
+                                                               numbers, 2, numberValues, &unreal) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_effect_world_shared_point_stats(handle, "SM_Chandelier_A/Candles", &stats) == LIBERA_OK);
+    LIBERAFX_CHECK(stats.publishers == 1 && stats.points == 2);
     const char* other[] = {"Size"};
     LIBERAFX_CHECK(libera_effect_world_set_shared_points(handle, 6, "SM_Chandelier_A/Candles", positions, ids, 1, other, 1, values,
                                                          &unreal) == LIBERA_INVALID_VALUE_TYPE);
