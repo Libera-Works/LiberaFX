@@ -24,6 +24,7 @@ public class LiberaRuntimeCore : ModuleRules
         PublicDefinitions.Add("LIBERA_RUNTIME_CORE_API=LIBERARUNTIMECORE_API");
         PublicDefinitions.Add("LIBERA_RIBBON_API=LIBERARUNTIMECORE_API");
         PublicDefinitions.Add("LIBERA_PROCEDURAL_API=LIBERARUNTIMECORE_API");
+        PublicDefinitions.Add("LIBERA_LIVE_PREVIEW_API=LIBERARUNTIMECORE_API");
         // The live preview asks who runs the editor and who it is.
         if (Target.Platform == UnrealTargetPlatform.Win64)
             PublicSystemLibraries.Add("Advapi32.lib");

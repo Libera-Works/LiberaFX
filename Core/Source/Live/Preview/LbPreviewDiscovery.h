@@ -28,6 +28,7 @@ struct PreviewDiscoveryResult final {
 
 struct PreviewDiscoveryRequest final {
     std::string testPipe; // asks only this pipe, which need not be served by LiberaFx.exe
+    std::string onlyPipe; // asks only this editor, with every check; empty: all of them
     /// For an engine that cannot look at the certificate of its connection. An editor that has none to give is left out.
     bool withCertificate = false;
 };

@@ -35,10 +35,12 @@ endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_prepared_execution_fixture_tests liberafx_live_preview_fixture_tests liberafx_live_package_tests)
 # #574 step 7: the live preview library, on its own.
-foreach(liberafx_preview_test IN ITEMS trust discovery)
+foreach(liberafx_preview_test IN ITEMS trust discovery session)
     set(liberafx_preview_source PreviewTrustTests.cpp)
     if(liberafx_preview_test STREQUAL "discovery")
         set(liberafx_preview_source PreviewDiscoveryTests.cpp)
+    elseif(liberafx_preview_test STREQUAL "session")
+        set(liberafx_preview_source LivePreviewSessionTests.cpp)
     endif()
     add_executable(liberafx_preview_${liberafx_preview_test}_tests tests/Live/Preview/${liberafx_preview_source})
     target_include_directories(liberafx_preview_${liberafx_preview_test}_tests PRIVATE Source)

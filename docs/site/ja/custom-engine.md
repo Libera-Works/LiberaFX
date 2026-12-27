@@ -69,6 +69,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `CustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）。カスタムノード ABI v2：値は `float` で、ポートごとに型を持ちます（`LiberaVmType`：Float〜Float4、Int32、Matrix3x3/3x4/4x4。行列は行優先の 1 つの値）。入力は最大 16、出力は最大 8 で、`inputSlots` / `outputSlots` で位置を示します。省略可能な `functionBatch` は SoA の列を受け取ります。`time` は、そのカスタムノードを置いた場所で **時間** ノードが返す値です。パーティクルのステージの中でも、エフェクトまたは Spawnable インスタンスの秒数です（2026.12.583 まではパーティクルの年齢でした。年齢が要るときは **パーティクルの経過時間**（Particle Age）を入力につなぎます）。`lanes` と `parallelFor` と `parallelForUser`、または `workerThreads` で、単独で進めるホストにゲームのスレッドを渡します。粒の多い CPU パーティクルのシステムが Update に使います（[スレッド](#threads) を参照） |
 | `Statistics.h` | カウンター、制限、コストの計測、プロファイラーのマーカー |
 | `Live.h` | Live Game、ライブプレビューのプロトコル（フレーム、シーケンス、コールバックへの振り分け、プレビューの時計、招待、ライブ再起動の判定：`libera_preview_*`）、どのプラットフォームでも使える実行デバッグのフック |
+| `LivePreview.h` | ライブプレビューのすべて：エディターを見つけ、確かめ、接続し、受け取る（`libera_live_preview_*`）。`LiberaFX.h` にも `liberafx_native` にも入りません。エディターと開発ビルドのための独立したライブラリ `liberafx_live_preview` です。出荷するゲームにはリンクしません |
 
 ## ステップ 1：Core をビルドする
 
@@ -347,7 +348,17 @@ Fluid 3D は[シーンの光を受けられます](fluid.md#light)。メイン�
 
 ## ステップ 8：ライブプレビュー {#live-preview}
 
-エディターは、ローカルの認証付き WebSocket 接続で、動いているエンジンにエフェクトをプレビューします（TLS フィンガープリント付きの招待。Windows では名前付きパイプでエディターを見つけます）。エンジンは接続し、エンジンの `id` と機能を名乗る hello を送ると、コンパイル済みのパッケージとシーンのコマンド（アセット一覧、サムネイル、パラメーターの差分）を受け取ります。読むなら、いちばん小さいクライアントは Godot のスクリプト `liberafx_live_preview.gd` です。
+エディターは、ローカルの認証付き WebSocket 接続で、動いているエンジンにエフェクトをプレビューします（TLS フィンガープリント付きの招待。Windows では名前付きパイプでエディターを見つけます）。エンジンは接続し、エンジンの `id` と機能を名乗る hello を送ると、コンパイル済みのパッケージとシーンのコマンド（アセット一覧、サムネイル、パラメーターの差分）を受け取ります。
+これはすべてライブラリ `liberafx_live_preview` が行います（`liberafx/LivePreview.h`）。エンジンはコールバックの表を渡し、`libera_live_preview_tick` を毎フレーム 1 回呼びます。待たされることはありません。
+
+1. **ソケットはエンジンのものです。** TLS 付きのソケットをすでに持っているからです。ライブラリには `open`、`send`、`close` を渡し、エンジンからは `libera_live_preview_socket_opened`、`_socket_received`、`_socket_closed` を呼びます（どのスレッドからでも可）。TLS 1.2 以上を使い、リダイレクトには従わないでください。
+2. **TLS のハンドシェイク中に、エディターの証明書を `libera_live_preview_check_certificate` に渡します。** 招待されたエディターのときだけアクセストークンが返るので、ヘッダー `X-LiberaFx-Preview-Token` に入れます。それ以外ならハンドシェイクを終わらせてください。ソケットから証明書を見られないエンジンは `LIBERA_LIVE_PREVIEW_NEEDS_CERTIFICATE` を指定します。`open` が確認済みの証明書をテキストで受け取るので、それだけを信頼してください。
+3. `libera_live_preview_discover` はこの PC のエディターを見つけます（Windows）。`libera_live_preview_connect_invitation` はユーザーが貼り付けた招待を受け取ります。
+4. `acceptPackage`、`setPlayback`、`applyParameters` でエフェクトを再生します。フレームの順番はライブラリが確認済みで、足りないときは新しいパッケージを自分で求めます。値、統計、返事は `readValues`、`readStatistics`、`libera_live_preview_send` で戻します。
+
+切れた接続は 1、2、4、8、16 秒後に 5 回まで試します。相手は同じエディターだけで、確認は毎回すべてやり直します。`libera_live_preview_disconnect` のあとは試しません。
+
+このステップの残りは、コールバックが受け取る内容と、ライブラリを使わないクライアントがすることの説明です。読むなら、いちばん小さいクライアントは Godot のスクリプト `liberafx_live_preview.gd` です。
 
 パッケージのフレームは 1 本の連番です。Playback フレームは直前のフレームの上に積みます。それ以外は Core の連番カーソル（`libera_preview_*`）が再同期として返すので、クライアントは `{"type":"resync"}` を 1 回送り、新しい Program を待ちます。コントロールフレーム（Editor Send、`preview_motion`、`preview_quality`、`preview_reset`）は連番 0 で、この連番の外にあります。最後のフレームとして記録しないでください。`preview_quality`（`tier` は 0 Low … 4 Cinematic、-1 はエンジン自身の設定）は、それを使う Program より前に届きます。保持しておき、その Program を始めるときにプレビュー中のエフェクトに当て、接続が切れたら捨ててください。`preview_motion` はプレビューするオーナーを置きます（[プレビューの動き](editor-reference.md#preview-motion)）。`matrices` はインスタンスごとに 16 個の数を並べた 1 本の配列で、インスタンスは 1〜64 個です。それぞれ行優先・列ベクトルのオーナー行列で、エフェクト空間のメートル単位です（最後の行は 0 0 0 1、どの数も ±1000 以内）。Core の座標変換（Transform 種別）でそれぞれ変換し、オーナー自身の座標系で当ててください。インスタンス 0 はプレビュー中のエフェクトです。それ以降のインスタンスは、同じパッケージを同じ時刻で再生する別のインスタンスです。ゲームのインスタンスと同じように進めてください。プレビューの 1 ステップごとに、同じエフェクトワールドの `libera_effect_world_advance` 1 回ですべてを進めると、ワールドの Field へいっしょに書き込み、いっしょに読みます（ホストを 1 つずつ進めると、それぞれ自分の Field しか見えません）。数が変わったら、すべてのインスタンスをパッケージの最初からやり直し、そろって追いつかせてください。`preview_reset` でコピーは消えます。コントロールフレームの JSON は 32 KiB までです。
 

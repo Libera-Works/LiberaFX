@@ -283,6 +283,10 @@ void PreviewDiscovery::begin(const PreviewDiscoveryRequest& request)
         if (isPreviewTestPipe(request.testPipe)) names.push_back(request.testPipe);
         else state_->outcome = PreviewDiscoveryOutcome::InvalidTestPipe;
     }
+    else if (!request.onlyPipe.empty())
+    {
+        if (previewPipeProcess(request.onlyPipe) != 0) names.push_back(request.onlyPipe);
+    }
     else if (!pipesOfEditors(names))
     {
         names.clear();
