@@ -34,3 +34,23 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
 endif()
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_prepared_execution_fixture_tests liberafx_live_preview_fixture_tests liberafx_live_package_tests)
+# #574 step 7: the live preview library, on its own.
+foreach(liberafx_preview_test IN ITEMS trust discovery)
+    set(liberafx_preview_source PreviewTrustTests.cpp)
+    if(liberafx_preview_test STREQUAL "discovery")
+        set(liberafx_preview_source PreviewDiscoveryTests.cpp)
+    endif()
+    add_executable(liberafx_preview_${liberafx_preview_test}_tests tests/Live/Preview/${liberafx_preview_source})
+    target_include_directories(liberafx_preview_${liberafx_preview_test}_tests PRIVATE Source)
+    target_link_libraries(liberafx_preview_${liberafx_preview_test}_tests PRIVATE liberafx_live_preview)
+    add_test(NAME liberafx_preview_${liberafx_preview_test}_tests COMMAND liberafx_preview_${liberafx_preview_test}_tests)
+endforeach()
+if(WIN32)
+    # The same program under the name of the editor, which is what the check of the program looks at.
+    add_executable(liberafx_preview_editor_name_tests tests/Live/Preview/PreviewDiscoveryTests.cpp)
+    target_include_directories(liberafx_preview_editor_name_tests PRIVATE Source)
+    target_link_libraries(liberafx_preview_editor_name_tests PRIVATE liberafx_live_preview)
+    set_target_properties(liberafx_preview_editor_name_tests PROPERTIES OUTPUT_NAME LiberaFx
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/preview-editor-name")
+    add_test(NAME liberafx_preview_editor_name_tests COMMAND liberafx_preview_editor_name_tests editor)
+endif()

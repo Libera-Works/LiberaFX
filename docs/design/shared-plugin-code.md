@@ -89,8 +89,15 @@ removes about 15 %, as the lights showed. Estimated from file sizes and from the
 the editor's questions about assets. The engine calls it once a frame and gives three callbacks: accept a package, find an own asset by name, list own assets.
 Preview motion, quality, distance and Signals come out as plain values, debug lines and statistics as arrays.
 
-*Stays:* the asset search, thumbnails, moving the previewed object.
-*Lines away:* 3,000 Unreal, 1,900 Unity, 1,500 Godot (from the sizes of discovery, session and matching, less what searches assets).
+*The socket stays in the engine* (decided 2026-12-28): Unreal, Unity and Godot each have one with TLS already, and one in the library would bring a new TLS dependency or work on Windows only. The library tells
+the engine to open, send and close, and gets what arrives. The engine shows it the certificate of the connection, and only for the invited one does the access token come out, so no engine can send it unchecked.
+Godot cannot look at that certificate: it asks the editor for it through the pipe, the library checks its fingerprint and that it is alone, and Godot trusts only this one.
+
+*The checks* are in `Core/Source/Live/Preview`, and where the engines differed the strictest one counts: the process named by the pipe serves it, as the same user, and is `LiberaFx.exe` (a pipe given by a test skips only
+the last); whoever serves it cannot act as the engine; one line of at most 4,096 bytes with a valid invitation to this PC; the SHA-256 of the certificate, compared in constant time.
+
+*Stays:* the socket, the asset search, thumbnails, moving the previewed object.
+*Lines away:* 2,500 Unreal, 1,800 Unity, 1,500 Godot (from the sizes of discovery, session and matching, less the socket and what searches assets).
 *Speed:* none in a game. *Danger:* low for games; medium for safety, because the checks of the user, the program and the certificate move, so they move first with their tests.
 *Proof:* the preview tests of the three engines, and one test of the library alone against the real editor.
 
@@ -292,7 +299,7 @@ next step reads, so one after each step, and one where the module changes: each 
 | 4 | 3D fluid, then 2D fluid | in 3 | medium | uses 3 |
 | 5 | GPU step and pools, then topology, Constraints, Point Sets, Fields, draw boxes, metaball surface, one at a time | in 3 | high for the step | uses 3 |
 | 6 | Passes with our shaders: lights and blur together | in 3 | medium | uses 3 |
-| 7 | Live preview library: discovery, session, asset questions | 3,000 / 1,900 / 1,500 | low in a game | **yes**, in a library of its own |
+| 7 | Live preview library: discovery, session, asset questions; the socket stays in the engine | 2,500 / 1,800 / 1,500 | low in a game | **yes**, in a library of its own |
 | 8 | Batches, LOD, order, after #571 | 1,000 / 900 / 1,900 | medium | **yes, before RC** |
 | 9 | Playback object | 1,500 / 1,200 / 1,500 | high | **yes, before RC** |
 | 10 | Unity's mirror generated | 0 / 2,800 / 0 | low | no |

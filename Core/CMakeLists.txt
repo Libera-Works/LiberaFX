@@ -181,6 +181,7 @@ target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/Constraints/LbCpuParticleConstraints.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/Constraints/LbCpuParticleConstrainedPoints.cpp)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/UnityCheck.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Live/Preview/LivePreview.cmake")
 add_library(LiberaRuntimeCore ALIAS liberafx_runtime)
 target_include_directories(liberafx_runtime PUBLIC include)
 target_compile_features(liberafx_runtime PUBLIC cxx_std_${LIBERAFX_CXX_STANDARD})
