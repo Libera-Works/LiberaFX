@@ -67,15 +67,17 @@ namespace LiberaFx.Unity.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             LiberaFxLodViews.Reset();
             var camera = MakeSceneViewCamera();
-            var preview = new LiberaFxUnityWssPreview { SceneCamera = () => camera };
+            var link = new LiberaFxTestPreviewLink();
+            var preview = link.Preview;
+            preview.SceneCamera = () => camera;
             var anchor = new GameObject("Preview anchor");
             try
             {
-                Require(preview.Apply(LiberaFxWssPreviewVerification.Control("{\"type\":\"preview_quality\",\"tier\":2}"), out _, out _),
+                Require(link.Feed(LiberaFxWssPreviewVerification.Control("{\"type\":\"preview_quality\",\"tier\":2}")),
                     label + ": the tier was not taken.");
-                Require(preview.Apply(LiberaFxWssPreviewVerification.Program(1, package), out _, out var diagnostic),
-                    label + ": the program did not play: " + diagnostic);
-                Require(preview.Apply(LiberaFxWssPreviewVerification.Playback(2, 1, 0.1), out _, out _), label + ": playback was not taken.");
+                Require(link.Feed(LiberaFxWssPreviewVerification.Program(1, package)),
+                    label + ": the program did not play: " + link.Live.StatusText);
+                Require(link.Feed(LiberaFxWssPreviewVerification.Playback(2, 1, 0.1)), label + ": playback was not taken.");
                 preview.Tick();
 
                 var instance = preview.Instance(0);
@@ -101,23 +103,23 @@ namespace LiberaFx.Unity.Editor
                 anchor.transform.position = new Vector3(50, 0, 0);
                 preview.Tick();
                 Check(Vector3.Distance(root.position, anchor.transform.position) < 1e-4, label + ": the preview follows the selected GameObject.");
-                Require(preview.Apply(LiberaFxWssPreviewVerification.Program(3, package), out _, out _) &&
-                    preview.Apply(LiberaFxWssPreviewVerification.Playback(4, 3, 0.1), out _, out _), label + ": the second program was not taken.");
+                Require(link.Feed(LiberaFxWssPreviewVerification.Program(3, package)) &&
+                    link.Feed(LiberaFxWssPreviewVerification.Playback(4, 3, 0.1)), label + ": the second program was not taken.");
                 preview.Tick();
                 (red, green, blue) = Count(Capture(camera, label + ".moved"));
                 Check(red == 0 && green == 0 && blue == 0,
                     $"{label}, placed at a GameObject 50 m aside: nothing in view (red {red} green {green} blue {blue}).");
 
                 preview.PlaceAt(null);
-                Require(preview.Apply(LiberaFxWssPreviewVerification.Program(5, package), out _, out _) &&
-                    preview.Apply(LiberaFxWssPreviewVerification.Playback(6, 5, 0.1), out _, out _), label + ": the third program was not taken.");
+                Require(link.Feed(LiberaFxWssPreviewVerification.Program(5, package)) &&
+                    link.Feed(LiberaFxWssPreviewVerification.Playback(6, 5, 0.1)), label + ": the third program was not taken.");
                 preview.Tick();
                 (red, _, _) = Count(Capture(camera, label + ".back"));
                 Check(preview.Root.position == Vector3.zero && red > MinimumPixels, $"{label}, World origin again: red draws ({red}).");
             }
             finally
             {
-                preview.Dispose();
+                link.Dispose();
                 Object.DestroyImmediate(anchor);
             }
             var left = 0;

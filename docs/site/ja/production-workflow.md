@@ -210,6 +210,8 @@ Unity の **Tools → LiberaFx → Preview → Connect to LIBERA FX** を開き�
 ウィンドウの **Connect to LIBERA FX** を押します。Windows ではこの PC で動いている LIBERA FX を見つけて接続します。
 LIBERA FX を複数開いているときは **Select LIBERA FX** で選びます。
 **Connect on startup** をオンにすると、Unity エディターの起動時に接続し直します。
+接続が切れると、1 秒から 16 秒まで間隔を延ばしながら、最大 5 回つなぎ直します。相手は同じエディターだけで、確認も毎回すべて行います。
+**Disconnect** を押した後は、勝手に接続しません。
 手動接続（ほかのプラットフォームでも。[対応プラットフォーム](#platform-scope)を参照）は、
 **Advanced: Paste Connection** を開き、LIBERA FX の **ウィンドウ → プレビュー接続 → 手動接続用の情報をコピー** を実行してから、
 **Paste Connection**、**Connect** の順に押します。

@@ -3,6 +3,7 @@
 // This test reads those numbers from the C# files and compares them with sizeof, without Unity.
 // A size check that is new in C#: name its C struct in kStructs below.
 #include <liberafx/LiberaFX.h>
+#include <liberafx/LivePreview.h>
 
 #include "../TestCheck.h"
 
@@ -48,7 +49,7 @@ const Struct kStructs[] = {
     SAME_NAME(Fluid2DUniforms), SAME_NAME(Fluid3DNodes), SAME_NAME(FluidGridKey),
     SAME_NAME(Fluid3DLight), SAME_NAME(Fluid3DSceneLight), SAME_NAME(Fluid3DLightPlan),
     SAME_NAME(Fluid3DDrawView), SAME_NAME(Fluid3DDraw), SAME_NAME(FluidGridPoolStatistics),
-    SAME_NAME(PreviewFrame), SAME_NAME(PreviewAdapter), SAME_NAME(PreviewClock), SAME_NAME(PreviewStep), SAME_NAME(PreviewInvitation),
+    SAME_NAME(PreviewClock), SAME_NAME(PreviewStep),
     SAME_NAME(ProceduralResource), SAME_NAME(AdapterScope), SAME_NAME(RibbonCamera),
     SAME_NAME(TopologyComputeFrame), SAME_NAME(TopologyComputeReadback), SAME_NAME(TopologyComputeExecutor),
     SAME_NAME(InstanceOptions), SAME_NAME(PreparedCacheStats), SAME_NAME(ParticleSpriteAnimationInfo),
@@ -64,6 +65,15 @@ const Struct kStructs[] = {
     {"LiberaProceduralVertex", sizeof(LiberaProceduralModelVertex)},
     {"LiberaFxTopologyStatus", sizeof(LiberaTopologyStatus)},
     {"MathDeterminismReport", sizeof(LiberaMathDeterminismReport)},
+    // LiberaFxLivePreviewNative.cs, the library of the editor
+    {"Settings", sizeof(LiberaLivePreviewSettings)},
+    {"Counter", sizeof(LiberaLivePreviewCounter)},
+    {"Group", sizeof(LiberaLivePreviewGroup)},
+    {"Box", sizeof(LiberaLivePreviewBox)},
+    {"Statistics", sizeof(LiberaLivePreviewStatistics)},
+    {"Status", sizeof(LiberaLivePreviewStatus)},
+    {"Candidate", sizeof(LiberaLivePreviewCandidate)},
+    {"Engine", sizeof(LiberaLivePreviewEngine)},
 };
 #undef SAME_NAME
 

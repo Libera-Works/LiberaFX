@@ -8,12 +8,14 @@ using UnityEngine;
 
 namespace LiberaFx.Unity.Editor
 {
-    // #237 one-button connect: a test pipe stands in for the LIBERA FX editor's discovery pipe (an override name, so
-    // the LiberaFx.exe image check is skipped as on Unreal). Discovery finds it through the override variable, reads
-    // the invitation, and the window takes it; a pipe that answers nothing or garbage is no candidate; a bad
-    // override name is refused.
+    // #237 one-button connect: a test pipe stands in for the LIBERA FX editor's discovery pipe (a name of a test, so the program
+    // is not checked). The live preview finds it through the override variable, reads the invitation and opens the socket with it;
+    // another certificate gets no token and ends the attempt; a pipe that is not there and a bad name are reported. How the
+    // editor's process is checked is tested in Core (PreviewTrustTests.cs, PreviewDiscoveryTests.cs).
     public static class LiberaFxPreviewDiscoveryVerification
     {
+        private const string Prefix = "LiberaFX.Preview.";
+
         public static void Run()
         {
             if (Environment.OSVersion.Platform != PlatformID.Win32NT)
@@ -21,12 +23,8 @@ namespace LiberaFx.Unity.Editor
                 Debug.Log("LIBERA-SKIP {platform:windows} local discovery is Windows-only"); // #280: the runner counts it as SKIP
                 return;
             }
-            var token = new string('a', 64);
-            var fingerprint = new string('b', 64);
-            var invitation = "{\"type\":\"liberafx_preview_connection\",\"version\":1,\"host\":\"127.0.0.1\",\"port\":19431," +
-                "\"accessToken\":\"" + token + "\",\"certificateFingerprint\":\"" + fingerprint + "\"}";
-            var name = LiberaFxPreviewDiscovery.Prefix + System.Diagnostics.Process.GetCurrentProcess().Id + ".unity-test." +
-                Guid.NewGuid().ToString("N");
+            var invitation = LiberaFxTestPreviewLink.Invitation(port: 19431);
+            var name = Prefix + System.Diagnostics.Process.GetCurrentProcess().Id + ".unity-test." + Guid.NewGuid().ToString("N");
             var previous = Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_DISCOVERY_PIPE");
             using (var stop = new CancellationTokenSource())
             {
@@ -34,30 +32,38 @@ namespace LiberaFx.Unity.Editor
                 try
                 {
                     Environment.SetEnvironmentVariable("LIBERAFX_PREVIEW_DISCOVERY_PIPE", name);
-                    Require(LiberaFxPreviewDiscovery.OverridePipe() == name, "The override pipe variable is not read.");
-                    var found = LiberaFxPreviewDiscovery.Discover(LiberaFxPreviewDiscovery.OverridePipe(), out var error);
-                    Require(found.Count == 1 && found[0].pipe == name && found[0].invitation == invitation,
-                        "Discovery did not find the test pipe's invitation: " + error);
+                    Require(LiberaFxUnityResourceIdentityConnection.TestPipe() == name, "The override pipe variable is not read.");
+                    using (var link = new LiberaFxTestPreviewLink(new LiberaFxTestPreviewLink.StandIn()))
+                    {
+                        link.Address = null;
+                        Find(link, LiberaFxUnityResourceIdentityConnection.TestPipe());
+                        Require(link.Live.CurrentState == LiberaFxLivePreview.State.Connecting &&
+                            link.Address == "127.0.0.1:19431/preview?protocol=3&unityPackagePreview=1",
+                            "The invitation of the test pipe was not used: " + link.Address + ", " + link.Live.StatusText);
+                        Require(link.Live.CheckCertificate(link.SocketId, new byte[] { (byte)'a', (byte)'b', (byte)'d' }) == null &&
+                            !link.Live.SocketOpened(link.SocketId), "Another certificate got the token.");
+                        link.Live.Tick(0);
+                        Require(link.Live.CurrentState == LiberaFxLivePreview.State.Disconnected &&
+                            link.Live.LastProblem == LiberaFxLivePreview.Problem.WrongCertificate, "Another certificate: " + link.Live.StatusText);
+
+                        Find(link, Prefix + "missing." + Guid.NewGuid().ToString("N"));
+                        Require(link.Live.LastProblem == LiberaFxLivePreview.Problem.NoEditor, "A missing pipe: " + link.Live.StatusText);
+                        Find(link, "Other.Pipe");
+                        Require(link.Live.LastProblem == LiberaFxLivePreview.Problem.BadTestPipe, "A bad override name: " + link.Live.StatusText);
+                    }
                     var window = ScriptableObject.CreateInstance<LiberaFxUnityResourceIdentityConnection>();
                     try
                     {
-                        Require(window.ApplyInvitation(found[0].invitation) &&
-                            window.Endpoint == "wss://127.0.0.1:19431/preview?protocol=3" && window.Fingerprint == fingerprint,
-                            "The window did not take the discovered invitation.");
-                        Require(!window.ApplyInvitation("{\"type\":\"other\"}"), "A wrong invitation was taken.");
+                        Require(window.ApplyInvitation(invitation) && window.Endpoint == "wss://127.0.0.1:19431/preview?protocol=3" &&
+                            window.Fingerprint == LiberaFxTestPreviewLink.Fingerprint, "The window did not take the invitation.");
+                        Require(!window.ApplyInvitation("{\"type\":\"other\"}") && !window.ApplyInvitation("other"), "A wrong invitation was taken.");
+                        Require(!window.Connect("{\"type\":\"liberafx_preview_connection\",\"port\":1}", true) && !window.IsConnecting,
+                            "An incomplete invitation was used.");
                     }
                     finally
                     {
                         UnityEngine.Object.DestroyImmediate(window);
                     }
-                    var none = LiberaFxPreviewDiscovery.Discover(LiberaFxPreviewDiscovery.Prefix + "missing." + Guid.NewGuid().ToString("N"), out error);
-                    Require(none.Count == 0 && !string.IsNullOrEmpty(error), "A missing pipe gave a candidate.");
-                    var refused = LiberaFxPreviewDiscovery.Discover("Other.Pipe", out error);
-                    Require(refused.Count == 0 && error.Contains("override"), "A bad override name was not refused.");
-                    Require(LiberaFxPreviewDiscovery.TryProcessId(LiberaFxPreviewDiscovery.Prefix + "1234", out var id) && id == 1234 &&
-                        !LiberaFxPreviewDiscovery.TryProcessId(LiberaFxPreviewDiscovery.Prefix + "0123", out _) &&
-                        !LiberaFxPreviewDiscovery.TryProcessId("LiberaFX.Debug.1234", out _),
-                        "Discovery pipe names are not parsed like Unreal's.");
                 }
                 finally
                 {
@@ -68,6 +74,16 @@ namespace LiberaFx.Unity.Editor
                 }
             }
             Debug.Log("LiberaFxPreviewDiscoveryVerification PASS");
+        }
+
+        private static void Find(LiberaFxTestPreviewLink link, string pipe)
+        {
+            link.Live.Discover(pipe);
+            for (var wait = 0; wait < 500 && link.Live.CurrentState == LiberaFxLivePreview.State.Searching; ++wait)
+            {
+                link.Live.Tick(0.01);
+                Thread.Sleep(10);
+            }
         }
 
         // Answers the invitation request line, as the LIBERA FX editor's PreviewDiscoveryPipe does.
@@ -87,7 +103,7 @@ namespace LiberaFx.Unity.Editor
                             line.Append((char)one[0]);
                             if (one[0] == '\n') break;
                         }
-                        if (line.ToString() == LiberaFxPreviewDiscovery.Request)
+                        if (line.ToString() == "liberafx_preview_connection\n")
                         {
                             var bytes = Encoding.UTF8.GetBytes(reply);
                             await pipe.WriteAsync(bytes, 0, bytes.Length, cancellation);

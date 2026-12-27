@@ -221,7 +221,9 @@ connection with rendering off only serves resources.
 Click **Connect to LIBERA FX** in the window. On Windows it finds LIBERA FX
 running on this PC and connects; with several LIBERA FX editors open, choose one
 with **Select LIBERA FX**. **Connect on startup** reconnects when the Unity
-editor starts. Manual fallback (and other platforms, see
+editor starts. A lost connection is tried again up to five times, with pauses from
+1 to 16 seconds, always to the same editor and with all checks again; after
+**Disconnect** nothing connects by itself. Manual fallback (and other platforms, see
 [platform scope](#platform-scope)): open **Advanced: Paste Connection**, use
 **Window → Preview connections → Copy manual connection information** in LIBERA FX,
 click **Paste Connection**, then **Connect**.

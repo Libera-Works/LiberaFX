@@ -222,7 +222,7 @@ namespace LiberaFx.Unity.Editor
                 Require(warnings == 1 && warning.Contains("'Shot'") && warning.Contains("limit of " + limit + " live instances") &&
                     warning.Contains("Max Active Per Template") && warning.Contains("maxActivePerTemplate"),
                     "One warning with the group, the limit and the setting, got " + warnings + ": " + warning);
-                var statistics = LiberaFxPreviewStatistics.Build(new[] { component }, 7);
+                var statistics = LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 7);
                 Require(statistics.Contains("\"groups\":[{\"id\":\"" + groups[0].Id +
                     "\",\"name\":\"Shot\",\"rejected\":8,\"limit\":" + limit + ",\"memory\":false}]}"),
                     "The preview's message carries the group: " + statistics);

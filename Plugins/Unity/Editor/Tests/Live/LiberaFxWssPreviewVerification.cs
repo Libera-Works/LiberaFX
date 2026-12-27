@@ -8,10 +8,12 @@ using Object = UnityEngine.Object;
 
 namespace LiberaFx.Unity.Editor
 {
-    // #145 desktop preview (LiberaFxUnityWssPreview), driven with the editor's frames:
+    // #145 desktop preview (LiberaFxUnityWssPreview), driven with the editor's frames through Core's live preview library
+    // (LiberaFxTestPreviewLink):
     // - the tier sent before a program is in effect for the first spawns (AuthoredQuality fails with no tier);
     // - Editor Send is a control frame outside the frame sequence: Playback after it builds on the Program, and a
     //   Playback that does not fit asks the editor once for a fresh program;
+    // - a package that is none ends the effect and not the connection;
     // - the tier belongs to the preview's effect only: a normal component keeps the project's mapping, during the
     //   preview and after it.
     public static class LiberaFxWssPreviewVerification
@@ -24,35 +26,40 @@ namespace LiberaFx.Unity.Editor
             Require(Path.IsPathRooted(directory ?? ""), "Set LIBERAFX_QUALITY_FIXTURE_DIR to the compiler-produced quality fixtures.");
             var ids = JsonUtility.FromJson<QualityIds>(File.ReadAllText(Path.Combine(directory, "AuthoredQuality.json")));
             var package = File.ReadAllBytes(Path.Combine(directory, "AuthoredQuality.lfxp"));
-            var preview = new LiberaFxUnityWssPreview();
-            try
+            SignalsKeepTheirIds();
+            using (var link = new LiberaFxTestPreviewLink())
             {
-                Require(preview.Apply(Control("{\"type\":\"preview_quality\",\"tier\":2}"), out _, out _) && preview.QualityTier == 2,
+                var preview = link.Preview;
+                Require(link.Sent.Count == 1 && link.Sent[0].Contains("\"capabilities\":[\"unityPackagePreview\",\"assets\",\"resourceIdentity\",\"statistics\"]"),
+                    "The greeting does not say what this preview takes: " + string.Join(" ", link.Sent));
+                Require(link.Feed(Control("{\"type\":\"preview_quality\",\"tier\":2}")) && preview.QualityTier == 2,
                     "The preview did not keep the tier sent before its program.");
-                Require(preview.Apply(Program(1, package), out var acknowledged, out var diagnostic) && acknowledged == 1,
-                    "The preview did not play the program: " + diagnostic);
+                Require(link.Feed(Program(1, package)) && link.Acknowledged(1), "The preview did not play the program: " + link.Live.StatusText);
                 var effect = preview.PreviewObject.GetComponent<LiberaFxEffect>();
                 Require(effect.PreviewQualityTier == 2, "The preview's effect did not take the tier.");
                 Require(Quality(effect, ids) == 1, "The first spawns did not run at the tier sent before the program (High).");
                 Require(NormalComponentQuality(package, ids) == 0,
                     "A normal component took the preview's tier instead of its project mapping (Low).");
 
-                Require(preview.Apply(Control("{\"type\":\"unity_preview_signals\",\"requests\":[]}"), out _, out _),
-                    "Editor Send was refused.");
-                Require(preview.Apply(Playback(3, 1, 0.05), out _, out _) && !preview.TakeResyncRequest(),
-                    "Playback after Editor Send did not build on the program.");
-                Require(!preview.Apply(Playback(5, 4, 0.1), out _, out _) && preview.TakeResyncRequest() &&
-                    !preview.Apply(Playback(6, 5, 0.1), out _, out _) && !preview.TakeResyncRequest(),
+                Require(link.Feed(Playback(3, 1, 0.05)) && !link.AskedForPackage, "Playback did not build on the program.");
+                Require(link.Feed(Playback(5, 4, 0.1)) && link.AskedForPackage && link.Feed(Playback(6, 5, 0.1)) && !link.AskedForPackage,
                     "A Playback that does not fit must ask for a fresh program once.");
-                Require(preview.Apply(Program(7, package), out acknowledged, out _) && acknowledged == 7 &&
-                    preview.Apply(Playback(8, 7, 0.05), out _, out _), "A fresh program did not resume the preview.");
+                Require(link.Feed(Program(7, package)) && link.Acknowledged(7) && link.Feed(Playback(8, 7, 0.05)) && !link.AskedForPackage,
+                    "A fresh program did not resume the preview.");
+
+                // A package that is none ends the effect and not the connection; the next one plays again.
+                Require(!link.Feed(Program(9, new byte[] { 1, 2, 3 })) && !link.Acknowledged(9) && !preview.PreviewObject &&
+                    link.Live.CurrentState == LiberaFxLivePreview.State.Connected && link.Live.StatusText.Contains("could not apply the package"),
+                    "A broken package: " + link.Live.StatusText);
+                Require(link.Feed(Playback(10, 9, 0.1)) == false && !link.AskedForPackage, "A broken package must not be asked for again.");
+                Require(link.Feed(Program(11, package)) && link.Acknowledged(11) && link.Feed(Playback(12, 11, 0.05)), "The preview did not recover.");
 
                 // #179 preview motion: three owner matrices -> three instances of the same package at the same time,
                 // each placed by its own matrix (row-major, column vectors; the second turned a quarter around Y).
                 var moved = new double[] { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
                 var turned = new double[] { 0, 0, 1, 2, 0, 1, 0, 0.5, -1, 0, 0, -3, 0, 0, 0, 1 };
                 var matrices = string.Join(",", moved.Concat(turned).Concat(moved).Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-                Require(preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[" + matrices + "]}"), out _, out _) &&
+                Require(link.Feed(Control("{\"type\":\"preview_motion\",\"matrices\":[" + matrices + "]}")) &&
                     preview.InstanceCount == 3, "Three preview matrices did not give three instances.");
                 Require(Enumerable.Range(0, 3).All(index => Math.Abs(preview.Instance(index).EffectTime - preview.Instance(0).EffectTime) < 1e-6) &&
                     preview.Instance(1).EffectTime > 0.04, "The instances do not play at the preview time.");
@@ -61,24 +68,21 @@ namespace LiberaFx.Unity.Editor
                     Vector3.Distance(placed.localPosition, new Vector3(2, 0.5f, -3)) < 1e-5 &&
                     Vector3.Distance(placed.forward, Vector3.right) < 1e-5,
                     "Every instance did not get its own matrix (position and rotation).");
-                Require(preview.Apply(Playback(9, 8, 0.1), out _, out _) &&
+                Require(link.Feed(Playback(13, 12, 0.1)) &&
                     Enumerable.Range(0, 3).All(index => Math.Abs(preview.Instance(index).EffectTime - 0.1) < 1e-6),
                     "The instances did not follow the editor time.");
-                Require(preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[" +
-                    string.Join(",", moved.Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]}"), out _, out _) &&
+                Require(link.Feed(Control("{\"type\":\"preview_motion\",\"matrices\":[" +
+                    string.Join(",", moved.Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]}")) &&
                     preview.InstanceCount == 1, "One matrix did not remove the copies.");
-                Require(!preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,1,1]}"), out _, out _),
-                    "A matrix whose last row is not 0 0 0 1 was accepted.");
-            }
-            finally
-            {
-                preview.Dispose();
+                Require(!link.Feed(Control("{\"type\":\"preview_motion\",\"matrices\":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,1,1]}")) &&
+                    link.Live.LastProblem == LiberaFxLivePreview.Problem.BadMessage && !preview.PreviewObject,
+                    "A matrix whose last row is not 0 0 0 1 must end the connection.");
             }
             Require(NormalComponentQuality(package, ids) == 0,
                 "After the preview closed, a normal component still ran at the preview's tier.");
             PreviewCopiesShareWorldFields();
             WarmupKeepsTheEditorTime();
-            Debug.Log("PASS WssPreview: tier before program, Editor Send keeps the frame sequence, resync once, tier per preview, " +
+            Debug.Log("PASS WssPreview: tier before program, resync once, a broken package leaves the connection, tier per preview, " +
                 "preview motion instances sharing World Fields, Effect Warmup.");
         }
 
@@ -87,22 +91,18 @@ namespace LiberaFx.Unity.Editor
         private static void WarmupKeepsTheEditorTime()
         {
             var package = File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_FIXTURES"), "warmup.lfxp"));
-            var preview = new LiberaFxUnityWssPreview();
-            try
+            using (var link = new LiberaFxTestPreviewLink())
             {
-                Require(preview.Apply(Program(1, package), out _, out var diagnostic), "The preview with a Warmup did not play: " + diagnostic);
+                var preview = link.Preview;
+                Require(link.Feed(Program(1, package)), "The preview with a Warmup did not play: " + link.Live.StatusText);
                 ulong sequence = 1;
                 foreach (var time in new[] { 0.05, 0.1, 0.3, 0.2 })
                 {
-                    Require(preview.Apply(Playback(++sequence, sequence - 1, time), out _, out _), $"The preview with a Warmup did not follow to {time}.");
+                    Require(link.Feed(Playback(++sequence, sequence - 1, time)), $"The preview with a Warmup did not follow to {time}.");
                     CatchUp(preview);
                     Require(Math.Abs(preview.Instance(0).EffectTime - 3.5 - time) < 1e-6,
                         $"With a Warmup of 3.5 s the preview shows {preview.Instance(0).EffectTime} at {time}.");
                 }
-            }
-            finally
-            {
-                preview.Dispose();
             }
         }
 
@@ -116,18 +116,18 @@ namespace LiberaFx.Unity.Editor
             Require(Path.IsPathRooted(directory ?? ""), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES to the compiler-produced World Field fixtures.");
             var package = File.ReadAllBytes(Path.Combine(directory, "preview-wind.lfxp"));
             var leaf = new NativeSignal(File.ReadAllText(Path.Combine(directory, "preview-wind.txt")).Trim()).Id;
-            var preview = new LiberaFxUnityWssPreview();
-            try
+            using (var link = new LiberaFxTestPreviewLink())
             {
-                Require(preview.Apply(Program(1, package), out _, out var diagnostic), "The wind preview did not play: " + diagnostic);
-                Require(preview.Apply(Playback(2, 1, 0.1), out _, out _), "The wind preview did not follow the editor time.");
+                var preview = link.Preview;
+                Require(link.Feed(Program(1, package)), "The wind preview did not play: " + link.Live.StatusText);
+                Require(link.Feed(Playback(2, 1, 0.1)), "The wind preview did not follow the editor time.");
                 CatchUp(preview);
                 var alone = WindY(preview.Instance(0), leaf);
                 Debug.Log("OBS WssPreview wind, one instance: " + alone);
                 Require(Math.Abs(alone - 3) < 1e-5, "One instance reads " + alone + ", not its own wind (3).");
                 var apart = new double[] { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
-                Require(preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[" +
-                    string.Join(",", apart.Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]}"), out _, out _) &&
+                Require(link.Feed(Control("{\"type\":\"preview_motion\",\"matrices\":[" +
+                    string.Join(",", apart.Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]}")) &&
                     preview.InstanceCount == 2, "Two preview matrices did not give two instances.");
                 CatchUp(preview);
                 var first = WindY(preview.Instance(0), leaf);
@@ -141,9 +141,18 @@ namespace LiberaFx.Unity.Editor
                 Require(Math.Abs(first - 6) < 1e-5 && Math.Abs(second - 6) < 1e-5,
                     "Two instances read " + first + " / " + second + ", not both winds (6).");
             }
-            finally
+        }
+
+        // Editor Send: the ids reach the effect as they were sent, in their order.
+        private static void SignalsKeepTheirIds()
+        {
+            var effect = new LiberaFxTestPreviewLink.StandIn();
+            using (var link = new LiberaFxTestPreviewLink(effect))
             {
-                preview.Dispose();
+                const string first = "00112233-4455-6677-8899-aabbccddeeff", second = "ffeeddcc-bbaa-9988-7766-554433221100";
+                Require(link.Feed(Program(1, new byte[] { 1 }), Control("{\"type\":\"unity_preview_signals\",\"requests\":[{\"nodeId\":\"" + first +
+                    "\"},{\"nodeId\":\"" + second + "\"}]}"), Playback(2, 1, 0.1)) && !link.AskedForPackage, "Editor Send broke the connection.");
+                Require(string.Join(" ", effect.Signals) == first + " " + second, "Editor Send fired " + string.Join(" ", effect.Signals));
             }
         }
 

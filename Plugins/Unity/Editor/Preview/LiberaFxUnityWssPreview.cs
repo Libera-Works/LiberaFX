@@ -8,7 +8,8 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    internal sealed class LiberaFxUnityWssPreview : IDisposable, ILiberaFxPreviewTarget
+    /// <summary>The effect that a live preview shows, in the Scene view. LiberaFxLivePreview says what to do.</summary>
+    internal sealed class LiberaFxUnityWssPreview : IDisposable, ILiberaFxPreviewEffect
     {
         private const int MaxCatchupStepsPerFrame = 60;
         private const double MaxCatchupMilliseconds = 8.0;
@@ -25,7 +26,7 @@ namespace LiberaFx.Unity
         private readonly System.Collections.Generic.List<LiberaFxEffect> copies =
             new System.Collections.Generic.List<LiberaFxEffect>();
         private Matrix4x4[] instanceMatrices = { Matrix4x4.identity };
-        private readonly LiberaFxPreviewClient client = new LiberaFxPreviewClient();
+        private NativePreviewClock clock; // the editor's time went back: start again
         // #179 the instances step together in one effect world, so they write and read World Fields together.
         private readonly LiberaFxPreviewWorld world = new LiberaFxPreviewWorld();
         private readonly System.Collections.Generic.List<LiberaFxEffect> stepping =
@@ -34,15 +35,15 @@ namespace LiberaFx.Unity
         // #109/#145: the editor's tier preview, -1 = the project's mapping. Only this preview's effect uses it, and the
         // editor sends it before a program, so the first spawns already run at it.
         private int qualityTier = -1;
-        // A frame the sequence cursor could not place: ask the editor once for a fresh program (as Unreal and Godot do).
-        private bool resyncWanted;
-        private bool resyncSent;
+        private LiberaFxPreviewStatistics stopped; // what the effect told when an error ended it; it is gone since then
+        private bool stoppedNow;
 
         internal GameObject PreviewObject => effect ? effect.gameObject : null;
         internal int InstanceCount => effect ? 1 + copies.Count : 0;
         internal LiberaFxEffect Instance(int index) => index == 0 ? effect : copies[index - 1];
-        /// <summary>#263: the "statistics" message for the effect and its copies, or null when nothing plays.</summary>
-        internal string StatisticsMessage(ulong programSequence) => LiberaFxPreviewStatistics.Build(Instances(), programSequence, failedStart, drawBoxes);
+        /// <summary>#263: what the editor hears about the effect and its copies.</summary>
+        public LiberaFxPreviewStatistics Statistics => stopped ?? LiberaFxPreviewStatistics.Read(Instances(), failedStart, drawBoxes);
+        public string Error { get; private set; }
         private LiberaGpuDrawBoxes drawBoxes; // #413: of this program, over all its replays
         private string failedStart; // #445: the report of an effect that stopped in its first step
         internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && effect.SteppedSeconds + 1e-6 < targetTime;
@@ -79,14 +80,39 @@ namespace LiberaFx.Unity
         /// Every editor update while connected: follow the placement, take the Scene view camera, step toward the
         /// preview time and repaint the Scene views, so the effect plays without entering Play mode.
         /// </summary>
-        internal void Tick()
+        public void Tick()
         {
             if (!effect) return;
             FollowPlacement();
             var camera = SceneCamera?.Invoke();
             foreach (var instance in Instances()) instance.EffectCameraOverride = camera;
-            StepTowardTarget();
+            Try(StepTowardTarget);
             SceneView.RepaintAll();
+        }
+
+        public bool TakeStopped()
+        {
+            var now = stoppedNow;
+            stoppedNow = false;
+            return now;
+        }
+
+        // An error ends the effect, not the connection: the next package plays again.
+        private bool Try(Action action, string message = "Unity preview stopped: ")
+        {
+            try
+            {
+                action();
+                return true;
+            }
+            catch (Exception error)
+            {
+                stopped = LiberaFxPreviewStatistics.Read(Instances(), failedStart, drawBoxes);
+                stoppedNow = true;
+                Clear();
+                Error = message + error.Message;
+                return false;
+            }
         }
 
         private void FollowPlacement()
@@ -98,161 +124,102 @@ namespace LiberaFx.Unity
             foreach (var instance in Instances()) instance.SynchronizeOwnerTransform();
         }
 
-        /// <summary>
-        /// One preview message. Core decodes it, its sequence cursor drops stale frames, and libera_preview_dispatch
-        /// hands program, playback and scene frames to this preview (ILiberaFxPreviewTarget); control frames are Unity's.
-        /// </summary>
-        internal bool Apply(byte[] frame, out ulong acknowledgement, out string diagnostic)
+        // ---- What the live preview library asks for ----
+
+        /// <summary>A Unity package's payload: "LFXU", the byte count of the binding metadata (int32), the metadata (UTF-8 JSON) and
+        /// the package. False: nothing plays, and Error says why.</summary>
+        public bool AcceptPackage(byte[] payload, bool playing, double timeSeconds)
         {
-            acknowledgement = 0;
-            diagnostic = null;
-            switch (client.Handle(frame, this, out var message))
+            Error = failedStart = null;
+            stopped = null;
+            var plays = Try(() =>
             {
-                case LiberaFxPreviewOutcome.Control:
-                    return ApplyControl(message.text);
-                case LiberaFxPreviewOutcome.CompileError:
-                    Clear();
-                    diagnostic = message.text;
-                    return false;
-                case LiberaFxPreviewOutcome.Applied:
-                    break;
-                case LiberaFxPreviewOutcome.Resync:
-                    // Playback that does not build on the frame Unity holds (scene commands are not frames of the sequence).
-                    if (!resyncSent && message.kind == NativePreview.FramePlayback) resyncWanted = true;
-                    return false;
-                default:
-                    return false;
-            }
-            if (message.kind == NativePreview.FrameProgram) resyncSent = false;
-            if (message.kind == NativePreview.FrameScene) return true;
-            var target = message.timeSeconds;
-            if (target < 0)
-            {
-                throw new InvalidOperationException("Unity preview requires a finite non-negative playback time.");
-            }
-            // The preview clock: the editor went back in time, so the host restarts before stepping toward it.
-            if (client.NeedsRestart(target, effect ? effect.SteppedSeconds : 0, message.playing) &&
-                message.kind != NativePreview.FrameProgram)
-            {
+                if (payload.Length <= 8 || payload[0] != 'L' || payload[1] != 'F' || payload[2] != 'X' || payload[3] != 'U')
+                    throw new InvalidOperationException("This is not a package for Unity.");
+                var size = BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4));
+                if (size <= 0 || size > 1024 * 1024 || size >= payload.Length - 8)
+                    throw new InvalidOperationException("Invalid Unity preview binding metadata.");
+                Clear();
+                bindings = LiberaFxUnityResourceIdentityAdapter.CreatePreviewBindings(Encoding.UTF8.GetString(payload, 8, size));
+                package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+                package.hideFlags = HideFlags.HideAndDontSave;
+                package.SetPackageBytes(payload.AsSpan(8 + size).ToArray());
+                drawBoxes = new LiberaGpuDrawBoxes();
                 Restart();
-            }
-            targetTime = target;
-            StepTowardTarget();
-            acknowledgement = message.kind == NativePreview.FrameProgram ? message.sequence : 0;
-            return true;
+                clock = default;
+                NativePreview.TimeStep(ref clock, timeSeconds, effect.SteppedSeconds, playing);
+                targetTime = timeSeconds;
+                StepTowardTarget();
+            }, "Unity preview could not apply the package: ");
+            stoppedNow = false; // the library sends the report of a refused package by itself
+            return plays;
         }
 
-        /// <summary>True once per lost frame sequence: the caller sends {"type":"resync"} to the editor.</summary>
-        internal bool TakeResyncRequest()
+        /// <summary>The editor's time. When it went back, the effect starts again and follows from the beginning.</summary>
+        public void SetPlayback(bool playing, double timeSeconds)
         {
-            if (!resyncWanted) return false;
-            resyncWanted = false;
-            resyncSent = true;
-            return true;
+            if (!effect) return;
+            Try(() =>
+            {
+                if (NativePreview.TimeStep(ref clock, timeSeconds, effect.SteppedSeconds, playing).needsRestart != 0) Restart();
+                targetTime = timeSeconds;
+                StepTowardTarget();
+            });
         }
 
-        private bool ApplyControl(string json)
-        {
-            var control = JsonUtility.FromJson<PreviewControl>(json);
-            if (control?.type == "preview_motion")
-            {
-                var lanes = control.matrices;
-                if (lanes == null || lanes.Length == 0 || lanes.Length % 16 != 0 || lanes.Length > 16 * 64 ||
-                    Array.Exists(lanes, lane => double.IsNaN(lane) || double.IsInfinity(lane) || Math.Abs(lane) > 1000))
-                    return false;
-                var matrices = new Matrix4x4[lanes.Length / 16];
-                for (var index = 0; index < matrices.Length; index++)
-                {
-                    var matrix = new Matrix4x4();
-                    for (var row = 0; row < 4; row++)
-                        for (var column = 0; column < 4; column++)
-                            matrix[row, column] = (float)lanes[index * 16 + row * 4 + column];
-                    if (matrix.GetRow(3) != new Vector4(0, 0, 0, 1)) return false;
-                    matrices[index] = matrix;
-                }
-                var recreate = matrices.Length != instanceMatrices.Length;
-                instanceMatrices = matrices;
-                if (recreate && effect && package)
-                {
-                    // Every instance starts the package again and catches up to the preview time together.
-                    Restart();
-                    StepTowardTarget();
-                }
-                else PlaceInstances();
-                return true;
-            }
-            if (control?.type == "preview_quality")
-            {
-                // #109 editor tier preview: -1 returns to the project's quality mapping.
-                if (control.tier < -1 || control.tier > 4) return false;
-                qualityTier = control.tier;
-                foreach (var instance in Instances()) instance.PreviewQualityTier = qualityTier;
-                return true;
-            }
-            if (control?.type == "preview_lod_distance")
-            {
-                // #146/#185 editor LOD preview: a fixed distance in metres for every camera, -1 = Auto.
-                if (double.IsNaN(control.distance) || double.IsInfinity(control.distance) || (control.distance < 0 && control.distance != -1))
-                    return false;
-                LiberaFxLodViews.DistanceOverride = control.distance;
-                return true;
-            }
-            if (control?.type == "unity_preview_signals")
-            {
-                if (effect && control.requests != null)
-                {
-                    foreach (var req in control.requests)
-                    {
-                        if (req != null && !string.IsNullOrEmpty(req.nodeId))
-                            foreach (var instance in Instances()) instance.DispatchSignal(req.nodeId);
-                    }
-                }
-                return true;
-            }
-            if (control?.type != "preview_reset") return false;
-            Clear();
-            instanceMatrices = new[] { Matrix4x4.identity };
-            client.Reset();
-            return true;
-        }
-
-        // A Unity program frame's payload: "LFXU", the binding metadata's byte count (int32), the metadata (UTF-8 JSON)
-        // and the package bytes.
-        NativeResult ILiberaFxPreviewTarget.LoadPackage(byte[] payload, bool playing, double playbackRate)
-        {
-            if (payload.Length <= 8 || payload[0] != 'L' || payload[1] != 'F' || payload[2] != 'X' || payload[3] != 'U')
-                return NativeResult.InvalidBinary;
-            var size = BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4));
-            if (size <= 0 || size > 1024 * 1024 || size >= payload.Length - 8)
-            {
-                throw new InvalidOperationException("Invalid Unity preview binding metadata.");
-            }
-            Clear();
-            bindings = LiberaFxUnityResourceIdentityAdapter.CreatePreviewBindings(Encoding.UTF8.GetString(payload, 8, size));
-            package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
-            package.hideFlags = HideFlags.HideAndDontSave;
-            package.SetPackageBytes(payload.AsSpan(8 + size).ToArray());
-            drawBoxes = new LiberaGpuDrawBoxes();
-            Restart();
-            client.ResetClock();
-            return NativeResult.Ok;
-        }
-
-        NativeResult ILiberaFxPreviewTarget.SetPlayback(bool playing, double playbackRate) =>
-            effect ? NativeResult.Ok : NativeResult.NotReady;
-
-        NativeResult ILiberaFxPreviewTarget.ApplyParameterDelta(byte[] json)
+        public NativeResult ApplyParameters(byte[] json)
         {
             if (!effect) return NativeResult.NotReady;
+            var result = NativeResult.Ok;
             foreach (var instance in Instances())
             {
-                var result = instance.ApplyParameterDelta(json);
-                if (result != NativeResult.Ok) return result;
-                var refresh = instance.RefreshPreview();
-                if (refresh != NativeResult.Ok)
-                    throw new InvalidOperationException("Could not refresh paused Unity preview after parameter delta: " + refresh);
+                result = instance.ApplyParameterDelta(json);
+                if (result == NativeResult.Ok) result = instance.RefreshPreview();
+                if (result != NativeResult.Ok) break;
             }
-            return NativeResult.Ok;
+            return result;
+        }
+
+        /// <summary>#179 one matrix for each instance; with another number of them all start again together.</summary>
+        public void SetInstances(Matrix4x4[] matrices)
+        {
+            var recreate = matrices.Length != instanceMatrices.Length;
+            instanceMatrices = matrices;
+            if (!recreate || !effect) PlaceInstances();
+            else Try(() =>
+            {
+                Restart();
+                StepTowardTarget();
+            });
+        }
+
+        // #146/#185 the editor's LOD preview.
+        public void SetLodDistance(double metres) => LiberaFxLodViews.DistanceOverride = metres;
+
+        public void SetQuality(int tier)
+        {
+            qualityTier = tier;
+            foreach (var instance in Instances()) instance.PreviewQualityTier = tier;
+        }
+
+        public void SendSignal(string nodeId)
+        {
+            foreach (var instance in Instances()) instance.DispatchSignal(nodeId);
+        }
+
+        public void Reset()
+        {
+            Clear();
+            instanceMatrices = new[] { Matrix4x4.identity };
+            Error = failedStart = null;
+            stopped = null;
+        }
+
+        public void End()
+        {
+            Reset();
+            qualityTier = -1;
+            LiberaFxLodViews.DistanceOverride = -1;
         }
 
         // Every instance takes the same steps toward the preview time, each step one frame of the preview's world.
@@ -369,14 +336,10 @@ namespace LiberaFx.Unity
 
         public void Dispose()
         {
-            LiberaFxLodViews.DistanceOverride = -1;
-            Clear();
+            End();
             world.Dispose();
-            client.Dispose();
             follow = null;
         }
-        [Serializable] private sealed class SignalRequest { public string nodeId; }
-        [Serializable] private sealed class PreviewControl { public string type; public double[] matrices; public SignalRequest[] requests; public int tier = -1; public double distance = -1; }
     }
 }
 #endif

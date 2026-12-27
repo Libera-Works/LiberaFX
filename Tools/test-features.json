@@ -6023,7 +6023,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaEditorConnectionComponent.h",
         "Plugins/Unity/Editor/Preview/**",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs",
-        "Plugins/Unity/Runtime/Interop/LiberaFxPreviewClient.cs",
         "Plugins/Unity/Editor/LiberaFx.Unity.Editor.asmdef",
         "Plugins/Unity/Runtime/Interop/LiberaFxPreparedRuntime.cs",
         "Tests/PreviewProtocolTests*.cs",
@@ -6053,6 +6052,7 @@
         "Plugins/Godot/Tests/liberafx_editor_preview_test.gd",
         "Tests/GodotEditorPreviewTests.cs",
         "Plugins/Unity/Editor/Tests/Live/LiberaFxPreviewDiscoveryVerification.cs",
+        "Plugins/Unity/Editor/Tests/Live/LiberaFxTestPreviewLink.cs",
         "Plugins/Unity/Editor/Tests/Live/LiberaFxScenePreviewVerification.cs"
       ],
       "dependsOn": ["runtime-host", "spawnable-package", "world-field"],

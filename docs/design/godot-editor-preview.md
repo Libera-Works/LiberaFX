@@ -70,10 +70,9 @@ Statistics: the Godot dock shows the player's statistics overlay, as before.
 
 So the three engines connect the same way, Unity's **LIBERA FX Preview** window
 (`LiberaFxUnityResourceIdentityConnection`) gets **Connect to LIBERA FX**:
-`Editor/Preview/LiberaFxPreviewDiscovery.cs` enumerates `\\.\pipe\LiberaFX.Preview.<pid>` with the rules
-Unreal uses (the server is the named process, the same Windows user by token SID, image `LiberaFx.exe`; 2 s per
-pipe; at most 32 peers; an override name from `LIBERAFX_PREVIEW_DISCOVERY_PIPE` or `-LiberaPreviewDiscoveryPipe=`
-skips only the image check). Discovery runs off the main thread; one result connects at once, several show
+Core's live preview library (`Editor/Preview/LiberaFxLivePreview.cs`) searches with the same rules as in the other
+engines ([shared-plugin-code.md](shared-plugin-code.md), 2.2); a name from `LIBERAFX_PREVIEW_DISCOVERY_PIPE` or
+`-LiberaPreviewDiscoveryPipe=` skips only the check of the program. One result connects at once, several show
 **Select LIBERA FX**. **Connect on startup** (EditorPrefs) reconnects once per editor session. The paste fields
 move under the **Advanced: Paste Connection** foldout. Unity still draws in its window, not the Scene view
 (recorded in Engine differences).
@@ -95,8 +94,8 @@ button says so and points to Advanced ▸ Paste; nothing else changes. No issue 
   result file and quits.
 - `--godot-package-preview` keeps checking the in-game path.
 - Unity `LiberaFxPreviewDiscoveryVerification.Run`: a test pipe with an override name answers like the LIBERA FX
-  editor; discovery finds it through the override variable, the window takes the invitation, a missing pipe and
-  a bad override name give no candidate, and pipe names parse as Unreal's.
+  editor; the search finds it through the override variable and opens the socket with its invitation, another
+  certificate gets no token, and a missing pipe and a bad override name are reported.
 
 ## Status
 

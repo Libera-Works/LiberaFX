@@ -516,10 +516,14 @@ namespace LiberaFx.Unity.Editor
                 var materialIdentity = LiberaFxUnityResourceIdentityAdapter.CreateAssetBinding(material);
 
                 connection = ScriptableObject.CreateInstance<LiberaFxUnityResourceIdentityConnection>();
-                var connect = connection.ConnectAsync(uri, token, fingerprint, enableLivePreview: true);
-                Require(await Task.WhenAny(connect, Task.Delay(15000)) == connect,
-                    "Timed out waiting for the real Unity preview connection.");
-                await connect;
+                // The real editor with the certificate of another one: no token goes out, and nothing connects.
+                var other = (fingerprint[0] == '0' ? '1' : '0') + fingerprint.Substring(1);
+                Require(connection.Connect(Invitation(new Uri(uri), token, other), true), "The invitation was refused: " + connection.Status);
+                await WaitForConnection(connection);
+                Require(!connection.IsConnected && connection.Status.Contains("certificate"),
+                    "Another certificate was not refused: " + connection.Status);
+                Require(connection.Connect(Invitation(new Uri(uri), token, fingerprint), true), "The invitation was refused: " + connection.Status);
+                await WaitForConnection(connection);
                 Require(connection.IsConnected, "Unity resource WSS connection failed: " + connection.Status);
                 var identityTemp = Path.Combine(scratch, "unity-bindings.tmp");
                 File.WriteAllText(identityTemp, JsonUtility.ToJson(new MappedAssets
@@ -599,6 +603,16 @@ namespace LiberaFx.Unity.Editor
             public string mesh;
             public string replacement;
             public string material;
+        }
+
+        private static string Invitation(Uri address, string token, string fingerprint) =>
+            "{\"type\":\"liberafx_preview_connection\",\"version\":1,\"host\":\"" + address.Host + "\",\"port\":" + address.Port +
+            ",\"accessToken\":\"" + token + "\",\"certificateFingerprint\":\"" + fingerprint + "\"}";
+
+        private static async Task WaitForConnection(LiberaFxUnityResourceIdentityConnection connection)
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            while (connection.IsConnecting && DateTime.UtcNow < deadline) await Task.Delay(50);
         }
 
         private static bool HasMesh(GameObject owner, Mesh mesh) =>

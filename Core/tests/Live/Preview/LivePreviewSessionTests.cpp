@@ -661,6 +661,21 @@ void arguments()
     values = settings();
     values.maximumMessage = 1;
     LIBERAFX_CHECK(libera_live_preview_create(&values, &callbacks, &handle) == LIBERA_INVALID_ARGUMENT);
+    // Without packages: a connection for questions only.
+    values = settings();
+    values.previewCapability = nullptr;
+    LIBERAFX_CHECK(libera_live_preview_create(&values, &callbacks, &engine.preview) == LIBERA_OK);
+    const auto text = invitation();
+    LIBERAFX_CHECK(libera_live_preview_connect_invitation(engine.preview, text.data(), text.size(), nullptr) == LIBERA_OK);
+    LIBERAFX_CHECK(engine.address == "127.0.0.1:8766/preview?protocol=3");
+    auto der = std::vector<std::uint8_t>{};
+    char out[65];
+    LIBERAFX_CHECK(liberafx::livepreview::readPreviewCertificate(certificate, der) &&
+        libera_live_preview_check_certificate(engine.preview, engine.socket, der.data(), der.size(), out) == LIBERA_OK &&
+        libera_live_preview_socket_opened(engine.preview, engine.socket) == LIBERA_OK);
+    engine.tick();
+    LIBERAFX_CHECK(engine.sent.size() == 1 && engine.sent[0].find("\"capabilities\":[\"values\",\"assets\"]") != std::string::npos);
+    libera_live_preview_destroy(engine.preview);
     values = settings();
     callbacks.setPlayback = nullptr;
     LIBERAFX_CHECK(libera_live_preview_create(&values, &callbacks, &handle) == LIBERA_INVALID_ARGUMENT && !handle);

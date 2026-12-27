@@ -182,8 +182,12 @@ auto previewHello(const LiberaLivePreviewSettings& settings) -> std::string
     addMember(out, "engine", settings.engine);
     addMember(out, "role", settings.role ? settings.role : "editor");
     out += ",\"version\":1,\"capabilities\":[";
-    addText(out, settings.previewCapability);
-    for (auto index = 0u; index < settings.capabilityCount; ++index) addText(out += ',', settings.capabilities[index]);
+    if (settings.previewCapability) addText(out, settings.previewCapability);
+    for (auto index = 0u; index < settings.capabilityCount; ++index)
+    {
+        if (index || settings.previewCapability) out += ',';
+        addText(out, settings.capabilities[index]);
+    }
     out += ']';
     addMember(out, "viewerName", settings.viewerName);
     addMember(out, "viewerId", settings.viewerId);

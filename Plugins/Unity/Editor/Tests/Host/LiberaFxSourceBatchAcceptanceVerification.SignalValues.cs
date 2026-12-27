@@ -54,11 +54,11 @@ namespace LiberaFx.Unity.Editor
                 Require(component.ConfigureForSession(package, null) == NativeResult.Ok, "Could not configure the failing package.");
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, "The failing package must start: " + component.LastError);
-                Require(!LiberaFxPreviewStatistics.Build(new[] { component }, 8).Contains("\"effects\""), "An effect without an error and Signals has no report.");
+                Require(!(LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 8) ?? "").Contains("\"effects\""), "An effect without an error and Signals has no report.");
                 for (var step = 0; step < 60; ++step) NextFrame(component);
-                var failed = LiberaFxPreviewStatistics.Build(new[] { component }, 8);
+                var failed = LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 8);
                 Require(failed != null && failed.Contains("\"effects\":[{\"failure\":{\"result\":9,\"nodes\":[\"" + wrong), "The error must name " + wrong + ": " + failed);
-                Require(component.Play() == NativeResult.Ok && !LiberaFxPreviewStatistics.Build(new[] { component }, 9).Contains("\"failure\""), "The next play must not repeat it.");
+                Require(component.Play() == NativeResult.Ok && !(LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 9) ?? "").Contains("\"failure\""), "The next play must not repeat it.");
             }
             finally
             {
@@ -141,7 +141,7 @@ namespace LiberaFx.Unity.Editor
 
                 // #263: firings past the per-frame limit are dropped and counted; the preview's "statistics" message
                 // carries the count and the limit (the LIBERA FX editor shows them as a warning).
-                var before = LiberaFxPreviewStatistics.Build(new[] { component }, 7);
+                var before = LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 7);
                 Require(before != null && before.StartsWith("{\"type\":\"statistics\",\"programSequence\":7,\"counters\":{") &&
                     !before.Contains("signalValueRejects") && before.Contains(",\"limits\":{\"signalValuesPerFrame\":256},\"effects\":[{\"signals\":["),
                     "Before any drop the statistics message has no signalValueRejects and the default limit of 256: " + before);
@@ -149,7 +149,7 @@ namespace LiberaFx.Unity.Editor
                 var rejected = 0;
                 for (var index = 0; index < 1000; ++index)
                     if (component.SendSignal("ping", 1f) != NativeResult.Ok) ++rejected;
-                var statistics = LiberaFxPreviewStatistics.Build(new[] { component }, 7);
+                var statistics = LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { component }), 7);
                 Require(rejected > 0 && statistics != null && (statistics.Contains("\"signalValueRejects\":" + rejected + ",") ||
                     statistics.Contains("\"signalValueRejects\":" + rejected + "}")),
                     "The statistics message must count the " + rejected + " dropped firings: " + statistics);

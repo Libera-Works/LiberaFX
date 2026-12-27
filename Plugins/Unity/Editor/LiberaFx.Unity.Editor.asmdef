@@ -3,6 +3,7 @@
   "rootNamespace": "LiberaFx.Unity.Editor",
   "references": ["LiberaFx.Unity", "LiberaFx.Unity.Timeline", "Unity.Timeline", "Unity.Splines", "Unity.Mathematics"],
   "includePlatforms": ["Editor"],
+  "allowUnsafeCode": true,
   "versionDefines": [
     {
       "name": "com.unity.splines",

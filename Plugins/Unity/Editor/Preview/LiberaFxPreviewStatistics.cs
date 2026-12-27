@@ -1,85 +1,77 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text;
 
 namespace LiberaFx.Unity
 {
     /// <summary>
-    /// #263: the "statistics" message the Unity preview sends to the LIBERA FX editor: the nonzero counters of the
-    /// previewed effect (summed over the effect and its preview copies, LbStatistics.h ids, cumulative) and the
-    /// per-frame limit of valued signal firings. The editor shows a warning while signalValueRejects is above zero.
-    /// {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{"signalValuesPerFrame":u32}}
-    /// #376: with "groups":[{"id":uuid,"name":text,"rejected":u64,"limit":u64,"memory":bool}] while a Spawnable Group
-    /// has left new instances out.
-    /// #445, #352: with "effects":[report], one for each effect that stopped with an error or sent an Output Signal
-    /// (docs/design/preview-report.md).
-    /// #413: with "boxes":[{"node":uuid,"renderer":text,"camera":bool,"min":[x,y,z],"max":[x,y,z],"nearMin":[x,y,z],"nearMax":[x,y,z]}] once
-    /// GPU renderers have drawn (docs/design/bounds.md, "What the preview measures").
+    /// #263: what the preview tells the LIBERA FX editor about the effect and its copies: the counters (LbStatistics.h ids,
+    /// cumulative) and the per-frame limit of valued signal firings; the Spawnable Groups that left new instances out (#376); the
+    /// report of each effect that stopped with an error or sent an Output Signal (#445, #352, docs/design/preview-report.md); and
+    /// where the GPU renderers drew (#413, docs/design/bounds.md). Core's live preview library writes the message.
     /// </summary>
-    internal static class LiberaFxPreviewStatistics
+    internal sealed class LiberaFxPreviewStatistics
     {
-        /// <summary>The message, or null when no effect plays.</summary>
-        internal static string Build(IEnumerable<LiberaFxEffect> effects, ulong programSequence, string failedStart = null,
+        internal readonly Dictionary<string, ulong> Counters = new Dictionary<string, ulong>();
+        internal readonly List<LiberaFxGroupLimit> Groups = new List<LiberaFxGroupLimit>();
+        internal readonly List<string> Reports = new List<string>();
+        internal readonly List<(string node, string renderer, bool camera, double[] corners)> Boxes =
+            new List<(string node, string renderer, bool camera, double[] corners)>();
+        internal uint SignalValuesPerFrame;
+        internal bool Playing;
+
+        /// <summary>failedStart: the report of an effect that stopped in its first step and is gone.</summary>
+        internal static LiberaFxPreviewStatistics Read(IEnumerable<LiberaFxEffect> effects, string failedStart = null,
             LiberaGpuDrawBoxes drawBoxes = null)
         {
-            var reports = new List<string>();
-            if (failedStart != null) reports.Add(failedStart);
-            var counters = new Dictionary<string, ulong>();
-            var groups = new List<LiberaFxGroupLimit>();
-            var limit = 0u;
-            var read = false;
+            var read = new LiberaFxPreviewStatistics();
+            if (failedStart != null) read.Reports.Add(failedStart);
             foreach (var effect in effects)
             {
-                if (effect && effect.PreviewReport is { } report && report != "{\"signals\":[]}") reports.Add(report);
-                if (!effect || !effect.ReadStatisticsCounters(counters, out var effectLimit)) continue;
-                read = true;
-                if (effectLimit > limit) limit = effectLimit;
-                effect.ReadGroupLimits(groups);
+                if (!effect) continue;
+                if (effect.PreviewReport is { } report) read.Reports.Add(report);
+                if (!effect.ReadStatisticsCounters(read.Counters, out var limit)) continue;
+                read.Playing = true;
+                if (limit > read.SignalValuesPerFrame) read.SignalValuesPerFrame = limit;
+                effect.ReadGroupLimits(read.Groups);
             }
-            if (!read && reports.Count == 0) return null;
-            var text = new StringBuilder("{\"type\":\"statistics\",\"programSequence\":");
-            text.Append(programSequence.ToString(CultureInfo.InvariantCulture)).Append(",\"counters\":{");
-            var first = true;
-            foreach (var counter in counters.Where(pair => pair.Value != 0).OrderBy(pair => pair.Key, System.StringComparer.Ordinal))
+            if (drawBoxes != null)
+                read.Boxes.AddRange(drawBoxes.Boxes.Select(item => (item.key.node, item.key.renderer, item.key.camera, item.box.Corners())));
+            return read;
+        }
+
+        /// <summary>For the library, which reads it until the next call: memory keeps it that long.</summary>
+        internal unsafe void Write(LiberaFxNativeMemory memory, LiberaFxLivePreviewNative.Statistics* target)
+        {
+            memory.Dispose(); // of the last call
+            target->playing = Playing ? 1u : 0u;
+            target->signalValuesPerFrame = SignalValuesPerFrame;
+            target->counterCount = (uint)Counters.Count;
+            target->counters = memory.Array<LiberaFxLivePreviewNative.Counter>(Counters.Count);
+            var index = 0;
+            foreach (var counter in Counters)
+                target->counters[index++] = new LiberaFxLivePreviewNative.Counter { id = memory.Text(counter.Key), value = counter.Value };
+            target->groupCount = (uint)Groups.Count;
+            target->groups = memory.Array<LiberaFxLivePreviewNative.Group>(Groups.Count);
+            for (index = 0; index < Groups.Count; ++index)
+                target->groups[index] = new LiberaFxLivePreviewNative.Group
+                {
+                    id = memory.Text(Groups[index].Id), name = memory.Text(Groups[index].Name), rejected = Groups[index].Rejected,
+                    limit = Groups[index].Limit, memory = Groups[index].Memory ? 1u : 0u
+                };
+            target->boxCount = (uint)Boxes.Count;
+            target->boxes = memory.Array<LiberaFxLivePreviewNative.Box>(Boxes.Count);
+            for (index = 0; index < Boxes.Count; ++index)
             {
-                if (!first) text.Append(',');
-                first = false;
-                text.Append('"').Append(counter.Key).Append("\":").Append(counter.Value.ToString(CultureInfo.InvariantCulture));
+                var box = target->boxes + index;
+                *box = new LiberaFxLivePreviewNative.Box
+                {
+                    node = memory.Text(Boxes[index].node), renderer = memory.Text(Boxes[index].renderer), camera = Boxes[index].camera ? 1u : 0u
+                };
+                for (var lane = 0; lane < 12; ++lane) box->corners[lane] = Boxes[index].corners[lane];
             }
-            text.Append("},\"limits\":{\"signalValuesPerFrame\":").Append(limit.ToString(CultureInfo.InvariantCulture)).Append('}');
-            if (groups.Count != 0) text.Append(",\"groups\":[").Append(string.Join(",", groups.Take(32).Select(Group))).Append(']');
-            if (reports.Count != 0) text.Append(",\"effects\":[").Append(string.Join(",", reports.Take(64))).Append(']');
-            var boxes = drawBoxes?.Boxes.Take(64).Select(item => Box(item.key, item.box)).ToArray();
-            if (boxes?.Length > 0) text.Append(",\"boxes\":[").Append(string.Join(",", boxes)).Append(']');
-            return text.Append('}').ToString();
-        }
-
-        private static string Box((string node, string renderer, bool camera) key, LiberaGpuDrawBoxes.Seen box)
-        {
-            var corners = box.Corners();
-            return "{\"node\":\"" + key.node + "\",\"renderer\":\"" + Escaped(key.renderer) + "\",\"camera\":" + (key.camera ? "true" : "false") +
-                ",\"min\":" + Corner(0) + ",\"max\":" + Corner(3) + ",\"nearMin\":" + Corner(6) +
-                ",\"nearMax\":" + Corner(9) + "}";
-
-            string Corner(int first) => string.Format(CultureInfo.InvariantCulture, "[{0:R},{1:R},{2:R}]", corners[first], corners[first + 1], corners[first + 2]);
-        }
-
-        private static string Escaped(string text)
-        {
-            var escaped = new StringBuilder();
-            foreach (var letter in text)
-                if (letter == '"' || letter == '\\') escaped.Append('\\').Append(letter);
-                else if (letter < ' ') escaped.Append("\\u").Append(((int)letter).ToString("x4", CultureInfo.InvariantCulture));
-                else escaped.Append(letter);
-            return escaped.ToString();
-        }
-
-        private static string Group(LiberaFxGroupLimit group)
-        {
-            return string.Format(CultureInfo.InvariantCulture, "{{\"id\":\"{0}\",\"name\":\"{1}\",\"rejected\":{2},\"limit\":{3},\"memory\":{4}}}",
-                group.Id, Escaped(group.Name), group.Rejected, group.Limit, group.Memory ? "true" : "false");
+            target->reportCount = (uint)Reports.Count;
+            target->reports = memory.Texts(Reports);
         }
     }
 }

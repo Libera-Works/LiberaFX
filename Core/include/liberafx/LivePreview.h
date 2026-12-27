@@ -64,7 +64,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLivePreviewSettings {
     uint32_t structSize;
     uint32_t flags;                   /* LIBERA_LIVE_PREVIEW_NEEDS_CERTIFICATE, _THIS_COMPUTER_ONLY */
     const char* engine;               /* the name in the hello: "Unreal" */
-    const char* previewCapability;    /* how the editor sends packages to this engine: "unrealPackagePreview" */
+    /* How the editor sends packages to this engine: "unrealPackagePreview". NULL: it sends none, and the connection only answers
+       questions (answerRequest). */
+    const char* previewCapability;
     const char* const* capabilities;  /* what else it can do: "values", "statistics", "assets" ... */
     uint32_t capabilityCount;
     uint32_t reserved;

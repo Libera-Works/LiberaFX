@@ -48,7 +48,7 @@ using namespace live_preview_session_detail;
 
 LivePreviewSession::LivePreviewSession(const LiberaLivePreviewSettings& settings, const LiberaLivePreviewEngine& engine)
     : hello_(previewHello(settings)),
-      path_("/preview?protocol=3&" + std::string{settings.previewCapability} + "=1"),
+      path_("/preview?protocol=3" + (settings.previewCapability ? "&" + std::string{settings.previewCapability} + "=1" : std::string{})),
       flags_(settings.flags), maximumMessage_(static_cast<std::size_t>(settings.maximumMessage)), engine_(engine)
 {
 }

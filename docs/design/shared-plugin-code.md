@@ -102,7 +102,7 @@ the last); whoever serves it cannot act as the engine; one line of at most 4,096
 *Proof:* the preview tests of the three engines, and one test of the library alone against the real editor.
 
 *State (2026-12-28):* the library is there (`liberafx/LivePreview.h`) and Unreal uses it: its own discovery, checks, message order and statistics text are gone, connecting no longer stops the game thread, and a lost
-connection is tried again. Godot uses it too, through `LiberaPreviewConnection`: a node with a script has the WebSocket and the player. Unity follows.
+connection is tried again. Godot uses it too, through `LiberaPreviewConnection`: a node with a script has the WebSocket and the player. So does Unity (`LiberaFxLivePreview`), with an `SslStream` as its socket.
 
 *A part of its own in every engine* (decided 2026-12-28): what talks with the editor is a separate library that Core and the runtime do not know, and a shipped game does not contain it.
 - *Unity:* a second native library, `liberafx_live_preview`, beside `liberafx_native`; its .meta allows the Unity editor only. It has its own copy of the Core parts it uses, so only bytes, texts and numbers
