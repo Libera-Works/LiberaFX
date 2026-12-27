@@ -137,7 +137,7 @@ Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done)
 ### 2.6 Smaller
 
 - **Unity's mirror of the C ABI** (about 2,800 of its 5,800 lines are plain declarations): generate it from the headers. Low danger; the size checks exist.
-- **Buffer layouts:** the sprite, model and decal rows get one description in the shader SDK, as the particle record has.
+- **Buffer layouts:** the sprite, model and decal rows get one description, as the particle record has: §2.8.
 
 ### 2.7 Taken already
 
@@ -170,6 +170,43 @@ Two rules hold for every engine: a ribbon that faces the camera draws nothing wh
 Unreal read the direction -X of the host there until #574.
 
 *Stays:* mesh or primitive, materials and textures, finding the cameras, upload. Unreal keeps its two textures of value rows, which it shares with sprites. One table of rows for Unity and Godot comes with their part.
+
+### 2.8 The rows of an instance, and the box of a decal
+
+*Today:* `GpuSpriteInstances.lsl` and `GpuModelInstances.lsl` write an instance, and shaders and code of all three engines read it. Everyone writes the numbers
+(`index * 4u + 3u`, `64`) by hand. Each engine also makes a decal's box from the row of its Render Graph, once for CPU and once for GPU particles.
+
+**An instance is 64 bytes, four rows of 16.** They get their names in `Editor/Assets/Gpu/Layout.json`, beside the particle record, and
+`Tools/Write-GpuLayout.py` writes them for Core, the shader modules and the engines. The bytes do not change.
+
+| Row | Name | Holds |
+| ---: | --- | --- |
+| 0 to 2 | `transform0` to `transform2` | the affine rows, model to host: a column vector is multiplied from the right, the translation is in w. All zero: draw nothing |
+| 3 | `color` | the colour of the Render Graph (sprite channels 0 to 3) |
+
+A sprite has a second buffer with four rows an instance:
+
+| Row | Name | Channels |
+| ---: | --- | --- |
+| 0 | `rectCurrent` | 4 to 7 |
+| 1 | `rectNext` | 8 to 11 |
+| 2 | `flipbook`: blend, frame position, frame count, phase | 12 to 15 |
+| 3 | `particle`: age, normalized age, lifetime, random | 16 to 19 |
+
+- The check of the generator that finds copies of the particle record looks for these numbers too, so a new hand-written one fails the test.
+- Godot's MultiMesh has the same 64 bytes by its own rule (transform, then custom data). A compile-time check there says so.
+- A decal has no instance row. It is an object of the engine, made from the Render Graph's row on the CPU.
+
+**A decal's box is made in Core**, for CPU and GPU particles: `decal::boxes` (`LbDecalBox.h`), `libera_decal_boxes` in C. In: all rows of a renderer, the
+stride and the six slots. Out, in effect space and without gaps: for each decal the box (a row-major 3 x 4 matrix whose columns are the axes times
+the size, then the centre) and the colour. A box without a volume (below 1e-12 m³) or with a number that is not finite is left out. The engine keeps
+its own part: effect space to host, and placing the decal.
+
+- One call a renderer. Unity reads the row through a delegate for each decal today; that goes away.
+- What changes: Godot measured the volume in the host's space and Unity only the depth and the length. So a box without a width places nothing in Unity any more, as
+  in the other two.
+
+Order: decals first, in Core and the three engines, then the rows, one engine at a time. The proof is the same picture.
 
 ## 3. Where the plugins differ today
 
