@@ -424,7 +424,8 @@ def unreal(root: Path) -> None:
     # Others took the memory: once more when there is enough. Four editors: the main run twice, and the two steps.
     two_step = {'when': 'LiberaTwoStep=', 'out': unreal_log({'Libera.A': 'Success'})}
     good = unreal_log({'Libera.A': 'Success'}, 'L: LIBERA-SKIP [Libera.A] {two-step:write+read} later')
-    for name, seen, code_wanted, editors in (('others', [ROOMY, low, low, ROOMY], 0, 4), ('again', [ROOMY, low, ROOMY, low], 1, 4)):
+    # The last number stays: enough, or the two steps would be stopped too on a busy machine and wait 20 minutes for memory (#594).
+    for name, seen, code_wanted, editors in (('others', [ROOMY, low, low, ROOMY], 0, 4), ('again', [ROOMY, low, ROOMY, low, ROOMY], 1, 4)):
         machine = iter(seen)
         bench.play([two_step, {'when': '.', 'sleep': 3, 'out': good}])
         before, last = len(bench.calls()), {'value': seen[-1]}

@@ -281,7 +281,9 @@ with locks.held('unreal-build', 'old'), locks.held('compile', 'old'): print(sort
     old.write_text('import time; time.sleep(600)', encoding='utf-8')
     waiter = subprocess.Popen([sys.executable, str(old), '--engine', 'godot', '--', 'secret'], **processes.hidden_window())
     try:
-        lines = [line for line in invoke('--status').stdout.splitlines() if str(old) in line]
+        lines, until = [], time.monotonic() + 30   # a process that has just begun may not be seen yet (#594)
+        while not lines and time.monotonic() < until:
+            lines = [line for line in invoke('--status').stdout.splitlines() if str(old) in line]
     finally:
         waiter.kill()
         waiter.wait()
