@@ -187,9 +187,9 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
         {
             state = &BoneSlotStates.AddDefaulted_GetRef();
             state->Slot = entry.Slot;
-            state->CoreSlot = TCHAR_TO_UTF8(*entry.Slot);
+            state->CoreSlot = liberafx::sharedName(TCHAR_TO_UTF8(*entry.Slot));
         }
-        const auto& slot = state->CoreSlot;
+        const auto slot = state->CoreSlot;
         const auto* known = state->Mesh.Get();
         const auto current = state->bFound && state->Bones == entry.Bones && state->Named.Get() == entry.Skeleton &&
             state->Attached.Get() == attached && (state->LookAgain == 0 || --state->LookAgain > 0) &&
@@ -213,7 +213,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
             auto bones = std::vector<std::uint32_t>{};
             auto message = std::string{};
             // Without a mesh the slot is empty: its names are not missing, nobody looked for them.
-            const auto result = host.setPointSetBones(slot.c_str(), mesh ? TCHAR_TO_UTF8(*entry.Bones) : "",
+            const auto result = host.setPointSetBones(TCHAR_TO_UTF8(*state->Slot), mesh ? TCHAR_TO_UTF8(*entry.Bones) : "",
                 text.empty() ? nullptr : text.data(), static_cast<uint32>(text.size()), bones, message);
             if (result != liberafx::Result::Ok) return result;
             state->Bones = entry.Bones;
@@ -226,7 +226,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
             for (const auto bone : bones) state->Points.Add(bone == liberafx::bone_points::kLbMissingBone ? FName() : names[bone]);
             state->RestBones.Reset();
             state->Rest.Reset();
-            if (mesh && host.pointSetBoneTurns(slot.c_str()))
+            if (mesh && host.pointSetBoneTurns(slot))
                 for (const auto& point : state->Points) state->RestBones.Add(BoneSlotRest(*mesh, point, state->Rest.AddDefaulted_GetRef()));
             state->LookAgain = mesh && !state->Points.Contains(FName()) ? 0 : BoneSlotLookAgain;
             if (mesh) FollowBonePose(*mesh);
@@ -255,7 +255,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
             PutBoneSlotMatrix(mesh->GetBoneTransform(state->RestBones[point]).ToMatrixWithScale() * toOwner, &bonesNow[point * 12]);
             PutBoneSlotMatrix((state->Rest[point] * mesh->GetComponentTransform()).ToMatrixWithScale() * toOwner, &bonesAtRest[point * 12]);
         }
-        if (const auto result = host.setPointSetBonePose(slot.c_str(), matrices.GetData(), static_cast<uint32>(state->Points.Num()),
+        if (const auto result = host.setPointSetBonePose(slot, matrices.GetData(), static_cast<uint32>(state->Points.Num()),
                 turns ? bonesNow.GetData() : nullptr, turns ? bonesAtRest.GetData() : nullptr);
             result != liberafx::Result::Ok)
             return result;

@@ -57,6 +57,7 @@ void ULiberaSpawnableComponent::SetPointSetPoints(const FString& Slot, const TAr
     {
         entry = &PointSetPoints.AddDefaulted_GetRef();
         entry->Slot = Slot;
+        entry->CoreSlot = liberafx::sharedName(TCHAR_TO_UTF8(*Slot));
     }
     // Owner space, like splines: position, normal +Z, tangent +X (sign 1), UV0, UV1, color.
     const auto owner = SplineOwnerTransform(*this);
@@ -82,11 +83,11 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::Spaw
         if (const auto* actor = GetOwner()) actor->GetComponents<USplineComponent>(ownSplines);
         for (const auto& slot : slots)
         {
-            auto* sent = SentSplineKnots.FindByPredicate([&](const FLiberaSentSplines& item) { return item.CoreSlot == slot.name; });
+            auto* sent = SentSplineKnots.FindByPredicate([&](const FLiberaSentSplines& item) { return item.CoreSlot == slot.id; });
             if (!sent)
             {
                 sent = &SentSplineKnots.AddDefaulted_GetRef();
-                sent->CoreSlot = slot.name;
+                sent->CoreSlot = slot.id;
                 sent->Slot = UTF8_TO_TCHAR(slot.name.c_str());
             }
             if (sent->Knots.Num() < static_cast<int32>(slot.count)) sent->Knots.SetNum(slot.count);
@@ -103,7 +104,7 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::Spaw
                 if (closed) knots.Add(1.0f); // the closed flag is part of what was sent
                 if (sent->Knots[index].IsSet() && sent->Knots[index].GetValue() == knots) continue;
                 const auto count = static_cast<uint32>((knots.Num() - (closed ? 1 : 0)) / SplineFloatsPerKnot);
-                const auto result = host.setPointSetCurve(slot.name.c_str(), index, 0, closed, count ? knots.GetData() : nullptr, count);
+                const auto result = host.setPointSetCurve(slot.id, index, 0, closed, count ? knots.GetData() : nullptr, count);
                 if (result != liberafx::Result::Ok) return result;
                 sent->Knots[index] = MoveTemp(knots);
             }
@@ -112,9 +113,8 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::Spaw
     for (auto& points : PointSetPoints)
     {
         if (!points.bDirty) continue;
-        const auto slot = std::string(TCHAR_TO_UTF8(*points.Slot));
         const auto count = static_cast<uint32>(points.Vertices.Num() / PointFloatsPerVertex);
-        const auto result = host.setPointSetPoints(slot.c_str(),
+        const auto result = host.setPointSetPoints(points.CoreSlot,
             count ? reinterpret_cast<const LiberaProceduralModelVertex*>(points.Vertices.GetData()) : nullptr, count);
         // A slot the package does not name is kept for the next package.
         if (result != liberafx::Result::Ok) return result;

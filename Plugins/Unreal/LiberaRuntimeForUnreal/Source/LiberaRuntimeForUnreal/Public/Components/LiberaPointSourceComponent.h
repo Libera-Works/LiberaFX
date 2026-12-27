@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/LiberaSharedNameList.h"
 #include "Components/SceneComponent.h"
 #include "LiberaPointSourceComponent.generated.h"
 
@@ -138,6 +139,7 @@ protected:
 
 private:
     bool bPublished = false;
-    FString PublishedName;
+    liberafx::NameId PublishedName; // a shared name (#593)
+    FLiberaSharedNameList NameNumber, AttributeNames;
     TSet<FName> WarnedSockets;
 };

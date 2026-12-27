@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Components/LiberaSharedNameList.h"
 #include "Components/SceneComponent.h"
 #include "LiberaFieldComponents.generated.h"
 
@@ -122,6 +123,7 @@ public:
 
 private:
     void RemoveShapes(int32 keep);
+    FLiberaSharedNameList TagNames;
     // Entry i's last location (for its velocity); its shape id is derived from this component and i.
     TArray<FVector> LastLocations;
     TArray<bool> HasLastLocation;
@@ -164,4 +166,7 @@ public:
     // Tests: the physics events of the world's last Libera frame, as (position, strength) and
     // (direction, 1 for an impulse) pairs.
     static int32 ReadPhysicsEventsForTest(UWorld *World, TArray<FVector4> &PositionStrength, TArray<FVector4> &DirectionImpulse);
+
+private:
+    mutable FLiberaSharedNameList TagNames;
 };

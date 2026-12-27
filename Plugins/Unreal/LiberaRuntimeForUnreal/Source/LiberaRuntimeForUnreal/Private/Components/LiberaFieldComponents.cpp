@@ -92,7 +92,7 @@ void ULiberaFieldSourceComponent::TickComponent(float DeltaTime, ELevelTick Tick
         for (auto k = 0; k < 4; ++k) shape.channels[k] = Channels[k];
         shape.ignoredEffects = ignored.GetData();
         shape.ignoredEffectCount = static_cast<std::size_t>(ignored.Num());
-        LiberaSharedEffects::SetExternalShape(world, ShapeId(*this, entry), Tags, shape);
+        LiberaSharedEffects::SetExternalShape(world, ShapeId(*this, entry), TagNames.ReadTags(Tags), shape);
     }
     RemoveShapes(entries);
     RegisteredCount = entries;
@@ -123,7 +123,7 @@ FLiberaFieldSample ULiberaFieldReceiverComponent::QueryAt(const FVector &Locatio
 {
     auto sample = FLiberaFieldSample{};
     auto result = liberafx::FieldQueryResult{};
-    if (!LiberaSharedEffects::QueryFields(GetWorld(), Tags, static_cast<uint8>(Match), static_cast<uint8>(Combine), Location, result))
+    if (!LiberaSharedEffects::QueryFields(GetWorld(), TagNames.ReadTags(Tags), static_cast<uint8>(Match), static_cast<uint8>(Combine), Location, result))
         return sample;
     sample.Influence = static_cast<float>(result.influence);
     sample.bInside = result.inside != 0;

@@ -56,20 +56,21 @@ int32 QueuedFrames(UWorld *world, const liberafx::SpawnableHost *host);
 void ResetSharedWorld(UWorld *world);
 // World Field glue (world-layers.md §8), game thread, Unreal units and axes.
 // W7a: a shape stays registered until removed (Libera Field Source).
-bool SetExternalShape(UWorld *world, uint64 id, const TArray<FString> &tags, const liberafx::ExternalFieldShape &shape);
+// #593: tags, names and attributes are shared names (Components/LiberaSharedNameList.h).
+bool SetExternalShape(UWorld *world, uint64 id, liberafx::SharedNames tags, const liberafx::ExternalFieldShape &shape);
 void RemoveExternalShape(UWorld *world, uint64 id);
 // #201 Shared Point Sets (shared-point-sets.md §8), game thread, Unreal units and axes (the world's basis). The next
 // Libera frame hands every effect that reads `name` the points of all its publishers. Points.Num() 0 removes the
 // publisher from the name; values: Points.Num() x attribute count x 4 floats.
-bool SetSharedPoints(UWorld *world, uint64 publisher, const FString &name, const TArray<FVector> &points,
-                     const TArray<uint64> &ids, const TArray<FString> &attributes, const TArray<float> &values);
+bool SetSharedPoints(UWorld *world, uint64 publisher, liberafx::NameId name, const TArray<FVector> &points,
+                     const TArray<uint64> &ids, liberafx::SharedNames attributes, const TArray<float> &values);
 // Removes a publisher from every name (a Libera Point Source that is destroyed).
 void RemoveSharedPointPublisher(UWorld *world, uint64 publisher);
 bool SharedPointStats(UWorld *world, const FString &name, liberafx::shared_points::NameStats &out);
 // #203 stage C: the shared names effects read at the last Libera frame that nothing publishes (dangling reads).
 int32 DanglingSharedReads(UWorld *world, TArray<FString> &out);
 // W7b: the published Fields of the world's last Libera frame (Libera Field Receiver).
-bool QueryFields(UWorld *world, const TArray<FString> &tags, uint8 mode, uint8 combine, const FVector &location,
+bool QueryFields(UWorld *world, liberafx::SharedNames tags, uint8 mode, uint8 combine, const FVector &location,
                  liberafx::FieldQueryResult &out);
 // §8 part 3: pushes the world's rigid bodies with the physics events of a Libera frame.
 void ApplyPhysicsEvents(UWorld *world, const liberafx::FieldPhysicsEvent *events, int32 count);

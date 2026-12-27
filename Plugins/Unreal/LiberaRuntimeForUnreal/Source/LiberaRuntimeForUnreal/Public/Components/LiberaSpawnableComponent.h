@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include "liberafx/engine/Math/LbNameId.h"
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; } }
@@ -165,7 +167,7 @@ struct FLiberaPointSetTextureBake
 // A Skeletal Mesh Point Set bound to the skinned mesh component whose pose it follows.
 struct FLiberaPointSetSkinBinding
 {
-    std::string Identity; // as Core has it
+    liberafx::NameId Identity; // a shared name (#593)
     TWeakObjectPtr<class USkinnedMeshComponent> Mesh;
     int32 BoneCount = 0;
     int32 MorphCount = 0;
@@ -210,7 +212,7 @@ struct FLiberaBoneSlot
 struct FLiberaBoneSlotState
 {
     FString Slot, Bones;
-    std::string CoreSlot; // Slot in UTF-8
+    liberafx::NameId CoreSlot; // the shared name of Slot (#593)
     TWeakObjectPtr<class USkinnedMeshComponent> Named, Mesh;
     TWeakObjectPtr<const UObject> MeshAsset;
     TWeakObjectPtr<const class USceneComponent> Attached;
@@ -223,10 +225,10 @@ struct FLiberaBoneSlotState
     bool bFound = false;
 };
 
-// #105 the splines of a slot that were sent, one entry a spline (empty: none yet). Core's name of the slot and the same as text.
+// #105 the splines of a slot that were sent, one entry a spline (empty: none yet). The shared name of the slot (#593) and its text.
 struct FLiberaSentSplines
 {
-    std::string CoreSlot;
+    liberafx::NameId CoreSlot;
     FString Slot;
     TArray<TOptional<TArray<float>>> Knots;
 };
@@ -235,6 +237,7 @@ struct FLiberaSentSplines
 struct FLiberaPointSetPointsSlot
 {
     FString Slot;
+    liberafx::NameId CoreSlot;
     TArray<float> Vertices;
     bool bDirty = true;
 };

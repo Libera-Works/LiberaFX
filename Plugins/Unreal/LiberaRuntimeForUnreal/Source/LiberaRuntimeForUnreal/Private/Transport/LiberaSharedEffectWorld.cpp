@@ -663,30 +663,13 @@ liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world)
     auto *state = Worlds().Find(world);
     return state ? state->Prepared.stats() : liberafx::host::PreparedPlaybackStats{};
 }
-namespace
-{
-// Tags as UTF-8 C strings for the core (at most 64).
-struct FTagList
-{
-    TArray<FTCHARToUTF8> Storage;
-    TArray<const char *> Pointers;
-    explicit FTagList(const TArray<FString> &tags)
-    {
-        for (const auto &tag : tags)
-            if (!tag.IsEmpty() && Pointers.Num() < 64) Storage.Emplace(*tag);
-        for (const auto &item : Storage) Pointers.Add(item.Get());
-    }
-};
-} // namespace
-bool SetExternalShape(UWorld *world, uint64 id, const TArray<FString> &tags, const liberafx::ExternalFieldShape &shape)
+bool SetExternalShape(UWorld *world, uint64 id, liberafx::SharedNames tags, const liberafx::ExternalFieldShape &shape)
 {
     JoinAdvance(world); // #256
     if (!IsInGameThread() || !world || !world->IsGameWorld()) return false;
     auto &state = Worlds().Get(world);
     if (!state.Executor) return false;
-    const auto list = FTagList(tags);
-    return state.Executor->setExternalShape(id, list.Pointers.GetData(), list.Pointers.Num(), shape, state.Basis) ==
-           liberafx::Result::Ok;
+    return state.Executor->setExternalShape(id, tags, shape, state.Basis) == liberafx::Result::Ok;
 }
 void RemoveExternalShape(UWorld *world, uint64 id)
 {
@@ -694,12 +677,12 @@ void RemoveExternalShape(UWorld *world, uint64 id)
     if (!IsInGameThread() || !world) return;
     if (auto *state = Worlds().Find(world); state && state->Executor) state->Executor->removeExternalShape(id);
 }
-bool SetSharedPoints(UWorld *world, uint64 publisher, const FString &name, const TArray<FVector> &points,
-                     const TArray<uint64> &ids, const TArray<FString> &attributes, const TArray<float> &values)
+bool SetSharedPoints(UWorld *world, uint64 publisher, liberafx::NameId name, const TArray<FVector> &points,
+                     const TArray<uint64> &ids, liberafx::SharedNames attributes, const TArray<float> &values)
 {
     JoinAdvance(world); // #256
     if (!IsInGameThread() || !IsSharedWorld(world) || ids.Num() != points.Num() ||
-        values.Num() != points.Num() * attributes.Num() * 4)
+        values.Num() != points.Num() * static_cast<int32>(attributes.count) * 4)
         return false;
     auto &state = Worlds().Get(world);
     if (!state.Executor) return false;
@@ -707,11 +690,8 @@ bool SetSharedPoints(UWorld *world, uint64 publisher, const FString &name, const
     positions.SetNumUninitialized(points.Num() * 3);
     for (auto index = 0; index < points.Num(); ++index)
         for (auto k = 0; k < 3; ++k) positions[index * 3 + k] = points[index][k];
-    const auto list = FTagList(attributes);
-    const auto utf8 = FTCHARToUTF8(*name);
-    return state.Executor->setSharedPoints(publisher, utf8.Get(), positions.GetData(), ids.GetData(),
-                                           static_cast<std::size_t>(points.Num()), list.Pointers.GetData(),
-                                           static_cast<std::size_t>(list.Pointers.Num()), values.GetData(),
+    return state.Executor->setSharedPoints(publisher, name, positions.GetData(), ids.GetData(),
+                                           static_cast<std::size_t>(points.Num()), attributes, values.GetData(),
                                            state.Basis) == liberafx::Result::Ok;
 }
 void RemoveSharedPointPublisher(UWorld *world, uint64 publisher)
@@ -747,7 +727,7 @@ int32 DanglingSharedReads(UWorld *world, TArray<FString> &out)
     }
     return out.Num();
 }
-bool QueryFields(UWorld *world, const TArray<FString> &tags, uint8 mode, uint8 combine, const FVector &location,
+bool QueryFields(UWorld *world, liberafx::SharedNames tags, uint8 mode, uint8 combine, const FVector &location,
                  liberafx::FieldQueryResult &out)
 {
     JoinAdvance(world); // #256
@@ -755,10 +735,8 @@ bool QueryFields(UWorld *world, const TArray<FString> &tags, uint8 mode, uint8 c
     if (!IsInGameThread() || !world) return false;
     auto *state = Worlds().Find(world);
     if (!state || !state->Executor) return false;
-    const auto list = FTagList(tags);
     const double position[3] = {location.X, location.Y, location.Z};
-    return state->Executor->queryFields(list.Pointers.GetData(), list.Pointers.Num(), mode, combine, position, state->Basis,
-                                        out) == liberafx::Result::Ok;
+    return state->Executor->queryFields(tags, mode, combine, position, state->Basis, out) == liberafx::Result::Ok;
 }
 int32 LastPhysicsEvents(UWorld *world, TArray<liberafx::FieldPhysicsEvent> &out)
 {

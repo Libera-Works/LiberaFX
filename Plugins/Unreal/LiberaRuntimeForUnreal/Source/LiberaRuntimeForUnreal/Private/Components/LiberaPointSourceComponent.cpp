@@ -55,7 +55,8 @@ bool ULiberaPointSourceComponent::Publish()
         Unpublish();
         return false;
     }
-    if (bPublished && PublishedName != SharedName) Unpublish(); // a renamed source leaves its old name
+    const auto name = NameNumber.ReadOne(SharedName);
+    if (bPublished && PublishedName != name) Unpublish(); // a renamed source leaves its old name
     const auto points = GetPublishedPoints();
     // #374: a socket that is missing keeps its place in the list with Alive 0, so the points after it do not move up.
     const auto *parent = GetAttachParent();
@@ -73,13 +74,12 @@ bool ULiberaPointSourceComponent::Publish()
     TArray<uint64> ids;
     ids.SetNumUninitialized(points.Num());
     for (auto index = 0; index < points.Num(); ++index) ids[index] = static_cast<uint64>(index);
-    TArray<FString> names;
+    constexpr auto aliveName = liberafx::NameId(liberafx::shared_points::kLbSharedAliveAttribute);
+    const auto given = AttributeNames.Read(Attributes.Num(), [&](int32 index) -> const FString & { return Attributes[index].Name; });
+    TArray<liberafx::NameId, TInlineAllocator<16>> names(given.data, static_cast<int32>(given.count));
     TArray<float> values;
-    for (const auto &attribute : Attributes)
-        if (!attribute.Name.IsEmpty()) names.Add(attribute.Name);
-    if (names.ContainsByPredicate([](const FString &name) { return name.Equals(TEXT("Alive"), ESearchCase::CaseSensitive); }))
-        return false; // reserved
-    if (!missing.IsEmpty()) names.Add(TEXT("Alive"));
+    if (names.Contains(aliveName)) return false; // reserved
+    if (!missing.IsEmpty()) names.Add(aliveName);
     values.SetNumZeroed(points.Num() * names.Num() * 4);
     auto column = 0;
     for (const auto &attribute : Attributes)
@@ -93,9 +93,10 @@ bool ULiberaPointSourceComponent::Publish()
     if (!missing.IsEmpty())
         for (auto index = 0; index < points.Num(); ++index)
             values[(index * names.Num() + column) * 4] = missing.Contains(index) ? 0.0f : 1.0f;
-    const auto ok = LiberaSharedEffects::SetSharedPoints(world, PublisherId(), SharedName, points, ids, names, values);
+    const auto ok = LiberaSharedEffects::SetSharedPoints(world, PublisherId(), name, points, ids,
+                                                         {names.GetData(), static_cast<std::size_t>(names.Num())}, values);
     bPublished = ok && points.Num() > 0;
-    PublishedName = SharedName;
+    PublishedName = name;
     return ok;
 }
 
