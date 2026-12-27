@@ -95,7 +95,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuParticle.compute", "direct3D12Path": "Runtime/Resources/LiberaGpuParticleD3D12.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticle.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticle" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuParticleModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticle" }
       }
     }
   }

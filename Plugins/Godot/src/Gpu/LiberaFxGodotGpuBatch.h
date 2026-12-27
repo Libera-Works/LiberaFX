@@ -12,37 +12,19 @@
 
 namespace liberafx::godot_adapter::gpu_runtime_detail {
 
-// The batch passes' scratch over one pool chunk (render thread): registers, field and instance rows, and the spawn and
-// update bindings over the chunk's particles and custom data. Rebuilt when the slot range outgrows it or the packets
-// or flow maps it binds change.
+// The work of one round over a pool chunk (render thread): Core's list and what the executor keeps for it: registers, field and instance rows, sets.
 struct GpuBatchPool
 {
-    godot::RID particles, custom; // the chunk's, not owned
-    std::uint32_t capacity = 0, customStride = 0, registerCount = 0, slots = 0;
-    godot::RID registers, mappings, instances;
-    std::array<godot::RID, 2> uniforms{};
-    std::array<godot::RID, 2> boundPackets{};
-    std::array<godot::RID, kLbMaxFlowResources> boundFlowMaps{};
-    godot::RID boundEvents, boundSpawnState;
-    godot::PackedByteArray instanceRows, mappingRows;
+    gpu_work::Builder builder;
+    gpu_detail::GpuKeptBuffers work;
+    // The systems of the round, by slot, and what each of them does.
+    std::vector<std::pair<std::uint32_t, gpu_work::ParticleStepInput>> steps;
+    std::vector<gpu_work::ParticleBatchMember> members;
     std::uint64_t tag = 0; // the prepare call that last took it
 };
 
-// A round's members this step: the emitter and its prepared step.
-struct GpuBatchMember
-{
-    Emitter* emitter = nullptr;
-    GpuParticleStep step;
-};
-
-// One dispatch per kernel over the chunk slots [first, first + count).
-struct GpuBatchRound
-{
-    GpuBatchPool* pool = nullptr;
-    std::uint32_t first = 0, count = 0;
-    std::uint32_t spawnThreads = 0; // #309: one a spawn, the slots' ranges one after another
-    std::vector<GpuBatchMember> members;
-};
+// One dispatch per kernel over the chunk slots of the round's systems.
+using GpuBatchRound = GpuBatchPool*;
 
 // Test hooks and timings: batching on (default) or every system on its own.
 void setGpuBatching(bool enabled) noexcept;
@@ -60,17 +42,14 @@ struct GpuBatchCandidate
 
 // The joining emitters of one player grouped by pool chunk (groups of 2 or more), their steps prepared (advancing their
 // spawn state) and their rows uploaded; `batched[i]` marks the emitters recorded here. Outside a compute list.
-auto prepareGpuBatches(godot::RenderingDevice& device, const godot::RID& shader, const godot::RID& fieldSampler,
-    const godot::RID& emptyField, const godot::RID& emptyWorldFields, std::vector<Emitter>& emitters,
+auto prepareGpuBatches(godot::RenderingDevice& device, const GpuStepContext& context, std::vector<Emitter>& emitters,
     double elapsed, double delta, double spawnPerSecond, std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool;
 // prepareGpuBatches over any systems (the world scope: every player's), groups of at least `minimum`; `batched[i]`
 // marks the candidates recorded here. Appends to `rounds`.
-auto prepareGpuBatchCandidates(godot::RenderingDevice& device, const godot::RID& shader, const godot::RID& fieldSampler,
-    const godot::RID& emptyField, const godot::RID& emptyWorldFields, const std::vector<GpuBatchCandidate>& candidates,
+auto prepareGpuBatchCandidates(godot::RenderingDevice& device, const GpuStepContext& context, const std::vector<GpuBatchCandidate>& candidates,
     std::size_t minimum, std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool;
-// Inside the compute list (interpreter pipeline bound): one spawn and one update dispatch per round.
-void recordGpuBatches(godot::RenderingDevice& device, std::int64_t list, godot::PackedByteArray& pushConstants,
-    const std::vector<GpuBatchRound>& rounds);
+// Inside the compute list: one spawn and one update dispatch per round.
+void recordGpuBatches(godot::RenderingDevice& device, const GpuStepContext& context, std::int64_t list, const std::vector<GpuBatchRound>& rounds);
 // A scratch's allocated bytes (registers, field and instance rows).
 auto gpuBatchScratchBytes(const GpuBatchPool& pool) -> std::uint64_t;
 // Frees a scratch's buffers and bindings (render thread).

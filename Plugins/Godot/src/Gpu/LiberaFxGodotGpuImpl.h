@@ -22,8 +22,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     bool leftOut = false; // without a RenderingDevice: no emitter and no fluid, only the names of the textures that are missing
     // The compute programs below are shared by every player and owned by sharedCompute (LiberaFxGodotShaderCache.h, #304):
     // never free them here.
-    godot::RID shader;
-    godot::RID pipeline;
+    GpuWorkPrograms stepPrograms; // gpu-particle: Simulate, and PrepareSpawn where a program spawns per GPU event (#212)
     godot::RID publishShader;
     godot::RID publishPipeline;
     GpuWorkPrograms graphPrograms; // gpu-render-graph
@@ -41,12 +40,11 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     GpuWorkPrograms fieldGatherPrograms; // Created only when a program feeds a Particle Field (#120).
     ParticleFieldHandOff particleFieldHandOff; // Main thread: GPU Particle Field sources (#120)
     GpuPointSetPipelines pointSetPipelines; // Created only when a program publishes a Point Set (#140).
-    GpuEventSpawnPipeline eventSpawnPipeline; // Created only when a program spawns per GPU event (#212).
     GpuWorkPrograms blendPrograms; // Created only for a fixed-step package (#250 render interpolation).
     godot::RID emptyWorldFields; // zeroed
     godot::RID fieldSampler;
     godot::RID emptyField;
-    godot::PackedByteArray parameters;
+    auto stepContext() const -> GpuStepContext { return {&stepPrograms, fieldSampler, emptyField, emptyWorldFields}; }
     std::vector<Emitter> emitters;
     // #274: the template pools (render thread) and this frame's rounds.
     std::vector<GpuBatchRound> batchRounds;

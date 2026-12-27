@@ -13,8 +13,7 @@ namespace liberafx::godot_adapter::gpu_runtime_detail {
 struct GpuWorldBatchContext
 {
     godot::RenderingDevice* device = nullptr;
-    godot::RID shader, fieldSampler, emptyField, pipeline;
-    godot::RID emptyWorldFields;
+    GpuStepContext step; // the first player's
     // Runs a task on Godot's render thread (the first player's queue).
     std::function<Result(std::function<Result()>)> run;
 };

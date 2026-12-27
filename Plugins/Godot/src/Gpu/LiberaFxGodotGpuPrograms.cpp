@@ -22,9 +22,12 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
                 return std::any_of(definition.emitters.begin(), definition.emitters.end(), uses);
             });
     };
+    // The simulation; PrepareSpawn only when a system spawns per GPU event (#212).
+    const auto stepKernels = any([](const EmitterConfig& config) { return config.eventSpawnPerEvent != 0; }) ? 0b101u : 0b001u;
     // #326: one interpreter for all effects. When the project's does not compile, only the effects that need it stop.
     auto own = project_shader::current();
-    if (own && !program(own->simulate.c_str(), "LiberaFX LGPK v1 with the project's operators", shader, pipeline))
+    const auto ownKernel = GpuWorkKernel{"LiberaFX gpu-particle Simulate with the project's operators", own ? own->simulate.c_str() : nullptr};
+    if (own && stepPrograms.create(*device, gpu_work::Module::Particles, error, stepKernels, &ownKernel) != Result::Ok)
     {
         error = project_shader::failed(*own, error);
         if (any([](const EmitterConfig& config) {
@@ -36,7 +39,7 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
         error = String();
         own.reset();
     }
-    if ((!own && !program(kLbComputeSource, "LiberaFX LGPK v1", shader, pipeline)) ||
+    if ((!own && stepPrograms.create(*device, gpu_work::Module::Particles, error, stepKernels) != Result::Ok) ||
         !program(kLbPublishSource, "LiberaFX GPU particle presentation", publishShader, publishPipeline) ||
         graphPrograms.create(*device, gpu_work::Module::RenderGraph, error) != Result::Ok ||
         modelPrograms.create(*device, gpu_work::Module::ModelInstances, error) != Result::Ok ||
@@ -66,7 +69,6 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
     if (result == Result::Ok) result = preparePointSetPipelines(*device, pointSetPipelines, emitters, templates, error);
     if (result == Result::Ok && volumes && volumes->fillsPointSets() && !pointSetPipelines.ready()) // #399
         result = pointSetPipelines.create(*device, error);
-    if (result == Result::Ok) result = prepareEventSpawnPipeline(*device, eventSpawnPipeline, emitters, templates, error); // #212
     if (result == Result::Ok && fixedStep) result = blendPrograms.create(*device, gpu_work::Module::ParticleBlend, error); // #250
     return result;
 }

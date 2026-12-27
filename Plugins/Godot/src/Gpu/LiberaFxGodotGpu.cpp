@@ -343,8 +343,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 emitter.seed = static_cast<std::uint32_t>(event.seed); // #213: the instance seed Core published
                 if (impl_->seeds) emitter.seed = impl_->seeds->systemSeed(emitter.nodeId.data(), emitter.seed);
                 auto result = impl_->runOnRenderThread([&]() {
-                    const auto setup = setupEmitter(*impl_->device, impl_->shader, impl_->publishShader,
-                        impl_->publishPipeline, impl_->fieldSampler, impl_->emptyField, impl_->emptyWorldFields, emitter, error);
+                    const auto setup = setupEmitter(*impl_->device, impl_->publishShader, impl_->publishPipeline, emitter, error);
                     auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
                         emitter.particles, emitter.drawParticles(), emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                     if (topologies == Result::Ok && emitter.metaball)
@@ -760,8 +759,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         {
             impl_->batchRounds.clear();
             auto* impl = impl_.get();
-            const auto context = GpuWorldBatchContext{impl_->device, impl_->shader, impl_->fieldSampler, impl_->emptyField,
-                impl_->pipeline, impl_->emptyWorldFields, [impl](std::function<Result()> task) {
+            const auto context = GpuWorldBatchContext{impl_->device, impl_->stepContext(), [impl](std::function<Result()> task) {
                     auto ignored = String{};
                     return impl->runOnRenderThread(std::move(task), ignored);
                 }};
@@ -771,7 +769,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     return finishAdvanceOnRenderThread(elapsed, present, ignored);
                 });
         }
-        else if (!prepareGpuBatches(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->emptyWorldFields, impl_->emitters,
+        else if (!prepareGpuBatches(device, impl_->stepContext(), impl_->emitters,
                 elapsed, delta, spawnPerSecond, impl_->batchRounds, impl_->batchedEmitters))
             return fail(error, "Could not prepare the GPU template pools", Result::NotReady);
         for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
@@ -786,7 +784,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                 }
                 countGpuDispatch(0, 0, 1);
             }
-            if (!uploadWorldFields(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->emptyWorldFields, resourceOwner))
+            if (!uploadWorldFields(device, resourceOwner))
             {
                 return fail(error, "Could not upload World Fields", Result::NotReady);
             }
@@ -841,18 +839,17 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             return fail(error, "Godot could not begin LGPK compute", Result::NotReady);
         }
         countGpuDispatch(1, 0, 0);
-        device.compute_list_bind_compute_pipeline(list, impl_->pipeline);
-        recordGpuBatches(device, list, impl_->parameters, impl_->batchRounds);
+        const auto context = impl_->stepContext();
+        recordGpuBatches(device, context, list, impl_->batchRounds);
         for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index) {
             auto& emitter = impl_->emitters[index];
-            auto& resourceOwner = emitter.particleResources();
             if (emitter.qualityStopped) continue; // #231: cleared above, not simulated
             if (impl_->batchedEmitters[index]) continue; // #274: stepped in its template's pool
-            if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
-                    &impl_->constraintPrograms, &impl_->topologyPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
+            if (!recordParticleSimulation(device, list, context, emitter, elapsed, delta, spawnPerSecond, &impl_->constraintPrograms,
+                    &impl_->topologyPipelines))
             {
                 if (list >= 0) device.compute_list_end();
-                return fail(error, "Cannot record the GPU simulation: its Constraint links failed",
+                return fail(error, "Cannot record the GPU simulation",
                     Result::NotReady);
             }
         }

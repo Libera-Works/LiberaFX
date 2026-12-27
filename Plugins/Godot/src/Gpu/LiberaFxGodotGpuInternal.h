@@ -48,7 +48,6 @@
 namespace liberafx::godot_adapter::gpu_detail {
 
 struct GpuEventSpawnDrops;    // #399, LiberaFxGodotGpuEventSpawn.h
-struct GpuEventSpawnPipeline; // #212, LiberaFxGodotGpuEventSpawn.h
 
 using Textures = std::unordered_map<std::string, godot::Ref<godot::Texture2D>>;
 using Bytes = std::vector<std::uint8_t>;
@@ -165,7 +164,6 @@ struct EmitterConfig {
 
 struct KernelResources {
     godot::RID storage;
-    godot::RID uniforms;
     std::uint32_t packetBytes = 0;
 };
 
@@ -245,6 +243,7 @@ struct EmitterResources {
         using std::swap;
         swap(cleanup, other.cleanup);
         swap(kernelResources, other.kernelResources);
+        swap(stepWork, other.stepWork);
         swap(customStorage, other.customStorage);
         swap(flowMaps, other.flowMaps);
         swap(registers, other.registers);
@@ -273,8 +272,6 @@ struct EmitterResources {
         swap(worldFieldUpload, other.worldFieldUpload);
         swap(worldFieldFrame, other.worldFieldFrame);
         swap(worldFieldCapacity, other.worldFieldCapacity);
-        swap(sceneDepthGeneration, other.sceneDepthGeneration);
-        swap(sceneDepthStale, other.sceneDepthStale);
         swap(fieldMappingData, other.fieldMappingData);
         swap(particles, other.particles);
         swap(poolPlace, other.poolPlace);
@@ -303,12 +300,12 @@ struct EmitterResources {
         swap(events, other.events);
         swap(eventCopies, other.eventCopies);
         swap(spawnState, other.spawnState);
-        swap(prepareSpawnUniforms, other.prepareSpawnUniforms);
         swap(eventSpawnDrops, other.eventSpawnDrops);
         swap(eventsTaken, other.eventsTaken);
     }
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
+    GpuKeptBuffers stepWork; // the uniform sets of its step (#574)
     godot::RID customStorage;
     // The textures by resource slot (invalid = unused): the depth picture of a Scene Depth slot, which is borrowed.
     std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
@@ -341,8 +338,8 @@ struct EmitterResources {
     // links, #193), else one zeroed copy.
     godot::RID events;
     std::uint32_t eventCopies = 0;
-    // #212 (binding 12): SpawnState, 16 words; a zeroed stand-in without an event spawn. PrepareSpawn's uniform set.
-    godot::RID spawnState, prepareSpawnUniforms;
+    // #212 (binding 12): SpawnState, 16 words; a zeroed stand-in without an event spawn.
+    godot::RID spawnState;
     std::shared_ptr<GpuEventSpawnDrops> eventSpawnDrops; // #399 reads spawnState's dropped children back
     bool eventsTaken = false; // a step took events since the last read
     // World Fields the program reads (W6-1/W8): the host's packed bindings of this scope, staged on
@@ -352,9 +349,6 @@ struct EmitterResources {
     // worldFieldWords: the whole block; worldFieldUpload: the words of it that worldFieldBytes holds (#455).
     std::uint32_t worldFieldWords = 0, worldFieldUpload = 0, worldFieldCapacity = 0;
     std::uint64_t worldFieldFrame = 0; // fluidGridFrame of the words
-    // Scene Depth (W7c): the depth texture generation the kernels bind; stale = rebind before dispatch.
-    std::uint64_t sceneDepthGeneration = 0;
-    bool sceneDepthStale = false;
     godot::RID particles;
     // #250 fixed-step render interpolation (EmitterConfig::renderBlend): the particles copied just before the last step
     // of an advance (valid once copied) and the particles every draw-side kernel reads: their mix with the last step by

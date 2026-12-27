@@ -1563,7 +1563,8 @@
       "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
       "textHash": "77bef1c3a83850323b43c1fbd8d55108a62351a2a6dca9eecf0f75e4b2f9689c",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuParticle.cpp"
+        "src/Gpu/Shaders/LiberaGpuParticle.cpp",
+        "src/Gpu/Modules/LiberaGpuParticleModule.generated.cpp"
       ],
       "bindings": [
         {

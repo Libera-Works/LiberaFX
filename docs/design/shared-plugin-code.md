@@ -237,12 +237,12 @@ Which systems share a step, and in what order steps, copies and mixes run, is `g
 
 **On lists in Unity and Godot:** the sort; the Render Graph, instances and material parameters of sprites and models, from the GPU and from the CPU, alone and in batches; the metaball surface; the mix of particles
 between two steps; the boxes of draws and ribbons; the reach of CPU instances; Point Set sources and their installs; the constraint solver; particles as sources of
-World Fields and Particle Fields; the strips between particles with the Render Graph and the surface of ribbons. In Godot the solver runs inside the compute list of the step: the executor takes an open list and refuses one that brings contents. A clear of a few words is an upload in Unity, which refuses a larger one; read-backs stay with the plugins.
+World Fields and Particle Fields; the strips between particles with the Render Graph and the surface of ribbons; the step of one GPU system and of the systems of one pool, with the births that the GPU decides. In Godot the step, the pools and the solver share one compute list: the executor takes an open list and refuses one that brings contents, so the rows of the pools are uploaded before it opens. A clear of a few words is an upload in Unity, which refuses a larger one; read-backs stay with the plugins.
 
 ### 3.4 The list in C, in Unity and in Godot
 
 **C ABI** (`liberafx/GpuWork.h`, open to change until the release candidate). One maker (`libera_gpu_work_create`) and one call a frame or camera, `libera_gpu_work_make`: in go the
-arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters, metaballs, blends, boxes and reaches, and of a step the Point Set sources, constraint passes, Field sources and topologies), out comes one list for all of them.
+arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters, metaballs, blends, boxes and reaches, and of a step the systems and pools, Point Set sources, constraint passes, Field sources and topologies), out comes one list for all of them.
 A sort, instances and parameters name the graph whose rows they read (`LIBERA_GPU_WORK_ROWS_OF`), instances and parameters their sort by its index; without one the slots are drawn as they are. A later feature is one more array in the inputs. The maker keeps its
 memory, so a frame like the one before allocates nothing, in Core and in C#.
 

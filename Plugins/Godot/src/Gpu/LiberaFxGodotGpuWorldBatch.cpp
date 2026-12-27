@@ -69,18 +69,14 @@ auto endGpuWorldBatch() -> Result
         auto& device = *state.context.device;
         state.rounds.clear();
         auto batched = std::vector<bool>{};
-        if (!prepareGpuBatchCandidates(device, state.context.shader, state.context.fieldSampler, state.context.emptyField,
-                state.context.emptyWorldFields, state.candidates, 1, state.rounds, batched))
+        if (!prepareGpuBatchCandidates(device, state.context.step, state.candidates, 1, state.rounds, batched))
             return Result::NotReady;
         if (!state.rounds.empty())
         {
             const auto list = device.compute_list_begin();
             if (list < 0) return Result::NotReady;
             countGpuDispatch(1, 0, 0);
-            device.compute_list_bind_compute_pipeline(list, state.context.pipeline);
-            auto parameters = godot::PackedByteArray{};
-            parameters.resize(kLbPushConstantBytes);
-            recordGpuBatches(device, list, parameters, state.rounds);
+            recordGpuBatches(device, state.context.step, list, state.rounds);
             device.compute_list_end();
         }
         auto result = Result::Ok;

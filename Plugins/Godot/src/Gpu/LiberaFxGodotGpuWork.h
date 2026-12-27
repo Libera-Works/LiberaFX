@@ -21,11 +21,15 @@ struct GpuWorkKernel {
     const char *name, *source;
 };
 
+// What a resource of a module is in Godot. Its textures bring the sampler along (GpuKeptBuffers::sampler), so a sampler has no binding.
+enum class GpuWorkSlot : std::uint8_t { Buffer, Texture, Sampler };
+
 // A shader module as the executor needs it. The shader SDK writes one for each module (Modules/*.generated.cpp).
 struct GpuWorkModule {
     const GpuWorkKernel* kernels;
     std::uint32_t kernelCount, resources, constantsSize;
     std::uint32_t declaredSize; // of the constants without the padding at the end: what push constants must have
+    const GpuWorkSlot* slots = nullptr; // one for each resource; none: all are buffers
 };
 auto gpuParticleSortModule() -> const GpuWorkModule&;
 auto gpuParametersModule() -> const GpuWorkModule&;
@@ -49,6 +53,7 @@ auto gpuTopologyRenderModule() -> const GpuWorkModule&;
 auto gpuTopologySurfaceModule() -> const GpuWorkModule&;
 auto gpuFieldReduceModule() -> const GpuWorkModule&;
 auto gpuFieldGatherModule() -> const GpuWorkModule&;
+auto gpuParticleModule() -> const GpuWorkModule&;
 
 // The compute programs of one module, shared by every player and owned by sharedCompute: never free them here.
 struct GpuWorkPrograms {
@@ -56,8 +61,9 @@ struct GpuWorkPrograms {
     gpu_work::Module module = gpu_work::Module::ParticleSort;
 
     auto ready() const -> bool { return !pipelines.empty(); }
-    // kernels: a bit for each one wanted; the others can follow in a later call.
-    auto create(godot::RenderingDevice& device, gpu_work::Module module, godot::String& error, std::uint32_t kernels = 0xffffffffu) -> Result;
+    // kernels: a bit for each one wanted; the others can follow in a later call. first: other GLSL for kernel 0 (#326), under this name.
+    auto create(godot::RenderingDevice& device, gpu_work::Module module, godot::String& error, std::uint32_t kernels = 0xffffffffu,
+        const GpuWorkKernel* first = nullptr) -> Result;
 };
 
 // The buffers that lists make for one renderer, and the uniform sets of its kernels. They are kept from list to list; a buffer grows.
@@ -71,13 +77,16 @@ public:
     // The constants of a dispatch that are too many for push constants. Uploaded when they changed. Not inside a compute list.
     auto constants(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t dispatch, const std::uint8_t* values, std::uint32_t bytes) -> godot::RID;
     // The set of a kernel; parameters: its uniform buffer, if it has one. A buffer that is not valid is one the kernel does not read; Godot wants one all the same.
-    auto uniforms(godot::RenderingDevice& device, const godot::RID& shader, std::vector<godot::RID>& buffers, const godot::RID& parameters = {}) -> godot::RID;
+    auto uniforms(godot::RenderingDevice& device, const godot::RID& shader, std::vector<godot::RID>& buffers, const godot::RID& parameters = {},
+        const GpuWorkSlot* slots = nullptr) -> godot::RID;
+    auto bytes() const -> std::uint64_t; // of the buffers it made
     void release(godot::RenderingDevice& device);
 
     // Room for recordGpuWork, kept from frame to frame: the buffers of the list, a set for each run of dispatches, one binding, and the bytes
     // of the constants and of the contents that a list brings.
     std::vector<godot::RID> listBuffers, listSets, bound;
     godot::PackedByteArray push, upload;
+    godot::RID sampler; // the caller's, linear and clamping, for modules with textures; set before each list
 
 private:
     struct Buffer {
@@ -112,9 +121,16 @@ struct GpuWorkProgramSpan {
 
 // Records a list in one compute list. given: the external buffers. result: a resource of the list,
 // whose buffer comes back in resultBuffer. open: the compute list stays open for passes of the caller, who ends it. into: a compute list that is
-// open already; it stays open, with a barrier before and after. A list with contents or clears is refused there: Godot has none inside one.
+// open already and has a barrier behind its last pass; it stays open, with a barrier behind. A list with contents or clears is refused there: Godot has none inside one.
 auto recordGpuWork(godot::RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& list, const godot::RID* given,
     std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, godot::RID& resultBuffer,
     std::int64_t* open = nullptr, std::int64_t into = -1) -> bool;
+
+// The same in two parts, for several lists in one compute list: first the buffers, their contents and the sets of each, then their dispatches
+// into the open one. work and kept stay as they are in between.
+auto prepareGpuWork(godot::RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, const godot::RID* given,
+    std::uint32_t givenCount, GpuKeptBuffers& kept, bool contents = true) -> bool;
+auto dispatchGpuWork(godot::RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, GpuKeptBuffers& kept,
+    std::int64_t list, bool barrier = true) -> bool;
 
 } // namespace liberafx::godot_adapter::gpu_detail

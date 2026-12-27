@@ -30,11 +30,8 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         releaseParticleFields(*device, emitter.particleGathers);
         releasePointSetPublishes(*device, emitter.pointSetSnapshots);
         // Godot frees a uniform set with any resource it references: free only live sets.
+        emitter.stepWork.release(*device);
         for (auto& kernel : emitter.kernelResources) {
-            if (kernel.uniforms.is_valid() && device->uniform_set_is_valid(kernel.uniforms)) {
-                device->free_rid(kernel.uniforms);
-            }
-            kernel.uniforms = RID{};
             if (kernel.storage.is_valid()) {
                 device->free_rid(kernel.storage);
                 kernel.storage = RID{};
@@ -96,9 +93,6 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.events);
             emitter.events = RID{};
         }
-        if (emitter.prepareSpawnUniforms.is_valid() && device->uniform_set_is_valid(emitter.prepareSpawnUniforms))
-            device->free_rid(emitter.prepareSpawnUniforms);
-        emitter.prepareSpawnUniforms = RID{};
         if (emitter.spawnState.is_valid())
         {
             device->free_rid(emitter.spawnState);

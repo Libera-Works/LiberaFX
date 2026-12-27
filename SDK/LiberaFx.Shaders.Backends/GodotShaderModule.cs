@@ -11,14 +11,14 @@ internal static class GodotShaderModule
     public static string Write(ShaderModule module, ShaderProfileOutput output, IEnumerable<string> symbols, ShaderEmitContext context)
     {
         foreach (var resource in module.Resources)
-            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
-                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers only, not {resource.Kind} '{resource.Name}'.");
+            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer or ShaderResourceKind.Texture2D or ShaderResourceKind.Sampler))
+                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read and samplers, not {resource.Kind} '{resource.Name}'.");
         var layout = ShaderModuleLayout.Of(module);
         if ((GlslDialect.ConstantBlockSize(module) + 15) / 16 * 16 != layout.Size)
             throw new InvalidDataException($"Shader module '{module.Id}': its constants do not lie as in a work list.");
         // Godot wants exactly the declared bytes of a push constant block, without the padding at its end.
         var declared = layout.Constants.Max(constant => constant.Offset + constant.Bytes);
-        var name = module.Prefix.StartsWith("Libera", StringComparison.Ordinal) ? module.Prefix["Libera".Length..] : module.Prefix;
+        var name = ShaderModuleLayout.NameOf(module);
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append("#include \"../LiberaFxGodotGpuWork.h\"\n");
         text.Append($"#include \"../Shaders/{Path.GetFileName(output.Path)}\"\n");
@@ -27,7 +27,14 @@ internal static class GodotShaderModule
         text.Append("    static const GpuWorkKernel kernels[]{\n");
         foreach (var (kernel, symbol) in module.Kernels.Zip(symbols))
             text.Append($"        {{\"LiberaFX {module.Id} {kernel.Name}\", {output.CppNamespace}::{symbol}}},\n");
-        text.Append($"    }};\n    static const GpuWorkModule made{{kernels, {module.Kernels.Count}, {module.Resources.Count}, {layout.Size}, {declared}}};\n");
+        text.Append("    };\n");
+        var buffers = module.Resources.All(resource => resource.Kind is ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer);
+        if (!buffers)
+            text.Append($"    static constexpr GpuWorkSlot slots[]{{{string.Join(", ", module.Resources.Select(resource => "GpuWorkSlot::" + resource.Kind switch
+            {
+                ShaderResourceKind.Texture2D => "Texture", ShaderResourceKind.Sampler => "Sampler", _ => "Buffer"
+            }))}}};\n");
+        text.Append($"    static const GpuWorkModule made{{kernels, {module.Kernels.Count}, {module.Resources.Count}, {layout.Size}, {declared}{(buffers ? "" : ", slots")}}};\n");
         return text.Append("    return made;\n}\n}\n").ToString();
     }
 }

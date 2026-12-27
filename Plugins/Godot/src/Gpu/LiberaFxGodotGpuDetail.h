@@ -79,8 +79,6 @@ static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<floa
 // 6 Trace, 7 FieldMappings (rows 16-21 = the #128 Owner Discontinuity), 8 Instances (#274), 9..12
 // FlowMap0..3, 13 SpawnState; 3, 4, 7 and 8 are readonly; 128-byte
 // push constants).
-inline constexpr auto& kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticleSimulate;
-constexpr auto kLbFlowMapBinding = 8;
 constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
 // QualityTier at 144 (#109, tier + 1, 0 = not provided), ParticleBase at 148, FinishTime and FinishProgress at 152 (#290), ViewProjection at 160 (#124, effect space),
@@ -132,19 +130,18 @@ auto imageUniform(std::int32_t binding, const RID& texture) -> Ref<RDUniform>;
 
 auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t;
 
-// The simulation kernel's uniform set: storage 0..7 and the flow-map samplers.
-auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const RID& emptyWorldFields, const EmitterResources& resourceOwner,
-    const RID& packet) -> RID;
+// What every step needs of the renderer (#574).
+struct GpuStepContext
+{
+    const GpuWorkPrograms* programs = nullptr; // Module::Particles
+    RID sampler; // linear, clamping
+    RID emptyField, emptyWorldFields; // for a texture and a World Field buffer that a system has not
+};
 
-// Uploads the staged World Field words, growing the buffer (and rebinding both kernels) when needed.
-auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const RID& emptyWorldFields, EmitterResources& resourceOwner) -> bool;
+// Uploads the staged World Field words, growing the buffer when needed.
+auto uploadWorldFields(RenderingDevice& device, EmitterResources& resourceOwner) -> bool;
 
-// emptyWorldFields: a zeroed WorldFieldData buffer for kernels that do not use it.
-auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
-    const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField,
-    const RID& emptyWorldFields, Emitter& emitter, String& error) -> Result;
+auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& publishPipeline, Emitter& emitter, String& error) -> Result;
 
 // Main thread, each frame after publishParticles: the depth picture and its mapping for the Scene Depth slots of this frame.
 auto updateFieldMappings(Emitter& emitter, godot::Node3D* root, const godot::Transform3D& consumer, String& error) -> Result;
@@ -176,15 +173,24 @@ struct GpuParticleStep
 };
 auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, GpuParticleStep& out) -> bool;
 
+// The step for Core's list (gpu_work::addParticleStep). Its field mappings stay in the emitter's resources.
+auto stepInput(const Emitter& emitter, const GpuParticleStep& step) -> gpu_work::ParticleStepInput;
+// The external buffers of a step in the order of kLbStepBuffers.
+enum GpuStepGiven : std::uint32_t { GivenParticles, GivenCustom, GivenRegisters, GivenWorldFields, GivenSpawnProgram, GivenUpdateProgram, GivenTextures,
+    GivenEvents = GivenTextures + kLbMaxFlowResources, GivenSpawnState, GivenFieldMappings, GivenStepBuffers };
+static_assert(kLbMaxFlowResources == gpu_work::kLbStepTextures);
+inline constexpr auto kLbStepBuffers = gpu_work::ParticleStepBuffers{GivenParticles, GivenCustom, GivenRegisters, GivenWorldFields, GivenSpawnProgram,
+    GivenUpdateProgram, {GivenTextures, GivenTextures + 1, GivenTextures + 2, GivenTextures + 3}, GivenEvents, GivenSpawnState, GivenFieldMappings};
+auto stepBuffers(const EmitterResources& resources, const GpuStepContext& context) -> std::array<RID, GivenStepBuffers>;
+// Counts the Spawn and Update dispatches of a list (countGpuDispatch).
+void countStepDispatches(const gpu_work::List& work) noexcept;
+
 // Records Spawn and Update of one system.
 // constraints (#108, #469): with ready pipelines and the emitter's solver resources, Begin and the first links are recorded before
 // Update and the Constraints after it; their link topologies (topologies) end `list` and begin another (below 0 when that
-// failed); interpreterPipeline (the pipeline the caller bound) is
-// rebound after them. Null: no solver passes.
-auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitter& emitter,
-    EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
-    double spawnPerSecond, const GpuWorkPrograms* constraints = nullptr, const GpuTopologyPipelines* topologies = nullptr, const RID& interpreterPipeline = RID{},
-    const GpuEventSpawnPipeline* eventSpawnPipeline = nullptr) -> bool;
+// failed). Null: no solver passes.
+auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter, double elapsed, double delta,
+    double spawnPerSecond, const GpuWorkPrograms* constraints = nullptr, const GpuTopologyPipelines* topologies = nullptr) -> bool;
 
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own
 // compute list. No-op without a graph.

@@ -260,64 +260,17 @@ auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t
     return packet.size() >= kLbPacketHeaderBytes ? word(packet.ptr() + 16) : 0u;
 }
 
-auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const RID& emptyWorldFields, const EmitterResources& resourceOwner,
-    const RID& packet) -> RID
+auto uploadWorldFields(RenderingDevice& device, EmitterResources& resourceOwner) -> bool
 {
-    auto bindings = TypedArray<RDUniform>{};
-    bindings.append(storageUniform(0, resourceOwner.particles));
-    bindings.append(storageUniform(1, resourceOwner.customStorage));
-    bindings.append(storageUniform(2, resourceOwner.registers));
-    bindings.append(storageUniform(3, packet));
-    bindings.append(storageUniform(4, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : emptyWorldFields));
-    bindings.append(storageUniform(5, resourceOwner.events));
-    bindings.append(storageUniform(6, resourceOwner.fieldMappingStorage));
-    bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage)); // #274 Instances: not read by one system
-    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
-    {
-        bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
-            resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
-    }
-    bindings.append(storageUniform(12, resourceOwner.spawnState)); // #212 SpawnState
-    return device.uniform_set_create(bindings, shader, 0);
-}
-
-auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
-    const RID& emptyField, const RID& emptyWorldFields, EmitterResources& resourceOwner) -> bool
-{
-    // A new Scene Depth texture (W7c): rebind the kernels.
-    if (resourceOwner.sceneDepthStale)
-    {
-        resourceOwner.sceneDepthStale = false;
-        for (auto& kernel : resourceOwner.kernelResources)
-        {
-            if (kernel.uniforms.is_valid() && device.uniform_set_is_valid(kernel.uniforms)) device.free_rid(kernel.uniforms);
-            kernel.uniforms = RID{};
-            if (!kernel.storage.is_valid()) continue;
-            kernel.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, emptyWorldFields, resourceOwner, kernel.storage);
-            if (!kernel.uniforms.is_valid()) return false;
-        }
-    }
     if (resourceOwner.worldFieldWords == 0) return true;
     if (resourceOwner.worldFieldWords > resourceOwner.worldFieldCapacity)
     {
-        for (auto& kernel : resourceOwner.kernelResources)
-        {
-            if (kernel.uniforms.is_valid() && device.uniform_set_is_valid(kernel.uniforms)) device.free_rid(kernel.uniforms);
-            kernel.uniforms = RID{};
-        }
-        if (resourceOwner.worldFields.is_valid()) device.free_rid(resourceOwner.worldFields);
+        if (resourceOwner.worldFields.is_valid()) device.free_rid(resourceOwner.worldFields); // its uniform sets go with it
         resourceOwner.worldFieldCapacity = std::max({resourceOwner.worldFieldWords, resourceOwner.worldFieldCapacity * 2, 1024u});
         resourceOwner.worldFields = device.storage_buffer_create(resourceOwner.worldFieldCapacity * 4u);
         if (!resourceOwner.worldFields.is_valid()) { resourceOwner.worldFieldCapacity = 0; return false; }
         // GPU-written Point Set regions (#140) start zeroed; the uploads below never reach them.
         if (device.buffer_clear(resourceOwner.worldFields, 0, resourceOwner.worldFieldCapacity * 4u) != OK) return false;
-        for (auto& kernel : resourceOwner.kernelResources)
-        {
-            if (!kernel.storage.is_valid()) continue;
-            kernel.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, emptyWorldFields, resourceOwner, kernel.storage);
-            if (!kernel.uniforms.is_valid()) return false;
-        }
     }
     // #140: header word 27 is the first GPU-written word (0 = none); only the words before it come from the CPU.
     auto upload = resourceOwner.worldFieldUpload;
@@ -331,9 +284,7 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
         resourceOwner.worldFieldFrame, false);
 }
 
-auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,
-    const RID& publishPipeline, const RID& fieldSampler, const RID& emptyField,
-    const RID& emptyWorldFields, Emitter& emitter, String& error) -> Result
+auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& publishPipeline, Emitter& emitter, String& error) -> Result
 {
     auto& resourceOwner = emitter.particleResources();
     auto initial = PackedByteArray{};
@@ -431,10 +382,6 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         resources.storage = device.storage_buffer_create(resources.packetBytes, kernel.packet);
         if (!resources.storage.is_valid()) {
             return fail(error, "Could not upload LGPK packet " + kernel.id, Result::NotReady);
-        }
-        resources.uniforms = createKernelUniforms(device, shader, fieldSampler, emptyField, emptyWorldFields, resourceOwner, resources.storage);
-        if (!resources.uniforms.is_valid()) {
-            return fail(error, "Could not bind LGPK packet " + kernel.id, Result::NotReady);
         }
         kernel.packet.clear();
     }
@@ -591,12 +538,7 @@ auto updateFieldMappings(Emitter& emitter, Node3D* root, const Transform3D& cons
             for (auto lane = 0u; lane < 4; ++lane)
                 putFloat(resourceOwner.fieldMappingData.ptrw() + (slot * 16 + row * 4 + lane) * 4, valid ? static_cast<float>(rows[row][lane]) : 0.0f);
         const auto texture = valid ? depth.texture : RID{};
-        if (resourceOwner.flowMaps[slot] != texture) { resourceOwner.flowMaps[slot] = texture; resourceOwner.sceneDepthStale = true; }
-    }
-    if (valid && resourceOwner.sceneDepthGeneration != depth.generation)
-    {
-        resourceOwner.sceneDepthGeneration = depth.generation;
-        resourceOwner.sceneDepthStale = true;
+        if (resourceOwner.flowMaps[slot] != texture) resourceOwner.flowMaps[slot] = texture;
     }
     return Result::Ok;
 }
@@ -752,90 +694,93 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
     return true;
 }
 
-auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitter& emitter,
-    EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
-    double spawnPerSecond, const GpuWorkPrograms* constraints,
-    const GpuTopologyPipelines* topologies, const RID& interpreterPipeline, const GpuEventSpawnPipeline* eventSpawnPipeline) -> bool
+auto stepInput(const Emitter& emitter, const GpuParticleStep& step) -> gpu_work::ParticleStepInput
+{
+    const auto& resources = emitter.particleResources();
+    auto input = gpu_work::ParticleStepInput{};
+    input.capacity = emitter.capacity;
+    input.particleBase = resources.particleBase; // #278
+    input.worldFieldWords = resources.worldFieldWords;
+    input.qualityTier = emitter.qualityTier;
+    input.spawnStart = step.spawnStart;
+    input.spawnCount = step.count;
+    input.spawnTotal = step.spawnTotal;
+    input.emitterSeed = emitter.seed;
+    input.spawnPerSlot = gpuLiveOnly() ? 0u : 1u;
+    input.deltaTime = step.delta;
+    input.time = step.time;
+    // Simulation is emitter-local (the position stays zero); the authored Matrix applies only to presentation.
+    for (auto i = 0u; i < 16; ++i) input.emitterRows[i / 4][i % 4] = emitter.emitterTransform[i];
+    return input;
+}
+
+auto stepBuffers(const EmitterResources& resources, const GpuStepContext& context) -> std::array<RID, GivenStepBuffers>
+{
+    auto given = std::array<RID, GivenStepBuffers>{resources.particles, resources.customStorage, resources.registers,
+        resources.worldFields.is_valid() ? resources.worldFields : context.emptyWorldFields, resources.kernelResources[0].storage,
+        resources.kernelResources[1].storage};
+    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
+        given[GivenTextures + slot] = resources.flowMaps[slot].is_valid() ? resources.flowMaps[slot] : context.emptyField;
+    given[GivenEvents] = resources.events;
+    given[GivenSpawnState] = resources.spawnState;
+    given[GivenFieldMappings] = resources.fieldMappingStorage;
+    return given;
+}
+
+void countStepDispatches(const gpu_work::List& work) noexcept
+{
+    for (auto index = 0u; index < work.dispatchCount; ++index)
+        if (work.dispatches[index].kernel == 0) countGpuDispatch(0, 1, 0, work.dispatches[index].groups[0]);
+}
+
+auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter, double elapsed, double delta,
+    double spawnPerSecond, const GpuWorkPrograms* constraints, const GpuTopologyPipelines* topologies) -> bool
 {
     auto step = GpuParticleStep{};
-    if (!prepareParticleStep(emitter, elapsed, delta, spawnPerSecond, step))
+    if (!prepareParticleStep(emitter, elapsed, delta, spawnPerSecond, step)) return true;
+    auto& resources = emitter.particleResources();
+    auto input = stepInput(emitter, step);
+    if (emitter.eventSpawnPerEvent != 0) // #212: the GPU decides the births, with the installed Event Points
     {
-        return true;
+        input.eventSpawn = 1;
+        input.takeEvents = emitter.eventSpawnTake ? 1u : 0u;
+        resources.eventsTaken = resources.eventsTaken || emitter.eventSpawnTake;
+        emitter.eventSpawnTake = false;
     }
-    const auto count = step.count;
-    const auto localDelta = double{step.delta};
-    // gpu-particle push constants (std430, 128 bytes): Capacity, SpawnStart, SpawnCount, DeltaTime,
-    // Time, EmitterSeed, SpawnTotal (#213), WorldFieldWordCount, SpawnRange, Reserved, QualityTier (#109, tier + 1),
-    // EmitterPosition at 48, EmitterRows at 64. The spawn range wraps around the ring in one dispatch.
-    // Simulation is emitter-local (EmitterPosition stays zero); the authored Matrix applies only to presentation.
-    auto* parameters = uniforms.ptrw();
-    std::fill_n(parameters, kLbPushConstantBytes, std::uint8_t{0});
-    putWord(parameters, emitter.capacity);
-    putWord(parameters + 4, step.spawnStart);
-    putWord(parameters + 8, count);
-    putFloat(parameters + 12, step.delta);
-    putFloat(parameters + 16, step.time);
-    putWord(parameters + 20, emitter.seed);
-    putWord(parameters + 24, step.spawnTotal);
-    putWord(parameters + 28, resourceOwner.worldFieldWords);
-    putWord(parameters + 40, emitter.qualityTier);
-    putWord(parameters + 44, resourceOwner.particleBase); // #278: ParticleBase, the pool slot's first particle
-    const auto solve = constraints && constraints->ready() && topologies && !emitter.constraints.empty() &&
-        resourceOwner.constraintSolver.ready() && interpreterPipeline.is_valid();
-    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal,
-        count, static_cast<float>(localDelta)};
+    const auto given = stepBuffers(resources, context);
+    const auto record = [&](gpu_work::ParticleStepPart part)
+    {
+        static thread_local auto builder = gpu_work::Builder{};
+        builder.reset();
+        gpu_work::addParticleStep(builder, input, kLbStepBuffers, part);
+        const auto work = builder.view();
+        if (work.dispatchCount == 0) return true; // Spawn without births
+        auto unused = RID{};
+        resources.stepWork.sampler = context.sampler;
+        countStepDispatches(work);
+        return recordGpuWork(device, *context.programs, work, given.data(), static_cast<std::uint32_t>(given.size()), resources.stepWork,
+            gpu_work::kLbUnbound, unused, nullptr, list);
+    };
+    if (!constraints || !constraints->ready() || !topologies || emitter.constraints.empty() || !resources.constraintSolver.ready())
+        return record(gpu_work::ParticleStepPart::All);
+
+    // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
+    // links are made there, where new particles stand at their birth (#469).
+    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal, step.count, step.delta};
     const auto linkConstraint = [&](std::size_t constraint)
     {
-        return recordConstraintLinks(device, list, *constraints, *topologies, emitter.constraints, constraint, resourceOwner.constraintSolver,
-            constraintStep, static_cast<float>(elapsed), emitter.topologyDraws, resourceOwner.topologies);
+        return recordConstraintLinks(device, list, *constraints, *topologies, emitter.constraints, constraint, resources.constraintSolver,
+            constraintStep, static_cast<float>(elapsed), emitter.topologyDraws, resources.topologies);
     };
-    for (auto i = 0u; i < 16; ++i)
-    {
-        putFloat(parameters + 64 + i * 4, emitter.emitterTransform[i]);
-    }
-    const auto beginPass = [&]() { device.compute_list_set_push_constant(list, uniforms, kLbPushConstantBytes); };
-    const auto groups = (emitter.capacity + 63) / 64;
-    // #212: the GPU decides the range from the installed Event Points (SpawnCount 0xffffffff from here).
-    const auto eventSpawn = eventSpawnPipeline &&
-        recordPrepareSpawn(device, list, *eventSpawnPipeline, emitter, resourceOwner, uniforms, count, interpreterPipeline);
-    if (count != 0 || eventSpawn)
-    {
-        // #309: a host range takes one thread a spawn; a range decided on the GPU takes one a slot.
-        const auto range = gpuLiveOnly() && !eventSpawn;
-        const auto spawnGroups = range ? (liberafx::gpu_batch::spawnThreads(count, emitter.capacity) + 63) / 64 : groups;
-        device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[0].uniforms, 0);
-        if (range) putWord(parameters + 32, liberafx::gpu_batch::kLbSpawnRangePass);
-        beginPass();
-        if (range) putWord(parameters + 32, 0);
-        device.compute_list_dispatch(list, spawnGroups, 1, 1);
-        countGpuDispatch(0, 1, 0, spawnGroups);
-        device.compute_list_add_barrier(list);
-    }
-    if (solve)
-    {
-        // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
-        // links are made there, where new particles stand at their birth (#469).
-        if (!recordConstraintBegin(device, list, *constraints, emitter.constraints, resourceOwner.constraintSolver, constraintStep) ||
-            !linkConstraint(0))
+    if (!record(gpu_work::ParticleStepPart::Spawn) ||
+        !recordConstraintBegin(device, list, *constraints, emitter.constraints, resources.constraintSolver, constraintStep) || !linkConstraint(0) ||
+        !record(gpu_work::ParticleStepPart::Update))
+        return false;
+    // Each Constraint, a further one behind its links, so every later pass sees the constrained particles.
+    for (auto constraint = std::size_t{}; constraint < emitter.constraints.size(); ++constraint)
+        if ((constraint > 0 && !linkConstraint(constraint)) ||
+            !recordConstraintSolve(device, list, *constraints, emitter.constraints, constraint, resources.constraintSolver, constraintStep))
             return false;
-        device.compute_list_bind_compute_pipeline(list, interpreterPipeline);
-    }
-    device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[1].uniforms, 0);
-    beginPass();
-    device.compute_list_dispatch(list, groups, 1, 1);
-    countGpuDispatch(0, 1, 0, groups);
-    device.compute_list_add_barrier(list);
-    if (solve)
-    {
-        // Each Constraint, a further one behind its links, so every later pass sees the constrained particles.
-        for (auto constraint = std::size_t{}; constraint < emitter.constraints.size(); ++constraint)
-        {
-            if ((constraint > 0 && !linkConstraint(constraint)) ||
-                !recordConstraintSolve(device, list, *constraints, emitter.constraints, constraint, resourceOwner.constraintSolver, constraintStep))
-                return false;
-        }
-        device.compute_list_bind_compute_pipeline(list, interpreterPipeline);
-    }
     return true;
 }
 
