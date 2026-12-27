@@ -7,6 +7,7 @@
 #include "GameFramework/WorldSettings.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -96,8 +97,8 @@ bool FLiberaEarlyAdvanceTest::RunTest(const FString&)
 }
 
 // #592: an effect that stops after it queued its frame leaves it in the world's queue until the world advances. The next play gets
-// the same host from the pool. Its first frame waits for the world too: it once advanced at once, so an effect was a step ahead or
-// not, by where its host was in memory.
+// the same host from the prepared pool (without Prewarm each play makes its own, at any place in memory). Its first frame waits for the
+// world too: it once advanced at once, so an effect was a step ahead or not, by where its host was in memory.
 // Fixture: finish-cpu-rockets.lfxp, as above.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaQueueAfterRestartTest, "Libera.Runtime.QueueAfterRestart",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -121,18 +122,28 @@ bool FLiberaQueueAfterRestartTest::RunTest(const FString&)
     effect->PreparedHostCapacity = 1; // every play has the same host
     actor->SetRootComponent(effect);
     effect->RegisterComponent();
+    TestEqual(TEXT("The pool of one host is prepared"), effect->Prewarm(), ELiberaRuntimeResult::Ok);
+    const auto* playback = actor->FindComponentByClass<ULiberaSpawnableComponent>();
     constexpr auto kLbDelta = 0.02f;
-    for (auto play = 0; play < 4; ++play)
+    constexpr auto kLbPlays = 16; // the pool grows by a host or two on another thread, so the same host may come a few plays later
+    auto again = 0;
+    for (auto play = 0; play < kLbPlays && again < 2; ++play)
     {
         const auto name = [&](const TCHAR* what) { return FString::Printf(TEXT("Play %d: %s"), play, what); };
-        effect->Stop(); // its host goes back to the pool
+        effect->Stop(); // its host goes back to the pool, its frame stays in the queue
         if (!TestEqual(name(TEXT("starts")), effect->Restart(), ELiberaRuntimeResult::Ok)) break;
+        TestTrue(name(TEXT("plays a host of the pool")), effect->UsesPreparedStorage());
+        const auto* host = playback->RenderHost();
+        const auto before = LiberaSharedEffects::QueuedFrames(world, host);
+        again += before > 0;
         effect->TickComponent(kLbDelta, LEVELTICK_All, nullptr);
+        AddInfo(name(*FString::Printf(TEXT("host %p, in the queue %d before its first tick and %d after, effect time %.17g"), host, before,
+            LiberaSharedEffects::QueuedFrames(world, host), effect->GetEffectTime())));
         TestEqual(name(TEXT("its first frame waits for the world")), static_cast<double>(effect->GetEffectTime()), 0.0);
-        if (play < 2) continue; // stopped with its frame in the queue
-        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, kLbDelta);
-        TestEqual(name(TEXT("the world advances it once")), static_cast<double>(effect->GetEffectTime()), static_cast<double>(kLbDelta), 1e-6);
     }
+    TestEqual(TEXT("The plays whose host had the frame of a stopped play in the queue"), again, 2); // else this test shows nothing
+    FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, kLbDelta);
+    TestEqual(TEXT("The world advances the last play once"), static_cast<double>(effect->GetEffectTime()), static_cast<double>(kLbDelta), 1e-6);
     effect->Stop();
     world->DestroyWorld(false);
     GEngine->DestroyWorldContext(world);

@@ -590,6 +590,13 @@ const FAdvanceCounts &AdvanceCounts()
 {
     return GAdvanceCounts;
 }
+int32 QueuedFrames(UWorld *world, const liberafx::SpawnableHost *host)
+{
+    auto count = 0;
+    if (const auto *state = Worlds().Find(world))
+        for (const auto &entry : state->Pending) count += entry.Host == host;
+    return count;
+}
 void AdvanceNow(UWorld *world)
 {
     if (!IsInGameThread() || !world) return;

@@ -49,6 +49,8 @@ struct FAdvanceCounts
     uint64 Started = 0, Joined = 0;
 };
 const FAdvanceCounts &AdvanceCounts();
+// How many frames wait in the world's queue for this host (tests). A play that stopped leaves its frame there until the world advances.
+int32 QueuedFrames(UWorld *world, const liberafx::SpawnableHost *host);
 // #179: a world enabled by EnableSharedWorld starts over (the preview restarts its instances): what the last run left
 // in it, such as lingering wind, does not reach the replay. Game worlds are never reset.
 void ResetSharedWorld(UWorld *world);
