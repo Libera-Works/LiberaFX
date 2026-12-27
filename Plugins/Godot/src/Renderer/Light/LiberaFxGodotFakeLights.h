@@ -33,9 +33,8 @@ struct Set final {
     float unitsPerMetre = 1;
 };
 
-// Whether the project's renderer can draw them for the cameras that draw now: not Compatibility, and not Mobile with MSAA.
-// Else the card makes engine lights, and says so once in a run.
-auto supported() -> bool;
+// Why the project's renderer cannot draw them for the cameras that draw now (Compatibility, and Mobile with MSAA); null: it can.
+auto unsupported() -> const char*;
 auto create() -> std::shared_ptr<Set>;
 // The cameras of node's world that draw the card (instanceKey, viewLayer: LiberaFxGodotLodViews.h) get these lights this frame.
 void show(Set& set, const godot::Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer, const std::vector<draw::Light>& lights,
@@ -51,10 +50,13 @@ auto resolution() -> double;
 auto usedResolution(std::uint64_t camera) -> double;
 
 // Render thread. The lights of a camera, by its id, or for 0 (a compositor that several cameras share) by its place: 2 x 4
-// floats each, camera space with z forward (LiberaFakeLight, resource Lights). smallest: 0.2 m in host units.
+// floats each, camera space with z forward (LiberaFakeLight, resource Lights).
 struct CameraList final {
     std::vector<float> rows;
-    float smallest = 0.2f;
+    float unitsPerMetre = 1;
+    bool limit = false; // lights were left out
+
+    auto empty() const -> bool { return rows.empty(); }
 };
 void collect(std::uint64_t camera, const godot::Transform3D& transform, CameraList& out);
 void used(std::uint64_t camera, const godot::Transform3D& transform, std::uint32_t step); // step 0: nothing drawn

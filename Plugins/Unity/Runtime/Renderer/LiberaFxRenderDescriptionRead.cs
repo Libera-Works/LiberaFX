@@ -131,7 +131,8 @@ namespace LiberaFx.Unity
             nodes = new List<LiberaFxRenderNodePayload>();
             scopeLevels = null;
             if (bytes == null || bytes.Length == 0) return;
-            using var description = describe();
+            var description = describe();
+            var kept = false; // by a prepared renderer; what throws leaves it to the finalizer
             // #128: the Render View the scope's renderers draw into; every renderer's sort carries it.
             renderView = LiberaFxDrawSort.ReadRenderView(description.RenderView());
             // #146/#185: the scope's quality / LOD table; every renderer's sort names its entry (GPU programs too).
@@ -164,13 +165,17 @@ namespace LiberaFx.Unity
                     case NativeDescriptions.DrawDebugModel: nodes.Add(DebugNode(description, draw)); break;
                     // #302: nothing registers a project's renderer in Unity yet, so its draw is left out, counted and named.
                     case NativeDescriptions.DrawProject: missing.Add(description.DrawString(index, NativeDescriptions.DrawStringRenderer)); break;
-                    case NativeDescriptions.DrawLight: particles.Add(CpuLight(draw, bytes)); break;
+                    case NativeDescriptions.DrawLight:
+                        particles.Add(CpuLight(draw, description));
+                        kept = true;
+                        break;
                     default: throw new NotSupportedException("Unknown renderer kind " + draw.info.kind + "."); // #302: never drawn as another kind
                 }
             }
             cpuParticles = particles.ToArray();
             unmerged = reasons.ToArray();
             missingRenderers = missing.ToArray();
+            if (!kept) description.Dispose();
         }
 
         private unsafe LiberaFxPreparedCpuParticleRenderer ResolveCpuSprite(NativeRenderDescription description, DescribedDraw draw)
@@ -271,7 +276,7 @@ namespace LiberaFx.Unity
         }
 
         // #150: Core reads the particles itself, from the draw's place in the configuration.
-        private static unsafe LiberaFxPreparedCpuParticleRenderer CpuLight(DescribedDraw draw, byte[] configuration)
+        private static unsafe LiberaFxPreparedCpuParticleRenderer CpuLight(DescribedDraw draw, NativeRenderDescription description)
         {
             var info = draw.info;
             return new LiberaFxPreparedCpuParticleRenderer
@@ -281,7 +286,7 @@ namespace LiberaFx.Unity
                 systemId = NativeDescriptions.Guid(info.systemNodeId),
                 systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
                 drawScale = 1f, sort = draw.sort, viewDependent = info.viewDependent,
-                lightConfiguration = configuration, lightDraw = draw.index, engineLights = info.lightType != 0
+                lightDescription = description, lightDraw = draw.index, engineLights = info.lightType != 0
             };
         }
 

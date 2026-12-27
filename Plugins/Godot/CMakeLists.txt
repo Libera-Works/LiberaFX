@@ -75,6 +75,7 @@ add_library(liberafx_godot SHARED
     src/Renderer/LiberaFxGodotCpuParticles.cpp
     src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp
     src/Renderer/Light/LiberaFxGodotCpuLights.cpp
+    src/Renderer/Light/LiberaFxGodotEngineLights.cpp
     src/Renderer/Light/LiberaFxGodotFakeLights.cpp
     src/Renderer/Light/LiberaFxGodotFakeLightPass.cpp
     src/Renderer/Metaball/LiberaFxGodotCpuMetaball.cpp

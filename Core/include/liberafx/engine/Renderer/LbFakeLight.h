@@ -1,9 +1,14 @@
 #pragma once
 
-// #150 (docs/design/light-renderer.md section 7.6) how large the sum of the fake lights is against the picture of a camera.
-// Every engine draws the sum itself; this rule is shared, so one value of FakeLightResolution means the same everywhere.
+// #150, #574 the arithmetic of the fake lights of one camera (docs/design/light-renderer.md section 7): how large their sum is, which
+// lights are in the buffer, and the constants of the passes (Core/Shared/Shaders/FakeLight). Every engine draws the passes itself.
 
+#include "liberafx/engine/Renderer/LbLights.h"
+
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #ifndef LIBERA_RUNTIME_CORE_API
 #define LIBERA_RUNTIME_CORE_API
@@ -19,5 +24,52 @@ inline constexpr std::uint32_t kLbFakeLightSmallest = 4; // the sum has at least
 // automatic n only changes when the size is clearly past the limit, so a render size that moves does not switch it to and fro.
 LIBERA_RUNTIME_CORE_API auto fakeLightStep(double resolution, std::uint32_t width, std::uint32_t height, std::uint32_t previous) noexcept
     -> std::uint32_t;
+
+inline constexpr std::uint32_t kLbFakeLightVertices = 240;  // of one light's ball (FakeLight.lsl, LightVertexMain)
+inline constexpr std::uint32_t kLbFakeLightRowFloats = 8;   // of one light (FakeLight.shader.json, Lights)
+inline constexpr std::uint32_t kLbMaxCameraLights = 65536;  // of all cards that one camera sees: 2 MB
+
+// One light in camera space. False: its ball does not reach in front of the camera's plane.
+LIBERA_RUNTIME_CORE_API auto fakeLightRow(const Light& light, const std::array<double, 12>& toCamera, double unitsPerMetre,
+    std::array<float, kLbFakeLightRowFloats>& row) noexcept -> bool;
+
+// Adds the lights of a card behind the rows of a camera. A light whose ball does not reach in front of the camera's plane is left out,
+// for a perspective and an orthographic camera alike (as the GPU does with its rows, FakeLightRows.lsl), and so is what is more than
+// kLbMaxCameraLights. toCamera: host world to camera space, x right, y up, z forward; three rows, the place in the fourth column.
+// limit: becomes true when the limit left something out.
+LIBERA_RUNTIME_CORE_API void addFakeLights(const Light* lights, std::size_t count, const std::array<double, 12>& toCamera,
+    double unitsPerMetre, std::vector<float>& rows, bool& limit);
+
+// How many lights the buffer of a camera holds: those from the CPU, and room for the particles of its GPU cards, not more than
+// kLbMaxCameraLights together.
+LIBERA_RUNTIME_CORE_API auto fakeLightRoom(std::uint32_t cpuLights, std::uint64_t gpuParticles, bool& limit) noexcept -> std::uint32_t;
+
+// The line for the log when a camera first reached the limit: once in a process, else null.
+LIBERA_RUNTIME_CORE_API auto fakeLightNotice(bool limit) noexcept -> const char*;
+
+struct FakeLightView final {
+    std::uint32_t width = 0, height = 0; // the picture
+    std::uint32_t step = 1;              // fakeLightStep
+    bool orthographic = false;
+    // Place in the picture, -1 to 1: scale * xy / distance + shift; orthographic: without the distance.
+    std::array<double, 2> scale{}, shift{};
+    bool flipped = false;                // the picture's rows count against that y
+    // Depth as it is stored: x + y / distance; orthographic: x + y * distance.
+    std::array<double, 2> depth{};
+    std::array<std::uint32_t, 2> first{}; // the first pixel of the view in the depth
+    bool engineNormals = false;
+    float pictureLight = 1;              // what the picture stores for 1.0 of light
+    float clipUp = 1;                    // -1: clip y points up while uv y points down
+    double unitsPerMetre = 1;
+};
+
+struct FakeLightConstants final { // FakeLight.shader.json, constants
+    std::array<float, 4> screen{}, sum{}, unproject{}, depthRead{}, options{};
+};
+static_assert(sizeof(FakeLightConstants) == 20 * sizeof(float));
+
+// Pixels of the sum along one side.
+constexpr auto fakeLightSide(std::uint32_t pixels, std::uint32_t step) noexcept -> std::uint32_t { return (pixels + step - 1) / step; }
+LIBERA_RUNTIME_CORE_API auto fakeLightConstants(const FakeLightView& view) noexcept -> FakeLightConstants;
 
 } // namespace liberafx::draw

@@ -4,6 +4,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
+#include <new>
+#include <set>
 #include <utility>
 
 namespace liberafx::draw {
@@ -167,6 +170,31 @@ void LightSelection::takeAll(const LightCandidates& candidates)
     for (const auto& item : scored_) lights_.push_back(lightOf(candidates, item.index, static_cast<std::uint32_t>(lights_.size()), 1));
 }
 
+void LightRowSelection::update(const LightRows& rows)
+{
+    ids_.clear();
+    positions_.clear();
+    colors_.clear();
+    brightness_.clear();
+    radii_.clear();
+    const auto& m = rows.toWorld;
+    for (auto index = std::size_t{}; index < rows.count; ++index)
+    {
+        const auto* row = rows.values + index * rows.stride;
+        if (!(row[rows.slots[3]] > 0)) continue;
+        const auto* at = row + rows.slots[0];
+        const auto* color = row + rows.slots[1];
+        ids_.push_back(index + 1); // 0 is a free slot
+        // Relative to the place of the rows' space, which may be far from the world's middle.
+        for (auto lane = std::size_t{}; lane < 3; ++lane)
+            positions_.push_back(static_cast<float>(m[lane * 4] * at[0] + m[lane * 4 + 1] * at[1] + m[lane * 4 + 2] * at[2]));
+        colors_.insert(colors_.end(), color, color + 4);
+        brightness_.push_back(row[rows.slots[2]]);
+        radii_.push_back(static_cast<float>(row[rows.slots[3]] * rows.unitsPerMetre));
+    }
+    selection_.update({ids_.size(), ids_.data(), positions_.data(), colors_.data(), brightness_.data(), radii_.data(), {m[3], m[7], m[11]}}, rows.time);
+}
+
 auto LightFrame::create(const Draw& draw, std::unique_ptr<LightFrame>& out) noexcept -> Result
 {
     out.reset();
@@ -219,6 +247,121 @@ auto LightFrame::update(SpawnableHost& host, const SpawnableScope& scope, const 
     }
     if (result != Result::Ok) clear();
     return result;
+}
+
+auto LightCard::create(const Draw& draw, std::unique_ptr<LightCard>& out) noexcept -> Result
+{
+    out.reset();
+    auto frame = std::unique_ptr<LightFrame>{};
+    if (const auto made = LightFrame::create(draw, frame); made != Result::Ok) return made;
+    auto card = std::unique_ptr<LightCard>(new (std::nothrow) LightCard(draw.light));
+    if (!card) return Result::InsufficientWork;
+    card->frame_ = std::move(frame);
+    out = std::move(card);
+    return Result::Ok;
+}
+
+auto LightCard::create(const LightSettings& settings, std::unique_ptr<LightCard>& out) noexcept -> Result
+{
+    out.reset();
+    if (settings.maximum == 0 || settings.maximum > kLbMaxLights) return Result::InvalidArgument;
+    try
+    {
+        auto card = std::unique_ptr<LightCard>(new LightCard(settings));
+        card->rows_ = std::make_unique<LightRowSelection>(settings.maximum);
+        out = std::move(card);
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+namespace {
+// Drawing only, so a process says it once, whichever effect comes first.
+auto firstTime(const std::string& reason) -> bool
+{
+    static std::mutex mutex;
+    static std::set<std::string> said;
+    const auto guard = std::lock_guard(mutex);
+    return said.insert(reason).second;
+}
+} // namespace
+
+void LightCard::clear() noexcept
+{
+    lights_.clear();
+    oldest_ = ++ticket_; // rows on their way belong to what is over
+    if (frame_) frame_->clear();
+    else rows_->clear();
+}
+
+void LightCard::hide() noexcept
+{
+    if (mode_ != LightMode::None) clear();
+    mode_ = LightMode::None;
+}
+
+void LightCard::decide(const LightCardInput& input)
+{
+    notice_.clear();
+    const auto before = mode_;
+    mode_ = !input.visible ? LightMode::None : type_ == LightType::Fake && !input.noFake ? LightMode::Fake : LightMode::Engine;
+    if (mode_ != before && before != LightMode::None) clear();
+    if (mode_ != before && mode_ == LightMode::Engine && type_ == LightType::Fake && firstTime(input.noFake)) // it takes a lock and memory
+        notice_ = std::string("LIBERA FX: fake lights are engine lights here, as many as the card's Engine lights at once: ") + input.noFake;
+}
+
+void LightCard::take(const std::vector<Light>& lights, double unitsPerMetre)
+{
+    lights_ = lights;
+    for (auto& light : lights_)
+    {
+        const auto top = std::max({light.color[0], light.color[1], light.color[2]});
+        for (auto lane = std::size_t{}; lane < 3; ++lane) light.tint[lane] = top > 0 ? light.color[lane] / top : 0;
+        light.strength = static_cast<float>(top * unitsPerMetre * unitsPerMetre);
+    }
+}
+
+auto LightCard::update(SpawnableHost& host, const SpawnableScope& scope, const LightCardInput& input) noexcept -> Result
+{
+    if (!frame_) return Result::InvalidArgument;
+    try
+    {
+        decide(input);
+        if (mode_ == LightMode::None) return Result::Ok;
+        const auto result = frame_->update(host, scope, input.view, mode_ == LightMode::Fake);
+        take(frame_->lights(), input.unitsPerMetre);
+        return result;
+    }
+    catch (...)
+    {
+        clear();
+        return Result::InsufficientWork;
+    }
+}
+
+auto LightCard::update(const LightCardInput& input) noexcept -> Result
+{
+    if (!rows_) return Result::InvalidArgument;
+    try
+    {
+        decide(input);
+        if (mode_ != LightMode::Engine) return Result::Ok;
+        if (input.rows && input.ticket >= oldest_ && input.ticket <= ticket_)
+        {
+            rows_->update(*input.rows);
+            take(rows_->lights(), input.rows->unitsPerMetre);
+        }
+        ++ticket_;
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        clear();
+        return Result::InsufficientWork;
+    }
 }
 
 } // namespace liberafx::draw

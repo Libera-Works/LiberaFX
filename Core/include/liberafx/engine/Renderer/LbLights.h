@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,9 @@ struct Light final {
     float radius = 0;
     std::array<float, 3> color{};
     std::uint64_t particle = 0; // its id
+    // The same colour as an engine's own light wants it: a colour whose strongest channel is 1, and the strength at one host unit.
+    std::array<float, 3> tint{};
+    float strength = 0;
 };
 
 // What a particle offers. Core's frame gives these arrays (RendererFrame); the tests give their own.
@@ -82,6 +86,31 @@ private:
     bool started_ = false;
 };
 
+// The rows that a GPU Light Renderer's Render Graph wrote, read back (#150): count particles of stride floats, a dead one zero.
+struct LightRows final {
+    const float* values = nullptr;
+    std::size_t count = 0, stride = 0;
+    std::array<std::size_t, 4> slots{};    // position 3, color 4, brightness 1, radius 1
+    std::array<double, 12> toWorld{};      // the rows' space to the host's world: three rows, the place in the fourth column
+    double unitsPerMetre = 1;              // host units in a metre of the rows, for the radius
+    double time = 0;                       // the effect's, in seconds, when the rows were asked for
+};
+
+// The engine lights of a GPU Light Renderer. A particle is known by its slot: one that is born in the slot of one that has
+// just died keeps its light.
+class LIBERA_RUNTIME_CORE_API LightRowSelection final {
+public:
+    explicit LightRowSelection(std::uint32_t maximum) : selection_(maximum) {}
+    void update(const LightRows& rows);
+    void clear() noexcept { selection_.clear(); }
+    auto lights() const noexcept -> const std::vector<Light>& { return selection_.lights(); }
+
+private:
+    LightSelection selection_;
+    std::vector<std::uint64_t> ids_;
+    std::vector<float> positions_, colors_, brightness_, radii_;
+};
+
 // The card's lights, from the living particles of its draw.
 class LIBERA_RUNTIME_CORE_API LightFrame final {
 public:
@@ -106,6 +135,61 @@ private:
     std::unique_ptr<RendererFrame> frame_;
     LightSelection selection_;
     std::array<std::size_t, 4> columns_{}; // position, color, brightness, radius
+};
+
+// #574 what one Light Renderer card shows now, for CPU and GPU particles: the one place that decides between fake lights, engine
+// lights instead of them, and none. The engine says what it can and draws the answer.
+enum class LightMode : std::uint32_t { None = 0, Fake = 1, Engine = 2 };
+
+struct LightCardInput final {
+    bool visible = true;             // some camera's LOD band draws the card, and nothing hides the effect
+    const char* noFake = nullptr;    // why this renderer cannot draw fake lights; null: it can
+    double unitsPerMetre = 1;        // host units in a metre
+    RendererFrameView view{};        // CPU particles: of a Render Graph that reads the camera
+    // GPU particles: the rows that came back since the last call, and the ticket of the call that asked for them.
+    const LightRows* rows = nullptr;
+    std::uint64_t ticket = 0;
+};
+
+class LIBERA_RUNTIME_CORE_API LightCard final {
+public:
+    // CPU particles or a Direct Draw. InvalidArgument unless the draw is of kind Light.
+    static Result create(const Draw& draw, std::unique_ptr<LightCard>& out) noexcept;
+    // GPU particles.
+    static Result create(const LightSettings& settings, std::unique_ptr<LightCard>& out) noexcept;
+
+    // Once per frame on the owner thread. CPU particles: between advances. On failure there are no lights.
+    Result update(SpawnableHost& host, const SpawnableScope& scope, const LightCardInput& input) noexcept;
+    Result update(const LightCardInput& input) noexcept;
+
+    // Nothing may be seen, as an update that is not visible; for an engine that has no host to give just then.
+    void hide() noexcept;
+
+    auto mode() const noexcept -> LightMode { return mode_; }
+    // CPU particles: what to draw. GPU particles: the engine lights; fake ones are drawn from the rows on the GPU.
+    auto lights() const noexcept -> const std::vector<Light>& { return lights_; }
+    // GPU particles with engine lights: read the rows of this frame back, and give them with this ticket. 0: not needed. Rows that
+    // were asked for before the lights went out are left out.
+    auto ticket() const noexcept -> std::uint64_t { return mode_ == LightMode::Engine && rows_ ? ticket_ : 0; }
+    // For the log, only after the update in which a reason first made engine lights of fake ones; else null.
+    auto notice() const noexcept -> const char* { return notice_.empty() ? nullptr : notice_.c_str(); }
+    auto maximum() const noexcept -> std::uint32_t { return maximum_; }
+    // As LightFrame::place; CPU particles only.
+    auto place() const noexcept -> std::array<double, 3> { return frame_ ? frame_->place() : std::array<double, 3>{}; }
+
+private:
+    explicit LightCard(const LightSettings& settings) : maximum_(settings.maximum), type_(settings.type) {}
+    void decide(const LightCardInput& input);
+    void clear() noexcept;
+    void take(const std::vector<Light>& lights, double unitsPerMetre);
+    std::unique_ptr<LightFrame> frame_;         // CPU particles
+    std::unique_ptr<LightRowSelection> rows_;   // GPU particles
+    std::vector<Light> lights_;
+    std::string notice_;
+    std::uint64_t ticket_ = 1, oldest_ = 1;
+    std::uint32_t maximum_ = 0;
+    LightType type_ = LightType::Fake;
+    LightMode mode_ = LightMode::None;
 };
 
 } // namespace liberafx::draw

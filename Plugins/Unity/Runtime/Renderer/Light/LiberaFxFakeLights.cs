@@ -10,37 +10,34 @@ namespace LiberaFx.Unity
     // The pipelines call Prepare and Record: URP in LiberaFxFakeLightPass, Built-in in LiberaFxFakeLightBuiltin. A camera that sees no light has no pass.
     internal static class LiberaFxFakeLights
     {
-        internal struct Light
-        {
-            internal Vector3 position, color; // Unity's world; a white matte surface at one metre
-            internal float radius;
-        }
-
         // The lights of one card in one scope instance.
         internal sealed class Set
         {
             internal Transform owner;
             internal LiberaFxDrawSort sort;
             internal float unitsPerMetre;
-            internal Light[] lights = System.Array.Empty<Light>();
+            internal NativeLight[] lights = System.Array.Empty<NativeLight>();
             internal int count;
         }
 
         // What one camera draws this frame.
         internal sealed class View
         {
-            internal readonly List<Vector4> rows = new List<Vector4>(); // 2 per light, FakeLight.shader.json
+            internal Vector4[] rows = System.Array.Empty<Vector4>(); // 2 per light, FakeLight.shader.json
+            internal int count;                                      // lights in rows
             internal GraphicsBuffer buffer;
             internal uint step; // n of its last picture, 0: none
             internal int idle;
-            internal float smallest;
+            internal float unitsPerMetre;
         }
 
         enum Pass { Copy, Normals, Light, Resolve, ResolveNear, ResolveFar }
         const int BallVertices = 240; // FakeLight.lsl, LightVertexMain
+        const int MaximumLights = 65536; // of one camera, LIBERA_MAX_CAMERA_LIGHTS
         const int IdleFrames = 120;   // without a light: then the buffer goes
 
         static readonly List<Set> sets = new List<Set>();
+        static readonly Vector4[] constants = new Vector4[5];
         static readonly Dictionary<Camera, View> views = new Dictionary<Camera, View>();
         static readonly List<Camera> gone = new List<Camera>();
         static readonly int lightsId = Shader.PropertyToID("_Lights"), depthId = Shader.PropertyToID("_SceneDepth"),
@@ -91,35 +88,37 @@ namespace LiberaFx.Unity
 
         internal static void Remove(Set set) => sets.Remove(set);
 
+        static bool Sees(Camera camera, GameObject owner, LiberaFxDrawSort sort)
+        {
+            if ((camera.cullingMask & 1 << owner.layer) == 0) return false;
+            var scene = camera.scene; // valid only for preview-scene cameras
+            if (scene.IsValid() && owner.scene != scene) return false;
+            return LiberaFxRenderViewFilter.Draws(camera, sort.renderView) && LiberaFxLodViews.Draws(camera, sort, owner.transform);
+        }
+
         // The lights that camera sees, or null: then nothing is recorded for it.
-        internal static View Prepare(Camera camera)
+        internal static unsafe View Prepare(Camera camera)
         {
             if (sets.Count == 0 && views.Count == 0) return null;
             if (!camera || camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection) return null;
             views.TryGetValue(camera, out var view);
-            view?.rows.Clear();
+            if (view != null) view.count = 0;
             var toCamera = camera.worldToCameraMatrix; // z points towards the viewer
-            var scene = camera.scene;                  // valid only for preview-scene cameras
+            var lanes = stackalloc double[12];
+            for (var lane = 0; lane < 12; ++lane) lanes[lane] = lane < 8 ? toCamera[lane / 4, lane % 4] : -toCamera[2, lane % 4];
             foreach (var set in sets)
             {
                 if (set.count == 0 || !set.owner || !set.owner.gameObject.activeInHierarchy) continue;
-                if ((camera.cullingMask & 1 << set.owner.gameObject.layer) == 0) continue;
-                if (scene.IsValid() && set.owner.gameObject.scene != scene) continue;
-                if (!LiberaFxRenderViewFilter.Draws(camera, set.sort.renderView) || !LiberaFxLodViews.Draws(camera, set.sort, set.owner)) continue;
+                if (!Sees(camera, set.owner.gameObject, set.sort)) continue;
                 view ??= views[camera] = new View();
-                view.smallest = 0.2f * set.unitsPerMetre;
-                var strength = set.unitsPerMetre * set.unitsPerMetre; // of a light at one host unit
-                for (var index = 0; index < set.count; ++index)
-                {
-                    ref var light = ref set.lights[index];
-                    var at = toCamera.MultiplyPoint3x4(light.position);
-                    if (at.z >= light.radius) continue; // behind the camera
-                    view.rows.Add(new Vector4(at.x, at.y, -at.z, light.radius));
-                    view.rows.Add(new Vector4(light.color.x, light.color.y, light.color.z, 0) * strength);
-                }
+                view.unitsPerMetre = set.unitsPerMetre;
+                LiberaFxReusedArrays.Grow(ref view.rows, (view.count + set.count) * 2);
+                fixed (Vector4* rows = view.rows)
+                fixed (NativeLight* lights = set.lights)
+                    view.count = (int)NativeLights.libera_fake_light_rows(lights, (uint)set.count, lanes, set.unitsPerMetre, rows, (uint)view.count, (uint)view.rows.Length / 2);
             }
             if (view == null) return null;
-            if (view.rows.Count != 0)
+            if (view.count != 0)
             {
                 view.idle = 0;
                 return view;
@@ -147,7 +146,7 @@ namespace LiberaFx.Unity
         // as Camera.projectionMatrix. target: where the picture is drawn (it may have several samples a pixel). part: the
         // picture is the target of a Built-in camera, which only a blit can read, and this part of it (0 to 1) is the camera's.
         // samples: the depth buffer of a target with several samples a pixel; the depth test then tells the surfaces of an edge apart.
-        internal static void Record(CommandBuffer commands, View view, RenderTargetIdentifier picture, RenderTargetIdentifier target,
+        internal static unsafe void Record(CommandBuffer commands, View view, RenderTargetIdentifier picture, RenderTargetIdentifier target,
             RenderTargetIdentifier depth, GraphicsFormat format, int width, int height, Matrix4x4 projection, Rect? part = null,
             RenderTargetIdentifier? samples = null)
         {
@@ -160,20 +159,22 @@ namespace LiberaFx.Unity
             view.step = step == 0 ? 1u : step;
             var n = (int)view.step;
             int smallWidth = (width + n - 1) / n, smallHeight = (height + n - 1) / n;
-            var count = view.rows.Count / 2;
-            if (view.buffer == null || view.buffer.count < view.rows.Count)
+            var count = view.count;
+            // At the limit there were probably more: Core says so once.
+            NativeLights.libera_fake_light_room((uint)count, count == MaximumLights ? 1ul : 0ul, out var notice);
+            if (notice != System.IntPtr.Zero) Debug.LogWarning(System.Runtime.InteropServices.Marshal.PtrToStringAnsi(notice));
+            if (view.buffer == null || view.buffer.count < count * 2)
             {
                 view.buffer?.Release();
-                view.buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.Max(view.rows.Count * 2, 64), 16);
+                view.buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.Max(count * 4, 64), 16);
             }
-            commands.SetBufferData(view.buffer, view.rows);
+            commands.SetBufferData(view.buffer, view.rows, 0, 0, count * 2);
             commands.SetGlobalBuffer(lightsId, view.buffer);
 
             // The picture lies in a texture as Unity draws it: its row 0 is the bottom of the view. Where rows count downwards,
             // clip y points the other way (Options.z).
             var p = projection;
             var flat = p.m33 != 0; // orthographic
-            float middleX = flat ? -p.m03 : p.m02, middleY = flat ? -p.m13 : p.m12;
             // The depth that the device stores: row 2 of its own projection, 0 to 1.
             var stored = GL.GetGPUProjectionMatrix(p, true);
             float a = stored.m22, b = stored.m23;
@@ -182,11 +183,23 @@ namespace LiberaFx.Unity
                 a = (a + stored.m32) * 0.5f;
                 b = (b + stored.m33) * 0.5f;
             }
-            commands.SetGlobalVector(screenId, new Vector4(width, height, 1f / width, 1f / height));
-            commands.SetGlobalVector(smallId, new Vector4(n, smallWidth, smallHeight, 0));
-            commands.SetGlobalVector(unprojectId, new Vector4(2 / p.m00, 2 / p.m11, (middleX - 1) / p.m00, (middleY - 1) / p.m11));
-            commands.SetGlobalVector(depthReadId, new Vector4(flat ? -1 / a : b, flat ? -b : a, flat ? 1 : 0, 0));
-            commands.SetGlobalVector(optionsId, new Vector4(0, 1, SystemInfo.graphicsUVStartsAtTop ? -1 : 1, view.smallest));
+            var seen = new NativeFakeLightView
+            {
+                structSize = (uint)sizeof(NativeFakeLightView), width = (uint)width, height = (uint)height, step = view.step, unitsPerMetre = view.unitsPerMetre,
+                orthographic = flat ? 1u : 0u, pictureLight = 1, clipUp = SystemInfo.graphicsUVStartsAtTop ? -1 : 1
+            };
+            seen.scale[0] = p.m00;
+            seen.scale[1] = p.m11;
+            seen.shift[0] = flat ? p.m03 : -p.m02;
+            seen.shift[1] = flat ? p.m13 : -p.m12;
+            seen.depth[0] = flat ? b : -a;
+            seen.depth[1] = flat ? -a : b;
+            fixed (Vector4* values = constants) NativeInstance.Check(NativeLights.libera_fake_light_constants(&seen, values));
+            commands.SetGlobalVector(screenId, constants[0]);
+            commands.SetGlobalVector(smallId, constants[1]);
+            commands.SetGlobalVector(unprojectId, constants[2]);
+            commands.SetGlobalVector(depthReadId, constants[3]);
+            commands.SetGlobalVector(optionsId, constants[4]);
 
             // The copy has the picture's own format: a picture of 8 bits stores sRGB, and linear 8 bits would lose its dark colours.
             commands.GetTemporaryRT(copyId, width, height, 0, FilterMode.Point, format);

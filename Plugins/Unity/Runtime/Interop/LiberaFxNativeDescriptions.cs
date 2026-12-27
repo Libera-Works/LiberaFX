@@ -983,10 +983,18 @@ namespace LiberaFx.Unity
                 "libera_render_description_draw_values");
         }
 
+        // A prepared renderer may keep the description, and nobody disposes a prepared renderer.
+        ~NativeRenderDescription() => Free();
+
         public void Dispose()
         {
-            if (handle == IntPtr.Zero) return;
-            NativeDescriptions.libera_render_description_destroy(handle);
+            Free();
+            GC.SuppressFinalize(this);
+        }
+
+        private void Free()
+        {
+            if (handle != IntPtr.Zero) NativeDescriptions.libera_render_description_destroy(handle);
             handle = IntPtr.Zero;
         }
     }

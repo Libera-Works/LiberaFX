@@ -30,35 +30,66 @@ int main(int argc, char** argv)
     LIBERAFX_CHECK(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size, &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
     LIBERAFX_CHECK(libera_render_describe(json.data(), json.size(), 0, 0, &description, nullptr, 0) == LIBERA_OK);
-    auto lights = LiberaLightsHandle{};
-    LIBERAFX_CHECK(libera_lights_create(description, 9, &lights) == LIBERA_INVALID_ARGUMENT && !lights);
-    LIBERAFX_CHECK(libera_lights_create(description, 0, &lights) == LIBERA_OK && lights);
+    auto card = LiberaLightCardHandle{};
+    LIBERAFX_CHECK(libera_light_card_create(description, 9, &card) == LIBERA_INVALID_ARGUMENT && !card);
+    LIBERAFX_CHECK(libera_light_card_create(description, 0, &card) == LIBERA_OK && card);
     libera_render_description_destroy(description); // not needed any more
 
-    const LiberaLight* list = nullptr;
-    auto count = 7u;
-    LIBERAFX_CHECK(libera_lights_update(nullptr, host, nullptr, nullptr, &list, &count) == LIBERA_INVALID_HANDLE && count == 0 && !list);
-    LIBERAFX_CHECK(libera_lights_update_all(nullptr, host, nullptr, nullptr, &list, &count) == LIBERA_INVALID_HANDLE);
-    LIBERAFX_CHECK(libera_lights_update_all(lights, host, nullptr, nullptr, nullptr, &count) == LIBERA_INVALID_ARGUMENT);
-    LIBERAFX_CHECK(libera_lights_update_all(lights, 0, nullptr, nullptr, &list, &count) != LIBERA_OK && count == 0);
-    LIBERAFX_CHECK(libera_lights_update(lights, host, nullptr, nullptr, &list, &count) == LIBERA_OK && count == 3);
-    // Fake lights: every particle, its slot is its place in the list. The card goes back to its three engine lights.
-    LIBERAFX_CHECK(libera_lights_update_all(lights, host, nullptr, nullptr, &list, &count) == LIBERA_OK && count == 5);
-    for (auto index = 0u; index < count; ++index)
+    auto input = LiberaLightCardInput{sizeof(LiberaLightCardInput), 1, nullptr, 1};
+    auto output = LiberaLightCardOutput{sizeof(LiberaLightCardOutput)};
+    LIBERAFX_CHECK(libera_light_card_update(card, host, nullptr, &input, nullptr) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_light_card_update(nullptr, host, nullptr, &input, &output) == LIBERA_INVALID_HANDLE && output.count == 0);
+    LIBERAFX_CHECK(libera_light_card_update(card, host, nullptr, nullptr, &output) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_light_card_update(card, 0, nullptr, &input, &output) != LIBERA_OK && output.count == 0);
+    LIBERAFX_CHECK(libera_light_card_update(card, host, nullptr, &input, &output) == LIBERA_OK);
+    LIBERAFX_CHECK(output.mode == LIBERA_LIGHTS_ENGINE && output.count == 3 && output.ticket == 0 && !output.notice);
+    for (auto index = 0u; index < output.count; ++index)
     {
-        const auto& light = list[index];
-        LIBERAFX_CHECK(light.slot == index && std::abs(light.color[0] - 2) < 1e-4 && std::abs(light.radius - 3) < 1e-4);
+        const auto& light = output.lights[index];
+        LIBERAFX_CHECK(std::abs(light.color[0] - 2) < 1e-4 && std::abs(light.radius - 3) < 1e-4 && light.tint[0] == 1 && std::abs(light.strength - 2) < 1e-4);
         LIBERAFX_CHECK(std::abs(light.position[0] - (10 + static_cast<double>(light.particle) - 4)) < 1e-4 && std::abs(light.position[1]) < 1e-4);
     }
     auto elsewhere = LiberaResult{LIBERA_OK};
-    std::thread([&] { elsewhere = libera_lights_update_all(lights, host, nullptr, nullptr, &list, &count); }).join();
-    LIBERAFX_CHECK(elsewhere == LIBERA_BUSY && count == 0);
-    LIBERAFX_CHECK(libera_lights_update(lights, host, nullptr, nullptr, &list, &count) == LIBERA_OK && count == 3);
-    LIBERAFX_CHECK(libera_lights_clear(lights) == LIBERA_OK);
+    std::thread([&] { elsewhere = libera_light_card_update(card, host, nullptr, &input, &output); }).join();
+    LIBERAFX_CHECK(elsewhere == LIBERA_BUSY && output.count == 0);
+    input.visible = 0;
+    LIBERAFX_CHECK(libera_light_card_update(card, host, nullptr, &input, &output) == LIBERA_OK && output.mode == LIBERA_LIGHTS_NONE && output.count == 0);
+    libera_light_card_destroy(card);
+    libera_light_card_destroy(nullptr);
 
+    // A GPU Light Renderer: the rows that were read back.
+    LIBERAFX_CHECK(libera_light_card_create_gpu(1, 0, &card) == LIBERA_INVALID_ARGUMENT && !card);
+    LIBERAFX_CHECK(libera_light_card_create_gpu(2, 1, &card) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_light_card_create_gpu(1, 1, &card) == LIBERA_OK && card);
+    input.visible = 1;
+    LIBERAFX_CHECK(libera_light_card_update(card, host, nullptr, &input, &output) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_light_card_update(card, 0, nullptr, &input, &output) == LIBERA_OK && output.count == 0 && output.ticket != 0);
+    const float values[2 * 9]{0, 0, 0, 1, 1, 1, 1, 2, 3, 4, 5, 6, 1, 1, 1, 1, 5, 3};
+    auto rows = LiberaLightRows{sizeof(LiberaLightRows), 2, 9, {0, 3, 7, 8}, 0, values, {1, 0, 0, 10, 0, 1, 0, 0, 0, 0, 1, 0}, 1, 0};
+    input.rows = &rows;
+    input.ticket = output.ticket;
+    LIBERAFX_CHECK(libera_light_card_update(card, 0, nullptr, &input, &output) == LIBERA_OK && output.count == 1 && output.lights[0].particle == 2);
+    const auto& lit = output.lights[0];
+    LIBERAFX_CHECK(lit.position[0] == 14 && lit.position[2] == 6 && lit.color[1] == 5 && lit.radius == 3 && lit.strength == 5);
+    rows.slots[1] = 6;
+    LIBERAFX_CHECK(libera_light_card_update(card, 0, nullptr, &input, &output) == LIBERA_INVALID_ARGUMENT && output.count == 0);
+    libera_light_card_destroy(card);
+
+    const double toCamera[12]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    auto fake = LiberaLight{{1, 2, 4}, {1, 0, 0}, 3};
+    float laid[8]{};
+    LIBERAFX_CHECK(libera_fake_light_rows(&fake, 1, toCamera, 10, laid, 0, 1) == 1 && laid[2] == 4 && laid[4] == 100);
+    LIBERAFX_CHECK(libera_fake_light_rows(&fake, 1, toCamera, 10, laid, 1, 1) == 1); // full
+    fake.position[2] = -3;
+    LIBERAFX_CHECK(libera_fake_light_rows(&fake, 1, toCamera, 10, laid, 0, 1) == 0);
+    const char* line = nullptr;
+    LIBERAFX_CHECK(libera_fake_light_room(5, 7, &line) == 12 && !line);
+    LIBERAFX_CHECK(libera_fake_light_room(5, 70000, &line) == LIBERA_MAX_CAMERA_LIGHTS && line);
+    auto seen = LiberaFakeLightView{sizeof(LiberaFakeLightView), 100, 50, 2, {1, 2}, {0, 0}, {0, 1}, 1};
+    float constants[20]{};
+    LIBERAFX_CHECK(libera_fake_light_constants(&seen, constants) == LIBERA_OK && constants[0] == 100 && constants[5] == 50 && constants[9] == 1);
+    LIBERAFX_CHECK(libera_fake_light_constants(nullptr, constants) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_fake_light_step(0.5, 1920, 1080, 0) == 2 && libera_fake_light_step(-1, 1920, 1080, 0) == 0);
-    libera_lights_destroy(lights);
-    libera_lights_destroy(nullptr);
     LIBERAFX_CHECK(libera_spawnable_host_release(host) == LIBERA_OK);
     return 0;
 }

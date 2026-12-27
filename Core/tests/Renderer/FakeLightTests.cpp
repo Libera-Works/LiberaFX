@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <vector>
 
 namespace liberafx::gpu_reference
 {
@@ -44,6 +45,74 @@ void automaticSizes()
     LIBERAFX_CHECK(at(400, 1) == 1 && at(420, 1) == 2 && at(320, 2) == 2 && at(300, 2) == 1);
 }
 
+// What lies behind the camera is no light, whatever the projection; and a camera has a limit.
+void rows()
+{
+    const auto toCamera = std::array<double, 12>{1, 0, 0, -10, 0, 1, 0, 0, 0, 0, 1, 5}; // the camera stands at (10, 0, -5)
+    const auto at = [](double x, double z) {
+        auto light = draw::Light{};
+        light.position = {x, 1, z};
+        light.radius = 3;
+        light.color = {1, 0.5f, 0};
+        return light;
+    };
+    const draw::Light lights[]{at(12, 0), at(12, -7.5), at(12, -8), at(12, -20)}; // 5 in front, 2.5 behind but within 3, on the edge, behind
+    auto rows = std::vector<float>{};
+    auto limit = false;
+    draw::addFakeLights(lights, 4, toCamera, 100, rows, limit);
+    LIBERAFX_CHECK(rows.size() == 16 && !limit);
+    LIBERAFX_CHECK(rows[0] == 2 && rows[1] == 1 && rows[2] == 5 && rows[3] == 3 && rows[4] == 10000 && rows[5] == 5000 && rows[7] == 0);
+    LIBERAFX_CHECK(rows[10] == -2.5f);
+    const auto many = std::vector<draw::Light>(draw::kLbMaxCameraLights, at(12, 0));
+    draw::addFakeLights(many.data(), many.size() - 2, toCamera, 1, rows, limit);
+    LIBERAFX_CHECK(rows.size() == std::size_t{draw::kLbMaxCameraLights} * 8 && !limit);
+    draw::addFakeLights(lights + 3, 1, toCamera, 1, rows, limit); // behind the camera: nothing is lost
+    LIBERAFX_CHECK(!limit && !draw::fakeLightNotice(limit));
+    draw::addFakeLights(lights, 1, toCamera, 1, rows, limit);
+    LIBERAFX_CHECK(rows.size() == std::size_t{draw::kLbMaxCameraLights} * 8 && limit);
+    limit = false;
+    LIBERAFX_CHECK(draw::fakeLightRoom(10, 65526, limit) == 65536 && !limit);
+    LIBERAFX_CHECK(draw::fakeLightRoom(10, 5000000000ull, limit) == 65536 && limit);
+    LIBERAFX_CHECK(draw::fakeLightNotice(limit) && !draw::fakeLightNotice(limit)); // once
+}
+
+// A point goes through the camera and comes back: the constants undo each kind of projection.
+void constants()
+{
+    for (const auto orthographic : {false, true})
+        for (const auto flipped : {false, true})
+            for (const auto reversed : {false, true})
+            {
+                auto view = draw::FakeLightView{};
+                view.width = 1919;
+                view.height = 1080;
+                view.step = 2;
+                view.orthographic = orthographic;
+                view.flipped = flipped;
+                view.scale = {1.2, 2.1};
+                view.shift = {0.1, -0.2};
+                const auto near = 0.5, far = 200.0;
+                const auto first = reversed ? far : near, last = reversed ? near : far; // the distances of depth 0 and 1
+                if (orthographic) view.depth = {first / (first - last), 1 / (last - first)};
+                else view.depth = {last / (last - first), -first * last / (last - first)};
+                view.unitsPerMetre = 100;
+                const auto made = draw::fakeLightConstants(view);
+                LIBERAFX_CHECK(made.screen[0] == 1919 && made.sum[0] == 2 && made.sum[1] == 960 && made.sum[2] == 540 && made.options[3] == 20);
+                const double x = 1.5, y = -0.7, distance = 7;
+                const auto divide = orthographic ? 1.0 : distance;
+                const auto u = (view.scale[0] * x / divide + view.shift[0] + 1) / 2;
+                const auto up = (view.scale[1] * y / divide + view.shift[1] + 1) / 2;
+                const auto v = flipped ? 1 - up : up;
+                const auto depth = view.depth[0] + (orthographic ? view.depth[1] * distance : view.depth[1] / distance);
+                LIBERAFX_CHECK(depth > 0 && depth < 1);
+                const auto& read = made.depthRead; // FakeLight.lsl
+                const auto back = read[2] > 0.5f ? (depth + read[1]) * read[0] : read[0] / (depth + read[1]);
+                LIBERAFX_CHECK(std::fabs(back - distance) < 1e-3);
+                LIBERAFX_CHECK(std::fabs((u * made.unproject[0] + made.unproject[2]) * divide - x) < 1e-4);
+                LIBERAFX_CHECK(std::fabs((v * made.unproject[1] + made.unproject[3]) * divide - y) < 1e-4);
+            }
+}
+
 void light()
 {
     using namespace gpu_reference;
@@ -74,6 +143,8 @@ int main()
 {
     fake_light_tests::fixedSizes();
     fake_light_tests::automaticSizes();
+    fake_light_tests::rows();
+    fake_light_tests::constants();
     fake_light_tests::light();
     std::puts("fake light: ok");
     return 0;

@@ -1,6 +1,7 @@
 // #150 stage 2, main thread: which fake lights each camera sees, and how the pass gets onto a camera. The pass itself is in
 // LiberaFxGodotFakeLightPass.cpp.
 #include "LiberaFxGodotFakeLights.h"
+#include "liberafx/engine/Renderer/LbFakeLight.h"
 #include "LiberaFxGodotLodViews.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotWorld.h"
@@ -48,12 +49,6 @@ auto apart(const Transform3D& a, const Transform3D& b) -> double
     return a.origin.distance_squared_to(b.origin) + (a.basis.get_column(2) - b.basis.get_column(2)).length_squared();
 }
 
-// Once in a run for each reason.
-void note(bool& said, const char* text)
-{
-    if (!std::exchange(said, true)) UtilityFunctions::print("LIBERA FX: a fake light is drawn as an engine light: ", text);
-}
-
 // Main thread: camera -> the frame its compositor was looked at last.
 std::map<std::uint64_t, std::uint64_t> lookedAt;
 constexpr auto kLbLookAgainFrames = std::uint64_t{30};
@@ -84,24 +79,15 @@ void ensureEffect(Camera3D& camera)
 }
 } // namespace
 
-auto supported() -> bool
+auto unsupported() -> const char*
 {
-    static auto saidRenderer = false;
-    static auto saidMsaa = false;
     auto* server = RenderingServer::get_singleton();
-    if (!server || !server->get_rendering_device())
-    {
-        note(saidRenderer, "the Compatibility renderer cannot draw a fake one.");
-        return false;
-    }
-    if (server->get_current_rendering_method() != "mobile") return true;
+    if (!server || !server->get_rendering_device()) return "the Compatibility renderer cannot draw them.";
+    if (server->get_current_rendering_method() != "mobile") return nullptr;
     for (const auto id : viewports::drawing())
         if (const auto* viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(id)); viewport && viewport->get_msaa_3d() != Viewport::MSAA_DISABLED)
-        {
-            note(saidMsaa, "the Mobile renderer cannot draw a fake one while MSAA is on.");
-            return false;
-        }
-    return true;
+            return "the Mobile renderer cannot draw them while MSAA is on.";
+    return nullptr;
 }
 
 auto create() -> std::shared_ptr<Set>
@@ -114,25 +100,34 @@ auto create() -> std::shared_ptr<Set>
     return made;
 }
 
+namespace {
+// Main thread, kept: every card asks every frame.
+std::vector<Shown> cameras;
+std::vector<lod_views::CameraGroup> groups;
+
+// The cameras that draw the card, in `cameras`.
+void findCameras(const Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer)
+{
+    cameras.clear();
+    const auto world = worldOf(node);
+    lod_views::cameraGroups(instanceKey, viewLayer, groups);
+    for (const auto& group : groups)
+    {
+        auto* camera = Object::cast_to<Camera3D>(ObjectDB::get_instance(group.camera));
+        if (!camera || !camera->is_inside_tree() || camera->get_world_3d() != world) continue;
+        ensureEffect(*camera);
+        cameras.push_back({group.camera, camera->get_camera_transform()});
+    }
+}
+} // namespace
+
 void show(Set& set, const Node3D& node, std::uint64_t instanceKey, std::uint32_t viewLayer, const std::vector<draw::Light>& lights,
     double unitsPerMetre)
 {
-    auto cameras = std::vector<Shown>{};
-    if (!lights.empty())
-    {
-        const auto world = worldOf(node);
-        auto groups = std::vector<lod_views::CameraGroup>{};
-        lod_views::cameraGroups(instanceKey, viewLayer, groups);
-        for (const auto& group : groups)
-        {
-            auto* camera = Object::cast_to<Camera3D>(ObjectDB::get_instance(group.camera));
-            if (!camera || !camera->is_inside_tree() || camera->get_world_3d() != world) continue;
-            ensureEffect(*camera);
-            cameras.push_back({group.camera, camera->get_camera_transform()});
-        }
-    }
+    if (lights.empty()) cameras.clear();
+    else findCameras(node, instanceKey, viewLayer);
     const auto guard = std::lock_guard(set.mutex);
-    set.cameras = std::move(cameras);
+    set.cameras = cameras;
     set.lights = lights;
     set.unitsPerMetre = static_cast<float>(unitsPerMetre);
 }
@@ -199,10 +194,18 @@ auto nearestCamera(const State& all, const Transform3D& transform) -> std::uint6
 void collect(std::uint64_t camera, const Transform3D& transform, CameraList& out)
 {
     out.rows.clear();
+    out.limit = false;
     auto& all = state();
     const auto guard = std::lock_guard(all.mutex);
     if (camera == 0) camera = nearestCamera(all, transform);
     const auto toCamera = transform.affine_inverse();
+    auto lanes = std::array<double, 12>{};
+    for (auto row = 0; row < 3; ++row)
+    {
+        const auto turn = row == 2 ? -1.0 : 1.0; // Godot's camera looks along -z
+        for (auto column = 0; column < 3; ++column) lanes[static_cast<std::size_t>(row * 4 + column)] = turn * toCamera.basis.rows[row][column];
+        lanes[static_cast<std::size_t>(row * 4 + 3)] = turn * toCamera.origin[row];
+    }
     for (const auto& item : all.sets)
     {
         const auto set = item.lock();
@@ -210,16 +213,8 @@ void collect(std::uint64_t camera, const Transform3D& transform, CameraList& out
         const auto inner = std::lock_guard(set->mutex);
         if (std::none_of(set->cameras.begin(), set->cameras.end(), [&](const auto& shown) { return shown.camera == camera; })) continue;
         const auto unit = set->unitsPerMetre;
-        out.smallest = 0.2f * unit;
-        for (const auto& light : set->lights)
-        {
-            const auto at = toCamera.xform(Vector3(static_cast<real_t>(light.position[0]), static_cast<real_t>(light.position[1]),
-                static_cast<real_t>(light.position[2])));
-            if (at.z >= light.radius) continue; // behind the camera
-            const auto strength = unit * unit;  // of a light at one host unit
-            out.rows.insert(out.rows.end(), {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(-at.z), light.radius,
-                light.color[0] * strength, light.color[1] * strength, light.color[2] * strength, 0.0f});
-        }
+        out.unitsPerMetre = unit;
+        draw::addFakeLights(set->lights.data(), set->lights.size(), lanes, unit, out.rows, out.limit);
     }
 }
 

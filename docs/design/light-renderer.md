@@ -68,7 +68,13 @@ far away it equals the 200 lights. Near a wide group it is wrong, and then "Each
 
 ## 3. Which particles win: decided in Core
 
-One function in Core, used by all engines and by the tests: `liberafx/engine/Renderer/LbLights.h`, C ABI `libera_lights_*`.
+One function in Core, used by all engines and by the tests: `liberafx/engine/Renderer/LbLights.h`, C ABI `libera_light_card_*`.
+
+**One card object for every engine** (#574, `LightCard`), for CPU and GPU particles. Once a frame the engine says whether some camera draws
+the card and, where it cannot draw fake lights, why. Core answers with one of three: no lights; fake lights; engine lights, because the
+card asks for them or because the renderer cannot draw fake ones (then with one line for the log). An engine light comes with its colour
+split into a tint and a strength. For the engine lights of GPU particles Core also says when it needs the rows of the Render Graph, by a
+ticket; rows that were asked for before the lights went out are left out. The engine only draws the answer.
 
 **Step 1, per card and effect instance**, for engine lights ("Engine lights at once" = N)
 
@@ -80,7 +86,7 @@ One function in Core, used by all engines and by the tests: `liberafx/engine/Ren
    not faded: the particle's own colour does that.
 6. A chosen particle keeps its **slot** (0 to N − 1). Engines tie objects and history to the slot, so no light jumps across the scene.
 
-**Fake lights are not chosen**: every living particle is one, up to 4,096 per card. Above that the strongest win, without staying and fading (`LightFrame::update` with `all`).
+**Fake lights are not chosen**: every living particle is one, up to 4,096 per card. Above that the strongest win, without staying and fading (`LightFrame::update` with `all`). One camera draws up to 65,536 of them, all cards together; when it reaches that number, the log says so once.
 
 **Step 2, for the whole game** (stage 5): all chosen engine lights of all effects compete for a number that the game sets, 64 at first. Score
 × (radius / distance to the nearest camera)², at most × 1. The same rule of staying and fading. Without this, 100 hits with 8 lights are
@@ -290,6 +296,7 @@ same target. On the main thread, before the frame is drawn, the owner makes one 
 | Render Graph that reads the camera | At first one camera for all, as in stage 1. One list per camera would allow one evaluation per camera later |
 | Preview in the engine's editor | It must appear there too. Godot hangs its passes on a camera's Compositor, and the editor's camera is not ours: to be tried first |
 | A camera that draws only render targets (distortion slots, §2) | No list, no pass |
+| A light behind the camera | In the list while its ball reaches in front of the camera's plane, for a perspective and an orthographic camera alike (`LbFakeLight.h`) |
 | No light in a camera's list | No pass, no copy for that camera. Its targets are freed after a while (about 2 s) |
 
 Hooks: Godot, a Compositor effect of its own for each camera, because one Compositor may be shared by two cameras and then the list must be found by the camera that is drawn; Unreal, a scene view

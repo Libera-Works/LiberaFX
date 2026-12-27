@@ -62,9 +62,9 @@ void everyKind(const std::filesystem::path& file)
         auto particle = RenderParticle{};
         LIBERAFX_CHECK(host->cpuParticleReadRender({}, draw.systemNodeId.data(), 0, &particle, 1, written, custom.data(), customs) == Result::Ok && written == 1);
         if (draw.kind != draw::Kind::Light) continue;
-        auto lights = std::unique_ptr<draw::LightFrame>{};
-        LIBERAFX_CHECK(draw::LightFrame::create(draw, lights) == Result::Ok);
-        LIBERAFX_CHECK(lights->update(*host, {}) == Result::Ok && lights->lights().size() == 1);
+        auto lights = std::unique_ptr<draw::LightCard>{};
+        LIBERAFX_CHECK(draw::LightCard::create(draw, lights) == Result::Ok);
+        LIBERAFX_CHECK(lights->update(*host, {}, {}) == Result::Ok && lights->lights().size() == 1);
     }
     LIBERAFX_CHECK(systems.size() == 10);
     auto kinds = std::map<draw::Kind, int>{};

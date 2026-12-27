@@ -14,6 +14,7 @@
 #include <iterator>
 #include <limits>
 #include <set>
+#include <string>
 #include <vector>
 
 namespace {
@@ -221,6 +222,78 @@ void played(const std::filesystem::path& folder, const CoordinateBasis& basis)
 }
 } // namespace
 
+// The rows that a GPU Light Renderer wrote, 11 floats each: position at 1, color at 4, brightness at 8, radius at 10.
+void rows()
+{
+    auto values = std::vector<float>(4 * 11, 0.0f);
+    const auto write = [&](std::size_t row, float x, float brightness, float radius) {
+        auto* at = values.data() + row * 11;
+        at[1] = x, at[2] = 1, at[3] = 0;
+        at[4] = 1, at[5] = 0.5f, at[6] = 0, at[7] = 0.5f;
+        at[8] = brightness, at[10] = radius;
+    };
+    write(0, 1, 2, 3), write(2, 2, 8, 3), write(3, 3, 4, 3); // row 1 is dead
+    auto from = draw::LightRows{values.data(), 4, 11, {1, 4, 8, 10}, {0, 0, 100, 5, 100, 0, 0, 6, 0, 100, 0, 7}, 100, 0};
+    auto selection = draw::LightRowSelection(2);
+    selection.update(from);
+    LIBERAFX_CHECK(selection.lights().size() == 2);
+    const auto& first = selection.lights()[0];
+    // The strongest, turned and in centimetres: (x, y, z) goes to (100 z + 5, 100 x + 6, 100 y + 7).
+    LIBERAFX_CHECK(first.particle == 3 && near(first.radius, 300) && near(first.color[0], 4) && near(first.color[1], 2) && first.color[2] == 0);
+    LIBERAFX_CHECK(near(first.position[0], 5) && near(first.position[1], 206) && near(first.position[2], 107));
+    LIBERAFX_CHECK(selection.lights()[1].particle == 4);
+    // Its particle dies: the next strongest takes the place, the others stay where they were.
+    std::fill_n(values.begin() + 2 * 11, 11, 0.0f);
+    from.time = 1;
+    selection.update(from);
+    from.time = 2;
+    selection.update(from);
+    LIBERAFX_CHECK(selection.lights().size() == 2 && selection.lights()[0].particle == 1 && selection.lights()[1].particle == 4);
+    from.count = 0;
+    selection.update(from);
+    LIBERAFX_CHECK(selection.lights().empty());
+}
+
+// Fake, engine or none; the reason in the log; and rows that come back late.
+void card()
+{
+    auto card = std::unique_ptr<draw::LightCard>{};
+    LIBERAFX_CHECK(draw::LightCard::create(draw::LightSettings{draw::LightType::Fake, 0}, card) == Result::InvalidArgument && !card);
+    LIBERAFX_CHECK(draw::LightCard::create(draw::LightSettings{draw::LightType::Fake, 2}, card) == Result::Ok && card);
+    auto input = draw::LightCardInput{};
+    LIBERAFX_CHECK(card->update(input) == Result::Ok && card->mode() == draw::LightMode::Fake && card->ticket() == 0 && !card->notice());
+
+    // The renderer cannot draw them: engine lights, with one line in the log.
+    input.noFake = "a test.";
+    input.unitsPerMetre = 100;
+    LIBERAFX_CHECK(card->update(input) == Result::Ok && card->mode() == draw::LightMode::Engine);
+    LIBERAFX_CHECK(card->notice() && std::string(card->notice()).find("a test.") != std::string::npos);
+    const auto first = card->ticket();
+    LIBERAFX_CHECK(first != 0 && card->update(input) == Result::Ok && !card->notice() && card->ticket() > first);
+
+    const float values[9]{1, 0, 0, 1, 0.5f, 0, 1, 2, 3};
+    const auto rows = draw::LightRows{values, 1, 9, {0, 3, 7, 8}, {100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0}, 100, 0};
+    input.rows = &rows;
+    input.ticket = first;
+    LIBERAFX_CHECK(card->update(input) == Result::Ok && card->lights().size() == 1);
+    const auto& light = card->lights()[0];
+    LIBERAFX_CHECK(near(light.position[0], 100) && near(light.radius, 300) && near(light.color[1], 1));
+    LIBERAFX_CHECK(near(light.tint[0], 1) && near(light.tint[1], 0.5) && near(light.strength, 20000));
+    input.rows = nullptr;
+    LIBERAFX_CHECK(card->update(input) == Result::Ok && card->lights().size() == 1); // between two read-backs
+
+    // Hidden: out at once, and rows from before do not come back afterwards.
+    const auto late = card->ticket();
+    input.visible = false;
+    LIBERAFX_CHECK(card->update(input) == Result::Ok && card->mode() == draw::LightMode::None && card->lights().empty() && card->ticket() == 0);
+    input.visible = true;
+    input.rows = &rows;
+    input.ticket = late;
+    LIBERAFX_CHECK(card->update(input) == Result::Ok && card->lights().empty());
+    input.ticket = card->ticket();
+    LIBERAFX_CHECK(card->update(input) == Result::Ok && card->lights().size() == 1);
+}
+
 int main(int argc, char** argv)
 {
     falloff();
@@ -228,6 +301,8 @@ int main(int argc, char** argv)
     changes();
     birthsAndDeaths();
     crowd();
+    rows();
+    card();
     if (argc >= 2)
     {
         auto metres = CoordinateBasis{};

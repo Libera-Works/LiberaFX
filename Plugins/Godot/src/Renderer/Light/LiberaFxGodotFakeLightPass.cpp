@@ -40,17 +40,13 @@ using namespace godot;
 
 namespace {
 using RD = RenderingDevice;
-constexpr auto kLbBallVertices = std::uint32_t{240}; // FakeLight.lsl, LightVertexMain
-constexpr auto kLbIdleFrames = 120;                  // without a light: then the targets go
+constexpr auto kLbIdleFrames = 120; // without a light: then the targets go
 
 enum Program : int { Copy, Normals, Light, Resolve, kLbPrograms };
 // The resources of FakeLight.shader.json, in its order: their bindings.
 enum Binding : int { Lights, SceneDepth, SceneNormal, Picture, SmallNormal, Sum };
 
-struct Constants final { // FakeLight.shader.json, constants
-    float screen[4], small[4], unproject[4], depthRead[4], options[4];
-};
-static_assert(sizeof(Constants) == 20 * sizeof(float)); // a push constant
+using Constants = draw::FakeLightConstants; // a push constant
 
 auto device() -> RD*
 {
@@ -78,6 +74,8 @@ struct Pass final {
     Vector2i copySize, sumSize;
     std::int64_t copyFormat = -1;
     std::uint32_t lightCapacity = 0;
+    CameraList lightList;       // of this picture; kept, as eyeRows
+    std::vector<float> eyeRows; // lightList.rows from one eye of several
     std::uint32_t step = 0;
     int idle = 0;
     bool failed = false;
@@ -305,34 +303,42 @@ struct Pass final {
             auto engineNormal = RID{};
             if (!manySamples && buffers.has_texture("forward_clustered", "normal_roughness"))
                 engineNormal = buffers.get_texture_slice("forward_clustered", "normal_roughness", view, 0, 1, 1);
-            auto rows = list.rows;
             const auto eye = views > 1 ? scene.get_view_eye_offset(view) : Vector3{};
             if (views > 1)
-                for (auto row = std::size_t{}; row < rows.size(); row += 8)
+            {
+                eyeRows = list.rows;
+                for (auto row = std::size_t{}; row < eyeRows.size(); row += 8)
                 {
-                    rows[row] -= static_cast<float>(eye.x);
-                    rows[row + 1] -= static_cast<float>(eye.y);
-                    rows[row + 2] += static_cast<float>(eye.z);
+                    eyeRows[row] -= static_cast<float>(eye.x);
+                    eyeRows[row + 1] -= static_cast<float>(eye.y);
+                    eyeRows[row + 2] += static_cast<float>(eye.z);
                 }
+            }
+            const auto& rows = views > 1 ? eyeRows : list.rows;
             const auto format = rd.texture_get_format(picture);
+            const auto cpuLights = static_cast<std::uint32_t>(rows.size() / 8);
+            if (const auto* notice = draw::fakeLightNotice(list.limit)) UtilityFunctions::push_warning(notice);
             if (format.is_null() || !prepare(rd, size, small, format->get_format(), rows)) return;
             // Clip = projection * (x, y, -forward, 1), y down, depth 1 near and 0 far.
             const auto projection = views > 1 ? scene.get_view_projection(view) : scene.get_cam_projection();
             const auto& p = projection.columns;
             const auto flat = p[2].w == 0; // orthographic
-            const auto middleX = flat ? -p[3].x : p[2].x;
-            const auto middleY = flat ? -p[3].y : p[2].y;
-            auto c = Constants{};
-            const float values[20] = {float(size.x), float(size.y), 1.0f / size.x, 1.0f / size.y, float(n), float(small.x), float(small.y), 0,
-                float(2 / p[0].x), float(2 / p[1].y), float((middleX - 1) / p[0].x), float((middleY - 1) / p[1].y),
-                float(flat ? -1 / p[2].z : p[3].z), float(flat ? -p[3].z : p[2].z), flat ? 1.0f : 0.0f, 0,
-                engineNormal.is_valid() ? 1.0f : 0.0f, colourTargetLight(rd, picture), 1, list.smallest};
-            std::memcpy(&c, values, sizeof(c));
-            const auto count = static_cast<std::uint32_t>(rows.size() / 8);
+            auto seen = draw::FakeLightView{};
+            seen.width = static_cast<std::uint32_t>(size.x);
+            seen.height = static_cast<std::uint32_t>(size.y);
+            seen.step = step;
+            seen.orthographic = flat;
+            seen.scale = {p[0].x, p[1].y};
+            seen.shift = {flat ? p[3].x : -p[2].x, flat ? p[3].y : -p[2].y};
+            seen.depth = {flat ? p[3].z : -p[2].z, flat ? -p[2].z : p[3].z};
+            seen.engineNormals = engineNormal.is_valid();
+            seen.pictureLight = colourTargetLight(rd, picture);
+            seen.unitsPerMetre = list.unitsPerMetre;
+            const auto c = draw::fakeLightConstants(seen);
             const auto normalSource = engineNormal.is_valid() ? engineNormal : picture; // not read then
             if (!draw(rd, Copy, false, copy, picture, {{Picture, picture}}, c, 3, false) ||
                 !draw(rd, Normals, manySamples, normals, picture, {{SceneDepth, depth}, {SceneNormal, normalSource}}, c, 3, false) ||
-                !draw(rd, Light, manySamples, sum, picture, {{SceneDepth, depth}, {SmallNormal, normals}}, c, count * kLbBallVertices, true) ||
+                !draw(rd, Light, manySamples, sum, picture, {{SceneDepth, depth}, {SmallNormal, normals}}, c, cpuLights * draw::kLbFakeLightVertices, true) ||
                 !draw(rd, Resolve, manySamples, target, copy,
                     {{SceneDepth, depth}, {SceneNormal, normalSource}, {Picture, copy}, {SmallNormal, normals}, {Sum, sum}}, c, 3, false))
                 return;
@@ -368,9 +374,9 @@ void LiberaFakeLightEffect::_render_callback(int32_t type, RenderData* data)
     const auto size = buffers->get_internal_size();
     if (size.x <= 0 || size.y <= 0) return;
     const auto transform = scene->get_cam_transform();
-    auto list = CameraList{};
-    collect(camera_, transform, list);
-    if (list.rows.empty())
+    const auto& list = pass_->lightList;
+    collect(camera_, transform, pass_->lightList);
+    if (list.empty())
     {
         if (pass_->step != 0)
         {

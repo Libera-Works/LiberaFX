@@ -16,6 +16,7 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Renderer/LbLights.h"
 #include "liberafx/engine/Renderer/LbMetaballMemory.h"
+#include "Light/LiberaFxGodotEngineLights.h"
 #include "Light/LiberaFxGodotFakeLights.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
@@ -205,7 +206,7 @@ private:
         // xAxis, yAxis, zAxis, size, color); material is its Engine Material (a BaseMaterial3D's textures).
         bool decal = false;
         double decalMaxAngle = 180;
-        std::shared_ptr<const liberafx::draw::Draw> light; // #150 a Light Renderer: what draw::LightFrame reads
+        std::shared_ptr<const liberafx::draw::Draw> light; // #150 a Light Renderer: what draw::LightCard reads
     };
     struct CpuParticleRenderInstance final {
         // The quad's (or procedural model's) material; procedural materials bind their program to it.
@@ -280,12 +281,10 @@ private:
         godot::Ref<godot::Texture2D> decalAlbedo, decalNormal, decalEmission;
         godot::Color decalTint{1, 1, 1, 1};
         std::uint64_t decalKey = 0; // #249 the decal set's LOD key (lod_views::nextDrawKey)
-        // #150 a Light Renderer's lights and one engine light per slot (instances last: freed first).
-        std::unique_ptr<liberafx::draw::LightFrame> lights;
+        // #150 a Light Renderer's lights.
+        std::unique_ptr<liberafx::draw::LightCard> lights;
         std::shared_ptr<fake_lights::Set> fakeLights; // a card of Fake Lights: its share of the picture pass
-        std::vector<OwnedRenderingRid> engineLights;
-        std::vector<OwnedRenderingRid> engineLightInstances;
-        std::vector<bool> lightShown; // per slot, as of the last update
+        EngineLights engineLights;
         std::uint64_t lightKey = 0;
         // #151 fix 2b: a sprite drawn through the GPU sprite chain (instances written on the GPU), null on the CPU path.
         std::shared_ptr<gpu_detail::CpuSpriteGpu> gpuSprites;

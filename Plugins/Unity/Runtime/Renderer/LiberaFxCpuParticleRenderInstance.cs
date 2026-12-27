@@ -132,7 +132,7 @@ namespace LiberaFx.Unity
                     instance.decalRenderer = new LiberaFxCpuDecalRenderer(parent, definition, proceduralResources, resolveGenerated);
                     return instance;
                 }
-                if (definition.lightConfiguration != null)
+                if (definition.lightDescription != null)
                 {
                     instance.lightRenderer = new LiberaFxCpuLightRenderer(parent, definition, metresPerUnit);
                     return instance;

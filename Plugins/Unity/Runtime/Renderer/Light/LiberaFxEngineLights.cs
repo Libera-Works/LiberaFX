@@ -30,8 +30,8 @@ namespace LiberaFx.Unity
 
         internal int Count { get; private set; }
 
-        // items: ascending by slot, in Unity's world. unitsPerMetre: 1 lights a white matte surface at one metre to white.
-        internal void Show(NativeLight* items, int count, float unitsPerMetre)
+        // items: ascending by slot, in Unity's world.
+        internal void Show(NativeLight* items, int count)
         {
             for (var slot = 0; slot < on.Count; ++slot) on[slot] = false;
             var builtin = !GraphicsSettings.currentRenderPipeline;
@@ -40,13 +40,12 @@ namespace LiberaFx.Unity
             for (var index = 0; index < count; ++index)
             {
                 ref var item = ref items[index];
-                var top = Mathf.Max(item.color[0], Mathf.Max(item.color[1], item.color[2]));
-                if (!(top > 0) || !(item.radius > 0)) continue;
+                if (!(item.strength > 0)) continue;
                 var light = At((int)item.slot);
                 light.transform.position = new Vector3((float)item.position[0], (float)item.position[1], (float)item.position[2]);
                 light.range = builtin ? item.radius * BuiltinRange : item.radius;
-                light.color = new Color(item.color[0] / top, item.color[1] / top, item.color[2] / top).gamma;
-                var strength = top * unitsPerMetre * unitsPerMetre;
+                light.color = new Color(item.tint[0], item.tint[1], item.tint[2]).gamma;
+                var strength = item.strength;
                 if (builtin) strength *= BuiltinStrength / (item.radius * item.radius);
                 light.intensity = linear ? strength : Mathf.LinearToGammaSpace(strength);
                 on[(int)item.slot] = true;

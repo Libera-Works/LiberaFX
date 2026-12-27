@@ -15,39 +15,104 @@ extern "C" {
 
 #pragma pack(push, 8)
 
-typedef struct LiberaLights* LiberaLightsHandle;
+typedef struct LiberaLightCard* LiberaLightCardHandle;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLight {
     double position[3];  /* the host's world */
     float color[3];      /* linear, with brightness, alpha and fade: 1 lights a white matte surface at one metre to white */
     float radius;        /* host units; no light from here on */
-    uint64_t particle;   /* its id */
-    uint32_t slot;       /* 0 .. maximum - 1; a light keeps it while it is on */
+    uint64_t particle;   /* its id; of GPU particles its place in the rows + 1 */
+    uint32_t slot;       /* 0 .. maximum - 1; an engine light keeps it while it is on. Of fake lights only the place in the list */
+    float tint[3];       /* the same colour for a light of your engine: linear, the strongest channel 1 ... */
+    float strength;      /* ... and its strength at one host unit, where light falls with the square of the distance */
     uint32_t reserved;
 } LiberaLight;
 
-/* INVALID_ARGUMENT unless the draw is LIBERA_DRAW_LIGHT. The lights do not need the description afterwards. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_create(
-    LiberaRenderDescriptionHandle description, uint32_t draw, LiberaLightsHandle* outLights);
-LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_lights_destroy(LiberaLightsHandle lights);
-/* Once per frame on the host's thread, between advances (scope NULL: the root; view may be NULL). *outLights: *count lights,
-   ascending by slot, valid until the next update, clear or destroy. On failure *count is 0. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_update(LiberaLightsHandle lights,
-    LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaRendererView* view,
-    const LiberaLight** outLights, uint32_t* count);
-/* The same for an engine that draws fake lights itself: every particle that gives light, not chosen and not faded (of more
-   than 4096 the strongest). A slot is then only the place in the list. A card may change between the two calls. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_update_all(LiberaLightsHandle lights,
-    LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaRendererView* view,
-    const LiberaLight** outLights, uint32_t* count);
-/* Nothing may be seen (hidden, or its LOD band is off). The next update starts with its lights fully on. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lights_clear(LiberaLightsHandle lights);
+/* The rows of a GPU Light Renderer's Render Graph that you read back. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightRows {
+    uint32_t structSize;
+    uint32_t count, stride;     /* particles, floats a row (renderStride). A dead particle's row is zero */
+    uint32_t slots[4];          /* position, color, brightness, radius (renderSlots) */
+    uint32_t reserved;
+    const float* values;        /* count x stride */
+    double toWorld[12];         /* the rows' space to the host's world: three rows, the place in the fourth column */
+    double unitsPerMetre;       /* host units in a metre of the rows */
+    double time;                /* the effect's, in seconds, when you asked for the rows */
+} LiberaLightRows;
+
+/* What to draw. NONE: hide the card's lights. FAKE: draw them over the picture (docs/design/light-renderer.md section 7).
+   ENGINE: one light of your engine per slot; the card asks for them, or for fake ones that you cannot draw. */
+#define LIBERA_LIGHTS_NONE 0u
+#define LIBERA_LIGHTS_FAKE 1u
+#define LIBERA_LIGHTS_ENGINE 2u
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightCardInput {
+    uint32_t structSize;
+    uint32_t visible;               /* 1: some camera's LOD band draws the card, and nothing hides the effect */
+    const char* noFake;             /* UTF-8: why your renderer cannot draw fake lights; NULL: it can */
+    double unitsPerMetre;           /* host units in a metre */
+    const LiberaRendererView* view; /* CPU particles whose Render Graph reads the camera; may be NULL */
+    const LiberaLightRows* rows;    /* GPU particles: rows that came back since the last call, or NULL */
+    uint64_t ticket;                /* the ticket with which you asked for them */
+} LiberaLightCardInput;
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLightCardOutput {
+    uint32_t structSize;
+    uint32_t mode;             /* LIBERA_LIGHTS_* */
+    const LiberaLight* lights; /* ascending by slot, valid until the next update or destroy. GPU particles: engine lights only; draw
+                                  fake ones from the rows on the GPU */
+    uint32_t count, reserved;
+    uint64_t ticket;           /* GPU particles: not 0: read this frame's rows back and give them with this ticket */
+    const char* notice;        /* a line for your log, or NULL; each reason comes once per process */
+} LiberaLightCardOutput;
+
+/* A light draw of CPU particles or a Direct Draw. INVALID_ARGUMENT unless it is LIBERA_DRAW_LIGHT. The card does not need the
+   description afterwards. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_light_card_create(
+    LiberaRenderDescriptionHandle description, uint32_t draw, LiberaLightCardHandle* outCard);
+/* For lights of GPU particles; no effect has such a card yet. lightType as in LiberaDrawInfo. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_light_card_create_gpu(
+    uint32_t lightType, uint32_t maximum, LiberaLightCardHandle* outCard);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_light_card_destroy(LiberaLightCardHandle card);
+/* Once per frame, on the thread that made the card. CPU particles: between advances of their host (scope NULL: the root). GPU
+   particles: host 0, scope NULL. On failure the output has no lights. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_light_card_update(LiberaLightCardHandle card,
+    LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaLightCardInput* input, LiberaLightCardOutput* output);
 /* How much arrives at distance (metres) of a light with radius: (1 - (d / r)^4)^2 / max(d, minimum)^2. Match it. */
 LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_light_falloff(double distance, double radius, double minimum);
 /* An engine that adds up its fake lights in a smaller target: n, for a target of 1/n of the picture's width and height
    (1..4). resolution: the wanted ratio, or 0 for automatic (about 540 lines). previous: the n this camera has now, or 0.
    Returns 0 when resolution is negative or not finite: keep what you have. */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_step(double resolution, uint32_t width, uint32_t height, uint32_t previous);
+
+/* All cards that one camera sees draw at most this many fake lights. */
+#define LIBERA_MAX_CAMERA_LIGHTS 65536u
+/* The rows of a card's fake lights for one camera, 8 floats each (Core/Shared/Shaders/FakeLight, Lights). toCamera: your world to
+   camera space, x right, y up, z forward; three rows, the place in the fourth column. used: the lights that are in rows already.
+   capacity: the lights that rows holds. Returns the lights in rows afterwards; those behind the camera are left out. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_rows(const LiberaLight* lights, uint32_t count, const double toCamera[12],
+    double unitsPerMetre, float* rows, uint32_t used, uint32_t capacity);
+/* How many lights the camera's buffer holds: those from the CPU, and room for the particles of its GPU cards. notice: a line for your
+   log or NULL; it comes once per process, when a camera reaches LIBERA_MAX_CAMERA_LIGHTS. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_room(uint32_t cpuLights, uint64_t gpuParticles, const char** notice);
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFakeLightView {
+    uint32_t structSize;
+    uint32_t width, height;    /* the picture */
+    uint32_t step;             /* libera_fake_light_step */
+    double scale[2], shift[2]; /* place in the picture, -1 to 1: scale * xy / distance + shift; orthographic: without the distance */
+    double depth[2];           /* depth as it is stored: x + y / distance; orthographic: x + y * distance */
+    double unitsPerMetre;
+    uint32_t first[2];         /* the first pixel of the view in the depth */
+    uint32_t orthographic;
+    uint32_t flipped;          /* 1: the picture's rows count against that y */
+    uint32_t engineNormals;    /* 1: the passes read your own normals */
+    float pictureLight;        /* what the picture stores for 1.0 of light */
+    float clipUp;              /* -1: clip y points up while uv y points down; else 1 */
+    uint32_t reserved;
+} LiberaFakeLightView;
+/* The constants of the passes: Screen, Small, Unproject, DepthRead, Options. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fake_light_constants(const LiberaFakeLightView* view, float constants[20]);
 
 #pragma pack(pop)
 
