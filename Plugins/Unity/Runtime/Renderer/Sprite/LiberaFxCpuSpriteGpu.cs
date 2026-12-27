@@ -57,11 +57,7 @@ namespace LiberaFx.Unity
             OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
             SizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
             QualityTierId = Shader.PropertyToID("_QualityTier"), FinishTimeId = Shader.PropertyToID("_FinishTime"),
-            FinishProgressId = Shader.PropertyToID("_FinishProgress"), ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
-            InstancesId = Shader.PropertyToID("_Instances"), CustomId = Shader.PropertyToID("_Custom"),
-            DrawnSlotsId = Shader.PropertyToID("_DrawnSlots"), TimelineId = Shader.PropertyToID("_Timeline"),
-            OrderId = Shader.PropertyToID("_Order"), SlotsId = Shader.PropertyToID("_Slots"),
-            MoreSlotsId = Shader.PropertyToID("_MoreSlots"), SpriteInfoId = Shader.PropertyToID("_SpriteInfo"),
+            FinishProgressId = Shader.PropertyToID("_FinishProgress"), ViewProjectionId = Shader.PropertyToID("_ViewProjection"), InstancesId = Shader.PropertyToID("_Instances"),
             SegmentsId = Shader.PropertyToID("_Segments"), SegmentOfId = Shader.PropertyToID("_SegmentOf"),
             PositionSlotId = Shader.PropertyToID("_PositionSlot"), ParticleBaseId = Shader.PropertyToID("_ParticleBase"),
             ParticleLayoutId = Shader.PropertyToID("_ParticleLayout");
@@ -81,7 +77,6 @@ namespace LiberaFx.Unity
         // #285 stage 2: a CPU Model Renderer's chain: the model-instances kernel (LiberaGpuModelInstances.compute) writes
         // one instance per particle (three Unity-world rows, colour) instead of the sprite instances.
         readonly bool model;
-        readonly Vector4[] modelRows = new Vector4[6];
         // #285 stage 2: host model space to effect model space (the inverse of the effect-to-Unity linear part), so a
         // model keeps its host size; rows 3-5 of the model kernel's Rows.
         internal Matrix4x4 MeshToEffect = Matrix4x4.identity;
@@ -90,20 +85,20 @@ namespace LiberaFx.Unity
         readonly uint sortMode, sortMethod, sortResolution;
         readonly bool sortBox;
         readonly double[] sortCenter = new double[3], sortExtent = new double[3];
-        ComputeShader render, sprite;
-        readonly int renderKernel, spriteKernel;
-        ComputeBuffer particles, custom, instructions, registers, outputs, timeline, noOrder;
-        readonly LiberaGpuKeptBuffers sortBuffers = new LiberaGpuKeptBuffers();
+        ComputeShader render;
+        readonly int renderKernel;
+        ComputeBuffer particles, custom, instructions, registers, outputs, timeline;
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(true); // #574 of the sort, the instances and the material parameters
         int capacity, generation, pending;
         uint[] particleWords = Array.Empty<uint>();
         float[] customWords = Array.Empty<float>();
-        readonly Vector4[] renderRows = new Vector4[8], spriteRows = new Vector4[6];
+        readonly Vector4[] renderRows = new Vector4[8];
         double latest = -1, previous = -1;
 
         internal ComputeBuffer Instances { get; private set; }
-        internal ComputeBuffer Channels { get; private set; }
-        internal ComputeBuffer DrawnSlots { get; private set; }
-        internal bool Sorted => sortBuffers.Order != null;
+        internal ComputeBuffer Channels => work.Channels; // null for a model
+        internal ComputeBuffer DrawnSlots => work.DrawnSlots; // null for a model
+        internal bool Sorted => work.Order != null;
         internal int Parts => parts;
         // #300: the material parameters of every instance, when the draw has them and its material reads them (else null).
         readonly LiberaFxMaterialParameters materialParameters;
@@ -137,15 +132,15 @@ namespace LiberaFx.Unity
             this.materialParameters = materialParameters;
             // A model's material has no instance buffer to read its colour from, so its rows carry it (slots[5]).
             if (readsParameters && (model || materialParameters != null))
-                Parameters = new LiberaFxParameterRows(materialParameters, model ? Math.Max(program.slots[5], 0) : -1);
+                Parameters = new LiberaFxParameterRows(materialParameters, model ? Math.Max(program.slots[5], 0) : -1, work);
             parts = Math.Max(1, animation?.partCount ?? 1);
             try
             {
                 render = Load("LiberaGpuRenderGraph", "Render");
-                sprite = model ? Load("LiberaGpuModelInstances", "Instances") : Load("LiberaGpuSpriteInstances", "Instances");
-                if (this.sortMode != 0) LiberaGpuModules.ParticleSort.Load(); // here, not in the first frame that draws
+                // The shaders of the list: here, not in the first frame that draws.
+                (model ? LiberaGpuModules.Model : LiberaGpuModules.Sprite).Load();
+                if (this.sortMode != 0) LiberaGpuModules.ParticleSort.Load();
                 renderKernel = render.FindKernel("Render");
-                spriteKernel = sprite.FindKernel("Instances");
                 instructions = new ComputeBuffer(program.packet.Length / 4, 16);
                 instructions.SetData(program.packet);
                 var values = animation?.values;
@@ -234,8 +229,6 @@ namespace LiberaFx.Unity
             registers = new ComputeBuffer(Math.Max(1, capacity * program.registers), 4); // #225: register words
             outputs = new ComputeBuffer(capacity * Math.Max(1, program.stride), 4);
             Instances = new ComputeBuffer(capacity * parts * 4, 16);
-            Channels = new ComputeBuffer(capacity * parts * 4, 16);
-            DrawnSlots = new ComputeBuffer(capacity * parts, 4);
             particleWords = new uint[capacity * program.ParticleWords];
             customWords = new float[Math.Max(1, capacity * program.customStride)];
         }
@@ -370,80 +363,59 @@ namespace LiberaFx.Unity
             WriteInstances(total, head.view, effectToWorld);
         }
 
-        // The sort (#168) and the sprite instances over count Render Graph outputs.
+        // Core's list (#574) over count Render Graph outputs: the Sort Mode over this frame's particles (#168; #226 Cells / Buckets over the
+        // Fixed box), the instances and their material parameters. A sprite: the quads, part-major, in Unity world (the quad keeps the Render
+        // Graph axes: rows 3-5 identity). A model (#285 stage 2): one instance per particle in draw order, three Unity-world rows
+        // (EffectToWorld x M x MeshToEffect) and the Render Graph colour; dead or non-finite instances are all zero.
         void WriteInstances(int count, Matrix4x4 view, Matrix4x4 effectToWorld)
         {
             ++Chains;
-            Sort(count, view);
+            LiberaGpuWork.Clear(); // an exception may have left some
+            if (sortMode != 0)
+            {
+                ref var sort = ref LiberaGpuWork.AddSort(work, particles, outputs);
+                sort.count = (uint)count;
+                sort.particleLayout = program.particleLayout;
+                sort.outputStride = (uint)program.stride;
+                sort.positionSlot = (uint)Math.Max(program.slots[0], 0);
+                sort.mode = sortMode;
+                sort.method = sortMethod;
+                sort.resolution = sortResolution;
+                sort.SetView(view);
+                if (sortBox) sort.SetBox(sortCenter, sortExtent);
+            }
+            int Slot(int index) => Math.Max(program.slots[index], 0);
+            ref var item = ref LiberaGpuWork.AddInstances(work, particles, outputs, Instances);
+            item.count = (uint)count;
+            item.particleLayout = program.particleLayout;
+            item.outputStride = (uint)program.stride;
+            item.SetRows(0, effectToWorld);
             if (model)
             {
-                WriteModelInstances(count, effectToWorld);
-                return;
+                item.model = 1;
+                item.position = Slot(0);
+                item.right = Slot(1);
+                item.up = Slot(2);
+                item.zAxis = Slot(3);
+                item.scale = Slot(4);
+                item.color = Slot(5);
+                item.SetRows(3, MeshToEffect);
             }
-            // The quad instances, part-major, in Unity world (the quad keeps the Render Graph axes: model rows identity).
-            for (var row = 0; row < 3; ++row)
+            else
             {
-                spriteRows[row] = effectToWorld.GetRow(row);
-                spriteRows[3 + row] = Matrix4x4.identity.GetRow(row);
+                item.timeline = LiberaGpuWork.Give(timeline);
+                item.position = program.slots[0];
+                item.right = program.slots[1];
+                item.up = program.slots[2];
+                item.size = program.slots[3];
+                item.color = program.slots[4];
+                item.parts = (uint)parts;
+                item.cpuSprite = 1;
+                item.frameBlend = frameBlend ? 1u : 0u;
+                item.animation = animated ? 1u : 0u;
+                item.SetRows(3, Matrix4x4.identity);
             }
-            sprite.SetBuffer(spriteKernel, OutputsId, outputs);
-            sprite.SetBuffer(spriteKernel, InstancesId, Instances);
-            sprite.SetBuffer(spriteKernel, CustomId, Channels);
-            sprite.SetBuffer(spriteKernel, DrawnSlotsId, DrawnSlots);
-            sprite.SetBuffer(spriteKernel, ParticlesId, particles);
-            sprite.SetBuffer(spriteKernel, TimelineId, timeline);
-            sprite.SetBuffer(spriteKernel, OrderId, sortBuffers.Order ?? (noOrder ??= new ComputeBuffer(1, 8)));
-            sprite.SetInt(CapacityId, count);
-            sprite.SetInt(OutputStrideId, program.stride);
-            sprite.SetInt(ParticleLayoutId, (int)program.particleLayout);
-            LiberaFxReusedArrays.SetFour(sprite, SlotsId, program.slots[0], program.slots[1], program.slots[2], 0);
-            LiberaFxReusedArrays.SetFour(sprite, MoreSlotsId, program.slots[3], program.slots[4], 1, 0);
-            LiberaFxReusedArrays.SetFour(sprite, SpriteInfoId, parts, frameBlend ? 1 : 0, animated ? 1 : 0, Sorted ? 1 : 0);
-            sprite.SetVectorArray(RowsId, spriteRows);
-            sprite.Dispatch(spriteKernel, (count * parts + 63) / 64, 1, 1);
-            Parameters?.Write(outputs, program.stride, sortBuffers.Order, count, parts, true, effectToWorld);
-        }
-
-        // #285 stage 2: one model instance per particle in draw order: three Unity-world rows (EffectToWorld x M x
-        // MeshToEffect) and the Render Graph colour; dead or non-finite instances are all zero.
-        void WriteModelInstances(int count, Matrix4x4 effectToWorld)
-        {
-            for (var row = 0; row < 3; ++row)
-            {
-                modelRows[row] = effectToWorld.GetRow(row);
-                modelRows[3 + row] = MeshToEffect.GetRow(row);
-            }
-            sprite.SetBuffer(spriteKernel, ParticlesId, particles);
-            sprite.SetBuffer(spriteKernel, OutputsId, outputs);
-            sprite.SetBuffer(spriteKernel, InstancesId, Instances);
-            sprite.SetBuffer(spriteKernel, OrderId, sortBuffers.Order ?? (noOrder ??= new ComputeBuffer(1, 8)));
-            sprite.SetInt(CapacityId, count);
-            sprite.SetInt(OutputStrideId, program.stride);
-            sprite.SetInt(ParticleLayoutId, (int)program.particleLayout);
-            sprite.SetInt(ParticleBaseId, 0);
-            int Slot(int index) => Math.Max(program.slots[index], 0);
-            LiberaFxReusedArrays.SetFour(sprite, SlotsId, Slot(0), Slot(1), Slot(2), Slot(3)); // position, X, Y, Z axes
-            LiberaFxReusedArrays.SetFour(sprite, MoreSlotsId, Slot(4), Slot(5), Sorted ? 1 : 0, 0); // scale, colour, sorted
-            sprite.SetVectorArray(RowsId, modelRows);
-            sprite.Dispatch(spriteKernel, (count + 63) / 64, 1, 1);
-            Parameters?.Write(outputs, program.stride, sortBuffers.Order, count, 1, false, effectToWorld);
-        }
-
-        // #168 the Sort Mode over this frame's particles (#226 Cells / Buckets over the Fixed box): Core's list (#574).
-        void Sort(int count, Matrix4x4 view)
-        {
-            sortBuffers.Order = null;
-            if (sortMode == 0) return;
-            ref var sort = ref LiberaGpuWork.AddSort(sortBuffers, particles, outputs);
-            sort.count = (uint)count;
-            sort.particleLayout = program.particleLayout;
-            sort.outputStride = (uint)program.stride;
-            sort.positionSlot = (uint)Math.Max(program.slots[0], 0);
-            sort.mode = sortMode;
-            sort.method = sortMethod;
-            sort.resolution = sortResolution;
-            sort.SetView(view);
-            if (sortBox) sort.SetBox(sortCenter, sortExtent);
+            Parameters?.Add(outputs, program.stride, count, model ? 1 : parts, !model, effectToWorld);
             LiberaGpuWork.Run();
         }
 
@@ -613,10 +585,10 @@ namespace LiberaFx.Unity
 
         void ReleaseFrameBuffers()
         {
-            foreach (var buffer in new[] { particles, custom, registers, outputs, Instances, Channels, DrawnSlots, segmentOf })
+            foreach (var buffer in new[] { particles, custom, registers, outputs, Instances, segmentOf })
                 buffer?.Release();
             particles = custom = registers = outputs = segmentOf = null;
-            Instances = Channels = DrawnSlots = null;
+            Instances = null;
             capacity = 0;
         }
 
@@ -625,9 +597,7 @@ namespace LiberaFx.Unity
             if (disposed) return;
             disposed = true;
             ReleaseFrameBuffers();
-            sortBuffers.Dispose();
-            noOrder?.Release();
-            noOrder = null;
+            work.Dispose();
             Parameters?.Dispose();
             Parameters = null;
             instructions?.Release();
@@ -635,13 +605,13 @@ namespace LiberaFx.Unity
             segments?.Release();
             reachWords?.Release();
             instructions = timeline = segments = reachWords = null;
-            foreach (var shader in new[] { render, sprite, batchRender, reachShader })
+            foreach (var shader in new[] { render, batchRender, reachShader })
                 if (shader != null)
                 {
                     if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
                     else UnityEngine.Object.DestroyImmediate(shader);
                 }
-            render = sprite = batchRender = reachShader = null;
+            render = batchRender = reachShader = null;
         }
     }
 }

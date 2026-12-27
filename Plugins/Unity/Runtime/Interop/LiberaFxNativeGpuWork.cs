@@ -17,6 +17,18 @@ namespace LiberaFx.Unity
         public uint module, kernel, stage, step, bindings, constants, constantsSize, groupsX, groupsY, groupsZ, indirect, indirectOffset;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkRepeat
+    {
+        public uint first, count, rounds, constantsStride;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkReadback
+    {
+        public uint after, resource, bytes, tag;
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeGpuWorkList
     {
@@ -26,6 +38,9 @@ namespace LiberaFx.Unity
         public uint* bindings;
         public NativeGpuWorkDispatch* dispatches;
         public byte* data;
+        public uint repeatCount, readbackCount;
+        public NativeGpuWorkRepeat* repeats;
+        public NativeGpuWorkReadback* readbacks;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -58,11 +73,39 @@ namespace LiberaFx.Unity
         }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeGpuWorkInstances
+    {
+        public uint structSize, owner, model, sort, particles, outputs, instances, timeline, count, particleBase, particleLayout, outputStride;
+        public int position, right, up, color, size, zAxis, scale;
+        public uint parts, cpuSprite, frameBlend, animation, groups, groupsOffset;
+        public fixed float rows[24];
+        public uint channels, drawnSlots;
+
+        /// <summary>first 0: effect to Unity's world. first 3: for a model the inverse of the basis, for a sprite the quad's axes.</summary>
+        internal void SetRows(int first, in Matrix4x4 value)
+        {
+            for (var row = 0; row < 3; ++row)
+                for (var column = 0; column < 4; ++column) rows[(first + row) * 4 + column] = value[row, column];
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeGpuWorkParameters
+    {
+        public uint structSize, owner, sort, outputs, groups, groupsOffset, blockCount, channels;
+        public NativeMaterialParameterBlock* blocks;
+        public NativeMaterialParameterPass pass;
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeGpuWorkInputs
     {
         public uint structSize, sortCount;
         public NativeGpuWorkSort* sorts;
+        public uint instancesCount, parametersCount;
+        public NativeGpuWorkInstances* instances;
+        public NativeGpuWorkParameters* parameters;
     }
 
     internal static unsafe class NativeGpuWork
@@ -83,8 +126,10 @@ namespace LiberaFx.Unity
 
         internal static void ValidateLayout()
         {
-            if (sizeof(NativeGpuWorkResource) != 40 || sizeof(NativeGpuWorkDispatch) != 48 || sizeof(NativeGpuWorkList) != 56 ||
-                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 16)
+            if (sizeof(NativeGpuWorkResource) != 40 || sizeof(NativeGpuWorkDispatch) != 48 || sizeof(NativeGpuWorkList) != 80 ||
+                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 40 ||
+                sizeof(NativeGpuWorkInstances) != 204 || sizeof(NativeGpuWorkParameters) != 104 || sizeof(NativeGpuWorkRepeat) != 16 ||
+                sizeof(NativeGpuWorkReadback) != 16)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h.");
         }
     }

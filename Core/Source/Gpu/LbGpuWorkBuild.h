@@ -29,6 +29,7 @@ inline auto groupsFor(std::uint32_t threads) noexcept -> std::uint32_t { return 
 
 inline auto given(Builder& builder, std::uint32_t external, Module module, std::uint32_t slot) -> std::uint32_t
 {
+    if (external != kLbUnbound && (external & kLbInList) != 0) return external & ~kLbInList;
     auto value = Resource{};
     value.external = external;
     value.module = static_cast<std::uint32_t>(module);

@@ -80,7 +80,7 @@ namespace LiberaFx.Unity
         // Here, after the fields of every part of this class are made.
         static LiberaGpuModules()
         {
-            All = new[] { ParticleSort };
+            All = new[] { ParticleSort, Parameters, Sprite, Model };
         }
     }
 }

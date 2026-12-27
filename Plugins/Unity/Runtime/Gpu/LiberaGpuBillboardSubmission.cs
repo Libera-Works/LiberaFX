@@ -96,22 +96,22 @@ namespace LiberaFx.Unity
             return ready;
         }
 
-        internal void Sort()
+        internal void AddWork()
         {
-            try { stages.SortStage(); }
+            try { stages.AddStage(); }
             catch (Exception) { Staged = LiberaGpuStagedState.Alone; }
         }
 
-        // The list of all sorts was not recorded: each system sorts for itself in its callback, and reports the error.
-        internal void SortFailed()
+        // The list of all systems was not recorded: each does its own work in its callback, and reports the error.
+        internal void WorkFailed()
         {
             if (Staged == LiberaGpuStagedState.Ready) Staged = LiberaGpuStagedState.Alone;
         }
 
-        internal void WriteInstances()
+        internal void FinishWork()
         {
             if (Staged != LiberaGpuStagedState.Ready) return;
-            try { stages.InstanceStage(); }
+            try { stages.FinishStage(); }
             catch (Exception) { Staged = LiberaGpuStagedState.Alone; }
         }
 

@@ -18,10 +18,11 @@ namespace LiberaFx.Unity
         // The Render Graph for camera. Alone for a renderer that has a chain of its own (a metaball), and for one that draws
         // into a Render Texture slot when slot is false, or into the scene when it is true.
         LiberaGpuStagedState EvaluateStage(Camera camera, Vector3 emitterPosition, bool slot);
-        // Adds its sort, if it has one, to the list that LiberaGpuWork records for all systems together. In rough timings, taking turns
-        // pass by pass was not faster, so the passes of one sort stay together.
-        void SortStage();
-        void InstanceStage();
+        // Adds its sort, instances and material parameters to the list that LiberaGpuWork makes for all systems together: all sorts, then all
+        // instances, then all parameters. In rough timings, taking turns pass by pass was not faster, so the passes of one sort stay together.
+        void AddStage();
+        // After that list has run.
+        void FinishStage();
     }
 
     // #336 (docs/design/gpu-small-systems.md): a system's Render Graph, sort passes and instances wait for each other. Done one
@@ -79,14 +80,14 @@ namespace LiberaFx.Unity
             {
                 if (submission.Staged != LiberaGpuStagedState.Ready) continue;
                 ++ready;
-                submission.Sort();
+                submission.AddWork();
             }
             try { LiberaGpuWork.Run(); }
             catch (System.Exception)
             {
-                foreach (var submission in group) submission.SortFailed();
+                foreach (var submission in group) submission.WorkFailed();
             }
-            foreach (var submission in group) submission.WriteInstances();
+            foreach (var submission in group) submission.FinishWork();
             if (ready > 1)
             {
                 ++Groups;

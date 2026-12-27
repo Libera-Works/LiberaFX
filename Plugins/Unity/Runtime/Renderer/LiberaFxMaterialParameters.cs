@@ -16,23 +16,13 @@ namespace LiberaFx.Unity
         internal const uint UseWorldOffset = 1, UseWorldDirection = 2, UseAnimation = 3; // LIBERA_MATERIAL_PARAMETER_*
     }
 
-    // LiberaMaterialParameterPass and LiberaMaterialParameterConstants (Draw.h): Core fills the kernel's constants (#574).
+    // LiberaMaterialParameterPass (Draw.h): Core fills the kernel's constants (#574, LiberaGpuWork.AddParameters).
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeMaterialParameterPass
     {
         public uint structSize, particles, outputStride, parts, partMajor, ordered;
         public int colorOffset;
         public fixed float effectToHost[9];
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeMaterialParameterConstants
-    {
-        public const int MaxBlocks = 36;
-        public uint capacity, outputStride, blocks, first;
-        public fixed uint info[4];
-        public fixed int offsets[MaxBlocks];
-        public fixed float values[MaxBlocks * 4];
     }
 
     // #300 stage 6 (docs/design/shared-materials.md §4.1): the material parameters a Sprite or Model Renderer gives every
@@ -183,16 +173,8 @@ namespace LiberaFx.Unity
     // colour as its first block, because its material has no other place to read it from.
     internal sealed class LiberaFxParameterRows : IDisposable
     {
-        private static readonly int OutputsId = Shader.PropertyToID("_Outputs"), OrderId = Shader.PropertyToID("_Order"),
-            ChannelsId = Shader.PropertyToID("_Channels"), CapacityId = Shader.PropertyToID("_Capacity"),
-            OutputStrideId = Shader.PropertyToID("_OutputStride"), BlocksId = Shader.PropertyToID("_Blocks"),
-            BaseId = Shader.PropertyToID("_Base"), InfoId = Shader.PropertyToID("_Info"), OffsetsId = Shader.PropertyToID("_Offsets"),
-            ValuesId = Shader.PropertyToID("_Values");
-        private const int MaxBlocks = NativeMaterialParameterConstants.MaxBlocks;
+        private const int MaxBlocks = 36; // LIBERA_MATERIAL_PARAMETER_MAX_BLOCKS
         private const int AnimationLane = 2; // #351: Core's kLbVertexAnimationLane
-        // What SetInts and SetVectorArray take; filled and handed over in one call of Write.
-        private static readonly int[] offsetConstants = new int[MaxBlocks];
-        private static readonly Vector4[] valueConstants = new Vector4[MaxBlocks];
         private readonly NativeMaterialParameterBlock[] blocks;
         private readonly int colorSlot;
         private readonly int offsetBlock = -1, directionBlock = -1; // #375 (docs/design/material-axes.md) the two world ports
@@ -200,17 +182,18 @@ namespace LiberaFx.Unity
         private readonly int firstChannel, count;
         private readonly int[] offsets;
         private readonly Vector4[] values = new Vector4[MaxBlocks];
-        private ComputeShader shader;
-        private int kernel;
-        private bool written; // the shader has the offsets and values
-        private ComputeBuffer buffer, noOrder;
+        private readonly LiberaGpuKeptBuffers work; // #574 where the GPU's rows are; null: the CPU writes them into buffer
+        private ComputeBuffer buffer;
         private Vector4[] rows = Array.Empty<Vector4>();
 
-        internal ComputeBuffer Buffer => buffer;
+        internal ComputeBuffer Buffer => work != null ? work.Parameters : buffer;
 
         /// <param name="colorSlot">The Render Graph output row's colour for a model without procedural instancing, else -1.</param>
-        internal LiberaFxParameterRows(LiberaFxMaterialParameters parameters, int colorSlot = -1)
+        /// <param name="work">Of the draw whose instances the GPU writes (Add), else null (Begin, Set, Upload).</param>
+        internal LiberaFxParameterRows(LiberaFxMaterialParameters parameters, int colorSlot = -1, LiberaGpuKeptBuffers work = null)
         {
+            this.work = work;
+            if (work != null) LiberaGpuModules.Parameters.Load(); // here, not in the first frame that draws
             var color = colorSlot >= 0 ? 1 : 0;
             count = (parameters?.offsets.Length ?? 0) + color;
             firstChannel = parameters?.firstChannel ?? 4;
@@ -248,24 +231,6 @@ namespace LiberaFx.Unity
                 axes[row] = new Vector4(effectToWorld[row, 0] / units, effectToWorld[row, 1] / units, effectToWorld[row, 2] / units, units);
         }
 
-        private unsafe NativeMaterialParameterConstants Constants(int stride, bool ordered, int particles, int parts, bool partMajor,
-            Matrix4x4 effectToWorld)
-        {
-            var pass = new NativeMaterialParameterPass
-            {
-                structSize = (uint)sizeof(NativeMaterialParameterPass), particles = (uint)particles, outputStride = (uint)stride,
-                parts = (uint)parts, partMajor = partMajor ? 1u : 0u, ordered = ordered ? 1u : 0u, colorOffset = colorSlot >= 0 ? colorSlot : -1
-            };
-            for (var row = 0; row < 3; ++row)
-                for (var column = 0; column < 3; ++column) pass.effectToHost[row * 3 + column] = effectToWorld[row, column];
-            NativeMaterialParameterConstants constants;
-            int result;
-            fixed (NativeMaterialParameterBlock* from = blocks)
-                result = NativeDescriptions.libera_material_parameter_constants(&pass, from, (uint)blocks.Length, &constants);
-            if (result != 0) throw new InvalidOperationException("Invalid material parameters (" + result + ").");
-            return constants;
-        }
-
         private void Reserve(int instances)
         {
             if (buffer != null && buffer.count >= instances * count) return;
@@ -273,47 +238,18 @@ namespace LiberaFx.Unity
             buffer = new ComputeBuffer(Mathf.NextPowerOfTwo(Math.Max(16, instances)) * count, 16);
         }
 
-        /// <summary>The kernel over particles output rows: parts instances each (part-major for CPU sprites); order names the drawn
-        /// particles when it is not null. effectToWorld turns the world ports.</summary>
-        internal unsafe void Write(ComputeBuffer outputs, int stride, ComputeBuffer order, int particles, int parts, bool partMajor,
-            Matrix4x4 effectToWorld)
+        /// <summary>Asks for the rows of particles output rows in the next LiberaGpuWork.Run: parts instances each (part-major for CPU sprites), in
+        /// the order of the draw's sort. effectToWorld turns the world ports.</summary>
+        internal unsafe void Add(ComputeBuffer outputs, int stride, int particles, int parts, bool partMajor, Matrix4x4 effectToWorld)
         {
-            if (!shader)
-            {
-                var source = Resources.Load<ComputeShader>("LiberaGpuInstanceParameters");
-                var world = offsetBlock >= 0 || directionBlock >= 0;
-                var name = world ? "WriteWorld" : "Write";
-                if (source == null || !source.HasKernel(name))
-                    throw new InvalidOperationException("The shader LiberaGpuInstanceParameters is missing from Resources.");
-                shader = LiberaComputeClone.Of(source);
-                kernel = shader.FindKernel(name);
-                written = false;
-            }
-            var constants = Constants(stride, order != null, particles, parts, partMajor, effectToWorld);
-            // Only the world ports change after the first frame.
-            if (!written || offsetBlock >= 0 || directionBlock >= 0)
-            {
-                for (var index = 0; index < MaxBlocks; ++index)
-                {
-                    offsetConstants[index] = constants.offsets[index];
-                    valueConstants[index] = new Vector4(constants.values[index * 4], constants.values[index * 4 + 1],
-                        constants.values[index * 4 + 2], constants.values[index * 4 + 3]);
-                }
-                shader.SetInts(OffsetsId, offsetConstants);
-                shader.SetVectorArray(ValuesId, valueConstants);
-                written = true;
-            }
-            Reserve(particles * parts);
-            if (order == null) noOrder ??= new ComputeBuffer(1, 8);
-            shader.SetBuffer(kernel, OutputsId, outputs);
-            shader.SetBuffer(kernel, OrderId, order ?? noOrder);
-            shader.SetBuffer(kernel, ChannelsId, buffer);
-            shader.SetInt(CapacityId, (int)constants.capacity);
-            shader.SetInt(OutputStrideId, (int)constants.outputStride);
-            shader.SetInt(BlocksId, (int)constants.blocks);
-            shader.SetInt(BaseId, (int)constants.first);
-            LiberaFxReusedArrays.SetFour(shader, InfoId, (int)constants.info[0], (int)constants.info[1], (int)constants.info[2], (int)constants.info[3]);
-            shader.Dispatch(kernel, (particles * parts + 63) / 64, 1, 1);
+            ref var pass = ref LiberaGpuWork.AddParameters(work, outputs, blocks);
+            pass.particles = (uint)particles;
+            pass.outputStride = (uint)stride;
+            pass.parts = (uint)parts;
+            pass.partMajor = partMajor ? 1u : 0u;
+            pass.colorOffset = colorSlot >= 0 ? colorSlot : -1;
+            for (var row = 0; row < 3; ++row)
+                for (var column = 0; column < 3; ++column) pass.effectToHost[row * 3 + column] = effectToWorld[row, column];
         }
 
         /// <summary>The CPU path: Begin, then one Set per instance, then Upload.</summary>
@@ -362,7 +298,7 @@ namespace LiberaFx.Unity
 
         internal void Bind(MaterialPropertyBlock block)
         {
-            block.SetBuffer(LiberaFxMaterialParameters.BufferId, buffer);
+            block.SetBuffer(LiberaFxMaterialParameters.BufferId, Buffer);
             block.SetVector(LiberaFxMaterialParameters.LayoutId, Layout(false));
         }
 
@@ -370,7 +306,7 @@ namespace LiberaFx.Unity
         internal Vector4[] Read(int instances)
         {
             var result = new Vector4[instances * count];
-            buffer.GetData(result, 0, 0, result.Length);
+            Buffer.GetData(result, 0, 0, result.Length);
             return result;
         }
 
@@ -379,12 +315,7 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             buffer?.Release();
-            noOrder?.Release();
-            buffer = noOrder = null;
-            if (!shader) return;
-            if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
-            else UnityEngine.Object.DestroyImmediate(shader);
-            shader = null;
+            buffer = null;
         }
     }
 

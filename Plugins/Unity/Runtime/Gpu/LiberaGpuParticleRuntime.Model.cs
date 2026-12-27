@@ -13,18 +13,13 @@ namespace LiberaFx.Unity
     // (LiberaGpuModelCustomData(), the GPU form of _LiberaCustomData). Dead slots are all-zero rows.
     public sealed partial class LiberaGpuParticleRuntime
     {
-        static readonly int ModelInstancesId = Shader.PropertyToID("_Instances"),
-            ModelSlotsId = Shader.PropertyToID("_Slots"), ModelMoreSlotsId = Shader.PropertyToID("_MoreSlots"),
-            ModelDrawInstancesId = Shader.PropertyToID("_LiberaGpuModelInstances"),
+        static readonly int ModelDrawInstancesId = Shader.PropertyToID("_LiberaGpuModelInstances"),
             EngineModelId = Shader.PropertyToID("_LiberaEngineModel");
         Mesh modelMesh;
         Material[] modelMaterials;
         Material[] ownedModelMaterials;
         MaterialPropertyBlock[] modelProperties;
-        ComputeShader modelKernel;
-        int modelKernelIndex;
         ComputeBuffer modelInstances, modelArgs;
-        readonly Vector4[] modelRows = new Vector4[6];
 
         internal int ModelDrawCount { get; private set; }
 
@@ -149,13 +144,9 @@ namespace LiberaFx.Unity
             if (!IsConfigured || !gpuProgram.IsModel) throw new InvalidOperationException("Configure a GPU model program first.");
             if (model?.mesh == null || model.materials == null || model.materials.Length == 0)
                 throw new ArgumentException("A GPU model renderer needs a Unity Mesh and its materials.");
-            var source = Resources.Load<ComputeShader>("LiberaGpuModelInstances");
-            if (source == null || !source.HasKernel("Instances"))
-                throw new InvalidOperationException("The GPU model instance shader is missing from Resources.");
+            LiberaGpuModules.Model.Load(); // here, not in the first frame that draws
             ReleaseModel();
             var subMeshes = Math.Min(model.mesh.subMeshCount, model.materials.Length);
-            modelKernel = LiberaComputeClone.Of(source);
-            modelKernelIndex = modelKernel.FindKernel("Instances");
             modelInstances = new ComputeBuffer(program.capacity * 4, 16);
             modelInstances.SetData(new Vector4[program.capacity * 4]);
             modelArgs = new ComputeBuffer(subMeshes * 5, sizeof(uint), ComputeBufferType.IndirectArguments);
@@ -208,13 +199,6 @@ namespace LiberaFx.Unity
             ConfigureParameters(modelMaterials); // #300
             modelInputs = driven.ToArray();
             modelInputProperties = drivenProperties.ToArray();
-            modelKernel.SetBuffer(modelKernelIndex, OutputsId, renderOutputs);
-            modelKernel.SetBuffer(modelKernelIndex, ModelInstancesId, modelInstances);
-            modelKernel.SetInt(CapacityId, program.capacity);
-            modelKernel.SetInt(OutputStrideId, gpuProgram.renderStride);
-            var slots = gpuProgram.modelSlots;
-            modelKernel.SetInts(ModelSlotsId, slots[0], slots[1], slots[2], slots[3]);
-            modelKernel.SetInts(ModelMoreSlotsId, slots[4], slots[5], 0, 0);
 
             static float Lane(double[] lanes, int lane) => lanes.Length > lane ? (float)lanes[lane] : 0;
         }
@@ -249,8 +233,8 @@ namespace LiberaFx.Unity
             ModelDrawCount++;
         }
 
-        // After EvaluateRenderGraph: write the instances of state.
-        void DispatchModel(LiberaGpuParticleResources state, bool sortDone = false)
+        // After EvaluateRenderGraph: asks for the sort, the instances of state and their material parameters.
+        void AddModel(LiberaGpuParticleResources state)
         {
             RefreshProceduralModel();
             // Rows 0-2: effect world to Unity world. Rows 3-5: the inverse of the coordinate basis, so a
@@ -262,23 +246,34 @@ namespace LiberaFx.Unity
                 linear.SetColumn(3, new Vector4(0, 0, 0, 1));
                 basisInverse = linear.inverse;
             }
-            for (var row = 0; row < 3; ++row)
-            {
-                modelRows[row] = effectToWorld.GetRow(row);
-                modelRows[3 + row] = basisInverse.GetRow(row);
-            }
-            modelKernel.SetBuffer(modelKernelIndex, ParticlesId, DrawParticles(state)); // #250
-            modelKernel.SetInt(ParticleBaseId, DrawBase(state)); // #278
-            // #168: instance i draws slot Order[i].y when sorted (MoreSlots.z).
-            modelKernel.SetBuffer(modelKernelIndex, OrderId, sortDone ? SortOrder : DispatchSort(state));
-            modelKernel.SetInts(ModelMoreSlotsId, gpuProgram.modelSlots[4], gpuProgram.modelSlots[5], IsSorted ? 1 : 0, 0);
-            modelKernel.SetVectorArray(RowsId, modelRows);
+            AddSort(state);
+            ref var item = ref LiberaGpuWork.AddInstances(work, DrawParticles(state), renderOutputs, modelInstances); // #250
+            SetPlaces(ref item, state, gpuProgram.modelSlots);
+            item.model = 1;
+            item.zAxis = gpuProgram.modelSlots[3];
+            item.scale = gpuProgram.modelSlots[4];
+            item.color = gpuProgram.modelSlots[5];
+            item.SetRows(0, effectToWorld);
+            item.SetRows(3, basisInverse);
+            AddParameters(1);
             state.MarkSubmitted();
-            modelKernel.Dispatch(modelKernelIndex, (program.capacity + 63) / 64, 1, 1);
+        }
+
+        // After LiberaGpuWork.Run.
+        void FinishModel()
+        {
             MeasureParticles(modelInstances, program.capacity, modelMesh, modelMovement?.bounds); // #413
-            DispatchParameters(1);
             if (parameterRows != null)
                 foreach (var block in modelProperties) parameterRows.Bind(block);
+        }
+
+        // The work of this renderer alone.
+        void DispatchModel(LiberaGpuParticleResources state)
+        {
+            LiberaGpuWork.Clear(); // an exception may have left some
+            AddModel(state);
+            LiberaGpuWork.Run();
+            FinishModel();
         }
 
         // Explicit diagnostics only: the instance rows (capacity * 16 floats) for camera.
@@ -304,8 +299,6 @@ namespace LiberaFx.Unity
             modelInstances = modelArgs = null;
             parameterRows?.Dispose();
             parameterRows = null;
-            if (modelKernel != null) DestroyOwnedObject(modelKernel);
-            modelKernel = null;
             foreach (var material in ownedModelMaterials ?? Array.Empty<Material>())
                 LiberaFxSharedMaterials.Release(material);
             ownedModelMaterials = null;

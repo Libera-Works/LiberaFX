@@ -1082,6 +1082,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuInstanceParameters.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuInstanceParametersModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Outputs",
@@ -1291,6 +1294,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuModelInstances.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuModelInstancesModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1865,6 +1871,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuSpriteInstances.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuSpriteInstancesModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",

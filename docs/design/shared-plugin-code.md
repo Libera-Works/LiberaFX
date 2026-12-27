@@ -234,12 +234,14 @@ frames (§2.5) are gone from its middle.
 ### 3.4 The list in C, in Unity and in Godot
 
 **C ABI** (`liberafx/GpuWork.h`, open to change until the release candidate). One maker (`libera_gpu_work_create`) and one call a frame or camera, `libera_gpu_work_make`: in go the
-arrays of everything the engine asks for (`LiberaGpuWorkInputs`, today the sorts), out comes one list for all of them. A later feature is one more array in the inputs. The maker keeps its
+arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the sorts, the instances of sprites and models, their material parameters), out comes one list for all of them.
+Instances and parameters name their sort by its index; without one the slots are drawn as they are. A later feature is one more array in the inputs. The maker keeps its
 memory, so a frame like the one before allocates nothing, in Core and in C#.
 
 - *Names.* Modules, kernels, resources and constants are numbers: the module's from the header, the others by their place in `*.shader.json`. They are only added at the end. The shader SDK writes them for each plugin as
   a source file (`modulePath`); an own engine finds them in the manifest of its shaders.
 - *Matrices* are row-major, columns Right, Up, Forward, Position.
+- *Repeats and read-backs* are part of the list for the fluids and always empty until they come. An executor refuses a list with something that it does not know; it never leaves it out silently.
 - *Life of a list:* until the next call with the same maker, or its release.
 - *A buffer that cannot be made* is the engine's error. The list is dropped, the renderer says so and draws nothing new; Core has no state that would have to go back.
 
@@ -248,8 +250,9 @@ Godot keep a set for each renderer: made at the size first asked for, made again
 
 **Unity.** Dispatches at once (`ComputeShader.Dispatch`), in the callback before a camera draws, where they were before. A `CommandBuffer` would record each small dispatch and play it back in the same call. That is the same place in the built-in pipeline and in URP, so there is one way. All systems of a camera
 (#336) share one native call and one list. Buffers are bound when a kernel gets other ones, a constant is set when it differs from the dispatch before. The package's shader itself is used, not a copy for each system.
+Direct dispatches do not do for a list that has to run inside a render pass or on the asynchronous queue. There the executor gets a `CommandBuffer` from its caller, as a second target of the same code. Nothing needs it yet, so it is not built.
 
-**Godot.** One compute list on the `RenderingDevice` for each work list. Constants up to 128 bytes are push constants, larger ones will be a uniform buffer, as the shader SDK declares them, with the first module that needs it. A barrier follows each dispatch whose results the
+**Godot.** One compute list on the `RenderingDevice` for each work list. Constants up to 128 bytes are push constants, larger ones a uniform buffer, as the shader SDK declares them. A barrier follows each dispatch whose results the
 next step reads, so one after each step. A uniform set is kept while its buffers are the same. **Compatibility** has no compute device: no list is asked for, nothing changes there.
 
 ## 4. Order

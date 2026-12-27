@@ -199,6 +199,24 @@ int main()
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 4 && list.dispatches[0].groups[0] == 2);
     LIBERAFX_CHECK(whole({65, 14, 512, 0, 0, 3, 6, -1, 13, 9, 1, 0}, 144));
 
+    // Groups written on the GPU: a resource of the list, not a binding; the groups stay the full number. Without them: none.
+    LIBERAFX_CHECK(list.dispatches[0].indirect == work::kLbUnbound);
+    const auto indirectOf = [&] {
+        list = builder.view();
+        const auto& dispatch = list.dispatches[0];
+        return list.dispatchCount == 1 && dispatch.indirect < list.resourceCount && list.resources[dispatch.indirect].external == 9 &&
+            dispatch.indirectOffset == 12 && dispatch.groups[0] != 0;
+    };
+    builder.reset();
+    work::addModelInstances(builder, drawn, {0, 1, 2, 3}, {9, 12});
+    LIBERAFX_CHECK(indirectOf() && list.bindingCount == 4 && list.dispatches[0].groups[0] == 2);
+    builder.reset();
+    work::addSpriteInstances(builder, drawn, {0, 1, 2, 3}, {9, 12});
+    LIBERAFX_CHECK(indirectOf() && list.bindingCount == 7);
+    pass.blockCount = 3;
+    builder.reset();
+    LIBERAFX_CHECK(work::addInstanceParameters(builder, pass, 0, 1, {9, 12}) != work::kLbUnbound && indirectOf() && list.bindingCount == 3);
+
     // A Render Graph with 6 registers and 14 outputs, alone and as a batch.
     auto packet = std::vector<std::uint8_t>(64);
     packet[16] = 6;
@@ -226,7 +244,7 @@ int main()
     const auto rowsOut = work::addRenderGraph(builder, graph, {0, 1});
     list = builder.view();
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 5 && list.bindings[4] == rowsOut && list.dispatches[0].groups[0] == 2);
-    LIBERAFX_CHECK(list.resources[rowsOut].count == 1400 && list.resources[rowsOut].clear == 1 && list.resources[list.bindings[3]].count == 600);
+    LIBERAFX_CHECK(list.resources[rowsOut].count == 1400 && list.resources[rowsOut].clear == 0 && list.resources[list.bindings[3]].count == 600);
     LIBERAFX_CHECK(list.resources[list.bindings[1]].dataSize == 4 && list.resources[list.bindings[2]].external == 1);
     LIBERAFX_CHECK(list.dispatches[0].constantsSize == 192 && wordAt(0) == 100 && wordAt(1) == 14 && floatAt(2) == 1.5f && floatAt(3) == 1);
     LIBERAFX_CHECK(floatAt(19) == 8 && floatAt(35) == 9 && wordAt(36) == 3 && wordAt(37) == 512 && floatAt(39) == 0.25f);

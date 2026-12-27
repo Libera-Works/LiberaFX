@@ -4,6 +4,7 @@
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/LiberaFX.h"
 
+#include <array>
 #include <cstring>
 
 namespace liberafx::draw::detail {
@@ -29,3 +30,14 @@ inline auto copyMaterialParameterBlocks(const MaterialParameters& parameters, vo
 }
 
 } // namespace liberafx::draw::detail
+
+// The C description of a pass, for libera_material_parameter_constants and the GPU work lists.
+namespace liberafx::interop_detail {
+
+using MaterialParameterCopies = std::array<draw::MaterialParameterBlock, draw::kLbMaxMaterialParameterBlocks>;
+
+// from points into copies and into pass. False: invalid.
+auto readMaterialParameterPass(const LiberaMaterialParameterPass* pass, const LiberaMaterialParameterBlock* blocks, std::uint32_t blockCount,
+    MaterialParameterCopies& copies, draw::MaterialParameterPass& from) -> bool;
+
+} // namespace liberafx::interop_detail

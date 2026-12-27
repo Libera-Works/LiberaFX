@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
         {
             if (!IsConfigured || gpuProgram.IsDecal || gpuProgram.IsMetaball ||
                 (slotSprites != null || slotRenderer != null) != slot || spriteAnimation?.partCount == 0 ||
-                (gpuProgram.IsModel ? modelMesh == null : spriteKernel == null || slotSprites == null && spriteMaterial?.material == null))
+                (gpuProgram.IsModel ? modelMesh == null : spriteInstances == null || slotSprites == null && spriteMaterial?.material == null))
                 return LiberaGpuStagedState.Alone;
             // A slot has asked for its LOD already, and draws whether or not the particles are in view.
             if (!slot && !DrawsParticles(camera, emitterPosition)) return LiberaGpuStagedState.Skipped;
@@ -23,17 +23,18 @@ namespace LiberaFx.Unity
                 : LiberaGpuStagedState.Skipped;
         }
 
-        void ILiberaGpuStagedDraw.SortStage()
+        void ILiberaGpuStagedDraw.AddStage()
         {
             using var consumer = resources.AcquireConsumer();
-            AddSort(consumer.Owner);
+            if (gpuProgram.IsModel) AddModel(consumer.Owner);
+            else AddSprites(consumer.Owner, consumer.Draw, effectToWorld);
         }
 
-        void ILiberaGpuStagedDraw.InstanceStage()
+        void ILiberaGpuStagedDraw.FinishStage()
         {
             using var consumer = resources.AcquireConsumer();
-            if (gpuProgram.IsModel) DispatchModel(consumer.Owner, true);
-            else DispatchSprites(consumer.Owner, consumer.Draw, effectToWorld, true);
+            if (gpuProgram.IsModel) FinishModel();
+            else FinishSprites(consumer.Draw);
         }
     }
 }

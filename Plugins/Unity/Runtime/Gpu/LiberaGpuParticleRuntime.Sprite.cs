@@ -14,20 +14,13 @@ namespace LiberaFx.Unity
     // Dead slots write zero rows, so their triangles collapse. No readback.
     public sealed partial class LiberaGpuParticleRuntime
     {
-        static readonly int SpriteTimelineId = Shader.PropertyToID("_Timeline"), SpriteCustomId = Shader.PropertyToID("_Custom"),
-            SpriteInstancesId = Shader.PropertyToID("_Instances"), SpriteSlotsId = Shader.PropertyToID("_Slots"),
-            SpriteMoreSlotsId = Shader.PropertyToID("_MoreSlots"), SpriteInfoId = Shader.PropertyToID("_SpriteInfo"),
-            SpritePartsId = Shader.PropertyToID("_LiberaSpriteParts");
+        static readonly int SpritePartsId = Shader.PropertyToID("_LiberaSpriteParts");
         LiberaFxSpriteMaterialInstance spriteMaterial;
         LiberaFxPreparedSpriteMaterial spritePrepared;
-        ComputeShader spriteKernel;
-        int spriteKernelIndex, spriteParts = 1;
-        ComputeBuffer spriteInstances, spriteCustom;
-        // #168: the particle slot each quad instance draws (gpu-sprite-instances DrawnSlots); the material reads it when sorted.
-        ComputeBuffer spriteDrawnSlots;
+        int spriteParts = 1;
+        ComputeBuffer spriteInstances; // the rest that the kernel writes is in work (#574): Channels, DrawnSlots (#168: the material reads it when sorted)
         LiberaFxParameterRows parameterRows; // #300: the sprite's or model's material parameters (null: none, or unread)
         bool spriteFrameBlend;
-        readonly Vector4[] spriteRows = new Vector4[6];
 
         // The Procedural Material of the sprite, when its material is one.
         LiberaFxProceduralResource proceduralMaterial => spriteMaterial?.procedural;
@@ -58,13 +51,11 @@ namespace LiberaFx.Unity
         {
             LiberaFxMaterialParameters.WarnUnread(gpuProgram.materialParameters, materials, "GPU Particle " + name);
             parameterRows?.Dispose();
-            parameterRows = gpuProgram.materialParameters != null ? new LiberaFxParameterRows(gpuProgram.materialParameters) : null;
+            parameterRows = gpuProgram.materialParameters != null ? new LiberaFxParameterRows(gpuProgram.materialParameters, -1, work) : null;
         }
 
-        // After the instance kernel, over the same outputs and order.
-        void DispatchParameters(int parts) =>
-            parameterRows?.Write(renderOutputs, gpuProgram.renderStride, sortBuffers.Order, program.capacity, parts, false,
-                effectToWorld);
+        // After AddSprites or AddModel, over the same outputs and order.
+        void AddParameters(int parts) => parameterRows?.Add(renderOutputs, gpuProgram.renderStride, program.capacity, parts, false, effectToWorld);
 
         // The Sprite editor timeline (null: one whole-texture quad per particle) and the quad presentation.
         internal void ConfigureSpriteAnimation(ParticleSpriteAnimation animation)
@@ -81,8 +72,7 @@ namespace LiberaFx.Unity
             var instanceCount = checked(program.capacity * parts);
             var next = new ComputeBuffer(data.Length, 16, ComputeBufferType.Structured);
             Mesh nextQuad = null;
-            ComputeBuffer nextArgs = null, nextInstances = null, nextCustom = null, nextDrawnSlots = null;
-            ComputeShader nextKernel = null;
+            ComputeBuffer nextArgs = null, nextInstances = null;
             try
             {
                 next.SetData(data);
@@ -91,16 +81,9 @@ namespace LiberaFx.Unity
                 nextArgs.SetData(new uint[] { nextQuad.GetIndexCount(0), (uint)instanceCount, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0 });
                 if (!gpuProgram.IsModel)
                 {
-                    var source = Resources.Load<ComputeShader>("LiberaGpuSpriteInstances");
-                    if (source == null || !source.HasKernel("Instances"))
-                        throw new InvalidOperationException("The GPU sprite instance shader is missing from Resources.");
-                    nextKernel = LiberaComputeClone.Of(source);
+                    LiberaGpuModules.Sprite.Load(); // here, not in the first frame that draws
                     nextInstances = new ComputeBuffer(instanceCount * 4, 16);
                     nextInstances.SetData(new Vector4[instanceCount * 4]);
-                    nextCustom = new ComputeBuffer(instanceCount * 4, 16);
-                    nextCustom.SetData(new Vector4[instanceCount * 4]);
-                    nextDrawnSlots = new ComputeBuffer(instanceCount, 4);
-                    nextDrawnSlots.SetData(new uint[instanceCount]);
                 }
             }
             catch
@@ -108,65 +91,68 @@ namespace LiberaFx.Unity
                 next.Release();
                 nextArgs?.Release();
                 nextInstances?.Release();
-                nextCustom?.Release();
-                nextDrawnSlots?.Release();
                 if (nextQuad != null) DestroyOwnedObject(nextQuad);
-                if (nextKernel != null) DestroyOwnedObject(nextKernel);
                 throw;
             }
             resources.ReplacePresentation(new LiberaGpuParticleResources.Presentation(nextArgs, next, nextQuad));
             ReleaseSpriteInstances();
             spriteAnimation = animation;
             spriteParts = parts;
-            spriteKernel = nextKernel;
             spriteInstances = nextInstances;
-            spriteCustom = nextCustom;
-            spriteDrawnSlots = nextDrawnSlots;
-            if (spriteKernel == null) return;
-            spriteKernelIndex = spriteKernel.FindKernel("Instances");
-            var slots = gpuProgram.renderSlots;
-            spriteKernel.SetBuffer(spriteKernelIndex, OutputsId, renderOutputs);
-            spriteKernel.SetBuffer(spriteKernelIndex, SpriteInstancesId, spriteInstances);
-            spriteKernel.SetBuffer(spriteKernelIndex, SpriteCustomId, spriteCustom);
-            spriteKernel.SetBuffer(spriteKernelIndex, DrawnSlotsId, spriteDrawnSlots);
-            spriteKernel.SetInt(CapacityId, program.capacity);
-            spriteKernel.SetInt(OutputStrideId, gpuProgram.renderStride);
-            spriteKernel.SetInts(SpriteSlotsId, slots[0], slots[1], slots[2], 0);
-            spriteKernel.SetInts(SpriteMoreSlotsId, slots[3], slots[4], 0, 0);
         }
 
-        // After EvaluateRenderGraph: the quad instances of state, placed by worldMatrix (effect world to
-        // Unity world). The quad keeps the Render Graph axes, so the model-space basis rows are identity.
-        void DispatchSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Matrix4x4 worldMatrix,
-            bool sortDone = false)
+        // After EvaluateRenderGraph: asks for the sort, the quad instances of state, placed by worldMatrix (effect world to Unity world), and
+        // their material parameters. The quad keeps the Render Graph axes, so the model-space basis rows are identity.
+        void AddSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Matrix4x4 worldMatrix)
         {
-            for (var row = 0; row < 3; ++row)
-            {
-                spriteRows[row] = worldMatrix.GetRow(row);
-                spriteRows[3 + row] = Matrix4x4.identity.GetRow(row);
-            }
-            spriteKernel.SetBuffer(spriteKernelIndex, ParticlesId, DrawParticles(state)); // #250
-            spriteKernel.SetInt(ParticleBaseId, DrawBase(state)); // #278
-            spriteKernel.SetBuffer(spriteKernelIndex, SpriteTimelineId, presentation.sprite);
-            // #168: rank r draws slot Order[r].y when sorted (SpriteInfo.w).
-            spriteKernel.SetBuffer(spriteKernelIndex, OrderId, sortDone ? SortOrder : DispatchSort(state));
-            spriteKernel.SetInts(SpriteInfoId, spriteParts, spriteFrameBlend ? 1 : 0, spriteAnimation != null ? 1 : 0, IsSorted ? 1 : 0);
-            spriteKernel.SetVectorArray(RowsId, spriteRows);
+            AddSort(state);
+            ref var item = ref LiberaGpuWork.AddInstances(work, DrawParticles(state), renderOutputs, spriteInstances); // #250
+            SetPlaces(ref item, state, gpuProgram.renderSlots);
+            item.timeline = LiberaGpuWork.Give(presentation.sprite);
+            item.size = gpuProgram.renderSlots[3];
+            item.color = gpuProgram.renderSlots[4];
+            item.parts = (uint)spriteParts;
+            item.frameBlend = spriteFrameBlend ? 1u : 0u;
+            item.animation = spriteAnimation != null ? 1u : 0u;
+            item.SetRows(0, worldMatrix);
+            item.SetRows(3, Matrix4x4.identity);
+            AddParameters(spriteParts);
             state.MarkSubmitted();
-            spriteKernel.Dispatch(spriteKernelIndex, (SpriteInstanceCount + 63) / 64, 1, 1);
+        }
+
+        // What a sprite and a model have in common.
+        void SetPlaces(ref NativeGpuWorkInstances item, LiberaGpuParticleResources state, int[] slots)
+        {
+            item.count = (uint)program.capacity;
+            item.particleBase = (uint)DrawBase(state); // #278
+            item.outputStride = (uint)gpuProgram.renderStride;
+            item.position = slots[0];
+            item.right = slots[1];
+            item.up = slots[2];
+        }
+
+        // After LiberaGpuWork.Run.
+        void FinishSprites(LiberaGpuParticleResources.Presentation presentation) =>
             MeasureParticles(spriteInstances, SpriteInstanceCount, presentation.quad); // #413
-            DispatchParameters(spriteParts);
+
+        // The work of this renderer alone.
+        void DispatchSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Matrix4x4 worldMatrix)
+        {
+            LiberaGpuWork.Clear(); // an exception may have left some
+            AddSprites(state, presentation, worldMatrix);
+            LiberaGpuWork.Run();
+            FinishSprites(presentation);
         }
 
         void BindSpriteProperties(LiberaGpuParticleResources state)
         {
             properties.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, spriteInstances);
-            properties.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, spriteCustom);
+            properties.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, work.Channels);
             properties.SetBuffer(DrawParticlesId, DrawParticles(state));
             properties.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
             properties.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
             properties.SetInt(SpritePartsId, spriteParts);
-            properties.SetBuffer(MaterialSlotsId, spriteDrawnSlots);
+            properties.SetBuffer(MaterialSlotsId, work.DrawnSlots);
             properties.SetInt(MaterialSortedId, IsSorted ? 1 : 0);
             parameterRows?.Bind(properties); // #300
             if (spritePrepared != null) LiberaFxSpriteMaterialInstance.Apply(spritePrepared, properties);
@@ -177,7 +163,7 @@ namespace LiberaFx.Unity
         void DrawSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Camera camera,
             Vector3 emitterPosition, Matrix4x4 worldMatrix, Material material, bool dispatched = false)
         {
-            if (spriteKernel == null || material == null) return;
+            if (spriteInstances == null || material == null) return;
             if (!dispatched) DispatchSprites(state, presentation, worldMatrix); // else the stages did (#336)
             BindSpriteProperties(state);
             var bounds = drawTransformConnected
@@ -199,7 +185,7 @@ namespace LiberaFx.Unity
         // the particle buffers the material reads. False when there is nothing to draw for camera.
         bool PrepareSlotSprites(Camera camera)
         {
-            if (!IsConfigured || spriteKernel == null || spriteAnimation?.partCount == 0 ||
+            if (!IsConfigured || spriteInstances == null || spriteAnimation?.partCount == 0 ||
                 billboardSubmission == null || !billboardSubmission.Accepts(camera))
                 return false;
             var draw = slotSprites;
@@ -213,13 +199,13 @@ namespace LiberaFx.Unity
                     if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
                     DispatchSprites(state, consumer.Draw, effectToWorld);
                 }
-                draw.SetBuffers(spriteInstances, spriteCustom);
+                draw.SetBuffers(spriteInstances, work.Channels);
                 draw.properties.SetBuffer(DrawParticlesId, DrawParticles(state));
                 draw.properties.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
                 draw.properties.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
                 draw.properties.SetInt("LiberaGpuCustomStride", program.customFloatStride);
                 draw.properties.SetInt(SpritePartsId, spriteParts);
-                draw.properties.SetBuffer(MaterialSlotsId, spriteDrawnSlots);
+                draw.properties.SetBuffer(MaterialSlotsId, work.DrawnSlots);
                 draw.properties.SetInt(MaterialSortedId, IsSorted ? 1 : 0);
             }
             draw.instanceCount = SpriteInstanceCount;
@@ -233,7 +219,7 @@ namespace LiberaFx.Unity
         // channel vectors (4-19) per instance, part-minor (instance = slot * parts + part).
         public void ReadSpriteInstancesForDiagnostics(Camera camera, out Vector4[] rows, out Vector4[] channels)
         {
-            if (!IsConfigured || gpuProgram.IsModel || spriteKernel == null)
+            if (!IsConfigured || gpuProgram.IsModel || spriteInstances == null)
                 throw new InvalidOperationException("No GPU sprite is configured.");
             using (var consumer = resources.AcquireConsumer())
             {
@@ -244,17 +230,13 @@ namespace LiberaFx.Unity
             rows = new Vector4[SpriteInstanceCount * 4];
             channels = new Vector4[SpriteInstanceCount * 4];
             spriteInstances.GetData(rows);
-            spriteCustom.GetData(channels);
+            work.Channels.GetData(channels);
         }
 
         void ReleaseSpriteInstances()
         {
             spriteInstances?.Release();
-            spriteCustom?.Release();
-            spriteDrawnSlots?.Release();
-            spriteInstances = spriteCustom = spriteDrawnSlots = null;
-            if (spriteKernel != null) DestroyOwnedObject(spriteKernel);
-            spriteKernel = null;
+            spriteInstances = null;
         }
 
         void ReleaseSprite()

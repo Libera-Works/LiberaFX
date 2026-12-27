@@ -44,7 +44,8 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuModelInstances.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuModelInstancesModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaGpuModelInstances.compute" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuModelInstances.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuModelInstancesModule.generated.cs" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuModelInstances.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuModelInstances" }
       }
     }

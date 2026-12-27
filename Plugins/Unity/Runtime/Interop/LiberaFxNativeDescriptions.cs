@@ -433,9 +433,6 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_effect_plan_read_ahead(IntPtr plan, uint featureLevel, uint includePreview);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int libera_material_parameter_constants(NativeMaterialParameterPass* pass, NativeMaterialParameterBlock* blocks,
-            uint blockCount, NativeMaterialParameterConstants* constants);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern void libera_render_description_destroy(IntPtr description);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_info(IntPtr description, ref NativeRenderDescriptionInfo info);
@@ -489,7 +486,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(376);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeRenderTargetSlot>(108); Check<NativeDrawRibbon>(296);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
-            Check<NativeMaterialParameterBlock>(28); Check<NativeMaterialParameterPass>(64); Check<NativeMaterialParameterConstants>(752);
+            Check<NativeMaterialParameterBlock>(28); Check<NativeMaterialParameterPass>(64);
             layoutChecked = true;
         }
 

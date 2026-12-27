@@ -461,12 +461,14 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
 // 70..76 (the Fast ops, #144; #252), 77 (CurveLut, #270: a CPU sprite's F-Curve table), 88 (Ease with speeds, #448);
 // operands that name written register words or pool constants (#225); attribute reads 0..11, and 12.. inside the
 // customWords CustomData words (a CPU sprite, #151 2b); stores inside the output row. uniform decides which uniform
-// inputs (op 2) the kernel provides.
+// inputs (op 2) the kernel provides. written: a bit for each float of the output row that has a store. There are no jumps, so each
+// living particle runs every store.
 template <typename Uniform>
 auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& layout, std::uint32_t stride,
-    const Uniform& uniform, std::uint32_t customWords, std::uint32_t& writes, std::uint32_t& reads) -> bool
+    const Uniform& uniform, std::uint32_t customWords, std::uint64_t& written, std::uint32_t& reads) -> bool
 {
-    writes = reads = 0;
+    written = 0;
+    reads = 0;
     auto words = Words(bytes.data() + kHeader + std::size_t{kInstruction} * layout.count, layout.constants, layout.registers);
     for (auto n = 0u; n < layout.count; ++n)
     {
@@ -484,7 +486,7 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
             (op == 1 && aux > 11 && aux + width > 12 + customWords) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
             return false;
         if (op != 18 && !words.write(instruction.dst, type)) return false;
-        writes += op == 18 ? 1u : 0u;
+        if (op == 18) written |= ((std::uint64_t{1} << width) - 1) << aux;
         if (op == 1 && aux <= 11) reads |= 1u << aux;
     }
     return true;
@@ -518,10 +520,12 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
         if (!ribbon) return aux >= 13 && aux <= 23;
         return (aux >= 13 && aux <= 20) || aux == 22 || aux == 23 || (aux == 24 && type == 5);
     };
-    auto writes = 0u;
-    if (!renderInstructions(out.packet, layout, out.stride, uniform, customWords, writes, out.reads))
+    auto written = std::uint64_t{};
+    if (!renderInstructions(out.packet, layout, out.stride, uniform, customWords, written, out.reads))
         return reader.fail(where, "the Render Graph packet contains an unsupported instruction", Result::UnsupportedBinary);
-    if (writes == 0) return reader.fail(where, "the Render Graph writes no output");
+    // The buffer of the rows is not cleared: a float without a store would be whatever was there before (#574).
+    for (auto lane = 0u; lane < out.stride; ++lane)
+        if ((written >> lane & 1) == 0) return reader.fail(where, "the Render Graph does not write float " + std::to_string(lane) + " of its output row");
     struct Slot { const char* id; std::uint32_t width; std::int32_t offset; };
     static const Slot sprite[] = {{"position", 3, -1}, {"right", 3, -1}, {"up", 3, -1}, {"size", 2, -1}, {"color", 4, -1}};
     static const Slot model[] = {{"position", 3, -1}, {"xAxis", 3, -1}, {"yAxis", 3, -1}, {"zAxis", 3, -1}, {"scale", 3, -1},
@@ -607,8 +611,9 @@ auto customTopology(Reader& reader, const json::Value& value, const std::string&
     // Inputs: time (1) and the topology inputs (32 + k); no view or draw rows.
     const auto inputCount = static_cast<std::uint32_t>(out.inputs.size());
     const auto uniform = [inputCount](std::uint32_t aux, std::uint32_t) { return aux == 1 || (aux >= 32 && aux < 32 + inputCount); };
-    auto writes = 0u, reads = 0u;
-    if (!renderInstructions(out.packet, layout, out.stride, uniform, 0u, writes, reads))
+    auto written = std::uint64_t{};
+    auto reads = 0u;
+    if (!renderInstructions(out.packet, layout, out.stride, uniform, 0u, written, reads))
         return reader.fail(where + ".packet", "the Custom Topology packet contains an unsupported instruction");
     return true;
 }

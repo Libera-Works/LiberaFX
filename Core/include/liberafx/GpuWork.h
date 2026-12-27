@@ -6,6 +6,7 @@
    no feature. */
 
 #include "liberafx/Base.h"
+#include "liberafx/renderer/Draw.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,7 +21,10 @@ typedef uint64_t LiberaGpuWorkHandle;
 
 /* The shader modules (Core/Shared/Shaders). A kernel, a resource and a constant are named by their index in the module's *.shader.json, which
    the engine's shader manifest repeats. Numbers are only ever added at the end. */
-enum { LIBERA_GPU_WORK_MODULE_PARTICLE_SORT = 0 };
+enum {
+    LIBERA_GPU_WORK_MODULE_PARTICLE_SORT = 0, LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS = 1,
+    LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES = 2, LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES = 3
+};
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
    the list does not matter (unless clear asks for zeros), so the executor may keep it for the next list: owner, module and slot name it, and a list has only one such
@@ -30,9 +34,9 @@ typedef struct LiberaGpuWorkResource {
     uint32_t stride, count;
     uint32_t module, slot;         /* the module and its resource that it is made for */
     uint32_t dataOffset, dataSize; /* its first contents, in data; size 0: none */
-    uint32_t clear;                /* 1: zeros at the start of every list */
+    uint32_t clear;                /* 1: zeros once, before the first dispatch; an external resource too */
     uint32_t owner;                /* the input that it belongs to (LiberaGpuWorkSort.owner) */
-    uint32_t kind;                 /* 0: a buffer. 1 is kept for a texture. An executor refuses what it does not know */
+    uint32_t kind;                 /* 0: a buffer. 1: a texture, always external, mip 0, stride and count 0; the module says how it is used */
 } LiberaGpuWorkResource;
 
 /* The dispatches run in the order of the list, and each may read what the ones before it wrote. Those with the same stage and step never
@@ -48,6 +52,24 @@ typedef struct LiberaGpuWorkDispatch {
     uint32_t indirect, indirectOffset;
 } LiberaGpuWorkDispatch;
 
+/* Dispatches that run rounds times: count of them from first on, all of a round before the next one. In round r a dispatch reads its
+   constants r * constantsStride bytes further on (a multiple of 16; 0: the same ones). Between two rounds is always a barrier; step orders
+   only within a round. The repeats are in ascending order and do not overlap, and none has an indirect dispatch. */
+typedef struct LiberaGpuWorkRepeat {
+    uint32_t first, count;
+    uint32_t rounds, constantsStride;
+} LiberaGpuWorkRepeat;
+
+/* A copy for the CPU, which may arrive some frames later. It sees what the first `after` dispatches wrote and nothing after them. In
+   ascending order; never strictly inside a Repeat, and at its end it means after all rounds. */
+typedef struct LiberaGpuWorkReadback {
+    uint32_t after, resource;
+    uint32_t bytes;                    /* from its start; 0: the whole buffer */
+    uint32_t tag;                      /* of whoever asked; the resource's owner says who */
+} LiberaGpuWorkReadback;
+
+/* An executor refuses the whole list, with a message, when it holds something that it does not know: a kind, a repeat, a read-back, a clear of
+   an external resource. It never leaves it out silently. A list without dispatches may still have a clear or a read-back. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkList {
     uint32_t structSize;
     uint32_t resourceCount, bindingCount, dispatchCount;
@@ -56,6 +78,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkList {
     const uint32_t* bindings;          /* indices of resources */
     const LiberaGpuWorkDispatch* dispatches;
     const uint8_t* data;
+    uint32_t repeatCount, readbackCount;
+    const LiberaGpuWorkRepeat* repeats;
+    const LiberaGpuWorkReadback* readbacks;
 } LiberaGpuWorkList;
 
 /* The draw order of one renderer's particles for one camera (#168, #226). */
@@ -75,11 +100,47 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkSort {
     const uint32_t* plan;              /* NULL; tests: the 528 words of libera_gpu_particle_sort_plan to use */
 } LiberaGpuWorkSort;
 
+/* The instances of a sprite or model renderer for one camera, from the rows that its Render Graph wrote. They come after all sorts. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkInstances {
+    uint32_t structSize;
+    uint32_t owner;                    /* as in LiberaGpuWorkSort; the same number for the same renderer and camera */
+    uint32_t model;                    /* 0: a sprite, 1: a model */
+    uint32_t sort;                     /* the index in sorts of the sort whose order is drawn, or UNBOUND */
+    uint32_t particles, outputs;       /* external buffers, as in LiberaGpuWorkSort */
+    uint32_t instances;                /* external: four float4 for each instance are written here, three rows and the colour */
+    uint32_t timeline;                 /* external, sprites: the records of its animation; UNBOUND: none */
+    uint32_t count;                    /* particles */
+    uint32_t particleBase, particleLayout, outputStride; /* as in LiberaGpuWorkSort */
+    int32_t position, right, up, color; /* places in the output row; negative: the renderer does not have it */
+    int32_t size;                      /* sprites */
+    int32_t zAxis, scale;              /* models */
+    uint32_t parts;                    /* instances of a particle; a model: 1 */
+    uint32_t cpuSprite, frameBlend, animation; /* sprites, 0 or 1: uploaded CPU particles, part by part; blend the pictures; the timeline has records */
+    uint32_t groups, groupsOffset;     /* external: three group counts at this byte that the GPU wrote before, or UNBOUND: every instance */
+    float rows[24];                    /* effect to host, 3 x 4 row-major; then for models the inverse of its basis, for sprites the quad's axes */
+    uint32_t channels, drawnSlots;     /* out, sprites: the resources with four float4 and one uint for each instance; else UNBOUND */
+} LiberaGpuWorkInstances;
+
+/* The material parameters of every instance of a draw. They come after all instances. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkParameters {
+    uint32_t structSize;
+    uint32_t owner;                    /* as in LiberaGpuWorkInstances */
+    uint32_t sort, outputs;            /* as in LiberaGpuWorkInstances */
+    uint32_t groups, groupsOffset;
+    uint32_t blockCount;
+    uint32_t channels;                 /* out: the resource with the draw's blocks, a float4 each, for every instance */
+    const LiberaMaterialParameterBlock* blocks;
+    LiberaMaterialParameterPass pass;  /* ordered is not read: sort says it */
+} LiberaGpuWorkParameters;
+
 /* Everything that the engine asks for in one call. Zero the record first, so that parts added later stay empty. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
     LiberaGpuWorkSort* sorts;
+    uint32_t instancesCount, parametersCount;
+    LiberaGpuWorkInstances* instances;
+    LiberaGpuWorkParameters* parameters;
 } LiberaGpuWorkInputs;
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */

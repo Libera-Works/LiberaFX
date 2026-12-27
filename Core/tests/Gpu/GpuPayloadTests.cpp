@@ -67,15 +67,15 @@ auto kernel(const std::string& id, std::uint32_t stage) -> std::vector<std::uint
     return bytes;
 }
 
-// A Render-stage packet (#225 format) that stores one value into lane 0 of the output row: a uniform read, or the sum
-// of two pool constants (one Float word, 0).
-auto renderPacket(std::uint32_t uniform = 0) -> std::vector<std::uint8_t>
+// A Render-stage packet (#225 format) that stores one value into the first floats of the output row: a uniform read, or the
+// sum of two pool constants (one Float word, 0).
+auto renderPacket(std::uint32_t uniform = 0, std::uint32_t floats = 16) -> std::vector<std::uint8_t>
 {
-    auto bytes = std::vector<std::uint8_t>(64 + 2 * 32 + 16);
+    auto bytes = std::vector<std::uint8_t>(64 + (1 + floats) * 32 + 16);
     std::memcpy(bytes.data(), "LGPK", 4);
     put(bytes, 4, 1);
     put(bytes, 8, 32);
-    put(bytes, 12, 2);
+    put(bytes, 12, 1 + floats);
     put(bytes, 16, 1);
     put(bytes, 20, 2);
     put(bytes, 24, gpu::kLbGpuBuiltInPacketHash);
@@ -87,10 +87,15 @@ auto renderPacket(std::uint32_t uniform = 0) -> std::vector<std::uint8_t>
     put(bytes, 64 + 12, uniform != 0 ? 0xffffffffu : constantZero);
     for (const auto at : {16u, 20u}) put(bytes, 64 + at, 0xffffffffu);
     put(bytes, 64 + 24, uniform);
-    put(bytes, 96 + 0, 18);
-    put(bytes, 96 + 4, 0xffffffffu);
-    put(bytes, 96 + 8, 0); // register word 0, Float
-    for (const auto at : {12u, 16u, 20u}) put(bytes, 96 + at, 0xffffffffu);
+    for (auto lane = 0u; lane < floats; ++lane)
+    {
+        const auto store = 96 + lane * 32;
+        put(bytes, store + 0, 18);
+        put(bytes, store + 4, 0xffffffffu);
+        put(bytes, store + 8, 0); // register word 0, Float
+        for (const auto at : {12u, 16u, 20u}) put(bytes, store + at, 0xffffffffu);
+        put(bytes, store + 24, lane);
+    }
     return bytes;
 }
 
@@ -683,7 +688,11 @@ void rendererRules()
     rejects(withPrograms(R"({"id":"size","offset":9,"width":2})", R"({"id":"size","offset":9,"width":3})"), "contract");
     rejects(withPrograms(R"({"id":"size","offset":9,"width":2},)", ""), "size");
     rejects(withPrograms(R"({"id":"custom","offset":15,"width":1})", R"({"id":"color","offset":15,"width":1})"), "duplicate");
-    rejects(withPrograms(R"("stride":16)", R"("stride":15)"), "stride");
+    {
+        auto narrow = withPrograms(R"("stride":16)", R"("stride":15)"); // the output "custom" is outside
+        narrow.programs = replace(narrow.programs, base64(renderPacket()), base64(renderPacket(0, 15)));
+        rejects(narrow, "stride");
+    }
     rejects(withPrograms(R"("renderer":"builtin:sprite")", R"("renderer":"builtin:metaball")"), "contract");
     rejects(withPrograms(R"("renderer":"builtin:sprite")", R"("renderer":"builtin:model")"), "needs output xAxis");
     rejects(withPrograms(R"("flowId":"render")", R"("flowId":"spawn")"), "RenderSprite");
@@ -728,6 +737,7 @@ void rendererRules()
                 R"({"id":"yAxis","offset":6,"width":3},{"id":"zAxis","offset":9,"width":3},{"id":"scale","offset":12,"width":3},)"
                 R"({"id":"color","offset":15,"width":4}])");
             out.programs = replace(out.programs, R"("stride":16)", R"("stride":20)");
+            out.programs = replace(out.programs, base64(renderPacket()), base64(renderPacket(0, 20)));
             out.programs = replace(out.programs, R"("renderer":"builtin:sprite")", R"("renderer":"builtin:model","model":{"assetPath":")" +
                 assetPath + R"(","materials":[)" + materials + R"(]})" + ids);
             return out;
@@ -770,6 +780,13 @@ void rendererRules()
     }
     // Render-stage uniforms: 13..23 for particle renderers; 24 only for ribbons.
     rejects(withPrograms(base64(renderPacket()), base64(renderPacket(24))), "unsupported instruction");
+    // #574: each living particle writes its whole row, so nobody has to clear the buffer: no store may be missing, wherever it is.
+    rejects(withPrograms(base64(renderPacket()), base64(renderPacket(0, 15))), "does not write float 15");
+    {
+        auto gap = renderPacket();
+        put(gap, 96 + 6 * 32 + 24, 5); // the store of float 6 goes to 5
+        rejects(withPrograms(base64(renderPacket()), base64(gap)), "does not write float 6");
+    }
 
     {
         // #225: a renderer's Render Graph reads the program's named attributes (12 and up), and nothing past them.
@@ -807,7 +824,7 @@ void rendererRules()
         // #562 Particle ID: Spawn reads the number of the birth (14, or 15 as a whole number to store it), Update the stored one
         // (Integer0 = its attribute slot). The packets store what they read into the one named attribute (slot 12).
         const auto storing = [](const std::string& id, std::uint32_t stage, std::uint32_t uniform, std::uint32_t type, std::uint32_t integer) {
-            auto bytes = renderPacket(uniform);
+            auto bytes = renderPacket(uniform, 1);
             const auto head = kernel(id, stage);
             for (const auto at : {20u, 32u, 36u, 40u, 44u, 48u}) std::memcpy(bytes.data() + at, head.data() + at, 4);
             put(bytes, 52, 1);
@@ -847,7 +864,7 @@ void rendererRules()
     {
         // #494: a ribbon's row is 12 floats, or 15 with a Width Direction, and then has that output.
         const auto ribbon = [](const std::string& stride, const std::string& last) {
-            return withPrograms(R"("rule":"trail")", R"("rule":"trail","renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" +
+            return withPrograms(R"("rule":"trail")", R"("rule":"trail","renderGraph":{"base64":")" + base64(renderPacket(0, std::stoul(stride))) + R"(",)" +
                 renderOperators + R"(,"stride":)" + stride + R"(,"outputs":[{"id":"position","offset":0,"width":3},{"id":"size","offset":3,"width":2},)"
                 R"({"id":"color","offset":5,"width":4},{"id":"normal","offset":9,"width":3})" + last + "]}");
         };

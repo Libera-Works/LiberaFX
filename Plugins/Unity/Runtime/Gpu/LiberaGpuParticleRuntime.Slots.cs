@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
         {
             if (!IsConfigured || billboardSubmission == null || !billboardSubmission.Accepts(camera)) return false;
             if (gpuProgram.IsModel ? modelMesh == null : gpuProgram.IsMetaball ? metaballSurface == null
-                    : spriteKernel == null || spriteMaterial?.material == null || spriteAnimation?.partCount == 0)
+                    : spriteInstances == null || spriteMaterial?.material == null || spriteAnimation?.partCount == 0)
                 return false;
             var staged = billboardSubmission.TakeSlot(camera); // #336
             if (staged == LiberaGpuStagedState.Skipped) return false;

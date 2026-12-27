@@ -263,18 +263,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_count(
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_material_parameter_constants(const LiberaMaterialParameterPass* pass,
-    const LiberaMaterialParameterBlock* blocks, uint32_t blockCount, LiberaMaterialParameterConstants* constants)
+auto liberafx::interop_detail::readMaterialParameterPass(const LiberaMaterialParameterPass* pass, const LiberaMaterialParameterBlock* blocks, std::uint32_t blockCount,
+    MaterialParameterCopies& copies, liberafx::draw::MaterialParameterPass& from) -> bool
 {
-    static_assert(sizeof(LiberaMaterialParameterConstants) == sizeof(liberafx::draw::MaterialParameterConstants));
     static_assert(LIBERA_MATERIAL_PARAMETER_MAX_BLOCKS == liberafx::draw::kLbMaxMaterialParameterBlocks);
-    if (!pass || pass->structSize < sizeof(LiberaMaterialParameterPass) || !constants || blockCount > LIBERA_MATERIAL_PARAMETER_MAX_BLOCKS ||
-        (blockCount != 0 && !blocks)) return LIBERA_INVALID_ARGUMENT;
-    auto copies = std::array<liberafx::draw::MaterialParameterBlock, liberafx::draw::kLbMaxMaterialParameterBlocks>{};
-    auto from = liberafx::draw::MaterialParameterPass{};
+    if (!pass || pass->structSize < sizeof(LiberaMaterialParameterPass) || blockCount > LIBERA_MATERIAL_PARAMETER_MAX_BLOCKS ||
+        (blockCount != 0 && !blocks)) return false;
+    from = {};
     for (auto index = 0u; index < blockCount; ++index)
     {
-        if (blocks[index].channel != blocks[0].channel + index * 4) return LIBERA_INVALID_ARGUMENT;
+        if (blocks[index].channel != blocks[0].channel + index * 4) return false;
         copies[index].offset = blocks[index].offset;
         std::copy_n(blocks[index].value, 4, copies[index].value);
         if (blocks[index].use == LIBERA_MATERIAL_PARAMETER_ANIMATION) from.animation = static_cast<std::int32_t>(index);
@@ -290,6 +288,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_material_parameter_constants(const Liber
     from.ordered = pass->ordered != 0;
     from.effectToHost = pass->effectToHost;
     from.effectToHostStride = 3;
+    return true;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_material_parameter_constants(const LiberaMaterialParameterPass* pass,
+    const LiberaMaterialParameterBlock* blocks, uint32_t blockCount, LiberaMaterialParameterConstants* constants)
+{
+    static_assert(sizeof(LiberaMaterialParameterConstants) == sizeof(liberafx::draw::MaterialParameterConstants));
+    auto copies = liberafx::interop_detail::MaterialParameterCopies{};
+    auto from = liberafx::draw::MaterialParameterPass{};
+    if (!constants || !liberafx::interop_detail::readMaterialParameterPass(pass, blocks, blockCount, copies, from)) return LIBERA_INVALID_ARGUMENT;
     auto made = liberafx::draw::MaterialParameterConstants{};
     if (!liberafx::draw::materialParameterConstants(from, made)) return LIBERA_INVALID_ARGUMENT;
     std::memcpy(constants, &made, sizeof(made));

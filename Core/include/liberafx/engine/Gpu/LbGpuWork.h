@@ -85,6 +85,10 @@ struct List {
     const Readback* readbacks = nullptr;
 };
 
+// Where a function takes an external buffer, a resource that the list has already: what an earlier pass of it made.
+inline constexpr std::uint32_t kLbInList = 0x80000000u;
+constexpr auto inList(std::uint32_t resource) noexcept -> std::uint32_t { return resource == kLbUnbound ? kLbUnbound : resource | kLbInList; }
+
 // Keeps its memory between lists.
 struct Builder final {
     std::vector<Resource> resources;
@@ -126,12 +130,15 @@ LIBERA_RUNTIME_CORE_API void sortPlanWords(const GpuParticleSortPlan& plan, std:
 // nothing to sort (no sort mode, or fewer than two slots): the slots are then drawn as they are.
 LIBERA_RUNTIME_CORE_API auto addParticleSort(Builder& builder, const SortInput& input, std::uint32_t particles, std::uint32_t outputs) -> std::uint32_t;
 
+// Group counts that the GPU wrote before (Dispatch::indirect): an external buffer and the byte. Without one the groups cover every instance.
+struct IndirectGroups { std::uint32_t buffer = kLbUnbound, offset = 0; };
+
 // ---- The material parameters of every instance of a draw (#300, #375; GpuInstanceParameters.lsl) ----
 
-// Adds the pass. outputs and order: external buffers. Returns the resource with the draw's blocks, float4 each, for every instance, or kLbUnbound
+// Adds the pass. outputs and order: external buffers; order kLbUnbound: the draw is not sorted. Returns the resource with the draw's blocks, float4 each, for every instance, or kLbUnbound
 // when the draw passes no parameters (draw::materialParameterConstants).
-LIBERA_RUNTIME_CORE_API auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order)
-    -> std::uint32_t;
+LIBERA_RUNTIME_CORE_API auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order,
+    const IndirectGroups& indirect = {}) -> std::uint32_t;
 
 // ---- The Render Graph of a renderer, for one camera (GpuRenderGraph.lsl, GpuRenderGraphBatch.lsl) ----
 
@@ -177,14 +184,18 @@ struct InstancesInput {
 
 // The external buffers, by index.
 struct InstanceBuffers {
-    std::uint32_t particles = 0, outputs = 0, order = 0, instances = 0;
+    std::uint32_t particles = 0, outputs = 0;
+    std::uint32_t order = 0;                  // kLbUnbound: not sorted
+    std::uint32_t instances = 0;
     std::uint32_t timeline = kLbUnbound;      // sprites; none: one row of zeros
 };
 
 struct SpriteResources { std::uint32_t channels = kLbUnbound, drawnSlots = kLbUnbound; }; // four float4 and one uint for each instance
 
-LIBERA_RUNTIME_CORE_API auto addSpriteInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers) -> SpriteResources;
-LIBERA_RUNTIME_CORE_API void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers);
+LIBERA_RUNTIME_CORE_API auto addSpriteInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers,
+    const IndirectGroups& indirect = {}) -> SpriteResources;
+LIBERA_RUNTIME_CORE_API void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers,
+    const IndirectGroups& indirect = {});
 
 // ---- GPU Point Set sources (#140; GpuPointSetParticles.lsl, GpuPointSetTopology.lsl, GpuPointSetInstall.lsl) ----
 // The region and the scratch of a source are the caller's and live as long as it: gpu_point_set::regionWords, scratchWords.

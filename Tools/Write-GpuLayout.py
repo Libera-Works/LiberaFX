@@ -64,6 +64,7 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "Core/include/liberafx/renderer/Procedural.h": (1, "the size of another struct"),
     "Core/include/liberafx/renderer/Ribbon.h": (1, "the record in the C ABI; Core asserts that it is the same"),
     "Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs": (1, "the size of another struct"),
+    "Plugins/Unity/Runtime/Interop/LiberaFxNativeGpuWork.cs": (1, "the size of another struct"),
     "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs": (1, "the size of another struct"),
     "Editor/Services/Gpu/GpuParticleEditorService.cs": (1, "the length of a name"),
     "Editor/Services/Preview/PreviewAssetStore.cs": (1, "a byte of the PNG signature"),

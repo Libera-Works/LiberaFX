@@ -1,10 +1,11 @@
 // #574 the GPU work lists through the C ABI (liberafx/GpuWork.h).
-#include "LbInteropInternal.h"
+#include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -28,9 +29,18 @@ static_assert(sizeof(LiberaGpuWorkDispatch) == sizeof(work::Dispatch) && LIBERA_
     LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, constants) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, constantsSize) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, groups) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, indirect) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, indirectOffset));
+static_assert(sizeof(LiberaGpuWorkRepeat) == sizeof(work::Repeat) && LIBERA_SAME_FIELD(LiberaGpuWorkRepeat, work::Repeat, first) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkRepeat, work::Repeat, count) && LIBERA_SAME_FIELD(LiberaGpuWorkRepeat, work::Repeat, rounds) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkRepeat, work::Repeat, constantsStride));
+static_assert(sizeof(LiberaGpuWorkReadback) == sizeof(work::Readback) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkReadback, work::Readback, after) && LIBERA_SAME_FIELD(LiberaGpuWorkReadback, work::Readback, resource) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkReadback, work::Readback, bytes) && LIBERA_SAME_FIELD(LiberaGpuWorkReadback, work::Readback, tag));
 #undef LIBERA_SAME_FIELD
 static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
-static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort));
+static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
+    LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS == static_cast<int>(work::Module::InstanceParameters) &&
+    LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES == static_cast<int>(work::Module::SpriteInstances) &&
+    LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES == static_cast<int>(work::Module::ModelInstances));
 
 std::mutex& makersMutex()
 {
@@ -73,6 +83,71 @@ void addSort(work::Builder& builder, LiberaGpuWorkSort& sort)
     sort.order = work::addParticleSort(builder, input, sort.particles, sort.outputs);
 }
 
+// The order of the sort that a draw names, or kLbUnbound.
+auto orderOf(const LiberaGpuWorkInputs& inputs, std::uint32_t sort) -> std::uint32_t
+{
+    return sort == LIBERA_GPU_WORK_UNBOUND ? work::kLbUnbound : work::inList(inputs.sorts[sort].order);
+}
+
+void addInstances(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaGpuWorkInstances& item)
+{
+    auto input = work::InstancesInput{};
+    auto buffers = work::InstanceBuffers{};
+    buffers.particles = item.particles;
+    buffers.outputs = item.outputs;
+    buffers.order = orderOf(inputs, item.sort);
+    buffers.instances = item.instances;
+    buffers.timeline = item.timeline;
+    input.count = item.count;
+    input.particleBase = item.particleBase;
+    input.particleLayout = item.particleLayout;
+    input.outputStride = item.outputStride;
+    input.sorted = buffers.order != work::kLbUnbound ? 1u : 0u;
+    input.position = item.position;
+    input.right = item.right;
+    input.up = item.up;
+    input.color = item.color;
+    input.size = item.size;
+    input.zAxis = item.zAxis;
+    input.scale = item.scale;
+    input.parts = item.parts;
+    input.cpuSprite = item.cpuSprite;
+    input.frameBlend = item.frameBlend;
+    input.animation = item.animation;
+    static_assert(sizeof input.rows == sizeof item.rows);
+    std::memcpy(input.rows, item.rows, sizeof input.rows);
+    const auto groups = work::IndirectGroups{item.groups, item.groupsOffset};
+    builder.owner = item.owner;
+    auto made = work::SpriteResources{};
+    if (item.model != 0) work::addModelInstances(builder, input, buffers, groups);
+    else made = work::addSpriteInstances(builder, input, buffers, groups);
+    item.channels = made.channels;
+    item.drawnSlots = made.drawnSlots;
+}
+
+bool addParameters(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaGpuWorkParameters& item)
+{
+    auto copies = liberafx::interop_detail::MaterialParameterCopies{};
+    auto pass = liberafx::draw::MaterialParameterPass{};
+    if (!liberafx::interop_detail::readMaterialParameterPass(&item.pass, item.blocks, item.blockCount, copies, pass)) return false;
+    const auto order = orderOf(inputs, item.sort);
+    pass.ordered = order != work::kLbUnbound;
+    builder.owner = item.owner;
+    item.channels = work::addInstanceParameters(builder, pass, item.outputs, order, {item.groups, item.groupsOffset});
+    return item.channels != work::kLbUnbound;
+}
+
+// A list of records of the right size, each of which names a sort that is there.
+template <typename Item>
+bool readable(const LiberaGpuWorkInputs& inputs, const Item* items, std::uint32_t count)
+{
+    if (count != 0 && !items) return false;
+    for (auto index = 0u; index < count; ++index)
+        if (items[index].structSize != sizeof(Item) || (items[index].sort != LIBERA_GPU_WORK_UNBOUND && items[index].sort >= inputs.sortCount))
+            return false;
+    return true;
+}
+
 } // namespace interop_gpu_work_detail
 using namespace interop_gpu_work_detail;
 
@@ -106,12 +181,17 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs) || (inputs->sortCount != 0 && !inputs->sorts)) return LIBERA_INVALID_ARGUMENT;
     for (auto index = 0u; index < inputs->sortCount; ++index)
         if (inputs->sorts[index].structSize != sizeof(LiberaGpuWorkSort)) return LIBERA_INVALID_ARGUMENT;
+    if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
+        return LIBERA_INVALID_ARGUMENT;
     auto* builder = find(handle);
     if (!builder) return LIBERA_INVALID_HANDLE;
     builder->reset();
     try
     {
         for (auto index = 0u; index < inputs->sortCount; ++index) addSort(*builder, inputs->sorts[index]);
+        for (auto index = 0u; index < inputs->instancesCount; ++index) addInstances(*builder, *inputs, inputs->instances[index]);
+        for (auto index = 0u; index < inputs->parametersCount; ++index)
+            if (!addParameters(*builder, *inputs, inputs->parameters[index])) return LIBERA_INVALID_ARGUMENT;
     }
     catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
     const auto list = builder->view();
@@ -123,5 +203,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     outList->bindings = list.bindings;
     outList->dispatches = reinterpret_cast<const LiberaGpuWorkDispatch*>(list.dispatches);
     outList->data = list.data;
+    outList->repeatCount = list.repeatCount;
+    outList->readbackCount = list.readbackCount;
+    outList->repeats = reinterpret_cast<const LiberaGpuWorkRepeat*>(list.repeats);
+    outList->readbacks = reinterpret_cast<const LiberaGpuWorkReadback*>(list.readbacks);
     return LIBERA_OK;
 }

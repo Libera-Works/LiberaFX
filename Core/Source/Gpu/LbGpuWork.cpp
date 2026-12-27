@@ -57,6 +57,12 @@ struct RenderGraphBatchConstants {
 };
 static_assert(sizeof(RenderGraphConstants) == 192 && sizeof(RenderGraphBatchConstants) == 48);
 
+// The table of drawn slots. A draw that is not sorted never reads it, but an engine wants a buffer there: one entry, whatever is in it.
+auto orderTable(Builder& builder, std::uint32_t order, Module module, std::uint32_t slot) -> std::uint32_t
+{
+    return order != kLbUnbound ? given(builder, order, module, slot) : made(builder, 8, 1, module, slot);
+}
+
 auto instancesHead(const InstancesInput& input) noexcept -> InstancesHead
 {
     return {input.count, input.outputStride, input.particleBase, input.particleLayout, {input.position, input.right, input.up, 0}, {0, input.color, 0, 0}};
@@ -234,7 +240,16 @@ auto addParticleSort(Builder& builder, const SortInput& input, std::uint32_t par
     return keys;
 }
 
-auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order) -> std::uint32_t
+// The dispatch added last gets its groups from the GPU.
+static void setIndirect(Builder& builder, const IndirectGroups& groups, Module module)
+{
+    if (groups.buffer == kLbUnbound) return;
+    builder.dispatches.back().indirect = given(builder, groups.buffer, module, 0);
+    builder.dispatches.back().indirectOffset = groups.offset;
+}
+
+auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order,
+    const IndirectGroups& indirect) -> std::uint32_t
 {
     auto constants = draw::MaterialParameterConstants{}; // GpuInstanceParameters.shader.json
     if (!draw::materialParameterConstants(pass, constants)) return kLbUnbound;
@@ -242,9 +257,10 @@ auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& 
     for (auto block = 0u; block < constants.blocks; ++block)
         world = world || (constants.offsets[block] != 0xffffffffu && (constants.offsets[block] & draw::kLbWorldPortBit) != 0);
     const auto instances = pass.capacity * pass.parts;
-    const auto outputResource = given(builder, outputs, Module::InstanceParameters, 0), orderResource = given(builder, order, Module::InstanceParameters, 1);
+    const auto outputResource = given(builder, outputs, Module::InstanceParameters, 0), orderResource = orderTable(builder, order, Module::InstanceParameters, 1);
     const auto channels = made(builder, 16, instances * constants.blocks, Module::InstanceParameters, 2);
     addStep(builder, Module::InstanceParameters, world ? 1 : 0, Stage::InstanceParameters, {outputResource, orderResource, channels}, constants, instances);
+    setIndirect(builder, indirect, Module::InstanceParameters);
     return channels;
 }
 
@@ -260,7 +276,6 @@ auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const Rende
     const auto program = given(builder, buffers.program, module, 2);
     const auto registers = made(builder, 4, input.count * registerCount, module, 3); // #225: words
     const auto outputs = made(builder, 4, input.count * input.outputStride, module, 4);
-    builder.resources[outputs].clear = 1;
     if (buffers.segments != kLbUnbound)
     {
         const auto segments = given(builder, buffers.segments, module, 5), segmentOf = given(builder, buffers.segmentOf, module, 6);
@@ -278,7 +293,7 @@ auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const Rende
     return outputs;
 }
 
-auto addSpriteInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers) -> SpriteResources
+auto addSpriteInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers, const IndirectGroups& indirect) -> SpriteResources
 {
     constexpr auto module = Module::SpriteInstances;
     auto constants = SpriteInstancesConstants{instancesHead(input), {input.parts, input.frameBlend, input.animation, input.sorted}, {}};
@@ -290,13 +305,14 @@ auto addSpriteInstances(Builder& builder, const InstancesInput& input, const Ins
     const auto timeline = buffers.timeline != kLbUnbound ? given(builder, buffers.timeline, module, 2) : zeros(builder, 16, module, 2);
     const auto rows = given(builder, buffers.instances, module, 3);
     const auto channels = made(builder, 16, instances * 4, module, 4);
-    const auto order = given(builder, buffers.order, module, 5);
+    const auto order = orderTable(builder, buffers.order, module, 5);
     const auto drawnSlots = made(builder, 4, instances, module, 6);
     addStep(builder, module, 0, Stage::SpriteInstances, {particles, outputs, timeline, rows, channels, order, drawnSlots}, constants, instances);
+    setIndirect(builder, indirect, module);
     return {channels, drawnSlots};
 }
 
-void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers)
+void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers, const IndirectGroups& indirect)
 {
     constexpr auto module = Module::ModelInstances;
     auto constants = ModelInstancesConstants{instancesHead(input), {}};
@@ -305,8 +321,9 @@ void addModelInstances(Builder& builder, const InstancesInput& input, const Inst
     constants.head.moreSlots[2] = static_cast<std::int32_t>(input.sorted);
     std::memcpy(constants.rows, input.rows, sizeof constants.rows);
     const auto particles = given(builder, buffers.particles, module, 0), outputs = given(builder, buffers.outputs, module, 1);
-    const auto rows = given(builder, buffers.instances, module, 2), order = given(builder, buffers.order, module, 3);
+    const auto rows = given(builder, buffers.instances, module, 2), order = orderTable(builder, buffers.order, module, 3);
     addStep(builder, module, 0, Stage::ModelInstances, {particles, outputs, rows, order}, constants, input.count);
+    setIndirect(builder, indirect, module);
 }
 
 void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::uint32_t particles, std::uint32_t previous, std::uint32_t drawn)
