@@ -1,5 +1,7 @@
 using System;
+using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
@@ -38,6 +40,9 @@ namespace LiberaFx.Unity
         internal ComputeBuffer Words { get; set; }
         // While work is asked for: its number, and the numbers of its Render Graph and its sort.
         internal uint owner, graph, sort;
+
+        /// <summary>Who takes a read-back of a list, by its tag: called when the copy is asked for. Null: this renderer asks for none.</summary>
+        internal Func<uint, Action<AsyncGPUReadbackRequest>> readBack;
 
         internal void ForgetResults() => Rows = Order = Channels = DrawnSlots = Parameters = Vertices = DrawArgs = Words = null;
 
@@ -97,6 +102,7 @@ namespace LiberaFx.Unity
         static NativeGpuWorkEventsClear[] eventsClears = new NativeGpuWorkEventsClear[4];
         static NativeGpuWorkStep[] steps = new NativeGpuWorkStep[4];
         static NativeGpuWorkStepBatch[] stepBatches = new NativeGpuWorkStepBatch[4];
+        static NativeGpuWorkFluid3D[] fluid3Ds = new NativeGpuWorkFluid3D[2];
         // Of all batches, one after the other: their members, and what each of these does.
         static NativeGpuWorkStepMember[] stepMembers = new NativeGpuWorkStepMember[32];
         static NativeGpuWorkStepValues[] stepValues = new NativeGpuWorkStepValues[32];
@@ -123,7 +129,8 @@ namespace LiberaFx.Unity
         static uint[] values;
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
             reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
-            topologyCount, topologyInputCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, stepBatchCount, stepMemberCount;
+            topologyCount, topologyInputCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, stepBatchCount, stepMemberCount,
+            fluid3DCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -400,6 +407,21 @@ namespace LiberaFx.Unity
         internal static ComputeBuffer NoEvents { get { Start(); return noEvents; } }
         internal static ComputeBuffer NoSpawnState { get { Start(); return noSpawnState; } }
 
+        /// <summary>
+        /// Asks for the frame of a Fluid 3D, before everything else in the list. The caller fills the rest of the record, whose pointers it keeps
+        /// until Run is done. The answers (valid, recorded, substeps) are in the record then, until the next list is asked for.
+        /// </summary>
+        internal static ref NativeGpuWorkFluid3D AddFluid3D(LiberaGpuKeptBuffers kept)
+        {
+            ref var item = ref Next(ref fluid3Ds, ref fluid3DCount);
+            item = new NativeGpuWorkFluid3D
+            {
+                structSize = (uint)sizeof(NativeGpuWorkFluid3D), owner = Owner(kept), worldFields = NativeGpuWork.Unbound, cells = NativeGpuWork.Unbound,
+                volumeFields = NativeGpuWork.Unbound, volumeHeat = NativeGpuWork.Unbound
+            };
+            return ref item;
+        }
+
         /// <summary>Asks for one pass of a Constraint. The caller fills the rest of the record, with Give for its buffers; its links follow with
         /// AddLinks.</summary>
         internal static ref NativeGpuWorkConstraint AddConstraint(LiberaGpuKeptBuffers kept, NativeGpuWorkConstraintPass pass)
@@ -503,14 +525,14 @@ namespace LiberaFx.Unity
             blendCount = metaballsCount = boxCount = reachCount = 0;
             pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
             topologyCount = topologyInputCount = topologyRenderCount = topologySurfaceCount = 0;
-            eventsClearCount = stepCount = stepBatchCount = stepMemberCount = 0;
+            eventsClearCount = stepCount = stepBatchCount = stepMemberCount = fluid3DCount = 0;
             simulation = null;
         }
 
         /// <summary>Nothing is asked for.</summary>
         internal static bool Empty => graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount +
             pointSetCount + installCount + constraintCount + reduceCount + gatherCount + topologyCount + topologyRenderCount + topologySurfaceCount +
-            eventsClearCount + stepCount + stepBatchCount == 0;
+            eventsClearCount + stepCount + stepBatchCount + fluid3DCount == 0;
 
         // The maker of the lists and the stand-ins, until the end.
         static void Start()
@@ -561,6 +583,7 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkStepMember* firstMember = stepMembers)
                 fixed (NativeGpuWorkStepValues* firstValues = stepValues)
                 fixed (Vector4* firstMapping = stepMappings)
+                fixed (NativeGpuWorkFluid3D* firstFluid3D = fluid3Ds)
                 {
                     for (var index = 0; index < stepMemberCount; ++index)
                     {
@@ -604,7 +627,8 @@ namespace LiberaFx.Unity
                         topologyRenderCount = (uint)topologyRenderCount, topologyRenders = firstTopologyRender,
                         topologySurfaceCount = (uint)topologySurfaceCount, topologySurfaces = firstTopologySurface,
                         eventsClearCount = (uint)eventsClearCount, eventsClears = firstEventsClear, stepCount = (uint)stepCount, steps = firstStep,
-                        stepBatchCount = (uint)stepBatchCount, stepBatches = firstStepBatch
+                        stepBatchCount = (uint)stepBatchCount, stepBatches = firstStepBatch,
+                        fluid3DCount = (uint)fluid3DCount, fluid3Ds = firstFluid3D
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(NativeGpuWork.libera_gpu_work_make(maker, &inputs, &list));
@@ -676,16 +700,19 @@ namespace LiberaFx.Unity
         static void Record(in NativeGpuWorkList list)
         {
             // All of it is checked before any of it runs.
-            if (list.repeatCount != 0 || list.readbackCount != 0) throw new NotSupportedException("This executor has no repeats and no read-backs.");
             for (var index = 0; index < list.resourceCount; ++index)
             {
                 ref var resource = ref list.resources[index];
-                // A clear is an upload here, which would cost a frame too much for a large buffer.
-                if (resource.kind > 1 || (resource.kind == 1 && resource.external == NativeGpuWork.Unbound) || (resource.clear != 0 && (resource.external != NativeGpuWork.Unbound || resource.stride != 4 || resource.count > zeros.Length)))
+                // A clear is an upload here. For its own buffers a list needs a few words only.
+                var made = resource.external == NativeGpuWork.Unbound;
+                if (resource.kind > 1 || (resource.kind == 1 && (made || resource.clear != 0)) || (made && resource.clear != 0 && (resource.stride != 4 || resource.count > zeros.Length)))
                     throw new NotSupportedException("A GPU work list has a resource, or a clear, that this executor does not know.");
                 if (resource.external >= givenCount && resource.external != NativeGpuWork.Unbound) throw NotGiven(list, index);
             }
-            if (list.dispatchCount == 0) return;
+            for (var index = 0; index < list.readbackCount; ++index)
+                if (owners[list.resources[list.readbacks[index].resource].owner].readBack == null)
+                    throw new InvalidOperationException("A GPU work list reads back for a renderer that takes nothing.");
+            if (list.resourceCount == 0) return;
             for (var index = 0; index < list.dispatchCount; ++index)
             {
                 ref var dispatch = ref list.dispatches[index];
@@ -702,6 +729,7 @@ namespace LiberaFx.Unity
                 if (!own)
                 {
                     buffers[index] = given[resource.external];
+                    if (resource.clear != 0) Zero(buffers[index]);
                     continue;
                 }
                 var buffer = owners[resource.owner].Get(resource);
@@ -715,33 +743,73 @@ namespace LiberaFx.Unity
                 module.fresh = true;
                 Array.Fill(module.bound, -1);
             }
-            for (var index = 0; index < list.dispatchCount; ++index)
+            var repeat = 0u;
+            var readback = 0u;
+            for (var index = 0u; index < list.dispatchCount;)
             {
-                ref var dispatch = ref list.dispatches[index];
-                var module = LiberaGpuModules.All[dispatch.module];
-                if (module.fresh && !module.shader)
+                ReadBack(list, ref readback, index);
+                var rounds = 1u;
+                var count = 1u;
+                var stride = 0u;
+                if (repeat < list.repeatCount && list.repeats[repeat].first == index)
                 {
-                    LateLoads += " " + module.Name;
-                    module.Load();
+                    ref var repeated = ref list.repeats[repeat++];
+                    (count, rounds, stride) = (repeated.count, repeated.rounds, repeated.constantsStride);
                 }
-                var shader = module.shader;
-                var kernel = module.kernels[dispatch.kernel];
-                if (module.bound[dispatch.kernel] != (int)dispatch.bindings)
-                {
-                    module.bound[dispatch.kernel] = (int)dispatch.bindings;
-                    for (var slot = 0; slot < module.slots.Length; ++slot)
-                    {
-                        var resource = list.bindings[dispatch.bindings + slot];
-                        if (resource != NativeGpuWork.Unbound) buffers[resource].Set(shader, kernel, module.slots[slot]);
-                    }
-                }
-                SetConstants(shader, module, (uint*)(list.data + dispatch.constants));
-                shader.Dispatch(kernel, (int)dispatch.groupsX, (int)dispatch.groupsY, (int)dispatch.groupsZ);
-                ++module.dispatches[dispatch.kernel];
-                module.groups[dispatch.kernel] += dispatch.groupsX;
+                for (var round = 0u; round < rounds; ++round)
+                    for (var at = 0u; at < count; ++at) Dispatch(list, index + at, round * stride);
+                Dispatches += (ulong)rounds * count;
+                index += count;
             }
-            ++Lists;
-            Dispatches += list.dispatchCount;
+            ReadBack(list, ref readback, list.dispatchCount);
+            if (list.dispatchCount != 0) ++Lists;
+        }
+
+        // The copies that see the first `after` dispatches: they are asked for here, between the dispatches.
+        static void ReadBack(in NativeGpuWorkList list, ref uint next, uint after)
+        {
+            for (; next < list.readbackCount && list.readbacks[next].after <= after; ++next)
+            {
+                ref var copy = ref list.readbacks[next];
+                var from = buffers[copy.resource];
+                var taken = owners[list.resources[copy.resource].owner].readBack(copy.tag);
+                if (from.graphics != null) AsyncGPUReadback.Request(from.graphics, copy.bytes != 0 ? (int)copy.bytes : from.graphics.count * from.graphics.stride, 0, taken);
+                else AsyncGPUReadback.Request(from.compute, copy.bytes != 0 ? (int)copy.bytes : from.compute.count * from.compute.stride, 0, taken);
+            }
+        }
+
+        static void Zero(in AnyBuffer buffer)
+        {
+            var words = (buffer.graphics != null ? buffer.graphics.count * buffer.graphics.stride : buffer.compute.count * buffer.compute.stride) / 4;
+            using var nothing = new NativeArray<uint>(words, Allocator.Persistent);
+            if (buffer.graphics != null) buffer.graphics.SetData(nothing);
+            else buffer.compute.SetData(nothing);
+        }
+
+        static void Dispatch(in NativeGpuWorkList list, uint index, uint further)
+        {
+            ref var dispatch = ref list.dispatches[index];
+            var module = LiberaGpuModules.All[dispatch.module];
+            if (module.fresh && !module.shader)
+            {
+                LateLoads += " " + module.Name;
+                module.Load();
+            }
+            var shader = module.shader;
+            var kernel = module.kernels[dispatch.kernel];
+            if (module.bound[dispatch.kernel] != (int)dispatch.bindings)
+            {
+                module.bound[dispatch.kernel] = (int)dispatch.bindings;
+                for (var slot = 0; slot < module.slots.Length; ++slot)
+                {
+                    var resource = list.bindings[dispatch.bindings + slot];
+                    if (resource != NativeGpuWork.Unbound) buffers[resource].Set(shader, kernel, module.slots[slot]);
+                }
+            }
+            SetConstants(shader, module, (uint*)(list.data + dispatch.constants + further));
+            shader.Dispatch(kernel, (int)dispatch.groupsX, (int)dispatch.groupsY, (int)dispatch.groupsZ);
+            ++module.dispatches[dispatch.kernel];
+            module.groups[dispatch.kernel] += dispatch.groupsX;
         }
 
         // Only what differs from the dispatch before: the steps of a sort change one of six.

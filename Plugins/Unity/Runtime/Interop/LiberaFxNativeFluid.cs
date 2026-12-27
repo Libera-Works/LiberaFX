@@ -121,24 +121,6 @@ namespace LiberaFx.Unity
         public fixed uint padding[3];
     }
 
-    // The Fluid 3D module constants: nine float4 (grid, domain, motion, source, sourceVelocity, model, reaction, color,
-    // time), then domainToEffect and effectToDomain (column-major float4x4).
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeFluid3DConstants
-    {
-        public fixed float vectors[9 * 4];
-        public fixed float matrices[32];
-    }
-
-    // #399: the constants of the SDK module Fluid3DSurfaceEvents (LiberaFluid3DEventConstants).
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeFluid3DEventConstants
-    {
-        public fixed float domainToEffect[16];
-        public fixed uint cells[4];
-        public fixed float domain[4], color[4], rule[4];
-    }
-
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct NativeFluid3DNodes
     {
@@ -171,8 +153,6 @@ namespace LiberaFx.Unity
         // LIBERA_FLUID2D_PASS_* (the Fluid 2D compute kernels, in this order).
         internal const uint Pass2DClear = 0, Pass2DPublish = 7, Pass2DRenderDye = 8, Pass2DInitializeWater = 9,
             Pass2DRenderFields = 11, Pass2DRenderColor = 12, Pass2DFieldGrid = 13, Pass2DFieldGridGpu = 14, Pass2DFlowMap = 15;
-        // LIBERA_FLUID3D_PASS_* (the Fluid3D module kernels; 10 is Collect).
-        internal const uint Pass3DInitializeWater = 1, Pass3DOutput = 9, Pass3DCollect = 10, Pass3DFieldGrid = 11, Pass3DFieldGridGpu = 12;
         // LIBERA_FLUID_GRID_* and the pool outcomes.
         internal const uint Grid2D = 0, Grid3D = 1;
         internal const uint GridReused = 0, GridAllocated = 1, GridDropped = 2, GridFailed = 3;
@@ -197,17 +177,6 @@ namespace LiberaFx.Unity
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid3d_validate(ref NativeFluid3DSettings settings);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_fluid3d_plan(ref NativeFluid3DSettings settings, NativeFluidDispatch* passes,
-            uint capacity, out uint count);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_fluid3d_frame(ref NativeFluid3DSettings settings, double delta, ref NativeFluidFrame frame);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_fluid3d_constants(ref NativeFluid3DSettings settings, float stepDelta, double time,
-            out NativeFluid3DConstants constants);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_fluid3d_events(ref NativeFluid3DSettings settings, uint set, float amount, float fromSpeed,
-            float* domainToEffect, double seconds, uint instanceSeed, uint step, out NativeFluid3DEventConstants constants, uint* blocks);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_fluid3d_nodes(ref NativeFluid3DSettings settings, out NativeFluid3DNodes nodes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -291,20 +260,10 @@ namespace LiberaFx.Unity
             return passes;
         }
 
-        internal static NativeFluidDispatch[] Plan(NativeFluid3DSettings settings)
-        {
-            var passes = new NativeFluidDispatch[144];
-            uint count;
-            fixed (NativeFluidDispatch* pointer = passes)
-                Require(libera_fluid3d_plan(ref settings, pointer, (uint)passes.Length, out count), "libera_fluid3d_plan");
-            Array.Resize(ref passes, (int)count);
-            return passes;
-        }
-
         static NativeFluid()
         {
             Check<NativeFluid2DSettings>(508); Check<NativeFluid3DSettings>(664); Check<NativeFluidDispatch>(20);
-            Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(608); Check<NativeFluid3DConstants>(272); Check<NativeFluid3DEventConstants>(128);
+            Check<NativeFluidFrame>(24); Check<NativeFluid2DUniforms>(608);
             Check<NativeFluid3DLight>(88); Check<NativeFluid3DSceneLight>(40); Check<NativeFluid3DLightPlan>(216);
             Check<NativeFluid3DDrawView>(200); Check<NativeFluid3DDraw>(120);
             Check<NativeFluid3DNodes>(512); Check<NativeFluidGridKey>(16); Check<NativeFluidGridPoolStatistics>(64);

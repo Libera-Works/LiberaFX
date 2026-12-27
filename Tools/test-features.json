@@ -3184,6 +3184,7 @@
       "paths": [
         "Core/tests/cmake/fluid-2d.cmake",
         "Core/Source/Interop/LbInteropFluid.cpp",
+        "Core/Source/Interop/LbInteropFluidSettings.h",
         "Core/include/liberafx/Fields.h",
         "Core/tests/Interop/InteropFluidTests.cpp",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs",
@@ -3291,6 +3292,7 @@
       "paths": [
         "Core/tests/cmake/fluid-3d.cmake",
         "Core/Source/Interop/LbInteropFluid.cpp",
+        "Core/Source/Interop/LbInteropFluidSettings.h",
         "Core/include/liberafx/Fields.h",
         "Core/tests/Interop/InteropFluidTests.cpp",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs",

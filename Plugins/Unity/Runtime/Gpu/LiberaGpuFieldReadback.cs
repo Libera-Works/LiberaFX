@@ -39,7 +39,7 @@ namespace LiberaFx.Unity
         int latencySteps;
         bool fresh, disposed;
 
-        // reduction false: the caller fills the table (Fluid 3D's Collect) between Begin and Finish.
+        // reduction false: a Fluid 3D's work list clears the table, fills it and asks for the read-back.
         internal LiberaGpuFieldReadback(LiberaGpuFieldSourcePayload source, bool reduction = true)
         {
             if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("GPU Field sources need AsyncGPUReadback.");
@@ -51,25 +51,28 @@ namespace LiberaFx.Unity
 
         internal float Cell => cell;
 
-        /// <summary>Once per step: the cleared table to fill, or false while disabled or every download is in flight.</summary>
+        /// <summary>Once per step: the table to fill (cleared for a reduction), or false while disabled or every download is in flight.</summary>
         internal bool Begin(out GraphicsBuffer table)
         {
             ++step;
             table = null;
             if (!Enabled || pending >= Ring) return false; // never wait
             cells ??= new GraphicsBuffer(GraphicsBuffer.Target.Structured, Words, 4);
-            cells.SetData(Zero);
+            if (work != null) cells.SetData(Zero);
             table = cells;
             return true;
         }
 
         /// <summary>After the table was filled: download it asynchronously.</summary>
-        internal void Finish()
+        void Finish() => AsyncGPUReadback.Request(cells, Taken());
+
+        /// <summary>A download of the table is asked for now: who receives it.</summary>
+        internal Action<AsyncGPUReadbackRequest> Taken()
         {
             var enqueued = step;
             var asked = run;
             ++pending;
-            AsyncGPUReadback.Request(cells, request => Received(request, enqueued, asked));
+            return request => Received(request, enqueued, asked);
         }
 
         /// <summary>Set by the render scope each frame: a Field collected these tags in the last advance.</summary>

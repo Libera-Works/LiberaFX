@@ -375,6 +375,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaFluid3DSurfaceEvents.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaFluid3DSurfaceEventsModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Published",
@@ -536,6 +539,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaFluid3DVolumeTexture.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaFluid3DVolumeTextureModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Published",
@@ -652,6 +658,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaFluid3D.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaFluid3DModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Read0",

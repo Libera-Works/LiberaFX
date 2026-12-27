@@ -1,8 +1,10 @@
 // #574 the GPU work lists through the C ABI (liberafx/GpuWork.h).
+#include "LbInteropFluidSettings.h"
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
+#include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -75,7 +77,21 @@ static_assert(sizeof(LiberaGpuWorkStepValues) == sizeof(work::ParticleStepInput)
 static_assert(sizeof(LiberaGpuWorkStepMember) == sizeof(work::ParticleBatchMember) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepMember, work::ParticleBatchMember, slot) &&
     offsetof(LiberaGpuWorkStepMember, values) == offsetof(work::ParticleBatchMember, step));
+static_assert(sizeof(LiberaGpuWorkFluid3DState) == sizeof(work::Fluid3DWork) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, started) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, steppedFrames) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, sprayed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, time) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, discarded));
+static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == sizeof(work::Fluid3DSpray) &&
+    offsetof(LiberaGpuWorkFluid3DSpray, set) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, set) &&
+    offsetof(LiberaGpuWorkFluid3DSpray, amount) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, amount) &&
+    offsetof(LiberaGpuWorkFluid3DSpray, fromSpeed) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, fromSpeed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DSpray, work::Fluid3DSpray, records));
 #undef LIBERA_SAME_FIELD
+static_assert(LIBERA_GPU_WORK_MODULE_FLUID3D == static_cast<int>(work::Module::Fluid3D) &&
+    LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS == static_cast<int>(work::Module::Fluid3DSurfaceEvents) &&
+    LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE == static_cast<int>(work::Module::Fluid3DVolumeTexture));
 static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
 static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
     LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS == static_cast<int>(work::Module::InstanceParameters) &&
@@ -647,6 +663,61 @@ bool rowsKnown(const LiberaGpuWorkInputs& inputs, bool made)
         rowsKnown(inputs, inputs.reaches, inputs.reachCount, made);
 }
 
+void addFluid3D(work::Builder& builder, LiberaGpuWorkFluid3D& item)
+{
+    auto settings = liberafx::gpu::Fluid3DSettings{};
+    item.valid = item.recorded = item.substeps = 0;
+    if (!interop_fluid_detail::read(item.settings, settings)) return;
+    auto input = work::Fluid3DStep{};
+    input.delta = item.delta;
+    std::copy(item.domainToEffect, item.domainToEffect + 16, input.domainToEffect);
+    static_assert(sizeof item.fields == sizeof input.fields);
+    std::copy(item.fields, item.fields + 8, input.fields);
+    input.nodes = item.nodes;
+    input.worldFields = item.worldFields;
+    input.worldFieldWords = item.worldFieldWords;
+    input.seed = item.seed;
+    input.sprayCount = item.sprayCount;
+    input.sprays = reinterpret_cast<const work::Fluid3DSpray*>(item.sprays);
+    input.cells = item.cells;
+    input.cellSlots = item.cellSlots;
+    input.cellSize = item.cellSize;
+    input.cellsTag = item.cellsTag;
+    input.cpuGrid = item.cpuGrid;
+    input.cpuGridTag = item.cpuGridTag;
+    input.gpuGrid = item.gpuGrid;
+    input.volumeFields = item.volumeFields;
+    input.volumeHeat = item.volumeHeat;
+    auto state = work::Fluid3DWork{};
+    std::memcpy(&state, item.state, sizeof state);
+    builder.owner = item.owner;
+    if (item.stop)
+    {
+        work::addFluid3DStop(builder, state, settings, input);
+        item.valid = 1;
+    }
+    else
+    {
+        const auto made = work::addFluid3DStep(builder, state, settings, input);
+        item.valid = made.valid;
+        item.recorded = made.recorded;
+        item.substeps = made.substeps;
+    }
+    std::memcpy(item.state, &state, sizeof state);
+}
+
+bool fluidsReadable(const LiberaGpuWorkInputs& inputs)
+{
+    if (!sized(inputs.fluid3Ds, inputs.fluid3DCount)) return false;
+    for (auto index = 0u; index < inputs.fluid3DCount; ++index)
+    {
+        const auto& item = inputs.fluid3Ds[index];
+        if (!item.settings || !item.state || (item.sprayCount && !item.sprays) ||
+            (item.volumeFields == LIBERA_GPU_WORK_UNBOUND) != (item.volumeHeat == LIBERA_GPU_WORK_UNBOUND)) return false;
+    }
+    return true;
+}
+
 } // namespace interop_gpu_work_detail
 using namespace interop_gpu_work_detail;
 
@@ -691,7 +762,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs)) return LIBERA_INVALID_ARGUMENT;
     if (!sized(inputs->sorts, inputs->sortCount) || !sized(inputs->graphs, inputs->graphCount) || !sized(inputs->blends, inputs->blendCount) ||
         !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount) ||
-        !stepReadable(*inputs))
+        !stepReadable(*inputs) || !fluidsReadable(*inputs))
         return LIBERA_INVALID_ARGUMENT;
     if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
         return LIBERA_INVALID_ARGUMENT;
@@ -709,6 +780,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     builder->reset();
     try
     {
+        for (auto index = 0u; index < inputs->fluid3DCount; ++index) addFluid3D(*builder, inputs->fluid3Ds[index]);
         addStep(*builder, *inputs);
         for (auto index = 0u; index < inputs->blendCount; ++index) addBlend(*builder, inputs->blends[index]);
         for (auto index = 0u; index < inputs->graphCount; ++index) addGraph(*builder, inputs->graphs[index]);

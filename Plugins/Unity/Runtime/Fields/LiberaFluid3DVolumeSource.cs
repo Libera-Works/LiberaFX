@@ -16,11 +16,8 @@ namespace LiberaFx.Unity
     {
         internal enum SourceKind { Simulation, Asset }
 
-        static readonly int PublishedId = Shader.PropertyToID("_Published"), FieldsId = Shader.PropertyToID("_Fields"),
-            HeatId = Shader.PropertyToID("_Heat"), GridId = Shader.PropertyToID("_Grid");
+        static readonly int FieldsId = Shader.PropertyToID("_Fields"), HeatId = Shader.PropertyToID("_Heat");
         static Texture3D black;
-        ComputeShader copy;
-        int copyKernel;
         RenderTexture simulationFields, simulationHeat;
 
         internal SourceKind Kind { get; }
@@ -38,12 +35,10 @@ namespace LiberaFx.Unity
             Depth = depth;
         }
 
-        /// <summary>The simulation's own textures, filled by <see cref="CopyFrom"/>.</summary>
+        /// <summary>The simulation's own textures, which the work list of each step fills.</summary>
         internal static LiberaFluid3DVolumeSource ForSimulation(int width, int height, int depth)
         {
-            var copy = Resources.Load<ComputeShader>("LiberaFluid3DVolumeTexture");
-            if (!copy) throw new InvalidOperationException("The trusted Fluid 3D volume texture copy shader is missing.");
-            var source = new LiberaFluid3DVolumeSource(SourceKind.Simulation, width, height, depth) { copy = copy, copyKernel = copy.FindKernel("Copy") };
+            var source = new LiberaFluid3DVolumeSource(SourceKind.Simulation, width, height, depth);
             source.simulationFields = Volume(width, height, depth, "LiberaFluid3D.VolumeFields");
             source.simulationHeat = Volume(width, height, depth, "LiberaFluid3D.VolumeHeat");
             source.Fields = source.simulationFields;
@@ -69,17 +64,6 @@ namespace LiberaFx.Unity
             };
             texture.Create();
             return texture;
-        }
-
-        /// <summary>Published (two float4 per cell) -> Fields and Heat.</summary>
-        internal void CopyFrom(ComputeBuffer published)
-        {
-            if (Kind != SourceKind.Simulation || published == null || !simulationFields) return;
-            copy.SetBuffer(copyKernel, PublishedId, published);
-            copy.SetTexture(copyKernel, FieldsId, simulationFields);
-            copy.SetTexture(copyKernel, HeatId, simulationHeat);
-            copy.SetInts(GridId, Width, Height, Depth, 0);
-            copy.Dispatch(copyKernel, (Width + 3) / 4, (Height + 3) / 4, (Depth + 3) / 4);
         }
 
         internal void Bind(MaterialPropertyBlock properties)

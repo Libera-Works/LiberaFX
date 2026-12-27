@@ -37,7 +37,8 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaFluid3DSurfaceEvents.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DSurfaceEventsModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaFluid3DSurfaceEvents.compute" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3DSurfaceEvents.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaFluid3DSurfaceEventsModule.generated.cs" },
         "godot": { "path": "src/Fields/LiberaFluid3DSurfaceEventsShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DSurfaceEvents" }
       }
     }

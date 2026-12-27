@@ -307,6 +307,37 @@ namespace LiberaFx.Unity
         public NativeGpuWorkStepMember* members;
     }
 
+    /// <summary>The memory of a Fluid 3D between frames: Core's. default: it has not started.</summary>
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativeGpuWorkFluid3DState
+    {
+        public uint started, steppedFrames, sprayed, reserved;
+        public double time, discarded;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkFluid3DSpray
+    {
+        public uint set;
+        public float amount, fromSpeed;
+        public uint records;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeGpuWorkFluid3D
+    {
+        public uint structSize, owner, stop, sprayCount;
+        public NativeFluid3DSettings* settings;
+        public NativeGpuWorkFluid3DState* state;
+        public NativeGpuWorkFluid3DSpray* sprays;
+        public double delta;
+        public fixed float domainToEffect[16];
+        public fixed uint fields[8];
+        public uint nodes, worldFields, worldFieldWords, seed, cells, cellSlots;
+        public float cellSize;
+        public uint cellsTag, cpuGrid, cpuGridTag, gpuGrid, volumeFields, volumeHeat, valid, recorded, substeps;
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeGpuWorkInputs
     {
@@ -340,6 +371,8 @@ namespace LiberaFx.Unity
         public NativeGpuWorkStep* steps;
         public uint stepBatchCount;
         public NativeGpuWorkStepBatch* stepBatches;
+        public uint fluid3DCount;
+        public NativeGpuWorkFluid3D* fluid3Ds;
     }
 
     internal static unsafe class NativeGpuWork
@@ -379,7 +412,7 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (sizeof(NativeGpuWorkResource) != 40 || sizeof(NativeGpuWorkDispatch) != 48 || sizeof(NativeGpuWorkList) != 80 ||
-                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 240 || sizeof(NativeGpuWorkGraph) != 220 ||
+                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 256 || sizeof(NativeGpuWorkGraph) != 220 ||
                 sizeof(NativeGpuWorkInstances) != 204 || sizeof(NativeGpuWorkParameters) != 104 || sizeof(NativeGpuWorkRepeat) != 16 ||
                 sizeof(NativeGpuWorkReadback) != 16 || sizeof(NativeGpuWorkBlend) != 32 || sizeof(NativeGpuWorkMetaballs) != 120 ||
                 sizeof(NativeGpuWorkBox) != 108 || sizeof(NativeGpuWorkReach) != 88 ||
@@ -388,7 +421,8 @@ namespace LiberaFx.Unity
                 sizeof(NativeGpuWorkTopology) != 320 || sizeof(NativeGpuWorkTopologySizes) != 48 || sizeof(NativeGpuWorkTopologyRender) != 132 ||
                 sizeof(NativeGpuWorkTopologySurface) != 144 || sizeof(NativeGpuWorkEventsClear) != 16 || sizeof(NativeGpuWorkStepBuffers) != 52 ||
                 sizeof(NativeGpuWorkStepValues) != 152 || sizeof(NativeGpuWorkStep) != 216 || sizeof(NativeGpuWorkStepMember) != 16 ||
-                sizeof(NativeGpuWorkStepBatch) != 88)
+                sizeof(NativeGpuWorkStepBatch) != 88 || sizeof(NativeGpuWorkFluid3D) != 208 || sizeof(NativeGpuWorkFluid3DState) != 32 ||
+                sizeof(NativeGpuWorkFluid3DSpray) != 16)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h.");
         }
     }

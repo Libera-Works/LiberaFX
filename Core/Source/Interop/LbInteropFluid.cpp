@@ -1,4 +1,5 @@
 // #139 Fluid 2D / 3D through the C ABI (liberafx/Fields.h).
+#include "LbInteropFluidSettings.h"
 #include "LbInteropInternal.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
@@ -57,16 +58,6 @@ static_assert(LIBERA_FLUID2D_PASS_FLOW_MAP == static_cast<int>(gpu::Fluid2DPass:
 static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid3DPass::FieldGridGpu));
 static_assert(LIBERA_FLUID2D_PASS_SHARPEN_WATER == static_cast<int>(gpu::Fluid2DPass::SharpenWater));
 static_assert(LIBERA_FLUID3D_PASS_SHARPEN_WATER == static_cast<int>(gpu::Fluid3DPass::SharpenWater));
-
-template <class Settings, class C>
-auto read(const C* settings, Settings& out) -> bool
-{
-    if (!settings || settings->structSize < sizeof(C) || settings->sourceEnabled > 1 || settings->reserved0[0] ||
-        settings->reserved0[1] || settings->reserved0[2])
-        return false;
-    std::memcpy(static_cast<void*>(&out), &settings->version, sizeof(Settings));
-    return true;
-}
 
 template <class Plan>
 auto copyPlan(const Plan& plan, LiberaFluidDispatch* passes, uint32_t capacity, uint32_t* outCount) -> LiberaResult

@@ -6,6 +6,7 @@
    no feature. */
 
 #include "liberafx/Base.h"
+#include "liberafx/Fields.h"
 #include "liberafx/renderer/Draw.h"
 
 #ifdef __cplusplus
@@ -32,7 +33,9 @@ enum {
     LIBERA_GPU_WORK_MODULE_TOPOLOGY = 14, LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM = 15, LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE = 16,
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER = 17, LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE = 18,
     LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21,
-    LIBERA_GPU_WORK_MODULE_PARTICLES = 22
+    LIBERA_GPU_WORK_MODULE_PARTICLES = 22,
+    /* The fluids. */
+    LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34
 };
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
@@ -431,6 +434,51 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
 
 /* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
    point sets, installs, events clears, steps, step batches, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
+/* The memory of a Fluid 3D between frames. The engine keeps it and does not write into it; all zero: a fluid that has not started. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3DState {
+    uint32_t started;
+    uint32_t steppedFrames;            /* that threw spray */
+    uint32_t sprayed;                  /* the records hold points: the next frame writes them again */
+    uint32_t reserved;
+    double time;                       /* of the simulation, seconds */
+    double discarded;                  /* time that was longer than the steps of a frame may take, in all */
+} LiberaGpuWorkFluid3DState;
+
+/* A Point Set that takes the spray of the water (#399). records: external, a particle for each block of cells. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFluid3DSpray {
+    uint32_t set;
+    float amount, fromSpeed;
+    uint32_t records;
+} LiberaGpuWorkFluid3DSpray;
+
+/* The frame of a Fluid 3D (docs/design/fluid-lists.md): its first start, the substeps, spray, the table and the grids for its readers, the
+   volume textures. Buffers and textures are external; UNBOUND: not wanted. The fluids come before everything else in the list, so a point set
+   of the same call may read the records of a spray. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3D {
+    uint32_t structSize;
+    uint32_t owner;                    /* the engine's number; the read-backs of the list name resources of this owner */
+    uint32_t stop;                     /* 1: the fluid stops, and the next step starts it anew. Then only its spray is cleared */
+    uint32_t sprayCount;
+    const LiberaFluid3DSettings* settings;
+    LiberaGpuWorkFluid3DState* state;
+    const LiberaGpuWorkFluid3DSpray* sprays;
+    double delta;                      /* 0 starts a fluid that has not started, and else only clears the spray of the frame before */
+    float domainToEffect[16];          /* row-major, for column vectors */
+    uint32_t fields[8];                /* by LIBERA_FLUID_FIELD_* */
+    uint32_t nodes;                    /* libera_fluid3d_nodes */
+    uint32_t worldFields, worldFieldWords; /* of the Fields that push it, with the grids behind them */
+    uint32_t seed;                     /* of the instance */
+    uint32_t cells, cellSlots;         /* the table for World Fields, which the list clears, fills and reads back */
+    float cellSize;                    /* metres */
+    uint32_t cellsTag;
+    uint32_t cpuGrid, cpuGridTag;      /* 1: the coarse grid for the CPU, which is read back */
+    uint32_t gpuGrid;                  /* 1: the coarse grid for the GPU; the Divergence field holds it after the list */
+    uint32_t volumeFields, volumeHeat; /* textures, both or none */
+    uint32_t valid;                    /* out: 0: the settings, the delta or the matrix are not usable. Nothing is in the list for it */
+    uint32_t recorded;                 /* out: 1: it wrote its fields, and what was asked for is made */
+    uint32_t substeps;                 /* out */
+} LiberaGpuWorkFluid3D;
+
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
@@ -463,6 +511,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     const LiberaGpuWorkStep* steps;
     uint32_t stepBatchCount;
     const LiberaGpuWorkStepBatch* stepBatches;
+    uint32_t fluid3DCount;
+    LiberaGpuWorkFluid3D* fluid3Ds;
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */

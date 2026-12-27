@@ -90,10 +90,21 @@ namespace LiberaFx.Unity
             ++GridsMade;
         }
 
-        internal void Download(ComputeBuffer grid)
+        internal void Download(ComputeBuffer grid) => AsyncGPUReadback.Request(grid, Grid.CellCount * 16, 0, Taken());
+
+        /// <summary>The download of the grid of the CPU is asked for now: who receives it.</summary>
+        internal Action<AsyncGPUReadbackRequest> Taken()
         {
             var asked = slot;
-            AsyncGPUReadback.Request(grid, Grid.CellCount * 16, 0, request => Received(request, asked));
+            slot = -1;
+            return request => Received(request, asked);
+        }
+
+        /// <summary>A step that failed: the download that ForCpu began and nobody asked for.</summary>
+        internal void GiveBack()
+        {
+            if (readback != IntPtr.Zero && slot >= 0) NativeFluid.libera_fluid_readback_arrived(readback, slot, null, 0);
+            slot = -1;
         }
 
         void Received(AsyncGPUReadbackRequest request, int asked)

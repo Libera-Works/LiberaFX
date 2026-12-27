@@ -2,6 +2,7 @@
 // steady frame, and the errors. What a sort's list holds is checked in tests/Gpu/GpuWorkTests.cpp.
 #include "../TestCheck.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Fields/LbFluid3D.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -440,6 +441,69 @@ int main()
         step.values.particleStride = 0;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         inputs.eventsClearCount = inputs.stepCount = inputs.stepBatchCount = 0;
+    }
+
+    // A Fluid 3D: its records arrive, and its memory comes back.
+    {
+        auto native = liberafx::gpu::Fluid3DSettings{};
+        native.model = 2; // water
+        auto settings = LiberaFluid3DSettings{};
+        settings.structSize = sizeof settings;
+        std::memcpy(&settings.version, &native, sizeof native); // LbInteropFluid.cpp checks the layout
+        std::memset(settings.reserved0, 0, sizeof settings.reserved0); // padding in Core
+        LIBERAFX_CHECK(libera_fluid3d_validate(&settings) == LIBERA_OK);
+        auto state = LiberaGpuWorkFluid3DState{};
+        const auto spray = LiberaGpuWorkFluid3DSpray{3, 5000, 1.25f, 9};
+        auto fluid = LiberaGpuWorkFluid3D{};
+        fluid.structSize = sizeof fluid;
+        fluid.owner = 4;
+        fluid.sprayCount = 1;
+        fluid.settings = &settings;
+        fluid.state = &state;
+        fluid.sprays = &spray;
+        fluid.delta = 0.03;
+        for (auto axis = 0; axis < 4; ++axis) fluid.domainToEffect[axis * 5] = 1;
+        fluid.domainToEffect[3] = 7; // along x
+        for (auto field = 0u; field < 8; ++field) fluid.fields[field] = field;
+        fluid.nodes = 8;
+        fluid.worldFields = LIBERA_GPU_WORK_UNBOUND;
+        fluid.cells = 10;
+        fluid.cellSlots = 1024;
+        fluid.cellSize = 0.5f;
+        fluid.cellsTag = 21;
+        fluid.cpuGrid = fluid.gpuGrid = 1;
+        fluid.cpuGridTag = 22;
+        fluid.volumeFields = 11;
+        fluid.volumeHeat = 12;
+        inputs.sortCount = 0;
+        inputs.fluid3DCount = 1;
+        inputs.fluid3Ds = &fluid;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && fluid.recorded == 1 && fluid.substeps > 1);
+        LIBERAFX_CHECK(state.started == 1 && state.sprayed == 1 && state.steppedFrames == 1 && state.time > 0 && state.time + state.discarded > 0.0299 &&
+            state.time + state.discarded < 0.0301);
+        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 288);
+        LIBERAFX_CHECK(list.readbackCount == 2 && list.readbacks[0].tag == 21 && list.readbacks[1].tag == 22);
+        LIBERAFX_CHECK(list.resources[list.readbacks[0].resource].external == 10 && list.resources[list.readbacks[0].resource].owner == 4);
+        const auto& step = list.dispatches[list.repeats[0].first];
+        LIBERAFX_CHECK(step.module == LIBERA_GPU_WORK_MODULE_FLUID3D && real(step, 48) == 7); // the matrix column by column
+        const auto& copied = list.dispatches[list.dispatchCount - 1];
+        LIBERAFX_CHECK(copied.module == LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE && list.resources[list.bindings[copied.bindings + 1]].kind == 1);
+        const auto& thrown = list.dispatches[list.repeats[0].first + list.repeats[0].count];
+        LIBERAFX_CHECK(thrown.module == LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS && list.resources[list.bindings[thrown.bindings + 1]].external == 9);
+
+        // Settings that nobody can use: an answer, not an error, and the fluid is as it was.
+        const auto kept = state;
+        const auto width = settings.width;
+        settings.width = 0;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 0 && list.dispatchCount == 0);
+        LIBERAFX_CHECK(std::memcmp(&kept, &state, sizeof state) == 0);
+        settings.width = width;
+        fluid.stop = 1; // clears the spray
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && list.dispatchCount == 1 && state.started == 0);
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 0);
+        fluid.volumeHeat = LIBERA_GPU_WORK_UNBOUND; // only one of the two textures
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        inputs.fluid3DCount = 0;
     }
 
     // Nothing asked for, and errors: an empty list.
