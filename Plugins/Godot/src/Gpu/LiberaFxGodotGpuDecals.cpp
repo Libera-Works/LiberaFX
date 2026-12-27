@@ -66,13 +66,8 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
     auto shown = std::uint32_t{};
     for (auto row = std::size_t{}; stride > 0 && row + stride <= rows.size(); row += stride)
     {
-        const auto* values = rows.data() + row;
-        const auto read = [&](std::size_t slot) { return Vector3(values[slots[slot]], values[slots[slot] + 1], values[slots[slot] + 2]); };
-        const auto size = read(4);
-        const auto basis = toHost.basis * Basis(read(1) * size.x, read(2) * size.y, read(3) * size.z); // columns: the box axes
-        const auto center = toHost.xform(read(0));
-        const auto determinant = basis.determinant();
-        if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12 || !center.is_finite()) continue; // a dead slot's zero row
+        auto box = decal::Box{};
+        if (!decal::box(rows.data() + row, slots.data(), box)) continue; // a dead slot's zero row
         if (shown >= state.decals.size())
         {
             const auto decal = server->decal_create();
@@ -90,9 +85,8 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
             state.placed.emplace_back();
             state.sizes.emplace_back();
         }
-        const auto placed = rootTransform * Transform3D(basis, center);
-        decal_box::setColor(*server, state.decals[shown],
-            Color(values[slots[5]], values[slots[5] + 1], values[slots[5] + 2], values[slots[5] + 3]), state.tint);
+        const auto placed = rootTransform * (toHost * decal_box::transformOf(box));
+        decal_box::setColor(*server, state.decals[shown], decal_box::colorOf(box), state.tint);
         server->instance_set_scenario(state.instances[shown], scenario);
         decal_box::place(*server, state.decals[shown], state.instances[shown], state.sizes[shown], placed);
         applyLayers(state.instances[shown], emitter, state);

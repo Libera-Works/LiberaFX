@@ -51,6 +51,7 @@ const Struct kStructs[] = {
     SAME_NAME(ProceduralResource), SAME_NAME(AdapterScope), SAME_NAME(RibbonCamera),
     SAME_NAME(TopologyComputeFrame), SAME_NAME(TopologyComputeReadback), SAME_NAME(TopologyComputeExecutor),
     SAME_NAME(InstanceOptions), SAME_NAME(PreparedCacheStats), SAME_NAME(ParticleSpriteAnimationInfo),
+    SAME_NAME(DecalRows), SAME_NAME(DecalBox),
     SAME_NAME(VertexAnimationInfo), SAME_NAME(VertexAnimationTexture), SAME_NAME(Light), SAME_NAME(RendererView),
     SAME_NAME(LightRows), SAME_NAME(LightCardInput), SAME_NAME(LightCardOutput), SAME_NAME(FakeLightView),
     {"AtlasFrame", sizeof(LiberaAtlasFrame)},

@@ -1,10 +1,51 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace LiberaFx.Unity
 {
+    // #574 LiberaDecalRows and LiberaDecalBox (liberafx/renderer/Decal.h).
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeDecalRows
+    {
+        public uint structSize, count, stride;
+        public fixed int slots[6];
+        public uint reserved;
+        public double* rows64;
+        public float* rows32;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeDecalBox
+    {
+        public fixed double box[12];
+        public fixed float color[4];
+        public uint row, reserved;
+    }
+
+    internal static unsafe class NativeDecal
+    {
+#if UNITY_IOS && !UNITY_EDITOR
+        private const string Library = "__Internal";
+#else
+        private const string Library = "liberafx_native";
+#endif
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_decal_boxes(ref NativeDecalRows rows, NativeDecalBox* boxes, out uint count);
+
+        static NativeDecal()
+        {
+            Check<NativeDecalRows>(56); Check<NativeDecalBox>(120);
+        }
+
+        private static void Check<T>(int size) where T : unmanaged
+        {
+            if (sizeof(T) != size) throw new InvalidOperationException(typeof(T).Name + " is not the C layout (" + sizeof(T) + " bytes).");
+        }
+    }
+
     // #171 / #175 the engine decals of one Decal Renderer, CPU or GPU (docs/site/decal-renderer.md): one URP
     // DecalProjector per decal box. The Libera box projects along its -Y; a DecalProjector projects along its local +Z
     // over size (width, height, depth) around its pivot, so its forward is the box's -Y, its up the box's Z, size is
@@ -41,6 +82,7 @@ namespace LiberaFx.Unity
         private readonly List<Color> tints = new List<Color>();
         private readonly List<bool> nearest = new List<bool>();
         private readonly PropertyInfo materialProperty, sizeProperty, pivotProperty, fadeProperty, startAngleProperty, endAngleProperty;
+        private NativeDecalBox[] boxes = Array.Empty<NativeDecalBox>();
         private int shown;
         private bool disposed;
 
@@ -164,10 +206,38 @@ namespace LiberaFx.Unity
             }
         }
 
-        // The box of one Render Graph row, effect world to Unity.
-        internal void AddRow(Vector3 position, Vector3 x, Vector3 y, Vector3 z, Vector3 size, Color color, in Matrix4x4 effectToWorld) =>
-            Add(effectToWorld.MultiplyPoint3x4(position), effectToWorld.MultiplyVector(x * size.x), effectToWorld.MultiplyVector(y * size.y),
-                effectToWorld.MultiplyVector(z * size.z), color);
+        // The boxes of a renderer's Render Graph rows (Core makes them), effect world to Unity. slots: the offsets of position, xAxis, yAxis,
+        // zAxis, size and color.
+        internal unsafe void AddRows(double[] rows, int count, int stride, int[] slots, Matrix4x4 effectToWorld)
+        {
+            fixed (double* values = rows) AddRows(values, null, count, stride, slots, effectToWorld);
+        }
+
+        internal unsafe void AddRows(float[] rows, int count, int stride, int[] slots, Matrix4x4 effectToWorld)
+        {
+            fixed (float* values = rows) AddRows(null, values, count, stride, slots, effectToWorld);
+        }
+
+        private unsafe void AddRows(double* rows64, float* rows32, int count, int stride, int[] slots, Matrix4x4 effectToWorld)
+        {
+            if (count <= 0) return;
+            LiberaFxReusedArrays.Grow(ref boxes, count);
+            var input = new NativeDecalRows { structSize = (uint)sizeof(NativeDecalRows), count = (uint)count, stride = (uint)stride,
+                rows64 = rows64, rows32 = rows32 };
+            for (var slot = 0; slot < 6; ++slot) input.slots[slot] = slots[slot];
+            uint made;
+            NativeResult result;
+            fixed (NativeDecalBox* to = boxes) result = NativeDecal.libera_decal_boxes(ref input, to, out made);
+            if (result != NativeResult.Ok) throw new InvalidOperationException("Could not make the decal boxes of " + nodeId + ": " + result);
+            for (var index = 0; index < made; ++index)
+                fixed (NativeDecalBox* box = &boxes[index])
+                    Add(effectToWorld.MultiplyPoint3x4(Column(box->box, 3)), effectToWorld.MultiplyVector(Column(box->box, 0)),
+                        effectToWorld.MultiplyVector(Column(box->box, 1)), effectToWorld.MultiplyVector(Column(box->box, 2)),
+                        new Color(box->color[0], box->color[1], box->color[2], box->color[3]));
+        }
+
+        private static unsafe Vector3 Column(double* box, int column) =>
+            new Vector3((float)box[column], (float)box[4 + column], (float)box[8 + column]);
 
         // Tests: the material the decal at index draws with.
         internal Material DecalMaterial(int index) => materialProperty?.GetValue(projectors[index]) as Material;

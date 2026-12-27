@@ -5060,6 +5060,8 @@
       "summary": "CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by the engine's decals (Unreal deferred decal, Unity URP Decal Projector, Godot Decal); GPU rows are read back.",
       "paths": [
         "Core/tests/cmake/decal.cmake",
+        "Core/include/liberafx/engine/Renderer/LbDecalBox.h", "Core/include/liberafx/renderer/Decal.h",
+        "Core/Source/Interop/LbInteropDecal.cpp", "Core/tests/Interop/InteropDecalTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaDecal*",
         "Editor/Assets/Nodes/CpuParticleDecalRenderer.json",
         "Editor/Assets/Nodes/GpuParticleDecalRenderer.json",
@@ -5092,7 +5094,7 @@
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--decal-renderer"],
-        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"],
+        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests", "liberafx_interop_decal_tests"],
         "unreal": ["Libera.Runtime.GpuDecal", "Libera.Runtime.DecalPicture"],
         "godot": ["gpu_decal_smoke", "decal_box_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaDecalOffVerification.Run", "LiberaFx.Unity.Editor.LiberaDecalPictureVerification.Run", "LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run"]

@@ -205,21 +205,17 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
     for (auto index = std::size_t{}; index < count; ++index)
     {
         const auto* row = renderable.renderOutputs.data() + index * stride;
-        const auto axis = [&](std::size_t slot, std::size_t lane) {
-            return godot::Vector3(row[slots[slot]], row[slots[slot] + 1], row[slots[slot] + 2]) * row[slots[4] + lane];
-        };
-        // columns: the box's axes; effect world back in the draw space
-        const auto basis = evalInverse.basis * godot::Basis(axis(1, 0), axis(2, 1), axis(3, 2));
-        const auto center = evalInverse.xform(godot::Vector3(row[slots[0]], row[slots[0] + 1], row[slots[0] + 2])) + placement.shift;
-        const auto color = godot::Color(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]);
-        const auto determinant = basis.determinant();
-        if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12 || !center.is_finite()) continue;
+        auto box = decal::Box{};
+        if (!decal::box(row, slots.data(), box)) continue;
+        // effect world back in the draw space
+        const auto placed = evalInverse * decal_box::transformOf(box);
+        const auto color = decal_box::colorOf(box);
         const auto& decal = renderable.decals[shown];
         const auto& instance = renderable.decalInstances[shown];
         decal_box::setColor(*server, decal.get(), color, renderable.decalTint);
         server->instance_set_scenario(instance.get(), scenario);
         decal_box::place(*server, decal.get(), instance.get(), renderable.decalSizes[shown],
-            placement.instance * godot::Transform3D(basis, center));
+            placement.instance * godot::Transform3D(placed.basis, placed.origin + placement.shift));
         if (draw.sort.levels.table) // #146/#185 LOD view layers (Godot culls decals by the camera's cull mask)
         {
             const auto quality = host.hostQuality();

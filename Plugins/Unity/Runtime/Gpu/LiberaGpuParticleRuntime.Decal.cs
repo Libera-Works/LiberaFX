@@ -78,14 +78,9 @@ namespace LiberaFx.Unity
             decalProjectors.Begin();
             // #146/#185: decals are scene objects, not per camera: placed while some camera's band draws them.
             if (LiberaFxDecalProjectors.Available && LiberaFxLodViews.DrawnAnywhere(drawSort, transform))
-                for (var row = 0; row + stride <= rows.Length; row += stride)
-                    decalProjectors.AddRow(Lanes(rows, row + slots[0]), Lanes(rows, row + slots[1]), Lanes(rows, row + slots[2]), Lanes(rows, row + slots[3]),
-                        Lanes(rows, row + slots[4]), new Color(rows[row + slots[5]], rows[row + slots[5] + 1], rows[row + slots[5] + 2], rows[row + slots[5] + 3]),
-                        effectToWorld);
+                decalProjectors.AddRows(rows, rows.Length / stride, stride, slots, effectToWorld);
             decalProjectors.End();
         }
-
-        static Vector3 Lanes(float[] rows, int at) => new Vector3(rows[at], rows[at + 1], rows[at + 2]);
 
         // Tests: waits for the readbacks in flight, then places the newest rows.
         internal void FlushDecalsForVerification()

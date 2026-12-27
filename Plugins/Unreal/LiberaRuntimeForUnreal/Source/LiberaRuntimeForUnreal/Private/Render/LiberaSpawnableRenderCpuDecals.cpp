@@ -13,17 +13,6 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "Runtime/Launch/Resources/Version.h"
 
-namespace LiberaCpuDecals
-{
-// A box without a volume (a size of 0, a dead slot's zero row) or not finite: it places no decal.
-bool Empty(const double (&box)[16])
-{
-    const auto determinant = FMatrix(FPlane(box[0], box[4], box[8], 0), FPlane(box[1], box[5], box[9], 0),
-        FPlane(box[2], box[6], box[10], 0), FPlane(0, 0, 0, 1)).Determinant();
-    return !FMath::IsFinite(determinant) || FMath::Abs(determinant) < 1e-12;
-}
-}
-
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuDecal(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
 {
     // Core checked the Render Graph's outputs, the framebuffer target and that the Material is an Engine Material.
@@ -66,13 +55,16 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeDecalMaterial(
     return LiberaSharedMaterials::Share(material); // #300: nothing sets it later; the colour is the component's
 }
 
-bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int32 index, const double box[16],
-    const FLinearColor& color, UMaterialInterface* material)
+bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int32 index, const liberafx::decal::Box& box,
+    UMaterialInterface* material)
 {
-    double host[16];
+    double host[16]{};
+    double effect[16]{};
+    std::copy(box.rows.begin(), box.rows.end(), effect);
+    effect[15] = 1;
     // #162: the box's columns are lengths in metres (axes times size), so the basis multiplies from the left only
     // (CanonicalDrawTransform); a conjugation would keep them as metre numbers and draw a 1 m decal 1 cm wide.
-    if (liberafx::convertCoordinates(Owner.EffectCoordinateBasis(), liberafx::SpatialValueKind::CanonicalDrawTransform, true, box,
+    if (liberafx::convertCoordinates(Owner.EffectCoordinateBasis(), liberafx::SpatialValueKind::CanonicalDrawTransform, true, effect,
             16, host) != liberafx::Result::Ok)
         return false;
     const auto column = [&host](int32 c) { return FVector(host[c], host[4 + c], host[8 + c]); };
@@ -90,7 +82,7 @@ bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int3
     decal->DecalSize = FVector(depth.Size() * 0.5, length.Size() * 0.5, width.Size() * 0.5);
     decal->MarkRenderStateDirty();
 #if ENGINE_MAJOR_VERSION > 5 || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 3)
-    decal->SetDecalColor(color);
+    decal->SetDecalColor(FLinearColor(box.color[0], box.color[1], box.color[2], box.color[3]));
 #endif
     return true;
 }
@@ -181,15 +173,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     for (auto index = 0; index < count; ++index)
     {
         const auto* row = outputs.GetData() + index * stride;
-        // The box in effect space: columns are the axes times the size (metres), then the center.
-        double box[16]{};
-        for (auto axis = 0; axis < 3; ++axis)
-            for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + axis] = row[slots[1 + axis] + lane] * row[slots[4] + axis];
-        for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + 3] = row[slots[0] + lane];
-        box[15] = 1;
-        if (LiberaCpuDecals::Empty(box)) continue;
-        if (!PlaceDecal(*batch.Decals, shown, box, FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]),
-                material))
+        auto box = liberafx::decal::Box{};
+        if (!liberafx::decal::box(row, slots, box)) continue;
+        if (!PlaceDecal(*batch.Decals, shown, box, material))
             return Fail(TEXT("CPU decal transform is not finite, or an engine decal could not be created."));
         ++shown;
     }
@@ -216,14 +202,9 @@ void FLiberaSpawnableRenderState::FImpl::UpdateGpuDecals(FInstance& instance, in
         for (auto offset = 0; offset + stride <= rows.Num(); offset += stride)
         {
             const auto* row = rows.GetData() + offset;
-            double box[16]{};
-            for (auto axis = 0; axis < 3; ++axis)
-                for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + axis] = double(row[slots[1 + axis] + lane]) * row[slots[4] + axis];
-            for (auto lane = 0; lane < 3; ++lane) box[lane * 4 + 3] = row[slots[0] + lane];
-            box[15] = 1;
-            if (LiberaCpuDecals::Empty(box)) continue;
-            if (!PlaceDecal(*pool, shown, box, FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]),
-                    material))
+            auto box = liberafx::decal::Box{};
+            if (!liberafx::decal::box(row, slots, box)) continue;
+            if (!PlaceDecal(*pool, shown, box, material))
                 continue;
             ++shown;
         }

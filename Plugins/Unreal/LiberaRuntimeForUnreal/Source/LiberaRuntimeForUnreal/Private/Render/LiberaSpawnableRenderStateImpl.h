@@ -31,6 +31,7 @@
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
 #include "liberafx/engine/Renderer/LbDrawVisibility.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbDecalBox.h"
 #include "Misc/Base64.h"
 #include "Materials/Material.h"
 
@@ -886,7 +887,7 @@ struct FLiberaSpawnableRenderState::FImpl
     UMaterialInstanceDynamic* MakeDecalMaterial(const FCpuParticleDraw& system);
     // One decal box (effect space, row-major 4x4: columns the axes times the size in metres, then the centre) as decal
     // `index` of pool; false when the transform is not finite. A box without depth or width hides the decal.
-    bool PlaceDecal(FLiberaDecalPool& pool, int32 index, const double box[16], const FLinearColor& color, UMaterialInterface* material);
+    bool PlaceDecal(FLiberaDecalPool& pool, int32 index, const liberafx::decal::Box& box, UMaterialInterface* material);
     // #175 a GPU Decal Renderer: the newest read-back rows of the entry's step as decals, then this frame's request.
     void UpdateGpuDecals(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible,
         const FMatrix& inverseView, const FVector& origin, const FVector4d& projection, float time);

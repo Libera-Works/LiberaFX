@@ -14,5 +14,6 @@
 #include "liberafx/renderer/Ribbon.h"
 #include "liberafx/renderer/Project.h"
 #include "liberafx/renderer/Light.h"
+#include "liberafx/renderer/Decal.h"
 
 #endif /* LIBERAFX_RENDERER_H */

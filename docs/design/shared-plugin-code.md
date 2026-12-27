@@ -137,7 +137,7 @@ Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done)
 ### 2.6 Smaller
 
 - **Unity's mirror of the C ABI** (about 2,800 of its 5,800 lines are plain declarations): generate it from the headers. Low danger; the size checks exist.
-- **Buffer layouts:** the sprite, model and decal rows get one description, as the particle record has: §2.8.
+- **Buffer layouts:** the sprite, model and decal rows get one description, as the particle record has: §2.9.
 
 ### 2.7 Taken already
 
@@ -171,7 +171,7 @@ Unreal read the direction -X of the host there until #574.
 
 *Stays:* mesh or primitive, materials and textures, finding the cameras, upload. Unreal keeps its two textures of value rows, which it shares with sprites. One table of rows for Unity and Godot comes with their part.
 
-### 2.8 The rows of an instance, and the box of a decal
+### 2.9 The rows of an instance, and the box of a decal
 
 *Today:* `GpuSpriteInstances.lsl` and `GpuModelInstances.lsl` write an instance, and shaders and code of all three engines read it. Everyone writes the numbers
 (`index * 4u + 3u`, `64`) by hand. Each engine also makes a decal's box from the row of its Render Graph, once for CPU and once for GPU particles.
@@ -197,12 +197,12 @@ A sprite has a second buffer with four rows an instance:
 - Godot's MultiMesh has the same 64 bytes by its own rule (transform, then custom data). A compile-time check there says so.
 - A decal has no instance row. It is an object of the engine, made from the Render Graph's row on the CPU.
 
-**A decal's box is made in Core**, for CPU and GPU particles: `decal::boxes` (`LbDecalBox.h`), `libera_decal_boxes` in C. In: all rows of a renderer, the
-stride and the six slots. Out, in effect space and without gaps: for each decal the box (a row-major 3 x 4 matrix whose columns are the axes times
-the size, then the centre) and the colour. A box without a volume (below 1e-12 m³) or with a number that is not finite is left out. The engine keeps
+**A decal's box is made in Core**, for CPU and GPU particles: `decal::box` for one row (`LbDecalBox.h`), and in C `libera_decal_boxes` for all rows of a
+renderer. In: the row and the six slots. Out, in effect space: the box (a row-major 3 x 4 matrix whose columns are the axes times
+the size, then the centre) and the colour. A box without a volume (below 1e-12 m³) or with a number that is not finite gives no decal. The engine keeps
 its own part: effect space to host, and placing the decal.
 
-- One call a renderer. Unity reads the row through a delegate for each decal today; that goes away.
+- Unity makes one call a renderer. Today it reads the row through a delegate for each decal; that goes away.
 - What changes: Godot measured the volume in the host's space and Unity only the depth and the length. So a box without a width places nothing in Unity any more, as
   in the other two.
 

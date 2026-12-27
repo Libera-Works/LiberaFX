@@ -12,7 +12,7 @@ namespace LiberaFx.Unity
         private readonly LiberaFxPreparedCpuParticleRenderer definition;
         private readonly Transform parent;
         private readonly LiberaFxRenderGraph renderGraph;
-        private readonly int positionSlot, xSlot, ySlot, zSlot, sizeSlot, colorSlot;
+        private readonly int[] slots; // position, xAxis, yAxis, zAxis, size, color
         private readonly LiberaFxDecalProjectors projectors;
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();
@@ -27,12 +27,8 @@ namespace LiberaFx.Unity
             try
             {
                 renderGraph = new LiberaFxRenderGraph(definition.renderGraph);
-                positionSlot = renderGraph.Require("position", 3);
-                xSlot = renderGraph.Require("xAxis", 3);
-                ySlot = renderGraph.Require("yAxis", 3);
-                zSlot = renderGraph.Require("zAxis", 3);
-                sizeSlot = renderGraph.Require("size", 3);
-                colorSlot = renderGraph.Require("color", 4);
+                slots = new[] { renderGraph.Require("position", 3), renderGraph.Require("xAxis", 3), renderGraph.Require("yAxis", 3),
+                    renderGraph.Require("zAxis", 3), renderGraph.Require("size", 3), renderGraph.Require("color", 4) };
                 var material = definition.metaballMaterial?.engineMaterial
                     ? new LiberaFxMetaballMaterialInstance(definition.metaballMaterial, proceduralResources, resolveGenerated) : null;
                 projectors = new LiberaFxDecalProjectors(parent, definition.nodeId, material, definition.decalMaxAngle);
@@ -82,19 +78,11 @@ namespace LiberaFx.Unity
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
                 var stride = renderGraph.Stride;
                 for (var index = 0; index < total; ++index)
-                {
-                    if (renderParticles[index].id == 0) continue; // not a live particle
-                    var row = index * stride;
-                    var color = row + colorSlot;
-                    projectors.AddRow(Lanes(row + positionSlot), Lanes(row + xSlot), Lanes(row + ySlot), Lanes(row + zSlot), Lanes(row + sizeSlot),
-                        new Color((float)renderOutputs[color], (float)renderOutputs[color + 1], (float)renderOutputs[color + 2], (float)renderOutputs[color + 3]),
-                        effectToWorld);
-                }
+                    if (renderParticles[index].id == 0) Array.Clear(renderOutputs, index * stride, stride); // not a live particle: no box
+                projectors.AddRows(renderOutputs, total, stride, slots, effectToWorld);
             }
             projectors.End();
         }
-
-        private Vector3 Lanes(int at) => new Vector3((float)renderOutputs[at], (float)renderOutputs[at + 1], (float)renderOutputs[at + 2]);
 
         public void Dispose()
         {
