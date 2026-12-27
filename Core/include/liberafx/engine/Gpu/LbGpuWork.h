@@ -1,8 +1,8 @@
 #pragma once
 
 // #574 (docs/design/shared-plugin-code.md §2.1): the GPU work of a feature as a plain list. Core decides what runs, in which order, on which
-// buffers and with which constants; each engine has one executor that makes the buffers and records the dispatches. Internal for now: what is
-// open before it becomes C ABI is in §3.1 of that page.
+// buffers and with which constants; each engine has one executor that makes the buffers and records the dispatches.
+// The C ABI is liberafx/GpuWork.h.
 //
 // A list is valid until its builder is reset. It has no "if": every condition is decided before.
 
@@ -34,6 +34,8 @@ struct Resource {
     std::uint32_t module = 0, slot = 0;       // the module and its resource that it is made for: its debug name
     std::uint32_t dataOffset = 0, dataSize = 0; // its first contents, in List::data; size 0: none
     std::uint32_t clear = 0;                  // 1: starts as zeros
+    std::uint32_t owner = 0;                  // Builder::owner when it was added: a list has one buffer of its own for each owner, module and slot
+    std::uint32_t kind = 0;                   // 0: a buffer. 1 is kept for a texture. An executor refuses what it does not know
 };
 
 struct Dispatch {
@@ -42,6 +44,9 @@ struct Dispatch {
     std::uint32_t bindings = 0;           // the first in List::bindings; one for each resource of the module, in its order
     std::uint32_t constants = 0, constantsSize = 0; // in List::data, as the module's constants lie in memory
     std::uint32_t groups[3] = {1, 1, 1};
+    // A resource of the list with the three group counts at this byte, written on the GPU before, or kLbUnbound. groups is the full number then
+    // and right by itself, only more work. An executor that has no indirect dispatch refuses the list: it says so and records nothing.
+    std::uint32_t indirect = kLbUnbound, indirectOffset = 0;
 };
 
 struct List {
@@ -60,6 +65,7 @@ struct Builder final {
     std::vector<std::uint32_t> bindings;
     std::vector<Dispatch> dispatches;
     std::vector<std::uint8_t> data;
+    std::uint32_t owner = 0; // of the resources added from now on: a renderer and camera, so that an executor can keep their buffers
 
     LIBERA_RUNTIME_CORE_API void reset() noexcept;
     LIBERA_RUNTIME_CORE_API auto view() const noexcept -> List;

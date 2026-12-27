@@ -64,7 +64,7 @@ namespace LiberaFx.Unity
 
         // After the instance kernel, over the same outputs and order.
         void DispatchParameters(int parts) =>
-            parameterRows?.Write(renderOutputs, gpuProgram.renderStride, IsSorted ? sortOrder : null, program.capacity, parts, false,
+            parameterRows?.Write(renderOutputs, gpuProgram.renderStride, sortBuffers.Order, program.capacity, parts, false,
                 effectToWorld);
 
         // The Sprite editor timeline (null: one whole-texture quad per particle) and the quad presentation.
@@ -151,7 +151,7 @@ namespace LiberaFx.Unity
             spriteKernel.SetInt(ParticleBaseId, DrawBase(state)); // #278
             spriteKernel.SetBuffer(spriteKernelIndex, SpriteTimelineId, presentation.sprite);
             // #168: rank r draws slot Order[r].y when sorted (SpriteInfo.w).
-            spriteKernel.SetBuffer(spriteKernelIndex, OrderId, sortDone ? sortOrder : DispatchSort(state));
+            spriteKernel.SetBuffer(spriteKernelIndex, OrderId, sortDone ? SortOrder : DispatchSort(state));
             spriteKernel.SetInts(SpriteInfoId, spriteParts, spriteFrameBlend ? 1 : 0, spriteAnimation != null ? 1 : 0, IsSorted ? 1 : 0);
             spriteKernel.SetVectorArray(RowsId, spriteRows);
             state.MarkSubmitted();

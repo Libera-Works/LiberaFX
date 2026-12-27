@@ -183,6 +183,7 @@ namespace LiberaFx.Unity
             LiberaGpuPool.Slot poolSlot = null;
             try
             {
+                if (next.SortMode != 0) LiberaGpuModules.ParticleSort.Load(); // here, not in the first frame that draws
                 nextSimulate = LiberaComputeClone.Of(simulateSource);
                 nextRender = LiberaComputeClone.Of(renderSource);
                 // #278: a batchable program lives in a slot of the shared pool of its content, else in buffers of its own.

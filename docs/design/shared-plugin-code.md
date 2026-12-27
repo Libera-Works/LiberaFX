@@ -197,8 +197,7 @@ work of the GPU nor the frame does is not known. Without a view nothing is sorte
 **Stop rule** (not reached). If the GPU time is worse, or the CPU time is worse by more than the noise, the general list is not built. Then Core gives only the order (kernel, resources, constants, groups),
 and each plugin goes on binding by hand.
 
-**Open before the list becomes public C ABI:** who names the kernels (a number from the manifest needs a rule for old plugins), how a plugin says "I could not make this buffer",
-one convention for matrices, and how long a list may live. Proposed: a list is one block of memory without pointers into Core, valid until the next frame.
+The questions that were open here for the C ABI are answered in §3.4.
 
 ### 3.2 What the sort costs in lines
 
@@ -230,6 +229,27 @@ command that is not in this table adds it here first. "Used today" is a search t
 | 6 | Lights, blur, distortion | a second kind of list: passes with our own shaders, render target slots, a texture of the scene as an input | in the plugins' raster code |
 
 Live instances in Godot (`LiberaFxGodotGpuLive`) need indirect groups as well. The read-back *call* stays in the plugin; Core says what is read, and what the words mean.
+
+### 3.4 The list in C, in Unity and in Godot
+
+**C ABI** (`liberafx/GpuWork.h`, open to change until the release candidate). One maker (`libera_gpu_work_create`) and one call a frame or camera, `libera_gpu_work_make`: in go the
+arrays of everything the engine asks for (`LiberaGpuWorkInputs`, today the sorts), out comes one list for all of them. A later feature is one more array in the inputs. The maker keeps its
+memory, so a frame like the one before allocates nothing, in Core and in C#.
+
+- *Names.* Modules, kernels, resources and constants are numbers: the module's from the header, the others by their place in `*.shader.json`. They are only added at the end. The shader SDK writes them for each plugin as
+  a source file (`modulePath`); an own engine finds them in the manifest of its shaders.
+- *Matrices* are row-major, columns Right, Up, Forward, Position.
+- *Life of a list:* until the next call with the same maker, or its release.
+- *A buffer that cannot be made* is the engine's error. The list is dropped, the renderer says so and draws nothing new; Core has no state that would have to go back.
+
+**Kept buffers.** What a buffer of the list held before does not matter, so an executor may keep it. `owner` (one renderer for one camera), module and slot name it, and a list has one such buffer for each name. Unity and
+Godot keep a set for each renderer: made at the size first asked for, made again at the next power of two when it is too small, freed with the renderer. Contents that a list brings are uploaded for every list.
+
+**Unity.** Dispatches at once (`ComputeShader.Dispatch`), in the callback before a camera draws, where they were before. A `CommandBuffer` would record each small dispatch and play it back in the same call. That is the same place in the built-in pipeline and in URP, so there is one way. All systems of a camera
+(#336) share one native call and one list. Buffers are bound when a kernel gets other ones, a constant is set when it differs from the dispatch before. The package's shader itself is used, not a copy for each system.
+
+**Godot.** One compute list on the `RenderingDevice` for each work list. Constants up to 128 bytes are push constants, larger ones a uniform buffer, as the shader SDK declares them. A barrier follows each dispatch whose results the
+next step reads, so one after each step. A uniform set is kept while its buffers are the same. **Compatibility** has no compute device: no list is asked for, nothing changes there.
 
 ## 4. Order
 

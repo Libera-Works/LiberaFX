@@ -18,6 +18,7 @@
 #include "liberafx/Collision.h"
 #include "liberafx/Renderer.h"
 #include "liberafx/Gpu.h"
+#include "liberafx/GpuWork.h"
 #include "liberafx/CustomNodes.h"
 #include "liberafx/Statistics.h"
 #include "liberafx/Live.h"

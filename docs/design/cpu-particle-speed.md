@@ -444,7 +444,7 @@ Unity reads the program through the C ABI (`liberafx/Renderer.h`): `libera_rende
 (`libera_cpu_sprite_gpu_pack`) and computes the bounds (`libera_cpu_sprite_gpu_position_box`, `_reach`, `_size_reach`).
 `LiberaFxCpuSpriteGpu` (`Render/LiberaFxCpuSpriteGpu.cs`) owns one CPU sprite's compute buffers and runs the shared
 kernels of the GPU particle runtime: `LiberaGpuRenderGraph.compute`, `LiberaGpuParticleSort.compute` (through
-`LiberaGpuParticleRuntime.RecordSort`, #226 Cells / Buckets over a Fixed box) and `LiberaGpuSpriteInstances.compute`
+`LiberaGpuWork`, #574; #226 Cells / Buckets over a Fixed box) and `LiberaGpuSpriteInstances.compute`
 with the CPU flag, into the same `_LiberaSpriteInstances` / `_LiberaSpriteCustom` buffers the CPU path uploads, so the
 renderer's submission draws them unchanged. `LiberaFxCpuParticleRenderInstance` reads the particles as before and calls
 it when the draw has a program (`LiberaFxCpuParticleRenderInstance.Gpu.cs`). The instances are in Unity world (the

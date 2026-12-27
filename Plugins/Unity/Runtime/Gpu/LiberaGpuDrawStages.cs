@@ -18,7 +18,8 @@ namespace LiberaFx.Unity
         // The Render Graph for camera. Alone for a renderer that has a chain of its own (a metaball), and for one that draws
         // into a Render Texture slot when slot is false, or into the scene when it is true.
         LiberaGpuStagedState EvaluateStage(Camera camera, Vector3 emitterPosition, bool slot);
-        // All passes of its sort, if it has one. In rough timings, taking turns pass by pass was not faster, so they stay together.
+        // Adds its sort, if it has one, to the list that LiberaGpuWork records for all systems together. In rough timings, taking turns
+        // pass by pass was not faster, so the passes of one sort stay together.
         void SortStage();
         void InstanceStage();
     }
@@ -72,12 +73,18 @@ namespace LiberaFx.Unity
                 return;
             }
             var ready = 0;
+            LiberaGpuWork.Clear(); // an exception may have left some
             foreach (var submission in group) submission.Evaluate(camera, slot);
             foreach (var submission in group)
             {
                 if (submission.Staged != LiberaGpuStagedState.Ready) continue;
                 ++ready;
                 submission.Sort();
+            }
+            try { LiberaGpuWork.Run(); }
+            catch (System.Exception)
+            {
+                foreach (var submission in group) submission.SortFailed();
             }
             foreach (var submission in group) submission.WriteInstances();
             if (ready > 1)

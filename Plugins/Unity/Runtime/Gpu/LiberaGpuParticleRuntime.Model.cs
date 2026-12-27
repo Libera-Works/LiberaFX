@@ -271,7 +271,7 @@ namespace LiberaFx.Unity
             modelKernel.SetBuffer(modelKernelIndex, ParticlesId, DrawParticles(state)); // #250
             modelKernel.SetInt(ParticleBaseId, DrawBase(state)); // #278
             // #168: instance i draws slot Order[i].y when sorted (MoreSlots.z).
-            modelKernel.SetBuffer(modelKernelIndex, OrderId, sortDone ? sortOrder : DispatchSort(state));
+            modelKernel.SetBuffer(modelKernelIndex, OrderId, sortDone ? SortOrder : DispatchSort(state));
             modelKernel.SetInts(ModelMoreSlotsId, gpuProgram.modelSlots[4], gpuProgram.modelSlots[5], IsSorted ? 1 : 0, 0);
             modelKernel.SetVectorArray(RowsId, modelRows);
             state.MarkSubmitted();

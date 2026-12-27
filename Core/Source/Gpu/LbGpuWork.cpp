@@ -70,6 +70,7 @@ auto append(std::vector<std::uint8_t>& data, const T* values, std::size_t bytes)
 auto resource(Builder& builder, const Resource& value) -> std::uint32_t
 {
     builder.resources.push_back(value);
+    builder.resources.back().owner = builder.owner;
     return static_cast<std::uint32_t>(builder.resources.size() - 1);
 }
 
@@ -136,6 +137,7 @@ void Builder::reset() noexcept
     bindings.clear();
     dispatches.clear();
     data.clear();
+    owner = 0;
 }
 
 auto Builder::view() const noexcept -> List

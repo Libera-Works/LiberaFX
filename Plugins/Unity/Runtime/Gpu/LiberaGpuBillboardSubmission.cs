@@ -102,6 +102,12 @@ namespace LiberaFx.Unity
             catch (Exception) { Staged = LiberaGpuStagedState.Alone; }
         }
 
+        // The list of all sorts was not recorded: each system sorts for itself in its callback, and reports the error.
+        internal void SortFailed()
+        {
+            if (Staged == LiberaGpuStagedState.Ready) Staged = LiberaGpuStagedState.Alone;
+        }
+
         internal void WriteInstances()
         {
             if (Staged != LiberaGpuStagedState.Ready) return;

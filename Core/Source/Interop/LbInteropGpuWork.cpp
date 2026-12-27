@@ -1,0 +1,127 @@
+// #574 the GPU work lists through the C ABI (liberafx/GpuWork.h).
+#include "LbInteropInternal.h"
+#include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbGpuWork.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <mutex>
+#include <new>
+#include <unordered_map>
+
+// The map lock guards the lookup of a handle only; a maker itself is used from one thread at a time.
+namespace interop_gpu_work_detail {
+namespace work = liberafx::gpu_work;
+
+// The records of a list are the C++ ones.
+#define LIBERA_SAME_FIELD(C, Cpp, field) (offsetof(C, field) == offsetof(Cpp, field))
+static_assert(sizeof(LiberaGpuWorkResource) == sizeof(work::Resource) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, external) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, stride) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, count) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, module) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, slot) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, dataOffset) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, dataSize) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, clear) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, owner) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, kind));
+static_assert(sizeof(LiberaGpuWorkDispatch) == sizeof(work::Dispatch) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, module) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, kernel) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, stage) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, step) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, bindings) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, constants) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, constantsSize) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, groups) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, indirect) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, indirectOffset));
+#undef LIBERA_SAME_FIELD
+static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
+static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort));
+
+std::mutex& makersMutex()
+{
+    static std::mutex mutex;
+    return mutex;
+}
+
+std::unordered_map<LiberaGpuWorkHandle, std::unique_ptr<work::Builder>>& makers()
+{
+    static std::unordered_map<LiberaGpuWorkHandle, std::unique_ptr<work::Builder>> map;
+    return map;
+}
+
+LiberaGpuWorkHandle nextMaker = 0;
+
+work::Builder* find(LiberaGpuWorkHandle handle)
+{
+    const std::lock_guard lock(makersMutex());
+    const auto found = makers().find(handle);
+    return found == makers().end() ? nullptr : found->second.get();
+}
+
+void addSort(work::Builder& builder, LiberaGpuWorkSort& sort)
+{
+    auto input = work::SortInput{};
+    input.count = sort.count;
+    input.particleBase = sort.particleBase;
+    input.particleLayout = sort.particleLayout;
+    input.outputStride = sort.outputStride;
+    input.positionSlot = sort.positionSlot;
+    input.mode = sort.mode;
+    input.method = sort.method;
+    input.resolution = sort.resolution;
+    input.hasBox = sort.hasBox;
+    std::copy(sort.view, sort.view + 16, input.view);
+    std::copy(sort.boxCentre, sort.boxCentre + 3, input.boxCenter);
+    std::copy(sort.boxExtent, sort.boxExtent + 3, input.boxExtent);
+    input.plan = sort.plan;
+    builder.owner = sort.owner;
+    sort.order = work::addParticleSort(builder, input, sort.particles, sort.outputs);
+}
+
+} // namespace interop_gpu_work_detail
+using namespace interop_gpu_work_detail;
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork)
+{
+    if (!outWork) return LIBERA_INVALID_ARGUMENT;
+    *outWork = 0;
+    try
+    {
+        auto maker = std::make_unique<work::Builder>();
+        const std::lock_guard lock(makersMutex());
+        const auto handle = ++nextMaker;
+        makers().emplace(handle, std::move(maker));
+        *outWork = handle;
+        return LIBERA_OK;
+    }
+    catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_release(LiberaGpuWorkHandle handle)
+{
+    const std::lock_guard lock(makersMutex());
+    return makers().erase(handle) ? LIBERA_OK : LIBERA_INVALID_HANDLE;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle, const LiberaGpuWorkInputs* inputs, LiberaGpuWorkList* outList)
+{
+    if (!outList || outList->structSize != sizeof(LiberaGpuWorkList)) return LIBERA_INVALID_ARGUMENT;
+    *outList = {};
+    outList->structSize = sizeof(LiberaGpuWorkList);
+    if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs) || (inputs->sortCount != 0 && !inputs->sorts)) return LIBERA_INVALID_ARGUMENT;
+    for (auto index = 0u; index < inputs->sortCount; ++index)
+        if (inputs->sorts[index].structSize != sizeof(LiberaGpuWorkSort)) return LIBERA_INVALID_ARGUMENT;
+    auto* builder = find(handle);
+    if (!builder) return LIBERA_INVALID_HANDLE;
+    builder->reset();
+    try
+    {
+        for (auto index = 0u; index < inputs->sortCount; ++index) addSort(*builder, inputs->sorts[index]);
+    }
+    catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
+    const auto list = builder->view();
+    outList->resourceCount = list.resourceCount;
+    outList->bindingCount = list.bindingCount;
+    outList->dispatchCount = list.dispatchCount;
+    outList->dataSize = list.dataSize;
+    outList->resources = reinterpret_cast<const LiberaGpuWorkResource*>(list.resources);
+    outList->bindings = list.bindings;
+    outList->dispatches = reinterpret_cast<const LiberaGpuWorkDispatch*>(list.dispatches);
+    outList->data = list.data;
+    return LIBERA_OK;
+}

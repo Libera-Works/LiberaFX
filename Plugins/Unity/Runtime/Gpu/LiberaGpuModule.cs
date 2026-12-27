@@ -1,0 +1,86 @@
+using System;
+using UnityEngine;
+
+namespace LiberaFx.Unity
+{
+    /// <summary>
+    /// A shader module as the executor of Core's work lists needs it (LiberaGpuWork): the names that a list gives as numbers. The shader SDK
+    /// writes one for each module (Modules/*.generated.cs).
+    /// </summary>
+    internal sealed class LiberaGpuModule
+    {
+        internal sealed class Constant
+        {
+            internal readonly int id, offset;
+            internal readonly bool isFloat;
+            // What the setters take; only one of them is made. A single number needs none.
+            internal readonly int[] ints;
+            internal readonly Vector4[] vectors;
+            internal readonly bool isArray;
+            internal readonly int words;
+
+            internal Constant(string name, bool isFloat, int offset, int bytes, bool isArray)
+            {
+                id = Shader.PropertyToID(name);
+                this.isFloat = isFloat;
+                this.offset = offset;
+                this.isArray = isArray;
+                words = bytes / 4;
+                if (words == 1) return;
+                if (isFloat) vectors = new Vector4[words / 4];
+                else ints = new int[words];
+            }
+        }
+
+        readonly string resource;
+        readonly string[] kernelNames;
+        internal ComputeShader shader; // null before Load
+        internal readonly int[] kernels; // of each kernel of the module, Unity's index
+        internal readonly int[] slots;
+        internal readonly Constant[] constants;
+        internal readonly int constantsSize;
+        // While a list is recorded: the bindings each kernel has (its first in the list, -1: none yet), and the constants set last.
+        internal readonly int[] bound;
+        internal readonly uint[] last;
+        internal bool fresh;
+
+        internal LiberaGpuModule(string resource, int constantsSize, string[] kernelNames, string[] slotNames, Constant[] constants)
+        {
+            this.resource = resource;
+            this.kernelNames = kernelNames;
+            this.constants = constants;
+            this.constantsSize = constantsSize;
+            kernels = new int[kernelNames.Length];
+            bound = new int[kernelNames.Length];
+            last = new uint[constantsSize / 4];
+            slots = Array.ConvertAll(slotNames, Shader.PropertyToID);
+        }
+
+        /// <summary>The package's own shader, not a copy (LiberaComputeClone): only the executor uses it, and each list sets everything.</summary>
+        internal ComputeShader Load()
+        {
+            if (shader) return shader;
+            var source = Resources.Load<ComputeShader>(resource);
+            if (!source) throw new InvalidOperationException("The shader " + resource + " is missing from Resources.");
+            LiberaComputeClone.Compile(source);
+            for (var index = 0; index < kernels.Length; ++index)
+            {
+                if (!source.HasKernel(kernelNames[index])) throw new InvalidOperationException($"The shader {resource} has no kernel {kernelNames[index]}.");
+                kernels[index] = source.FindKernel(kernelNames[index]);
+            }
+            return shader = source;
+        }
+    }
+
+    internal static partial class LiberaGpuModules
+    {
+        /// <summary>By the numbers of liberafx/GpuWork.h (LIBERA_GPU_WORK_MODULE_...).</summary>
+        internal static readonly LiberaGpuModule[] All;
+
+        // Here, after the fields of every part of this class are made.
+        static LiberaGpuModules()
+        {
+            All = new[] { ParticleSort };
+        }
+    }
+}

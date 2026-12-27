@@ -81,11 +81,15 @@ TArray<FRDGBufferRef, TInlineAllocator<8>> AddLiberaGpuWork(FRDGBuilder& graph, 
     TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile, ERHIFeatureLevel::Type featureLevel)
 {
     if (list.dispatchCount == 0) return {};
+    // Core and this executor are built together, so a list it cannot record is a mistake in the code.
+    for (auto index = 0u; index < list.resourceCount; ++index)
+        checkf(list.resources[index].kind == 0, TEXT("LIBERA FX: a GPU work list has a resource that this executor does not know."));
     const auto* shaders = GetGlobalShaderMap(featureLevel);
     auto buffers = FLiberaGpuWorkBuffers(graph, list, inputs);
     for (auto index = 0u; index < list.dispatchCount; ++index)
     {
         const auto& dispatch = list.dispatches[index];
+        checkf(dispatch.indirect == liberafx::gpu_work::kLbUnbound, TEXT("LIBERA FX: this executor of GPU work lists has no indirect dispatch."));
         const auto& module = ModuleOf(dispatch.module);
         check(dispatch.constantsSize == module.ConstantsSize);
         auto* parameters = static_cast<uint8*>(graph.Alloc(module.Stride, SHADER_PARAMETER_STRUCT_ALIGNMENT));

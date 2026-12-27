@@ -138,10 +138,16 @@ internal static partial class ShaderSdkTests
                 item.Module.Kernels.All(kernel => source.Content.Contains($"LIBERA_GPU_WORK_KERNEL({item.Module.Prefix}, {kernel.Name}, ", StringComparison.Ordinal)) &&
                 manifests.Single(entry => entry.Key.Contains("Unreal", StringComparison.Ordinal)).Value.Contains($"\"{source.Path}\"", StringComparison.Ordinal)),
             "Unreal's compute modules for work lists have one generated .cpp with every kernel, and the manifest lists it.");
-        var second = shaders.Where(item => item.Backend.Id == "unity" && item.Output.Sources.Count != 0).ToArray();
-        Require(second.Length == 1 && second[0].Module.Id == "gpu-particle" &&
+        var second = shaders.Where(item => item.Output.Sources.Any(source => source.Path.EndsWith(".compute", StringComparison.Ordinal))).ToArray();
+        Require(second.Length == 1 && second[0].Module.Id == "gpu-particle" && second[0].Backend.Id == "unity" &&
             second[0].Output.Sources.Single() is { Path: "Runtime/Resources/LiberaGpuParticleD3D12.compute" } dxc && dxc.Content == "#pragma use_dxc\n" + second[0].Output.Content,
             "Only Unity's GPU particle shader is written a second time, with the same text for the DXC compiler (#577).");
+        // The executors of work lists find a constant at the same place in both engines.
+        string Work(string backend) => shaders.Single(item => item.Module.Id == "gpu-particle-sort" && item.Backend.Id == backend).Output.Sources.Single().Content;
+        Require(Work("unity").Contains("new LiberaGpuModule(\"LiberaGpuParticleSort\", 80,", StringComparison.Ordinal) &&
+            Work("unity").Contains("new LiberaGpuModule.Constant(\"_Camera\", true, 48, 32, true)", StringComparison.Ordinal) &&
+            Work("unreal").Contains("LiberaGpuParticleSortCamera), 48, 32}", StringComparison.Ordinal) && Work("unreal").Contains("made.ConstantsSize = 80;", StringComparison.Ordinal),
+            "The module files of the sort name its constants at their offsets.");
         Require(Compatibility(root) == ShaderSdk.ShaderAbi, "SDK/compatibility.json records the same shader ABI.");
 
         var stale = ShaderGenerator.Write(root, shaders, verify: true);

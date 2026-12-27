@@ -70,7 +70,8 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
         return new(output.Path, text.ToString(), assembled.Bindings)
         {
             // A file of its own: Unity cannot limit the pragma to Direct3D 12, and on Direct3D 11 such a shader does nothing without an error.
-            Sources = output.Direct3D12Path is { } path ? [new(path, UseDxc + text)] : []
+            Sources = [.. output.Direct3D12Path is { } path ? [new ShaderSourceFile(path, UseDxc + text)] : Array.Empty<ShaderSourceFile>(),
+                .. output.ModulePath is { } names && profile == ShaderProfiles.Compute ? [new ShaderSourceFile(names, UnityShaderModule.Write(module, output, context))] : Array.Empty<ShaderSourceFile>()]
         };
     }
 

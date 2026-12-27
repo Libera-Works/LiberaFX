@@ -1392,6 +1392,9 @@
       "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticleSort.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuParticleSortModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",

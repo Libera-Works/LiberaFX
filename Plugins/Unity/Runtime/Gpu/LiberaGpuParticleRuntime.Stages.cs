@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
         void ILiberaGpuStagedDraw.SortStage()
         {
             using var consumer = resources.AcquireLegacyConsumer();
-            DispatchSort(consumer.Owner);
+            AddSort(consumer.Owner);
         }
 
         void ILiberaGpuStagedDraw.InstanceStage()

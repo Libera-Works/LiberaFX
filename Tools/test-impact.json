@@ -545,7 +545,7 @@
     {
       "name": "Generated Shader SDK outputs inside an engine (drift check)",
       "globs": [
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Modules/*.generated.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Modules/*.generated.cpp", "Plugins/Unity/Runtime/Gpu/Modules/*.generated.cs",
         "Plugins/*/**/LiberaShaders.manifest.json*",
         "Plugins/Unity/**/*.compute", "Plugins/Unity/**/*.shader", "Plugins/Unity/**/*.hlsl",
         "Plugins/Godot/shaders/**/*.gdshaderinc", "Plugins/Godot/src/Gpu/Shaders/**", "Plugins/Godot/src/**/Libera*Shad*.h",
@@ -633,7 +633,7 @@
     },
     {
       "name": "Unity's written-in struct sizes, compared with the C structs by a native test",
-      "globs": ["Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs", "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxVertexAnimation.cs", "Plugins/Unity/Runtime/Renderer/Light/*.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs", "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs", "Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs", "Plugins/Unity/Tests/InteropContractTests.cs", "Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs"],
+      "globs": ["Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeGpuWork.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs", "Plugins/Unity/Runtime/Gpu/LiberaGpuVerificationHost.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxVertexAnimation.cs", "Plugins/Unity/Runtime/Renderer/Light/*.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs", "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs", "Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs", "Plugins/Unity/Tests/InteropContractTests.cs", "Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs"],
       "suites": ["native-ctest"]
     },
     {
