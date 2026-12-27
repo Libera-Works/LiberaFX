@@ -478,7 +478,8 @@ Live editor connection
   and SHA-256 certificate fingerprint; neither is written into level assets.
   Add a Libera Editor Connection component to the host actor and set **Target**
   to its `ULiberaEffectComponent`. Set Host, Port (default 8766), AccessToken and
-  CertificateFingerprint, then call ConnectToEditor from Blueprint or C++. Use
+  CertificateFingerprint, then call ConnectToEditor from Blueprint or C++. It
+  returns at once: bIsConnected and Status say how the attempt ends. Use
   PIE or a running standalone game. The client uses /preview?protocol=3 with
   certificate-pinned TLS, authenticates before subscribing, and accepts compiled
   `.lfxp` packages, playback updates, `parameter_delta` edits and bounded
@@ -490,7 +491,8 @@ Live editor connection
   Invalid programs/compilation errors leave the last accepted effect intact.
   RequestSnapshot asks for a full resynchronization. DisconnectFromEditor closes
   the transport and restores the original asset (its prior instance state is
-  not restored). Reconnect explicitly after a transport failure.
+  not restored). A lost connection is tried again by itself, five times with
+  growing pauses, only with the same editor; never after DisconnectFromEditor.
   Editor restart changes the token/certificate. Pair the new values again.
   For UE on another machine/OS, switch on Edit > Settings > Servers > "Allow preview
   from other computers" in LIBERA FX (off by default: a connection is refused until

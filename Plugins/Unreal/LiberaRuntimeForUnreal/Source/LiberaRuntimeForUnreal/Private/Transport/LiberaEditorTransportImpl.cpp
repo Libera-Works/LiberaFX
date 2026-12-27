@@ -1,16 +1,24 @@
 #include "LiberaEditorTransportImpl.h"
 
+#include <utility>
 
-bool FLiberaEditorTransport::FImpl::enqueueReceived(TArray<uint8>&& message)
+bool FLiberaEditorTransport::FImpl::Deliver()
 {
-	auto lock = std::lock_guard<std::mutex>(Mutex);
-	if (!hasReceiveCapacity(static_cast<size_t>(message.Num())))
+	while (!Waiting.empty())
 	{
-		return false;
+		const auto& [bytes, isText] = Waiting.front();
+		const auto result = libera_live_preview_socket_received(Preview, Socket, bytes.GetData(), bytes.Num(), isText ? 1 : 0);
+		if (result == LIBERA_BUSY) return true;
+		if (result != LIBERA_OK) return false;
+		Waiting.pop_front();
 	}
-	QueuedBytes += static_cast<size_t>(message.Num());
-	ReceiveQueue.emplace_back(MoveTemp(message));
 	return true;
+}
+
+void FLiberaEditorTransport::FImpl::SetFailure(const TCHAR* Reason)
+{
+	if (!Failed.exchange(true) && !StopRequested.load())
+		UE_LOG(LogTemp, Display, TEXT("LIBERA FX preview connection ended: %s."), Reason);
 }
 
 void FLiberaEditorTransport::FImpl::CancelService()
@@ -19,42 +27,18 @@ void FLiberaEditorTransport::FImpl::CancelService()
 	std::lock_guard<std::mutex> Lock(ContextMutex);
 	if (DnsQuery)
 	{
+		// Its lock: the worker may be between its look at StopRequested and its wait.
+		std::lock_guard<std::mutex> QueryLock(DnsQuery->Mutex);
 		DnsQuery->Changed.notify_all();
 	}
-	if (lws_context* ActiveContext = Context.load())
-	{
-		lws_cancel_service(ActiveContext);
-	}
+	if (Context) lws_cancel_service(Context);
 #endif
 }
 
-bool FLiberaEditorTransport::FImpl::ParseFingerprint(const FString& Text, std::array<uint8, FingerprintBytes>& OutBytes)
+bool FLiberaEditorTransport::FImpl::HasOutgoing() const
 {
-	if (Text.Len() != FingerprintBytes * 2)
-	{
-		return false;
-	}
-
-	for (int32 Index = 0; Index < static_cast<int32>(FingerprintBytes); ++Index)
-	{
-		const TCHAR High = Text[Index * 2];
-		const TCHAR Low = Text[Index * 2 + 1];
-		if (!IsHex(High) || !IsHex(Low))
-		{
-			return false;
-		}
-
-		auto HexValue = [](TCHAR Character) -> uint8
-		{
-			if (Character >= TEXT('0') && Character <= TEXT('9'))
-			{
-				return static_cast<uint8>(Character - TEXT('0'));
-			}
-			return static_cast<uint8>((Character | 0x20) - TEXT('a') + 10);
-		};
-		OutBytes[Index] = static_cast<uint8>((HexValue(High) << 4) | HexValue(Low));
-	}
-	return true;
+	auto lock = std::lock_guard<std::mutex>(Mutex);
+	return !SendQueue.empty();
 }
 
 bool FLiberaEditorTransport::FImpl::IsValidHost(const FString& Value)
@@ -80,28 +64,28 @@ bool FLiberaEditorTransport::FImpl::IsValidHost(const FString& Value)
 	return true;
 }
 
-bool FLiberaEditorTransport::FImpl::IsValidToken(const FString& Value)
+#if LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL
+void FLiberaEditorTransport::FImpl::UpdateReceiveFlow(lws* socket, bool inReceiveCallback)
 {
-	if (Value.Len() != 64)
-	{
-		return false;
-	}
-	for (TCHAR Character : Value)
-	{
-		if (!((Character >= TEXT('0') && Character <= TEXT('9')) ||
-			(Character >= TEXT('A') && Character <= TEXT('F')) ||
-			(Character >= TEXT('a') && Character <= TEXT('f'))))
-		{
-			return false;
-		}
-	}
-	return true;
+	const auto pause = !Waiting.empty() && !StopRequested.load();
+	if (!socket || !Connected || pause == ReceivePaused.load()) return;
+	ReceivePaused.store(pause);
+	// Paused reads cannot consume PONGs; suspend only the established-socket heartbeat.
+	lws_set_timeout(socket, pause ? NO_PENDING_TIMEOUT : PENDING_TIMEOUT_WS_PONG_CHECK_SEND_PING, pause ? 0 : 5);
+	auto enable = pause ? 0 : 1;
+	if (!inReceiveCallback) enable |= LWS_RXFLOW_REASON_FLAG_PROCESS_NOW;
+	lws_rx_flow_control(socket, enable);
 }
 
-#if (LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL)
 bool FLiberaEditorTransport::FImpl::ResolveHost(std::string& OutAddress)
 {
-	FString ResolveName = Host;
+	auto* SocketSubsystem = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+	if (SocketSubsystem == nullptr)
+	{
+		SetFailure(TEXT("the platform has no sockets"));
+		return false;
+	}
+	auto ResolveName = FString(UTF8_TO_TCHAR(Host.c_str()));
 	if (ResolveName.StartsWith(TEXT("[")) && ResolveName.EndsWith(TEXT("]")))
 	{
 		ResolveName = ResolveName.Mid(1, ResolveName.Len() - 2);
@@ -117,15 +101,6 @@ bool FLiberaEditorTransport::FImpl::ResolveHost(std::string& OutAddress)
 	auto query = std::make_shared<FDnsQuery>();
 	{
 		auto lock = std::lock_guard<std::mutex>(ContextMutex);
-		if (DnsQuery)
-		{
-			auto queryLock = std::lock_guard<std::mutex>(DnsQuery->Mutex);
-			if (!DnsQuery->Complete)
-			{
-				SetFailure(TEXT("A previous DNS query is still pending"));
-				return false;
-			}
-		}
 		DnsQuery = query;
 	}
 	const auto service = FString::FromInt(Port);
@@ -156,248 +131,183 @@ bool FLiberaEditorTransport::FImpl::ResolveHost(std::string& OutAddress)
 	if (StopRequested.load()) { return false; }
 	if (!ready || query->Address.IsEmpty())
 	{
-		SetFailure(ready ? TEXT("DNS resolution failed") : TEXT("DNS resolution timed out"));
+		SetFailure(ready ? TEXT("the name of the computer was not found") : TEXT("asking for the name of the computer took too long"));
 		return false;
 	}
 	const auto encoded = FTCHARToUTF8(*query->Address);
 	OutAddress.assign(encoded.Get(), encoded.Length());
 	return true;
 }
-#endif
 
-#if (LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL)
-bool FLiberaEditorTransport::FImpl::VerifyCertificatePin(X509_STORE_CTX* StoreContext)
+bool FLiberaEditorTransport::FImpl::AcceptCertificate(X509* Certificate)
 {
-	if (StoreContext == nullptr)
+	const int32 DerSize = Certificate ? i2d_X509(Certificate, nullptr) : 0;
+	if (DerSize <= 0) return false;
+	std::vector<uint8_t> Der(static_cast<size_t>(DerSize));
+	unsigned char* DerCursor = Der.data();
+	return i2d_X509(Certificate, &DerCursor) == DerSize &&
+		libera_live_preview_check_certificate(Preview, Socket, Der.data(), Der.size(), AccessToken) == LIBERA_OK && AccessToken[0] != 0;
+}
+
+bool FLiberaEditorTransport::FImpl::VerifyCertificate(X509_STORE_CTX* StoreContext)
+{
+	// The editor's certificate is its own issuer: what counts is the certificate itself, at depth 0.
+	const auto accepted = StoreContext && (X509_STORE_CTX_get_error_depth(StoreContext) > 0
+		? AccessToken[0] != 0 : AcceptCertificate(X509_STORE_CTX_get_current_cert(StoreContext)));
+	if (!accepted)
 	{
-		SetFailure(TEXT("TLS certificate verification failed"));
+		SetFailure(TEXT("the certificate is not the one of the invited editor"));
 		return false;
 	}
-
-	const int32 Depth = X509_STORE_CTX_get_error_depth(StoreContext);
-	if (Depth > 0)
-	{
-		if (PinConfirmed.load())
-		{
-			X509_STORE_CTX_set_error(StoreContext, X509_V_OK);
-			return true;
-		}
-		SetFailure(TEXT("TLS certificate verification failed"));
-		return false;
-	}
-
-	X509* Certificate = X509_STORE_CTX_get_current_cert(StoreContext);
-	if (!IsCertificatePinMatch(Certificate, ExpectedFingerprint))
-	{
-		SetFailure(TEXT("TLS certificate pin mismatch"));
-		return false;
-	}
-
-	PinConfirmed.store(true);
 	X509_STORE_CTX_set_error(StoreContext, X509_V_OK);
 	return true;
 }
-#endif
 
-#if (LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL)
-int FLiberaEditorTransport::FImpl::WebSocketCallback(
-	struct lws* Wsi,
-	enum lws_callback_reasons Reason,
-	void* User,
-	void* In,
-	size_t Length)
+int FLiberaEditorTransport::FImpl::OpenSslVerifyCallback(int PreverifyOk, X509_STORE_CTX* StoreContext)
 {
-	(void)User;
-	FImpl* State = Wsi != nullptr
-		? static_cast<FImpl*>(lws_context_user(lws_get_context(Wsi)))
-		: nullptr;
-	if (State == nullptr)
-	{
-		return 1;
-	}
+	(void)PreverifyOk;
+	SSL* Ssl = static_cast<SSL*>(X509_STORE_CTX_get_ex_data(StoreContext, SSL_get_ex_data_X509_STORE_CTX_idx()));
+	SSL_CTX* SslContext = Ssl != nullptr ? SSL_get_SSL_CTX(Ssl) : nullptr;
+	auto* State = SslContext != nullptr ? static_cast<FImpl*>(SSL_CTX_get_app_data(SslContext)) : nullptr;
+	return State != nullptr && State->VerifyCertificate(StoreContext) ? 1 : 0;
+}
 
+int FLiberaEditorTransport::FImpl::Receive(lws* Wsi, void* In, size_t Length)
+{
+	if (lws_is_first_fragment(Wsi))
+	{
+		CurrentMessage.Reset();
+		CurrentMessageIsText = lws_frame_is_binary(Wsi) == 0;
+	}
+	if (Length > 0) CurrentMessage.Append(static_cast<const uint8*>(In), static_cast<int32>(Length));
+	if (static_cast<uint64>(CurrentMessage.Num()) > MaximumMessage || (CurrentMessageIsText && CurrentMessage.Num() > 0))
+	{
+		// The library refuses it and says so; the rest of it is not read.
+		libera_live_preview_socket_received(Preview, Socket, CurrentMessage.GetData(), CurrentMessage.Num(), CurrentMessageIsText ? 1 : 0);
+		SetFailure(CurrentMessageIsText ? TEXT("the editor sent text") : TEXT("a message is too large"));
+		return -1;
+	}
+	if (lws_is_final_fragment(Wsi) && lws_remaining_packet_payload(Wsi) == 0)
+	{
+		Waiting.emplace_back(MoveTemp(CurrentMessage), CurrentMessageIsText);
+		CurrentMessage.Reset();
+		if (!Deliver() || Waiting.size() > MaxWaiting)
+		{
+			SetFailure(TEXT("a message was refused"));
+			return -1;
+		}
+		UpdateReceiveFlow(Wsi, true);
+	}
+	return 0;
+}
+
+int FLiberaEditorTransport::FImpl::Write(lws* Wsi)
+{
+	auto message = std::string{};
+	{
+		auto lock = std::lock_guard<std::mutex>(Mutex);
+		if (SendQueue.empty()) return 0;
+		message = std::move(SendQueue.front());
+		SendBytes -= message.size();
+		SendQueue.pop_front();
+	}
+	auto buffer = std::vector<unsigned char>(LWS_PRE + message.size());
+	std::memcpy(buffer.data() + LWS_PRE, message.data(), message.size());
+	if (lws_write(Wsi, buffer.data() + LWS_PRE, message.size(), LWS_WRITE_TEXT) != static_cast<int>(message.size()))
+	{
+		SetFailure(TEXT("an answer could not be sent"));
+		return -1;
+	}
+	if (HasOutgoing()) lws_callback_on_writable(Wsi);
+	return 0;
+}
+
+int FLiberaEditorTransport::FImpl::WebSocketCallback(lws* Wsi, enum lws_callback_reasons Reason, void* User, void* In, size_t Length)
+{
+	FImpl* State = Wsi != nullptr ? static_cast<FImpl*>(lws_context_user(lws_get_context(Wsi))) : nullptr;
+	if (State == nullptr) return 1;
+	const auto stopped = [State, Wsi]
+	{
+		if (!State->StopRequested.load()) return false;
+		lws_close_reason(Wsi, LWS_CLOSE_STATUS_NORMAL, nullptr, 0);
+		State->CloseSent = true;
+		return true;
+	};
 	switch (Reason)
 	{
 	case LWS_CALLBACK_OPENSSL_PERFORM_SERVER_CERT_VERIFICATION:
-	{
-		auto* StoreContext = static_cast<X509_STORE_CTX*>(User);
-		if (!State->VerifyCertificatePin(StoreContext))
-		{
-			return 1;
-		}
-		return 0;
-	}
+		return State->VerifyCertificate(static_cast<X509_STORE_CTX*>(User)) ? 0 : 1;
 	case LWS_CALLBACK_CLIENT_APPEND_HANDSHAKE_HEADER:
 	{
-		if (!State->PinConfirmed.load())
+		if (State->AccessToken[0] == 0)
 		{
-			State->SetFailure(TEXT("TLS certificate pin was not verified"));
+			State->SetFailure(TEXT("the certificate was not checked"));
 			return 1;
 		}
-
-		bool Expected = false;
-		if (!State->AuthHeaderAdded.compare_exchange_strong(Expected, true))
+		if (std::exchange(State->AuthHeaderAdded, true))
 		{
-			State->SetFailure(TEXT("Redirects are not allowed"));
+			State->SetFailure(TEXT("redirects are not allowed"));
 			return 1;
 		}
-
 		auto** HeaderPosition = static_cast<unsigned char**>(In);
-		const auto* HeaderName = reinterpret_cast<const unsigned char*>("X-LiberaFx-Preview-Token:");
-		const FTCHARToUTF8 EncodedToken(*State->AccessToken);
-		const auto* HeaderValue = reinterpret_cast<const unsigned char*>(EncodedToken.Get());
-		const size_t HeaderValueLength = static_cast<size_t>(EncodedToken.Length());
 		if (HeaderPosition == nullptr || *HeaderPosition == nullptr ||
-			lws_add_http_header_by_name(Wsi, HeaderName, HeaderValue, static_cast<int>(HeaderValueLength), HeaderPosition,
+			lws_add_http_header_by_name(Wsi, reinterpret_cast<const unsigned char*>("X-LiberaFx-Preview-Token:"),
+				reinterpret_cast<const unsigned char*>(State->AccessToken), static_cast<int>(std::strlen(State->AccessToken)), HeaderPosition,
 				*HeaderPosition + Length) != 0)
 		{
-			State->SetFailure(TEXT("Could not prepare the authenticated handshake"));
+			State->SetFailure(TEXT("the handshake could not be prepared"));
 			return 1;
 		}
 		return 0;
 	}
 	case LWS_CALLBACK_CLIENT_FILTER_PRE_ESTABLISH:
-		if (!State->PinConfirmed.load() || !State->AuthHeaderAdded.load())
-		{
-			State->SetFailure(TEXT("TLS authentication was not confirmed"));
-			return 1;
-		}
-		return 0;
 	case LWS_CALLBACK_CLIENT_ESTABLISHED:
-		if (!State->PinConfirmed.load() || !State->AuthHeaderAdded.load())
+		if (State->AccessToken[0] == 0 || !State->AuthHeaderAdded)
 		{
-			State->SetFailure(TEXT("TLS authentication was not confirmed"));
+			State->SetFailure(TEXT("the certificate was not checked"));
 			return 1;
 		}
-		State->Connected.store(true);
-		State->SetStatus(TEXT("Connected"));
+		if (Reason == LWS_CALLBACK_CLIENT_FILTER_PRE_ESTABLISH) return 0;
+		if (libera_live_preview_socket_opened(State->Preview, State->Socket) != LIBERA_OK)
+		{
+			State->SetFailure(TEXT("it is no longer wanted"));
+			return -1;
+		}
+		State->Connected = true;
 		return 0;
 	case LWS_CALLBACK_CLIENT_RECEIVE:
-	{
-		if (State->StopRequested.load())
-		{
-			lws_close_reason(Wsi, LWS_CLOSE_STATUS_NORMAL, nullptr, 0);
-			State->CloseSent.store(true);
-			return -1;
-		}
-		if (lws_is_first_fragment(Wsi))
-		{
-			State->CurrentMessage.Reset();
-			State->CurrentMessageIsBinary = lws_frame_is_binary(Wsi) != 0;
-			if (!State->CurrentMessageIsBinary)
-			{
-				State->SetFailure(TEXT("Text messages are not accepted"));
-				return -1;
-			}
-		}
-
-		if (!State->CurrentMessageIsBinary ||
-			Length > MaxMessageBytes - static_cast<size_t>(State->CurrentMessage.Num()))
-		{
-			State->SetFailure(TEXT("Incoming message limit exceeded"));
-			return -1;
-		}
-
-		{
-			std::lock_guard<std::mutex> Lock(State->Mutex);
-			if (!State->hasReceiveCapacity(static_cast<size_t>(State->CurrentMessage.Num()) + Length))
-			{
-				State->Status = TEXT("Receive flow-control budget exceeded");
-				State->Failed.store(true);
-				State->StateChanged.notify_all();
-				return -1;
-			}
-		}
-
-		if (Length > 0)
-		{
-			const auto* Bytes = static_cast<const uint8_t*>(In);
-			State->CurrentMessage.Append(Bytes, static_cast<int32>(Length));
-		}
-
-		if (lws_is_final_fragment(Wsi) && lws_remaining_packet_payload(Wsi) == 0)
-		{
-			if (!State->enqueueReceived(MoveTemp(State->CurrentMessage)))
-			{
-				State->SetFailure(TEXT("Receive flow-control budget exceeded"));
-				return -1;
-			}
-			State->CurrentMessage.Reset();
-			State->updateReceiveFlow(Wsi, true);
-		}
-		return 0;
-	}
+		return stopped() ? -1 : State->Receive(Wsi, In, Length);
 	case LWS_CALLBACK_CLIENT_WRITEABLE:
-	{
-		if (State->StopRequested.load())
-		{
-			lws_close_reason(Wsi, LWS_CLOSE_STATUS_NORMAL, nullptr, 0);
-			State->CloseSent.store(true);
-			return -1;
-		}
-
-		static constexpr char ResyncMessage[] = "{\"type\":\"resync\"}";
-		auto message = TArray<uint8>{};
-		if (State->ResyncRequested.exchange(false))
-			message.Append(reinterpret_cast<const uint8*>(ResyncMessage), sizeof(ResyncMessage) - 1);
-		else
-		{
-			auto lock = std::lock_guard<std::mutex>(State->Mutex);
-			if (State->SendQueue.empty()) return 0;
-			message = MoveTemp(State->SendQueue.front());
-			State->SendBytes -= message.Num();
-			State->SendQueue.pop_front();
-		}
-		auto buffer = std::vector<unsigned char>(LWS_PRE + message.Num());
-		std::memcpy(buffer.data() + LWS_PRE, message.GetData(), message.Num());
-		auto written = lws_write(Wsi, buffer.data() + LWS_PRE, message.Num(), LWS_WRITE_TEXT);
-		if (written != message.Num())
-		{
-			State->SetFailure(TEXT("Could not send preview feedback"));
-			return -1;
-		}
-		if (State->HasOutgoing()) lws_callback_on_writable(Wsi);
-		return 0;
-	}
+		return stopped() ? -1 : State->Write(Wsi);
 	case LWS_CALLBACK_CLIENT_CONNECTION_ERROR:
-		if (!State->StopRequested.load() && !State->Failed.load())
-		{
-			State->SetFailure(TEXT("Connection failed"));
-		}
-		State->Connected.store(false);
+		State->SetFailure(TEXT("the editor could not be reached"));
+		State->Connected = false;
 		return 0;
 	case LWS_CALLBACK_CLIENT_CLOSED:
-		State->Connected.store(false);
-		if (!State->StopRequested.load() && !State->Failed.load())
-		{
-			State->SetFailure(TEXT("Disconnected"));
-		}
+		State->SetFailure(TEXT("the editor closed it"));
+		State->Connected = false;
 		return 0;
 	default:
 		return 0;
 	}
 }
-#endif
 
-#if (LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL)
 void FLiberaEditorTransport::FImpl::Run()
 {
-	FTCHARToUTF8 HostUtf8(*Host);
-	const std::string HostName(HostUtf8.Get(), HostUtf8.Length());
+	Connect();
+	libera_live_preview_socket_closed(Preview, Socket);
+	Over.store(true);
+}
+
+void FLiberaEditorTransport::FImpl::Connect()
+{
 	std::string NumericAddress;
-	if (!ResolveHost(NumericAddress))
-	{
-		if (StopRequested.load())
-		{
-			SetStatus(TEXT("Stopped"));
-		}
-		return;
-	}
+	if (!ResolveHost(NumericAddress)) return;
 
 	SSL_CTX* SslContext = SSL_CTX_new(TLS_client_method());
 	if (SslContext == nullptr)
 	{
-		SetFailure(TEXT("Could not initialize TLS"));
+		SetFailure(TEXT("TLS could not start"));
 		return;
 	}
 
@@ -405,7 +315,7 @@ void FLiberaEditorTransport::FImpl::Run()
 	if (SSL_CTX_set_min_proto_version(SslContext, TLS1_2_VERSION) != 1)
 	{
 		SSL_CTX_free(SslContext);
-		SetFailure(TEXT("Could not configure TLS"));
+		SetFailure(TEXT("TLS could not start"));
 		return;
 	}
 	SSL_CTX_set_verify(SslContext, SSL_VERIFY_PEER, OpenSslVerifyCallback);
@@ -428,23 +338,12 @@ void FLiberaEditorTransport::FImpl::Run()
 	if (NewContext == nullptr)
 	{
 		SSL_CTX_free(SslContext);
-		SetFailure(TEXT("Could not initialize secure WebSocket transport"));
+		SetFailure(TEXT("the WebSocket could not start"));
 		return;
 	}
 	{
 		std::lock_guard<std::mutex> Lock(ContextMutex);
-		Context.store(NewContext);
-	}
-	if (StopRequested.load())
-	{
-		{
-			std::lock_guard<std::mutex> Lock(ContextMutex);
-			Context.store(nullptr);
-		}
-		lws_context_destroy(NewContext);
-		SSL_CTX_free(SslContext);
-		SetStatus(TEXT("Stopped"));
-		return;
+		Context = NewContext;
 	}
 
 	lws_client_connect_info ConnectInfo{};
@@ -452,72 +351,44 @@ void FLiberaEditorTransport::FImpl::Run()
 	ConnectInfo.address = NumericAddress.c_str();
 	ConnectInfo.port = Port;
 	ConnectInfo.ssl_connection = LCCSCF_USE_SSL | LCCSCF_SKIP_SERVER_CERT_HOSTNAME_CHECK;
-	ConnectInfo.path = PackagePreview ? "/preview?protocol=3&unrealPackagePreview=1" : "/preview?protocol=3";
-	ConnectInfo.host = HostName.c_str();
+	ConnectInfo.path = Path.c_str();
+	ConnectInfo.host = Host.c_str();
 	ConnectInfo.protocol = nullptr;
 	ConnectInfo.ietf_version_or_minus_one = -1;
 	ConnectInfo.pwsi = &WebSocket;
 	ConnectInfo.local_protocol_name = Protocols[0].name;
-
-	lws* InitialSocket = lws_client_connect_via_info(&ConnectInfo);
-	if (InitialSocket == nullptr)
-	{
-		SetFailure(TEXT("Connection failed"));
-	}
+	if (!StopRequested.load() && lws_client_connect_via_info(&ConnectInfo) == nullptr) SetFailure(TEXT("the editor could not be reached"));
 
 	auto CloseDeadline = (std::chrono::steady_clock::time_point::max)();
 	while (!Failed.load())
 	{
-		updateReceiveFlow(WebSocket, false);
+		if (!Deliver())
+		{
+			SetFailure(TEXT("a message was refused"));
+			break;
+		}
+		UpdateReceiveFlow(WebSocket, false);
 		// Receiving a frame may rearm LWS's heartbeat after its application callback.
-		if (ReceivePaused && Connected.load() && WebSocket)
+		if (ReceivePaused.load() && Connected && WebSocket)
 			lws_set_timeout(WebSocket, NO_PENDING_TIMEOUT, 0);
 		if (StopRequested.load())
 		{
 			if (CloseDeadline == (std::chrono::steady_clock::time_point::max)())
-			{
 				CloseDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-			}
-			if (!Connected.load() || WebSocket == nullptr || std::chrono::steady_clock::now() >= CloseDeadline)
-			{
-				break;
-			}
-			if (!CloseSent.load())
-			{
-				lws_callback_on_writable(WebSocket);
-			}
+			if (!Connected || WebSocket == nullptr || std::chrono::steady_clock::now() >= CloseDeadline) break;
+			if (!CloseSent) lws_callback_on_writable(WebSocket);
 			// Keep the existing bounded close deadline serviced even with RX suspended.
 			lws_set_timer_usecs(WebSocket, 100000);
 		}
-		else if ((ResyncRequested.load() || HasOutgoing()) && Connected.load() && WebSocket != nullptr)
-		{
-			lws_callback_on_writable(WebSocket);
-		}
-		if (lws_service(NewContext, 100) < 0 && !StopRequested.load())
-		{
-			SetFailure(TEXT("Connection failed"));
-			break;
-		}
-		if (StopRequested.load() && CloseSent.load() && !Connected.load())
-		{
-			break;
-		}
+		else if (Connected && WebSocket != nullptr && HasOutgoing()) lws_callback_on_writable(WebSocket);
+		if (lws_service(NewContext, 100) < 0) SetFailure(TEXT("the WebSocket stopped"));
 	}
 
-	Connected.store(false);
 	{
 		std::lock_guard<std::mutex> Lock(ContextMutex);
-		Context.store(nullptr);
+		Context = nullptr;
 	}
 	lws_context_destroy(NewContext);
 	SSL_CTX_free(SslContext);
-	if (StopRequested.load())
-	{
-		SetStatus(TEXT("Stopped"));
-	}
-	else if (!Failed.load())
-	{
-		SetStatus(TEXT("Disconnected"));
-	}
 }
 #endif

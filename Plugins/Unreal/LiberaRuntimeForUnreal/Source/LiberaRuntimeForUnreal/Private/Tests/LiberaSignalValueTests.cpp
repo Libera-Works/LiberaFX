@@ -115,20 +115,18 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
     auto rejected = 0;
     for (auto index = 0; index < 1000; ++index)
         if (component->SendSignalFloat(TEXT("ping"), 1.0) != ELiberaRuntimeResult::Ok) ++rejected;
-    auto statistics = FString{};
-    TestTrue(TEXT("The statistics message is built"),
-        LiberaBuildPreviewStatistics({component}, 7, statistics));
     TestTrue(TEXT("Some firings past the limit were dropped"), rejected > 0);
-    TestTrue(TEXT("The message names its type and program"),
-        statistics.StartsWith(TEXT("{\"type\":\"statistics\",\"programSequence\":7,\"counters\":{")));
-    TestTrue(TEXT("The message counts the dropped firings: ") + statistics,
-        statistics.Contains(FString::Printf(TEXT("\"signalValueRejects\":%d"), rejected)));
-    const auto limitKey = FString(TEXT("\"limits\":{\"signalValuesPerFrame\":"));
-    const auto limitAt = statistics.Find(limitKey);
-    const auto limit = limitAt >= 0 ? FCString::Atoi(*statistics.Mid(limitAt + limitKey.Len())) : 0;
-    TestTrue(TEXT("The message carries the per-frame limit, which the accepted firings stay within: ") + statistics,
+    auto statistics = FLiberaPreviewStatistics{};
+    statistics.Read({component});
+    const auto& view = statistics.View;
+    const auto* counter = MakeArrayView(view.counters, static_cast<int32>(view.counterCount))
+        .FindByPredicate([](const auto& item) { return FCStringAnsi::Strcmp(item.id, "signalValueRejects") == 0; });
+    TestTrue(TEXT("The editor gets the count of the dropped firings"), view.playing == 1 && counter && counter->value == uint64(rejected));
+    const auto limit = static_cast<int32>(view.signalValuesPerFrame);
+    TestTrue(TEXT("And the per-frame limit, which the accepted firings stay within"),
         limit > 0 && 1000 - rejected <= limit && 1000 - rejected >= limit - 4);
-    TestTrue(TEXT("#352: the message counts the sent Output Signals: ") + statistics, statistics.Contains(TEXT("\"effects\":[{\"signals\":[{\"node\":\"")));
+    const auto report = [&view] { return view.reportCount == 1 ? FString(UTF8_TO_TCHAR(view.reports[0])) : FString{}; };
+    TestTrue(TEXT("#352: the sent Output Signals are counted: ") + report(), report().StartsWith(TEXT("{\"signals\":[{\"node\":\"")));
 
     // #445: an effect that divides by 0 after half a second stops, and the message names the node.
     auto failingBytes = TArray<uint8>{};
@@ -148,9 +146,9 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
         component->TickComponent(1.0f / 64, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 64);
     }
-    TestTrue(TEXT("The statistics message is built after the error"), LiberaBuildPreviewStatistics({component}, 8, statistics));
-    TestTrue(FString::Printf(TEXT("The error names %s: %s"), *wrong, *statistics),
-        statistics.Contains(TEXT("\"effects\":[{\"failure\":{\"result\":9,\"nodes\":[\"") + wrong));
+    statistics.Read({component});
+    TestTrue(FString::Printf(TEXT("The error names %s: %s"), *wrong, *report()),
+        report().StartsWith(TEXT("{\"failure\":{\"result\":9,\"nodes\":[\"") + wrong));
     return finish(true);
 }
 

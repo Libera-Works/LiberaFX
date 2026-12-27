@@ -66,6 +66,8 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Libera Editor")
     FOnLiberaPreviewUpdated OnPreviewProgramChanged;
 
+    /** Starts to connect with Host, Port, AccessToken and CertificateFingerprint, and returns at once: bIsConnected and Status say how
+        it ends. False when it could not start. A connection that is lost later is tried again a few times by itself. */
     UFUNCTION(BlueprintCallable, Category = "Libera Editor")
     bool ConnectToEditor();
 
@@ -75,13 +77,23 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Editor")
     void RequestSnapshot();
 
+    /** Finds the LIBERA FX editor of this PC and connects when there is one; for several, GetFoundEditors and SelectEditor. */
+    bool FindEditor(const FString& testPipe = FString{});
+    /** Connects with the text that LIBERA FX copies in its Connections window. */
+    bool ConnectWithInvitation(const FString& invitation);
+    TArray<FString> GetFoundEditors() const;
+    bool SelectEditor(const FString& pipeName);
+    bool IsSearching() const;
+    /** Searches, connects, is connected, or waits to connect again. */
+    bool IsActive() const { return State.IsValid(); }
+
     virtual void TickComponent(float deltaTime, ELevelTick tickType, FActorComponentTickFunction* tickFunction) override;
     virtual void BeginDestroy() override;
 
 #if WITH_DEV_AUTOMATION_TESTS
     // Tests drive the package preview without a socket: frames go straight in and TickComponent evaluates them.
     bool BeginPreviewForTest();
-    bool ApplyMessageForTest(TConstArrayView<uint8> message) { return ApplyMessage(message); }
+    bool ApplyMessageForTest(TConstArrayView<uint8> message);
     // #179 the previewed effect (index 0) and its preview motion copies.
     int32 PreviewInstanceCountForTest() const;
     ULiberaEffectComponent* PreviewInstanceForTest(int32 index) const;
@@ -89,12 +101,13 @@ public:
     virtual void OnUnregister() override;
 
 protected:
-    void BeginSharedPreview();
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
 
 private:
-    bool ApplyMessage(TConstArrayView<uint8> message);
+    friend struct FLiberaEditorConnectionState;
+    bool BeginConnection();
+    bool ReadConnectionStatus();
     void CloseConnection(bool restoreEffect);
     TSharedPtr<FLiberaEditorConnectionState, ESPMode::NotThreadSafe> State;
     FGuid ViewerId = FGuid::NewGuid();

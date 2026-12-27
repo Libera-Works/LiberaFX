@@ -6043,10 +6043,8 @@
         "dotnet": ["--preview-pictures", "--preview-protocol", "--game-io", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
         "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_preview_trust_tests", "liberafx_preview_discovery_tests", "liberafx_preview_editor_name_tests", "liberafx_preview_session_tests", "liberafx_prepared_execution_tests", "liberafx_prepared_execution_fixture_tests", "liberafx_live_preview_fixture_tests"],
         "unreal": [
-          "Libera.Editor.Preview.ConnectionInvitation",
           "Libera.Editor.Preview.DeferredTabRestoration",
           "Libera.Editor.Preview.EmptySceneAndDeferredConnection",
-          "Libera.Editor.Preview.LocalDiscovery",
           "Libera.Editor.Preview.MenuShowLifecycle",
           "Libera.Editor.Preview.NativeCameraNavigation",
           "Libera.Editor.Preview.ProfileRestart",
@@ -6054,7 +6052,6 @@
           "Libera.Runtime.EditorConnection.PreviewMotionInstances",
           "Libera.Runtime.EditorConnection.PreviewMotionWorldFields",
           "Libera.Runtime.EditorConnection.PreviewWarmup",
-          "Libera.Runtime.EditorTransport.ReceiveQueueBurst",
           "Libera.Runtime.EditorTransport.Validation"
         ],
         "godot": ["preview_pictures_smoke", "package_preview_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],

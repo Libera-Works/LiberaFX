@@ -1,9 +1,8 @@
-// FLiberaEditorTransport::FImpl (private): TLS socket, framing, queues and the worker thread.
+// FLiberaEditorTransport::FImpl (private): TLS socket, send queue and the worker thread.
 // Methods are in LiberaEditorTransportImpl.cpp.
 #pragma once
 #include "LiberaEditorTransport.h"
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -55,92 +54,46 @@ THIRD_PARTY_INCLUDES_END
 #pragma pop_macro("UI")
 #endif
 
-#if LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL
-namespace LiberaEditorTransportDetail
-{
-	inline bool IsCertificatePinMatch(X509* Certificate, const std::array<uint8, 32>& ExpectedFingerprint)
-	{
-		if (Certificate == nullptr)
-		{
-			return false;
-		}
-
-		const int32 DerSize = i2d_X509(Certificate, nullptr);
-		if (DerSize <= 0)
-		{
-			return false;
-		}
-
-		std::vector<uint8_t> Der(static_cast<size_t>(DerSize));
-		unsigned char* DerCursor = Der.data();
-		if (i2d_X509(Certificate, &DerCursor) != DerSize)
-		{
-			return false;
-		}
-
-		std::array<uint8, 32> ActualFingerprint{};
-		if (SHA256(Der.data(), Der.size(), ActualFingerprint.data()) == nullptr)
-		{
-			return false;
-		}
-		return CRYPTO_memcmp(ActualFingerprint.data(), ExpectedFingerprint.data(), ActualFingerprint.size()) == 0;
-	}
-}
-using namespace LiberaEditorTransportDetail;
-#endif
-
 struct FLiberaEditorTransport::FImpl
 {
-	static constexpr size_t FingerprintBytes = 32;
-	static constexpr size_t MaxMessageBytes = 128ull * 1024ull * 1024ull + 48ull;
-	static constexpr size_t MaxQueuedMessages = 64;
-	static constexpr size_t MaxQueuedBytes = 256ull * 1024ull * 1024ull;
 	static constexpr unsigned int DnsTimeoutSeconds = 5;
 	static constexpr unsigned int ConnectTimeoutSeconds = 10;
+	static constexpr int32 MaxTextBytes = 1024 * 1024;
+	static constexpr size_t MaxSendBytes = 4 * 1024 * 1024; // for answers; twice as much for the library
+	static constexpr size_t MaxSendMessages = 32;
+	static constexpr size_t MaxWaiting = 64;
+
+	const LiberaLivePreviewHandle Preview;
+	const uint64 Socket;
+	std::string Host, Path;
+	uint16 Port = 0;
 
 	mutable std::mutex Mutex;
-	std::condition_variable StateChanged;
-	std::deque<TArray<uint8>> ReceiveQueue;
-	std::deque<TArray<uint8>> SendQueue;
+	std::deque<std::string> SendQueue; // guarded by Mutex
 	size_t SendBytes = 0;
-	size_t QueuedBytes = 0;
-	FString Status = TEXT("Stopped");
 	std::atomic<bool> StopRequested{false};
 	std::atomic<bool> Failed{false};
-	std::atomic<bool> Connected{false};
-	std::atomic<bool> PinConfirmed{false};
-	bool PackagePreview = false;
-	std::atomic<bool> AuthHeaderAdded{false};
-	std::atomic<bool> ResyncRequested{false};
-	std::atomic<bool> CloseSent{false};
-	std::mutex ContextMutex;
+	std::atomic<bool> Over{true};
+	std::atomic<bool> ReceivePaused{false};
 	std::thread Worker;
 
-	FString Host;
-	uint16 Port = 8766;
-	FString AccessToken;
-	std::array<uint8, FingerprintBytes> ExpectedFingerprint{};
+	// The worker's own.
+	char AccessToken[65] = {}; // empty until the library accepted the certificate
+	bool AuthHeaderAdded = false;
+	bool Connected = false;
+	bool CloseSent = false;
 	TArray<uint8> CurrentMessage;
-	bool CurrentMessageIsBinary = false;
-	bool ReceivePaused = false;
+	bool CurrentMessageIsText = false;
+	std::deque<std::pair<TArray<uint8>, bool>> Waiting; // whole messages that the library had no room for
 
-	bool hasReceiveCapacity(size_t additionalBytes) const
-	{
-		return ReceiveQueue.size() < MaxQueuedMessages && QueuedBytes <= MaxQueuedBytes &&
-			additionalBytes <= MaxQueuedBytes - QueuedBytes;
-	}
+	FImpl(LiberaLivePreviewHandle preview, uint64 socket) : Preview(preview), Socket(socket) {}
 
-	bool enqueueReceived(TArray<uint8>&& message);
-
-	bool updateReceivePaused()
-	{
-		auto lock = std::lock_guard<std::mutex>(Mutex);
-		// Reserve one complete, maximum-size message before permitting its first fragment.
-		auto pause = !StopRequested.load() && !hasReceiveCapacity(MaxMessageBytes);
-		if (pause == ReceivePaused) return false;
-		ReceivePaused = pause;
-		return true;
-	}
+	/// Gives the library what it takes. False: it refused, and the connection must end.
+	bool Deliver();
+	void SetFailure(const TCHAR* Reason);
+	void CancelService();
+	bool HasOutgoing() const;
+	static bool IsValidHost(const FString& Value);
 
 #if LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL
 	struct FDnsQuery
@@ -150,89 +103,21 @@ struct FLiberaEditorTransport::FImpl
 		bool Complete = false;
 		FString Address;
 	};
-	ISocketSubsystem* SocketSubsystem = nullptr;
+	std::mutex ContextMutex;
 	std::shared_ptr<FDnsQuery> DnsQuery;
-	std::atomic<lws_context*> Context{nullptr};
-	lws* WebSocket = nullptr;
+	lws_context* Context = nullptr;
+	lws* WebSocket = nullptr; // the worker's own
 
-	void updateReceiveFlow(lws* socket, bool inReceiveCallback)
-	{
-		if (!socket || !Connected.load() || !updateReceivePaused()) return;
-		// Paused reads cannot consume PONGs; suspend only the established-socket heartbeat.
-		lws_set_timeout(socket, ReceivePaused ? NO_PENDING_TIMEOUT : PENDING_TIMEOUT_WS_PONG_CHECK_SEND_PING,
-			ReceivePaused ? 0 : 5);
-		auto enable = ReceivePaused ? 0 : 1;
-		if (!inReceiveCallback) enable |= LWS_RXFLOW_REASON_FLAG_PROCESS_NOW;
-		lws_rx_flow_control(socket, enable);
-	}
-#endif
-
-	void SetStatus(const TCHAR* NewStatus)
-	{
-		{
-			std::lock_guard<std::mutex> Lock(Mutex);
-			Status = NewStatus;
-		}
-		StateChanged.notify_all();
-	}
-
-	void SetFailure(const TCHAR* NewStatus)
-	{
-		bool Expected = false;
-		if (Failed.compare_exchange_strong(Expected, true))
-		{
-			SetStatus(NewStatus);
-		}
-	}
-
-	void CancelService();
-
-	bool HasOutgoing()
-	{
-		auto lock = std::lock_guard<std::mutex>(Mutex);
-		return !SendQueue.empty();
-	}
-
-	static bool IsHex(TCHAR Character)
-	{
-		return (Character >= TEXT('0') && Character <= TEXT('9')) ||
-			(Character >= TEXT('a') && Character <= TEXT('f')) ||
-			(Character >= TEXT('A') && Character <= TEXT('F'));
-	}
-
-	static bool ParseFingerprint(const FString& Text, std::array<uint8, FingerprintBytes>& OutBytes);
-
-	static bool IsValidHost(const FString& Value);
-
-	static bool IsValidToken(const FString& Value);
-
-#if LIBERA_WITH_EDITOR_TRANSPORT && WITH_SSL
+	void UpdateReceiveFlow(lws* socket, bool inReceiveCallback);
 	bool ResolveHost(std::string& OutAddress);
-
-	bool VerifyCertificatePin(X509_STORE_CTX* StoreContext);
-
-	static int OpenSslVerifyCallback(int PreverifyOk, X509_STORE_CTX* StoreContext)
-	{
-		(void)PreverifyOk;
-		SSL* Ssl = static_cast<SSL*>(X509_STORE_CTX_get_ex_data(StoreContext, SSL_get_ex_data_X509_STORE_CTX_idx()));
-		SSL_CTX* SslContext = Ssl != nullptr ? SSL_get_SSL_CTX(Ssl) : nullptr;
-		auto* State = SslContext != nullptr ? static_cast<FImpl*>(SSL_CTX_get_app_data(SslContext)) : nullptr;
-		return State != nullptr && State->VerifyCertificatePin(StoreContext) ? 1 : 0;
-	}
-
-	static int WebSocketCallback(
-		struct lws* Wsi,
-		enum lws_callback_reasons Reason,
-		void* User,
-		void* In,
-		size_t Length);
-
+	/// Asks the library, which gives the access token only for the invited editor.
+	bool AcceptCertificate(X509* Certificate);
+	bool VerifyCertificate(X509_STORE_CTX* StoreContext);
+	static int OpenSslVerifyCallback(int PreverifyOk, X509_STORE_CTX* StoreContext);
+	static int WebSocketCallback(lws* Wsi, enum lws_callback_reasons Reason, void* User, void* In, size_t Length);
+	int Receive(lws* Wsi, void* In, size_t Length);
+	int Write(lws* Wsi);
+	void Connect();
 	void Run();
-
-#else
-	void Run()
-	{
-		SetFailure(TEXT("Secure Editor transport is unavailable on this platform"));
-	}
 #endif
 };

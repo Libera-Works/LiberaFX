@@ -73,3 +73,10 @@ inline void LiberaNodeIdBytes(const FGuid& id, std::array<uint8, 16>& bytes)
         for (auto byte = 0; byte < 4; ++byte)
             bytes[index * 4 + byte] = static_cast<uint8>(words[index] >> (24 - byte * 8));
 }
+
+inline FGuid LiberaNodeIdOf(const uint8* bytes)
+{
+    auto words = std::array<uint32, 4>{};
+    for (auto index = 0; index < 16; ++index) words[index / 4] = (words[index / 4] << 8) | bytes[index];
+    return FGuid(words[0], words[1], words[2], words[3]);
+}

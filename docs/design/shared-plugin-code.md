@@ -101,6 +101,9 @@ the last); whoever serves it cannot act as the engine; one line of at most 4,096
 *Speed:* none in a game. *Danger:* low for games; medium for safety, because the checks of the user, the program and the certificate move, so they move first with their tests.
 *Proof:* the preview tests of the three engines, and one test of the library alone against the real editor.
 
+*State (2026-12-28):* the library is there (`liberafx/LivePreview.h`) and Unreal uses it: its own discovery, checks, message order and statistics text are gone, connecting no longer stops the game thread, and a lost
+connection is tried again. Unity and Godot follow.
+
 *Not a step to a preview inside the editor* (decided 2026-12-26): no renderer of effects runs in the editor's process, because a crash of the renderer would take the author's unsaved work with it. A preview without an engine would be a separate program that connects through this library, as an engine does; it is not planned now. The engine's live preview stays the main one, as a game's post process, materials and lights only work there. The small pictures on the node cards stay in the editor.
 
 ### 2.3 Choice of draws: batches, LOD, order

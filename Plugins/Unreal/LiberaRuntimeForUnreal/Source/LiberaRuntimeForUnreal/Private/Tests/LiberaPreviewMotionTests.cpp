@@ -135,13 +135,15 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
     TestTrue(TEXT("One matrix is accepted"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(moved, 16))));
     TestEqual(TEXT("One matrix removes the copies"), connection->PreviewInstanceCountForTest(), 1);
     TestTrue(TEXT("The copy's actor is gone"), !IsValid(removed) || removed->IsActorBeingDestroyed());
-    const double skewed[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1 };
-    TestFalse(TEXT("A last row other than 0 0 0 1 is refused"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(skewed, 16))));
-
     const auto reset = FTCHARToUTF8(TEXT("{\"type\":\"preview_reset\"}"));
     TestTrue(TEXT("Reset is accepted"), connection->ApplyMessageForTest(
         Frame(4, 0, 0, 0, 0, TConstArrayView<uint8>(reinterpret_cast<const uint8*>(reset.Get()), reset.Length()))));
     TestTrue(TEXT("Reset puts the owner back"), actor->GetActorLocation().Equals(base, 1e-3));
+    const double skewed[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1 };
+    TestFalse(TEXT("A last row other than 0 0 0 1 is refused"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(skewed, 16))));
+    TestFalse(TEXT("And it ends the connection"), connection->bIsConnected || connection->IsActive());
+    TestTrue(TEXT("The owner stands where it stood"), actor->GetActorLocation().Equals(base, 1e-3));
+    TestNull(TEXT("The effect has its own package again"), effect->Package.Get());
     connection->DisconnectFromEditor();
     return true;
 }

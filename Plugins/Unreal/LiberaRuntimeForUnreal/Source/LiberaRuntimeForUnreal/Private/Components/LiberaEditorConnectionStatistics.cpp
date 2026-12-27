@@ -2,92 +2,61 @@
 
 #include "LiberaEffectComponent.h"
 #include "Gpu/LiberaGpuDrawBoxes.h"
-#include "Dom/JsonObject.h"
-#include "Policies/CondensedJsonPrintPolicy.h"
-#include "Serialization/JsonSerializer.h"
-#include "Serialization/JsonWriter.h"
 
-bool LiberaBuildPreviewStatistics(TConstArrayView<const ULiberaEffectComponent*> Effects, int64 ProgramSequence, FString& Out)
+void FLiberaPreviewStatistics::Read(TConstArrayView<const ULiberaEffectComponent*> effects)
 {
+    Texts.clear();
+    Counters.clear();
+    Groups.clear();
+    Boxes.clear();
+    Reports.clear();
+    const auto keep = [this](const FString& text) { return Texts.emplace_back(TCHAR_TO_UTF8(*text)).c_str(); };
     auto counters = TMap<FString, uint64>{};
-    auto limit = uint32{0};
     auto groups = TArray<FLiberaGroupLimit>{};
-    auto read = false;
-    auto reports = TArray<FString>{};
-    for (const auto* effect : Effects)
+    auto limit = uint32{0};
+    auto playing = false;
+    for (const auto* effect : effects)
     {
+        if (!effect) continue;
+        if (const auto report = effect->GetPreviewReport(); !report.IsEmpty()) Reports.push_back(keep(report));
         auto effectLimit = uint32{0};
-        if (auto report = effect ? effect->GetPreviewReport() : FString{}; !report.IsEmpty() && report != TEXT("{\"signals\":[]}") && reports.Num() < 64)
-            reports.Add(MoveTemp(report));
-        if (effect && effect->ReadStatisticsCounters(counters, effectLimit))
+        if (!effect->ReadStatisticsCounters(counters, effectLimit)) continue;
+        playing = true;
+        limit = FMath::Max(limit, effectLimit);
+        effect->ReadGroupLimits(groups);
+    }
+    for (const auto& counter : counters) Counters.push_back({keep(counter.Key), counter.Value});
+    for (const auto& group : groups)
+        Groups.push_back({keep(group.Id.ToString(EGuidFormats::DigitsWithHyphensLower)), keep(group.Name),
+            static_cast<uint64>(group.Rejected), static_cast<uint64>(group.Limit), group.bMemory ? 1u : 0u, 0u});
+    // One log for the target and its copies.
+    if (const auto* measured = effects.FindByPredicate([](const auto* effect) { return effect && effect->DrawBoxes; }))
+    {
+        for (const auto& box : (*measured)->DrawBoxes->Read())
         {
-            read = true;
-            limit = FMath::Max(limit, effectLimit);
-            effect->ReadGroupLimits(groups);
+            auto& out = Boxes.emplace_back();
+            out.node = keep(box.Key.Node);
+            out.renderer = keep(box.Key.Renderer);
+            out.camera = box.Key.bCamera ? 1 : 0;
+            for (auto axis = 0; axis < 3; ++axis)
+            {
+                out.minimum[axis] = box.Seen.box.min[axis];
+                out.maximum[axis] = box.Seen.box.max[axis];
+                out.nearMinimum[axis] = box.Seen.nearCamera.min[axis];
+                out.nearMaximum[axis] = box.Seen.nearCamera.max[axis];
+            }
         }
     }
-    // #413: one log for the target and its copies.
-    const auto* measured = Effects.FindByPredicate([](const auto* effect) { return effect && effect->DrawBoxes; });
-    const auto boxes = measured ? (*measured)->DrawBoxes->Read() : TArray<FLiberaGpuDrawBoxLog::FBox>{};
-    if (!read && reports.IsEmpty() && boxes.IsEmpty()) return false;
-    counters.KeySort(TLess<FString>());
-    Out.Reset();
-    auto writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
-    writer->WriteObjectStart();
-    writer->WriteValue(TEXT("type"), TEXT("statistics"));
-    writer->WriteValue(TEXT("programSequence"), ProgramSequence);
-    writer->WriteObjectStart(TEXT("counters"));
-    for (const auto& counter : counters)
-    {
-        if (counter.Value == 0) continue; // only what happened; an absent counter is 0
-        // Every counter as an exact integer (the JSON writer would print large values as doubles).
-        writer->WriteRawJSONValue(counter.Key, LexToString(counter.Value));
-    }
-    writer->WriteObjectEnd();
-    writer->WriteObjectStart(TEXT("limits"));
-    writer->WriteRawJSONValue(TEXT("signalValuesPerFrame"), LexToString(limit));
-    writer->WriteObjectEnd();
-    if (!groups.IsEmpty()) // #376
-    {
-        writer->WriteArrayStart(TEXT("groups"));
-        for (auto index = 0; index < FMath::Min(groups.Num(), 32); ++index)
-        {
-            writer->WriteObjectStart();
-            writer->WriteValue(TEXT("id"), groups[index].Id.ToString(EGuidFormats::DigitsWithHyphensLower));
-            writer->WriteValue(TEXT("name"), groups[index].Name);
-            writer->WriteRawJSONValue(TEXT("rejected"), LexToString(groups[index].Rejected));
-            writer->WriteRawJSONValue(TEXT("limit"), LexToString(groups[index].Limit));
-            writer->WriteValue(TEXT("memory"), groups[index].bMemory);
-            writer->WriteObjectEnd();
-        }
-        writer->WriteArrayEnd();
-    }
-    if (!boxes.IsEmpty())
-    {
-        const auto corner = [&writer](const TCHAR* name, const std::array<double, 3>& place)
-        {
-            writer->WriteArrayStart(name);
-            for (const auto value : place) writer->WriteValue(value);
-            writer->WriteArrayEnd();
-        };
-        writer->WriteArrayStart(TEXT("boxes"));
-        for (auto index = 0; index < FMath::Min(boxes.Num(), 64); ++index)
-        {
-            const auto& box = boxes[index];
-            writer->WriteObjectStart();
-            writer->WriteValue(TEXT("node"), box.Key.Node);
-            writer->WriteValue(TEXT("renderer"), box.Key.Renderer);
-            writer->WriteValue(TEXT("camera"), box.Key.bCamera);
-            corner(TEXT("min"), box.Seen.box.min);
-            corner(TEXT("max"), box.Seen.box.max);
-            corner(TEXT("nearMin"), box.Seen.nearCamera.min);
-            corner(TEXT("nearMax"), box.Seen.nearCamera.max);
-            writer->WriteObjectEnd();
-        }
-        writer->WriteArrayEnd();
-    }
-    if (!reports.IsEmpty()) writer->WriteRawJSONValue(TEXT("effects"), TEXT("[") + FString::Join(reports, TEXT(",")) + TEXT("]"));
-    writer->WriteObjectEnd();
-    writer->Close();
-    return true;
+    View = {};
+    View.structSize = sizeof(View);
+    View.playing = playing ? 1 : 0;
+    View.signalValuesPerFrame = limit;
+    View.counterCount = static_cast<uint32>(Counters.size());
+    View.groupCount = static_cast<uint32>(Groups.size());
+    View.boxCount = static_cast<uint32>(Boxes.size());
+    View.reportCount = static_cast<uint32>(Reports.size());
+    View.counters = Counters.data();
+    View.groups = Groups.data();
+    View.boxes = Boxes.data();
+    View.reports = Reports.data();
 }

@@ -161,23 +161,15 @@ bool FLiberaGpuDrawBoxTest::RunTest(const FString&)
         TestTrue(TEXT("ribbon: a box around the trails"), extent.GetMin() > 0.5 && extent.Size() < 100);
     }
 
-    auto message = FString{};
-    auto parsed = TSharedPtr<FJsonObject>{};
-    const TArray<TSharedPtr<FJsonValue>>* boxes = nullptr;
-    if (TestTrue(TEXT("The preview's message"), LiberaBuildPreviewStatistics({effect}, 7, message) &&
-            FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(message), parsed) && parsed.IsValid()) &&
-        TestTrue(TEXT("The message carries boxes: ") + message, parsed->TryGetArrayField(TEXT("boxes"), boxes)))
-    {
-        // The particles of the ribbon may have a sprite renderer beside it.
-        const auto entry = names->GetObjectField(TEXT("ribbon"));
-        const auto* found = boxes->FindByPredicate([&](const auto& item)
-            { return item->AsObject()->GetStringField(TEXT("renderer")) == entry->GetStringField(TEXT("renderer")); });
-        if (!TestNotNull(TEXT("The ribbon's box is one of them"), found)) return false;
-        const auto box = (*found)->AsObject();
-        TestEqual(TEXT("Its node"), box->GetStringField(TEXT("node")).ToLower(), entry->GetStringField(TEXT("node")).ToLower());
-        TestEqual(TEXT("Its fields"), box->Values.Num(), 7);
-        TestEqual(TEXT("Its corners"), box->GetArrayField(TEXT("nearMax")).Num(), 3);
-    }
+    auto statistics = FLiberaPreviewStatistics{};
+    statistics.Read({effect});
+    const auto boxes = MakeArrayView(statistics.View.boxes, static_cast<int32>(statistics.View.boxCount));
+    // The particles of the ribbon may have a sprite renderer beside it.
+    const auto entry = names->GetObjectField(TEXT("ribbon"));
+    const auto* found = boxes.FindByPredicate([&](const auto& box) { return entry->GetStringField(TEXT("renderer")) == UTF8_TO_TCHAR(box.renderer); });
+    if (!TestNotNull(TEXT("The editor gets the ribbon's box"), found)) return false;
+    TestEqual(TEXT("Its node"), FString(UTF8_TO_TCHAR(found->node)).ToLower(), entry->GetStringField(TEXT("node")).ToLower());
+    TestTrue(TEXT("Its corners"), found->minimum[0] < found->maximum[0] && found->nearMinimum[0] <= found->nearMaximum[0]);
     return !HasAnyErrors();
 }
 #endif

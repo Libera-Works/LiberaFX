@@ -1,6 +1,8 @@
 #include "LiberaEditorPreviewSession.h"
 #include "LiberaEditorPreviewSessionDetail.h"
 
+#include "liberafx/engine/Live/LbPreviewConnectionInvitation.h"
+
     FLiberaEditorPreviewSession::FLiberaEditorPreviewSession() = default;
 FLiberaEditorPreviewSession::~FLiberaEditorPreviewSession() = default;
 
@@ -21,7 +23,7 @@ void FLiberaEditorPreviewSession::Start()
     {
         bPreviewRequested = true;
         bOpenRequested = true;
-        if (bEngineReady) DiscoverLibera();
+        DiscoverLibera();
     }
     postEngineInit = PostEngineInitDelegate().AddRaw(this, &FLiberaEditorPreviewSession::HandlePostEngineInit);
     preExit = FCoreDelegates::OnPreExit.AddRaw(this, &FLiberaEditorPreviewSession::Stop);
@@ -83,8 +85,6 @@ TSharedPtr<SDockTab> FLiberaEditorPreviewSession::OpenPreviewTab()
 
 void FLiberaEditorPreviewSession::ConnectFromClipboard()
 {
-    discovery.Reset();
-    discoveredPeers.Reset();
     auto text = FString{};
     FPlatformApplicationMisc::ClipboardPaste(text);
     AcceptConnectionInvitation(text);
@@ -92,75 +92,50 @@ void FLiberaEditorPreviewSession::ConnectFromClipboard()
 
 void FLiberaEditorPreviewSession::DiscoverLibera()
 {
-    check(IsInGameThread());
-    discovery.Reset();
-    discoveredPeers.Reset();
-    discovery = MakeUnique<FLiberaPreviewDiscovery>();
-    auto overridePipe = FString{};
-    FParse::Value(FCommandLine::Get(), TEXT("LiberaPreviewDiscoveryPipe="), overridePipe);
-    connectionNotice = TEXT("Finding Libera on this PC...");
-    discovery->Begin(overridePipe);
-}
-
-void FLiberaEditorPreviewSession::PollDiscovery()
-{
-    if (!discovery) return;
-    auto peers = TArray<FLiberaPreviewDiscoveryCandidate>{};
-    auto error = FString{};
-    if (!discovery->Poll(peers, error)) return;
-    discovery.Reset();
-    discoveredPeers = MoveTemp(peers);
-    if (!error.IsEmpty()) connectionNotice = MoveTemp(error);
-    else if (discoveredPeers.Num() == 1) SelectDiscoveredPeer(discoveredPeers[0].pipeName);
-    else connectionNotice = discoveredPeers.IsEmpty() ? TEXT("No Libera instance found. Search again or paste connection information.") :
-        TEXT("Multiple Libera instances found. Select one explicitly.");
-}
-
-void FLiberaEditorPreviewSession::SelectDiscoveredPeer(const FString& pipeName)
-{
-    auto selected = discoveredPeers.FindByPredicate([&pipeName](const auto& peer) { return peer.pipeName == pipeName; });
-    if (!selected) return;
-    auto invitation = selected->invitation;
-    discoveredPeers.Reset();
-    AcceptConnectionInvitation(invitation);
+    pendingInvitation.Reset();
+    connectionNotice.Reset();
+    bFindRequested = true;
+    bPreviewRequested = true;
+    ApplyPendingConnection();
 }
 
 bool FLiberaEditorPreviewSession::AcceptConnectionInvitation(const FString& text)
 {
     check(IsInGameThread());
-    auto invitation = MakeUnique<FLiberaPreviewConnectionInvitation>();
-    auto error = FString{};
-    if (!ParseLiberaPreviewConnectionInvitation(text, *invitation, error))
+    const auto utf8 = FTCHARToUTF8(*text);
+    auto invitation = liberafx::host::PreviewConnectionInvitation{};
+    auto error = std::string{};
+    if (!liberafx::host::parsePreviewConnectionInvitation(utf8.Get(), static_cast<std::size_t>(utf8.Length()), invitation, error))
     {
-        connectionNotice = MoveTemp(error);
+        connectionNotice = UTF8_TO_TCHAR(error.c_str());
         return false;
     }
-    pendingConnection = MoveTemp(invitation);
+    pendingInvitation = text;
+    bFindRequested = false;
     connectionNotice.Reset();
-    bTransportRequested = true;
     bPreviewRequested = true;
-    if (bEngineReady && connection.IsValid()) ApplyPendingConnection();
+    ApplyPendingConnection();
     return true;
 }
 
 void FLiberaEditorPreviewSession::ApplyPendingConnection()
 {
-    if (!bEngineReady || !connection.IsValid() || !pendingConnection) return;
-    auto invitation = MoveTemp(pendingConnection);
-    connection->DisconnectFromEditor();
-    connection->Host = invitation->host;
-    connection->Port = invitation->port;
-    connection->AccessToken = invitation->accessToken;
-    connection->CertificateFingerprint = invitation->certificateFingerprint;
-    if (connection->ConnectToEditor())
-        connection->QueueEditorMessage(TEXT("{\"type\":\"resync\"}"));
+    if (!bEngineReady || !connection.IsValid()) return;
+    if (const auto invitation = MoveTemp(pendingInvitation); !invitation.IsEmpty()) connection->ConnectWithInvitation(invitation);
+    else if (bFindRequested)
+    {
+        auto testPipe = FString{};
+        FParse::Value(FCommandLine::Get(), TEXT("LiberaPreviewDiscoveryPipe="), testPipe);
+        connection->FindEditor(testPipe);
+    }
+    pendingInvitation.Reset();
+    bFindRequested = false;
 }
 
 void FLiberaEditorPreviewSession::DisconnectPreview()
 {
-    discovery.Reset();
-    discoveredPeers.Reset();
-    pendingConnection.Reset();
+    pendingInvitation.Reset();
+    bFindRequested = false;
     bTransportRequested = false;
     connectionNotice.Reset();
     if (connection.IsValid())
@@ -193,7 +168,6 @@ TSharedRef<SDockTab> FLiberaEditorPreviewSession::SpawnPreviewTab(const FSpawnTa
 void FLiberaEditorPreviewSession::HandlePostEngineInit()
 {
     bEngineReady = true;
-    if (bAutoConnect && !discovery) DiscoverLibera();
 }
 
 TSharedRef<SWidget> FLiberaEditorPreviewSession::BuildPreviewContent()
@@ -297,7 +271,7 @@ TSharedRef<SWidget> FLiberaEditorPreviewSession::BuildPreviewContent()
                 [
                     SNew(SButton).Text(FText::FromString(TEXT("Connect to Libera")))
                     .ToolTipText(FText::FromString(TEXT("Find a running Libera instance on this PC and connect securely.")))
-                    .IsEnabled_Lambda([this] { return !discovery || !discovery->IsRunning(); })
+                    .IsEnabled_Lambda([this] { return !bFindRequested && !(connection.IsValid() && connection->IsSearching()); })
                     .OnClicked_Lambda([this] { DiscoverLibera(); return FReply::Handled(); })
                 ]
                 + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0)
@@ -315,16 +289,18 @@ TSharedRef<SWidget> FLiberaEditorPreviewSession::BuildPreviewContent()
                 + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0)
                 [
                     SNew(SComboButton)
-                    .Visibility_Lambda([this] { return discoveredPeers.Num() > 1 ? EVisibility::Visible : EVisibility::Collapsed; })
+                    .Visibility_Lambda([this]
+                    {
+                        return connection.IsValid() && !connection->GetFoundEditors().IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed;
+                    })
                     .OnGetMenuContent_Lambda([this]
                     {
                         auto menu = FMenuBuilder(true, nullptr);
-                        for (const auto& peer : discoveredPeers)
+                        for (const auto& name : connection.IsValid() ? connection->GetFoundEditors() : TArray<FString>{})
                         {
-                            auto name = peer.pipeName;
                             menu.AddMenuEntry(FText::FromString(TEXT("Libera process ") + name.Mid(16)),
                                 FText::FromString(TEXT("Connect to this local Libera instance.")), FSlateIcon(),
-                                FUIAction(FExecuteAction::CreateLambda([this, name] { SelectDiscoveredPeer(name); })));
+                                FUIAction(FExecuteAction::CreateLambda([this, name] { if (connection.IsValid()) connection->SelectEditor(name); })));
                         }
                         return menu.MakeWidget();
                     })
@@ -339,7 +315,7 @@ TSharedRef<SWidget> FLiberaEditorPreviewSession::BuildPreviewContent()
                 + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0)
                 [
                     SNew(SButton).Text(FText::FromString(TEXT("Disconnect")))
-                    .IsEnabled_Lambda([this] { return bTransportRequested || pendingConnection.IsValid() || discovery.IsValid() || !discoveredPeers.IsEmpty(); })
+                    .IsEnabled_Lambda([this] { return bFindRequested || !pendingInvitation.IsEmpty() || (connection.IsValid() && connection->IsActive()); })
                     .OnClicked_Lambda([this] { DisconnectPreview(); return FReply::Handled(); })
                 ]
                 + SHorizontalBox::Slot().AutoWidth().Padding(16, 0, 0, 0)
@@ -418,7 +394,6 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
     auto incomingInvitation = FString{};
     if (viewerEndpoint.TakeInvitation(incomingInvitation) && AcceptConnectionInvitation(incomingInvitation))
         bOpenRequested = true;
-    PollDiscovery();
     if (!bEngineReady || !bPreviewRequested) return true;
     if (!world.IsValid())
     {
@@ -514,14 +489,14 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
         };
         actor->AddInstanceComponent(connection.Get());
         connection->RegisterComponent();
-        if (pendingConnection)
+        if (!pendingInvitation.IsEmpty() || bFindRequested)
             ApplyPendingConnection();
         else if (bTransportRequested && !connection->ConnectToEditor())
         {
             UE_LOG(LogTemp, Warning, TEXT("LIBERA FX preview could not connect: %s"), *connection->Status);
         }
         else if (bTransportRequested)
-            UE_LOG(LogTemp, Display, TEXT("LIBERA FX preview: transport connected and hello queued."));
+            UE_LOG(LogTemp, Display, TEXT("LIBERA FX preview: connecting."));
         viewportWidget = SNew(SLiberaPreviewViewport, previewScene.ToSharedRef(), actor);
         viewportClient = viewportWidget->GetViewportClient();
         if (auto* floor = const_cast<UStaticMeshComponent*>(previewScene->GetFloorMeshComponent()))
@@ -554,8 +529,6 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
 void FLiberaEditorPreviewSession::Stop()
 {
     viewerEndpoint.Stop();
-    discovery.Reset();
-    discoveredPeers.Reset();
     bStarted = false;
     if (menuStartup.IsValid()) UToolMenus::UnRegisterStartupCallback(menuStartup);
     menuStartup.Reset();
@@ -567,7 +540,8 @@ void FLiberaEditorPreviewSession::Stop()
     bPreviewRequested = false;
     bTransportRequested = false;
     bOpenRequested = false;
-    pendingConnection.Reset();
+    pendingInvitation.Reset();
+    bFindRequested = false;
     connectionNotice.Reset();
     if (ticker.IsValid()) FTSTicker::GetCoreTicker().RemoveTicker(ticker);
     ticker.Reset();

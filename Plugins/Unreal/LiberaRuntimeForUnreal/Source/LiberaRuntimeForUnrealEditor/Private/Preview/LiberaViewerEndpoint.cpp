@@ -1,5 +1,6 @@
 #include "LiberaViewerEndpoint.h"
-#include "LiberaPreviewConnectionInvitation.h"
+
+#include "liberafx/engine/Live/LbPreviewConnectionInvitation.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -73,11 +74,13 @@ struct FLiberaViewerEndpoint::FState
             {
                 auto expected = FString{};
                 auto invitation = FString{};
-                auto parsed = FLiberaPreviewConnectionInvitation{};
-                auto error = FString{};
-                if (request->TryGetStringField(TEXT("instanceId"), expected) && expected == instanceId &&
-                    request->TryGetStringField(TEXT("invitation"), invitation) &&
-                    ParseLiberaPreviewConnectionInvitation(invitation, parsed, error))
+                auto parsed = liberafx::host::PreviewConnectionInvitation{};
+                auto error = std::string{};
+                request->TryGetStringField(TEXT("instanceId"), expected);
+                request->TryGetStringField(TEXT("invitation"), invitation);
+                const auto utf8 = FTCHARToUTF8(*invitation);
+                if (expected == instanceId &&
+                    liberafx::host::parsePreviewConnectionInvitation(utf8.Get(), static_cast<std::size_t>(utf8.Length()), parsed, error))
                 {
                     auto lock = std::lock_guard<std::mutex>(mutex);
                     if (pending.IsEmpty())

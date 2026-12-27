@@ -117,7 +117,7 @@ bool FLiberaPreviewEmptySceneTest::RunTest(const FString&)
     session.Tick(0);
     TestFalse(TEXT("Pending manual connection does not create a world before engine readiness"), session.world.IsValid());
     TestTrue(TEXT("Malformed clipboard text leaves the last validated pending invitation intact"),
-        !session.AcceptConnectionInvitation(TEXT("{}")) && session.pendingConnection.IsValid());
+        !session.AcceptConnectionInvitation(TEXT("{}")) && session.pendingInvitation == invitation);
     session.DisconnectPreview();
     session.bEngineReady = true;
     session.bPreviewRequested = true;

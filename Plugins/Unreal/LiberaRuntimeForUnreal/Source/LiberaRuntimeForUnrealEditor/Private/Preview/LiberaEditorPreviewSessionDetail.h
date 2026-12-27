@@ -12,7 +12,6 @@
 #include "GameFramework/Actor.h"
 #include "InputKeyEventArgs.h"
 #include "LiberaEditorAssetAdapter.h"
-#include "LiberaPreviewConnectionInvitation.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaEditorConnectionComponent.h"
 #include "Render/LiberaPostProcessController.h"

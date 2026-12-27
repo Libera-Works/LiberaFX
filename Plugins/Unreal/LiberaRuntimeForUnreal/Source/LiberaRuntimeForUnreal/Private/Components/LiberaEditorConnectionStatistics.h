@@ -1,12 +1,26 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "liberafx/LivePreview.h"
+
+#include <deque>
+#include <string>
+#include <vector>
 
 class ULiberaEffectComponent;
 
-// #263: the "statistics" message of the editor connection: the nonzero counters of the previewed effect (summed over
-// the target and its preview copies, LbStatistics.h ids, cumulative) and the per-frame limit of valued signal firings.
-// {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{"signalValuesPerFrame":u32}}.
-// #445, #352: with "effects":[report], one for each effect that stopped with an error or sent an Output Signal
-// (docs/design/preview-report.md). False when no effect plays.
-bool LiberaBuildPreviewStatistics(TConstArrayView<const ULiberaEffectComponent*> Effects, int64 ProgramSequence, FString& Out);
+/// What the previewed effect and its preview copies tell the editor: counters (#263), Spawnable Groups (#376), reports (#352, #445) and
+/// measured boxes (#413). The live preview library adds them up, writes the message and sends it when it changed.
+struct FLiberaPreviewStatistics final
+{
+    LiberaLivePreviewStatistics View{}; // points into the members below
+
+    void Read(TConstArrayView<const ULiberaEffectComponent*> effects);
+
+private:
+    std::deque<std::string> Texts; // a deque: they stay where they are
+    std::vector<LiberaLivePreviewCounter> Counters;
+    std::vector<LiberaLivePreviewGroup> Groups;
+    std::vector<LiberaLivePreviewBox> Boxes;
+    std::vector<const char*> Reports;
+};

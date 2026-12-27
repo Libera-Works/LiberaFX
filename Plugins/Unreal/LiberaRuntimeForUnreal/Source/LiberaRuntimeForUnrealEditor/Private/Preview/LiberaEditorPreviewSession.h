@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
-#include "LiberaPreviewDiscovery.h"
 #include "LiberaViewerEndpoint.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -13,7 +12,6 @@ class FEditorViewportClient;
 class SDockTab;
 class SEditorViewport;
 class SWidget;
-struct FLiberaPreviewConnectionInvitation;
 class UMaterialInstanceDynamic;
 class UCameraComponent;
 class ULiberaEffectComponent;
@@ -33,7 +31,6 @@ private:
     friend class FLiberaPreviewMenuTest;
     friend class FLiberaPreviewEmptySceneTest;
     friend class FLiberaPreviewProfileRestartTest;
-    friend class FLiberaPreviewDiscoveryTest;
     bool Tick(float deltaTime);
     void HandlePostEngineInit();
     TSharedRef<SWidget> BuildPreviewContent();
@@ -43,8 +40,6 @@ private:
     void OnPreviewTabClosed(TSharedRef<SDockTab> tab);
     void RegisterPreviewMenu();
     void DiscoverLibera();
-    void PollDiscovery();
-    void SelectDiscoveredPeer(const FString& pipeName);
     void ConnectFromClipboard();
     bool AcceptConnectionInvitation(const FString& text);
     void ApplyPendingConnection();
@@ -64,10 +59,9 @@ private:
     TStrongObjectPtr<ULiberaEffectComponent> effect;
     TStrongObjectPtr<UCameraComponent> previewCamera;
     TStrongObjectPtr<ULiberaEditorConnectionComponent> connection;
-    TUniquePtr<FLiberaPreviewConnectionInvitation> pendingConnection;
-    TUniquePtr<FLiberaPreviewDiscovery> discovery;
+    FString pendingInvitation;    // checked, until the scene is there
+    bool bFindRequested = false;  // the same for a search
     FLiberaViewerEndpoint viewerEndpoint;
-    TArray<FLiberaPreviewDiscoveryCandidate> discoveredPeers;
     FString connectionNotice;
     TSharedPtr<SEditorViewport> viewportWidget;
     TSharedPtr<FEditorViewportClient> viewportClient;

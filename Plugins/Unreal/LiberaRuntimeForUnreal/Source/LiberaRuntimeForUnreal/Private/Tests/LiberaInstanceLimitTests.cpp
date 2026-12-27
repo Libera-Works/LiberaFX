@@ -95,11 +95,15 @@ bool FLiberaInstanceLimitTest::RunTest(const FString&)
         for (auto index = 0; index < 4; ++index) frame(2);
         TestEqual(TEXT("The limit holds"), alive(), kLimit);
         TestEqual(TEXT("The shots over it are counted"), rejected(), 8);
-        auto message = FString{};
-        TestTrue(TEXT("The preview's message carries the group"), LiberaBuildPreviewStatistics({component}, 7, message) &&
-            message.EndsWith(FString::Printf(TEXT(",\"groups\":[{\"id\":\"%s\",\"name\":\"Shot\",\"rejected\":8,\"limit\":%d,\"memory\":false}]}"),
-                *containerId.ToString(EGuidFormats::DigitsWithHyphensLower), kLimit)));
-        AddInfo(message);
+        auto statistics = FLiberaPreviewStatistics{};
+        statistics.Read({component});
+        if (TestEqual(TEXT("The editor gets the group"), int32(statistics.View.groupCount), 1))
+        {
+            const auto& group = statistics.View.groups[0];
+            TestEqual(TEXT("Its id"), FString(UTF8_TO_TCHAR(group.id)), containerId.ToString(EGuidFormats::DigitsWithHyphensLower));
+            TestEqual(TEXT("Its name"), FString(UTF8_TO_TCHAR(group.name)), FString(TEXT("Shot")));
+            TestTrue(TEXT("Its numbers"), group.rejected == 8 && group.limit == uint64(kLimit) && group.memory == 0);
+        }
         for (auto index = 0; index < 30; ++index) frame(0);
         TestEqual(TEXT("Every shot ended after its quarter of a second"), alive(), 0);
         frame(2);
