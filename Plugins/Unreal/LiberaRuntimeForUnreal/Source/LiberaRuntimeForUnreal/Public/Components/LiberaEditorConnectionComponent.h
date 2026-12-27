@@ -81,7 +81,12 @@ public:
     bool FindEditor(const FString& testPipe = FString{});
     /** Connects with the text that LIBERA FX copies in its Connections window. */
     bool ConnectWithInvitation(const FString& invitation);
-    TArray<FString> GetFoundEditors() const;
+    struct FFoundEditor
+    {
+        FString PipeName;     // for SelectEditor
+        uint32 ProcessId = 0; // 0 for a pipe of a test
+    };
+    TArray<FFoundEditor> GetFoundEditors() const;
     bool SelectEditor(const FString& pipeName);
     bool IsSearching() const;
     /** Searches, connects, is connected, or waits to connect again. */

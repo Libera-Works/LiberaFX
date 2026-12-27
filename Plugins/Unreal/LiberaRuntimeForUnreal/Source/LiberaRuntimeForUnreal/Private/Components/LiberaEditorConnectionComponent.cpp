@@ -690,15 +690,16 @@ bool ULiberaEditorConnectionComponent::FindEditor(const FString& testPipe)
     return ReadConnectionStatus();
 }
 
-TArray<FString> ULiberaEditorConnectionComponent::GetFoundEditors() const
+auto ULiberaEditorConnectionComponent::GetFoundEditors() const -> TArray<FFoundEditor>
 {
-    auto found = TArray<FString>{};
+    auto found = TArray<FFoundEditor>{};
     const auto count = State ? State->GetStatus().candidateCount : 0;
     for (auto index = 0u; index < count; ++index)
     {
         auto candidate = LiberaLivePreviewCandidate{};
         candidate.structSize = sizeof(candidate);
-        if (libera_live_preview_candidate(State->preview, index, &candidate) == LIBERA_OK) found.Add(UTF8_TO_TCHAR(candidate.pipeName));
+        if (libera_live_preview_candidate(State->preview, index, &candidate) == LIBERA_OK)
+            found.Add({UTF8_TO_TCHAR(candidate.pipeName), candidate.processId});
     }
     return found;
 }

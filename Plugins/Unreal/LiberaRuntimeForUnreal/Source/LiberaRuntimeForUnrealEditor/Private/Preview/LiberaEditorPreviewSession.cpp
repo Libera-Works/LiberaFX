@@ -296,11 +296,14 @@ TSharedRef<SWidget> FLiberaEditorPreviewSession::BuildPreviewContent()
                     .OnGetMenuContent_Lambda([this]
                     {
                         auto menu = FMenuBuilder(true, nullptr);
-                        for (const auto& name : connection.IsValid() ? connection->GetFoundEditors() : TArray<FString>{})
+                        const auto found = connection.IsValid() ? connection->GetFoundEditors()
+                            : TArray<ULiberaEditorConnectionComponent::FFoundEditor>{};
+                        for (const auto& editor : found)
                         {
-                            menu.AddMenuEntry(FText::FromString(TEXT("Libera process ") + name.Mid(16)),
+                            const auto label = editor.ProcessId ? FString::Printf(TEXT("Libera process %u"), editor.ProcessId) : editor.PipeName;
+                            menu.AddMenuEntry(FText::FromString(label),
                                 FText::FromString(TEXT("Connect to this local Libera instance.")), FSlateIcon(),
-                                FUIAction(FExecuteAction::CreateLambda([this, name] { if (connection.IsValid()) connection->SelectEditor(name); })));
+                                FUIAction(FExecuteAction::CreateLambda([this, name = editor.PipeName] { if (connection.IsValid()) connection->SelectEditor(name); })));
                         }
                         return menu.MakeWidget();
                     })
