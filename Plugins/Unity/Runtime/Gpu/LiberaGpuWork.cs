@@ -556,6 +556,13 @@ namespace LiberaFx.Unity
             if (result != NativeResult.Ok) throw new InvalidOperationException("The GPU work of a frame failed: " + result);
         }
 
+        static Exception NotGiven(in NativeGpuWorkList list, int index)
+        {
+            var resource = list.resources[index];
+            return new InvalidOperationException($"Resource {index} of a GPU work list is the external buffer 0x{resource.external:x} of {givenCount} " +
+                $"(shader module {resource.module}, slot {resource.slot}, renderer {resource.owner} of {ownerCount}).");
+        }
+
         static void Record(in NativeGpuWorkList list)
         {
             // All of it is checked before any of it runs.
@@ -566,6 +573,7 @@ namespace LiberaFx.Unity
                 // A clear is an upload here, which would cost a frame too much for a large buffer.
                 if (resource.kind != 0 || (resource.clear != 0 && (resource.external != NativeGpuWork.Unbound || resource.stride != 4 || resource.count > zeros.Length)))
                     throw new NotSupportedException("A GPU work list has a resource, or a clear, that this executor does not know.");
+                if (resource.external >= givenCount && resource.external != NativeGpuWork.Unbound) throw NotGiven(list, index);
             }
             if (list.dispatchCount == 0) return;
             for (var index = 0; index < list.dispatchCount; ++index)

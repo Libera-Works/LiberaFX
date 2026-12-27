@@ -23,6 +23,14 @@ auto sortOf(uint32_t owner, uint32_t count) -> LiberaGpuWorkSort
     return sort;
 }
 
+// Every external buffer is one of the first `given`, which the caller has.
+auto externalsKnown(const LiberaGpuWorkList& list, uint32_t given) -> bool
+{
+    for (auto index = 0u; index < list.resourceCount; ++index)
+        if (list.resources[index].external != LIBERA_GPU_WORK_UNBOUND && list.resources[index].external >= given) return false;
+    return true;
+}
+
 } // namespace
 
 int main()
@@ -171,7 +179,9 @@ int main()
     LIBERAFX_CHECK(list.resources[graphs[0].rows].count == 1800 && list.resources[graphs[1].rows].owner == 1);
     LIBERAFX_CHECK(list.resources[list.bindings[alone.bindings + 3]].count == 1000);
     LIBERAFX_CHECK(list.resources[list.bindings[batch.bindings + 6]].external == 10);
-    LIBERAFX_CHECK(list.bindings[list.dispatches[39].bindings + 1] == graphs[0].rows);
+    LIBERAFX_CHECK(externalsKnown(list, 11));
+    for (auto index = 2u; index < 40; ++index) // each pass of the sort, and the instances
+        LIBERAFX_CHECK(list.bindings[list.dispatches[index].bindings + 1] == graphs[0].rows);
     LIBERAFX_CHECK(word(alone, 0) == 200 && word(alone, 1) == 9 && word(alone, 36) == 3);
     const auto graphed = list;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && std::memcmp(&graphed, &list, sizeof list) == 0);
@@ -225,6 +235,7 @@ int main()
     inputs.boxes = boxes;
     inputs.reaches = &reach;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 7 + 2 + 2);
+    LIBERAFX_CHECK(externalsKnown(list, 11));
     LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND && word(list.dispatches[0], 0) == 200 && word(list.dispatches[0], 2) == 64);
     LIBERAFX_CHECK(list.dispatches[3].module == LIBERA_GPU_WORK_MODULE_METABALL && list.bindings[list.dispatches[3].bindings + 1] == graphs[0].rows);
     LIBERAFX_CHECK(list.resources[metaballs.vertices].stride == 64 && list.resources[metaballs.vertices].count == 300 && list.resources[metaballs.drawArgs].count == 4);

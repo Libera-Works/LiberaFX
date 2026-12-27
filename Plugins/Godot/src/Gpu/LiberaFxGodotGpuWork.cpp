@@ -207,7 +207,12 @@ auto recordGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const g
         const auto own = resource.external == gpu_work::kLbUnbound;
         if (resource.kind != 0 || (!own && resource.clear != 0)) return refuse("a resource that this executor does not know");
         if (into >= 0 && (resource.clear != 0 || resource.dataSize != 0)) return refuse("contents of a buffer inside a compute list");
-        if (!own && resource.external >= givenCount) return false;
+        if (!own && resource.external >= givenCount)
+        {
+            UtilityFunctions::push_error("LiberaFX: resource ", index, " of a GPU work list is the external buffer ", resource.external, " of ", givenCount,
+                " (shader module ", resource.module, ", slot ", resource.slot, ").");
+            return false;
+        }
         buffers.push_back(own ? kept.get(device, resource.module, resource.slot, resource.stride, resource.count) : given[resource.external]);
         if (!buffers.back().is_valid()) return false;
         if (own && resource.clear != 0 && device.buffer_clear(buffers[index], 0, resource.stride * resource.count) != OK) return false;

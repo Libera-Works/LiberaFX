@@ -161,15 +161,10 @@ auto addParticleSort(Builder& builder, const SortInput& input, std::uint32_t par
     std::uint32_t plan[kLbSortPlanWords];
     const auto approximate = makeSortPlan(input, plan);
     const auto size = sortTableSize(input.count);
-    auto particleResource = Resource{}, outputResource = Resource{}, keyResource = Resource{};
-    particleResource.external = particles;
-    outputResource.external = outputs;
-    outputResource.slot = Outputs;
-    keyResource.stride = 8;
-    keyResource.count = size;
-    keyResource.slot = Keys;
-    const auto keys = resource(builder, keyResource);
-    std::uint32_t bound[kLbSortSlots] = {resource(builder, particleResource), resource(builder, outputResource), keys, kLbUnbound, kLbUnbound, kLbUnbound};
+    constexpr auto module = Module::ParticleSort;
+    const auto keys = made(builder, 8, size, module, Keys);
+    const auto particleResource = given(builder, particles, module, Particles), outputResource = given(builder, outputs, module, Outputs);
+    std::uint32_t bound[kLbSortSlots] = {particleResource, outputResource, keys, kLbUnbound, kLbUnbound, kLbUnbound};
     auto constants = SortConstants{input.count, input.particleBase, input.particleLayout, 0, {input.outputStride, input.positionSlot, input.mode, size}, {}, {}};
     for (auto axis = 0; axis < 3; ++axis)
     {
