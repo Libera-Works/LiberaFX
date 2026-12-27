@@ -104,8 +104,8 @@ internal static partial class ShaderSdkTests
         var particle = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").AllText();
         Require(particle.Contains("Texture2D<float4> LiberaGpuFlowMap3;", StringComparison.Ordinal) &&
             !particle.Contains("LiberaGpuFlowMap4", StringComparison.Ordinal) &&
-            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 6 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
-            "The GPU particle kernel binds 4 textures, 4 read-only (#274 Instances) and 6 read-write buffers (#175 Events, #212 SpawnState).");
+            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 5 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
+            "The GPU particle kernel binds 4 textures, 4 read-only (#274 Instances) and 5 read-write buffers (#175 Events, #212 SpawnState).");
         Require(Generated("gpu-particle", "godot").Contains("readonly buffer FieldMappingsBlock", StringComparison.Ordinal),
             "Godot declares the read-only GPU particle buffers readonly.");
         var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
@@ -292,8 +292,6 @@ internal static partial class ShaderSdkTests
                         // Each material library is compiled with stage functions that call it, as its engine glue does.
                         var stages = shader.Module.Id switch
                         {
-                            "particle-sprite" => "\nvoid vertex()\n{\n    vec4 cell; vec2 offset; vec2 scale; float angle;\n    LiberaSpriteSample(uint(UV2.x),1.0,cell,offset,scale,angle);\n" +
-                                "    VERTEX.xy+=LiberaParticleCorner(VERTEX.xy,vec2(1.0),0.5,true,offset,scale,angle);\n    UV=LiberaParticleSpriteUv(VERTEX.xy,cell);\n}\n",
                             "fluid-2d-shading" => "\nvoid vertex()\n{\n    vec2 s=LiberaFluid2DSlope(0.0,1.0,0.0,1.0,vec2(0.01),vec2(1.0));\n    NORMAL=normalize(vec3(-s.x,1.0,-s.y));\n}\n" +
                                 "void fragment()\n{\n    vec4 c=LiberaFluid2DShade(vec4(1.0),vec4(0.0),uint(1),0.5,normalize(NORMAL),VIEW,vec3(0.0,1.0,0.0));\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n",
                             // The GPU topology strip geometry (Godot's topology material places the corners in vertex()).
@@ -320,10 +318,8 @@ internal static partial class ShaderSdkTests
                                 "    p.spriteCurrent=vec4(0.0); p.spriteNext=vec4(0.0); p.spriteTime=vec4(0.0);\n" +
                                 "    p.view=LiberaSceneView(SCREEN_UV,VERTEX,INV_PROJECTION_MATRIX); p.lodFade=vec4(0.0);\n    vec4 c=EvaluatePixel(UV,p);\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n"
                         };
-                        // A library that reads engine data gets the engine's reader first.
-                        var reader = shader.Module.Id == "particle-sprite"
-                            ? "uniform sampler2D sprite_timeline : filter_nearest;\nvec4 LiberaSpriteRead(uint i) { return texelFetch(sprite_timeline,ivec2(int(i%256u),int(i/256u)),0); }\n"
-                            : shader.Module.Id == "vertex-animation" ? "uniform sampler2D animation_texture : filter_nearest;\n"
+                        // A library that reads engine data gets the engine's names first.
+                        var reader = shader.Module.Id == "vertex-animation" ? "uniform sampler2D animation_texture : filter_nearest;\n"
                             : shader.Module.Id == "water-fade" ? "uniform float libera_metres_per_unit=1.0;\n" : "";
                         File.WriteAllText(Path.Combine(sources, name + ".gdshader"), (shader.Module.Id == "post-modules" ? "shader_type canvas_item;\n" : "shader_type spatial;\n") + (shader.Module.Id == "exposure" ? "" : "render_mode unshaded;\n") + reader + code + stages);
                         expected.Add(name + ".gdshader");
@@ -333,14 +329,13 @@ internal static partial class ShaderSdkTests
                     File.WriteAllText(Path.Combine(sources, name + extension), code);
                     expected.Add(name + extension);
                 }
-            // The publish kernel is written by hand around the generated particle record; its second form is for a selected frame.
+            // The publish kernel is written by hand around the generated particle record.
             foreach (var file in Directory.GetFiles(Path.Combine(root, GodotShaders), "*.glsl.inc").Where(file => !file.Contains(".generated.", StringComparison.Ordinal)))
-                foreach (var (suffix, define) in new[] { ("", ""), ("-selected", "\n#define LIBERA_GPU_SELECTED_IMAGE 1") })
-                {
-                    var name = Path.GetFileName(file).Split('.')[0] + suffix + ".comp";
-                    File.WriteAllText(Path.Combine(sources, name), RawLiterals(file).Replace("#version 450", "#version 450" + define, StringComparison.Ordinal));
-                    expected.Add(name);
-                }
+            {
+                var name = Path.GetFileName(file).Split('.')[0] + ".comp";
+                File.WriteAllText(Path.Combine(sources, name), RawLiterals(file));
+                expected.Add(name);
+            }
             File.WriteAllText(Path.Combine(sources, "canary.gdshader"), "shader_type spatial;\nvoid fragment() { ALBEDO = undefined_libera_symbol; }\n");
             File.WriteAllText(Path.Combine(project, "project.godot"), "config_version=5\n\n[application]\nconfig/name=\"LiberaShaderSdk\"\n\n[shader_globals]\nlibera_water_extent={\"type\": \"sampler2D\", \"value\": \"\"}\n");
             File.WriteAllText(Path.Combine(project, "check.gd"), GodotScript);

@@ -42,7 +42,7 @@ Unreal `Source/LiberaGpuRuntime` and `Source/LiberaRuntimeForUnreal`, Unity `Run
 - Everything the render graph does in Unreal is written out: buffers, binding sets, barriers, release, and the call to the render thread and back. The fluids
   alone are 5,000 lines, against 1,500 and 2,300.
 - The engine has no "draw for this camera", so LOD and render targets work with visual layers.
-- 2,400 lines are checks and test hooks, plus most of `LiberaFxGodotGpuSpatial.cpp` (680).
+- 2,400 lines are checks and test hooks.
 - Files for CPU sprites on the GPU, the views of a place and material files have no counterpart of that size elsewhere.
 
 **Why running the GPU work is so large, and is the VM in there?** No hand-written VM is in the plugins. The interpreter is one generated shader. The size comes from
@@ -122,10 +122,7 @@ Read in all three batch files: the same key, the same groups, the same split at 
 
 ### 2.5 Checks of recorded and selected frames
 
-Code that records a GPU frame again and compares it. No playback uses it. In Unreal its branches sit in the normal dispatch, and the native library exports entries for it (`LbInteropGpuVerification.cpp`), which no public C header names.
-*Lines away:* 1,300 Unreal, 1,100 Unity, 2,500 Godot.
-*Danger:* low for pictures. **Decided 2026-12-26:** it goes, from the plugins and from Core, before the RC. Neither the editor nor the converter calls it, only the plugins and
-their tests. [engine-differences](../site/engine-differences.md) names "the debugger's recorded and selected frames"; that sentence goes with it.
+Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done). They recorded a GPU frame again and compared it; no playback, no editor and no converter used them.
 
 ### 2.6 Smaller
 

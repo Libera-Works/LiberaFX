@@ -87,9 +87,9 @@ for each value), with numbered custom channels. They do not use the GPU record. 
 
 | Engine | Buffers, pools, blending, sorting, statistics | Draw side | |
 |---|---|---|---|
-| Unreal | literal 80 in `LiberaGpuBatchDispatch`, `LiberaGpuEffectAssetValidation`, `LiberaGpuEffectRuntimePointSets`, `LiberaGpuEffectRuntimeVerification`, `LiberaGpuParticleBlend`, `LiberaGpuParticleDispatch`, `LiberaGpuPool`, `LiberaGpuSelectedVerification`, `LiberaGpuState`, `LiberaSpawnableComponentStatistics`; custom stride in `LiberaGpuConstraints` | hand-written `LiberaGpuBillboard.usf` (reads custom0), `LiberaGpuModelSceneWriter.usf` | H |
+| Unreal | literal 80 in `LiberaGpuBatchDispatch`, `LiberaGpuEffectAssetValidation`, `LiberaGpuEffectRuntimePointSets`, `LiberaGpuEffectRuntimeVerification`, `LiberaGpuParticleBlend`, `LiberaGpuParticleDispatch`, `LiberaGpuPool`, `LiberaGpuState`, `LiberaSpawnableComponentStatistics`; custom stride in `LiberaGpuConstraints` | hand-written `LiberaGpuBillboard.usf` (reads custom0), `LiberaGpuModelSceneWriter.usf` | H |
 | Unity | literal 80 and the C# struct in `LiberaGpuParticleRuntime` (and `.Blend`, `.PointSets`, `.Pool`, `.Sort`), `LiberaGpuParticleResources`, `LiberaGpuPool`, `LiberaGpuInterpreterProbe`, `LiberaFxCpuSpriteGpu`, `LiberaFxTopologyCompute` | `LiberaSpritePass.hlsl`, `LiberaRenderTargetSprite.shader`, `LiberaGpuParticleCustom.hlsl` | H |
-| Godot | the Core constant `kLbParticleStride` almost everywhere; literals left in `LiberaFxGodotGpuSelected.cpp` and `LiberaFxGodotGpuTestHooks.cpp` | a texture with 5 texels a particle, then the named words: `LgpkPublish.glsl.inc`, `LgpkBillboard.gdshader.inc`, `LgpkParticleCustom.gdshader.inc`, `LiberaFxGodotGpuSprites.cpp` | G / H |
+| Godot | the Core constant `kLbParticleStride` almost everywhere; literals left in `LiberaFxGodotGpuTestHooks.cpp` | a texture with 5 texels a particle, then the named words: `LgpkPublish.glsl.inc`, `LgpkBillboard.gdshader.inc`, `LgpkParticleCustom.gdshader.inc`, `LiberaFxGodotGpuSprites.cpp` | G / H |
 
 ### 2.6 Readbacks, events, tests, samples, docs
 
