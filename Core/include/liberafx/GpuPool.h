@@ -1,7 +1,8 @@
 #ifndef LIBERAFX_GPU_POOL_H
 #define LIBERAFX_GPU_POOL_H
 
-/* LIBERA FX C interface: where the particles of GPU systems live, and which systems step together (docs/design/gpu-children.md 8.2, 8.3). Systems of the same program share a
+/* LIBERA FX C interface: where the particles of GPU systems live, and which systems step together, and how many particles are born in a step
+   (docs/design/gpu-children.md 8.2, 8.3, 8.5). Systems of the same program share a
    pool, a list of chunks: buffers that never move and never grow. Core decides chunk, slot, growth, hold time and release. The engine
    makes, clears and frees the buffers of a chunk. */
 
@@ -66,6 +67,19 @@ typedef struct LiberaGpuStepRun {
     uint32_t batch;                    /* 1: steps of several systems of one chunk, by slot; 0: count is 1 */
 } LiberaGpuStepRun;
 
+/* The births of one system, step by step (docs/design/gpu-children.md 8.5). The engine keeps the record with the system and does not read it.
+   All zero: a system that has not stepped. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuSpawnClock {
+    uint64_t state[4];
+} LiberaGpuSpawnClock;
+
+typedef struct LiberaGpuSpawnStep {
+    uint32_t start, count;             /* the slots of the step's births, round the ring of `capacity` */
+    uint32_t bornBefore;               /* births before this step, modulo 2^32: the spawnTotal of a step in GpuWork.h */
+    uint32_t frame;                    /* steps before this one */
+    uint32_t constraintTotal;          /* the spawnTotal of a LiberaGpuWorkConstraint after this step */
+} LiberaGpuSpawnStep;
+
 /* Use one handle from one thread at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_create(LiberaGpuPoolsHandle* outPools);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_release(LiberaGpuPoolsHandle pools);
@@ -85,6 +99,22 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_trim(Libera
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_plan_steps(LiberaGpuPoolsHandle pools, const LiberaGpuStepEntry* entries,
     uint32_t count, const LiberaGpuStepRun** outRuns, uint32_t* outRunCount, const uint32_t** outOrder);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_totals(LiberaGpuPoolsHandle pools, LiberaGpuPoolTotals* outTotals);
+
+/* Whether the step of a frame in which the system's time moved by `moved` seconds runs: 1 or 0. One that does not leaves all that waits for it:
+   the burst, Event Points and their snapshot. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_gpu_spawn_clock_runs(const LiberaGpuSpawnClock* clock, double moved);
+/* Births at the next step beside those of the rate, up to the capacity. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_add_burst(LiberaGpuSpawnClock* clock, uint32_t count, uint32_t capacity);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_clear_burst(LiberaGpuSpawnClock* clock);
+/* seconds: the part of the step in which the system emits. LIBERA_INVALID_ARGUMENT, and nothing has moved: capacity is 0, or the rate or the
+   seconds are negative or give no number. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_step(LiberaGpuSpawnClock* clock, uint32_t capacity, double rate,
+    double seconds, LiberaGpuSpawnStep* outStep);
+/* A step whose births the engine gives. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_place(LiberaGpuSpawnClock* clock, uint32_t capacity, uint32_t start,
+    uint32_t count, LiberaGpuSpawnStep* outStep);
+/* The quality tier stops the system: the engine clears its particles. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_stop(LiberaGpuSpawnClock* clock);
 
 #pragma pack(pop)
 

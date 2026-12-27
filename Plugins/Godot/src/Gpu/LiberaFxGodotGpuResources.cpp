@@ -90,15 +90,14 @@ auto verifyEmitterOwnership() -> bool
             !first.kernelResources[0].storage.is_valid() && !first.outputTexture.is_valid();
         first.kernels[0].packet.ptrw()[0] = 99;
         ok = ok && config.kernels[0].packet[0] == 17;
-        first.cursor = 3;
-        first.frame = 9;
+        (void)first.births.place(first.capacity, 0, 3);
         const auto firstTicket = gpu::captureGeneration(first.epoch);
         const auto firstScope = gpu::captureGeneration(first.scopeEpoch);
         auto sibling = Emitter(config);
         const auto& consumer = std::as_const(first).particleResources();
         ok = ok && sibling.visualId == 0 && !sibling.cleanup &&
             !sibling.particles.is_valid() && !sibling.publishUniforms.is_valid() &&
-            sibling.cursor == 0 && sibling.frame == 0 && sibling.kernels[0].packet[0] == 17 &&
+            sibling.births.frame() == 0 && sibling.kernels[0].packet[0] == 17 &&
             &consumer == &first.particleResources() && &consumer != &sibling.particleResources() &&
             sibling.epoch != first.epoch && sibling.scopeEpoch != first.scopeEpoch;
         auto moved = Emitter(std::move(first));
@@ -108,7 +107,7 @@ auto verifyEmitterOwnership() -> bool
         replacement = std::move(moved);
         ok = ok && releases[2] == 1 && !moved.cleanup && moved.visualId == 0 &&
             replacement.visualId == 1 && replacement.capacity == 4 && replacement.seed == 123 &&
-            replacement.cursor == 3 && replacement.frame == 9;
+            replacement.births.frame() == 1 && replacement.births.place(replacement.capacity, 3, 0).bornBefore == 3;
         replacement.releaseOwned();
         replacement.releaseOwned();
         ok = ok && releases[1] == 1 && !firstTicket.isCurrent() && firstScope.isCurrent();
@@ -665,33 +664,15 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
 {
     const auto localTime = std::max(0.0, elapsed - emitter.startTime);
     const auto localDelta = std::min(delta, localTime);
-    if (!emitter.wantsStep(localDelta)) // a burst waits
+    if (!emitter.births.runs(localDelta)) // a burst waits
     {
         return false;
     }
-    const auto amount = emitter.remainder + (emitter.dynamicSpawnRate ? emitter.sampledSpawnRate :
-        emitter.spawnRate >= 0 ? emitter.spawnRate : spawnPerSecond) * std::min(localDelta, emitter.emissionSeconds);
-    const auto bounded = emitter.dynamicSpawnRate ? amount : std::min(amount, double(emitter.capacity));
-    const auto whole = std::floor(bounded);
-    auto count = static_cast<std::uint32_t>(std::min(whole, double(emitter.capacity)));
-    emitter.remainder = bounded - whole;
-    if (emitter.pendingBurst > 0)
-    {
-        const auto room = emitter.capacity > count ? emitter.capacity - count : 0u;
-        count += std::min(room, emitter.pendingBurst);
-        emitter.pendingBurst = 0;
-    }
-    out.spawnStart = emitter.cursor;
-    out.count = count;
-    out.spawnTotal = emitter.spawnTotal;
+    const auto rate = emitter.dynamicSpawnRate ? emitter.sampledSpawnRate : emitter.spawnRate >= 0 ? emitter.spawnRate : spawnPerSecond;
+    if (!emitter.births.step(emitter.capacity, rate, std::min(localDelta, emitter.emissionSeconds), out.births)) return false;
     out.delta = static_cast<float>(localDelta);
     out.time = static_cast<float>(localTime);
-    emitter.started = true;
-    ++emitter.frame;
-    emitter.spawnTotal += count;
-    emitter.cursor = (emitter.cursor + count) % emitter.capacity;
-    emitter.constraintSpawnTotal = gpu_work::constraintSpawnTotal(emitter.constraintSpawnTotal, out.spawnStart, count, emitter.capacity);
-    for (auto& topology : emitter.particleResources().topologies) topology.born = emitter.constraintSpawnTotal; // #479
+    for (auto& topology : emitter.particleResources().topologies) topology.born = out.births.constraintTotal; // #479
     return true;
 }
 
@@ -703,9 +684,9 @@ auto stepInput(const Emitter& emitter, const GpuParticleStep& step) -> gpu_work:
     input.particleBase = resources.particleBase; // #278
     input.worldFieldWords = resources.worldFieldWords;
     input.qualityTier = emitter.qualityTier;
-    input.spawnStart = step.spawnStart;
-    input.spawnCount = step.count;
-    input.spawnTotal = step.spawnTotal;
+    input.spawnStart = step.births.start;
+    input.spawnCount = step.births.count;
+    input.spawnTotal = step.births.bornBefore;
     input.emitterSeed = emitter.seed;
     input.spawnPerSlot = gpuLiveOnly() ? 0u : 1u;
     input.deltaTime = step.delta;
@@ -771,7 +752,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const
 
     // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
     // links are made there, where new particles stand at their birth (#469).
-    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, emitter.constraintSpawnTotal, step.count, step.delta};
+    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, step.births.constraintTotal, step.births.count, step.delta};
     const auto linkConstraint = [&](std::size_t constraint)
     {
         return recordConstraintLinks(device, list, *constraints, *topologies, emitter.constraints, constraint, resources.constraintSolver,

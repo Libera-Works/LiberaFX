@@ -164,12 +164,11 @@ auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts;
 void setGpuLiveOnly(bool enabled) noexcept;
 auto gpuLiveOnly() noexcept -> bool;
 
-// One simulation step's values of one system (#274): the spawn range, the spawn total before it and the local clock.
-// prepareParticleStep advances the emitter's spawn state (remainder, burst, cursor, totals) as the step records; false:
-// nothing to step this frame (no delta and no burst).
+// One simulation step's values of one system (#274): its births and the local clock. prepareParticleStep advances the emitter's births as the
+// step records; false: nothing to step this frame.
 struct GpuParticleStep
 {
-    std::uint32_t spawnStart = 0, count = 0, spawnTotal = 0;
+    gpu_spawn::SpawnStep births;
     float delta = 0, time = 0;
 };
 auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, GpuParticleStep& out) -> bool;

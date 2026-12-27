@@ -50,8 +50,8 @@ public static class LiberaFxParticleSpriteCameraVerification
     // The last picture: the rectangle that each colour fills, in metres (+Y up).
     static readonly Rect[] boxes = new Rect[3];
     static int heldDraws, heldDispatches;
-    static uint heldFrame;
-    static uint GpuFrame => gpu.Length == 0 ? 0 : (uint)typeof(LiberaGpuParticleRuntime).GetField("frame", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(gpu[0]);
+    static NativeGpuSpawnClock heldClock;
+    static NativeGpuSpawnClock Clock => gpu.Length == 0 ? default : gpu[0].births;
 
     static LiberaGpuParticleRuntime[] gpu;
     static LiberaFxParticleSpriteCameraVerification()
@@ -246,7 +246,7 @@ public static class LiberaFxParticleSpriteCameraVerification
 
                     heldDraws = gpu.Length == 0 ? 0 : gpu[0].DrawCount;
                     heldDispatches = gpu.Length == 0 ? 0 : gpu[0].DispatchCount;
-                    heldFrame = GpuFrame;
+                    heldClock = Clock;
                     camera.cullingMask = 0;
                     phase = 10;
                 }
@@ -260,7 +260,7 @@ public static class LiberaFxParticleSpriteCameraVerification
                 else if (phase == 11)
                 {
                     Require(pixels[0] > 20, "Retained frame did not redraw");
-                    Require((gpu.Length == 0 || gpu[0].DispatchCount == heldDispatches) && GpuFrame == heldFrame, "Camera rendering dispatched compute");
+                    Require((gpu.Length == 0 || gpu[0].DispatchCount == heldDispatches) && Clock.Equals(heldClock), "Camera rendering dispatched compute");
                     Advance(30);
                     phase = 1;
                 }
@@ -276,13 +276,13 @@ public static class LiberaFxParticleSpriteCameraVerification
 
                     second = pixels;
                     heldDispatches = gpu.Length == 0 ? 0 : gpu[0].DispatchCount;
-                    heldFrame = GpuFrame;
+                    heldClock = Clock;
                     phase = 2;
                 }
                 else if (phase == 2)
                 {
                     Require(string.Join(",", pixels) == string.Join(",", second), "Zero delta changed frame");
-                    Require((gpu.Length == 0 || gpu[0].DispatchCount == heldDispatches) && GpuFrame == heldFrame, "Held camera frame advanced compute");
+                    Require((gpu.Length == 0 || gpu[0].DispatchCount == heldDispatches) && Clock.Equals(heldClock), "Held camera frame advanced compute");
                     Advance(16);
                     phase = 3;
                 }

@@ -305,9 +305,9 @@ Found while reading. None of them was run. Each needs a look before it is called
 
 | What | Unreal | Unity | Godot |
 | --- | --- | --- | --- |
-| A fixed spawn rate asks for more than the capacity | Core's rule: remainder is kept ([gpu-children.md](gpu-children.md) §8.5) | remainder is kept (`LiberaGpuParticleRuntime.cs`) | becomes 0 (`LiberaFxGodotGpuResources.cpp`) |
-| Remainder of the spawn rate | Core's, one `double` | one `float` for the fixed and one `double` for the changing rate | one `double` |
-| Stopped by its quality tier | Core's: reset | reset, event spawning too | reset |
+| A fixed spawn rate asks for more than the capacity | Core's rule: remainder is kept ([gpu-children.md](gpu-children.md) §8.5) | Core's | Core's; before #574 it became 0 |
+| Remainder of the spawn rate | Core's, one `double` | Core's; before #574 one `float` for the fixed and one `double` for the changing rate | Core's |
+| Stopped by its quality tier | Core's: reset | Core's, event spawning too | Core's |
 | Batches of GPU steps with simulation textures or World Fields | yes, with equal textures | yes, with equal textures (Core's order in all three) | yes, with equal textures |
 | Projection in the key of a sprite batch | 4 values | 2 values | 4 values |
 | Split of a sprite batch at 1 km | in the order of the serials | in the order of registering | in the order of the serials |

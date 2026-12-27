@@ -71,10 +71,7 @@ void readBurstInputs(Emitter& emitter, SpawnableHost& host)
             emitter.lastBurstCounter = total;
             const auto perTrigger = std::isfinite(valVals[0]) && valVals[0] > 0.0 ? std::floor(valVals[0]) : 0.0;
             const auto add = static_cast<std::uint32_t>(std::min(double(emitter.capacity), triggers * perTrigger));
-            if (add > 0) {
-                const auto room = emitter.capacity > emitter.pendingBurst ? emitter.capacity - emitter.pendingBurst : 0u;
-                emitter.pendingBurst += std::min(room, add);
-            }
+            emitter.births.addBurst(add, emitter.capacity);
         }
     }
 }

@@ -26,17 +26,6 @@ namespace LiberaFx.Unity
         // Jacobi passes per step: substeps x iterations Solve dispatches.
         internal int Passes => substeps * iterations;
 
-        // The particle-system-wide absolute spawn count after this step's spawns (Unreal
-        // LiberaGpuConstraintSpawnTotal). The ring cursor equals it modulo capacity; when an outside path moved the
-        // cursor, the count is realigned to it.
-        internal static uint SpawnTotal(uint previousTotal, uint spawnStart, uint spawnCount, uint capacity)
-        {
-            if (capacity == 0) return previousTotal;
-            var total = unchecked(previousTotal + spawnCount);
-            var cursor = (spawnStart % capacity + spawnCount) % capacity;
-            if (total % capacity != cursor) total = unchecked(total + (cursor + capacity - total % capacity) % capacity);
-            return total;
-        }
     }
 
     // The Shader SDK gpu-constraint kernels (Resources/LiberaGpuConstraint.compute: Begin, Solve, Finish, Reset, Gather,

@@ -1,11 +1,14 @@
 // #574 the pools of GPU particles through the C ABI (liberafx/GpuPool.h).
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuPool.h"
+#include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
 #include "liberafx/engine/Gpu/LbGpuStepOrder.h"
 
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <new>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -169,4 +172,76 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_totals(LiberaGpuPoolsHandle ha
     *outTotals = {sizeof(LiberaGpuPoolTotals), pools->particles.waiting() ? 1u : 0u, totals.pools, totals.chunks, totals.slots, totals.usedSlots,
         totals.bytes, totals.usedBytes, totals.allocations};
     return LIBERA_OK;
+}
+
+namespace interop_gpu_pool_detail {
+using Clock = liberafx::gpu_spawn::SpawnClock;
+using Step = liberafx::gpu_spawn::SpawnStep;
+// The record is the clock itself; all zero is one that has not begun.
+static_assert(sizeof(Clock) == sizeof(LiberaGpuSpawnClock) && std::is_trivially_copyable_v<Clock>);
+static_assert(sizeof(Step) == sizeof(LiberaGpuSpawnStep) && std::is_trivially_copyable_v<Step>);
+
+// Runs `use` on the clock of a record and writes it back.
+template <class Use>
+LiberaResult withClock(LiberaGpuSpawnClock* record, Use use)
+{
+    if (!record) return LIBERA_INVALID_ARGUMENT;
+    auto clock = Clock{};
+    std::memcpy(&clock, record, sizeof clock);
+    if (!use(clock)) return LIBERA_INVALID_ARGUMENT;
+    std::memcpy(record, &clock, sizeof clock);
+    return LIBERA_OK;
+}
+
+LiberaGpuSpawnStep record(const Step& step)
+{
+    return {step.start, step.count, step.bornBefore, step.frame, step.constraintTotal};
+}
+}
+
+uint32_t LIBERA_INTEROP_CALL libera_gpu_spawn_clock_runs(const LiberaGpuSpawnClock* record, double moved)
+{
+    auto clock = Clock{};
+    if (record) std::memcpy(&clock, record, sizeof clock);
+    return clock.runs(moved) ? 1u : 0u;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_add_burst(LiberaGpuSpawnClock* clock, uint32_t count, uint32_t capacity)
+{
+    return withClock(clock, [&](Clock& births) { births.addBurst(count, capacity); return true; });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_clear_burst(LiberaGpuSpawnClock* clock)
+{
+    return withClock(clock, [](Clock& births) { births.clearBurst(); return true; });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_step(LiberaGpuSpawnClock* clock, uint32_t capacity, double rate, double seconds,
+    LiberaGpuSpawnStep* outStep)
+{
+    if (!outStep) return LIBERA_INVALID_ARGUMENT;
+    auto step = Step{};
+    const auto result = withClock(clock, [&](Clock& births) { return births.step(capacity, rate, seconds, step); });
+    *outStep = record(step);
+    return result;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_place(LiberaGpuSpawnClock* clock, uint32_t capacity, uint32_t start, uint32_t count,
+    LiberaGpuSpawnStep* outStep)
+{
+    if (!outStep) return LIBERA_INVALID_ARGUMENT;
+    auto step = Step{};
+    const auto result = withClock(clock, [&](Clock& births)
+    {
+        if (capacity == 0 || start > capacity || count > capacity) return false;
+        step = births.place(capacity, start, count);
+        return true;
+    });
+    *outStep = record(step);
+    return result;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_stop(LiberaGpuSpawnClock* clock)
+{
+    return withClock(clock, [](Clock& births) { births.stop(); return true; });
 }

@@ -57,8 +57,6 @@ namespace LiberaFx.Unity
             new Dictionary<LiberaGpuParticleRuntime, LiberaFxPreparedGpuProgram>();
         private readonly Dictionary<LiberaGpuParticleRuntime, double> gpuBurstCounters =
             new Dictionary<LiberaGpuParticleRuntime, double>();
-        private readonly Dictionary<LiberaGpuParticleRuntime, uint> gpuPendingBursts =
-            new Dictionary<LiberaGpuParticleRuntime, uint>();
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private GameObject scopeObject;
         // Effect world to Unity world when no host is attached (the coordinate basis given at creation).
@@ -282,7 +280,7 @@ namespace LiberaFx.Unity
                 StepFluids(host, localTime);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning && !HoldStopped(host, gpu, (float)localTime))
-                        gpu.StepSpawnable((float)localTime, emitterPosition, extraBurst: ConsumeBurst(gpu),
+                        gpu.StepSpawnable((float)localTime, emitterPosition,
                             emissionDelta: (float)gpuEmissionSeconds);
             }
             else
@@ -290,7 +288,7 @@ namespace LiberaFx.Unity
                 // The first step of a system runs at time 0; in a pause its burst waits.
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning && gpu.WantsStep(0) && !HoldStopped(host, gpu, 0f))
-                        gpu.StepSpawnable(0f, Vector3.zero, extraBurst: ConsumeBurst(gpu));
+                        gpu.StepSpawnable(0f, Vector3.zero);
             }
             previousLocalTime = localTime;
         }
@@ -306,7 +304,7 @@ namespace LiberaFx.Unity
                 gpu.QualityStopped = false;
                 return false;
             }
-            ConsumeBurst(gpu);
+            gpu.ClearBurst();
             gpu.HoldStopped(delta);
             return true;
         }
@@ -344,7 +342,7 @@ namespace LiberaFx.Unity
                 StepFluids(host, delta);
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning && !HoldStopped(host, gpu, (float)delta))
-                        gpu.StepSpawnable((float)delta, emitterPosition, extraBurst: ConsumeBurst(gpu),
+                        gpu.StepSpawnable((float)delta, emitterPosition,
                             emissionDelta: (float)gpuEmissionSeconds);
             }
             else
@@ -352,7 +350,7 @@ namespace LiberaFx.Unity
                 // The first step of a system runs at time 0; in a pause its burst waits.
                 foreach (var gpu in gpuPrograms)
                     if (gpu && gpu.IsRunning && gpu.WantsStep(0) && !HoldStopped(host, gpu, 0f))
-                        gpu.StepSpawnable(0f, Vector3.zero, extraBurst: ConsumeBurst(gpu));
+                        gpu.StepSpawnable(0f, Vector3.zero);
             }
             previousLocalTime = localTime;
             BlendFixed(host, stepSeconds);
@@ -531,7 +529,7 @@ namespace LiberaFx.Unity
                 origin + previousLocalTime, origin, origin + localTime, out gpuEmissionOpen, out gpuEmissionSeconds);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("GPU scope emission end could not be read: " + result);
-            if (!gpuEmissionOpen) gpuPendingBursts.Clear();
+            if (!gpuEmissionOpen) ClearBursts();
         }
 
         // A GPU model's Material pin inputs wired to graph values: this scope's source values, every frame.
@@ -590,7 +588,7 @@ namespace LiberaFx.Unity
                     result = NativeFrameInputs.EmissionWindow(host, rootScope ? null : containerId, instanceId,
                         origin + localEnd - stepSeconds, origin, origin + localEnd, out gpuEmissionOpen, out gpuEmissionSeconds);
                     if (result != NativeResult.Ok) throw new InvalidOperationException("GPU scope emission end could not be read: " + result);
-                    if (!gpuEmissionOpen) gpuPendingBursts.Clear();
+                    if (!gpuEmissionOpen) ClearBursts();
                 }
                 StepFluids(host, stepSeconds);
                 foreach (var gpu in gpuPrograms)
@@ -614,7 +612,7 @@ namespace LiberaFx.Unity
                     if (gpuEmissionOpen && prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null)
                         ReadBurst(host, gpu, prep, step);
                     if (interpolate && step + 1 == fixedSteps) gpu.CaptureRenderPrevious();
-                    gpu.StepSpawnable((float)stepSeconds, Vector3.zero, extraBurst: ConsumeBurst(gpu),
+                    gpu.StepSpawnable((float)stepSeconds, Vector3.zero,
                         emissionDelta: (float)gpuEmissionSeconds);
                 }
             }
@@ -642,14 +640,13 @@ namespace LiberaFx.Unity
             gpuBurstCounters[gpu] = total;
             var perTrigger = double.IsFinite(burstVal.X) && burstVal.X > 0 ? Math.Floor(burstVal.X) : 0d;
             var add = (uint)Math.Min((double)gpu.Capacity, deltaTriggers * perTrigger);
-            if (add > 0) gpuPendingBursts[gpu] = Math.Min((uint)gpu.Capacity, (gpuPendingBursts.TryGetValue(gpu, out var cur) ? cur : 0u) + add);
+            if (add > 0) gpu.AddBurst(add);
         }
 
-        private uint ConsumeBurst(LiberaGpuParticleRuntime gpu)
+        private void ClearBursts()
         {
-            if (!gpuPendingBursts.TryGetValue(gpu, out var burst)) return 0;
-            gpuPendingBursts.Remove(gpu);
-            return burst;
+            foreach (var gpu in gpuPrograms)
+                if (gpu) gpu.ClearBurst();
         }
 
         Vector4[] discontinuityValues;

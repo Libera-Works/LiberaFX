@@ -88,6 +88,14 @@ int main()
         LIBERAFX_CHECK(clock.step(4, 1.5, 1, step) && step.count == 1 && step.bornBefore == 0 && step.frame == 0);
     }
     {
+        // The caller gives the slots: the ring goes on behind them, and the count of the Constraints agrees with it.
+        auto clock = SpawnClock{};
+        clock.addBurst(1, 8);
+        step = clock.place(8, 6, 3);
+        LIBERAFX_CHECK(step.start == 6 && step.count == 3 && step.bornBefore == 0 && step.frame == 0 && step.constraintTotal % 8 == 1);
+        LIBERAFX_CHECK(!clock.runs(0) && clock.burst() == 1 && clock.step(8, 0, 1, step) && step.start == 1 && step.count == 1 && step.bornBefore == 3);
+    }
+    {
         // What is no number moves nothing.
         auto clock = SpawnClock{};
         clock.addBurst(1, 4);

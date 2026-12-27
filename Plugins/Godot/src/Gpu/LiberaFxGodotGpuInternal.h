@@ -24,6 +24,7 @@
 #include "liberafx/engine/Gpu/LbGpuEmitterDelta.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuPool.h"
+#include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
 #include "liberafx/engine/Gpu/LbGpuGenerationEpoch.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
@@ -418,7 +419,6 @@ struct EmitterFrame {
     GeneratorInstanceId instanceId = 0;
     double startTime = 0.0;
     std::array<float, 16> emitterTransform{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-    double remainder = 0.0;
     double sampledSpawnRate = 0;
     // #147: the fixed step this advance dispatches (its inputs are that step's, SpawnableHost::fixedStepValue); -1 =
     // the effect has no fixed step or no step ran: inputs are the current values.
@@ -427,16 +427,8 @@ struct EmitterFrame {
     double emissionSeconds = 0;
     bool emissionOpen = true;
     double lastBurstCounter = 0.0;
-    std::uint32_t pendingBurst = 0;
-    bool started = false;
-    // Whether the step of a frame in which the system's time moved by `moved` seconds runs (Core's rule, gpu_spawn::SpawnClock::runs).
-    auto wantsStep(double moved) const noexcept -> bool { return moved > 0 || (!started && !qualityStopped); }
-    std::uint32_t cursor = 0;
-    std::uint32_t frame = 0;
-    // #213: particles born so far (mod 2^32); the shader makes each newborn's id and Seed from it (SpawnTotal).
-    std::uint32_t spawnTotal = 0;
-    // GPU constraints (#108): particles spawned since this emitter's state began, this step's included.
-    std::uint32_t constraintSpawnTotal = 0;
+    // #574 (docs/design/gpu-children.md §8.5): how many are born in each step, and in which slots: Core's rule.
+    gpu_spawn::SpawnClock births;
     // #212: the scope installed this frame's Event Points; the next step's PrepareSpawn takes them.
     bool eventSpawnTake = false;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).

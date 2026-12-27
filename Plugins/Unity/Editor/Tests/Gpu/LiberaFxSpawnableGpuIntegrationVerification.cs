@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -28,7 +27,7 @@ namespace LiberaFx.Unity.Editor
         private static Mesh cubeMesh;
         private static LiberaGpuParticleRuntime zeroDeltaRuntime, rootGpuRuntimeAtEnd;
         private static LiberaGpuParticle[] zeroDeltaBaseline, pausedParticles;
-        private static uint zeroDeltaFrame;
+        private static NativeGpuSpawnClock zeroDeltaClock;
         private static int zeroDeltaDispatchCount, zeroDeltaDrawCount, rootGpuDispatchCountBeforeEnd;
         private static string finiteGpuNodeId, rootGpuNodeId;
         private static int phase, afterFrame, errors;
@@ -145,7 +144,7 @@ namespace LiberaFx.Unity.Editor
                     zeroDeltaRuntime = runtimes[0];
                     zeroDeltaBaseline = new LiberaGpuParticle[zeroDeltaRuntime.Capacity];
                     zeroDeltaRuntime.ReadbackForDiagnostics(zeroDeltaBaseline);
-                    zeroDeltaFrame = ReadFrame(zeroDeltaRuntime);
+                    zeroDeltaClock = zeroDeltaRuntime.births;
                     zeroDeltaDispatchCount = zeroDeltaRuntime.DispatchCount;
                     zeroDeltaDrawCount = zeroDeltaRuntime.DrawCount;
                 };
@@ -191,10 +190,10 @@ namespace LiberaFx.Unity.Editor
                             Require(zeroDeltaRuntime != null && zeroDeltaBaseline != null &&
                                 component.EffectTime == 0 && ReferenceEquals(runtime, zeroDeltaRuntime) &&
                                 runtime.DispatchCount == zeroDeltaDispatchCount &&
-                                runtime.DrawCount >= zeroDeltaDrawCount && ReadFrame(runtime) == zeroDeltaFrame &&
+                                runtime.DrawCount >= zeroDeltaDrawCount && runtime.births.Equals(zeroDeltaClock) &&
                                 ReadbackEquals(runtime, zeroDeltaBaseline),
-                                "TimeScale=0 dispatched GPU work, advanced its frame counter, or mutated its particle buffer.");
-                            proof.Add("PASS: TimeScale=0 left compute dispatch, frame counter and particle buffer untouched; camera draws may retain the paused output.");
+                                "TimeScale=0 dispatched GPU work, moved its clock of births on, or mutated its particle buffer.");
+                            proof.Add("PASS: TimeScale=0 left compute dispatch, the clock of births and particle buffer untouched; camera draws may retain the paused output.");
                             SetTimeScale(1);
                             releasedFiniteTimeScale = true;
                             Next(0);
@@ -280,14 +279,6 @@ namespace LiberaFx.Unity.Editor
             var particles = new LiberaGpuParticle[runtime.Capacity];
             runtime.ReadbackForDiagnostics(particles);
             return particles.Any(particle => particle.Alive);
-        }
-
-        private static uint ReadFrame(LiberaGpuParticleRuntime runtime)
-        {
-            var field = typeof(LiberaGpuParticleRuntime).GetField("frame",
-                BindingFlags.Instance | BindingFlags.NonPublic);
-            Require(field != null, "GPU frame diagnostic field is missing.");
-            return (uint)field.GetValue(runtime);
         }
 
         private static bool ReadbackEquals(LiberaGpuParticleRuntime runtime, LiberaGpuParticle[] expected)

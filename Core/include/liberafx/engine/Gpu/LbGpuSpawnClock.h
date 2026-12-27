@@ -57,13 +57,20 @@ public:
         count += std::min(burst_, capacity - count);
         fraction_ = amount - whole;
         burst_ = 0;
-        constraintTotal_ = gpu_work::constraintSpawnTotal(constraintTotal_, cursor_, count, capacity);
-        out = {cursor_, count, born_, frame_, constraintTotal_};
-        cursor_ = static_cast<std::uint32_t>((std::uint64_t{cursor_} + count) % capacity);
+        out = place(capacity, cursor_, count);
+        return true;
+    }
+
+    // A step whose births the caller gives: `count` from slot `start` on, round the ring. capacity is not 0. Rate and burst stay as they are.
+    auto place(std::uint32_t capacity, std::uint32_t start, std::uint32_t count) noexcept -> SpawnStep
+    {
+        constraintTotal_ = gpu_work::constraintSpawnTotal(constraintTotal_, start, count, capacity);
+        const auto step = SpawnStep{start, count, born_, frame_, constraintTotal_};
+        cursor_ = static_cast<std::uint32_t>((std::uint64_t{start} + count) % capacity);
         born_ += count;
         ++frame_;
         started_ = true;
-        return true;
+        return step;
     }
 
     // Its quality tier stops the system (#231): the engine clears its particles.

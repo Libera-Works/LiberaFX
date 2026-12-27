@@ -237,7 +237,7 @@ sparse pooled cases look slower than unbatched (1 child 2.61 against 1.36 ms); i
 
 ### 8.5 Births of a step
 
-`gpu_spawn::SpawnClock` (`LbGpuSpawnClock.h`, #574) is the one rule for how many particles a GPU system gets in a step, and in which slots. Unreal uses it; Unity and Godot follow.
+`gpu_spawn::SpawnClock` (`LbGpuSpawnClock.h`, #574) is the one rule for how many particles a GPU system gets in a step, and in which slots. All three engines use it (C ABI `libera_gpu_spawn_clock_*`).
 
 - **Rate:** rate x seconds. The fraction stays for the next step, whether the rate is fixed or changes. CPU particles do the same.
 - **Over the capacity:** a step has at most as many births as the system has slots, those of the rate before those of a burst. The rest is lost, the fraction is not. Until #574 a fixed rate in Unreal and Godot lost the fraction too.

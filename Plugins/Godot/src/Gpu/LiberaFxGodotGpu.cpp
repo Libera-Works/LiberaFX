@@ -559,7 +559,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             return fail(error, "Could not read GPU scope emission end", endResult);
         emitter.emissionOpen = window.open;
         emitter.emissionSeconds = window.seconds;
-        if (!emitter.emissionOpen) emitter.pendingBurst = 0;
+        if (!emitter.emissionOpen) emitter.births.clearBurst();
     }
     // #231 (quality-lod.md §8.1): GPU Particles set to Stop and off at the host's tier; the dispatch skips them.
     auto stopping = false;
@@ -738,8 +738,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         auto first = false;
         for (auto& emitter : impl_->emitters) {
             readBurstInputs(emitter, host);
-            if (emitter.qualityStopped) emitter.pendingBurst = 0; // #231: dropped
-            first = first || emitter.wantsStep(0);
+            if (emitter.qualityStopped) emitter.births.clearBurst(); // #231: dropped
+            first = first || (!emitter.qualityStopped && emitter.births.runs(0));
         }
         if (!first && !stopping)
         {
@@ -752,7 +752,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     for (auto& emitter : impl_->emitters) {
         const auto inputs = readFrameInputs(emitter, host, error); // burst, Emitter Matrix, Owner Discontinuity
         if (inputs != Result::Ok) return inputs;
-        if (emitter.qualityStopped) emitter.pendingBurst = 0; // #231: a stopped system's bursts are dropped
+        if (emitter.qualityStopped) emitter.births.clearBurst(); // #231: a stopped system's bursts are dropped
         // #128: the Owner Discontinuity rows travel in FieldMappings (rows 16-21), uploaded with the field rows below.
         if (!writeEffectValues(emitter))
             return fail(error, "GPU Owner Discontinuity rows are not allocated", Result::NotReady);
@@ -801,7 +801,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             // #212: this frame's first step takes the installed Event Points. #290: none after Finish at the root; a
             // Spawnable instance is not ended by it.
             emitter.eventSpawnTake = !(impl_->finishRequested && emitter.instanceId == 0);
-            if (!emitter.qualityStopped && !emitter.wantsStep(delta)) continue; // its events wait for its next step
+            if (!emitter.qualityStopped && !emitter.births.runs(delta)) continue; // its events wait for its next step
             if (resourceOwner.eventCopies != 0 &&
                 device.buffer_clear(resourceOwner.events, 0, emitter.capacity * resourceOwner.eventCopies * kLbParticleStride) != OK)
                 return fail(error, "Could not clear GPU Event Points", Result::NotReady);
@@ -817,11 +817,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             emitter.particleResources().previousValid = false; // #250: nothing left to mix with
             if (emitter.fieldReadback) forgetFieldReadback(*emitter.fieldReadback); // its points
             for (const auto& gather : emitter.particleGathers) gather->forget(); // its grids
-            emitter.remainder = 0;
-            emitter.cursor = 0;
-            emitter.constraintSpawnTotal = 0;
+            emitter.births.stop();
             emitter.stopCleared = true;
-            emitter.started = true; // when it runs again, it waits for time
         }
         if (capturePrevious)
             for (auto& emitter : impl_->emitters)

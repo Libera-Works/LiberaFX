@@ -11,8 +11,6 @@ namespace LiberaFx.Unity
     public sealed partial class LiberaGpuParticleRuntime
     {
         LiberaGpuConstraintPasses constraintPasses;
-        // Particles spawned since the simulation (re)started, including the last step's spawns.
-        uint constraintSpawnTotal;
 
         internal bool HasConstraints => constraintPasses != null;
 
@@ -26,15 +24,6 @@ namespace LiberaFx.Unity
         {
             ReleaseConstraints();
             constraintPasses = next;
-            constraintSpawnTotal = 0;
-        }
-
-        // The absolute spawn count after this step's spawns, kept by the runtime.
-        uint AdvanceConstraintSpawnTotal(uint spawnStart, uint spawnCount)
-        {
-            constraintSpawnTotal = LiberaGpuConstraintMetadata.SpawnTotal(constraintSpawnTotal, spawnStart, spawnCount,
-                (uint)program.capacity);
-            return constraintSpawnTotal;
         }
 
         // The topologies between Constraint `constraint` and the one above it, then its links.
@@ -59,7 +48,6 @@ namespace LiberaFx.Unity
         {
             constraintPasses?.Dispose();
             constraintPasses = null;
-            constraintSpawnTotal = 0;
         }
     }
 }

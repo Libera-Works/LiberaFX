@@ -77,12 +77,9 @@ namespace LiberaFx.Unity
         // The sprite's procedural pixel program reads _Rows; a plain material binds this one
         // row so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
         ComputeBuffer rowsStandIn;
-        uint cursor, frame;
-        bool started;
-        // #213: particles born so far (mod 2^32); the shader makes each newborn's id and Seed from it.
-        uint spawnTotal;
-        float elapsed, spawnFraction;
-        double dynamicSpawnFraction;
+        // #574 (docs/design/gpu-children.md §8.5): how many are born in each step, and in which slots: Core's rule.
+        internal NativeGpuSpawnClock births;
+        float elapsed;
         int qualityTier;
         Vector2 finish;
         bool running, spawnableStepMode;
@@ -239,8 +236,7 @@ namespace LiberaFx.Unity
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
             billboardSizeScale = 1;
-            started = false;
-            cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
+            births = default; elapsed = 0; dynamicSpawnRate = -1;
             RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             billboardSubmission = new LiberaGpuBillboardSubmission(transform, DrawBillboards, () => drawSort.renderView, this);
         }
@@ -353,12 +349,23 @@ namespace LiberaFx.Unity
 
         public void Step(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera = null)
         {
-            StepInternal(deltaTime, spawnStart, spawnCount, emitterPosition, camera, false);
+            StepPlaced(deltaTime, spawnStart, spawnCount, emitterPosition, camera, false);
         }
 
         public void StepCircular(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera = null)
         {
-            StepInternal(deltaTime, spawnStart, spawnCount, emitterPosition, camera, true);
+            StepPlaced(deltaTime, spawnStart, spawnCount, emitterPosition, camera, true);
+        }
+
+        // The caller says which slots get births.
+        void StepPlaced(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera, bool circular)
+        {
+            ValidateSimulationFrame(deltaTime, emitterPosition);
+            if (spawnStart > (uint)program.capacity || (spawnStart == (uint)program.capacity && spawnCount != 0) || spawnCount > (uint)program.capacity ||
+                (!circular && spawnCount > (uint)program.capacity - spawnStart))
+                throw new ArgumentOutOfRangeException(nameof(spawnCount), "Spawn range must fit capacity.");
+            NativeGpuWork.libera_gpu_spawn_clock_place(ref births, (uint)program.capacity, spawnStart, spawnCount, out var step);
+            StepInternal(deltaTime, step, emitterPosition, camera);
         }
 
         // Advances one isolated Spawnable GPU scope. Fractional births and circular
@@ -397,8 +404,13 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Whether the step of a frame in which the system's time moved by `delta` seconds runs: when time has moved, and the
-        /// first one always. In a pause everything that waits for a step stays (Core's rule, SpawnClock::runs).</summary>
-        internal bool WantsStep(double delta) => delta > 0 || !started;
+        /// first one always. In a pause everything that waits for a step stays.</summary>
+        internal bool WantsStep(double delta) => NativeGpuWork.libera_gpu_spawn_clock_runs(births, delta) != 0;
+
+        /// <summary>Births at the next step beside those of the rate, up to the capacity.</summary>
+        internal void AddBurst(uint count) => NativeGpuWork.libera_gpu_spawn_clock_add_burst(ref births, count, (uint)Capacity);
+
+        internal void ClearBurst() => NativeGpuWork.libera_gpu_spawn_clock_clear_burst(ref births);
 
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
             float? emissionDelta = null)
@@ -414,36 +426,31 @@ namespace LiberaFx.Unity
                 throw new ArgumentOutOfRangeException(nameof(emissionDelta), "Emission delta must be finite and nonnegative.");
             emitting = Math.Min(emitting, effectLocalDelta);
             if (worldFieldWordCount != 0) fluidGrids.Place(worldFieldData); // the fluids of this scope have stepped
-            var amount = dynamicSpawnRate >= 0
-                ? dynamicSpawnRate * emitting + dynamicSpawnFraction
-                : (double)spawnRate * emitting + spawnFraction;
-            if (double.IsNaN(amount) || double.IsInfinity(amount))
-                throw new ArgumentOutOfRangeException(nameof(effectLocalDelta), "Spawn count overflowed.");
-            var whole = Math.Floor(amount);
-            var count = (uint)Math.Min(whole + extraBurst, program.capacity);
-            resources.InvalidateScope();
-            started = true;
-            if (dynamicSpawnRate >= 0) dynamicSpawnFraction = amount - whole;
-            else spawnFraction = (float)(amount - whole);
-            StepCircular(effectLocalDelta, cursor, count, emitterPosition, camera);
-            cursor = (cursor + count) % (uint)program.capacity;
+            ValidateSimulationFrame(effectLocalDelta, emitterPosition);
+            if (extraBurst != 0) AddBurst(extraBurst);
+            StepBirths(effectLocalDelta, dynamicSpawnRate >= 0 ? dynamicSpawnRate : spawnRate, emitting, emitterPosition, camera);
         }
 
-        void StepInternal(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, Camera camera, bool circular)
+        void StepBirths(float deltaTime, double rate, float emitting, Vector3 emitterPosition, Camera camera)
+        {
+            if (NativeGpuWork.libera_gpu_spawn_clock_step(ref births, (uint)program.capacity, rate, emitting, out var step) != NativeResult.Ok)
+                throw new ArgumentOutOfRangeException(nameof(rate), "The spawn rate is negative, or the spawn count overflowed.");
+            resources.InvalidateScope();
+            StepInternal(deltaTime, step, emitterPosition, camera);
+        }
+
+        void StepInternal(float deltaTime, in NativeGpuSpawnStep step, Vector3 emitterPosition, Camera camera)
         {
             if (proceduralMaterial != null) resources?.InvalidateScope();
-            ValidateSimulationFrame(deltaTime, spawnStart, spawnCount, emitterPosition, circular);
             var state = resources;
             state.BeginMutation();
             elapsed += deltaTime;
             AdvanceEmitterDelta(); // #182: before prevEmitterTransform moves on
             state.EnsureWritable();
-            frame++;
-            var values = StepValues(state, deltaTime, spawnStart, spawnCount, emitterPosition);
+            var values = StepValues(state, deltaTime, step, emitterPosition);
             prevEmitterTransform = emitterTransform;
             hasPrevEmitterTransform = true;
-            DispatchSimulation(state, values, spawnStart);
-            spawnTotal += spawnCount;
+            DispatchSimulation(state, values, step.constraintTotal);
             BuildTopologies(state, elapsed, camera, BlendsRender ? LiberaGpuTopologyStage.Step : LiberaGpuTopologyStage.All);
             ReduceFieldSource(state);
             GatherParticleFields(state); // #120
@@ -454,7 +461,7 @@ namespace LiberaFx.Unity
             billboardSubmission.Update(emitterPosition, camera);
         }
 
-        void ValidateSimulationFrame(float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition, bool circular)
+        void ValidateSimulationFrame(float deltaTime, Vector3 emitterPosition)
         {
             if (!IsConfigured) throw new InvalidOperationException("Configure the GPU particle runtime before stepping.");
             if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime) || deltaTime < 0 ||
@@ -462,20 +469,17 @@ namespace LiberaFx.Unity
                 float.IsNaN(emitterPosition.y) || float.IsInfinity(emitterPosition.y) ||
                 float.IsNaN(emitterPosition.z) || float.IsInfinity(emitterPosition.z))
                 throw new ArgumentException("GPU uniforms must be finite, and deltaTime nonnegative.");
-            if (spawnStart > (uint)program.capacity || (spawnStart == (uint)program.capacity && spawnCount != 0) || spawnCount > (uint)program.capacity ||
-                (!circular && spawnCount > (uint)program.capacity - spawnStart))
-                throw new ArgumentOutOfRangeException(nameof(spawnCount), "Spawn range must fit capacity.");
             if (float.IsInfinity(elapsed + deltaTime)) throw new ArgumentOutOfRangeException(nameof(deltaTime), "GPU time overflow.");
         }
 
         // What this system does in its next step. The births wrap around the ring inside the kernel, so each flow stage is one dispatch.
-        NativeGpuWorkStepValues StepValues(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition)
+        NativeGpuWorkStepValues StepValues(LiberaGpuParticleResources state, float deltaTime, in NativeGpuSpawnStep step, Vector3 emitterPosition)
         {
             var values = new NativeGpuWorkStepValues
             {
                 capacity = (uint)program.capacity, particleBase = (uint)state.ParticleBase, particleStride = LiberaGpuLayout.RowStride, // #278
-                worldFieldWords = (uint)worldFieldWordCount, qualityTier = (uint)qualityTier, spawnStart = spawnStart, spawnCount = spawnCount,
-                spawnTotal = spawnTotal, emitterSeed = emitterSeed, spawnPerSlot = LiberaGpuPool.LiveOnly ? 0u : 1u, deltaTime = deltaTime, time = elapsed,
+                worldFieldWords = (uint)worldFieldWordCount, qualityTier = (uint)qualityTier, spawnStart = step.start, spawnCount = step.count,
+                spawnTotal = step.bornBefore, emitterSeed = emitterSeed, spawnPerSlot = LiberaGpuPool.LiveOnly ? 0u : 1u, deltaTime = deltaTime, time = elapsed,
                 emitterPosition = emitterPosition
             };
             unsafe { NativeGpuWork.Matrix(values.emitterRows, emitterTransform); }
@@ -483,7 +487,7 @@ namespace LiberaFx.Unity
         }
 
         // #108: with constraints, Begin and the first links run between Spawn and Update, the Constraints after Update.
-        void DispatchSimulation(LiberaGpuParticleResources state, NativeGpuWorkStepValues values, uint spawnStart)
+        void DispatchSimulation(LiberaGpuParticleResources state, NativeGpuWorkStepValues values, uint born)
         {
             state.BeginMutation();
             state.MarkSubmitted();
@@ -491,7 +495,6 @@ namespace LiberaFx.Unity
             FlushPooledStep(state);
             UploadFieldMappings();
             var constraints = constraintPasses;
-            var born = AdvanceConstraintSpawnTotal(spawnStart, values.spawnCount);
             foreach (var topology in topologies) topology.Born = born; // #479
             if (spawnState != null) TakeEvents(ref values); // #212: the GPU decides the births
             DispatchCount += 2; // stages run, also a Spawn without spawns
@@ -702,13 +705,9 @@ namespace LiberaFx.Unity
                 billboardSubmission?.Clear();
                 fieldReadback?.Stop(); // its points
                 foreach (var gather in particleFieldGathers) gather.Stop(); // its grids
-                constraintSpawnTotal = 0;
                 ResetEventSpawn();
-                cursor = 0;
-                spawnFraction = 0;
-                dynamicSpawnFraction = 0;
+                NativeGpuWork.libera_gpu_spawn_clock_stop(ref births);
                 QualityStopped = true;
-                started = true; // when it runs again, it waits for time
             }
             elapsed += delta;
         }
@@ -720,10 +719,8 @@ namespace LiberaFx.Unity
             state.BeginMutation();
             ClearParticles(state);
             billboardSubmission?.Clear();
-            constraintSpawnTotal = 0;
             ResetEventSpawn(); // #212
-            started = false;
-            cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
+            births = default; elapsed = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             blendPreviousValid = false; // #250: nothing left to mix with
             ResetEmitterDelta(); // #182: the next step reads an identity delta
             effectValuesDirty = true;
@@ -763,12 +760,8 @@ namespace LiberaFx.Unity
         {
             if (!running || !automaticUpdate) return;
             float delta = Time.deltaTime;
-            float amount = Mathf.Max(0, spawnRate) * delta + spawnFraction;
-            uint count = (uint)Mathf.Min(program.capacity, Mathf.Floor(amount));
-            resources.InvalidateScope();
-            spawnFraction = amount - Mathf.Floor(amount);
-            StepCircular(delta, cursor, count, transform.position);
-            cursor = (cursor + count) % (uint)program.capacity;
+            ValidateSimulationFrame(delta, transform.position);
+            StepBirths(delta, Mathf.Max(0, spawnRate), delta, transform.position, null);
         }
         void OnDisable() => Release();
         void OnDestroy() => Release();

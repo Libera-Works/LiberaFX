@@ -35,6 +35,27 @@ auto externalsKnown(const LiberaGpuWorkList& list, uint32_t given) -> bool
 } // namespace
 
 // liberafx/GpuPool.h; the rules themselves are in GpuPoolTests.cpp.
+// #574 the births of a system through the C ABI: a record of zeros is one that has not stepped.
+static void births()
+{
+    auto clock = LiberaGpuSpawnClock{};
+    auto step = LiberaGpuSpawnStep{};
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_runs(&clock, 0) == 1);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_add_burst(&clock, 2, 4) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_step(&clock, 4, 1.5, 1, &step) == LIBERA_OK);
+    LIBERAFX_CHECK(step.start == 0 && step.count == 3 && step.bornBefore == 0 && step.frame == 0 && step.constraintTotal == 3);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_runs(&clock, 0) == 0 && libera_gpu_spawn_clock_runs(&clock, 0.01) == 1);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_step(&clock, 4, -1, 1, &step) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_step(&clock, 4, 1.5, 1, &step) == LIBERA_OK);
+    LIBERAFX_CHECK(step.start == 3 && step.count == 2 && step.bornBefore == 3 && step.frame == 1); // the fraction was kept
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_place(&clock, 4, 5, 1, &step) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_place(&clock, 4, 2, 1, &step) == LIBERA_OK && step.start == 2 && step.bornBefore == 5);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_add_burst(&clock, 1, 4) == LIBERA_OK && libera_gpu_spawn_clock_clear_burst(&clock) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_stop(&clock) == LIBERA_OK && libera_gpu_spawn_clock_runs(&clock, 0) == 0);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_step(&clock, 4, 0, 1, &step) == LIBERA_OK && step.start == 0 && step.count == 0 && step.bornBefore == 6);
+    LIBERAFX_CHECK(libera_gpu_spawn_clock_stop(nullptr) == LIBERA_INVALID_ARGUMENT);
+}
+
 static void pools()
 {
     auto handle = LiberaGpuPoolsHandle{};
@@ -616,6 +637,7 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, nullptr, &list) == LIBERA_INVALID_ARGUMENT && libera_gpu_work_make(work, &inputs, nullptr) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(libera_gpu_work_release(work) == LIBERA_OK && libera_gpu_work_release(work) == LIBERA_INVALID_HANDLE);
     pools();
+    births();
     std::puts("GPU work lists, C ABI: ok");
     return 0;
 }

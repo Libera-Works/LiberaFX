@@ -434,6 +434,19 @@ namespace LiberaFx.Unity
         public uint step, fallback, pool, chunk, slot, reserved;
     }
 
+    /// <summary>The births of one system (Core's SpawnClock). Default: a system that has not stepped.</summary>
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativeGpuSpawnClock
+    {
+        ulong state0, state1, state2, state3;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuSpawnStep
+    {
+        public uint start, count, bornBefore, frame, constraintTotal;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeGpuStepRun
     {
@@ -480,6 +493,20 @@ namespace LiberaFx.Unity
             out uint runCount, out uint* order);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_pools_totals(ulong pools, ref NativeGpuPoolTotals totals);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern uint libera_gpu_spawn_clock_runs(in NativeGpuSpawnClock clock, double moved);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_spawn_clock_add_burst(ref NativeGpuSpawnClock clock, uint count, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_spawn_clock_clear_burst(ref NativeGpuSpawnClock clock);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_spawn_clock_step(ref NativeGpuSpawnClock clock, uint capacity, double rate, double seconds,
+            out NativeGpuSpawnStep step);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_spawn_clock_place(ref NativeGpuSpawnClock clock, uint capacity, uint start, uint count,
+            out NativeGpuSpawnStep step);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_spawn_clock_stop(ref NativeGpuSpawnClock clock);
 
         /// <summary>All four rows of value.</summary>
         internal static void Matrix(float* rows, in Matrix4x4 value)
@@ -510,7 +537,8 @@ namespace LiberaFx.Unity
                 sizeof(NativeGpuWorkStepBatch) != 88 || sizeof(NativeGpuWorkFluid3D) != 208 || sizeof(NativeGpuWorkFluid3DState) != 32 ||
                 sizeof(NativeGpuWorkFluid3DSpray) != 16 || sizeof(NativeGpuWorkFluid2D) != 184 || sizeof(NativeGpuWorkFluid2DState) != 24 ||
                 sizeof(NativeGpuPoolPacket) != 16 || sizeof(NativeGpuPoolProgram) != 32 || sizeof(NativeGpuPoolSlot) != 20 ||
-                sizeof(NativeGpuPoolTotals) != 64 || sizeof(NativeGpuStepEntry) != 64 || sizeof(NativeGpuStepRun) != 12)
+                sizeof(NativeGpuPoolTotals) != 64 || sizeof(NativeGpuStepEntry) != 64 || sizeof(NativeGpuStepRun) != 12 ||
+                sizeof(NativeGpuSpawnClock) != 32 || sizeof(NativeGpuSpawnStep) != 20)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h or GpuPool.h.");
         }
     }
