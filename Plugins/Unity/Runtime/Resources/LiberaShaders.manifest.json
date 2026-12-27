@@ -1492,7 +1492,8 @@
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
       "textHash": "f722de40d7564e9cc2f75501db307c1d3c437d34acd68a9b502c7dc17b6f6d75",
       "sources": [
-        "Runtime/Resources/LiberaGpuParticleD3D12.compute"
+        "Runtime/Resources/LiberaGpuParticleD3D12.compute",
+        "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"
       ],
       "bindings": [
         {

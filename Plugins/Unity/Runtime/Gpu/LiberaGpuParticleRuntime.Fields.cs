@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
 
         void UploadFieldMappings()
         {
-            if (sceneDepthSlots == null && !effectValuesDirty || mappingStandIn == null) return;
+            if (sceneDepthSlots == null && !effectValuesDirty || mappingBuffer == null) return;
             fieldMappings ??= NewFieldMappings();
             // #128: the Owner Discontinuity rows after the field rows (LiberaGpuParticleRuntime.Discontinuity.cs).
             Array.Copy(effectValueRows, 0, fieldMappings, DiscontinuityRow, EffectValueRowCount);
@@ -32,9 +32,9 @@ namespace LiberaFx.Unity
                     fieldMappings[slot * 4 + 1] = r1;
                     fieldMappings[slot * 4 + 2] = r2;
                     fieldMappings[slot * 4 + 3] = r3;
-                    simulate.SetTexture(simulateKernel, FlowMapIds[slot], valid ? LiberaFxSceneDepth.Texture : (Texture)Texture2D.blackTexture);
+                    stepTextures[slot] = valid ? LiberaFxSceneDepth.Texture : null;
                 }
-            mappingStandIn.SetData(fieldMappings);
+            mappingBuffer.SetData(fieldMappings);
         }
     }
 }

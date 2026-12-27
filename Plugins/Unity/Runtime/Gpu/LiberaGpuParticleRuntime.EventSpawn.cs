@@ -24,10 +24,8 @@ namespace LiberaFx.Unity
     public sealed partial class LiberaGpuParticleRuntime
     {
         internal const int EventSpawnStateWords = 16;
-        const uint EventSpawnFromState = 0xffffffffu, EventSpawnTakeEvents = 0x80000000u;
-        ComputeBuffer spawnState, spawnStateStandIn;
+        ComputeBuffer spawnState;
         uint eventSpawnSet, eventSpawnPerEvent;
-        int prepareSpawnKernel = -1;
         bool eventSpawnInstalled;
         DropReader dropReader;
 
@@ -77,7 +75,6 @@ namespace LiberaFx.Unity
             eventSpawnPerEvent = perEvent;
             if (perEvent == 0) return;
             spawnState = new ComputeBuffer(EventSpawnStateWords, sizeof(uint));
-            prepareSpawnKernel = simulate.FindKernel("PrepareSpawn");
             ResetEventSpawn();
         }
 
@@ -105,36 +102,20 @@ namespace LiberaFx.Unity
             spawnState.SetData(words);
         }
 
-        // The SpawnState binding every Simulate dispatch takes: the system's own, or a stand-in nobody reads.
-        ComputeBuffer SpawnStateBinding
+        // PrepareSpawn decides the births of this step from the host's count and, on the first step after the install, from the events.
+        void TakeEvents(ref NativeGpuWorkStepValues values)
         {
-            get
-            {
-                if (spawnState != null) return spawnState;
-                if (spawnStateStandIn == null)
-                {
-                    spawnStateStandIn = new ComputeBuffer(EventSpawnStateWords, sizeof(uint));
-                    spawnStateStandIn.SetData(new uint[EventSpawnStateWords]);
-                }
-                return spawnStateStandIn;
-            }
+            values.eventSpawn = 1;
+            values.takeEvents = eventSpawnInstalled && !EventSpawnEnded ? 1u : 0u;
+            eventSpawnInstalled = false;
         }
 
-        // Before the Spawn packet: PrepareSpawn with SpawnCount = the host's count (bit 31 on the first step after the
-        // install), then SpawnCount 0xffffffff so Simulate reads the range from SpawnState.
-        void PrepareEventSpawn(uint hostCount)
+        // After the step.
+        void ReadDrops(bool took)
         {
-            if (spawnState == null) return;
-            var take = eventSpawnInstalled && !EventSpawnEnded ? EventSpawnTakeEvents : 0u;
-            eventSpawnInstalled = false;
-            simulate.SetInt(SpawnCountId, unchecked((int)(hostCount | take)));
-            simulate.SetBuffer(prepareSpawnKernel, SpawnStateId, spawnState);
-            simulate.SetBuffer(prepareSpawnKernel, WorldFieldDataId, worldFieldData != null && worldFieldWordCount != 0 ? worldFieldData : worldFieldStandIn);
-            simulate.Dispatch(prepareSpawnKernel, 1, 1, 1);
-            simulate.SetInt(SpawnCountId, unchecked((int)EventSpawnFromState));
             if (EventSpawnDrops == null || !SystemInfo.supportsAsyncGPUReadback) return;
             dropReader ??= new DropReader(EventSpawnDrops);
-            dropReader.Wanted |= take != 0;
+            dropReader.Wanted |= took;
             dropReader.Read(spawnState);
         }
 
@@ -142,9 +123,6 @@ namespace LiberaFx.Unity
         {
             spawnState?.Release();
             spawnState = null;
-            spawnStateStandIn?.Release();
-            spawnStateStandIn = null;
-            prepareSpawnKernel = -1;
             eventSpawnInstalled = false;
             dropReader = null;
         }

@@ -1,6 +1,7 @@
 // #574 the GPU work lists through the C ABI (liberafx/GpuWork.h).
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 
 #include <algorithm>
@@ -41,6 +42,39 @@ static_assert(sizeof(LiberaGpuWorkLinks) == sizeof(work::ConstraintGather) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, counters) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, segmentCapacity) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, pointCapacity) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, bend));
+static_assert(sizeof(LiberaGpuWorkStepBuffers) == sizeof(work::ParticleStepBuffers) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, particles) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, customData) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, registers) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, worldFields) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, spawnProgram) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, updateProgram) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, textures) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, events) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, spawnState) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, fieldMappings));
+static_assert(sizeof(LiberaGpuWorkStepValues) == sizeof(work::ParticleStepInput) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, capacity) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, particleBase) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, particleStride) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, worldFieldWords) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, qualityTier) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, spawnStart) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, spawnCount) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, spawnTotal) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, emitterSeed) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, eventSpawn) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, takeEvents) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, clearEvents) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, spawnPerSlot) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, deltaTime) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, time) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, emitterPosition) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, emitterRows) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, fieldMappings));
+static_assert(sizeof(LiberaGpuWorkStepMember) == sizeof(work::ParticleBatchMember) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepMember, work::ParticleBatchMember, slot) &&
+    offsetof(LiberaGpuWorkStepMember, values) == offsetof(work::ParticleBatchMember, step));
 #undef LIBERA_SAME_FIELD
 static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
 static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
@@ -64,7 +98,8 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_STRIP_BOX == static_cast<int>(work::Module::StripBox) &&
     LIBERA_GPU_WORK_MODULE_METABALL == static_cast<int>(work::Module::Metaball) &&
     LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND == static_cast<int>(work::Module::ParticleBlend) &&
-    LIBERA_GPU_WORK_MODULE_REACH == static_cast<int>(work::Module::Reach));
+    LIBERA_GPU_WORK_MODULE_REACH == static_cast<int>(work::Module::Reach) &&
+    LIBERA_GPU_WORK_MODULE_PARTICLES == static_cast<int>(work::Module::Particles));
 
 std::mutex& makersMutex()
 {
@@ -446,6 +481,37 @@ bool topologyReadable(const LiberaGpuWorkTopology& item)
         (item.customInputCount == 0 || item.customInputs) && item.customInputCount <= work::kLbTopologyInputs;
 }
 
+// The records are the C++ ones (above), so nothing is copied and a frame allocates nothing (#388).
+void addParticles(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
+{
+    for (auto index = 0u; index < inputs.eventsClearCount; ++index)
+    {
+        const auto& item = inputs.eventsClears[index];
+        builder.owner = item.owner;
+        work::addEventsClear(builder, item.events, item.copies);
+    }
+    for (auto index = 0u; index < inputs.stepCount; ++index)
+    {
+        const auto& item = inputs.steps[index];
+        builder.owner = item.owner;
+        work::addParticleStep(builder, reinterpret_cast<const work::ParticleStepInput&>(item.values),
+            reinterpret_cast<const work::ParticleStepBuffers&>(item.buffers), static_cast<work::ParticleStepPart>(item.part));
+    }
+    for (auto index = 0u; index < inputs.stepBatchCount; ++index)
+    {
+        const auto& item = inputs.stepBatches[index];
+        auto input = work::ParticleBatchInput{};
+        input.capacity = item.capacity;
+        input.registerWords = item.registerWords;
+        input.particleStride = item.particleStride;
+        input.spawnPerSlot = item.spawnPerSlot;
+        input.memberCount = item.memberCount;
+        input.members = reinterpret_cast<const work::ParticleBatchMember*>(item.members);
+        builder.owner = item.owner;
+        work::addParticleBatch(builder, input, reinterpret_cast<const work::ParticleStepBuffers&>(item.buffers));
+    }
+}
+
 // What belongs to a step of the particles.
 void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
 {
@@ -456,6 +522,7 @@ void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
         builder.owner = item.owner;
         work::addPointSetInstall(builder, item.set, item.regionWords, item.region, item.worldFields);
     }
+    addParticles(builder, inputs);
     for (auto index = 0u; index < inputs.topologyCount; ++index) addTopology(builder, inputs.topologies[index]);
     for (auto index = 0u; index < inputs.topologyRenderCount; ++index) addTopologyRender(builder, inputs.topologyRenders[index]);
     for (auto index = 0u; index < inputs.constraintCount; ++index) addConstraint(builder, inputs.constraints[index]);
@@ -482,8 +549,46 @@ bool sized(const Item* items, std::uint32_t count)
     return true;
 }
 
+// The buffers that a step cannot do without are there.
+bool stepBuffersReadable(const LiberaGpuWorkStepBuffers& buffers, std::uint32_t particleStride)
+{
+    if (particleStride == 0 || liberafx::gpu::kLbGpuParticleStrideBytes % particleStride != 0) return false;
+    for (const auto buffer : {buffers.particles, buffers.customData, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.textures[0],
+             buffers.textures[1], buffers.textures[2], buffers.textures[3]})
+        if (buffer == LIBERA_GPU_WORK_UNBOUND) return false;
+    return true;
+}
+
+bool particlesReadable(const LiberaGpuWorkInputs& inputs)
+{
+    if (!sized(inputs.eventsClears, inputs.eventsClearCount) || !sized(inputs.steps, inputs.stepCount) || !sized(inputs.stepBatches, inputs.stepBatchCount))
+        return false;
+    constexpr auto mostParticles = 65535u * 64u; // of one dispatch
+    for (auto index = 0u; index < inputs.eventsClearCount; ++index)
+        if (inputs.eventsClears[index].copies % 2 != 0) return false;
+    for (auto index = 0u; index < inputs.stepCount; ++index)
+    {
+        const auto& item = inputs.steps[index];
+        if (item.values.structSize != sizeof item.values || item.part > LIBERA_GPU_WORK_STEP_UPDATE || item.values.capacity > mostParticles ||
+            item.buffers.registers == LIBERA_GPU_WORK_UNBOUND || !stepBuffersReadable(item.buffers, item.values.particleStride)) return false;
+    }
+    for (auto index = 0u; index < inputs.stepBatchCount; ++index)
+    {
+        const auto& item = inputs.stepBatches[index];
+        if ((item.memberCount != 0 && !item.members) || !stepBuffersReadable(item.buffers, item.particleStride)) return false;
+        for (auto member = 0u; member < item.memberCount; ++member)
+        {
+            const auto& one = item.members[member];
+            if (!one.values || one.values->structSize != sizeof *one.values || (member != 0 && one.slot <= item.members[member - 1].slot) ||
+                (std::uint64_t{one.slot} - item.members[0].slot + 1) * item.capacity > mostParticles) return false;
+        }
+    }
+    return true;
+}
+
 bool stepReadable(const LiberaGpuWorkInputs& inputs)
 {
+    if (!particlesReadable(inputs)) return false;
     if (!sized(inputs.pointSets, inputs.pointSetCount) || !sized(inputs.installs, inputs.installCount) ||
         !sized(inputs.constraints, inputs.constraintCount) || !sized(inputs.reduces, inputs.reduceCount) || !sized(inputs.gathers, inputs.gatherCount) ||
         !sized(inputs.topologies, inputs.topologyCount) || !sized(inputs.topologyRenders, inputs.topologyRenderCount) ||

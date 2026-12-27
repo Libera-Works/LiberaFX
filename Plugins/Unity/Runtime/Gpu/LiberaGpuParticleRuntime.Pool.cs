@@ -8,15 +8,9 @@ namespace LiberaFx.Unity
     // flushed, at the scope's end or before anything reads or writes its particles.
     public sealed partial class LiberaGpuParticleRuntime
     {
-        // The values BindSimulationFrame set for the next normal step.
-        float boundTime;
-        Vector3 boundPosition;
-        uint boundSeed;
-        Matrix4x4 boundEmitter;
         static Vector4[] defaultFieldMappings;
 
-        bool QueuePooledStep(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount,
-            uint bornBefore)
+        bool QueuePooledStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values)
         {
             var slot = state.poolSlot;
             if (slot == null || !LiberaGpuPool.InScope || program.resources.Length != 0 || worldFieldWordCount != 0 ||
@@ -26,15 +20,7 @@ namespace LiberaFx.Unity
             LiberaGpuPool.Queue(new LiberaGpuPool.Step
             {
                 slot = slot,
-                spawnStart = spawnStart % (uint)program.capacity,
-                spawnCount = spawnCount,
-                spawnTotal = bornBefore,
-                seed = boundSeed,
-                deltaTime = deltaTime,
-                time = boundTime,
-                qualityTier = qualityTier,
-                emitterPosition = boundPosition,
-                emitter = boundEmitter,
+                values = values,
                 mappings = fieldMappings ?? (defaultFieldMappings ??= NewFieldMappings()),
             });
             DispatchCount += 2;

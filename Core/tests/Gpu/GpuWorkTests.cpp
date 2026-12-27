@@ -702,6 +702,16 @@ int main()
         LIBERAFX_CHECK(builder.view().dispatchCount == 0 && builder.view().resourceCount == 0);
     }
     {
+        builder.reset();
+        work::addEventsClear(builder, 7, 0);
+        LIBERAFX_CHECK(builder.view().dispatchCount == 0);
+        work::addEventsClear(builder, 7, 400);
+        list = builder.view();
+        const auto& zeros = list.dispatches[0];
+        LIBERAFX_CHECK(list.dispatchCount == 1 && zeros.kernel == 1 && zeros.groups[0] == 7 && word(list, zeros, 0) == 200 && list.resourceCount == 1 &&
+            list.resources[list.bindings[zeros.bindings + 5]].external == 7);
+    }
+    {
         // Slots 3 and 5 of a pool; slot 4 has no step.
         float mappings[35 * 4] = {8};
         auto one = work::ParticleStepInput{}, two = work::ParticleStepInput{};

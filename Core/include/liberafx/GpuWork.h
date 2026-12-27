@@ -31,7 +31,8 @@ enum {
     LIBERA_GPU_WORK_MODULE_CONSTRAINT = 11, LIBERA_GPU_WORK_MODULE_FIELD_REDUCE = 12, LIBERA_GPU_WORK_MODULE_FIELD_GATHER = 13,
     LIBERA_GPU_WORK_MODULE_TOPOLOGY = 14, LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM = 15, LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE = 16,
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER = 17, LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE = 18,
-    LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21
+    LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21,
+    LIBERA_GPU_WORK_MODULE_PARTICLES = 22
 };
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
@@ -240,6 +241,71 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkInstall {
     uint32_t regionWords;
 } LiberaGpuWorkInstall;
 
+/* Zeros in the recorded events of a system, after the point sets have read them. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkEventsClear {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t events;                   /* external */
+    uint32_t copies;                   /* particles in it, an even number */
+} LiberaGpuWorkEventsClear;
+
+/* The external buffers and textures of a step. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkStepBuffers {
+    uint32_t particles, customData;
+    uint32_t registers;                /* as many words as the program has registers, for each particle; UNBOUND in a batch: made */
+    uint32_t worldFields;              /* zeros without any */
+    uint32_t spawnProgram, updateProgram; /* the words of the two packets */
+    uint32_t textures[4];              /* all four, a black one where the program has none. Linear and clamped */
+    uint32_t events, spawnState;       /* UNBOUND: made, with zeros that nobody reads */
+    uint32_t fieldMappings;            /* UNBOUND: made from the values */
+} LiberaGpuWorkStepBuffers;
+
+/* What one system does in one step. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepValues {
+    uint32_t structSize;
+    uint32_t capacity;                 /* particles; 0: nothing runs. Of a batch the first five after structSize are not read, but qualityTier is */
+    uint32_t particleBase;             /* the first in its pool */
+    uint32_t particleStride;           /* the element size of the particle buffers */
+    uint32_t worldFieldWords;
+    uint32_t qualityTier;              /* tier + 1; 0: not given */
+    uint32_t spawnStart, spawnCount;   /* the births as a range of the ring, not wrapped */
+    uint32_t spawnTotal, emitterSeed;  /* the births before this step */
+    uint32_t eventSpawn, takeEvents;   /* 0 or 1 (#212): the GPU decides the range; this step takes the installed events */
+    uint32_t clearEvents;              /* 1: the events begin as zeros (LiberaGpuWorkResource.clear) */
+    uint32_t spawnPerSlot;             /* tests: 1: Spawn has a thread for each slot and not for each birth */
+    float deltaTime, time;             /* time: after the step */
+    float emitterPosition[3], emitterRows[16]; /* 4 x 4 row-major */
+    const float* fieldMappings;        /* 35 rows of four floats; NULL: zeros */
+} LiberaGpuWorkStepValues;
+
+enum { LIBERA_GPU_WORK_STEP_ALL = 0, LIBERA_GPU_WORK_STEP_SPAWN = 1, LIBERA_GPU_WORK_STEP_UPDATE = 2 };
+
+/* A step of one GPU particle system. Spawn and Update come in two lists when constraints stand between them. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStep {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t part;                     /* LIBERA_GPU_WORK_STEP_... */
+    LiberaGpuWorkStepBuffers buffers;
+    LiberaGpuWorkStepValues values;
+} LiberaGpuWorkStep;
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepMember {
+    uint32_t slot;                     /* in the pool */
+    const LiberaGpuWorkStepValues* values;
+} LiberaGpuWorkStepMember;
+
+/* A step of systems of one program that live in one pool, in one dispatch for each kernel (#274, #278). */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepBatch {
+    uint32_t structSize;
+    uint32_t owner;
+    LiberaGpuWorkStepBuffers buffers;
+    uint32_t capacity;                 /* particles of a slot */
+    uint32_t registerWords;            /* of a particle */
+    uint32_t particleStride, spawnPerSlot; /* as in LiberaGpuWorkStepValues */
+    uint32_t memberCount;
+    const LiberaGpuWorkStepMember* members; /* in ascending order of the slots, each slot once */
+} LiberaGpuWorkStepBatch;
+
 /* What the kernels of a topology run: a whole step; or, with a fixed step (#277), Step after each step and Frame once for each drawn frame. */
 enum { LIBERA_GPU_WORK_TOPOLOGY_ALL = 0, LIBERA_GPU_WORK_TOPOLOGY_STEP = 1, LIBERA_GPU_WORK_TOPOLOGY_FRAME = 2 };
 
@@ -364,7 +430,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
 } LiberaGpuWorkFieldGather;
 
 /* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
-   point sets, installs, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
+   point sets, installs, events clears, steps, step batches, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
@@ -392,6 +458,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     const LiberaGpuWorkTopologyRender* topologyRenders;
     uint32_t topologySurfaceCount;
     LiberaGpuWorkTopologySurface* topologySurfaces;
+    uint32_t eventsClearCount, stepCount;
+    const LiberaGpuWorkEventsClear* eventsClears;
+    const LiberaGpuWorkStep* steps;
+    uint32_t stepBatchCount;
+    const LiberaGpuWorkStepBatch* stepBatches;
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */

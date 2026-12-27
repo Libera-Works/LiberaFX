@@ -44,6 +44,10 @@ namespace LiberaFx.Unity
         internal readonly int[] bound;
         internal readonly uint[] last;
         internal bool fresh;
+        /// <summary>Of each kernel, the dispatches since the start and their thread groups along x. For tests and timings.</summary>
+        internal readonly long[] dispatches, groups;
+        // Where the shader comes from when it is not simply this resource of the package.
+        internal Func<ComputeShader> find;
 
         internal LiberaGpuModule(string resource, int constantsSize, string[] kernelNames, string[] slotNames, Constant[] constants)
         {
@@ -54,6 +58,8 @@ namespace LiberaFx.Unity
             kernels = new int[kernelNames.Length];
             bound = new int[kernelNames.Length];
             last = new uint[constantsSize / 4];
+            dispatches = new long[kernelNames.Length];
+            groups = new long[kernelNames.Length];
             slots = Array.ConvertAll(slotNames, Shader.PropertyToID);
         }
 
@@ -61,9 +67,16 @@ namespace LiberaFx.Unity
         internal ComputeShader Load()
         {
             if (shader) return shader;
-            var source = Resources.Load<ComputeShader>(resource);
+            var source = find != null ? find() : Resources.Load<ComputeShader>(resource);
             if (!source) throw new InvalidOperationException("The shader " + resource + " is missing from Resources.");
-            LiberaComputeClone.Compile(source);
+            if (find == null) LiberaComputeClone.Compile(source);
+            return Use(source);
+        }
+
+        /// <summary>The next lists run this shader, which has the kernels of the module.</summary>
+        internal ComputeShader Use(ComputeShader source)
+        {
+            if (ReferenceEquals(source, shader)) return shader;
             for (var index = 0; index < kernels.Length; ++index)
             {
                 if (!source.HasKernel(kernelNames[index])) throw new InvalidOperationException($"The shader {resource} has no kernel {kernelNames[index]}.");
@@ -81,7 +94,7 @@ namespace LiberaFx.Unity
         // Here, after the fields of every part of this class are made.
         static LiberaGpuModules()
         {
-            All = new LiberaGpuModule[22]; // null: nothing in Unity asks for this module
+            All = new LiberaGpuModule[23]; // null: nothing in Unity asks for this module
             All[0] = ParticleSort;
             All[1] = Parameters;
             All[2] = Sprite;
@@ -104,6 +117,8 @@ namespace LiberaFx.Unity
             All[19] = Metaball;
             All[20] = ParticleBlend;
             All[21] = Reach;
+            All[22] = Particle;
+            Particle.find = LiberaFxProjectShaders.SimulationInstance;
         }
     }
 }

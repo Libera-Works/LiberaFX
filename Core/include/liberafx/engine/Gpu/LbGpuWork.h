@@ -477,6 +477,9 @@ struct ParticleStepResources { std::uint32_t events = kLbUnbound, spawnState = k
 LIBERA_RUNTIME_CORE_API auto addParticleStep(Builder& builder, const ParticleStepInput& input, const ParticleStepBuffers& buffers,
     ParticleStepPart part = ParticleStepPart::All) -> ParticleStepResources;
 
+// Zeros in the first `copies` (an even number) of an events buffer, by a kernel: for an engine without a buffer clear.
+LIBERA_RUNTIME_CORE_API void addEventsClear(Builder& builder, std::uint32_t events, std::uint32_t copies);
+
 // Systems of one pool and one program in one dispatch for each kernel (#274, #278).
 struct ParticleBatchMember {
     std::uint32_t slot = 0;                  // in the chunk

@@ -10,10 +10,11 @@ internal static class UnityShaderModule
 {
     public static string Write(ShaderModule module, ShaderProfileOutput output, ShaderEmitContext context)
     {
-        var name = module.Prefix.StartsWith("LiberaGpu", StringComparison.Ordinal) ? module.Prefix["LiberaGpu".Length..] : module.Prefix;
+        var name = ShaderModuleLayout.NameOf(module);
+        if (name.StartsWith("Gpu", StringComparison.Ordinal)) name = name["Gpu".Length..];
         foreach (var resource in module.Resources)
-            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
-                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers only, not {resource.Kind} '{resource.Name}'.");
+            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer or ShaderResourceKind.Texture2D or ShaderResourceKind.Sampler))
+                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read and samplers, not {resource.Kind} '{resource.Name}'.");
         var (constants, size) = ShaderModuleLayout.Of(module);
         static string List(IEnumerable<string> names) => string.Join(", ", names.Select(item => $"\"{item}\""));
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');

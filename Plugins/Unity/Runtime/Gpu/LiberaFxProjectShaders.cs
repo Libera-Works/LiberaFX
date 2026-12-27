@@ -23,6 +23,7 @@ namespace LiberaFx.Unity
         static bool read;
         static string current;
         static ComputeShader simulation; // the found one, until Reset: a start of an effect does not look for it again
+        static ComputeShader instance; // a copy of it for the executor of the lists
         static string problem = ""; // why the project's shaders are not used
 
         /// <summary>
@@ -111,6 +112,17 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>
+        /// The copy of the simulation that all effects run (LiberaGpuModules.Particle). After Reset the next effect gets a new one. Those that play keep
+        /// theirs, whose instruction numbers are the ones in their programs: an import changes the file's own shader in place.
+        /// </summary>
+        internal static ComputeShader SimulationInstance()
+        {
+            if (instance) return instance;
+            var source = Simulation();
+            return source ? instance = LiberaComputeClone.Of(source) : null;
+        }
+
+        /// <summary>
         /// Throws when a program with the project's functions cannot run: its shader does not work (which is only known when it is
         /// loaded), or it was read with another interpreter than the one that would run it now.
         /// </summary>
@@ -138,7 +150,7 @@ namespace LiberaFx.Unity
             read = false;
             noted.Clear();
             current = null;
-            simulation = null;
+            simulation = instance = null;
             problem = "";
         }
 

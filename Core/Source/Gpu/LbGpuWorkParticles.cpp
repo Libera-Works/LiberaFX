@@ -102,6 +102,18 @@ inline auto particleStrideFits(std::uint32_t stride) noexcept -> bool { return s
 
 using namespace gpu_work_detail;
 
+void addEventsClear(Builder& builder, std::uint32_t events, std::uint32_t copies)
+{
+    if (copies == 0) return;
+    const auto first = static_cast<std::uint32_t>(builder.bindings.size());
+    builder.bindings.insert(builder.bindings.end(), ParticleSlots, kLbUnbound);
+    builder.bindings[first + EventsSlot] = given(builder, events, Module::Particles, EventsSlot);
+    auto constants = ParticleConstants{};
+    constants.capacity = (copies + 1) / 2; // the kernel clears two copies for each
+    addDispatch(builder, Module::Particles, ClearEventsKernel, Stage::None, PrepareStep, first, append(builder.data, &constants, sizeof constants),
+        sizeof constants, groupsFor(copies));
+}
+
 auto addParticleStep(Builder& builder, const ParticleStepInput& input, const ParticleStepBuffers& buffers, ParticleStepPart part) -> ParticleStepResources
 {
     if (input.capacity == 0 || !particleStrideFits(input.particleStride)) return {};

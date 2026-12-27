@@ -6,6 +6,11 @@ namespace LiberaFx.Shaders.Backends;
 /// </summary>
 internal static class ShaderModuleLayout
 {
+    /// <summary>The module's name in the plugins: its prefix without Libera, or its id when the prefix says no more than that it is GPU work.</summary>
+    public static string NameOf(ShaderModule module) => module.Prefix == "LiberaGpu"
+        ? string.Concat(module.Id.Split('-').Select(word => char.ToUpperInvariant(word[0]) + word[1..]))
+        : module.Prefix.StartsWith("Libera", StringComparison.Ordinal) ? module.Prefix["Libera".Length..] : module.Prefix;
+
     internal readonly record struct Constant(string Name, string Type, int ArrayLength, int Offset, int Bytes);
 
     public static (IReadOnlyList<Constant> Constants, int Size) Of(ShaderModule module)

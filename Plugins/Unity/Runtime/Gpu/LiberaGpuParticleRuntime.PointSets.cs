@@ -12,7 +12,6 @@ namespace LiberaFx.Unity
         // #175 GPU Event Points: 2 x capacity copies the steps record (Emit Event, then deaths) when a publish has events;
         // #193 with broken links 8 x capacity more, which the Constraint writes.
         ComputeBuffer events;
-        int clearEventsKernel = -1;
 
         /// <summary>The program's validated pointSetPublishes entries (null or empty: publishes none).</summary>
         internal void ConfigurePointSetPublishes(LiberaGpuPointSetPublishPayload[] publishes)
@@ -45,7 +44,6 @@ namespace LiberaFx.Unity
             {
                 events = LiberaGpuLayout.NewParticles(checked(program.capacity * copies));
                 events.SetData(new byte[checked(events.count * LiberaGpuLayout.RowStride)]);
-                clearEventsKernel = simulate.FindKernel("ClearEvents");
             }
         }
 
@@ -69,8 +67,8 @@ namespace LiberaFx.Unity
                     publish.AddParticles(publish.Payload.EventKinds != 0 ? events : resources.particles);
                 }
             }
+            if (events != null) LiberaGpuWork.AddEventsClear(work, simulate, events); // #175: the snapshots read the last frame's; this frame's steps start from none
             LiberaGpuWork.Run();
-            ClearEvents(); // #175: the snapshots read what the last frame recorded; this frame's steps start from no events.
         }
 
         /// <summary>#549: the system is switched off and begins anew later: its sets are empty for the readers on the GPU and on the
@@ -83,15 +81,10 @@ namespace LiberaFx.Unity
                 publish.Stop();
                 if (publish.Payload.IsTopology) topologies[(int)publish.Payload.topology].Forget();
             }
-            ClearEvents();
-        }
-
-        void ClearEvents()
-        {
             if (events == null) return;
-            simulate.SetBuffer(clearEventsKernel, EventsId, events);
-            simulate.SetInt(CapacityId, LiberaGpuLayout.ParticleCount(events) / 2); // the kernel clears 2 x Capacity copies; every step sets its own
-            simulate.Dispatch(clearEventsKernel, (LiberaGpuLayout.ParticleCount(events) + 63) / 64, 1, 1);
+            LiberaGpuWork.Clear();
+            LiberaGpuWork.AddEventsClear(work, simulate, events);
+            LiberaGpuWork.Run();
         }
 
         /// <summary>Tests (#175): snapshots one Event Points publish from the copies the last step recorded (without the
@@ -106,7 +99,7 @@ namespace LiberaFx.Unity
 
         // The Events buffer the simulation binds: the system's copies (packets that record events index 2 x capacity of
         // them), or the one-copy stand-in.
-        ComputeBuffer EventsBinding => events ?? eventsStandIn;
+        ComputeBuffer EventsBinding => events ?? LiberaGpuWork.NoEvents;
 
         // The first broken link copy of that buffer, 0 when nobody reads broken links.
         int BreakEvents => events != null && LiberaGpuLayout.ParticleCount(events) == program.capacity * LiberaGpuPointSetPublishPayload.LinkEventCopies

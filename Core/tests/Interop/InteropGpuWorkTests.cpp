@@ -390,6 +390,58 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.topologyCount = 0;
 
+    // The steps of the particles: the records are the C++ ones, so it is enough that each arrives.
+    {
+        const auto none = LIBERA_GPU_WORK_UNBOUND;
+        const auto cleared = LiberaGpuWorkEventsClear{sizeof(LiberaGpuWorkEventsClear), 1, 30, 128};
+        float mappings[35 * 4] = {};
+        mappings[139] = 4;
+        auto step = LiberaGpuWorkStep{};
+        step.structSize = sizeof step;
+        step.owner = 1;
+        step.buffers = {0, 1, 2, 3, 4, 5, {6, 7, 8, 9}, none, none, none};
+        step.values.structSize = sizeof step.values;
+        step.values.capacity = 200;
+        step.values.particleStride = 16;
+        step.values.spawnCount = 5;
+        step.values.time = 6;
+        step.values.fieldMappings = mappings;
+        auto second = step.values;
+        second.spawnCount = 7;
+        LiberaGpuWorkStepMember members[] = {{2, &step.values}, {3, &second}};
+        auto batch = LiberaGpuWorkStepBatch{};
+        batch.structSize = sizeof batch;
+        batch.owner = 2;
+        batch.buffers = {10, 11, none, 12, 13, 14, {15, 16, 17, 18}, none, none, none};
+        batch.capacity = 64;
+        batch.registerWords = 8;
+        batch.particleStride = 16;
+        batch.memberCount = 2;
+        batch.members = members;
+        inputs.sortCount = 0;
+        inputs.eventsClearCount = inputs.stepCount = inputs.stepBatchCount = 1;
+        inputs.eventsClears = &cleared;
+        inputs.steps = &step;
+        inputs.stepBatches = &batch;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 2);
+        for (auto index = 0u; index < list.dispatchCount; ++index) LIBERAFX_CHECK(list.dispatches[index].module == LIBERA_GPU_WORK_MODULE_PARTICLES);
+        LIBERAFX_CHECK(list.dispatches[0].kernel == 1 && word(list.dispatches[1], 2) == 5 && real(list.dispatches[2], 4) == 6);
+        const auto& rows = list.resources[list.bindings[list.dispatches[2].bindings + 6]];
+        auto last = 0.0f;
+        std::memcpy(&last, list.data + rows.dataOffset + 139 * 4, 4);
+        LIBERAFX_CHECK(last == 4 && rows.owner == 1 && word(list.dispatches[4], 1) == 2 && word(list.dispatches[4], 11) == 128);
+        LIBERAFX_CHECK(list.resources[list.bindings[list.dispatches[3].bindings + 2]].count == 2 * 64 * 8);
+        members[1].slot = 2; // twice
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        members[1].slot = 3;
+        step.buffers.registers = none; // only a batch may do without
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        step.buffers.registers = 2;
+        step.values.particleStride = 0;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        inputs.eventsClearCount = inputs.stepCount = inputs.stepBatchCount = 0;
+    }
+
     // Nothing asked for, and errors: an empty list.
     inputs.sortCount = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 0 && list.resourceCount == 0);

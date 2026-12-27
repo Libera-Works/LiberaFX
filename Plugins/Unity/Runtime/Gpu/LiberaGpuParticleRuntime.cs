@@ -49,7 +49,6 @@ namespace LiberaFx.Unity
         Matrix4x4 emitterTransform = Matrix4x4.identity;
         Matrix4x4 prevEmitterTransform = Matrix4x4.identity;
         bool hasPrevEmitterTransform;
-        readonly Vector4[] emitterRows = new Vector4[4];
         Matrix4x4 renderView; // of the last Render Graph asked for
         readonly double[] renderProjection = new double[4];
         public void SetEmitterTransform(Matrix4x4 matrix)
@@ -65,15 +64,15 @@ namespace LiberaFx.Unity
         bool drawTransformConnected;
         LiberaGpuProgram gpuProgram;
         LiberaGpuMetadata program;
-        // Simulation interpreter state (per runtime: Unity binds compute resources per shader object).
+        // What a step gives to its work list (Core addParticleStep). simulate is shared, not owned.
         ComputeShader simulate;
-        int simulateKernel;
+        readonly Texture[] stepTextures = new Texture[MaxTextureSlots]; // null: the program has none there
         ComputeBuffer[] instructions;
         ComputeBuffer registers, renderInstructions;
-        ComputeBuffer worldFieldStandIn, mappingStandIn, eventsStandIn;
+        ComputeBuffer mappingBuffer;
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
-        int worldFieldWordCount; // words of this frame's World Field data and its fluid grids (0: the stand-in is bound)
+        int worldFieldWordCount; // words of this frame's World Field data and its fluid grids (0: there is none)
         readonly LiberaFluidGridReader fluidGrids = new LiberaFluidGridReader(false); // #455
         // The sprite's procedural pixel program reads _Rows; a plain material binds this one
         // row so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
@@ -95,22 +94,9 @@ namespace LiberaFx.Unity
         public int DrawCount { get; private set; }
         public int Capacity => program == null ? 0 : program.capacity;
         public static int PendingRetirements => LiberaGpuRetirement.PendingCount;
-        static readonly int CapacityId = Shader.PropertyToID("_Capacity"),
-            SpawnStartId = Shader.PropertyToID("_SpawnStart"), SpawnCountId = Shader.PropertyToID("_SpawnCount"),
-            DeltaId = Shader.PropertyToID("_DeltaTime"), TimeId = Shader.PropertyToID("_Time"),
-            SeedId = Shader.PropertyToID("_EmitterSeed"), SpawnTotalId = Shader.PropertyToID("_SpawnTotal"),
-            WorldFieldWordsId = Shader.PropertyToID("_WorldFieldWordCount"),
-            SpawnRangeId = Shader.PropertyToID("_SpawnRange"),
-            QualityTierId = Shader.PropertyToID("_QualityTier"),
-            FinishTimeId = Shader.PropertyToID("_FinishTime"), FinishProgressId = Shader.PropertyToID("_FinishProgress"),
-            PositionId = Shader.PropertyToID("_EmitterPosition"), EmitterRowsId = Shader.PropertyToID("_EmitterRows"),
-            ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
-            RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
-            WorldFieldDataId = Shader.PropertyToID("_WorldFieldData"),
-            SpawnStateId = Shader.PropertyToID("_SpawnState"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"), InstancesId = Shader.PropertyToID("_Instances"),
+        static readonly int FinishTimeId = Shader.PropertyToID("_FinishTime"), FinishProgressId = Shader.PropertyToID("_FinishProgress"),
             DrawParticlesId = Shader.PropertyToID("_LiberaParticles"), TextureId = Shader.PropertyToID("_MainTex"),
             EffectToWorldId = Shader.PropertyToID("_LiberaEffectToWorld");
-        static readonly int[] FlowMapIds = Enumerable.Range(0, MaxTextureSlots).Select(i => Shader.PropertyToID("_FlowMap" + i)).ToArray();
 
         static void ValidateMaterial(Material material, LiberaGpuProgram next)
         {
@@ -154,9 +140,9 @@ namespace LiberaFx.Unity
             ValidateMaterial(material, next);
             var metadata = next.Metadata;
             var slotTextures = ResolveTextures(next, bindings);
-            var simulateSource = LiberaFxProjectShaders.Simulation();
+            var nextSimulate = LiberaFxProjectShaders.SimulationInstance();
             LiberaFxProjectShaders.Require(next); // #327: after the load, which may have found that the project's does not work
-            if (simulateSource == null) throw new InvalidOperationException("The shared GPU interpreter shader is missing from Resources.");
+            if (nextSimulate == null) throw new InvalidOperationException("The shared GPU interpreter shader is missing from Resources.");
             var capacity = metadata.capacity;
             var created = new List<ComputeBuffer>();
             ComputeBuffer Buffer(int count, int stride, ComputeBufferType type = ComputeBufferType.Structured)
@@ -165,22 +151,20 @@ namespace LiberaFx.Unity
                 created.Add(buffer);
                 return buffer;
             }
-            ComputeShader nextSimulate = null;
             Mesh nextQuad = null;
             LiberaGpuParticleResources nextResources;
             ComputeBuffer[] nextInstructions;
             ComputeBuffer nextRegisters, nextRenderInstructions = null;
-            ComputeBuffer nextWorld, nextMappings, nextEvents, nextRows;
+            ComputeBuffer nextMappings, nextRows;
             LiberaGpuConstraintPasses nextConstraints = null;
             LiberaGpuPool.Slot poolSlot = null;
             try
             {
                 if (next.HasRenderGraph) LiberaGpuModules.Render.Load(); // here, not in the first frame that draws
                 if (next.SortMode != 0) LiberaGpuModules.ParticleSort.Load();
-                nextSimulate = LiberaComputeClone.Of(simulateSource);
                 // #278: a batchable program lives in a slot of the shared pool of its content, else in buffers of its own.
                 var registerCount = Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]));
-                poolSlot = LiberaGpuPool.Allocate(next, registerCount);
+                poolSlot = LiberaGpuPool.Allocate(next, registerCount, nextSimulate);
                 ComputeBuffer particles, custom;
                 if (poolSlot != null)
                 {
@@ -213,11 +197,7 @@ namespace LiberaFx.Unity
                     nextRenderInstructions = Buffer(next.renderWords.Length / 4, 16);
                     nextRenderInstructions.SetData(next.renderWords);
                 }
-                nextWorld = Buffer(1, sizeof(uint));
                 nextMappings = Buffer(FieldMappingRowCount, 16);
-                nextEvents = Buffer(LiberaGpuLayout.ParticleRows, LiberaGpuLayout.RowStride);
-                nextEvents.SetData(new byte[LiberaGpuLayout.ParticleStride]);
-                nextWorld.SetData(new uint[1]);
                 nextMappings.SetData(NewFieldMappings());
                 nextRows = Buffer(1, 16);
                 nextRows.SetData(new uint[4]);
@@ -234,7 +214,6 @@ namespace LiberaFx.Unity
                 foreach (var buffer in created) buffer.Release();
                 nextConstraints?.Dispose();
                 if (nextQuad != null) DestroyOwnedObject(nextQuad);
-                if (nextSimulate != null) DestroyOwnedObject(nextSimulate);
                 throw;
             }
             Release();
@@ -242,25 +221,15 @@ namespace LiberaFx.Unity
             gpuProgram = next; program = metadata;
             resources = nextResources;
             simulate = nextSimulate;
-            simulateKernel = simulate.FindKernel("Simulate");
             AdoptConstraintPasses(nextConstraints);
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions;
-            worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; eventsStandIn = nextEvents; rowsStandIn = nextRows;
+            mappingBuffer = nextMappings; rowsStandIn = nextRows;
             ResetEffectValues();
             sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
             if (sceneDepthSlots.Length == 0) sceneDepthSlots = null;
-            // Bindings that never change for this program; per-generation buffers bind at dispatch.
-            simulate.SetBuffer(simulateKernel, RegistersId, registers);
-            simulate.SetBuffer(simulateKernel, WorldFieldDataId, worldFieldStandIn);
-            simulate.SetBuffer(simulateKernel, FieldMappingsId, mappingStandIn);
-            simulate.SetBuffer(simulateKernel, InstancesId, mappingStandIn); // #274: not read by one system
-            simulate.SetInt(WorldFieldWordsId, 0);
-            for (var slot = 0; slot < FlowMapIds.Length; ++slot)
-            {
-                var texture = slot < metadata.resources.Length && metadata.resources[slot].kind == "Texture2D" ? slotTextures[slot] : null;
-                simulate.SetTexture(simulateKernel, FlowMapIds[slot], texture ? texture : Texture2D.blackTexture);
-            }
+            for (var slot = 0; slot < stepTextures.Length; ++slot)
+                stepTextures[slot] = slot < metadata.resources.Length && metadata.resources[slot].kind == "Texture2D" ? slotTextures[slot] : null;
             if (metadata.AuthoredSpawnRate) spawnRate = metadata.spawnRate;
             ReleaseBlend(); // #250: a new program has its own capacity; the next frame allocates again
             properties = CreateProperties(resources);
@@ -396,7 +365,7 @@ namespace LiberaFx.Unity
         // the step before the scope's emission end; null keeps the whole step.
         /// <summary>
         /// The World Fields (W6-1) of this frame: words packed by the native host for this scope
-        /// (world_field::pack). Zero words binds the empty stand-in. Applies to the next dispatch.
+        /// (world_field::pack). Zero words: there is none. Applies to the next dispatch.
         /// </summary>
         public void SetWorldFieldData(uint[] words, int count)
         {
@@ -404,8 +373,6 @@ namespace LiberaFx.Unity
             if (count < 0 || count > 0 && (words == null || count > words.Length)) throw new ArgumentOutOfRangeException(nameof(count));
             if (count == 0)
             {
-                simulate.SetBuffer(simulateKernel, WorldFieldDataId, worldFieldStandIn);
-                simulate.SetInt(WorldFieldWordsId, 0);
                 worldFieldWordCount = 0;
                 return;
             }
@@ -425,8 +392,6 @@ namespace LiberaFx.Unity
             }
             worldFieldData.SetData(words, 0, 0, upload);
             worldFieldWordCount = block;
-            simulate.SetBuffer(simulateKernel, WorldFieldDataId, worldFieldData);
-            simulate.SetInt(WorldFieldWordsId, block);
         }
 
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
@@ -465,10 +430,12 @@ namespace LiberaFx.Unity
             state.BeginMutation();
             elapsed += deltaTime;
             AdvanceEmitterDelta(); // #182: before prevEmitterTransform moves on
-            BindSimulationFrame(state, deltaTime, elapsed, emitterPosition);
+            state.EnsureWritable();
+            frame++;
+            var values = StepValues(state, deltaTime, spawnStart, spawnCount, emitterPosition);
             prevEmitterTransform = emitterTransform;
             hasPrevEmitterTransform = true;
-            DispatchSimulation(state, deltaTime, spawnStart, spawnCount, spawnTotal);
+            DispatchSimulation(state, values, spawnStart);
             spawnTotal += spawnCount;
             BuildTopologies(state, elapsed, camera, BlendsRender ? LiberaGpuTopologyStage.Step : LiberaGpuTopologyStage.All);
             ReduceFieldSource(state);
@@ -493,66 +460,66 @@ namespace LiberaFx.Unity
             if (float.IsInfinity(elapsed + deltaTime)) throw new ArgumentOutOfRangeException(nameof(deltaTime), "GPU time overflow.");
         }
 
-        // The frame globals of the gpu-particle interpreter. The spawn range wraps around the ring
-        // inside the kernel, so each flow stage is one dispatch.
-        void BindSimulationFrame(LiberaGpuParticleResources state, float deltaTime, float time,
-            Vector3 emitterPosition)
+        // What this system does in its next step. The births wrap around the ring inside the kernel, so each flow stage is one dispatch.
+        NativeGpuWorkStepValues StepValues(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount, Vector3 emitterPosition)
         {
-            state.EnsureWritable();
-            simulate.SetInt(CapacityId, program.capacity);
-            simulate.SetFloat(DeltaId, deltaTime); simulate.SetFloat(TimeId, time);
-            simulate.SetInt(SeedId, unchecked((int)emitterSeed)); frame++;
-            simulate.SetVector(PositionId, emitterPosition);
-            simulate.SetInt(QualityTierId, qualityTier);
-            for (var row = 0; row < 4; row++) emitterRows[row] = emitterTransform.GetRow(row);
-            simulate.SetVectorArray(EmitterRowsId, emitterRows);
-            boundTime = time; // #278: a pooled step's rows
-            boundPosition = emitterPosition;
-            boundSeed = emitterSeed;
-            boundEmitter = emitterTransform;
+            var values = new NativeGpuWorkStepValues
+            {
+                capacity = (uint)program.capacity, particleBase = (uint)state.ParticleBase, particleStride = LiberaGpuLayout.RowStride, // #278
+                worldFieldWords = (uint)worldFieldWordCount, qualityTier = (uint)qualityTier, spawnStart = spawnStart, spawnCount = spawnCount,
+                spawnTotal = spawnTotal, emitterSeed = emitterSeed, spawnPerSlot = LiberaGpuPool.LiveOnly ? 0u : 1u, deltaTime = deltaTime, time = elapsed,
+                emitterPosition = emitterPosition
+            };
+            unsafe { NativeGpuWork.Matrix(values.emitterRows, emitterTransform); }
+            return values;
         }
 
         // #108: with constraints, Begin and the first links run between Spawn and Update, the Constraints after Update.
-        void DispatchSimulation(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount,
-            uint bornBefore)
+        void DispatchSimulation(LiberaGpuParticleResources state, NativeGpuWorkStepValues values, uint spawnStart)
         {
             state.BeginMutation();
             state.MarkSubmitted();
-            if (QueuePooledStep(state, deltaTime, spawnStart, spawnCount, bornBefore)) return;
+            if (QueuePooledStep(state, values)) return;
             FlushPooledStep(state);
-            simulate.SetInt(ParticleBaseId, state.ParticleBase); // #278: the pool slot's first particle
-            simulate.SetBuffer(simulateKernel, ParticlesId, state.particles);
-            simulate.SetBuffer(simulateKernel, CustomDataId, state.custom);
-            simulate.SetBuffer(simulateKernel, EventsId, EventsBinding);
             UploadFieldMappings();
-            simulate.SetInt(SpawnStartId, (int)(spawnStart % (uint)program.capacity));
-            simulate.SetInt(SpawnCountId, (int)spawnCount);
-            simulate.SetInt(SpawnTotalId, unchecked((int)bornBefore));
-            simulate.SetBuffer(simulateKernel, SpawnStateId, SpawnStateBinding);
-            PrepareEventSpawn(spawnCount); // #212: the GPU decides the range (SpawnCount 0xffffffff)
             var constraints = constraintPasses;
-            var spawnTotal = AdvanceConstraintSpawnTotal(spawnStart, spawnCount);
-            foreach (var topology in topologies) topology.Born = spawnTotal; // #479
-            for (var stage = 0; stage < 2; ++stage)
+            var born = AdvanceConstraintSpawnTotal(spawnStart, values.spawnCount);
+            foreach (var topology in topologies) topology.Born = born; // #479
+            if (spawnState != null) TakeEvents(ref values); // #212: the GPU decides the births
+            DispatchCount += 2; // stages run, also a Spawn without spawns
+            LiberaGpuWork.Clear(); // an exception may have left some
+            AddStep(state, values, constraints != null ? NativeGpuWorkStepPart.Spawn : NativeGpuWorkStepPart.All);
+            LiberaGpuWork.Run();
+            if (constraints != null)
             {
-                if (stage == 1 && constraints != null)
-                {
-                    constraints.Begin(state.particles, state.custom, EventsBinding, BreakEvents, spawnTotal, spawnCount, deltaTime);
-                    LinkConstraint(state, 0);
-                }
-                // #309: a Spawn over the host's range takes one thread a spawn, and none without spawns. A range decided on
-                // the GPU takes one a slot, as Update does.
-                var range = stage == 0 && spawnState == null && LiberaGpuPool.LiveOnly;
-                DispatchCount++; // stages run, also a Spawn without spawns
-                if (range && spawnCount == 0) continue;
-                simulate.SetInt(SpawnRangeId, range ? LiberaGpuPool.SpawnRangePass : 0);
-                var groups = ((range ? (int)Math.Min(spawnCount, (uint)program.capacity) : program.capacity) + 63) / 64;
-                simulate.SetBuffer(simulateKernel, InstructionsId, instructions[stage]);
-                simulate.Dispatch(simulateKernel, groups, 1, 1);
-                LiberaGpuPool.SimulationDispatches++;
-                LiberaGpuPool.SimulationGroups += groups;
-                if (stage == 1 && constraints != null) RunConstraints(state);
+                constraints.Begin(state.particles, state.custom, EventsBinding, BreakEvents, born, values.spawnCount, values.deltaTime);
+                LinkConstraint(state, 0);
+                LiberaGpuWork.Clear();
+                AddStep(state, values, NativeGpuWorkStepPart.Update);
+                LiberaGpuWork.Run();
+                RunConstraints(state);
             }
+            if (spawnState != null) ReadDrops(values.takeEvents != 0);
+        }
+
+        unsafe void AddStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values, NativeGpuWorkStepPart part)
+        {
+            ref var step = ref LiberaGpuWork.AddStep(work, simulate, part);
+            var size = step.values.structSize;
+            step.values = values;
+            step.values.structSize = size;
+            ref var buffers = ref step.buffers;
+            buffers.particles = LiberaGpuWork.Give(state.particles);
+            buffers.customData = LiberaGpuWork.Give(state.custom);
+            buffers.registers = LiberaGpuWork.Give(registers);
+            buffers.worldFields = LiberaGpuWork.Give(worldFieldWordCount != 0 ? worldFieldData : LiberaGpuWork.NoWorldFields);
+            buffers.spawnProgram = LiberaGpuWork.Give(instructions[0]);
+            buffers.updateProgram = LiberaGpuWork.Give(instructions[1]);
+            for (var slot = 0; slot < stepTextures.Length; ++slot)
+                buffers.textures[slot] = LiberaGpuWork.Give(stepTextures[slot] ? stepTextures[slot] : Texture2D.blackTexture);
+            buffers.events = LiberaGpuWork.Give(EventsBinding);
+            buffers.spawnState = LiberaGpuWork.Give(spawnState ?? LiberaGpuWork.NoSpawnState);
+            buffers.fieldMappings = LiberaGpuWork.Give(mappingBuffer);
         }
 
         // The camera in effect world space (the space of the draw rows): columns Right, Up, Forward
@@ -813,16 +780,15 @@ namespace LiberaFx.Unity
             spriteAnimation=null;
             foreach (var buffer in instructions ?? Array.Empty<ComputeBuffer>()) buffer?.Release();
             registers?.Release(); renderInstructions?.Release();
-            worldFieldStandIn?.Release(); mappingStandIn?.Release(); eventsStandIn?.Release();
+            mappingBuffer?.Release(); mappingBuffer = null;
             worldFieldData?.Release(); worldFieldData = null; worldFieldWordCount = 0;
             ReleasePointSetPublishes();
             ReleaseEventSpawn(); // #212
             rowsStandIn?.Release(); rowsStandIn = null;
             instructions = null; registers = renderInstructions = null;
-            worldFieldStandIn = mappingStandIn = eventsStandIn = null;
             fieldMappings = null; sceneDepthSlots = null;
-            if (simulate != null) DestroyOwnedObject(simulate);
             simulate = null;
+            Array.Clear(stepTextures, 0, stepTextures.Length);
             gpuProgram = null; program = null; properties = null;
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
