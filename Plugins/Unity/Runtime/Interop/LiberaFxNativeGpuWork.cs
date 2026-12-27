@@ -126,6 +126,42 @@ namespace LiberaFx.Unity
         public NativeMaterialParameterPass pass;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkBlend
+    {
+        public uint structSize, owner, particles, previous, drawn, capacity, particleBase;
+        public float alpha;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeGpuWorkMetaballs
+    {
+        public uint structSize, owner, particles, outputs, triangleTable, count, particleBase, outputStride, position, right, up, color,
+            maxGridResolution, maxVertices;
+        public float isoLevel, voxelSize;
+        public fixed float rows[12]; // effect to Unity's world
+        public uint vertices, drawArgs;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeGpuWorkBox
+    {
+        public uint structSize, owner, instances, points, segments, counters, count;
+        public float halfWidth;
+        public Vector3 meshCentre, meshExtent;
+        public fixed float toBox[12];
+        public uint words;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkReach
+    {
+        public uint structSize, owner, instances, outputs, count, particles, outputStride, offsetSlot;
+        public float unitsPerMetre;
+        public Vector3 boxMin, boxMax, meshCentre, meshExtent;
+        public uint words;
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeGpuWorkInputs
     {
@@ -134,8 +170,14 @@ namespace LiberaFx.Unity
         public uint instancesCount, parametersCount;
         public NativeGpuWorkInstances* instances;
         public NativeGpuWorkParameters* parameters;
-        public uint graphCount;
+        public uint graphCount, blendCount;
         public NativeGpuWorkGraph* graphs;
+        public NativeGpuWorkBlend* blends;
+        public uint metaballsCount, boxCount;
+        public NativeGpuWorkMetaballs* metaballs;
+        public NativeGpuWorkBox* boxes;
+        public uint reachCount;
+        public NativeGpuWorkReach* reaches;
     }
 
     internal static unsafe class NativeGpuWork
@@ -155,12 +197,20 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_work_make(ulong work, NativeGpuWorkInputs* inputs, NativeGpuWorkList* list);
 
+        /// <summary>The first three rows of value, as the lists have them.</summary>
+        internal static void Rows(float* rows, in Matrix4x4 value)
+        {
+            for (var row = 0; row < 3; ++row)
+                for (var column = 0; column < 4; ++column) rows[row * 4 + column] = value[row, column];
+        }
+
         internal static void ValidateLayout()
         {
             if (sizeof(NativeGpuWorkResource) != 40 || sizeof(NativeGpuWorkDispatch) != 48 || sizeof(NativeGpuWorkList) != 80 ||
-                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 56 || sizeof(NativeGpuWorkGraph) != 220 ||
+                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 104 || sizeof(NativeGpuWorkGraph) != 220 ||
                 sizeof(NativeGpuWorkInstances) != 204 || sizeof(NativeGpuWorkParameters) != 104 || sizeof(NativeGpuWorkRepeat) != 16 ||
-                sizeof(NativeGpuWorkReadback) != 16)
+                sizeof(NativeGpuWorkReadback) != 16 || sizeof(NativeGpuWorkBlend) != 32 || sizeof(NativeGpuWorkMetaballs) != 120 ||
+                sizeof(NativeGpuWorkBox) != 108 || sizeof(NativeGpuWorkReach) != 88)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h.");
         }
     }

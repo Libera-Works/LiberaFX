@@ -953,6 +953,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuDrawBox.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuDrawBoxModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Instances",
@@ -1143,6 +1146,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuInstanceReach.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuInstanceReachModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Instances",
@@ -1206,6 +1212,9 @@
       "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuMetaball.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuMetaballModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1360,6 +1369,9 @@
       "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticleBlend.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuParticleBlendModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1963,6 +1975,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuStripBox.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuStripBoxModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Points",

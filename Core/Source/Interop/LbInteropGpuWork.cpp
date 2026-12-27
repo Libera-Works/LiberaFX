@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <type_traits>
 #include <unordered_map>
 
 // The map lock guards the lookup of a handle only; a maker itself is used from one thread at a time.
@@ -42,7 +43,12 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES == static_cast<int>(work::Module::SpriteInstances) &&
     LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES == static_cast<int>(work::Module::ModelInstances) &&
     LIBERA_GPU_WORK_MODULE_RENDER_GRAPH == static_cast<int>(work::Module::RenderGraph) &&
-    LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH == static_cast<int>(work::Module::RenderGraphBatch));
+    LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH == static_cast<int>(work::Module::RenderGraphBatch) &&
+    LIBERA_GPU_WORK_MODULE_DRAW_BOX == static_cast<int>(work::Module::DrawBox) &&
+    LIBERA_GPU_WORK_MODULE_STRIP_BOX == static_cast<int>(work::Module::StripBox) &&
+    LIBERA_GPU_WORK_MODULE_METABALL == static_cast<int>(work::Module::Metaball) &&
+    LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND == static_cast<int>(work::Module::ParticleBlend) &&
+    LIBERA_GPU_WORK_MODULE_REACH == static_cast<int>(work::Module::Reach));
 
 std::mutex& makersMutex()
 {
@@ -166,14 +172,93 @@ bool addParameters(work::Builder& builder, const LiberaGpuWorkInputs& inputs, Li
     return item.channels != work::kLbUnbound;
 }
 
-// A list of records of the right size, each of which names a sort that is there.
+void addBlend(work::Builder& builder, const LiberaGpuWorkBlend& item)
+{
+    auto input = work::ParticleBlendInput{};
+    input.capacity = item.capacity;
+    input.particleBase = item.particleBase;
+    input.alpha = item.alpha;
+    builder.owner = item.owner;
+    work::addParticleBlend(builder, input, item.particles, item.previous, item.drawn);
+}
+
+void addMetaballs(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaGpuWorkMetaballs& item)
+{
+    auto input = work::MetaballInput{};
+    input.count = item.count;
+    input.particleBase = item.particleBase;
+    input.outputStride = item.outputStride;
+    input.positionSlot = item.position;
+    input.rightSlot = item.right;
+    input.upSlot = item.up;
+    input.colorSlot = item.color;
+    input.maxGridResolution = item.maxGridResolution;
+    input.maxVertices = item.maxVertices;
+    input.isoLevel = item.isoLevel;
+    input.voxelSize = item.voxelSize;
+    static_assert(sizeof input.rows == sizeof item.rows);
+    std::memcpy(input.rows, item.rows, sizeof input.rows);
+    builder.owner = item.owner;
+    const auto made = work::addMetaballs(builder, input, {item.particles, rowsOf(inputs, item.outputs), item.triangleTable});
+    item.vertices = made.vertices;
+    item.drawArgs = made.drawArgs;
+}
+
+void addBox(work::Builder& builder, LiberaGpuWorkBox& item)
+{
+    builder.owner = item.owner;
+    if (item.instances == LIBERA_GPU_WORK_UNBOUND)
+    {
+        auto input = work::StripBoxInput{};
+        input.segments = item.count;
+        input.halfWidth = item.halfWidth;
+        static_assert(sizeof input.toBox == sizeof item.toBox);
+        std::memcpy(input.toBox, item.toBox, sizeof input.toBox);
+        item.words = work::addStripBox(builder, input, {item.points, item.segments, item.counters});
+        return;
+    }
+    auto input = work::DrawBoxInput{};
+    input.instances = item.count;
+    std::copy_n(item.meshCentre, 3, input.meshCentre);
+    std::copy_n(item.meshExtent, 3, input.meshExtent);
+    std::memcpy(input.toBox, item.toBox, sizeof input.toBox);
+    item.words = work::addDrawBox(builder, input, item.instances);
+}
+
+void addReach(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaGpuWorkReach& item)
+{
+    auto input = work::ReachInput{};
+    input.instances = item.count;
+    input.particles = item.particles;
+    input.outputStride = item.outputStride;
+    input.offsetSlot = item.offsetSlot;
+    input.unitsPerMetre = item.unitsPerMetre;
+    std::copy_n(item.boxMin, 3, input.boxMin);
+    std::copy_n(item.boxMax, 3, input.boxMax);
+    std::copy_n(item.meshCentre, 3, input.meshCentre);
+    std::copy_n(item.meshExtent, 3, input.meshExtent);
+    builder.owner = item.owner;
+    item.words = work::addReach(builder, input, item.instances,
+        item.outputs == LIBERA_GPU_WORK_UNBOUND ? work::kLbUnbound : rowsOf(inputs, item.outputs));
+}
+
+// A list of records of the right size.
 template <typename Item>
-bool readable(const LiberaGpuWorkInputs& inputs, const Item* items, std::uint32_t count)
+bool sized(const Item* items, std::uint32_t count)
 {
     if (count != 0 && !items) return false;
     for (auto index = 0u; index < count; ++index)
-        if (items[index].structSize != sizeof(Item) || (items[index].sort != LIBERA_GPU_WORK_UNBOUND && items[index].sort >= inputs.sortCount))
-            return false;
+        if (items[index].structSize != sizeof(Item)) return false;
+    return true;
+}
+
+// The same, and each names a sort that is there.
+template <typename Item>
+bool readable(const LiberaGpuWorkInputs& inputs, const Item* items, std::uint32_t count)
+{
+    if (!sized(items, count)) return false;
+    for (auto index = 0u; index < count; ++index)
+        if (items[index].sort != LIBERA_GPU_WORK_UNBOUND && items[index].sort >= inputs.sortCount) return false;
     return true;
 }
 
@@ -184,6 +269,7 @@ bool rowsKnown(const LiberaGpuWorkInputs& inputs, const Item* items, std::uint32
     for (auto index = 0u; index < count; ++index)
     {
         const auto outputs = items[index].outputs;
+        if (std::is_same_v<Item, LiberaGpuWorkReach> && outputs == LIBERA_GPU_WORK_UNBOUND) continue; // it does without
         if ((outputs & LIBERA_GPU_WORK_ROWS_OF) == 0) continue;
         const auto graph = outputs & ~LIBERA_GPU_WORK_ROWS_OF;
         if (graph >= inputs.graphCount || (made && inputs.graphs[graph].rows == work::kLbUnbound)) return false;
@@ -194,7 +280,8 @@ bool rowsKnown(const LiberaGpuWorkInputs& inputs, const Item* items, std::uint32
 bool rowsKnown(const LiberaGpuWorkInputs& inputs, bool made)
 {
     return rowsKnown(inputs, inputs.sorts, inputs.sortCount, made) && rowsKnown(inputs, inputs.instances, inputs.instancesCount, made) &&
-        rowsKnown(inputs, inputs.parameters, inputs.parametersCount, made);
+        rowsKnown(inputs, inputs.parameters, inputs.parametersCount, made) && rowsKnown(inputs, inputs.metaballs, inputs.metaballsCount, made) &&
+        rowsKnown(inputs, inputs.reaches, inputs.reachCount, made);
 }
 
 } // namespace interop_gpu_work_detail
@@ -227,30 +314,36 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     if (!outList || outList->structSize != sizeof(LiberaGpuWorkList)) return LIBERA_INVALID_ARGUMENT;
     *outList = {};
     outList->structSize = sizeof(LiberaGpuWorkList);
-    if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs) || (inputs->sortCount != 0 && !inputs->sorts)) return LIBERA_INVALID_ARGUMENT;
-    for (auto index = 0u; index < inputs->sortCount; ++index)
-        if (inputs->sorts[index].structSize != sizeof(LiberaGpuWorkSort)) return LIBERA_INVALID_ARGUMENT;
+    if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs)) return LIBERA_INVALID_ARGUMENT;
+    if (!sized(inputs->sorts, inputs->sortCount) || !sized(inputs->graphs, inputs->graphCount) || !sized(inputs->blends, inputs->blendCount) ||
+        !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount))
+        return LIBERA_INVALID_ARGUMENT;
     if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
         return LIBERA_INVALID_ARGUMENT;
-    if (inputs->graphCount != 0 && !inputs->graphs) return LIBERA_INVALID_ARGUMENT;
     for (auto index = 0u; index < inputs->graphCount; ++index)
     {
         const auto& graph = inputs->graphs[index];
-        if (graph.structSize != sizeof(LiberaGpuWorkGraph) || graph.registers == 0 || graph.outputStride == 0 ||
+        if (graph.registers == 0 || graph.outputStride == 0 ||
             (graph.segments == LIBERA_GPU_WORK_UNBOUND) != (graph.segmentOf == LIBERA_GPU_WORK_UNBOUND)) return LIBERA_INVALID_ARGUMENT;
     }
+    for (auto index = 0u; index < inputs->metaballsCount; ++index)
+        if (inputs->metaballs[index].maxVertices == 0) return LIBERA_INVALID_ARGUMENT;
     if (!rowsKnown(*inputs, false)) return LIBERA_INVALID_ARGUMENT;
     auto* builder = find(handle);
     if (!builder) return LIBERA_INVALID_HANDLE;
     builder->reset();
     try
     {
+        for (auto index = 0u; index < inputs->blendCount; ++index) addBlend(*builder, inputs->blends[index]);
         for (auto index = 0u; index < inputs->graphCount; ++index) addGraph(*builder, inputs->graphs[index]);
         if (!rowsKnown(*inputs, true)) return LIBERA_INVALID_ARGUMENT;
         for (auto index = 0u; index < inputs->sortCount; ++index) addSort(*builder, *inputs, inputs->sorts[index]);
         for (auto index = 0u; index < inputs->instancesCount; ++index) addInstances(*builder, *inputs, inputs->instances[index]);
         for (auto index = 0u; index < inputs->parametersCount; ++index)
             if (!addParameters(*builder, *inputs, inputs->parameters[index])) return LIBERA_INVALID_ARGUMENT;
+        for (auto index = 0u; index < inputs->metaballsCount; ++index) addMetaballs(*builder, *inputs, inputs->metaballs[index]);
+        for (auto index = 0u; index < inputs->boxCount; ++index) addBox(*builder, inputs->boxes[index]);
+        for (auto index = 0u; index < inputs->reachCount; ++index) addReach(*builder, *inputs, inputs->reaches[index]);
     }
     catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
     const auto list = builder->view();

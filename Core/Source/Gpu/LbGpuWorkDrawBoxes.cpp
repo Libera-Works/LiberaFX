@@ -29,7 +29,7 @@ inline auto drawnBoxWords(Builder& builder, Module module, std::uint32_t slot) -
 
 using namespace gpu_work_detail;
 
-auto addDrawBox(Builder& builder, const DrawBoxInput& input, std::uint32_t instances) -> std::uint32_t
+auto addDrawBox(Builder& builder, const DrawBoxInput& input, std::uint32_t instances, const IndirectGroups& indirect) -> std::uint32_t
 {
     if (input.instances == 0) return kLbUnbound;
     constexpr auto module = Module::DrawBox;
@@ -40,6 +40,7 @@ auto addDrawBox(Builder& builder, const DrawBoxInput& input, std::uint32_t insta
     std::memcpy(constants.toBox, input.toBox, sizeof constants.toBox);
     const auto rows = given(builder, instances, module, 0), box = drawnBoxWords(builder, module, 1);
     addStep(builder, module, 0, Stage::None, {rows, box}, constants, input.instances);
+    setIndirect(builder, indirect, module);
     return box;
 }
 

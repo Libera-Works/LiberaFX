@@ -418,38 +418,28 @@ namespace LiberaFx.Unity
             if (pending >= 2 || box.valid == 0 || count <= 0 || !SystemInfo.supportsAsyncGPUReadback) return;
             var instances = count * parts;
             measuredBox = box;
-            if (reachShader == null)
-            {
-                reachShader = Load("LiberaGpuInstanceReach", "Measure");
-                reachKernel = reachShader.FindKernel("Measure");
-                reachWords = new ComputeBuffer(2, 4);
-            }
-            static Vector4 Lanes(double* value) => new Vector4((float)value[0], (float)value[1], (float)value[2], 0);
+            var world = WorldOffsetSlot >= 0;
+            static Vector3 Lanes(double* value) => new Vector3((float)value[0], (float)value[1], (float)value[2]);
+            LiberaGpuWork.Clear(); // an exception may have left some
+            ref var item = ref LiberaGpuWork.AddReach(reachWork, Instances, world ? work.Rows : null);
+            item.count = (uint)instances;
+            item.unitsPerMetre = 1;
+            item.boxMin = Lanes(box.min);
+            item.boxMax = Lanes(box.max);
             fixed (double* centre = meshCentre)
             fixed (double* extent = meshExtent)
             {
-                reachShader.SetVector(MeshCentreId, Lanes(centre));
-                reachShader.SetVector(MeshExtentId, Lanes(extent));
+                item.meshCentre = Lanes(centre);
+                item.meshExtent = Lanes(extent);
             }
-            reachShader.SetVector(BoxMinId, Lanes(box.min));
-            reachShader.SetVector(BoxMaxId, Lanes(box.max));
-            reachShader.SetInt(InstanceCountId, instances);
-            reachShader.SetBuffer(reachKernel, InstancesId, Instances);
-            reachShader.SetBuffer(reachKernel, ReachId, reachWords);
-            reachWords.SetData(NoReach);
-            reachShader.Dispatch(reachKernel, (instances + 63) / 64, 1, 1);
-            var world = WorldOffsetSlot >= 0;
             if (world)
             {
-                var worldKernel = reachShader.FindKernel("MeasureWorld");
-                reachShader.SetInt(InstanceCountId, count);
-                reachShader.SetInt(OutputStrideId, program.stride);
-                reachShader.SetInt(OffsetSlotId, WorldOffsetSlot);
-                reachShader.SetFloat(UnitsId, LiberaFxDrawSort.UnitsPerMetre(effectToWorld));
-                reachShader.SetBuffer(worldKernel, OutputsId, work.Rows);
-                reachShader.SetBuffer(worldKernel, ReachId, reachWords);
-                reachShader.Dispatch(worldKernel, (count + 63) / 64, 1, 1);
+                item.particles = (uint)count;
+                item.outputStride = (uint)program.stride;
+                item.offsetSlot = (uint)WorldOffsetSlot;
+                item.unitsPerMetre = LiberaFxDrawSort.UnitsPerMetre(effectToWorld);
             }
+            LiberaGpuWork.Run();
             var bytes = world ? 2 * ReachBytes : ReachBytes;
             ++pending;
             ReadBackBytes += bytes;
@@ -478,7 +468,7 @@ namespace LiberaFx.Unity
                 world = measuresWorld;
                 generation = sprites.generation;
                 waits = true;
-                AsyncGPUReadback.Request(sprites.reachWords, bytes, 0, done);
+                AsyncGPUReadback.Request(sprites.reachWork.Words, bytes, 0, done);
             }
 
             void Done(AsyncGPUReadbackRequest request)
@@ -496,16 +486,9 @@ namespace LiberaFx.Unity
 
         readonly ReachReading[] readings = new ReachReading[2];
 
-        ComputeShader reachShader;
-        int reachKernel;
-        ComputeBuffer reachWords;
+        readonly LiberaGpuKeptBuffers reachWork = new LiberaGpuKeptBuffers(); // the two words
         const int ReachBytes = 4;
-        static readonly uint[] NoReach = { 0, 0 };
         int WorldOffsetSlot => Parameters?.WorldOffsetSlot ?? -1; // no material reads it: nothing moves
-        static readonly int ReachId = Shader.PropertyToID("_Reach"), InstanceCountId = Shader.PropertyToID("_InstanceCount"),
-            BoxMinId = Shader.PropertyToID("_BoxMin"), BoxMaxId = Shader.PropertyToID("_BoxMax"),
-            MeshCentreId = Shader.PropertyToID("_MeshCentre"), MeshExtentId = Shader.PropertyToID("_MeshExtent"),
-            OffsetSlotId = Shader.PropertyToID("_OffsetSlot"), UnitsId = Shader.PropertyToID("_Units");
         /// <summary>Tests (#307): the chains run (Draw and DrawBatch) and the bytes asked back since the start, all draws.</summary>
         internal static long Chains, ReadBackBytes;
 
@@ -567,14 +550,8 @@ namespace LiberaFx.Unity
             instructions?.Release();
             timeline?.Release();
             segments?.Release();
-            reachWords?.Release();
-            instructions = timeline = segments = reachWords = null;
-            if (reachShader != null)
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(reachShader);
-                else UnityEngine.Object.DestroyImmediate(reachShader);
-            }
-            reachShader = null;
+            reachWork.Dispose();
+            instructions = timeline = segments = null;
         }
     }
 }

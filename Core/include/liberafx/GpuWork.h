@@ -24,7 +24,9 @@ typedef uint64_t LiberaGpuWorkHandle;
 enum {
     LIBERA_GPU_WORK_MODULE_PARTICLE_SORT = 0, LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS = 1,
     LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES = 2, LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES = 3,
-    LIBERA_GPU_WORK_MODULE_RENDER_GRAPH = 4, LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH = 5
+    LIBERA_GPU_WORK_MODULE_RENDER_GRAPH = 4, LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH = 5,
+    LIBERA_GPU_WORK_MODULE_DRAW_BOX = 9, LIBERA_GPU_WORK_MODULE_STRIP_BOX = 10,
+    LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21
 };
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
@@ -157,6 +159,60 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkParameters {
     LiberaMaterialParameterPass pass;  /* ordered is not read: sort says it */
 } LiberaGpuWorkParameters;
 
+/* The particles of a fixed-step effect between its last two steps (#250), into drawn. They come before all graphs. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkBlend {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t particles, previous, drawn; /* external: after the last step, before it, and the result. The last two start at the first particle */
+    uint32_t capacity;
+    uint32_t particleBase;             /* of particles: the first in its pool */
+    float alpha;                       /* 0: previous, 1: particles */
+} LiberaGpuWorkBlend;
+
+/* The fused surface of a renderer's particles, as a list of triangles. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkMetaballs {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t particles, outputs;       /* as in LiberaGpuWorkSort */
+    uint32_t triangleTable;            /* external: libera_metaball_tri_table */
+    uint32_t count;                    /* particles */
+    uint32_t particleBase, outputStride;
+    uint32_t position, right, up, color; /* places in the output row */
+    uint32_t maxGridResolution;        /* taken as 8 to 96 */
+    uint32_t maxVertices;              /* 1 or more; the surface is cut off there */
+    float isoLevel, voxelSize;
+    float rows[12];                    /* effect to host, 3 x 4 row-major */
+    uint32_t vertices, drawArgs;       /* out: 64 bytes a vertex; four words, the number of vertices first. UNBOUND: no particles */
+} LiberaGpuWorkMetaballs;
+
+/* The box that a draw really covers (#413), for libera_drawn_box_add: of instances, or of the strips of a ribbon. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkBox {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t instances;                /* external: four float4 each; UNBOUND: the strips in the next three */
+    uint32_t points, segments, counters; /* external, strips */
+    uint32_t count;                    /* instances, or the segments that the buffer holds */
+    float halfWidth;                   /* strips: of one of width 1, in the box's space */
+    float meshCentre[3], meshExtent[3]; /* instances: of the drawn shape */
+    float toBox[12];                   /* 3 x 4 row-major: from the space of the instances or points to the box's */
+    uint32_t words;                    /* out: the resource with the words to read back; UNBOUND: count is 0 */
+} LiberaGpuWorkBox;
+
+/* How far instances reach out of the box of their positions, and with outputs the longest World Offset (#375). */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkReach {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t instances;                /* external: four float4 each */
+    uint32_t outputs;                  /* as in LiberaGpuWorkSort, or UNBOUND: no World Offset */
+    uint32_t count;                    /* instances */
+    uint32_t particles, outputStride, offsetSlot; /* of outputs */
+    float unitsPerMetre;
+    float boxMin[3], boxMax[3];        /* of the positions, in the space of the instances */
+    float meshCentre[3], meshExtent[3];
+    uint32_t words;                    /* out: two words to read back. The first is 0 when nothing was drawn, else the bits of the reach + 1; the
+                                          second has the bits of the longest offset. UNBOUND: count is 0 */
+} LiberaGpuWorkReach;
+
 /* Everything that the engine asks for in one call. Zero the record first, so that parts added later stay empty. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t structSize;
@@ -165,8 +221,14 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t instancesCount, parametersCount;
     LiberaGpuWorkInstances* instances;
     LiberaGpuWorkParameters* parameters;
-    uint32_t graphCount;
+    uint32_t graphCount, blendCount;
     LiberaGpuWorkGraph* graphs;
+    LiberaGpuWorkBlend* blends;
+    uint32_t metaballsCount, boxCount;
+    LiberaGpuWorkMetaballs* metaballs;
+    LiberaGpuWorkBox* boxes;
+    uint32_t reachCount;
+    LiberaGpuWorkReach* reaches;
 } LiberaGpuWorkInputs;
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */

@@ -60,17 +60,8 @@ namespace LiberaFx.Unity
             }
         }
 
-        static readonly int BoxId = Shader.PropertyToID("_Box"), InstancesId = Shader.PropertyToID("_Instances"),
-            InstanceCountId = Shader.PropertyToID("_InstanceCount"), MeshCentreId = Shader.PropertyToID("_MeshCentre"),
-            MeshExtentId = Shader.PropertyToID("_MeshExtent"), ToBoxId = Shader.PropertyToID("_ToBox"), PointsId = Shader.PropertyToID("_Points"),
-            SegmentsId = Shader.PropertyToID("_Segments"), CountersId = Shader.PropertyToID("_Counters"),
-            SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"), HalfWidthId = Shader.PropertyToID("_HalfWidth");
-        static readonly uint[] Nothing = new uint[Words];
-
         readonly Dictionary<(string node, string renderer, bool camera), Seen> seen = new Dictionary<(string, string, bool), Seen>();
-        readonly Stack<ComputeBuffer> free = new Stack<ComputeBuffer>();
-        readonly Vector4[] rows = new Vector4[3];
-        ComputeShader instanceShader, stripShader;
+        readonly Stack<LiberaGpuKeptBuffers> free = new Stack<LiberaGpuKeptBuffers>();
         bool disposed;
 
         /// <summary>Everything seen so far, by GPU Particle, renderer and whether the box is around the camera.</summary>
@@ -83,13 +74,9 @@ namespace LiberaFx.Unity
             Camera camera, Matrix4x4 effectToWorld)
         {
             if (draw.pending || instances == null || count <= 0 || !Place(sort, owner, camera, effectToWorld, out var toBox, out var eye)) return;
-            var shader = Load(ref instanceShader, "LiberaGpuDrawBox");
-            var kernel = shader.FindKernel("Measure");
-            shader.SetBuffer(kernel, InstancesId, instances);
-            shader.SetInt(InstanceCountId, count);
-            shader.SetVector(MeshCentreId, mesh.center);
-            shader.SetVector(MeshExtentId, mesh.extents);
-            Run(draw, shader, kernel, toBox, (count + 63) / 64, sort, eye);
+            var work = Begin();
+            LiberaGpuWork.AddBox(work, instances, count, mesh, toBox);
+            Run(draw, work, sort, eye);
         }
 
         /// <summary>After a ribbon's points and segments were written (effect world), as its draw reads them.</summary>
@@ -97,14 +84,10 @@ namespace LiberaFx.Unity
         {
             if (draw.pending || !ribbon.Built || !Place(ribbon.Sort, owner, camera, effectToWorld, out var toBox, out var eye)) return;
             toBox *= effectToWorld;
-            var shader = Load(ref stripShader, "LiberaGpuStripBox");
-            var kernel = shader.FindKernel("Measure");
-            shader.SetBuffer(kernel, PointsId, ribbon.PointsBuffer);
-            shader.SetBuffer(kernel, SegmentsId, ribbon.SegmentsBuffer);
-            shader.SetBuffer(kernel, CountersId, ribbon.CountersBuffer);
-            shader.SetInt(SegmentCapacityId, (int)ribbon.SegmentCapacity);
-            shader.SetFloat(HalfWidthId, 0.5f * Mathf.Abs(ribbon.SizeScale) * ((Vector3)toBox.GetColumn(0)).magnitude);
-            Run(draw, shader, kernel, toBox, ((int)ribbon.SegmentCapacity + 63) / 64, ribbon.Sort, eye);
+            var work = Begin();
+            LiberaGpuWork.AddBox(work, ribbon.PointsBuffer, ribbon.SegmentsBuffer, ribbon.CountersBuffer, (int)ribbon.SegmentCapacity,
+                0.5f * Mathf.Abs(ribbon.SizeScale) * ((Vector3)toBox.GetColumn(0)).magnitude, toBox);
+            Run(draw, work, ribbon.Sort, eye);
         }
 
         // From Unity world to the space of the draw's Bounds, the inverse of how TrueBounds places the box; absent Bounds are as Fixed ones.
@@ -123,34 +106,27 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        static ComputeShader Load(ref ComputeShader shader, string name)
+        // The words are ours, not the draw's: they outlive a Spawnable instance whose last box is still on the way.
+        LiberaGpuKeptBuffers Begin()
         {
-            if (shader) return shader;
-            var source = Resources.Load<ComputeShader>(name);
-            if (!source || !source.HasKernel("Measure")) throw new InvalidOperationException("The shader " + name + " is unavailable.");
-            return shader = LiberaComputeClone.Of(source);
+            LiberaGpuWork.Clear(); // an exception may have left some
+            return free.Count > 0 ? free.Pop() : new LiberaGpuKeptBuffers();
         }
 
-        void Run(Draw draw, ComputeShader shader, int kernel, Matrix4x4 toBox, int groups, LiberaFxDrawSort sort, Vector3 eye)
+        void Run(Draw draw, LiberaGpuKeptBuffers work, LiberaFxDrawSort sort, Vector3 eye)
         {
-            // The words are ours, not the draw's: they outlive a Spawnable instance whose last box is still on the way.
-            var words = free.Count > 0 ? free.Pop() : new ComputeBuffer(Words, 4);
-            words.SetData(Nothing);
-            for (var row = 0; row < 3; ++row) rows[row] = toBox.GetRow(row);
-            shader.SetVectorArray(ToBoxId, rows);
-            shader.SetBuffer(kernel, BoxId, words);
-            shader.Dispatch(kernel, groups, 1, 1);
+            LiberaGpuWork.Run();
             draw.pending = true;
             var key = (draw.node, draw.renderer, sort.mode == LiberaFxBoundsMode.Camera);
-            AsyncGPUReadback.Request(words, request =>
+            AsyncGPUReadback.Request(work.Words, request =>
             {
                 draw.pending = false;
                 if (disposed)
                 {
-                    words.Release();
+                    work.Dispose();
                     return;
                 }
-                free.Push(words);
+                free.Push(work);
                 if (!request.hasError) Add(key, request, eye);
             });
         }
@@ -168,14 +144,7 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             disposed = true;
-            while (free.Count > 0) free.Pop().Release();
-            foreach (var shader in new[] { instanceShader, stripShader })
-                if (shader)
-                {
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
-                    else UnityEngine.Object.DestroyImmediate(shader);
-                }
-            instanceShader = stripShader = null;
+            while (free.Count > 0) free.Pop().Dispose();
         }
     }
 

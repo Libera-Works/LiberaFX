@@ -4,8 +4,8 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // GPU Metaball Renderer (docs/design/metaball-renderer.md): after the Render Graph pass, the Shader SDK's
-    // gpu-metaball kernels (Resources/LiberaGpuMetaball.compute) reduce the live particles' bounds, splat their
+    // GPU Metaball Renderer (docs/design/metaball-renderer.md): after the Render Graph pass, the gpu-metaball kernels of
+    // Core's list (#574, LiberaGpuWork.AddMetaballs) reduce the live particles' bounds, splat their
     // Wyvill fields into a grid and march it into a triangle list in Unity world space (Rows = effect world to
     // Unity world). The glue kernels (Resources/LiberaGpuMetaballMesh.compute) copy the triangles into a Mesh's
     // raw vertex buffer (float3 position, float3 normal, float4 color, float2 uv0; index buffer 0, 1, 2, ...)
@@ -13,14 +13,8 @@ namespace LiberaFx.Unity
     // material (the card's Engine Material, its Procedural Material or Libera/Metaball). No readback.
     internal sealed class LiberaGpuMetaballSurface : IDisposable
     {
-        static readonly int ParticlesId = Shader.PropertyToID("_Particles"), OutputsId = Shader.PropertyToID("_Outputs"),
-            TriTableId = Shader.PropertyToID("_TriTable"), BoundsId = Shader.PropertyToID("_Bounds"),
-            GridId = Shader.PropertyToID("_Grid"), DrawArgsId = Shader.PropertyToID("_DrawArgs"),
-            VerticesId = Shader.PropertyToID("_Vertices"), CapacityId = Shader.PropertyToID("_Capacity"),
-            OutputStrideId = Shader.PropertyToID("_OutputStride"), SlotsId = Shader.PropertyToID("_Slots"),
-            IsoLevelId = Shader.PropertyToID("_IsoLevel"), VoxelSizeId = Shader.PropertyToID("_VoxelSize"),
-            MaxGridResolutionId = Shader.PropertyToID("_MaxGridResolution"), MaxVerticesId = Shader.PropertyToID("_MaxVertices"),
-            RowsId = Shader.PropertyToID("_Rows"), MeshVerticesId = Shader.PropertyToID("_MeshVertices"),
+        static readonly int DrawArgsId = Shader.PropertyToID("_DrawArgs"), VerticesId = Shader.PropertyToID("_Vertices"),
+            MaxVerticesId = Shader.PropertyToID("_MaxVertices"), MeshVerticesId = Shader.PropertyToID("_MeshVertices"),
             MeshArgsId = Shader.PropertyToID("_MeshArgs"), FlipWindingId = Shader.PropertyToID("_FlipWinding"), OriginId = Shader.PropertyToID("_Origin");
         static readonly VertexAttributeDescriptor[] Layout =
         {
@@ -30,16 +24,18 @@ namespace LiberaFx.Unity
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2)
         };
 
-        readonly int capacity, maxResolution;
-        readonly ComputeShader kernels, glue;
-        readonly int clear, reduceBounds, finalizeBounds, clearGrid, splat, march, finalizeDraw;
+        readonly int capacity, maxResolution, outputStride;
+        readonly int[] slots;
+        readonly float isoLevel, voxelSize;
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers();
+        readonly ComputeShader glue;
         readonly int copyVertices, writeArgs;
-        readonly GraphicsBuffer bounds, grid, drawArgs, vertices, triTable, meshArgs;
+        readonly ComputeBuffer triTable;
+        readonly GraphicsBuffer meshArgs;
         GraphicsBuffer meshVertices;
         Mesh mesh;
         readonly LiberaFxMetaballMaterialInstance material;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
-        readonly Vector4[] rows = new Vector4[3];
         readonly uint[] diagnosticArgs = new uint[4];
         bool disposed;
 
@@ -53,32 +49,24 @@ namespace LiberaFx.Unity
             if (capacity <= 0) throw new ArgumentOutOfRangeException(nameof(capacity));
             if (slots == null || slots.Length != 4) throw new ArgumentException("A GPU metaball needs four Render Graph slots.");
             this.capacity = capacity;
+            this.outputStride = outputStride;
+            this.slots = slots;
+            this.isoLevel = isoLevel;
+            this.voxelSize = voxelSize;
             this.material = material ?? throw new ArgumentNullException(nameof(material));
             maxResolution = Mathf.Clamp(maxGridResolution, 8, 96);
             MaxVertices = LiberaFxMetaballNative.GpuVertexBudget(maxResolution);
             try
             {
-                var source = Resources.Load<ComputeShader>("LiberaGpuMetaball");
+                LiberaGpuModules.Metaball.Load(); // here, not in the first frame that draws
                 var glueSource = Resources.Load<ComputeShader>("LiberaGpuMetaballMesh");
-                if (source == null || !source.HasKernel("March") || glueSource == null || !glueSource.HasKernel("CopyVertices"))
+                if (glueSource == null || !glueSource.HasKernel("CopyVertices"))
                     throw new InvalidOperationException("The GPU metaball shaders are missing from Resources.");
-                kernels = LiberaComputeClone.Of(source);
                 glue = LiberaComputeClone.Of(glueSource);
-                clear = kernels.FindKernel("Clear");
-                reduceBounds = kernels.FindKernel("ReduceBounds");
-                finalizeBounds = kernels.FindKernel("FinalizeBounds");
-                clearGrid = kernels.FindKernel("ClearGrid");
-                splat = kernels.FindKernel("Splat");
-                march = kernels.FindKernel("March");
-                finalizeDraw = kernels.FindKernel("FinalizeDraw");
                 copyVertices = glue.FindKernel("CopyVertices");
                 writeArgs = glue.FindKernel("WriteArgs");
 
-                bounds = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 16, sizeof(uint));
-                grid = new GraphicsBuffer(GraphicsBuffer.Target.Structured, maxResolution * maxResolution * maxResolution * 5, sizeof(uint));
-                drawArgs = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 4, sizeof(uint));
-                vertices = new GraphicsBuffer(GraphicsBuffer.Target.Structured, MaxVertices, 64);
-                triTable = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 4096, sizeof(int));
+                triTable = new ComputeBuffer(4096, sizeof(int));
                 meshArgs = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 1,
                     GraphicsBuffer.IndirectDrawIndexedArgs.size);
                 meshArgs.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 1 } });
@@ -101,25 +89,7 @@ namespace LiberaFx.Unity
                 mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1e6f);
                 meshVertices = mesh.GetVertexBuffer(0);
 
-                foreach (var kernel in new[] { clear, reduceBounds, finalizeBounds, clearGrid, splat, march, finalizeDraw })
-                {
-                    kernels.SetBuffer(kernel, BoundsId, bounds);
-                    kernels.SetBuffer(kernel, GridId, grid);
-                    kernels.SetBuffer(kernel, DrawArgsId, drawArgs);
-                    kernels.SetBuffer(kernel, VerticesId, vertices);
-                    kernels.SetBuffer(kernel, TriTableId, triTable);
-                }
-                kernels.SetInt(CapacityId, capacity);
-                kernels.SetInt(OutputStrideId, outputStride);
-                kernels.SetInts(SlotsId, slots[0], slots[1], slots[2], slots[3]);
-                kernels.SetFloat(IsoLevelId, isoLevel);
-                kernels.SetFloat(VoxelSizeId, voxelSize);
-                kernels.SetInt(MaxGridResolutionId, maxResolution);
-                kernels.SetInt(MaxVerticesId, MaxVertices);
-                glue.SetBuffer(copyVertices, VerticesId, vertices);
-                glue.SetBuffer(copyVertices, DrawArgsId, drawArgs);
                 glue.SetBuffer(copyVertices, MeshVerticesId, meshVertices);
-                glue.SetBuffer(writeArgs, DrawArgsId, drawArgs);
                 glue.SetBuffer(writeArgs, MeshArgsId, meshArgs);
                 glue.SetInt(MaxVerticesId, MaxVertices);
                 material.Apply(properties);
@@ -133,27 +103,26 @@ namespace LiberaFx.Unity
 
         // Builds the surface from the Render Graph outputs of this frame (particles: the live particle buffer,
         // outputs: the Render Graph rows) in Unity world space through effectToWorld.
-        internal void Build(ComputeBuffer particles, ComputeBuffer outputs, Matrix4x4 effectToWorld, int particleBase = 0)
+        internal unsafe void Build(ComputeBuffer particles, ComputeBuffer outputs, Matrix4x4 effectToWorld, int particleBase = 0)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaGpuMetaballSurface));
-            kernels.SetInt("_ParticleBase", particleBase); // #278: a pool slot's first particle
-            for (var row = 0; row < 3; ++row) rows[row] = effectToWorld.GetRow(row);
-            kernels.SetVectorArray(RowsId, rows);
-            foreach (var kernel in new[] { reduceBounds, splat })
-            {
-                kernels.SetBuffer(kernel, ParticlesId, particles);
-                kernels.SetBuffer(kernel, OutputsId, outputs);
-            }
-            var particleGroups = (capacity + 63) / 64;
-            kernels.Dispatch(clear, 1, 1, 1);
-            kernels.Dispatch(reduceBounds, particleGroups, 1, 1);
-            kernels.Dispatch(finalizeBounds, 1, 1, 1);
-            // One thread a grid cell: at most 96^3 / 64 = 13824 groups.
-            kernels.Dispatch(clearGrid, (maxResolution * maxResolution * maxResolution + 63) / 64, 1, 1);
-            kernels.Dispatch(splat, particleGroups, 1, 1);
-            var cellGroups = (maxResolution - 1 + 3) / 4;
-            kernels.Dispatch(march, cellGroups, cellGroups, cellGroups);
-            kernels.Dispatch(finalizeDraw, 1, 1, 1);
+            ref var item = ref LiberaGpuWork.AddMetaballs(work, particles, outputs, triTable);
+            item.count = (uint)capacity;
+            item.particleBase = (uint)particleBase; // #278: a pool slot's first particle
+            item.outputStride = (uint)outputStride;
+            item.position = (uint)slots[0];
+            item.right = (uint)slots[1];
+            item.up = (uint)slots[2];
+            item.color = (uint)slots[3];
+            item.maxGridResolution = (uint)maxResolution;
+            item.maxVertices = (uint)MaxVertices;
+            item.isoLevel = isoLevel;
+            item.voxelSize = voxelSize;
+            fixed (float* rows = item.rows) NativeGpuWork.Rows(rows, effectToWorld);
+            LiberaGpuWork.Run();
+            glue.SetBuffer(copyVertices, VerticesId, work.Vertices);
+            glue.SetBuffer(copyVertices, DrawArgsId, work.DrawArgs);
+            glue.SetBuffer(writeArgs, DrawArgsId, work.DrawArgs);
             glue.SetInt(FlipWindingId, effectToWorld.determinant < 0 ? 1 : 0);
             glue.Dispatch(writeArgs, 1, 1, 1);
         }
@@ -203,7 +172,7 @@ namespace LiberaFx.Unity
         // Explicit diagnostics only: the SDK DrawArgs (vertex count, 1, 0, 0) of the last build.
         internal uint[] ReadDrawArgsForDiagnostics()
         {
-            drawArgs.GetData(diagnosticArgs);
+            work.DrawArgs.GetData(diagnosticArgs);
             return (uint[])diagnosticArgs.Clone();
         }
 
@@ -213,15 +182,11 @@ namespace LiberaFx.Unity
             disposed = true;
             meshVertices?.Dispose();
             meshVertices = null;
-            bounds?.Dispose();
-            grid?.Dispose();
-            drawArgs?.Dispose();
-            vertices?.Dispose();
-            triTable?.Dispose();
+            work.Dispose();
+            triTable?.Release();
             meshArgs?.Dispose();
             Destroy(mesh);
             mesh = null;
-            Destroy(kernels);
             Destroy(glue);
             material?.Dispose();
         }

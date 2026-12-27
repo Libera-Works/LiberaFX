@@ -188,7 +188,61 @@ int main()
     graphs[0].registers = 5;
     graphs[1].segmentOf = LIBERA_GPU_WORK_UNBOUND;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
-    inputs.graphCount = inputs.instancesCount = 0;
+    graphs[1].segmentOf = 10;
+    inputs.instancesCount = inputs.sortCount = 0;
+
+    // A blend before the graphs; metaballs from a graph's rows, a box of instances and one of strips, and a reach with World Offset after them.
+    auto blend = LiberaGpuWorkBlend{sizeof(LiberaGpuWorkBlend), 0, 1, 2, 3, 200, 64, 0.25f};
+    auto metaballs = LiberaGpuWorkMetaballs{};
+    metaballs.structSize = sizeof metaballs;
+    metaballs.particles = 3;
+    metaballs.outputs = LIBERA_GPU_WORK_ROWS_OF | 0u;
+    metaballs.triangleTable = 4;
+    metaballs.count = 200;
+    metaballs.outputStride = 9;
+    metaballs.maxGridResolution = 16;
+    metaballs.maxVertices = 300;
+    LiberaGpuWorkBox boxes[2] = {};
+    for (auto& box : boxes)
+    {
+        box.structSize = sizeof box;
+        box.instances = 5;
+        box.count = 100;
+    }
+    boxes[1].owner = 1;
+    boxes[1].instances = LIBERA_GPU_WORK_UNBOUND;
+    boxes[1].halfWidth = 2;
+    auto reach = LiberaGpuWorkReach{};
+    reach.structSize = sizeof reach;
+    reach.instances = 5;
+    reach.outputs = LIBERA_GPU_WORK_ROWS_OF | 1u;
+    reach.count = 400;
+    reach.particles = 200;
+    inputs.blendCount = inputs.metaballsCount = inputs.reachCount = 1;
+    inputs.boxCount = 2;
+    inputs.blends = &blend;
+    inputs.metaballs = &metaballs;
+    inputs.boxes = boxes;
+    inputs.reaches = &reach;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 7 + 2 + 2);
+    LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND && word(list.dispatches[0], 0) == 200 && word(list.dispatches[0], 2) == 64);
+    LIBERAFX_CHECK(list.dispatches[3].module == LIBERA_GPU_WORK_MODULE_METABALL && list.bindings[list.dispatches[3].bindings + 1] == graphs[0].rows);
+    LIBERAFX_CHECK(list.resources[metaballs.vertices].stride == 64 && list.resources[metaballs.vertices].count == 300 && list.resources[metaballs.drawArgs].count == 4);
+    LIBERAFX_CHECK(list.dispatches[10].module == LIBERA_GPU_WORK_MODULE_DRAW_BOX && list.dispatches[11].module == LIBERA_GPU_WORK_MODULE_STRIP_BOX);
+    LIBERAFX_CHECK(list.resources[boxes[0].words].clear == 1 && list.resources[boxes[0].words].count == 6 && list.resources[boxes[1].words].owner == 1);
+    LIBERAFX_CHECK(list.dispatches[12].module == LIBERA_GPU_WORK_MODULE_REACH && list.dispatches[12].groups[0] == 7 && list.dispatches[13].groups[0] == 4);
+    LIBERAFX_CHECK(list.bindings[list.dispatches[13].bindings + 2] == graphs[1].rows && list.resources[reach.words].count == 2);
+    reach.outputs = LIBERA_GPU_WORK_UNBOUND;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 13);
+    reach.outputs = LIBERA_GPU_WORK_ROWS_OF | 2u;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    inputs.reachCount = 0;
+    boxes[1].structSize = 0;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    inputs.boxCount = 0;
+    metaballs.maxVertices = 0;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
+    inputs.metaballsCount = inputs.blendCount = inputs.graphCount = 0;
     sorts[0].outputs = 1;
 
     // Nothing asked for, and errors: an empty list.

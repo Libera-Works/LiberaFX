@@ -31,10 +31,15 @@ namespace LiberaFx.Unity
         internal ComputeBuffer DrawnSlots { get; set; }
         /// <summary>The material parameters: the draw's blocks, a float4 each, of every instance.</summary>
         internal ComputeBuffer Parameters { get; set; }
+        /// <summary>Metaballs: 64 bytes a vertex, and four words with the number of vertices first.</summary>
+        internal ComputeBuffer Vertices { get; set; }
+        internal ComputeBuffer DrawArgs { get; set; }
+        /// <summary>What AddBox or AddReach measured, to read back.</summary>
+        internal ComputeBuffer Words { get; set; }
         // While work is asked for: its number, and the numbers of its Render Graph and its sort.
         internal uint owner, graph, sort;
 
-        internal void ForgetResults() => Rows = Order = Channels = DrawnSlots = Parameters = null;
+        internal void ForgetResults() => Rows = Order = Channels = DrawnSlots = Parameters = Vertices = DrawArgs = Words = null;
 
         internal ComputeBuffer Get(in NativeGpuWorkResource wanted)
         {
@@ -75,11 +80,29 @@ namespace LiberaFx.Unity
         static NativeGpuWorkSort[] sorts = new NativeGpuWorkSort[16];
         static NativeGpuWorkInstances[] instances = new NativeGpuWorkInstances[16];
         static NativeGpuWorkParameters[] parameters = new NativeGpuWorkParameters[16];
+        static NativeGpuWorkBlend[] blends = new NativeGpuWorkBlend[4];
+        static NativeGpuWorkMetaballs[] metaballs = new NativeGpuWorkMetaballs[4];
+        static NativeGpuWorkBox[] boxes = new NativeGpuWorkBox[4];
+        static NativeGpuWorkReach[] reaches = new NativeGpuWorkReach[4];
+        static readonly uint[] zeros = new uint[64];
         static NativeMaterialParameterBlock[] blocks = new NativeMaterialParameterBlock[64]; // of all parameters, one after the other
         static LiberaGpuKeptBuffers[] owners = new LiberaGpuKeptBuffers[16];
-        static ComputeBuffer[] given = new ComputeBuffer[64], buffers = new ComputeBuffer[64];
+        // Unity has two classes for the same thing; one of them is set.
+        struct AnyBuffer
+        {
+            internal ComputeBuffer compute;
+            internal GraphicsBuffer graphics;
+
+            internal void Set(ComputeShader shader, int kernel, int name)
+            {
+                if (graphics != null) shader.SetBuffer(kernel, name, graphics);
+                else shader.SetBuffer(kernel, name, compute);
+            }
+        }
+        static AnyBuffer[] given = new AnyBuffer[64], buffers = new AnyBuffer[64];
         static uint[] values;
-        static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount;
+        static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
+            reachCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -97,7 +120,10 @@ namespace LiberaFx.Unity
             return kept.owner = (uint)ownerCount++;
         }
 
-        internal static uint Give(ComputeBuffer buffer)
+        internal static uint Give(ComputeBuffer buffer) => Give(new AnyBuffer { compute = buffer });
+        internal static uint Give(GraphicsBuffer buffer) => Give(new AnyBuffer { graphics = buffer });
+
+        static uint Give(AnyBuffer buffer)
         {
             if (givenCount == given.Length) Array.Resize(ref given, givenCount * 2);
             given[givenCount] = buffer;
@@ -181,17 +207,86 @@ namespace LiberaFx.Unity
             return ref item.pass;
         }
 
+        static ref T Next<T>(ref T[] items, ref int count)
+        {
+            if (count == items.Length) Array.Resize(ref items, count * 2);
+            return ref items[count++];
+        }
+
+        /// <summary>Asks for the first capacity particles from particleBase on, between previous (alpha 0) and now (alpha 1), in drawn.</summary>
+        internal static void AddBlend(LiberaGpuKeptBuffers kept, ComputeBuffer particles, int particleBase, ComputeBuffer previous, ComputeBuffer drawn,
+            int capacity, float alpha)
+        {
+            Next(ref blends, ref blendCount) = new NativeGpuWorkBlend
+            {
+                structSize = (uint)sizeof(NativeGpuWorkBlend), owner = Owner(kept), particles = Give(particles), previous = Give(previous), drawn = Give(drawn),
+                capacity = (uint)capacity, particleBase = (uint)particleBase, alpha = alpha
+            };
+        }
+
+        /// <summary>Asks for the fused surface of particles. The caller fills the rest of the record. kept.Vertices and kept.DrawArgs have the
+        /// result afterwards.</summary>
+        internal static ref NativeGpuWorkMetaballs AddMetaballs(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer rows, ComputeBuffer triangleTable)
+        {
+            ref var item = ref Next(ref metaballs, ref metaballsCount);
+            item = new NativeGpuWorkMetaballs
+            {
+                structSize = (uint)sizeof(NativeGpuWorkMetaballs), owner = Owner(kept), particles = Give(particles), outputs = Give(rows),
+                triangleTable = Give(triangleTable)
+            };
+            return ref item;
+        }
+
+        /// <summary>Asks for the box that count instances of a mesh really cover. kept.Words has the result afterwards.</summary>
+        internal static void AddBox(LiberaGpuKeptBuffers kept, ComputeBuffer instances, int count, Bounds mesh, in Matrix4x4 toBox)
+        {
+            ref var item = ref Next(ref boxes, ref boxCount);
+            item = new NativeGpuWorkBox
+            {
+                structSize = (uint)sizeof(NativeGpuWorkBox), owner = Owner(kept), instances = Give(instances), count = (uint)count,
+                meshCentre = mesh.center, meshExtent = mesh.extents
+            };
+            fixed (float* rows = item.toBox) NativeGpuWork.Rows(rows, toBox);
+        }
+
+        /// <summary>The same of a ribbon's strips. halfWidth: of a strip of width 1, in the box's space.</summary>
+        internal static void AddBox(LiberaGpuKeptBuffers kept, GraphicsBuffer points, GraphicsBuffer segments, GraphicsBuffer counters, int count, float halfWidth,
+            in Matrix4x4 toBox)
+        {
+            ref var item = ref Next(ref boxes, ref boxCount);
+            item = new NativeGpuWorkBox
+            {
+                structSize = (uint)sizeof(NativeGpuWorkBox), owner = Owner(kept), instances = NativeGpuWork.Unbound, points = Give(points),
+                segments = Give(segments), counters = Give(counters), count = (uint)count, halfWidth = halfWidth
+            };
+            fixed (float* rows = item.toBox) NativeGpuWork.Rows(rows, toBox);
+        }
+
+        /// <summary>Asks how far instances reach out of a box; with rows also for the longest World Offset. The caller fills the rest of the
+        /// record. kept.Words has the result afterwards.</summary>
+        internal static ref NativeGpuWorkReach AddReach(LiberaGpuKeptBuffers kept, ComputeBuffer instances, ComputeBuffer rows)
+        {
+            ref var item = ref Next(ref reaches, ref reachCount);
+            item = new NativeGpuWorkReach
+            {
+                structSize = (uint)sizeof(NativeGpuWorkReach), owner = Owner(kept), instances = Give(instances),
+                outputs = rows != null ? Give(rows) : NativeGpuWork.Unbound
+            };
+            return ref item;
+        }
+
         /// <summary>Forgets what was asked for and has not run.</summary>
         internal static void Clear()
         {
             Array.Clear(owners, 0, ownerCount);
             Array.Clear(given, 0, givenCount);
             graphCount = sortCount = instancesCount = parametersCount = blockCount = ownerCount = givenCount = 0;
+            blendCount = metaballsCount = boxCount = reachCount = 0;
         }
 
         internal static void Run()
         {
-            if (graphCount + sortCount + instancesCount + parametersCount == 0) return;
+            if (graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount == 0) return;
             try
             {
                 if (maker == 0)
@@ -209,6 +304,10 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkInstances* firstInstances = instances)
                 fixed (NativeGpuWorkParameters* firstParameters = parameters)
                 fixed (NativeMaterialParameterBlock* block = blocks)
+                fixed (NativeGpuWorkBlend* firstBlend = blends)
+                fixed (NativeGpuWorkMetaballs* firstMetaballs = metaballs)
+                fixed (NativeGpuWorkBox* firstBox = boxes)
+                fixed (NativeGpuWorkReach* firstReach = reaches)
                 {
                     var next = block;
                     for (var index = 0; index < parametersCount; ++index)
@@ -220,7 +319,9 @@ namespace LiberaFx.Unity
                     {
                         structSize = (uint)sizeof(NativeGpuWorkInputs), sortCount = (uint)sortCount, sorts = firstSort,
                         instancesCount = (uint)instancesCount, instances = firstInstances, parametersCount = (uint)parametersCount, parameters = firstParameters,
-                        graphCount = (uint)graphCount, graphs = firstGraph
+                        graphCount = (uint)graphCount, graphs = firstGraph, blendCount = (uint)blendCount, blends = firstBlend,
+                        metaballsCount = (uint)metaballsCount, metaballs = firstMetaballs, boxCount = (uint)boxCount, boxes = firstBox,
+                        reachCount = (uint)reachCount, reaches = firstReach
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(NativeGpuWork.libera_gpu_work_make(maker, &inputs, &list));
@@ -236,6 +337,14 @@ namespace LiberaFx.Unity
                     }
                     for (var index = 0; index < parametersCount; ++index)
                         owners[firstParameters[index].owner].Parameters = Result(firstParameters[index].channels);
+                    for (var index = 0; index < metaballsCount; ++index)
+                    {
+                        var owner = owners[firstMetaballs[index].owner];
+                        owner.Vertices = Result(firstMetaballs[index].vertices);
+                        owner.DrawArgs = Result(firstMetaballs[index].drawArgs);
+                    }
+                    for (var index = 0; index < boxCount; ++index) owners[firstBox[index].owner].Words = Result(firstBox[index].words);
+                    for (var index = 0; index < reachCount; ++index) owners[firstReach[index].owner].Words = Result(firstReach[index].words);
                 }
             }
             finally
@@ -257,7 +366,7 @@ namespace LiberaFx.Unity
             maker = 0;
         }
 
-        static ComputeBuffer Result(uint resource) => resource == NativeGpuWork.Unbound ? null : buffers[resource];
+        static ComputeBuffer Result(uint resource) => resource == NativeGpuWork.Unbound ? null : buffers[resource].compute;
 
         static void Require(NativeResult result)
         {
@@ -269,26 +378,39 @@ namespace LiberaFx.Unity
             // All of it is checked before any of it runs.
             if (list.repeatCount != 0 || list.readbackCount != 0) throw new NotSupportedException("This executor has no repeats and no read-backs.");
             for (var index = 0; index < list.resourceCount; ++index)
-                if (list.resources[index].kind != 0 || list.resources[index].clear != 0) // a clear by upload would cost a frame too much
+            {
+                ref var resource = ref list.resources[index];
+                // A clear is an upload here, which would cost a frame too much for a large buffer.
+                if (resource.kind != 0 || (resource.clear != 0 && (resource.external != NativeGpuWork.Unbound || resource.stride != 4 || resource.count > zeros.Length)))
                     throw new NotSupportedException("A GPU work list has a resource, or a clear, that this executor does not know.");
+            }
             if (list.dispatchCount == 0) return;
             for (var index = 0; index < list.dispatchCount; ++index)
             {
                 ref var dispatch = ref list.dispatches[index];
-                var module = LiberaGpuModules.All[dispatch.module];
+                var module = dispatch.module < LiberaGpuModules.All.Length ? LiberaGpuModules.All[dispatch.module] : null;
+                if (module == null) throw new NotSupportedException("A GPU work list has a shader module that this executor does not know.");
                 if (dispatch.constantsSize != module.constantsSize) throw new InvalidOperationException("A GPU work list does not fit this version of the package's shaders.");
                 if (dispatch.indirect != NativeGpuWork.Unbound) throw new NotSupportedException("This executor has no indirect dispatch.");
             }
-            if (buffers.Length < list.resourceCount) buffers = new ComputeBuffer[Mathf.NextPowerOfTwo((int)list.resourceCount)];
+            if (buffers.Length < list.resourceCount) buffers = new AnyBuffer[Mathf.NextPowerOfTwo((int)list.resourceCount)];
             for (var index = 0; index < list.resourceCount; ++index)
             {
                 ref var resource = ref list.resources[index];
                 var own = resource.external == NativeGpuWork.Unbound;
-                buffers[index] = own ? owners[resource.owner].Get(resource) : given[resource.external];
-                if (own && resource.dataSize != 0) Upload(buffers[index], list.data + resource.dataOffset, (int)resource.dataSize / 4);
+                if (!own)
+                {
+                    buffers[index] = given[resource.external];
+                    continue;
+                }
+                var buffer = owners[resource.owner].Get(resource);
+                buffers[index] = new AnyBuffer { compute = buffer };
+                if (resource.clear != 0) buffer.SetData(zeros, 0, 0, (int)resource.count);
+                if (resource.dataSize != 0) Upload(buffer, list.data + resource.dataOffset, (int)resource.dataSize / 4);
             }
             foreach (var module in LiberaGpuModules.All)
             {
+                if (module == null) continue;
                 module.fresh = true;
                 Array.Fill(module.bound, -1);
             }
@@ -305,7 +427,7 @@ namespace LiberaFx.Unity
                     for (var slot = 0; slot < module.slots.Length; ++slot)
                     {
                         var resource = list.bindings[dispatch.bindings + slot];
-                        if (resource != NativeGpuWork.Unbound) shader.SetBuffer(kernel, module.slots[slot], buffers[resource]);
+                        if (resource != NativeGpuWork.Unbound) buffers[resource].Set(shader, kernel, module.slots[slot]);
                     }
                 }
                 SetConstants(shader, module, (uint*)(list.data + dispatch.constants));

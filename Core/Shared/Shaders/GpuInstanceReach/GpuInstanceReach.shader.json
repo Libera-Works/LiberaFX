@@ -41,7 +41,8 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuInstanceReach.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuInstanceReachModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaGpuInstanceReach.compute" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuInstanceReach.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuInstanceReachModule.generated.cs" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuInstanceReach.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuInstanceReach" }
       }
     }

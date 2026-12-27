@@ -240,7 +240,8 @@ struct StripBoxInput {
 struct StripBoxBuffers { std::uint32_t points = 0, segments = 0, counters = 0; };
 
 // Return the resource with host::kLbDrawnBoxWords words to read back, or kLbUnbound when there is nothing to measure. instances: an external buffer.
-LIBERA_RUNTIME_CORE_API auto addDrawBox(Builder& builder, const DrawBoxInput& input, std::uint32_t instances) -> std::uint32_t;
+LIBERA_RUNTIME_CORE_API auto addDrawBox(Builder& builder, const DrawBoxInput& input, std::uint32_t instances,
+    const IndirectGroups& indirect = {}) -> std::uint32_t;
 LIBERA_RUNTIME_CORE_API auto addStripBox(Builder& builder, const StripBoxInput& input, const StripBoxBuffers& buffers) -> std::uint32_t;
 
 // ---- The constraint solver of a system's particles (#108, #193, #469; GpuConstraint.lsl) ----

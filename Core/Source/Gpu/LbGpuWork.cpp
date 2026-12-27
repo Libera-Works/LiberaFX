@@ -240,14 +240,6 @@ auto addParticleSort(Builder& builder, const SortInput& input, std::uint32_t par
     return keys;
 }
 
-// The dispatch added last gets its groups from the GPU.
-static void setIndirect(Builder& builder, const IndirectGroups& groups, Module module)
-{
-    if (groups.buffer == kLbUnbound) return;
-    builder.dispatches.back().indirect = given(builder, groups.buffer, module, 0);
-    builder.dispatches.back().indirectOffset = groups.offset;
-}
-
 auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& pass, std::uint32_t outputs, std::uint32_t order,
     const IndirectGroups& indirect) -> std::uint32_t
 {

@@ -89,4 +89,12 @@ void addStep(Builder& builder, Module module, std::uint32_t kernel, Stage stage,
     addDispatch(builder, module, kernel, stage, 0, bound, append(builder.data, &constants, sizeof constants), sizeof constants, groupsFor(threads));
 }
 
+// The dispatch added last gets its groups from the GPU.
+inline void setIndirect(Builder& builder, const IndirectGroups& groups, Module module)
+{
+    if (groups.buffer == kLbUnbound) return;
+    builder.dispatches.back().indirect = given(builder, groups.buffer, module, 0);
+    builder.dispatches.back().indirectOffset = groups.offset;
+}
+
 } // namespace liberafx::gpu_work::gpu_work_detail
