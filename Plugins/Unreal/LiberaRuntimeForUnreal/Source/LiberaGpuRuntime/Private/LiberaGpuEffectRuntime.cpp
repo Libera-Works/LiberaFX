@@ -395,8 +395,9 @@ bool ULiberaGpuEffectRuntime::IsFluid2D() const
 
 static bool LiberaFluid3DTransformsValid(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost)
 {
+    // The domain may have no volume: a fluid can grow from scale 0. Nothing of it is drawn then.
     return IsFiniteAffineDrawTransform(domainToHost) && IsFiniteAffineDrawTransform(effectToHost) &&
-        FMath::Abs(domainToHost.Determinant()) >= 1.e-8f && FMath::Abs(effectToHost.Determinant()) >= 1.e-8f;
+        FMath::Abs(effectToHost.Determinant()) >= 1.e-8f;
 }
 
 bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
@@ -405,7 +406,7 @@ bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
     check(IsInGameThread());
     if (!liberafx::gpu::validFluid3DSettings(settings) || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
     {
-        LastError = TEXT("Invalid 3D fluid settings or a non-invertible affine domain transform.");
+        LastError = TEXT("Invalid 3D fluid settings or a domain transform that is not finite and affine.");
         return false;
     }
     Stop();
@@ -447,7 +448,7 @@ bool ULiberaGpuEffectRuntime::SetFluid3DPresentation(const FMatrix44f& domainToH
     check(IsInGameThread());
     if (!Fluid3DConfiguration || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
     {
-        LastError = TEXT("Fluid 3D presentation requires a configured fluid and invertible affine transforms.");
+        LastError = TEXT("Fluid 3D presentation requires a configured fluid and finite affine transforms.");
         return false;
     }
     Fluid3DConfiguration->DomainToHost = domainToHost;

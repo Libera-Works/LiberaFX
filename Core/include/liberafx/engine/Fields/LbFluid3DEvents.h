@@ -59,7 +59,7 @@ inline auto validFluid3DEvents(const Fluid3DSettings& s, const Fluid3DEvents& e)
 
 // The constants of one frame. `seconds` is the time of all steps of the frame: 0 (paused, or no step) clears the records.
 // `step` counts the fluid's steps since its start, so the same run gives the same points; `domainToEffect` is column-major,
-// as in Fluid3DConstants. False: the settings or a number are not valid.
+// as in Fluid3DConstants; a box without volume throws nothing. False: the settings or a number are not valid.
 LIBERA_RUNTIME_CORE_API auto makeFluid3DEvents(const Fluid3DSettings& settings, const Fluid3DEvents& events,
     const std::array<float, 16>& domainToEffect, double seconds, std::uint32_t instanceSeed, std::uint32_t step,
     Fluid3DEventConstants& out) noexcept -> bool;

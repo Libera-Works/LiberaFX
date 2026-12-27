@@ -55,7 +55,7 @@ func run() -> void:
 		return
 	if not await late(viewport):
 		return
-	if not await placed(viewport, 2) or not await placed(viewport, 0):
+	if not await placed(viewport, 2) or not await placed(viewport, 0) or not await growing(viewport):
 		return
 	# The Crystal counts itself and the one point of the GPU particles; the reader of the Particle Field is inside them.
 	if not await seen(viewport, "particles-stop-points", 1.0) or not await seen(viewport, "particles-stop-grid", 0.0):
@@ -134,6 +134,33 @@ func placed(viewport: Variant, tier: int) -> bool:
 			inside.append(values[7] if values.size() >= 10 else -1.0)
 		print("%s, tier %d, step %d: inside %s" % [NAME, tier, frame, inside])
 		if not check(inside == [1.0, 1.0, 0.0], "%s: step %d on tier %d finds the flat fluid, the volume, and nothing at the origin (%s)" % [NAME, frame, tier, inside]):
+			return false
+	player.stop()
+	player.queue_free()
+	return true
+
+
+# #590: a Fluid 3D with the size of its owner, which grows from scale 0, shrinks to 0 and grows again. The effect goes on, and so does the fluid.
+func growing(viewport: Variant) -> bool:
+	const NAME := "fluid-growing"
+	player = load_player(viewport)
+	set_tier(2)
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://%s.lfxp" % NAME)) == 0, "%s plays: %s" % [NAME, player.get_gpu_error()]):
+		return false
+	player.set_process_internal(false)
+	for frame in range(1, 94):
+		# 0 until 0.25 s, 1 around 0.5 s, 0 from 0.75 to 1.25 s, 1 around 1.5 s.
+		player.transform.basis = Basis.from_scale(Vector3.ONE * clampf(-4.0 * cos(TAU * frame / 60.0), 0.0, 1.0))
+		if not await step(2, 1):
+			return false
+		if frame not in [12, 33, 63, 93]: # 0.2, 0.55, 1.05 and 1.55 s
+			continue
+		var inside := cpu_reads(NAME)
+		var times: Array = player._test_fluid_times()
+		print("%s, step %d: inside %s, simulated %s s" % [NAME, frame, inside, times])
+		if not check(inside == (1.0 if frame in [33, 93] else 0.0), "%s: a Field finds the fluid only while it has a volume (step %d: %s)" % [NAME, frame, inside]):
+			return false
+		if not check(times.size() == 1 and absf(times[0] - frame / 60.0) < 0.001, "%s: the fluid is simulated on while it has none (step %d: %s)" % [NAME, frame, times]):
 			return false
 	player.stop()
 	player.queue_free()

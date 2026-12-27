@@ -136,6 +136,26 @@ internal static partial class WorldFieldTests
         return graph;
     }
 
+    // #590 fluid-growing.lfxp: a lit Fluid 3D that has the size of its owner, by an Owner Matrix (a Local Field graph has no other value that
+    // changes). The tests scale the owner from 0 to 1, to 0 and to 1 again. "Leaf" does not follow the owner; it reads Inside in the fluid.
+    private static GraphSnapshot GrowingFluid()
+    {
+        var smoke = GraphLayers.LocalField(FluidFieldFixture())!.ChildGraph!.Nodes.Single(node => node.Kind.Value == "Fluid3D");
+        var state = GpuParticleEditorService.ReadState(smoke);
+        smoke = GpuParticleEditorService.WithState(smoke, state with { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke, 16) with { Light = new() { Source = Fluid3DLightSource.Scene } } });
+        var flow = WithFlag(Field("WorldFieldCollectFluids", "Flow", ["Libera.Smoke"]), excludeSelf: false);
+        var graph = At(Reader("Leaf", WithField(new GraphSnapshot([], []), flow), "Flow", ("influence", null), ("count", null), ("velocity", "x"), ("inside", null)),
+            "Leaf", [.25, .25, .25]);
+        var owner = Node("OwnerMatrix");
+        graph = WithLocalFields(Staying(graph), [smoke, owner]);
+        return RibbonTestGraphs.Direct(graph with
+        {
+            AutoDestroyWhenIdle = false,
+            Nodes = [.. graph.Nodes.Select(node => node.ChildGraph is { } local && local.Nodes.Any(inner => inner.Id == smoke.Id)
+                ? node with { ChildGraph = local with { Connections = [.. local.Connections, new(owner.Id, smoke.Id, "drawMatrix", "value")] } } : node)]
+        });
+    }
+
     // #391 (Libera.Runtime.FluidOffAndOn): fluids that the CPU reads and that are off on Low. fluid-stop-grid.lfxp: both fluids of the fixture
     // above; fluid-stop-points.lfxp: a Fluid 3D whose dense cells World Fields collect.
     private static void WriteStoppingFluids(string directory)
@@ -152,6 +172,9 @@ internal static partial class WorldFieldTests
         };
         File.WriteAllBytes(Path.Combine(directory, "fluid-late.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(
             new GraphSnapshot([start, delay, late], [new(start.Id, delay.Id, "signal", "then"), new(delay.Id, late.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false }))));
+        var growing = GrowingFluid();
+        File.WriteAllBytes(Path.Combine(directory, "fluid-growing.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(growing)));
+        File.WriteAllText(Path.Combine(directory, "fluid-growing.txt"), growing.Nodes.Single(node => node.Name == "Leaf").Id.ToString("D"));
         var placed = StandingFluids();
         File.WriteAllBytes(Path.Combine(directory, "fluid-placed.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(placed)));
         File.WriteAllText(Path.Combine(directory, "fluid-placed.txt"),

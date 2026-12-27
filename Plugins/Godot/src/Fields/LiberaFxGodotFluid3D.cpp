@@ -158,7 +158,7 @@ struct PackageFluid3DRenderer::Impl {
         state.reset();
     }
 
-    // The light on this fluid now; true when the grid must be made again. domainToWorld is invertible.
+    // The light on this fluid now; a box without volume keeps the last one.
     void updateLight(VolumeState& state, const Transform3D& domainToWorld)
     {
         if (!liberafx::gpu::fluid3DLit(state.program.settings)) return;
@@ -346,8 +346,9 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         auto visible = false;
         auto result = impl_->placement(host, *state, domainToWorld, effectToWorld, domainRelative, visible, detail);
         if (result != Result::Ok) return result;
-        if (std::abs(domainToWorld.basis.determinant()) < 1e-12 || std::abs(effectToWorld.basis.determinant()) < 1e-12)
-            return fail(detail, "Fluid 3D placement must be invertible", Result::InvalidArgument);
+        // Only the box may be without volume (a fluid grows from scale 0), not the effect's own basis.
+        if (std::abs(effectToWorld.basis.determinant()) < 1e-12)
+            return fail(detail, "Fluid 3D needs an invertible effect basis", Result::InvalidArgument);
         state->domainToWorld = domainToWorld;
         state->domainRelative = domainRelative;
         const auto domainToEffect = effectToWorld.affine_inverse() * domainRelative;

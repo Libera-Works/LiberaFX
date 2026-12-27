@@ -70,7 +70,18 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     const auto noCells = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 1), TEXT("LiberaFluid3D.NoCells"));
     const auto groups = FIntVector(FMath::DivideAndRoundUp(Settings.width, 4u),
         FMath::DivideAndRoundUp(Settings.height, 4u), FMath::DivideAndRoundUp(Settings.depth, 4u));
-    const auto effectToDomain = DomainToEffect.Inverse();
+    auto placed = Fluid3DConstants{};
+    auto effectToDomain = FMatrix44f{};
+    auto collectThreshold = 0.f;
+    {
+        auto columns = std::array<float, 16>{};
+        for (auto row = 0; row < 4; ++row)
+            for (auto column = 0; column < 4; ++column) columns[column * 4 + row] = DomainToEffect.M[row][column];
+        const auto volume = setFluid3DDomainToEffect(placed, columns);
+        collectThreshold = volume ? Settings.publishThreshold : MAX_flt;
+        for (auto row = 0; row < 4; ++row)
+            for (auto column = 0; column < 4; ++column) effectToDomain.M[row][column] = placed.effectToDomain[column * 4 + row];
+    }
     const auto field = [&](Fluid3DField value) { return value == Fluid3DField::None ? FRDGBufferRef{} : fields[int32(value)]; };
     const auto parametersFor = [&](const Fluid3DDispatch& dispatch, const Fluid3DConstants& constants)
     {
@@ -98,7 +109,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         parameters->LiberaFluid3DEffectToDomain = effectToDomain.GetTransposed();
         parameters->LiberaFluid3DSlotCount = readback ? uint32(readback->Source.Slots) : 0u;
         parameters->LiberaFluid3DCell = readback ? readback->Source.Cell : 1.0f;
-        parameters->LiberaFluid3DThreshold = Settings.publishThreshold;
+        parameters->LiberaFluid3DThreshold = collectThreshold;
         return parameters;
     };
     const auto add = [&](const Fluid3DDispatch& dispatch, const Fluid3DConstants& constants)

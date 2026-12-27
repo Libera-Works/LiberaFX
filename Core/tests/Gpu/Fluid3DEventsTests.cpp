@@ -67,6 +67,9 @@ auto rules() -> void
         return gpu::makeFluid3DEvents(settings, e, kLbUnit, seconds, 0, 0, c);
     };
     LIBERAFX_CHECK(ok(s, {}, 0) && c.rule[0] == 0);
+    // A fluid that is scaled to nothing throws nothing.
+    LIBERAFX_CHECK(constants(s, {}, 1, 0).rule[0] > 0);
+    LIBERAFX_CHECK(constants(s, {}, 1, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 5, 1}).rule[0] == 0);
     LIBERAFX_CHECK(!ok(s, {64, 1, 1}, 0) && !ok(s, {0, -1, 1}, 0) && !ok(s, {0, 1, 0}, 0) && !ok(s, {}, -1) && !ok(s, {}, NAN));
     auto smoke = s;
     smoke.model = 0;

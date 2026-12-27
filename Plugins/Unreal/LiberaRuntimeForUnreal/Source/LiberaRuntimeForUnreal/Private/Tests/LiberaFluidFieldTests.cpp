@@ -555,6 +555,29 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
         }
         stop(name);
     };
+    // #590: a Fluid 3D with the size of its owner, which grows from scale 0, shrinks to 0 and grows again. The effect goes on, and so does the fluid.
+    const auto growing = [&]
+    {
+        const auto* name = TEXT("fluid-growing");
+        auto system = FGuid{};
+        if (!readerOf(name, system) || !start(name)) return;
+        for (auto step = 1; step <= 93; ++step)
+        {
+            // 0 until 0.25 s, 1 around 0.5 s, 0 from 0.75 to 1.25 s, 1 around 1.5 s.
+            actor->SetActorScale3D(FVector(FMath::Clamp(-4. * FMath::Cos(2. * UE_DOUBLE_PI * step / 60.), 0., 1.)));
+            tick(2, 1, 1.f / 60.f);
+            if (step != 12 && step != 33 && step != 63 && step != 93) continue; // 0.2, 0.55, 1.05 and 1.55 s
+            auto color = FVector4{};
+            if (!read(system, color)) break;
+            TestEqual(FString::Printf(TEXT("A Field finds the fluid only while it has a volume (step %d)"), step), color.W, step == 33 || step == 93 ? 1. : 0.);
+            auto objects = TArray<UObject*>{};
+            GetObjectsWithOuter(actor, objects);
+            for (auto* object : objects)
+                if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && runtime->GetFluidField())
+                    TestNearlyEqual(FString::Printf(TEXT("The fluid is simulated on while it has none (step %d)"), step), runtime->ReadFluidTimeForTest(), step / 60., .001);
+        }
+        stop(name);
+    };
     // The points, the lines and the events that GPU particles publish as Point Sets, as a particle of the CPU and one of the GPU count them: 16 of
     // each while they are on, none from the moment they are off (the CPU: one frame later).
     const auto sets = [&](int32 frames)
@@ -599,6 +622,7 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
     late();
     placed(2);
     placed(0);
+    growing();
     play(TEXT("fluid-stop-grid"), ERead::FluidGrid);
     play(TEXT("fluid-stop-points"), ERead::Points);
     // #549: GPU particles. The Crystal counts itself and their one point; the other reads a Particle Field of them.

@@ -2720,6 +2720,14 @@
           "to": "fluid-placed.txt"
         },
         {
+          "from": "wf/fluid-growing.lfxp",
+          "to": "fluid-growing.lfxp"
+        },
+        {
+          "from": "wf/fluid-growing.txt",
+          "to": "fluid-growing.txt"
+        },
+        {
           "from": "wf/particles-stop-points.lfxp",
           "to": "particles-stop-points.lfxp"
         },

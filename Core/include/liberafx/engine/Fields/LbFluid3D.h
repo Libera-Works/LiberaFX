@@ -109,6 +109,35 @@ struct alignas(16) Fluid3DConstants {
 };
 static_assert(sizeof(Fluid3DConstants) == 68 * 4, "Fluid3D constants are 9 float4 and two float4x4.");
 
+// The placement of the domain in effect space (column-major), as setFluid2DDomainToEffect. False: the box has no volume, as that of a
+// fluid that grows from scale 0. It is simulated on, but no Field pushes it (the way back is all zeros), and the engines give none of its
+// cells to World Fields; makeFluid3DDraw draws nothing of it, makeFluid3DEvents throws no spray.
+inline auto setFluid3DDomainToEffect(Fluid3DConstants& constants, const std::array<float, 16>& domainToEffect) noexcept -> bool
+{
+    constants.domainToEffect = domainToEffect;
+    constants.effectToDomain = {};
+    const auto m = [&](std::size_t row, std::size_t column) { return static_cast<double>(domainToEffect[column * 4 + row]); };
+    const auto cofactor = [&](std::size_t row, std::size_t column) {
+        const auto r0 = (row + 1) % 3, r1 = (row + 2) % 3, c0 = (column + 1) % 3, c1 = (column + 2) % 3;
+        return m(r0, c0) * m(r1, c1) - m(r0, c1) * m(r1, c0);
+    };
+    const auto determinant = m(0, 0) * cofactor(0, 0) + m(0, 1) * cofactor(0, 1) + m(0, 2) * cofactor(0, 2);
+    if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12) return false;
+    for (std::size_t row = 0; row < 3; ++row)
+    {
+        auto offset = 0.0;
+        for (std::size_t column = 0; column < 3; ++column)
+        {
+            const auto value = cofactor(column, row) / determinant;
+            constants.effectToDomain[column * 4 + row] = static_cast<float>(value);
+            offset -= value * m(column, 3);
+        }
+        constants.effectToDomain[12 + row] = static_cast<float>(offset);
+    }
+    constants.effectToDomain[15] = 1;
+    return true;
+}
+
 // The 256 MiB owned-buffer budget at 144 bytes per cell (Fluid3DCompiler.MaximumCells).
 inline constexpr std::uint32_t kLbFluid3DMaximumCells = 256u * 1024u * 1024u / 144u; // 1864135
 inline constexpr std::uint32_t kLbFluid3DNodeVectors = 8 * 4;

@@ -58,6 +58,7 @@ namespace LiberaFx.Unity
         uint steppedFrames;
         LiberaGpuBillboardSubmission submission;
         Matrix4x4 domainToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
+        bool hasVolume = true;
         double simulationTime;
         bool started, visible, disposed, extent;
 
@@ -246,7 +247,7 @@ namespace LiberaFx.Unity
             for (var index = 0; index < ConstantIds.Length; index++) compute.SetVector(ConstantIds[index], Vector(constants.vectors, index));
             compute.SetInt("_SlotCount", slots);
             compute.SetFloat("_Cell", FieldReadback?.Cell ?? 1);
-            compute.SetFloat("_Threshold", settings.publishThreshold);
+            compute.SetFloat("_Threshold", hasVolume ? settings.publishThreshold : float.MaxValue);
             compute.SetInt("_WorldFieldWordCount", worldFieldWords);
         }
 
@@ -293,7 +294,9 @@ namespace LiberaFx.Unity
             FluidField?.Place(domainToEffect);
             var determinant = domainToEffect.determinant;
             compute.SetMatrix("_DomainToEffect", domainToEffect);
-            compute.SetMatrix("_EffectToDomain", float.IsNaN(determinant) || Math.Abs(determinant) < 1e-12f ? Matrix4x4.identity : domainToEffect.inverse);
+            // As Core's setFluid3DDomainToEffect: a box without volume is simulated on, but no Field pushes it or finds its cells.
+            hasVolume = Math.Abs(determinant) >= 1e-12f && !float.IsInfinity(determinant);
+            compute.SetMatrix("_EffectToDomain", hasVolume ? domainToEffect.inverse : Matrix4x4.zero);
             submission.Update(Vector3.zero, null);
         }
 

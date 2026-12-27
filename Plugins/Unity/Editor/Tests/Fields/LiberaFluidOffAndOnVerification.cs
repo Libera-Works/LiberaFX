@@ -37,6 +37,7 @@ namespace LiberaFx.Unity.Editor
                 Late(directory);
                 Placed(directory, 2);
                 Placed(directory, 0);
+                Growing(directory);
                 Check(directory, "fluid-stop-grid", 2, Grids);
                 Check(directory, "fluid-stop-points", 1, Points);
                 Check(directory, "particles-stop-points", 1, ParticlePoints);
@@ -152,6 +153,29 @@ namespace LiberaFx.Unity.Editor
                 Debug.Log($"{name}, tier {tier}, step {frame + 1}: inside {string.Join(" ", inside)}, received {Text(Grids())}");
                 Require(inside.SequenceEqual(new[] { 1f, 1f, 0f }),
                     $"{name}: step {frame + 1} on tier {tier} finds the flat fluid, the volume, and nothing at the origin: {string.Join(" ", inside)}");
+            }
+            effect.Stop();
+            UnityEngine.Object.DestroyImmediate(owner);
+        }
+
+        // #590: a Fluid 3D with the size of its owner, which grows from scale 0, shrinks to 0 and grows again. The effect goes on, and so does the fluid.
+        static void Growing(string directory)
+        {
+            const string name = "fluid-growing";
+            var owner = Play(directory, name);
+            var reader = new NativeSignal(File.ReadAllText(Path.Combine(directory, name + ".txt")).Trim()).Id;
+            for (var frame = 1; frame <= 93; ++frame)
+            {
+                // 0 until 0.25 s, 1 around 0.5 s, 0 from 0.75 to 1.25 s, 1 around 1.5 s.
+                owner.transform.localScale = Vector3.one * Mathf.Clamp01(-4 * Mathf.Cos(2 * Mathf.PI * frame / 60));
+                Step(2);
+                AsyncGPUReadback.WaitAllRequests();
+                if (frame != 12 && frame != 33 && frame != 63 && frame != 93) continue; // 0.2, 0.55, 1.05 and 1.55 s
+                Require(effect.InspectCpuParticle(reader, 0, out var particle) == NativeResult.Ok, name + ": the reader can be read.");
+                var simulated = effect.RootVolumesForDiagnostics.Single().SimulationTime;
+                Debug.Log($"{name}, step {frame}: inside {particle.ColorA}, simulated {simulated:F3} s");
+                Require(particle.ColorA == (frame == 33 || frame == 93 ? 1 : 0), $"{name}: a Field finds the fluid only while it has a volume (step {frame}): {particle.ColorA}");
+                Require(Math.Abs(simulated - frame / 60d) < .001, $"{name}: the fluid is simulated on while it has none (step {frame}): {simulated}");
             }
             effect.Stop();
             UnityEngine.Object.DestroyImmediate(owner);

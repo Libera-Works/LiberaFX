@@ -361,29 +361,13 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         recordError("Could not upload the Fluid 3D World Fields");
         return;
     }
-    // effectToDomain: the inverse of the affine domainToEffect (column-major).
-    auto effectToDomain = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    {
-        const auto& m = domainToEffect;
-        const auto a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
-        const auto det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-        if (std::abs(det) > 1e-20f)
-        {
-            const float inv[9] = {(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det,
-                (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
-                (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det};
-            for (auto row = 0; row < 3; ++row)
-            {
-                for (auto column = 0; column < 3; ++column) effectToDomain[column * 4 + row] = inv[row * 3 + column];
-                effectToDomain[12 + row] = -(inv[row * 3] * m[12] + inv[row * 3 + 1] * m[13] + inv[row * 3 + 2] * m[14]);
-            }
-        }
-    }
+    auto placed = liberafx::gpu::Fluid3DConstants{};
+    const auto volume = liberafx::gpu::setFluid3DDomainToEffect(placed, domainToEffect);
     const auto groups = [&](std::uint32_t n) { return (n + 3u) / 4u; };
     const auto upload = [&](float delta, bool collect = false) {
         auto constants = liberafx::gpu::makeFluid3DConstants(settings, delta, *resources.time);
-        constants.domainToEffect = domainToEffect;
-        constants.effectToDomain = effectToDomain;
+        constants.domainToEffect = placed.domainToEffect;
+        constants.effectToDomain = placed.effectToDomain;
         auto bytes = PackedByteArray{};
         bytes.resize(static_cast<std::int64_t>(kLbUniformBytes));
         bytes.fill(0);
@@ -391,7 +375,8 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         // SlotCount, Cell, Threshold, WorldFieldWordCount.
         const std::uint32_t tail[4] = {collect ? gpu_detail::GpuFieldReadbackState::Slots : 0u, 0u, 0u, worldWords};
         std::memcpy(bytes.ptrw() + sizeof(constants), tail, sizeof(tail));
-        const float scalars[2] = {collect ? resources.readback->cell : 1.0f, settings.publishThreshold};
+        const float scalars[2] = {collect ? resources.readback->cell : 1.0f,
+            volume ? settings.publishThreshold : std::numeric_limits<float>::max()};
         std::memcpy(bytes.ptrw() + sizeof(constants) + 4, scalars, sizeof(scalars));
         return device_->buffer_update(resources.uniforms, 0, static_cast<std::uint32_t>(kLbUniformBytes), bytes) == OK;
     };
