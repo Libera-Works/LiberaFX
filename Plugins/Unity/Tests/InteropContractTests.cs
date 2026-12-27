@@ -77,13 +77,25 @@ namespace LiberaFx.Unity.Tests
                 Assert(LiberaFxPackageNames.Text(text, room, Encoding.UTF8).Slice(0, Encoding.UTF8.GetByteCount(text) + 1)
                     .SequenceEqual(Encoding.UTF8.GetBytes(text + "\0")));
 
+            // The known answers of Core/tests/Math/NameIdTests.cpp.
+            Assert(new LiberaFxName("Speed").Id == 0xe24130f1123560a0 && new LiberaFxName("\u8272").Id == 0x8a50e21ba5d49f18 &&
+                default(LiberaFxName).Id == 0 && new LiberaFxName("") == default && new LiberaFxName(null) == default && default(LiberaFxName).Text == "" &&
+                new LiberaFxName(new string('x', 5000)) != new LiberaFxName(new string('x', 4999)));
+
             var package = File.ReadAllBytes(fixture);
             var number = new[] { 3d };
+            var position = new LiberaFxName("position");
+            var signal = new LiberaFxName("spawn");
             using (var host = new NativeSpawnableHost(package))
             using (var other = new NativeSpawnableHost(package))
             {
                 Assert(host.Advance(0, 0) == NativeResult.Ok);
                 Assert(Allocated(() => Assert(host.SetGameProperty("position", number) == NativeResult.Ok)) == 0);
+                Assert(Allocated(() => Assert(host.SetGameProperty(position, number) == NativeResult.Ok && host.FireGameSignal(signal) == NativeResult.Ok)) == 0);
+                Assert(host.GetGameProperty(position, out var byNumber) == NativeResult.Ok && host.GetGameProperty("position", out var byText) == NativeResult.Ok &&
+                    byNumber.Length == 1 && byNumber[0] == 3 && byText[0] == 3);
+                Assert(host.SetGameProperty(default(LiberaFxName), number) == NativeResult.NodeNotFound && host.SetGameProperty("", number) == NativeResult.NodeNotFound &&
+                    host.FireGameSignal(position) == NativeResult.NodeNotFound && host.SetGameProperty((string)null, number) == NativeResult.InvalidArgument);
                 Assert(Allocated(() => Assert(host.FireGameSignal("spawn") == NativeResult.Ok)) == 0);
                 Assert(Allocated(() => Assert(host.FireGameSignal("no such name") == NativeResult.NodeNotFound)) == 0);
                 Assert(Allocated(() => Assert(host.ClearGameProperty("position") == NativeResult.Ok)) == 0);

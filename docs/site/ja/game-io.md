@@ -145,6 +145,23 @@ $LiberaFxEffect.send_signal("Impact")
 
 出力の数値はエフェクトが計算したままの値で、メートル・Y が上です。World Position は絶対座標です。Vector3 や Matrix に入った位置は、エフェクトがそう計算するので、ふつうは原点からの相対値です（[単位](engine-differences.md#units)）。次の変換は、この相対値にだけ使います。World Position に使うと、原点を二重に足してしまいます。位置や向きでない数値はそのまま使えます。Unreal では **Effect Location To World** が位置を cm のワールド座標にし、**Convert Effect To World** が Position・Vector・Direction・Transform（16 個、行優先）・Rotation（クォータニオン、4 個）・Length（1〜4 個）を同じように変換します。位置とトランスフォームにはエフェクトの原点が足され、ベクトルは軸と単位が、向きと回転は軸だけが、長さは単位だけが変わります。Unity にも同じ組（`ConvertEffectToWorld`、`EffectPositionToWorld`）があります。Godot では `convert_coordinates(values, kind, true)` で座標系を変換し、位置には `get_effect_origin()` の最初の 3 つの値を足します。
 
+<a id="names-as-numbers"></a>
+### 名前の番号を一度だけ取る
+
+LIBERA FX は名前を番号で比べます。文字で呼ぶと、そのたびに番号を計算します。毎フレーム呼ぶときは、番号を一度だけ取って持っておき、文字の代わりに渡します。
+
+```csharp
+// Unity
+static readonly LiberaFxName Speed = new LiberaFxName("Speed");   // 一度だけ
+void Update() => fx.SetProperty(Speed, body.velocity.magnitude);  // 毎フレーム
+```
+
+* 使えるのは、プロパティの設定・読み取り・クリア、Signal の送信、Signal での停止です。エフェクトにも、[生成された 1 つのインスタンス](#talk-to-one-spawned-instance)にも使えます。
+* 番号を取るのにエフェクトは要りません。どのエフェクトでも同じ番号で、パッケージを読み込み直しても変わりません。
+* イベントにも番号があります。Unity では `e.NameId == Hit` と比べます。
+* エフェクトにないプロパティや Signal の番号は、知らない名前と同じく *NodeNotFound* になります。空の名前も同じです。
+* 番号はファイルに保存しないでください。保存するのは文字です。
+
 ## エフェクトからゲームのコードを呼ぶ（スクリプトアクション）
 
 ルートの出力 Signal で、名前が `action.` で始まるもの（例：`action.Shake`）は、ゲーム側のハンドラーを実行できます。

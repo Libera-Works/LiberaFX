@@ -159,13 +159,15 @@ namespace LiberaFx.Unity
 
         /// <summary>Sends the effect's Input Signal of this name once and lets the effect end itself. An effect without
         /// such a Signal, or an empty name, stops at once. A finished one stays Finished: nobody is there to take it.</summary>
-        public NativeResult Stop(string signal)
+        public NativeResult Stop(string signal) => Stop(new LiberaFxName(signal));
+
+        public NativeResult Stop(LiberaFxName signal)
         {
             if (WrongThread(nameof(Stop))) return NativeResult.Busy;
             var current = host;
-            if (string.IsNullOrEmpty(signal) || current == null) return Stop();
+            if (signal == default || current == null) return Stop();
             if (rootFinished || effectForced) return NativeResult.Ok;
-            var result = LiberaFxGameTags.StopOne(current, LiberaFxGameTags.Utf8(signal), out var outcome);
+            var result = LiberaFxGameTags.StopOne(current, signal, out var outcome);
             if (result != NativeResult.Ok) return Report(result, "Stop with the Signal '" + signal + "' failed: " + result + ".");
             DrainEvents(current);
             if (outcome == 0 && host == current) ReleasePlayback(current);

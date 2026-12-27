@@ -168,7 +168,7 @@ namespace LiberaFx.Unity
                     if (hasBasis) position = effectBasis.Convert(SpatialValueKind.Position, true, position);
                     players.TryGetValue(signal.host, out var effect);
                     var item = new LiberaFxGameIoEvent(noContainer, 0, uint.MaxValue, LiberaFxEffect.OutputSignalKind, (byte)signal.width,
-                        type == NativeGlobals.TypeColor, values, name, position, default)
+                        type == NativeGlobals.TypeColor, values, new LiberaFxName(name), position, default)
                     {
                         Effect = effect ? effect : null, GlobalId = KnownOf(signal.id).Id, Global = signal, FromGlobals = globals,
                         EffectId = signal.effectId, InstanceNumber = signal.instanceNumber

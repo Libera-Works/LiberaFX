@@ -228,11 +228,13 @@ namespace LiberaFx.Unity.Editor
                         { new LiberaFxScopeKey(container, spawned[0].InstanceId), 1 }, { new LiberaFxScopeKey(container, instance), 2 }
                     };
                     var ok = true;
+                    var kept = new LiberaFxName("speed");
                     Action calls = () =>
                     {
                         for (var index = 0; index < 20; ++index)
                         {
                             ok &= component.SetInstanceProperty(secondGeneration, container, instance, "speed", speed) == NativeResult.Ok;
+                            ok &= component.SetInstanceProperty(secondGeneration, container, instance, kept, speed) == NativeResult.Ok;
                             ok &= scopes.TryGetValue(new LiberaFxScopeKey(container, instance), out var found) && found == 2;
                             ok &= !scopes.ContainsKey(new LiberaFxScopeKey(container, ulong.MaxValue));
                         }

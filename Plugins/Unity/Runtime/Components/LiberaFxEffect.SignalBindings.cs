@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     // One handler for one Signal of this effect (docs/design/game-api.md §9.1), and how long an event's properties can be read.
     public sealed partial class LiberaFxEffect
     {
-        private Dictionary<string, List<Action<LiberaFxGameIoEvent>>> signalBindings; // null until the first
+        private Dictionary<LiberaFxName, List<Action<LiberaFxGameIoEvent>>> signalBindings; // null until the first
         private int deliveryDepth;
         private NativeInstance.NativeSpawnableHostBase deliveringHost; // its events are with handlers now
         private NativeInstance.NativeSpawnableHostBase heldHost;       // released by a handler: its events are still read
@@ -22,14 +22,14 @@ namespace LiberaFx.Unity
             if (string.IsNullOrEmpty(name) || handler == null) return NativeResult.InvalidArgument;
             if (host != null && !HasOutputSignal(host, name, out var names))
                 return Report(NativeResult.NodeNotFound, "The effect has no Output Signal '" + name + "'. It has: " + names + ".");
-            signalBindings ??= new Dictionary<string, List<Action<LiberaFxGameIoEvent>>>(StringComparer.Ordinal);
-            if (signalBindings.TryGetValue(name, out var bound))
+            signalBindings ??= new Dictionary<LiberaFxName, List<Action<LiberaFxGameIoEvent>>>();
+            if (signalBindings.TryGetValue(new LiberaFxName(name), out var bound))
             {
                 if (bound.Contains(handler)) return NativeResult.Ok;
                 bound = new List<Action<LiberaFxGameIoEvent>>(bound) { handler }; // a delivery goes on with the list it began with
             }
             else bound = new List<Action<LiberaFxGameIoEvent>> { handler };
-            signalBindings[name] = bound;
+            signalBindings[new LiberaFxName(name)] = bound;
             return NativeResult.Ok;
         }
 
@@ -38,21 +38,21 @@ namespace LiberaFx.Unity
         {
             if (WrongThread(nameof(UnbindSignal))) return NativeResult.Busy;
             if (string.IsNullOrEmpty(name) || handler == null) return NativeResult.InvalidArgument;
-            if (signalBindings == null || !signalBindings.TryGetValue(name, out var bound) || !bound.Contains(handler))
+            if (signalBindings == null || !signalBindings.TryGetValue(new LiberaFxName(name), out var bound) || !bound.Contains(handler))
                 return NativeResult.NodeNotFound;
-            if (bound.Count == 1) signalBindings.Remove(name);
+            if (bound.Count == 1) signalBindings.Remove(new LiberaFxName(name));
             else
             {
                 bound = new List<Action<LiberaFxGameIoEvent>>(bound);
                 bound.Remove(handler);
-                signalBindings[name] = bound;
+                signalBindings[new LiberaFxName(name)] = bound;
             }
             return NativeResult.Ok;
         }
 
         private void InvokeSignalBindings(LiberaFxGameIoEvent item)
         {
-            if (signalBindings == null || item.Kind != OutputSignalKind || !signalBindings.TryGetValue(item.Name, out var bound)) return;
+            if (signalBindings == null || item.Kind != OutputSignalKind || !signalBindings.TryGetValue(item.NameId, out var bound)) return;
             foreach (var handler in bound)
             {
                 if (!this) return; // a handler destroyed the effect
@@ -66,7 +66,7 @@ namespace LiberaFx.Unity
         {
             if (signalBindings == null) return;
             foreach (var name in signalBindings.Keys)
-                if (!HasOutputSignal(current, name, out var names))
+                if (!HasOutputSignal(current, name.Text, out var names))
                     Debug.LogWarning("LiberaFx: a handler is bound to the Signal '" + name + "', which " + playedPackage.name + " does not have. It has: " + names + ".", this);
         }
 

@@ -38,7 +38,7 @@ namespace LiberaFx.Unity
             var result = new StopResult();
             using (var query = new Query(tags, matchAll, exclude))
             {
-                var name = string.IsNullOrEmpty(signal) ? null : Utf8(signal);
+                var name = new LiberaFxName(signal);
                 foreach (var component in Matching(query))
                 {
                     ++result.matched;
@@ -64,13 +64,10 @@ namespace LiberaFx.Unity
 
         // ---- engine side ----
 
-        /// <summary>Stops one effect; name (UTF-8 with its zero, null = at once). outcome: 0 stopped at once, 1 got the Signal,
+        /// <summary>Stops one effect; no name: at once. outcome: 0 stopped at once, 1 got the Signal,
         /// 2 had it already.</summary>
-        internal static unsafe NativeResult StopOne(NativeSpawnableHost host, byte[] name, out uint outcome)
-        {
-            fixed (byte* text = name)
-                return Native.libera_spawnable_host_apply_game_tag_operation(host.RuntimeHandle, (uint)Operation.Stop, text, out outcome);
-        }
+        internal static NativeResult StopOne(NativeSpawnableHost host, LiberaFxName name, out uint outcome) =>
+            LiberaFx.Unity.Native.libera_spawnable_host_stop_with_signal_by_id(host.RuntimeHandle, name.Id, out outcome);
 
         /// <summary>The LIBERA_GAME_STATE_* flags of an effect, 0 while they cannot be read.</summary>
         internal static uint GameState(NativeSpawnableHost host) =>

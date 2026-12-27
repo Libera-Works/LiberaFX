@@ -191,48 +191,57 @@ namespace LiberaFx.Unity
                             Alive, ptr, (ulong)jsonUtf8.Length);
                 }
 
-                public NativeResult FireGameSignal(string name)
+                public NativeResult FireGameSignal(LiberaFxName name)
                 {
-                    if (name == null) return NativeResult.InvalidArgument;
-                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
-                        return Native.libera_spawnable_host_fire_game_signal(Alive, pointer);
+                    return Native.libera_spawnable_host_fire_game_signal_by_id(Alive, name.Id);
                 }
+
+                public NativeResult FireGameSignal(string name) =>
+                    name == null ? NativeResult.InvalidArgument : FireGameSignal(new LiberaFxName(name));
 
                 // #196: a signal that carries a value. kind null: the values as they are (effect space, colours,
                 // scalars); otherwise host coordinates converted once with the coordinate basis.
-                public NativeResult FireGameSignal(string name, double[] values, SpatialValueKind? kind = null)
+                public NativeResult FireGameSignal(LiberaFxName name, double[] values, SpatialValueKind? kind = null)
                 {
-                    if (name == null || values == null) return NativeResult.InvalidArgument;
-                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
+                    if (values == null) return NativeResult.InvalidArgument;
                     fixed (double* lanes = values)
-                        return Native.libera_spawnable_host_fire_game_signal_value(Alive, pointer,
+                        return Native.libera_spawnable_host_fire_game_signal_value_by_id(Alive, name.Id,
                             kind.HasValue ? (uint)kind.Value : SignalValueNumeric, lanes, (uint)values.Length);
                 }
 
+                public NativeResult FireGameSignal(string name, double[] values, SpatialValueKind? kind = null) =>
+                    name == null ? NativeResult.InvalidArgument : FireGameSignal(new LiberaFxName(name), values, kind);
+
                 public const uint SignalValueNumeric = 0xFFFFFFFFu;
 
-                public NativeResult SetGameProperty(string name, double[] values)
+                public NativeResult SetGameProperty(LiberaFxName name, double[] values)
                 {
-                    if (name == null || values == null) return NativeResult.InvalidArgument;
-                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
+                    if (values == null) return NativeResult.InvalidArgument;
                     fixed (double* lanes = values)
-                        return Native.libera_spawnable_host_set_game_property(Alive, pointer, lanes, (uint)values.Length);
+                        return Native.libera_spawnable_host_set_game_property_by_id(Alive, name.Id, lanes, (uint)values.Length);
                 }
 
+                public NativeResult SetGameProperty(string name, double[] values) =>
+                    name == null ? NativeResult.InvalidArgument : SetGameProperty(new LiberaFxName(name), values);
+
                 /// <summary>#290: a root property in effect space: an Input Property's value now, an Output Property's of the last step.</summary>
-                public NativeResult GetGameProperty(string name, out double[] values)
+                public NativeResult GetGameProperty(LiberaFxName name, out double[] values)
                 {
                     values = null;
-                    if (name == null) return NativeResult.InvalidArgument;
                     var lanes = stackalloc double[16];
                     uint width;
                     NativeResult result;
-                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
-                        result = Native.libera_spawnable_host_get_game_property(Alive, pointer, lanes, out width);
+                    result = Native.libera_spawnable_host_get_game_property_by_id(Alive, name.Id, lanes, out width);
                     if (result != NativeResult.Ok) return result;
                     values = new double[Math.Min(width, 16u)];
                     for (var index = 0; index < values.Length; ++index) values[index] = lanes[index];
                     return result;
+                }
+
+                public NativeResult GetGameProperty(string name, out double[] values)
+                {
+                    values = null;
+                    return name == null ? NativeResult.InvalidArgument : GetGameProperty(new LiberaFxName(name), out values);
                 }
 
                 /// <summary>#424: what this placed effect starts the property with; null: the package's Initial value again.</summary>
@@ -245,12 +254,13 @@ namespace LiberaFx.Unity
                 }
 
                 /// <summary>#290: a root Input Property goes back to the package's value.</summary>
-                public NativeResult ClearGameProperty(string name)
+                public NativeResult ClearGameProperty(LiberaFxName name)
                 {
-                    if (name == null) return NativeResult.InvalidArgument;
-                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
-                        return Native.libera_spawnable_host_clear_game_property(Alive, pointer);
+                    return Native.libera_spawnable_host_clear_game_property_by_id(Alive, name.Id);
                 }
+
+                public NativeResult ClearGameProperty(string name) =>
+                    name == null ? NativeResult.InvalidArgument : ClearGameProperty(new LiberaFxName(name));
 
                 // #144 stage 5: the owner's world transform, a 3x4 (12 lanes) or a 4x4 (16; row 3 ignored), host
                 // coordinates in double. The first one before the start fixes the instance origin O.
@@ -613,13 +623,15 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_gpu_birth_spread(Alive, container, instance, system, step, rows, out _);
                 }
 
-                public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values)
+                public NativeResult SetGameSpatialProperty(LiberaFxName name, SpatialValueKind kind, double[] values)
                 {
-                    if (name == null || values == null) return NativeResult.InvalidArgument;
-                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
+                    if (values == null) return NativeResult.InvalidArgument;
                     fixed (double* lanes = values)
-                        return Native.libera_spawnable_host_set_game_spatial_property(Alive, pointer, (uint)kind, lanes, (uint)values.Length);
+                        return Native.libera_spawnable_host_set_game_spatial_property_by_id(Alive, name.Id, (uint)kind, lanes, (uint)values.Length);
                 }
+
+                public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values) =>
+                    name == null ? NativeResult.InvalidArgument : SetGameSpatialProperty(new LiberaFxName(name), kind, values);
 
                 public NativeResult GetInstanceTarget(byte[] container, ulong instance, out ulong generation)
                 {
@@ -630,31 +642,32 @@ namespace LiberaFx.Unity
                 }
 
                 public NativeResult SetInstanceProperty(ulong generation, byte[] container, ulong instance,
-                    string name, double[] values)
+                    LiberaFxName name, double[] values)
                 {
-                    if (container == null || container.Length != 16 || name == null ||
-                        name.IndexOf('\0') >= 0 || values == null) return NativeResult.InvalidArgument;
+                    if (container == null || container.Length != 16 || values == null) return NativeResult.InvalidArgument;
                     fixed (byte* id = container)
-                    fixed (byte* key = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], StrictUtf8))
                     fixed (double* lanes = values)
-                        return Native.libera_spawnable_host_set_instance_property(
-                            Alive, generation, id, instance, key, lanes, (uint)values.Length);
+                        return Native.libera_spawnable_host_set_instance_property_by_id(
+                            Alive, generation, id, instance, name.Id, lanes, (uint)values.Length);
                 }
 
+                public NativeResult SetInstanceProperty(ulong generation, byte[] container, ulong instance,
+                    string name, double[] values) =>
+                    name == null || name.IndexOf('\0') >= 0 ? NativeResult.InvalidArgument :
+                        SetInstanceProperty(generation, container, instance, new LiberaFxName(name), values);
+
                 public NativeResult GetInstanceProperty(ulong generation, byte[] container, ulong instance,
-                    string name, out double[] values)
+                    LiberaFxName name, out double[] values)
                 {
                     values = null;
-                    if (container == null || container.Length != 16 || name == null ||
-                        name.IndexOf('\0') >= 0) return NativeResult.InvalidArgument;
+                    if (container == null || container.Length != 16) return NativeResult.InvalidArgument;
                     var lanes = new double[16];
                     NativeResult result;
                     uint width;
                     fixed (byte* id = container)
-                    fixed (byte* key = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], StrictUtf8))
                     fixed (double* output = lanes)
-                        result = Native.libera_spawnable_host_get_instance_property(
-                            Alive, generation, id, instance, key, output, out width);
+                        result = Native.libera_spawnable_host_get_instance_property_by_id(
+                            Alive, generation, id, instance, name.Id, output, out width);
                     if (result != NativeResult.Ok) return result;
                     if (width > 16) return NativeResult.InvalidBinary;
                     values = new double[width];
@@ -662,31 +675,51 @@ namespace LiberaFx.Unity
                     return NativeResult.Ok;
                 }
 
-                public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name)
+                public NativeResult GetInstanceProperty(ulong generation, byte[] container, ulong instance,
+                    string name, out double[] values)
                 {
-                    if (container == null || container.Length != 16 || name == null ||
-                        name.IndexOf('\0') >= 0) return NativeResult.InvalidArgument;
-                    fixed (byte* id = container)
-                    fixed (byte* key = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], StrictUtf8))
-                        return Native.libera_spawnable_host_fire_instance_signal(Alive, generation, id, instance, key);
+                    values = null;
+                    return name == null || name.IndexOf('\0') >= 0 ? NativeResult.InvalidArgument :
+                        GetInstanceProperty(generation, container, instance, new LiberaFxName(name), out values);
                 }
 
+                public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, LiberaFxName name)
+                {
+                    if (container == null || container.Length != 16) return NativeResult.InvalidArgument;
+                    fixed (byte* id = container)
+                        return Native.libera_spawnable_host_fire_instance_signal_by_id(Alive, generation, id, instance, name.Id);
+                }
+
+                public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name) =>
+                    name == null || name.IndexOf('\0') >= 0 ? NativeResult.InvalidArgument :
+                        FireInstanceSignal(generation, container, instance, new LiberaFxName(name));
+
                 // #196: an Instance Input Signal with a value; kind as FireGameSignal.
-                public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name,
+                public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, LiberaFxName name,
                     double[] values, SpatialValueKind? kind = null)
                 {
-                    if (container == null || container.Length != 16 || name == null || values == null ||
-                        name.IndexOf('\0') >= 0) return NativeResult.InvalidArgument;
+                    if (container == null || container.Length != 16 || values == null) return NativeResult.InvalidArgument;
                     fixed (byte* id = container)
-                    fixed (byte* key = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], StrictUtf8))
                     fixed (double* lanes = values)
-                        return Native.libera_spawnable_host_fire_instance_signal_value(Alive, generation, id, instance, key,
+                        return Native.libera_spawnable_host_fire_instance_signal_value_by_id(Alive, generation, id, instance, name.Id,
                             kind.HasValue ? (uint)kind.Value : SignalValueNumeric, lanes, (uint)values.Length);
                 }
 
+                public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name,
+                    double[] values, SpatialValueKind? kind = null) =>
+                    name == null || name.IndexOf('\0') >= 0 ? NativeResult.InvalidArgument :
+                        FireInstanceSignal(generation, container, instance, new LiberaFxName(name), values, kind);
+
                 public NativeResult GetInstanceGameIoPortName(byte[] container, uint index, out string name)
                 {
-                    name = null;
+                    var result = GetInstanceGameIoPort(container, index, out var port);
+                    name = result == NativeResult.Ok ? port.Text : null;
+                    return result;
+                }
+
+                internal NativeResult GetInstanceGameIoPort(byte[] container, uint index, out LiberaFxName name)
+                {
+                    name = default;
                     if (container == null || container.Length != 16) return NativeResult.InvalidArgument;
                     var current = Alive;
                     if (names.InstancePort(container, index, out name)) return NativeResult.Ok;
@@ -700,7 +733,7 @@ namespace LiberaFx.Unity
                         fixed (byte* destination = bytes)
                             result = Native.libera_spawnable_host_copy_instance_game_io_port_name(
                                 current, id, index, destination, length, out length);
-                        if (result == NativeResult.Ok) names.AddInstancePort(container, index, name = StrictUtf8.GetString(bytes));
+                        if (result == NativeResult.Ok) names.AddInstancePort(container, index, name = new LiberaFxName(StrictUtf8.GetString(bytes)));
                         return result;
                     }
                 }
@@ -1026,15 +1059,15 @@ namespace LiberaFx.Unity
                     byte* containerSource = item.ContainerId;
                     fixed (byte* destination = container)
                         Buffer.MemoryCopy(containerSource, destination, 16, 16);
-                    string portName;
+                    LiberaFxName portName;
                     if (item.InstanceId != 0)
                     {
-                        result = GetInstanceGameIoPortName(container, item.PortIndex, out portName);
+                        result = GetInstanceGameIoPort(container, item.PortIndex, out portName);
                         if (result != NativeResult.Ok) { value = null; return result; }
                     }
                     else
                     {
-                        result = GetGameIoPortName(item.PortIndex, out portName);
+                        result = GetGameIoPort(item.PortIndex, out portName);
                         if (result != NativeResult.Ok) { value = null; return result; }
                     }
                     var lanes = new double[16];
@@ -1094,6 +1127,13 @@ namespace LiberaFx.Unity
 
                 public NativeResult GetGameIoPortName(uint index, out string name)
                 {
+                    var result = GetGameIoPort(index, out var port);
+                    name = result == NativeResult.Ok ? port.Text : null;
+                    return result;
+                }
+
+                internal NativeResult GetGameIoPort(uint index, out LiberaFxName name)
+                {
                     var current = Alive;
                     if (names.Port(index, out name)) return NativeResult.Ok;
                     var result = Native.libera_spawnable_host_copy_game_io_port_name(
@@ -1105,7 +1145,7 @@ namespace LiberaFx.Unity
                         result = Native.libera_spawnable_host_copy_game_io_port_name(
                             current, index, destination, byteCount, out byteCount);
                     if (result != NativeResult.Ok) return result;
-                    try { name = StrictUtf8.GetString(bytes); }
+                    try { name = new LiberaFxName(StrictUtf8.GetString(bytes)); }
                     catch (DecoderFallbackException) { return NativeResult.InvalidBinary; }
                     names.AddPort(index, name);
                     return NativeResult.Ok;

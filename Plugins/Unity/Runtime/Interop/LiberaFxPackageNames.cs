@@ -5,7 +5,7 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    /// <summary>#593: the texts that Core gives as UTF-8 and the game gets as strings, made once for a package. Every host that
+    /// <summary>#593: the texts that Core gives as UTF-8 and the game gets as strings, made once for a package, with their numbers. Every host that
     /// plays the same bytes shares them.</summary>
     internal sealed class LiberaFxPackageNames
     {
@@ -14,28 +14,28 @@ namespace LiberaFx.Unity
         private static readonly ConditionalWeakTable<byte[], LiberaFxPackageNames>.CreateValueCallback Make =
             package => new LiberaFxPackageNames();
 
-        private readonly Dictionary<uint, string> ports = new Dictionary<uint, string>();
-        private readonly Dictionary<(ulong, ulong, uint), string> instancePorts = new Dictionary<(ulong, ulong, uint), string>();
+        private readonly Dictionary<uint, LiberaFxName> ports = new Dictionary<uint, LiberaFxName>();
+        private readonly Dictionary<(ulong, ulong, uint), LiberaFxName> instancePorts = new Dictionary<(ulong, ulong, uint), LiberaFxName>();
 
         internal static LiberaFxPackageNames Of(byte[] package) => Packages.GetValue(package, Make);
 
         // Hosts can be used from more than one thread.
-        internal bool Port(uint index, out string name)
+        internal bool Port(uint index, out LiberaFxName name)
         {
             lock (ports) return ports.TryGetValue(index, out name);
         }
 
-        internal void AddPort(uint index, string name)
+        internal void AddPort(uint index, LiberaFxName name)
         {
             lock (ports) ports[index] = name;
         }
 
-        internal bool InstancePort(byte[] template, uint index, out string name)
+        internal bool InstancePort(byte[] template, uint index, out LiberaFxName name)
         {
             lock (instancePorts) return instancePorts.TryGetValue(Key(template, index), out name);
         }
 
-        internal void AddInstancePort(byte[] template, uint index, string name)
+        internal void AddInstancePort(byte[] template, uint index, LiberaFxName name)
         {
             lock (instancePorts) instancePorts[Key(template, index)] = name;
         }

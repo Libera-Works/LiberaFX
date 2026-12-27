@@ -87,7 +87,7 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Script()
         {
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
-            foreach (var part in new[] { PlayAndPause(), Names(), InitialValues(), GameValues(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), BindsSignals(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), TellsItsEnd(), EndsInAHandler(), WhenFinished(), CountsLeftOut(), WaitsForLibrary() })
+            foreach (var part in new[] { PlayAndPause(), Names(), NamesByNumber(), InitialValues(), GameValues(), Places(), StartStep(), OverAtOnce(), PausesQueued(), ForcesAGroup(), BindsSignals(), Stops(), Threads(), Finishes(), Fails(), FailsWhilePlaying(), TellsItsEnd(), EndsInAHandler(), WhenFinished(), CountsLeftOut(), WaitsForLibrary() })
                 while (part.MoveNext()) yield return null;
         }
 
@@ -146,6 +146,46 @@ namespace LiberaFx.Unity.Editor
             Require(Ok(effect.SendSignal("trigger")) && signals.Count == 0, "The answer to a Signal does not come inside the call.");
             yield return null;
             Require(signals.Count == 1 && signals[0].Name == "finished" && signals[0].InstanceId == 0, "It comes with the next frame.");
+        }
+
+        // #593: a name that the game keeps with its number does what its text does.
+        static IEnumerator<object> NamesByNumber()
+        {
+            var place = new LiberaFxName("position");
+            var trigger = new LiberaFxName("trigger");
+            var finished = new LiberaFxName("finished");
+            var unknown = new LiberaFxName("no such");
+            Require(place.Text == "position" && place.Id != 0 && place == new LiberaFxName("position") && place != trigger &&
+                default(LiberaFxName) == new LiberaFxName("") && default(LiberaFxName).Text == "" && default(LiberaFxName).Id == 0, "A name and its number.");
+            Place(gameIo);
+            Require(Ok(effect.SetProperty(place, new Vector3(1, 2, 3))) && effect.SetProperty(unknown, 1f) == NativeResult.NodeNotFound &&
+                effect.SetProperty(default(LiberaFxName), 1f) == effect.SetProperty("", 1f), "Before Play: " + effect.LastError);
+            Play();
+            yield return null;
+            Require(effect.TryGetProperty("position", out Vector3 first) && Vector3.Distance(first, new Vector3(1, 2, 3)) < 1e-4f, "The value waited: " + first);
+            Require(Ok(effect.SetProperty(place, new Vector3(4, 5, 6))) && effect.TryGetProperty(place, out Vector3 second) &&
+                Vector3.Distance(second, new Vector3(4, 5, 6)) < 1e-4f, "Set and read by number.");
+            Require(Ok(effect.ClearProperty(place)) && Ok(effect.SetProperty("position", new Vector3(7, 8, 9))) && Ok(effect.ClearProperty(place)) &&
+                effect.TryGetProperty(place, out Vector3 cleared) && Vector3.Distance(cleared, new Vector3(7, 8, 9)) > 1, "The text and the number are one property.");
+            foreach (var none in new[] { default, unknown })
+                Require(effect.SetProperty(none, 1f) == NativeResult.NodeNotFound && effect.ClearProperty(none) == NativeResult.NodeNotFound &&
+                    effect.SendSignal(none) == NativeResult.NodeNotFound && !effect.TryGetProperty(none, out double[] _), "No such name: '" + none + "'.");
+            Require(effect.SetProperty("", 1f) == NativeResult.NodeNotFound && effect.SendSignal("") == NativeResult.NodeNotFound, "An empty text is the same.");
+            var ok = true;
+            Action calls = () =>
+            {
+                for (var index = 0; index < 20; ++index)
+                    ok &= effect.SetProperty(place, new Vector3(index, 0, 0)) == NativeResult.Ok & effect.SetProperty("position", Vector3.one) == NativeResult.Ok;
+            };
+            calls();
+            var allocations = LiberaManagedAllocations.Count(calls);
+            Require(ok && allocations == 0, "40 properties set, by number and by text: " + allocations + " allocations.");
+            signals.Clear();
+            Require(Ok(effect.SendSignal(trigger)), "Send by number: " + effect.LastError);
+            yield return null;
+            Require(signals.Count == 1 && signals[0].NameId == finished && signals[0].Name == "finished", "The event has the name and its number.");
+            Require(Ok(effect.Stop(trigger)) && effect.IsPlaying, "Stop with a Signal by number leaves the end to the effect.");
+            Require(Ok(effect.Stop(default(LiberaFxName))) && !effect.IsPlaying, "No name stops at once.");
         }
 
         // A place comes back as it was set, whatever the effect's origin is: the owner's place, or that of SetEffectOrigin.

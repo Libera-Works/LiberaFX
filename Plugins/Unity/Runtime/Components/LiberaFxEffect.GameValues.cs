@@ -14,11 +14,11 @@ namespace LiberaFx.Unity
             public SpatialValueKind? kind; // in Unity's world: converted when it is given to a play
             public LiberaFxEffectAsset toldOf; // the package that cannot take it, once the console says so
         }
-        private readonly Dictionary<string, GameValue> gameValues = new Dictionary<string, GameValue>();
+        private readonly Dictionary<LiberaFxName, GameValue> gameValues = new Dictionary<LiberaFxName, GameValue>();
 
         private bool TakesProperties => host != null && !rootFinished && !effectForced;
 
-        private static NativeResult GiveProperty(NativeSpawnableHost target, string name, double[] values, SpatialValueKind? kind) =>
+        private static NativeResult GiveProperty(NativeSpawnableHost target, LiberaFxName name, double[] values, SpatialValueKind? kind) =>
             kind.HasValue ? target.SetGameSpatialProperty(name, kind.Value, values) : target.SetGameProperty(name, values);
 
         private static LiberaFxGameIoPort? InputProperty(IReadOnlyList<LiberaFxGameIoPort> ports, string name)
@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
         }
 
         // Often called in every frame: the same property keeps its array.
-        private void KeepGameValue(string name, double[] values, SpatialValueKind? kind)
+        private void KeepGameValue(LiberaFxName name, double[] values, SpatialValueKind? kind)
         {
             if (!gameValues.TryGetValue(name, out var own)) gameValues.Add(name, own = new GameValue());
             if (own.values == null || own.values.Length != values.Length) own.values = new double[values.Length];
@@ -39,10 +39,10 @@ namespace LiberaFx.Unity
         }
 
         // Without a package the value waits for one.
-        private NativeResult CheckGameValue(string name, double[] values, SpatialValueKind? kind, out string problem)
+        private NativeResult CheckGameValue(LiberaFxName name, double[] values, SpatialValueKind? kind, out string problem)
         {
             problem = "A property needs a name and 1, 2, 3, 4 or 16 finite numbers.";
-            if (string.IsNullOrEmpty(name) || values == null || (values.Length != 16 && (values.Length < 1 || values.Length > 4)))
+            if (name == default || values == null || (values.Length != 16 && (values.Length < 1 || values.Length > 4)))
                 return NativeResult.InvalidArgument;
             foreach (var value in values)
                 if (double.IsNaN(value) || double.IsInfinity(value)) return NativeResult.InvalidArgument;
@@ -60,10 +60,10 @@ namespace LiberaFx.Unity
             return ports.Count == 0 ? NativeResult.Ok : Fits(ports, name, values, out problem);
         }
 
-        private static NativeResult Fits(IReadOnlyList<LiberaFxGameIoPort> ports, string name, double[] values, out string problem)
+        private static NativeResult Fits(IReadOnlyList<LiberaFxGameIoPort> ports, LiberaFxName name, double[] values, out string problem)
         {
             problem = "The effect has no Input Property " + name + ".";
-            if (!(InputProperty(ports, name) is { } port)) return NativeResult.NodeNotFound;
+            if (!(InputProperty(ports, name.Text) is { } port)) return NativeResult.NodeNotFound;
             problem = "The Input Property " + name + " is a " + TypeName(port.Width, port.IsBool, port.IsColor) + ", and the value is a " +
                 TypeName(values.Length, false, false) + ".";
             return port.Width == values.Length ? NativeResult.Ok : NativeResult.InvalidValueType;

@@ -145,6 +145,23 @@ To read a place, use the typed getter: **Get Property Location** and **Get Prope
 
 The numbers of an output are what the effect computed: metres, Y up. A World Position is absolute; a position in a Vector3 or a Matrix is usually relative to the effect's origin (see [Units](engine-differences.md#units)), because that is how the effect computes. The following is for those relative values only. On a World Position it would add the origin a second time. Numbers that are not positions or directions need nothing. In Unreal, **Effect Location To World** turns a position into a world location in cm, and **Convert Effect To World** does the same for a Position, Vector, Direction, Transform (16 values, row-major), Rotation (a quaternion, 4 values) or Length (1 to 4 values): positions and transforms get the effect's origin back, vectors turn and change units, directions and rotations only turn, and lengths only change units. Unity has the same pair (`ConvertEffectToWorld`, `EffectPositionToWorld`). In Godot, `convert_coordinates(values, kind, true)` converts the basis; add the first three values of `get_effect_origin()` to a position.
 
+<a id="names-as-numbers"></a>
+### Get the number of a name once
+
+LIBERA FX compares names as numbers. A call with a text calculates the number each time. When you call in every frame, get the number once, keep it, and give it instead of the text:
+
+```csharp
+// Unity
+static readonly LiberaFxName Speed = new LiberaFxName("Speed");   // once
+void Update() => fx.SetProperty(Speed, body.velocity.magnitude);  // every frame
+```
+
+* You can do this with the calls that set, read and clear a property, send a Signal and stop with a Signal, for an effect and for [one spawned instance](#talk-to-one-spawned-instance).
+* The number needs no effect. It is the same for every effect, and it stays right when a package is loaded again.
+* An event has the number too: in Unity compare `e.NameId == Hit`.
+* A number that the effect has no property or Signal for gives *NodeNotFound*, as an unknown name does. An empty name is the same.
+* Do not save the number in a file. Save the text.
+
 ## Call game code from the effect (script actions)
 
 An Output Signal at the root whose name starts with `action.` (for example `action.Shake`) can run a handler in the game:

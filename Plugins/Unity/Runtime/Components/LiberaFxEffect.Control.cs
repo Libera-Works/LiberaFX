@@ -250,6 +250,10 @@ namespace LiberaFx.Unity
             string name, double[] values) => host == null ? NativeResult.NotReady :
             host.SetInstanceProperty(generation, container, instance, name, values);
 
+        public NativeResult SetInstanceProperty(ulong generation, byte[] container, ulong instance,
+            LiberaFxName name, double[] values) => host == null ? NativeResult.NotReady :
+            host.SetInstanceProperty(generation, container, instance, name, values);
+
         public NativeResult GetInstanceProperty(ulong generation, byte[] container, ulong instance,
             string name, out double[] values)
         {
@@ -258,7 +262,19 @@ namespace LiberaFx.Unity
                 host.GetInstanceProperty(generation, container, instance, name, out values);
         }
 
-        public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name)
+        public NativeResult GetInstanceProperty(ulong generation, byte[] container, ulong instance,
+            LiberaFxName name, out double[] values)
+        {
+            values = null;
+            return host == null ? NativeResult.NotReady :
+                host.GetInstanceProperty(generation, container, instance, name, out values);
+        }
+
+        public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name) =>
+            host == null || debugging || TakesInstanceName(name) ? FireInstanceSignal(generation, container, instance, new LiberaFxName(name))
+                : NativeResult.InvalidArgument;
+
+        public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, LiberaFxName name)
         {
             var current = host;
             if (current == null) return NativeResult.NotReady;
@@ -270,7 +286,7 @@ namespace LiberaFx.Unity
 
         /// <summary>#196 an Instance Input Signal with a value; kind null keeps the values as they are, otherwise they
         /// are Unity coordinates converted like SendSignalSpatial.</summary>
-        public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name,
+        public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, LiberaFxName name,
             double[] values, SpatialValueKind? kind = null)
         {
             var current = host;
@@ -280,6 +296,13 @@ namespace LiberaFx.Unity
             DrainEvents(current);
             return host != current ? NativeResult.Ok : result;
         }
+
+        public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name,
+            double[] values, SpatialValueKind? kind = null) =>
+            host == null || debugging || TakesInstanceName(name) ? FireInstanceSignal(generation, container, instance, new LiberaFxName(name), values, kind)
+                : NativeResult.InvalidArgument;
+
+        private static bool TakesInstanceName(string name) => name != null && name.IndexOf('\0') < 0;
 
         internal NativeResult ReadRootValue(string nodeGuid, out NativeValue value)
         {

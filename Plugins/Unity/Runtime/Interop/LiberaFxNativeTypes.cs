@@ -168,7 +168,9 @@ namespace LiberaFx.Unity
         public byte[] ContainerId { get; }
         public ulong InstanceId { get; }
         public uint PortIndex { get; }
-        public string Name { get; }
+        public string Name => NameId.Text;
+        /// <summary>#593: the name with its number: compare it with a LiberaFxName that you keep.</summary>
+        public LiberaFxName NameId { get; }
         public byte Kind { get; }
         public byte Width { get; }
         public bool IsColor { get; }
@@ -180,13 +182,13 @@ namespace LiberaFx.Unity
         internal readonly NativeGameIoEvent Native;
 
         internal LiberaFxGameIoEvent(byte[] containerId, ulong instanceId, uint portIndex,
-            byte kind, byte width, bool isColor, double[] values, string portName, double[] position, NativeGameIoEvent native)
+            byte kind, byte width, bool isColor, double[] values, LiberaFxName portName, double[] position, NativeGameIoEvent native)
         {
             Native = native;
             ContainerId = containerId;
             InstanceId = instanceId;
             PortIndex = portIndex;
-            Name = portName;
+            NameId = portName;
             Kind = kind;
             Width = width;
             IsColor = isColor;
@@ -352,29 +354,34 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_apply_parameter_delta(ulong host, byte* jsonUtf8, ulong length);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_dispatch_signal(ulong host, byte* nodeId);
+        // #593: a text becomes its number here, and every call takes the number (LiberaFxName).
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_fire_game_signal(ulong host, byte* name);
+        internal static extern ulong libera_name_id(byte* name, ulong length);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_fire_game_signal_value(ulong host, byte* name, uint kind, double* values, uint width);
+        internal static extern NativeResult libera_spawnable_host_stop_with_signal_by_id(ulong host, ulong signal, out uint outcome);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_fire_game_signal_by_id(ulong host, ulong name);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_fire_game_signal_value_by_id(ulong host, ulong name, uint kind, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_instance_target(ulong host, byte* container, ulong instance, out ulong generation);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_instance_property(ulong host, ulong generation, byte* container, ulong instance, byte* name, double* values, uint width);
+        internal static extern NativeResult libera_spawnable_host_set_instance_property_by_id(ulong host, ulong generation, byte* container, ulong instance, ulong name, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_get_instance_property(ulong host, ulong generation, byte* container, ulong instance, byte* name, double* values, out uint width);
+        internal static extern NativeResult libera_spawnable_host_get_instance_property_by_id(ulong host, ulong generation, byte* container, ulong instance, ulong name, double* values, out uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_fire_instance_signal(ulong host, ulong generation, byte* container, ulong instance, byte* name);
+        internal static extern NativeResult libera_spawnable_host_fire_instance_signal_by_id(ulong host, ulong generation, byte* container, ulong instance, ulong name);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_fire_instance_signal_value(ulong host, ulong generation, byte* container, ulong instance, byte* name, uint kind, double* values, uint width);
+        internal static extern NativeResult libera_spawnable_host_fire_instance_signal_value_by_id(ulong host, ulong generation, byte* container, ulong instance, ulong name, uint kind, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_copy_instance_game_io_port_name(ulong host, byte* container, uint index, byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_game_property(ulong host, byte* name, double* values, uint width);
+        internal static extern NativeResult libera_spawnable_host_set_game_property_by_id(ulong host, ulong name, double* values, uint width);
         // values: 16 doubles.
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_get_game_property(ulong host, byte* name, double* values, out uint width);
+        internal static extern NativeResult libera_spawnable_host_get_game_property_by_id(ulong host, ulong name, double* values, out uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_clear_game_property(ulong host, byte* name);
+        internal static extern NativeResult libera_spawnable_host_clear_game_property_by_id(ulong host, ulong name);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_start_game_property(ulong host, byte* name, double* values, uint width);
         // #144 stage 5: values is a 3x4 (12 doubles, row-major, translation at 3, 7, 11); 16 lanes are also read as 12.
@@ -455,7 +462,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_gpu_birth_spread(ulong host, byte* containerId, ulong instance, byte* systemId, uint step, float* rows, out int spread);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_game_spatial_property(ulong host, byte* name, uint kind, double* values, uint width);
+        internal static extern NativeResult libera_spawnable_host_set_game_spatial_property_by_id(ulong host, ulong name, uint kind, double* values, uint width);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_finish(ulong host, double seconds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
