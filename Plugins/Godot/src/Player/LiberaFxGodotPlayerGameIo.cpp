@@ -3,10 +3,15 @@
 #include "LiberaFxGodotGameIoEvent.h"
 #include "LiberaFxGodotGameValue.h"
 #include "LiberaFxGodotViewPlaceNames.h"
+#include "liberafx/engine/Math/LbNameId.h"
 #include <algorithm>
 #include <cstring>
 #include <initializer_list>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace liberafx::godot_adapter {
@@ -339,6 +344,19 @@ bool LiberaFxEffect::invokeScriptAction(const String& name, const Ref<LiberaFxGa
     return true;
 }
 
+// #593: the text of a name of an effect or of the project's globals, made once: a String is shared, so an event copies nothing.
+// Main thread. Never destroyed: at the end of the process the engine is gone before it.
+String LiberaFxEffect::nameText(const char* utf8)
+{
+    static auto& texts = *new std::unordered_map<NameId, std::pair<std::string, String>>();
+    const auto name = std::string_view(utf8);
+    auto& known = texts[NameId(name)];
+    if (known.first == name && !name.empty()) return known.second;
+    auto text = String::utf8(utf8);
+    if (known.first.empty()) known = {std::string(name), text}; // another name with the same number keeps its place
+    return text;
+}
+
 bool LiberaFxEffect::deliverGameIoEvents()
 {
     const auto self = static_cast<std::uint64_t>(get_instance_id());
@@ -362,12 +380,12 @@ bool LiberaFxEffect::deliverGameIoEvents()
                 event.portIndex, scopedName) != Result::Ok || !scopedName) {
                 continue;
             }
-            portName = String::utf8(scopedName);
+            portName = nameText(scopedName);
         } else {
             if (event.portIndex >= ports.size()) {
                 continue;
             }
-            portName = String::utf8(ports[event.portIndex].name.c_str());
+            portName = nameText(ports[event.portIndex].name.c_str());
         }
         auto values = PackedFloat64Array{};
         values.resize(event.width);

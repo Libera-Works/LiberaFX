@@ -250,7 +250,7 @@ void LiberaFxGlobals::deliverGlobals()
         static_cast<void>(convertCoordinates(basis_.value_or(CoordinateBasis::godot()), SpatialValueKind::Position, true, signal.position, 3, place));
         auto item = Ref<LiberaFxGameIoEvent>(memnew(LiberaFxGameIoEvent));
         constexpr std::uint8_t none[16]{};
-        item->assign({godot::String::utf8(entry.name.c_str()), "output_signal", LiberaFxEffect::uuidString(none), "0",
+        item->assign({LiberaFxEffect::nameText(entry.name.c_str()), "output_signal", LiberaFxEffect::uuidString(none), "0",
             static_cast<std::int64_t>(NamedIoKind::OutputSignal), values, signal.type == kLbColor,
             godot::Vector3(static_cast<godot::real_t>(place[0]), static_cast<godot::real_t>(place[1]), static_cast<godot::real_t>(place[2]))});
         item->setPlay(signal.effect, signal.instance);

@@ -97,16 +97,17 @@ Result LiberaFxEffect::publishPointSetCurves(SpawnableHost& host) const
             if (const auto bound = splineBindings_.find(slot.name); bound != splineBindings_.end()) {
                 for (const auto id : bound->second) paths.push_back(godot::Object::cast_to<godot::Path3D>(godot::ObjectDB::get_instance(id)));
             } else paths = defaults;
+            auto& sent = sentSplineKnots_[slot.name];
+            if (sent.size() < slot.count) sent.resize(slot.count);
             for (auto index = 0u; index < slot.count; ++index) {
                 auto closed = false;
                 auto knots = index < paths.size() && paths[index] ? pathKnots(*paths[index], toOwner, closed) : std::vector<float>{};
                 const auto count = static_cast<std::uint32_t>(knots.size() / kFloatsPerKnot);
                 knots.push_back(closed ? 1.0f : 0.0f);
-                const auto key = slot.name + "#" + std::to_string(index);
-                if (const auto sent = sentSplineKnots_.find(key); sent != sentSplineKnots_.end() && sent->second == knots) continue;
+                if (sent[index] == knots) continue; // what was sent is never empty: the closed flag is its last number
                 const auto result = host.setPointSetCurve(slot.name.c_str(), index, 0, closed, count ? knots.data() : nullptr, count);
                 if (result != Result::Ok) return result;
-                sentSplineKnots_[key] = std::move(knots);
+                sent[index] = std::move(knots);
             }
         }
     }

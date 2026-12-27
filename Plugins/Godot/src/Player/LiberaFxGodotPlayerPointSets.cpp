@@ -91,6 +91,7 @@ Result LiberaFxEffect::supplyPointSetMeshes(SpawnableHost& host) const
     boneSlotStates_.clear(); // #165
     packageBoneSlots_.clear();
     packageBoneSlotsRead_ = false;
+    boneSlotEntriesRead_ = false;
     const auto skinnedIdentities = host.pointSetSkinnedMeshIdentities();
     for (const auto& identity : host.pointSetMeshIdentities()) {
         const auto skinned = std::find(skinnedIdentities.begin(), skinnedIdentities.end(), identity) != skinnedIdentities.end();

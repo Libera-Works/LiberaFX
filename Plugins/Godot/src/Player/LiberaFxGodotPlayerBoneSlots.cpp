@@ -140,39 +140,45 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
         packageBoneSlotsRead_ = true;
     }
     if (boneSlots_.is_empty() && boneSlotStates_.empty() && packageBoneSlots_.empty()) return Result::Ok;
-    // The slots of this node, then those of the effect that it says nothing about. The effect's list counts for an empty one.
-    struct Entry { std::string slot, bones; godot::NodePath skeleton; };
-    auto entries = std::vector<Entry>{};
-    auto kept = std::set<std::string>{};
-    const auto slots = boneSlots_.keys();
-    for (auto index = 0; index < slots.size(); ++index) {
-        auto entry = Entry{boneSlotText(slots[index]), {}, {}};
-        if (entry.slot.empty() || !kept.insert(entry.slot).second) continue;
-        const auto value = boneSlots_[slots[index]];
-        if (value.get_type() == godot::Variant::DICTIONARY) {
-            const auto from = Dictionary(value);
-            entry.bones = boneSlotText(from.get("bones", ""));
-            entry.skeleton = from.get("skeleton", godot::NodePath());
-        } else entry.bones = boneSlotText(value);
-        if (const auto own = packageBoneSlots_.find(entry.slot); entry.bones.empty() && own != packageBoneSlots_.end()) entry.bones = own->second;
-        entries.push_back(std::move(entry));
-    }
-    for (const auto& [slot, list] : packageBoneSlots_)
-        if (!list.empty() && kept.insert(slot).second) entries.push_back({slot, list, {}});
     auto bones = std::vector<std::uint32_t>{};
     auto message = std::string{};
-    // A slot that left the node is empty from now on.
-    for (auto state = boneSlotStates_.begin(); state != boneSlotStates_.end();) {
-        if (kept.count(state->first)) { ++state; continue; }
-        if (const auto result = host.setPointSetBones(state->first.c_str(), "", nullptr, 0, bones, message); result != Result::Ok) return result;
-        state = boneSlotStates_.erase(state);
+    // The slots of this node, then those of the effect that it says nothing about. The effect's list counts for an empty one.
+    // Read again only when they changed (#593): the caller of set_bone_slots may still write into its Dictionary.
+    if (!boneSlotEntriesRead_ || !(boneSlots_ == boneSlotsRead_)) {
+        boneSlotEntriesRead_ = false;
+        auto& entries = boneSlotEntries_;
+        entries.clear();
+        auto kept = std::set<std::string>{};
+        const auto slots = boneSlots_.keys();
+        for (auto index = 0; index < slots.size(); ++index) {
+            auto entry = BoneSlotEntry{boneSlotText(slots[index]), {}, {}, {}};
+            if (entry.slot.empty() || !kept.insert(entry.slot).second) continue;
+            const auto value = boneSlots_[slots[index]];
+            if (value.get_type() == godot::Variant::DICTIONARY) {
+                const auto from = Dictionary(value);
+                entry.bones = boneSlotText(from.get("bones", ""));
+                entry.skeleton = from.get("skeleton", godot::NodePath());
+            } else entry.bones = boneSlotText(value);
+            if (const auto own = packageBoneSlots_.find(entry.slot); entry.bones.empty() && own != packageBoneSlots_.end()) entry.bones = own->second;
+            entry.skeletonPath = boneSlotText(godot::String(entry.skeleton));
+            entries.push_back(std::move(entry));
+        }
+        for (const auto& [slot, list] : packageBoneSlots_)
+            if (!list.empty() && kept.insert(slot).second) entries.push_back({slot, list, {}, {}});
+        // A slot that left the node is empty from now on.
+        for (auto state = boneSlotStates_.begin(); state != boneSlotStates_.end();) {
+            if (kept.count(state->first)) { ++state; continue; }
+            if (const auto result = host.setPointSetBones(state->first.c_str(), "", nullptr, 0, bones, message); result != Result::Ok) return result;
+            state = boneSlotStates_.erase(state);
+        }
+        boneSlotsRead_ = boneSlots_.duplicate(true);
+        boneSlotEntriesRead_ = true;
     }
     if (!is_inside_tree()) return Result::Ok;
     const auto toOwner = get_global_transform().affine_inverse();
     const auto parent = get_parent() ? godot::ObjectID(get_parent()->get_instance_id()) : godot::ObjectID();
     auto matrices = std::vector<float>{}, turned = std::vector<float>{}, rests = std::vector<float>{};
-    for (const auto& [slot, list, path] : entries) {
-        const auto pathText = boneSlotText(godot::String(path));
+    for (const auto& [slot, list, pathText, path] : boneSlotEntries_) {
         auto& state = boneSlotStates_[slot];
         auto* skeleton = godot::Object::cast_to<godot::Skeleton3D>(godot::ObjectDB::get_instance(state.skeleton));
         auto current = state.found && state.bones == list && state.skeletonPath == pathText && state.parent == parent &&

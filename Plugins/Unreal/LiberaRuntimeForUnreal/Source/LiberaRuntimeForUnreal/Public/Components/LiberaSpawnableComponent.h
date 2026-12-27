@@ -154,7 +154,7 @@ struct FLiberaPointSetTextureBake
 // A Skeletal Mesh Point Set bound to the skinned mesh component whose pose it follows.
 struct FLiberaPointSetSkinBinding
 {
-    FString Identity;
+    std::string Identity; // as Core has it
     TWeakObjectPtr<class USkinnedMeshComponent> Mesh;
     int32 BoneCount = 0;
     int32 MorphCount = 0;
@@ -199,6 +199,7 @@ struct FLiberaBoneSlot
 struct FLiberaBoneSlotState
 {
     FString Slot, Bones;
+    std::string CoreSlot; // Slot in UTF-8
     TWeakObjectPtr<class USkinnedMeshComponent> Named, Mesh;
     TWeakObjectPtr<const UObject> MeshAsset;
     TWeakObjectPtr<const class USceneComponent> Attached;
@@ -209,6 +210,14 @@ struct FLiberaBoneSlotState
     FString SaidNoSkeleton;
     int32 LookAgain = 0; // steps until something that is missing is looked for again
     bool bFound = false;
+};
+
+// #105 the splines of a slot that were sent, one entry a spline (empty: none yet). Core's name of the slot and the same as text.
+struct FLiberaSentSplines
+{
+    std::string CoreSlot;
+    FString Slot;
+    TArray<TOptional<TArray<float>>> Knots;
 };
 
 // #105 External Points: what the game last gave a slot (SetPointSetPoints), owner space.
@@ -908,7 +917,7 @@ private:
     TArray<FLiberaPointSetSkinBinding> PointSetSkins;
     // #105: the knots last sent for each slot's splines (resent only when they change), and External Points.
     liberafx::Result PublishPointSetCurves(liberafx::SpawnableHost& host) const;
-    mutable TMap<FString, TArray<float>> SentSplineKnots;
+    mutable TArray<FLiberaSentSplines> SentSplineKnots;
     mutable TArray<FLiberaPointSetPointsSlot> PointSetPoints;
     // #165: the poses of the bone slots. The component that ticks waits for the meshes they read (BonePrerequisites).
     liberafx::Result PublishBoneSlots(liberafx::SpawnableHost& host) const;

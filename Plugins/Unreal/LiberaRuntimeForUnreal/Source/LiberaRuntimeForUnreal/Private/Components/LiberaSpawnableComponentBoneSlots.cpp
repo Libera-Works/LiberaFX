@@ -187,8 +187,9 @@ liberafx::Result ULiberaSpawnableComponent::PublishBoneSlots(liberafx::Spawnable
         {
             state = &BoneSlotStates.AddDefaulted_GetRef();
             state->Slot = entry.Slot;
+            state->CoreSlot = TCHAR_TO_UTF8(*entry.Slot);
         }
-        const auto slot = std::string(TCHAR_TO_UTF8(*entry.Slot));
+        const auto& slot = state->CoreSlot;
         const auto* known = state->Mesh.Get();
         const auto current = state->bFound && state->Bones == entry.Bones && state->Named.Get() == entry.Skeleton &&
             state->Attached.Get() == attached && (state->LookAgain == 0 || --state->LookAgain > 0) &&

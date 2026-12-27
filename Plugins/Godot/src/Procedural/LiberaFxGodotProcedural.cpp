@@ -13,6 +13,7 @@
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/object.hpp>
+#include <deque>
 #include <map>
 #include "liberafx/engine/Procedural/LbProceduralCache.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
@@ -511,6 +512,30 @@ auto ProceduralPackageRenderer::hasResources() const -> bool
     return !impl_->rootDefinition.resources.empty() || std::any_of(impl_->templates.begin(), impl_->templates.end(),
         [](const auto& item) { return !item.second.resources.empty(); });
 }
+// The parameters of a material with a Pixel Program. #593: made once, as a StringName from text looks in the engine's table.
+struct PixelNames final
+{
+    godot::StringName pixelProgram{"pixel_program", true};
+    godot::StringName pixelCount{"pixel_count", true};
+    godot::StringName pixelOutput{"pixel_output", true};
+    godot::StringName pixelTime{"pixel_time", true};
+    godot::StringName pixelEmission{"pixel_emission", true};
+    godot::StringName pixelSurface{"pixel_surface", true};
+    godot::StringName liberaMetresPerUnit{"libera_metres_per_unit", true};
+    std::deque<godot::StringName> textures; // a new one leaves the others where they are
+
+    auto texture(std::size_t slot) -> const godot::StringName&
+    {
+        while (textures.size() <= slot)
+            textures.emplace_back(godot::String("_Texture_") + godot::String::num_uint64(textures.size()));
+        return textures[slot];
+    }
+};
+static auto pixelNames() -> PixelNames&
+{
+    static auto names = PixelNames{};
+    return names;
+}
 auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std::uint64_t instance,
     const std::string& resourceId, const godot::Ref<godot::ShaderMaterial>& material, float* particleTime) const -> bool
 {
@@ -530,25 +555,26 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         {
             return false;
         }
+        auto& names = pixelNames();
         const auto& resource = *found->second;
         const auto& definition = resource.native->definition();
-        material->set_shader_parameter("pixel_program", *resource.programTexture);
-        material->set_shader_parameter("pixel_count", static_cast<int>(procedural::programCount(definition.pixel)));
-        material->set_shader_parameter("pixel_output", definition.pixel.output);
+        material->set_shader_parameter(names.pixelProgram, *resource.programTexture);
+        material->set_shader_parameter(names.pixelCount, static_cast<int>(procedural::programCount(definition.pixel)));
+        material->set_shader_parameter(names.pixelOutput, definition.pixel.output);
         // Zero when the program does not read it, so the time keeps no two materials apart.
         const auto time = resource.native->usesTime() ? resource.localTime : 0.0;
         if (particleTime) *particleTime = static_cast<float>(time);
-        material->set_shader_parameter("pixel_time", particleTime && timePerParticle && resource.native->usesTime() ? -1.0 : time);
-        material->set_shader_parameter("pixel_emission", definition.emission);
-        material->set_shader_parameter("pixel_surface", procedural_adapter::surfaceValue(definition));
+        material->set_shader_parameter(names.pixelTime, particleTime && timePerParticle && resource.native->usesTime() ? -1.0 : time);
+        material->set_shader_parameter(names.pixelEmission, definition.emission);
+        material->set_shader_parameter(names.pixelSurface, procedural_adapter::surfaceValue(definition));
         // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
-        material->set_shader_parameter("libera_metres_per_unit",
+        material->set_shader_parameter(names.liberaMetresPerUnit,
             impl_->basis.unitsPerMetre > 0.0 ? 1.0 / impl_->basis.unitsPerMetre : 1.0);
         for (auto slot = 0u; slot < resource.retainedDependencies.size(); ++slot)
         {
             const auto texture = resource.retainedDependencies[slot] ?
                 resource.retainedDependencies[slot]->texture() : godot::Ref<godot::Texture2D>(impl_->white);
-            material->set_shader_parameter(godot::String("_Texture_") + godot::String::num_uint64(slot), texture);
+            material->set_shader_parameter(names.texture(slot), texture);
         }
         for (const auto& fluid : scope->definition->resources.at(resourceId).fluids)
         {
@@ -559,7 +585,7 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
                 if (impl_->black.is_null()) impl_->black = godot::ImageTexture::create_from_image(godot::Image::create(1, 1, false, godot::Image::FORMAT_RGBA8));
                 picture = impl_->black;
             }
-            material->set_shader_parameter(godot::String("_Texture_") + godot::String::num_uint64(fluid.slot), picture);
+            material->set_shader_parameter(names.texture(fluid.slot), picture);
         }
         return true;
     }

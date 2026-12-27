@@ -82,9 +82,16 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::Spaw
         if (const auto* actor = GetOwner()) actor->GetComponents<USplineComponent>(ownSplines);
         for (const auto& slot : slots)
         {
-            const auto name = FString(UTF8_TO_TCHAR(slot.name.c_str()));
+            auto* sent = SentSplineKnots.FindByPredicate([&](const FLiberaSentSplines& item) { return item.CoreSlot == slot.name; });
+            if (!sent)
+            {
+                sent = &SentSplineKnots.AddDefaulted_GetRef();
+                sent->CoreSlot = slot.name;
+                sent->Slot = UTF8_TO_TCHAR(slot.name.c_str());
+            }
+            if (sent->Knots.Num() < static_cast<int32>(slot.count)) sent->Knots.SetNum(slot.count);
             auto splines = TArray<const USplineComponent*>{};
-            if (const auto* bound = SplineSlots.FindByPredicate([&](const FLiberaPointSetSplineSlot& item) { return item.Slot == name; }))
+            if (const auto* bound = SplineSlots.FindByPredicate([&](const FLiberaPointSetSplineSlot& item) { return item.Slot == sent->Slot; }))
                 for (const auto& spline : bound->Splines) splines.Add(spline.Get());
             else
                 for (const auto* spline : ownSplines) splines.Add(spline);
@@ -94,12 +101,11 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetCurves(liberafx::Spaw
                 auto knots = spline && spline->GetNumberOfSplinePoints() >= 2 ? ReadSplineKnots(*spline, owner) : TArray<float>{};
                 const auto closed = spline && spline->IsClosedLoop();
                 if (closed) knots.Add(1.0f); // the closed flag is part of what was sent
-                const auto key = FString::Printf(TEXT("%s#%u"), *name, index);
-                if (const auto* sent = SentSplineKnots.Find(key); sent && *sent == knots) continue;
+                if (sent->Knots[index].IsSet() && sent->Knots[index].GetValue() == knots) continue;
                 const auto count = static_cast<uint32>((knots.Num() - (closed ? 1 : 0)) / SplineFloatsPerKnot);
                 const auto result = host.setPointSetCurve(slot.name.c_str(), index, 0, closed, count ? knots.GetData() : nullptr, count);
                 if (result != liberafx::Result::Ok) return result;
-                SentSplineKnots.Add(key, MoveTemp(knots));
+                sent->Knots[index] = MoveTemp(knots);
             }
         }
     }

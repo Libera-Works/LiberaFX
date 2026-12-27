@@ -214,6 +214,7 @@ class LiberaFxEffect final : public godot::Node3D {
 
 public:
     static String uuidString(const std::uint8_t* bytes);
+    static String nameText(const char* utf8);
     static bool parse_node_id(const String& text, std::array<std::uint8_t, 16>& id);
     static godot::Variant propertyVariant(std::array<double, 16> values, std::uint8_t width, bool isColor, bool isWorld,
         const CoordinateBasis& basis);
@@ -670,7 +671,7 @@ private:
     std::map<std::string, std::vector<godot::ObjectID>> splineBindings_;
     struct PointSetPointsSlot { std::vector<float> vertices; bool dirty = true; };
     mutable std::map<std::string, PointSetPointsSlot> pointSetPoints_;
-    mutable std::map<std::string, std::vector<float>> sentSplineKnots_;
+    mutable std::map<std::string, std::vector<std::vector<float>>> sentSplineKnots_; // by slot, one entry a spline; empty: nothing sent
     // #165 bones and sockets in External Points slots (LiberaFxGodotPlayerBoneSlots.cpp), before every advance.
     Result publishBoneSlots(SpawnableHost& host) const;
     struct BoneSlotState {
@@ -690,6 +691,11 @@ private:
     mutable std::map<std::string, std::string> packageBoneSlots_; // the lists the effect brings, read once a host
     mutable bool packageBoneSlotsRead_ = false;
     Dictionary boneSlots_;
+    // #593: the slots of this node and of the effect as they were last read, until boneSlots_ says something else.
+    struct BoneSlotEntry { std::string slot, bones, skeletonPath; godot::NodePath skeleton; };
+    mutable std::vector<BoneSlotEntry> boneSlotEntries_;
+    mutable Dictionary boneSlotsRead_;
+    mutable bool boneSlotEntriesRead_ = false;
 public:
     // Slot name to its list ("hand_l, hand_r"), or to {"bones": list, "skeleton": NodePath}. An empty list: the effect's own.
     void set_bone_slots(const Dictionary& slots) { boneSlots_ = slots; }

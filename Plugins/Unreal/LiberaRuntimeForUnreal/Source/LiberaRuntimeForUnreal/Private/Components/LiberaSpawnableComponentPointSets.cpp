@@ -309,7 +309,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
         LastError = FString::Printf(TEXT("Skeletal Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));
         return false;
     }
-    PointSetSkins.Add({identity, component, use->BoneCount, morphCount});
+    PointSetSkins.Add({name, component, use->BoneCount, morphCount});
     FollowBonePose(*component); // the pose of the same frame
     return PublishPointSetPoses(*NativeHost) == liberafx::Result::Ok;
 }
@@ -336,7 +336,6 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::Spawn
                 for (auto column = 0; column < 4; ++column)
                     matrices[bone * 12 + row * 4 + column] = matrix.M[column][row];
         }
-        const auto name = std::string(TCHAR_TO_UTF8(*skin.Identity));
         if (skin.MorphCount > 0)
         {
             // The component's final morph target weights (anim curves and Set Morph Target), in the mesh's order.
@@ -344,11 +343,11 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::Spawn
             weights.SetNumZeroed(skin.MorphCount);
             const auto& current = component->MorphTargetWeights;
             for (auto morph = 0; morph < skin.MorphCount && morph < current.Num(); ++morph) weights[morph] = current[morph];
-            if (const auto result = host.setPointSetMeshMorphWeights(name.c_str(), weights.GetData(), static_cast<uint32>(skin.MorphCount));
+            if (const auto result = host.setPointSetMeshMorphWeights(skin.Identity.c_str(), weights.GetData(), static_cast<uint32>(skin.MorphCount));
                 result != liberafx::Result::Ok)
                 return result;
         }
-        if (const auto result = host.setPointSetMeshPose(name.c_str(), matrices.GetData(), static_cast<uint32>(skin.BoneCount)); result != liberafx::Result::Ok)
+        if (const auto result = host.setPointSetMeshPose(skin.Identity.c_str(), matrices.GetData(), static_cast<uint32>(skin.BoneCount)); result != liberafx::Result::Ok)
             return result;
     }
     if (const auto result = PublishPointSetCurves(host); result != liberafx::Result::Ok) return result;
