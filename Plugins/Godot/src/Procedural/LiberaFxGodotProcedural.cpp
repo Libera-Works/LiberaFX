@@ -513,15 +513,17 @@ auto ProceduralPackageRenderer::hasResources() const -> bool
         [](const auto& item) { return !item.second.resources.empty(); });
 }
 // The parameters of a material with a Pixel Program. #593: made once, as a StringName from text looks in the engine's table.
+// A name that the plugin keeps is never destroyed: at the end of the process the engine can be gone first. It is not one of the engine's
+// "static" names either: those read the text inside this library, which a reload of the extension takes away.
 struct PixelNames final
 {
-    godot::StringName pixelProgram{"pixel_program", true};
-    godot::StringName pixelCount{"pixel_count", true};
-    godot::StringName pixelOutput{"pixel_output", true};
-    godot::StringName pixelTime{"pixel_time", true};
-    godot::StringName pixelEmission{"pixel_emission", true};
-    godot::StringName pixelSurface{"pixel_surface", true};
-    godot::StringName liberaMetresPerUnit{"libera_metres_per_unit", true};
+    godot::StringName pixelProgram{"pixel_program"};
+    godot::StringName pixelCount{"pixel_count"};
+    godot::StringName pixelOutput{"pixel_output"};
+    godot::StringName pixelTime{"pixel_time"};
+    godot::StringName pixelEmission{"pixel_emission"};
+    godot::StringName pixelSurface{"pixel_surface"};
+    godot::StringName liberaMetresPerUnit{"libera_metres_per_unit"};
     std::deque<godot::StringName> textures; // a new one leaves the others where they are
 
     auto texture(std::size_t slot) -> const godot::StringName&
@@ -533,7 +535,7 @@ struct PixelNames final
 };
 static auto pixelNames() -> PixelNames&
 {
-    static auto names = PixelNames{};
+    static auto& names = *new PixelNames();
     return names;
 }
 auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std::uint64_t instance,

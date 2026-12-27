@@ -40,8 +40,8 @@ auto mixBytes(std::uint64_t hash, const void* data, std::size_t bytes) -> std::u
 // The parameters the batch sets itself (per draw): not part of the key.
 auto perDraw(const godot::StringName& name) -> bool
 {
-    static const godot::StringName names[]{"libera_sprite_data", "libera_slots", "libera_sorted", "particle_material_values",
-        "particle_source_count", "particle_extra_count", "particle_extra_values", "particle_extra_width"};
+    static const auto& names = *new std::vector<godot::StringName>{"libera_sprite_data", "libera_slots", "libera_sorted", "particle_material_values",
+        "particle_source_count", "particle_extra_count", "particle_extra_values", "particle_extra_width"}; // never destroyed
     for (const auto& other : names)
         if (name == other) return true;
     return false;
@@ -51,7 +51,7 @@ auto perDraw(const godot::StringName& name) -> bool
 // call: a dictionary per uniform); a shader's code does not change once LIBERA FX made it, and a RID id is never reused.
 auto keyParameters(const godot::Ref<godot::Shader>& shader) -> const std::vector<godot::StringName>&
 {
-    static std::unordered_map<std::uint64_t, std::vector<godot::StringName>> cache;
+    static auto& cache = *new std::unordered_map<std::uint64_t, std::vector<godot::StringName>>(); // never destroyed
     auto& names = cache[shader->get_rid().get_id()];
     if (names.empty())
     {
@@ -487,9 +487,9 @@ void flush(const void* worldKey)
             batch.parameters->place(batch.instance.get());
         }
         gpu.submit(batch.multiMesh.get(), frame);
-        static const auto spriteData = godot::StringName("libera_sprite_data");
-        static const auto slotsName = godot::StringName("libera_slots");
-        static const auto sortedName = godot::StringName("libera_sorted");
+        static const auto& spriteData = *new godot::StringName("libera_sprite_data"); // never destroyed
+        static const auto& slotsName = *new godot::StringName("libera_slots"); // never destroyed
+        static const auto& sortedName = *new godot::StringName("libera_sorted"); // never destroyed
         const auto channel = gpu.channelTexture();
         const auto channelRid = channel.is_valid() ? channel->get_rid() : godot::RID{};
         if (!first.sharedMaterial && (!batch.bound.valid || batch.bound.channel != channelRid))

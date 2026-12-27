@@ -59,7 +59,7 @@ void apply(const godot::RID& instance, std::uint64_t key)
 void apply(const godot::RID& instance, const double fade[4])
 {
     if (!instance.is_valid()) return;
-    static const auto name = godot::StringName("libera_lod_fade", true);
+    static const auto& name = *new godot::StringName("libera_lod_fade"); // never destroyed
     godot::RenderingServer::get_singleton()->instance_geometry_set_shader_parameter(instance, name,
         godot::Vector4(static_cast<real_t>(1.0 - fade[0]), static_cast<real_t>(1.0 - fade[1]), static_cast<real_t>(fade[2]), 0));
 }

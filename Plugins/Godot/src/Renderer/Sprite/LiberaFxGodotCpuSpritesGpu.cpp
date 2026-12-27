@@ -162,9 +162,9 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
     gpu.submit(renderable.multiMesh.get(), frame, draw.model ? renderable.mirrorMultiMesh.get() : godot::RID{});
     // #257: the parameters only when they change (each set looks the name up); the textures are replaced when the
     // buffers grow.
-    static const auto spriteData = godot::StringName("libera_sprite_data");
-    static const auto slotsName = godot::StringName("libera_slots");
-    static const auto sortedName = godot::StringName("libera_sorted");
+    static const auto& spriteData = *new godot::StringName("libera_sprite_data"); // never destroyed
+    static const auto& slotsName = *new godot::StringName("libera_slots"); // never destroyed
+    static const auto& sortedName = *new godot::StringName("libera_sorted"); // never destroyed
     // #285: a material that is not a ShaderMaterial (an Engine Material such as StandardMaterial3D) reads only the
     // MultiMesh instance data; the channel and slot textures are for LIBERA FX's own sprite shaders.
     if (renderable.spriteMaterial.is_valid() && !renderable.materialShared)
