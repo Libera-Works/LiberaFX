@@ -176,7 +176,8 @@ In Godot the methods with a number end in `_id`.
 * You can do this with the calls that set, read and clear a property, send a Signal and stop with a Signal, for an effect and for [one spawned instance](#talk-to-one-spawned-instance).
 * The number needs no effect. It is the same for every effect, and it stays right when a package is loaded again.
 * An event has the number too: in Unity compare `e.NameId == Hit`, in Unreal C++ `Event.NameId == Hit.GetId()`, in Godot `event.name_id == hit`.
-* A number that the effect has no property or Signal for gives *NodeNotFound*, as an unknown name does. An empty name is the same.
+* A number that the effect has no property or Signal for gives *NodeNotFound*, as an unknown name does. An empty name is the same, and so is `null` in Unity and in the C functions.
+* In Unreal C++, most calls by name have two forms, one for a text and one for an `FLiberaName`. `GET_FUNCTION_NAME_CHECKED` does not compile with such a function. Write its name as a text: `FName(TEXT("SendSignal"))`.
 * Do not save the number in a file. Save the text.
 
 ## Call game code from the effect (script actions)

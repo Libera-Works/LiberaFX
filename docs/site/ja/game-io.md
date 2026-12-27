@@ -176,7 +176,8 @@ Godot では、番号を受け取るメソッドの名前は `_id` で終わり�
 * 使えるのは、プロパティの設定・読み取り・クリア、Signal の送信、Signal での停止です。エフェクトにも、[生成された 1 つのインスタンス](#talk-to-one-spawned-instance)にも使えます。
 * 番号を取るのにエフェクトは要りません。どのエフェクトでも同じ番号で、パッケージを読み込み直しても変わりません。
 * イベントにも番号があります。Unity では `e.NameId == Hit`、Unreal の C++ では `Event.NameId == Hit.GetId()`、Godot では `event.name_id == hit` と比べます。
-* エフェクトにないプロパティや Signal の番号は、知らない名前と同じく *NodeNotFound* になります。空の名前も同じです。
+* エフェクトにないプロパティや Signal の番号は、知らない名前と同じく *NodeNotFound* になります。空の名前も、Unity と C の関数の `null` も同じです。
+* Unreal の C++ では、名前で呼ぶ関数の多くに、文字用と `FLiberaName` 用の 2 つの形があります。このような関数に `GET_FUNCTION_NAME_CHECKED` を使うとコンパイルできません。関数名を文字で書いてください：`FName(TEXT("SendSignal"))`。
 * 番号はファイルに保存しないでください。保存するのは文字です。
 
 ## エフェクトからゲームのコードを呼ぶ（スクリプトアクション）
