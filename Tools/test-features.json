@@ -5514,6 +5514,8 @@
         "Core/Source/Renderer/LbTargetSlotBlock.cpp",
         "Converter/Cli/SlotsCommand.cs",
         "docs/design/slot-list-binary.md",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Assets/LiberaProjectAsset.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaProjectFactory.*",
         "Core/Source/Interop/LbInteropRenderTargetSlots.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRenderTargetSlots.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealTargetSlotBlock.cpp",

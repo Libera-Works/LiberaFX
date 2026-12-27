@@ -93,6 +93,11 @@ def _script(*arguments: str) -> list[str]:
     return [sys.executable, '-B', str(paths.REPOSITORY / 'Tools/Build-UnrealBinaryPlugin.py'), '--allow-dirty', *arguments]
 
 
+def stage(engine: Engine, staging: Path, log: Path) -> None:
+    """<staging>/UE<version>/LiberaRuntimeForUnreal: the plugin of this checkout as it is shipped, not built."""
+    _run(_script('--dry-run', '--engine-version', engine.version, '--output-directory', str(staging)), log, 'Staging the plugin failed')
+
+
 def build_warm(engine: Engine, place: Path, output: Path) -> None:
     """In place: p (the project) and s (the staging, deleted at the end). In output: the logs."""
     project, staging = place / 'p', place / 's'
@@ -101,7 +106,7 @@ def build_warm(engine: Engine, place: Path, output: Path) -> None:
     files.remove_tree(staging)
     _make(place, output)
     try:
-        _run(_script('--dry-run', '--engine-version', engine.version, '--output-directory', str(staging)), output / 'stage.log', 'Staging the plugin failed')
+        stage(engine, staging, output / 'stage.log')
         host, plugin = project / 'LiberaShip.uproject', project / 'Plugins' / PLUGIN
         with engine_lock.EngineLocks().compiling(f'shipped Unreal {engine.version} plugin, incremental build', unreal=True):
             plugin.mkdir(parents=True, exist_ok=True)

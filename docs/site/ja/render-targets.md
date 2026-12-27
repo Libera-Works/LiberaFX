@@ -92,7 +92,7 @@ AI クライアントにスタイル名を指定して `libera_create_particle_s
 
 残像を残すには、Distortion スロットの **クリア** を **InUse** にする必要があります。サンプルはプロジェクトの
 スロットを変えられないので、自分で設定してください。エディターでは **設定** ▸ **プロジェクト** ▸ **レンダーターゲット**、
-エンジンではそのエンジンが読むスロット一覧（Unreal の **Slot Definitions**、Unity の `Resources` にある `project.lfxsettings`、
+エンジンではそのエンジンが読むスロット一覧（Unreal の **Project Asset**、Unity の `Resources` にある `project.lfxsettings`、
 Godot の **Project Settings File** で指定した同じファイル）で、Distortion スロットに `"clearMode": "InUse"` を指定します。
 既定の **EveryFrame** のままだと毎フレームクリアされるので、四角形のあとには薄いゆらぎしか残りません。
 InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
@@ -174,8 +174,10 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
 **プロジェクト設定** ▸ **プラグイン** ▸ **Libera Render Targets** の設定は 2 つです。
 
-- **Slot Definitions：** 既定と違うスロット一覧を使うときの、プロジェクトのスロット一覧です。
-  エディターの `project.lfxsettings`（その `renderTargetSlots`）、`RenderTargets.json`、スロットの配列のどれかを指定します。
+- **Project Asset：** 既定と違うスロット一覧を使うときの、プロジェクトのスロット一覧です。
+  エディターの `project.lfxsettings` をコンテンツブラウザーにインポートし、できたアセットをここで選びます。
+  変更したら、アセットを再インポートしてください。パッケージしたゲームにはプラグインがこのアセットを入れ、
+  ゲームの開始時に読み込みます。ゲームは JSON を読みません。
 - **Auto Create Default Slots**（既定でオン）：ワールドごとに、すべてのスロットをビューと同じ大きさの
   テクスチャに割り当てます（R と G だけを使うスロットは RG16F、それ以外は RGBA16F）。サンプルや試作向けです。
   スロットを自分で割り当てるときはオフにします。
@@ -188,6 +190,8 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
   スロットを描き、そのテクスチャへコピーするので、ゲームのマテリアルから読めます。ビューが複数あるときは、
   最後のビューの内容が残ります。
 - `UnregisterRenderTarget(Slot)`：スロットを飛ばします。
+- C++ では、`SetLiberaRenderTargetSlots` が別の方法で渡す一覧を受け取ります。`LiberaFxConverter slots` が作るバイト列は、
+  `ReadLiberaRenderTargetSlots` で読みます。
 - `IsRenderTargetBound`、`GetSlotNames`、`GetUnboundSlotsInUse`（再生中のエフェクトが描いているのに、
   何も割り当てられていないスロット）。
 

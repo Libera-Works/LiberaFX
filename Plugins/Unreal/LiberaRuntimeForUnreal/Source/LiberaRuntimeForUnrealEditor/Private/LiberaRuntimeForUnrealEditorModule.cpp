@@ -8,6 +8,7 @@
 #include "LiberaEffectComponentDetails.h"
 #include "LiberaGlobalPicker.h"
 #include "LiberaNameDetails.h"
+#include "LiberaProjectFactory.h"
 #include "LiberaSourceProjectDetails.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableAssetDetails.h"
@@ -64,12 +65,17 @@ public:
             this, &FLiberaRuntimeForUnrealEditorModule::OnPostDiagnosticReimport);
         effectTrack = FModuleManager::LoadModuleChecked<ISequencerModule>("Sequencer").RegisterTrackEditor( // #370
             FOnCreateTrackEditor::CreateStatic(&FLiberaEffectTrackEditor::Create));
+        modifyCook = UE::Cook::FDelegates::ModifyCook.AddLambda([](UE::Cook::ICookInfo&, TArray<UE::Cook::FPackageCookRule>& rules) // #589
+        {
+            CookLiberaProjectAsset(rules);
+        });
         LiberaTextureAssets::Startup();
         preview.Start();
     }
     void ShutdownModule() override
     {
         FCoreDelegates::GetOnPostEngineInit().Remove(proceduralInit);
+        UE::Cook::FDelegates::ModifyCook.Remove(modifyCook);
         FReimportManager::Instance()->OnPreReimport().Remove(preDiagnosticReimport);
         FReimportManager::Instance()->OnPostReimport().Remove(postDiagnosticReimport);
         UToolMenus::UnregisterOwner(this);
@@ -93,6 +99,7 @@ public:
     bool SupportsDynamicReloading() override { return false; }
 private:
     FDelegateHandle effectTrack;
+    FDelegateHandle modifyCook;
     FDelegateHandle proceduralInit;
     FDelegateHandle preDiagnosticReimport;
     FDelegateHandle postDiagnosticReimport;

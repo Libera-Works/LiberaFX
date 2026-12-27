@@ -1,4 +1,4 @@
-"""Checks what Tools/Check-UnrealPackagedGame.py says about pictures and packages, without an engine."""
+"""Checks what Tools/Check-UnrealPackagedGame.py and Check-UnrealPackagedSlots.py say about pictures, packages and answers, without an engine."""
 import importlib.util
 import sys
 import tempfile
@@ -8,10 +8,15 @@ from PIL import Image, ImageDraw
 
 from liberatools import paths
 
-file = paths.REPOSITORY / 'Tools/Check-UnrealPackagedGame.py'
-specification = importlib.util.spec_from_file_location('packaged_game', file)
-packaged = importlib.util.module_from_spec(specification)
-specification.loader.exec_module(packaged)
+
+def load(name: str):
+    specification = importlib.util.spec_from_file_location(name.replace('-', '_'), paths.REPOSITORY / f'Tools/{name}.py')
+    module = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(module)
+    return module
+
+
+packaged, packaged_slots = load('Check-UnrealPackagedGame'), load('Check-UnrealPackagedSlots')
 failures: list[str] = []
 
 
@@ -55,6 +60,12 @@ check(packaged.missing_files(staged) == [], 'Files that are in the package are m
 check(len(packaged.missing_files('')) == len(packaged.NEEDED), 'An empty package has the files.')
 for effect in packaged.EFFECTS:
     check((paths.REPOSITORY / f'Editor/Assets/Samples/{effect.sample}.lfxproj').is_file(), f'There is no sample {effect.sample}.')
+
+early, slot = 'loaded before the first level', f'slot {packaged_slots.SLOT}'
+check(packaged_slots.wrong_with(f'{early}\n{slot}\nend\n') == [], 'A game with its slots fails.')
+for answer, count, what in (('', 1, 'no answer'), (f'{early}\n{slot}\n', 1, 'half an answer'), ('slot Distortion\nend\n', 2, 'the default slots'), ('end\n', 2, 'no slots'),
+                            (f'loaded late\n{slot}\nend\n', 1, 'an asset that is loaded late'), (f'{early}\nloaded late\n{slot}\nend\n', 1, 'an asset that is loaded twice')):
+    check(len(packaged_slots.wrong_with(answer)) == count, f'Not refused: {what}.')
 
 print('\n'.join(f'FAIL: {what}' for what in failures) or 'PASS: the check of the packaged Unreal game')
 sys.exit(bool(failures))

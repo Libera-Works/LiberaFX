@@ -8,6 +8,7 @@
 #include "LiberaRenderTargets.generated.h"
 
 class FLiberaRenderTargetRegistry;
+class ULiberaProjectAsset;
 class UTextureRenderTarget2D;
 
 /** Pixel format of a render target slot's per-view texture (the game's choice; a material's RGBA is narrowed by it). */
@@ -65,31 +66,40 @@ class LIBERARUNTIMEFORUNREAL_API ULiberaRenderTargetSettings final : public UDev
     GENERATED_BODY()
 
 public:
-    /** The project's slot list when it differs from the default one: the editor's project.lfxsettings (its
-        "renderTargetSlots"), a RenderTargets.json (an object with "defaultSlots")
-        or a slot array. Relative paths are relative to the project directory. Empty, or a project file without a list: the default slots (Distortion). */
+    /** The project's slots when they differ from the default ones: import the LIBERA editor's project.lfxsettings into the Content
+        Browser and choose the asset here. Reimport it after a change. The plugin cooks it and loads it when the game starts. None, or a
+        project file without a slot list: the default slots (Distortion). */
     UPROPERTY(Config, EditAnywhere, Category = "Render Targets")
-    FFilePath SlotDefinitions;
+    TSoftObjectPtr<ULiberaProjectAsset> ProjectAsset;
 
     /** Convenience for samples and prototypes: each world registers every slot at start, as a per-view texture of
         the view's size (RG16F when the slot uses only R and G, else RGBA16F). Turn it off to register slots
         yourself (ULiberaRenderTargetSubsystem); an unbound slot skips its renderers. */
     UPROPERTY(Config, EditAnywhere, Category = "Render Targets")
     bool bAutoCreateDefaultSlots = true;
+
+#if WITH_EDITOR
+    virtual void PostEditChangeProperty(FPropertyChangedEvent& Event) override;
+#endif
 };
 
-/** The project's slot definitions (the settings' file, else the default slots of Core). Loaded once
-    per process; an unreadable or invalid file leaves the list empty and logs an error. */
+/** The project's slot definitions (the settings' Project Asset, else the default slots of Core). A game loads them when it starts;
+    an asset that is missing or cannot be used leaves the list empty and logs an error. */
 LIBERARUNTIMEFORUNREAL_API const TArray<FLiberaRenderTargetSlotDefinition>& GetLiberaRenderTargetSlots();
 
-/** Game thread: replaces the process's slot list (tools and tests; parse it with ParseLiberaRenderTargetSlots). Worlds
+/** Game thread: replaces the process's slot list (a list that comes another way, and tests; ReadLiberaRenderTargetSlots makes it). Worlds
     created afterwards bind and draw the new list; packages are checked against it when they load. */
 LIBERARUNTIMEFORUNREAL_API void SetLiberaRenderTargetSlots(TArray<FLiberaRenderTargetSlotDefinition> Slots);
 
-/** Parses a slot list (project.lfxsettings "renderTargetSlots", RenderTargets.json "defaultSlots", or a slot array). False with Error on invalid
-    data. Core reads it, by the editor's rules. */
-LIBERARUNTIMEFORUNREAL_API bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots,
+/** The slots of a block that ULiberaProjectAsset holds or `LiberaFxConverter slots` writes, for this version of LIBERA FX. No bytes at all
+    give the default slots. False with OutError on anything else, such as JSON or a block of another version. */
+LIBERARUNTIMEFORUNREAL_API bool ReadLiberaRenderTargetSlots(TConstArrayView<uint8> Block, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots,
     FString& OutError);
+
+#if WITH_EDITOR
+/** Game thread: takes the slots of the settings' Project Asset again, after an import or a change of the settings. */
+LIBERARUNTIMEFORUNREAL_API void ReloadLiberaRenderTargetSlots();
+#endif
 
 /** A blend name ("Add", "Max", "Alpha", "Multiply") as the render-thread blend index, or -1 when unknown. */
 LIBERARUNTIMEFORUNREAL_API int8 LiberaRenderTargetBlendIndex(const FString& Blend);

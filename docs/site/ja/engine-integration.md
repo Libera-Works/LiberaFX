@@ -747,25 +747,20 @@ libera_post_process_merge_modules(entries, used, weights, 6, merged, 16, &on);  
 `cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。`projection` はエンジンの単位での 4 つの値で、方式（0 透視、1 平行投影）、縦の画角（ラジアン）または平行投影の高さ、縦横比（幅÷高さ）、ニアです。`libera_render_graph_set_view(graph, cameraToWorld, projection)` は同じ 4 つの値をエフェクト空間（高さとニアはメートル）で受け取り、Render View の **Projection** 出力に渡します。変換には `LbRenderGraph.h` の `renderProjectionFromHost` を使います。
 `weights` は、モジュールごとの数値です。1 なら変わりません。モジュールの番号と値は `Core/Shared/PostProcess/Modules.json` に、シェーダーは `Core/Shared/Shaders/PostModules` にあります。ブラーの位置は、このカメラの画面上の点になっています。
 
-[レンダーターゲットのスロット](render-targets.md)に描くには、スロットとビューごとにテクスチャが 1 枚いります。スロットの一覧は Core が読みます。渡すのは、プロジェクトの `project.lfxsettings`、`RenderTargets.json`、スロットの配列のどれかです。
+[レンダーターゲットのスロット](render-targets.md)に描くには、スロットとビューごとにテクスチャが 1 枚いります。スロットの一覧は、プロジェクトの `project.lfxsettings` に入っています。`RenderTargets.json` やスロットの配列も使えます。ゲームは JSON を読みません。ツールで取り込む時や書き出す時に一覧を変換し、できたブロックをゲームに渡します。
 
 ```c
-LiberaRenderTargetSlot slots[LIBERA_RENDER_TARGET_SLOTS]; uint32_t count = 0; char message[256];
-slots[0].structSize = sizeof slots[0];
-libera_render_target_slots_read(json, byteCount, slots, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message);
-```
-
-1 件ごとに、名前、ブレンド、クリアの値と方法、深度テスト、足りるフォーマットが入ります。一覧のないファイルなら、既定のスロット Distortion が返ります。一覧に間違いがあれば `LIBERA_INVALID_ARGUMENT` が返り、`message` にスロットの名前と値が入ります。
-
-製品のゲームは、JSON を読む必要がありません。ツールで取り込む時や書き出す時に一覧を変換し、できたブロックをゲームに渡します。
-
-```c
+char message[256];
 /* ツール。コマンドでも同じことができる: LiberaFxConverter slots --project project.lfxsettings --output slots.bytes */
 uint8_t block[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES]; uint32_t size = 0;
 libera_render_target_slots_convert(json, byteCount, block, sizeof block, &size, message, sizeof message);
-/* ゲーム。同じ内容が返る。JSON は読まず、メモリーも確保しない */
+/* ゲーム。メモリーは確保しない */
+LiberaRenderTargetSlot slots[LIBERA_RENDER_TARGET_SLOTS]; uint32_t count = 0;
+slots[0].structSize = sizeof slots[0];
 libera_render_target_slots_view(block, size, slots, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message);
 ```
+
+1 件ごとに、名前、ブレンド、クリアの値と方法、深度テスト、足りるフォーマットが入ります。一覧のないファイルなら、既定のスロット Distortion が返ります。一覧に間違いがあれば `LIBERA_INVALID_ARGUMENT` が返り、`message` にスロットの名前と値が入ります。
 
 ブロックは、どのアドレスにあってもかまいません。別の版の LIBERA FX で作ったブロックは断るので、一覧を変換し直してください。
 

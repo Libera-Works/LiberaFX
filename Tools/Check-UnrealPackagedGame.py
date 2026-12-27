@@ -15,7 +15,6 @@ profile leaves it out (#537).
 for that, so Windows asks once for each new path whether it may use the network. It needs none: refuse. A Shipping game opens no port.
 It takes the engine locks itself. Look at <work>/<project>-<configuration>.png too: nothing here knows whether an effect looks right."""
 import argparse
-import contextlib
 import json
 import math
 import os
@@ -27,9 +26,22 @@ from typing import NamedTuple
 
 from PIL import Image, ImageChops
 
-from liberatools import engine_lock, engine_run, files, paths, processes
-from liberatools.packaging import PLUGIN, Engine, PackagingFailed
+from liberatools import engine_run, files, paths, processes
+from liberatools.packaging import PLUGIN, PackagingFailed
+from liberatools.unreal_game import PackagedGame
 
+
+CODE = '''#include "LiberaEffectComponent.h"
+#include "Modules/ModuleManager.h"
+
+// A game that uses the plugin's component from its own code links the plugin's library.
+class FNAMEModule : public FDefaultGameModuleImpl
+{
+    virtual void StartupModule() override { Component = ULiberaEffectComponent::StaticClass(); }
+    UClass* Component = nullptr;
+};
+IMPLEMENT_PRIMARY_GAME_MODULE(FNAMEModule, NAME, "NAME");
+'''
 
 
 class Effect(NamedTuple):
@@ -126,25 +138,9 @@ def missing_files(staged: str) -> list[str]:
     return [f'the package lacks {name}' for name in NEEDED if name.lower() not in names]
 
 
-class Check:
+class Check(PackagedGame):
     def __init__(self, options: argparse.Namespace):
-        self.options, self.engine = options, Engine.at(options.engine_root)
-        self.name = 'LiberaPackCode' if options.code else 'LiberaPack'
-        self.project = options.work / self.name
-        self.locks = engine_lock.EngineLocks()
-        self.logs = files.full_path(options.work / 'logs')
-        self.logs.mkdir(parents=True, exist_ok=True)
-
-    def run(self, command: list, log: str, minutes: float, what: str) -> str:
-        """Runs a program to its end; its output."""
-        path = self.logs / f'{self.name}-{log}.log'
-        with open(path, 'wb') as output:
-            ended = engine_run.wait(engine_run.start([str(part) for part in command], stdout=output, stderr=subprocess.STDOUT), minutes * 60)
-        text = path.read_text(encoding='utf-8', errors='replace')
-        if not ended.passed:
-            telling = [line.strip() for line in text.splitlines() if any(word in line for word in ('rror:', 'rror C', 'ERROR', 'FAILED', 'Traceback'))]
-            raise PackagingFailed('\n'.join([f'{what}: {ended.text()}. Log: {path}', *(list(dict.fromkeys(telling))[:15] or text.splitlines()[-15:])]))
-        return text
+        super().__init__(options, 'LiberaPackCode' if options.code else 'LiberaPack')
 
     def make_project(self) -> None:
         files.remove_tree(self.project)
@@ -158,12 +154,7 @@ class Check:
         for sample in {effect.sample for effect in EFFECTS if effect.sorted}:
             sort_sprites(projects / f'{sample}.lfxproj')
         self.run([self.options.converter, 'batch', projects, packages], 'convert', 10, 'Converting the samples failed')
-        described = {'FileVersion': 3, 'EngineAssociation': self.engine.version, 'Plugins': [{'Name': PLUGIN, 'Enabled': True},
-                     {'Name': 'PythonScriptPlugin', 'Enabled': True, 'TargetAllowList': ['Editor']}]}
-        if self.options.code:
-            described['Modules'] = [{'Name': self.name, 'Type': 'Runtime', 'LoadingPhase': 'Default'}]
-            self.write_code()
-        engine_run.write_json(self.project / f'{self.name}.uproject', described)
+        self.write_project(CODE.replace('NAME', self.name) if self.options.code else '')
         (self.project / 'Config/DefaultEngine.ini').write_text(f'''[/Script/EngineSettings.GameMapsSettings]
 GameDefaultMap={LEVEL}.{LEVEL.rsplit('/', 1)[1]}
 EditorStartupMap={LEVEL}.{LEVEL.rsplit('/', 1)[1]}
@@ -177,78 +168,18 @@ r.DefaultFeature.AutoExposure=False
             for effect, (y, z, _) in zip(EFFECTS, cells())]}
         engine_run.write_json(self.project / 'level.json', plan)
 
-    def write_code(self) -> None:
-        source = self.project / 'Source'
-        module = source / self.name
-        module.mkdir(parents=True)
-        for target, kind in ((self.name, 'Game'), (self.name + 'Editor', 'Editor')):
-            (source / f'{target}.Target.cs').write_text(f'''using UnrealBuildTool;
-public class {target}Target : TargetRules
-{{
-    public {target}Target(TargetInfo target) : base(target)
-    {{
-        Type = TargetType.{kind};
-        DefaultBuildSettings = BuildSettingsVersion.Latest;
-        IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-        ExtraModuleNames.Add("{self.name}");
-    }}
-}}
-''', encoding='utf-8')
-        (module / f'{self.name}.Build.cs').write_text(f'''using UnrealBuildTool;
-public class {self.name} : ModuleRules
-{{
-    public {self.name}(ReadOnlyTargetRules target) : base(target)
-    {{
-        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-        PublicDependencyModuleNames.AddRange(new[] {{ "Core", "CoreUObject", "Engine", "{PLUGIN}" }});
-    }}
-}}
-''', encoding='utf-8')
-        (module / f'{self.name}.cpp').write_text(f'''#include "LiberaEffectComponent.h"
-#include "Modules/ModuleManager.h"
-
-// A game that uses the plugin's component from its own code links the plugin's library.
-class F{self.name}Module : public FDefaultGameModuleImpl
-{{
-    virtual void StartupModule() override {{ Component = ULiberaEffectComponent::StaticClass(); }}
-    UClass* Component = nullptr;
-}};
-IMPLEMENT_PRIMARY_GAME_MODULE(F{self.name}Module, {self.name}, "{self.name}");
-''', encoding='utf-8')
-
-    @contextlib.contextmanager
-    def packaging(self):
-        """The engine, and its automation tool: of that one runs at a time, and the one of a plugin build fails while another runs."""
-        self.locks.enter('unreal', f'package the game {self.name} (10 min)', also=engine_lock.UNREAL_BUILD)
-        try:
-            yield
-        finally:
-            self.locks.exit('unreal')
-            self.locks.exit(engine_lock.UNREAL_BUILD)
-
     def package(self, configurations: list[str]) -> None:
-        project = self.project / f'{self.name}.uproject'
-        tool = [self.engine.automation_tool, 'BuildCookRun', f'-project={project}', '-noP4', '-platform=Win64', '-utf8output', '-unattended']
-        with self.locks.compiling(f'the packaged game {self.name}', unreal=True):
-            for configuration in configurations:
-                self.run([*tool, f'-clientconfig={configuration}', '-build', '-skipcook', '-skipstage', '-ubtargs=-WaitMutex -MaxParallelActions=8'], f'build-{configuration}', 40, f'The game does not build as {configuration}')
-        editor = self.engine.root / 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
+        self.build(configurations)
         with self.packaging():
-            script = f"{(paths.REPOSITORY / 'Tools/unreal-packaged-level.py').as_posix()} {(self.project / 'level.json').as_posix()}"
-            self.run([editor, project, '-run=pythonscript', f'-script={script}', '-unattended', '-nopause', '-nosplash', '-nullrhi', '-stdout'], 'level', 20, 'The level was not made')
-            if not (self.project / f"Content/{LEVEL.removeprefix('/Game/')}.umap").is_file():
-                raise PackagingFailed(f'The level was not made. Log: {self.logs}/{self.name}-level.log')
+            self.in_editor(paths.REPOSITORY / 'Tools/unreal-packaged-level.py', self.project / 'level.json', f"{LEVEL.removeprefix('/Game/')}.umap", 'The level was not made')
             for index, configuration in enumerate(configurations):
-                archive = self.options.work / f'{self.name}-{configuration}'
-                files.remove_tree(archive)
-                self.run([*tool, f'-clientconfig={configuration}', '-skipbuild', '-skipcook' if index else '-cook', '-stage', '-pak', '-archive', f'-archivedirectory={archive}', f'-map={LEVEL}'],
-                         f'package-{configuration}', 60, f'The game cannot be packaged as {configuration}')
+                self.cook_and_stage(configuration, LEVEL, cook=index == 0)
                 lists = ''.join(file.read_text(encoding='utf-8', errors='replace') for file in (self.project / 'Saved').rglob('Manifest_*Files*.txt'))
-                (archive / 'files.txt').write_text(lists, encoding='utf-8')
+                (self.archive(configuration) / 'files.txt').write_text(lists, encoding='utf-8')
 
     def play(self, configuration: str) -> tuple[list[float], list[str]]:
         """Starts the game; how much each cell moves, and what is wrong."""
-        archive = self.options.work / f'{self.name}-{configuration}'
+        archive = self.archive(configuration)
         game = archive / 'Windows' / f'{self.name}.exe'
         if not game.is_file():
             raise PackagingFailed(f'There is no game of its own: {game}')

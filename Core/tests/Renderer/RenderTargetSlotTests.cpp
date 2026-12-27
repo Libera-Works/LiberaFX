@@ -64,9 +64,13 @@ bool same(const draw::TargetSlot& slot, const json::Value& expected)
     return equal;
 }
 
+// JSON to records as a host gets them: its tools convert, its game views.
 LiberaResult readC(const std::string& from, LiberaRenderTargetSlot* slots, std::uint32_t capacity, std::uint32_t& count, char (&message)[256])
 {
-    return libera_render_target_slots_read(reinterpret_cast<const std::uint8_t*>(from.data()), from.size(), slots, capacity, &count, message, sizeof message);
+    std::uint8_t block[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES];
+    auto size = count = 0u;
+    const auto result = libera_render_target_slots_convert(reinterpret_cast<const std::uint8_t*>(from.data()), from.size(), block, sizeof block, &size, message, sizeof message);
+    return result == LIBERA_OK ? libera_render_target_slots_view(block, size, slots, capacity, &count, message, sizeof message) : result;
 }
 
 bool same(const draw::TargetSlotView& view, const std::vector<draw::TargetSlot>& slots)
@@ -281,12 +285,11 @@ void cInterface()
     // Not JSON; a cut message; no message; a byte order mark.
     char few[5];
     const auto bad = std::string("[");
-    LIBERAFX_CHECK(libera_render_target_slots_read(reinterpret_cast<const std::uint8_t*>(bad.data()), 1, one, 2, &count, few, sizeof few) == LIBERA_INVALID_ARGUMENT &&
+    std::uint8_t block[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES];
+    auto size = 0u;
+    LIBERAFX_CHECK(libera_render_target_slots_convert(reinterpret_cast<const std::uint8_t*>(bad.data()), 1, block, sizeof block, &size, few, sizeof few) == LIBERA_INVALID_ARGUMENT &&
         !std::strcmp(few, "The "));
-    LIBERAFX_CHECK(libera_render_target_slots_read(reinterpret_cast<const std::uint8_t*>(bad.data()), 1, one, 2, &count, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
-    LIBERAFX_CHECK(libera_render_target_slots_read(nullptr, 5, one, 2, &count, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
-    LIBERAFX_CHECK(libera_render_target_slots_read(nullptr, 0, one, 2, &count, nullptr, 0) == LIBERA_OK && count == 1 &&
-        !std::strcmp(one[0].name, "Distortion"));
+    LIBERAFX_CHECK(libera_render_target_slots_convert(reinterpret_cast<const std::uint8_t*>(bad.data()), 1, block, sizeof block, &size, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
     LIBERAFX_CHECK(readC("\xEF\xBB\xBF" + two, one, 2, count, message) == LIBERA_OK && count == 2);
     // The scale of a slot's texture.
     constexpr auto inf = std::numeric_limits<double>::infinity();

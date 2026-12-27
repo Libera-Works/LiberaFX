@@ -1,13 +1,13 @@
 # The render target slot list as binary data (#589)
 
-Status: design, 2026-12-27. Core and the converter's command line are built (§8, request 1); the engines still read JSON. Decided by the user: a game does not parse JSON while it runs, one basic struct
+Status: built in Core and in the three engines, 2026-12-28 (§8). No game reads the slots as JSON any more. Decided by the user: a game does not parse JSON while it runs, one basic struct
 in Core, the game reads it nearly as it is, and byte order is handled properly (comments in #589). The design is accepted, with the decisions of §7.
 
 It is the pattern for other small project data (globals, project shaders). Not for the packages of effects: those get a design of their own.
 
-## 1. Today
+## 1. Before
 
-One reader in Core, `draw::readTargetSlots` (#574), takes JSON. It runs in the game:
+One reader in Core, `draw::readTargetSlots` (#574), takes JSON. It ran in the game:
 
 | Engine | Where the list comes from | When JSON is parsed |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ One reader in Core, `draw::readTargetSlots` (#574), takes JSON. It runs in the g
 | Godot | `set_slot_definitions(json)`, called by the game | first use, and each call |
 | Own engine | `libera_render_target_slots_read(json)` | each call |
 
-A project that never changed its slots parses `{}` to get the default list.
+A project that never changed its slots parsed `{}` to get the default list.
 
 ## 2. Where it is converted
 
@@ -94,7 +94,7 @@ The default list becomes a constant in Core. A test holds it to `Editor/Assets/R
 | Engine | Conversion | Game |
 | --- | --- | --- |
 | Unity | the importer of `project.lfxsettings` exists (for the globals) and stores the block in the same asset. A file in a Resources folder is used without a call, as the globals are | `SetSlotDefinitions` takes the imported asset, or the bytes. The variant with JSON moves to the editor assembly |
-| Unreal | the path in the settings stays for the editor. It is imported into an asset that the settings refer to; the asset is in memory at game start (§7) | reads the block. `SetLiberaRenderTargetSlots` takes structs already and stays. `ParseLiberaRenderTargetSlots` becomes editor code |
+| Unreal | `project.lfxsettings` is imported into an asset (`ULiberaProjectAsset`), and the settings refer to that asset. The path of the file is in the import data of the asset, for a reimport | loads the asset once, when the engine has started. `SetLiberaRenderTargetSlots` takes structs and stays. `ReadLiberaRenderTargetSlots` reads a block |
 | Godot | the export plugin writes the block; a project setting names the list, as for the globals. A game that runs from the editor converts when it starts, because nothing was exported | `set_slot_definitions` takes a `PackedByteArray` |
 | Own engine | `libera_render_target_slots_convert(json)` in its tools, or `LiberaFxConverter slots` | `libera_render_target_slots_view(bytes)` |
 
@@ -113,8 +113,11 @@ The default list becomes a constant in Core. A test holds it to `Editor/Assets/R
 
 Decided (coordinator, 2026-12-27):
 
-1. **Unreal: an asset that the settings refer to.** It is tried first: how the cooker treats an asset that only a setting refers to, and that it is **in memory when the game starts**. The first play must not load it
-   synchronously. Only if that fails does the plugin stage a file.
+1. **Unreal: an asset that the settings refer to,** not a staged file.
+   - **Cooked:** the editor plugin adds the asset to each cook itself (`UE::Cook::FDelegates::ModifyCook`). The cooker of 5.8 and 5.9 also follows a path that a config file names, but the engine promises that nowhere, and it is
+     silent when the asset is gone. The hook makes that an error of the cook.
+   - **In memory at game start:** the runtime plugin loads it when the engine has started, before the first level. So the first play loads nothing.
+   - **Checked** by `Tools/Check-UnrealPackagedSlots.py`: it packages a very small Shipping game, starts it without a window and reads which slots it found.
 2. **One imported asset for the project,** with the slots and the globals as separate blocks. Each block has its own magic, version and size, so one can change without the other. A reader takes the block with its magic and does not
    look into the others.
 3. **The preview of the editor may go through the same block.** It then draws from what a game gets. It is not needed for the requests below.
@@ -123,10 +126,12 @@ Open: **how much time this saves has not been measured.** The list is small and 
 
 ## 8. Requests
 
+All five are built.
+
 | Nr | What |
 | ---: | --- |
 | 1 | Core: structs, writer, view, default list as a constant, C functions, command line, tests |
 | 2 | Unity |
-| 3 | Unreal, after the trial of §7.1: cooked, and in memory before the first play, in a packaged game |
+| 3 | Unreal: cooked, and in memory before the first play, in a packaged game |
 | 4 | Godot |
 | 5 | The JSON function leaves the C interface of the runtime; `render-targets.md`, `engine-integration.md` and `format-versions.md`, English and Japanese |

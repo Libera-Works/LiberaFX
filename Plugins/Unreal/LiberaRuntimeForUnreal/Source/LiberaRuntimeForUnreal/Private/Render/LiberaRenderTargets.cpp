@@ -2,20 +2,18 @@
 // world's slot bindings (ULiberaRenderTargetSubsystem) and the draw registry the post-process view extension reads.
 #include "Render/LiberaRenderTargets.h"
 
+#include "LiberaProjectAsset.h"
 #include "LiberaRenderTargetRegistry.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "RenderGraphBuilder.h"
 #include "RenderingThread.h"
 #include "SceneView.h"
 #include "TextureResource.h"
 
-#include "liberafx/engine/Renderer/LbRenderTargetSlots.h"
+#include "liberafx/engine/Renderer/LbTargetSlotBlock.h"
 #include <string>
 #include <string_view>
-#include <vector>
 
 static_assert(uint8(ELiberaRenderTargetFormat::RG16F) == uint8(liberafx::draw::SlotFormat::RG16F) &&
     uint8(ELiberaRenderTargetFormat::RGBA8) == uint8(liberafx::draw::SlotFormat::RGBA8), "Core's formats of a slot");
@@ -28,25 +26,24 @@ const TCHAR* Distortion = TEXT("Distortion"); // the slot that the module Distor
 
 TArray<FLiberaRenderTargetSlotDefinition> LoadSlots()
 {
-    auto path = FString{};
-    auto json = FString(TEXT("{}")); // no list: the default slots
+    const auto& setting = GetDefault<ULiberaRenderTargetSettings>()->ProjectAsset;
     auto slots = TArray<FLiberaRenderTargetSlotDefinition>{};
     auto error = FString{};
-    if (const auto* settings = GetDefault<ULiberaRenderTargetSettings>(); settings && !settings->SlotDefinitions.FilePath.IsEmpty())
+    auto block = TConstArrayView<uint8>{}; // no asset: the default slots
+    if (!setting.IsNull())
     {
-        path = settings->SlotDefinitions.FilePath;
-        if (FPaths::IsRelative(path)) path = FPaths::Combine(FPaths::ProjectDir(), path);
-        if (!FFileHelper::LoadFileToString(json, *path))
+        const auto* asset = setting.LoadSynchronous();
+        if (asset) block = asset->GetRenderTargetSlots();
+        if (block.IsEmpty())
         {
-            UE_LOG(LogLiberaRenderTargets, Error, TEXT("Cannot read the render target slot definitions '%s'; no slot is defined."), *path);
+            UE_LOG(LogLiberaRenderTargets, Error, TEXT("%s '%s' (Project Settings > Plugins > Libera Render Targets > Project Asset); no render target "
+                "slot is defined. Import the LIBERA editor's project.lfxsettings and choose the asset there."),
+                asset ? TEXT("There are no render target slots in") : TEXT("There is no asset"), *setting.ToString());
             return slots;
         }
     }
-    if (!ParseLiberaRenderTargetSlots(json, slots, error))
-    {
-        UE_LOG(LogLiberaRenderTargets, Error, TEXT("Invalid render target slot definitions '%s': %s"), *path, *error);
-        slots.Reset();
-    }
+    if (!ReadLiberaRenderTargetSlots(block, slots, error))
+        UE_LOG(LogLiberaRenderTargets, Error, TEXT("The render target slots of '%s' cannot be used: %s Reimport the asset."), *setting.ToString(), *error);
     return slots;
 }
 
@@ -72,20 +69,20 @@ int8 LiberaRenderTargetBlendIndex(const FString& Blend)
     return int8(int32(liberafx::draw::slotBlend(std::string_view(utf8.Get(), utf8.Length()))) - 1);
 }
 
-bool ParseLiberaRenderTargetSlots(const FString& Json, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots, FString& OutError)
+bool ReadLiberaRenderTargetSlots(TConstArrayView<uint8> Block, TArray<FLiberaRenderTargetSlotDefinition>& OutSlots, FString& OutError)
 {
     OutSlots.Reset();
-    const auto utf8 = FTCHARToUTF8(*Json);
-    auto slots = std::vector<liberafx::draw::TargetSlot>{};
+    auto block = liberafx::draw::TargetSlotBlock{};
     auto error = std::string{};
-    if (!liberafx::draw::readTargetSlots(std::string_view(utf8.Get(), utf8.Length()), slots, error))
+    if (!block.load(Block.GetData(), Block.Num(), error))
     {
         OutError = UTF8_TO_TCHAR(error.c_str());
         return false;
     }
     const TCHAR* const blends[] = {TEXT("Add"), TEXT("Max"), TEXT("Alpha"), TEXT("Multiply")};
-    for (const auto& slot : slots)
+    for (auto index = std::size_t{}; index < block.slots().size(); ++index)
     {
+        const auto slot = liberafx::draw::targetSlotOf(block.slots(), index);
         auto& out = OutSlots.AddDefaulted_GetRef();
         out.Name = FName(UTF8_TO_TCHAR(slot.name.c_str()));
         out.Blend = blends[int32(slot.blend) - 1];
@@ -117,6 +114,19 @@ void SetLiberaRenderTargetSlots(TArray<FLiberaRenderTargetSlotDefinition> Slots)
     check(IsInGameThread());
     SlotList() = MoveTemp(Slots);
 }
+
+#if WITH_EDITOR
+void ReloadLiberaRenderTargetSlots()
+{
+    SetLiberaRenderTargetSlots(LoadSlots());
+}
+
+void ULiberaRenderTargetSettings::PostEditChangeProperty(FPropertyChangedEvent& Event)
+{
+    Super::PostEditChangeProperty(Event);
+    if (Event.GetMemberPropertyName() == GET_MEMBER_NAME_CHECKED(ULiberaRenderTargetSettings, ProjectAsset)) ReloadLiberaRenderTargetSlots();
+}
+#endif
 
 // Registry ---------------------------------------------------------------------------------------------------------
 

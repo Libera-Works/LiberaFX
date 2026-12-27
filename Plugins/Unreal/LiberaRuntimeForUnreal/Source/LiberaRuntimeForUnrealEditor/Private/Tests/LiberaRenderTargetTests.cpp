@@ -14,6 +14,9 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableComponent.h"
+#include "HAL/FileManager.h"
+#include "LiberaProjectAsset.h"
+#include "LiberaProjectFactory.h"
 #include "LiberaSpawnableAsset.h"
 #include "Materials/Material.h"
 #include "MaterialShared.h"
@@ -160,6 +163,55 @@ int32 CountOutsideTheView(FIntRect part, int32 size)
     for (const auto& pixel : pixels) count += pixel.R.GetFloat() != 0 || pixel.G.GetFloat() != 1;
     return count;
 }
+
+// #589: project.lfxsettings imported as an asset, named in the settings, reimported, and put into a cook.
+void TestProjectAsset(FAutomationTestBase& test)
+{
+    const auto file = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("LiberaProjectAsset.lfxsettings"));
+    const auto write = [&](const TCHAR* name)
+    {
+        return FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"version\":1,\"renderTargetSlots\":[{\"name\":\"%s\",\"channels\":[{},{},{},{}],"
+            "\"blend\":\"Add\",\"clear\":[0,0,0,0]}]}"), name), *file);
+    };
+    auto* settings = GetMutableDefault<ULiberaRenderTargetSettings>();
+    const auto before = settings->ProjectAsset;
+    const auto slots = GetLiberaRenderTargetSlots();
+    ON_SCOPE_EXIT
+    {
+        settings->ProjectAsset = before;
+        SetLiberaRenderTargetSlots(slots);
+        IFileManager::Get().Delete(*file);
+    };
+    const auto only = [](const TCHAR* name) { return GetLiberaRenderTargetSlots().Num() == 1 && GetLiberaRenderTargetSlots()[0].Name == name; };
+    auto* factory = NewObject<ULiberaProjectFactory>();
+    auto cancelled = false;
+    test.TestTrue(TEXT("Write project settings"), write(TEXT("First")));
+    auto* asset = Cast<ULiberaProjectAsset>(factory->FactoryCreateFile(ULiberaProjectAsset::StaticClass(), CreatePackage(TEXT("/Temp/LiberaProjectAsset")),
+        TEXT("LiberaProjectAsset"), RF_Public | RF_Standalone, file, nullptr, GWarn, cancelled));
+    if (!test.TestNotNull(TEXT("project.lfxsettings is imported"), asset)) return;
+    settings->ProjectAsset = asset;
+    ReloadLiberaRenderTargetSlots();
+    test.TestTrue(TEXT("The slots are those of the asset"), only(TEXT("First")));
+    test.TestTrue(TEXT("Write them again"), write(TEXT("Second")));
+    test.TestTrue(TEXT("The asset is reimported"), factory->Reimport(asset) == EReimportResult::Succeeded);
+    test.TestTrue(TEXT("The slots follow it"), only(TEXT("Second")));
+    asset->ClearFlags(RF_Public | RF_Standalone);
+    asset->MarkAsGarbage();
+
+    auto rules = TArray<UE::Cook::FPackageCookRule>{};
+    settings->ProjectAsset.Reset();
+    CookLiberaProjectAsset(rules);
+    test.TestEqual(TEXT("Without an asset the cook gets nothing"), rules.Num(), 0);
+    settings->ProjectAsset = TSoftObjectPtr<ULiberaProjectAsset>(FSoftObjectPath(TEXT("/Engine/Maps/Entry.Entry"))); // any package that is there
+    CookLiberaProjectAsset(rules);
+    test.TestTrue(TEXT("The cook gets the package of the settings"), rules.Num() == 1 && rules[0].PackageName == TEXT("/Engine/Maps/Entry") &&
+        rules[0].CookRule == UE::Cook::EPackageCookRule::AddToCook);
+    test.AddExpectedError(TEXT("There is no asset '/Game/NoLiberaProject"), EAutomationExpectedErrorFlags::Contains, 2);
+    settings->ProjectAsset = TSoftObjectPtr<ULiberaProjectAsset>(FSoftObjectPath(TEXT("/Game/NoLiberaProject.NoLiberaProject")));
+    CookLiberaProjectAsset(rules);
+    ReloadLiberaRenderTargetSlots();
+    test.TestTrue(TEXT("An asset that is gone gives no slot"), rules.Num() == 1 && GetLiberaRenderTargetSlots().IsEmpty());
+}
 }
 
 bool FLiberaRenderTargetTest::RunTest(const FString&)
@@ -183,31 +235,44 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         TestEqual(*FString::Printf(TEXT("A copy of %d texels reads the part of a view in the middle only"), size),
             CountOutsideTheView(FIntRect(7, 5, 27, 25), size), 0);
     }
-    // The slot list parser: the editor's rules.
+    // The conversion of a slot list by the editor's rules, and what a game reads from it.
     {
         TArray<FLiberaRenderTargetSlotDefinition> slots;
         FString error;
-        TestFalse(TEXT("An unknown blend is rejected"), ParseLiberaRenderTargetSlots(
+        const auto parse = [](const TCHAR* json, TArray<FLiberaRenderTargetSlotDefinition>& out, FString& why)
+        {
+            const auto utf8 = FTCHARToUTF8(json);
+            auto block = TArray<uint8>{};
+            return ConvertLiberaRenderTargetSlots(MakeArrayView(reinterpret_cast<const uint8*>(utf8.Get()), utf8.Length()), block, why) &&
+                ReadLiberaRenderTargetSlots(block, out, why);
+        };
+        TestFalse(TEXT("An unknown blend is rejected"), parse(
             TEXT("[{\"name\":\"Mask\",\"channels\":[{},{},{},{}],\"blend\":\"Subtract\",\"clear\":[0,0,0,0]}]"), slots, error));
         // #129: Multiply and the clear modes.
-        TestTrue(TEXT("Multiply and InUse parse"), ParseLiberaRenderTargetSlots(
+        TestTrue(TEXT("Multiply and InUse parse"), parse(
             TEXT("[{\"name\":\"Fade\",\"channels\":[{},{},{},{}],\"blend\":\"Multiply\",\"clear\":[0,0,0,0],\"clearMode\":\"InUse\"}]"), slots, error) &&
             slots.Num() == 1 && slots[0].Blend == TEXT("Multiply") && slots[0].ClearMode == TEXT("InUse"));
-        TestFalse(TEXT("An unknown clear mode is rejected"), ParseLiberaRenderTargetSlots(
+        TestFalse(TEXT("An unknown clear mode is rejected"), parse(
             TEXT("[{\"name\":\"Mask\",\"channels\":[{},{},{},{}],\"blend\":\"Add\",\"clear\":[0,0,0,0],\"clearMode\":\"Never\"}]"), slots, error));
         TestEqual(TEXT("Blend names map to the pass blends"), int32(LiberaRenderTargetBlendIndex(TEXT("Multiply"))), 3);
-        TestTrue(TEXT("A slot array parses"), ParseLiberaRenderTargetSlots(
+        TestTrue(TEXT("A slot array parses"), parse(
             TEXT("[{\"name\":\"Mask\",\"channels\":[{\"label\":\"m\"},{},{},{}],\"blend\":\"Max\",\"clear\":[0,0,0,1],\"depthTest\":false}]"),
             slots, error) && slots.Num() == 1 && slots[0].UsedChannels == 1 && !slots[0].bDepthTest);
         // #574: a project that never changed its slots has no list in its file: the default slot.
-        TestTrue(TEXT("A project file without a slot list has the default slot"), ParseLiberaRenderTargetSlots(
+        TestTrue(TEXT("A project file without a slot list has the default slot"), parse(
             TEXT("{\"version\":1,\"sharedPointNames\":[]}"), slots, error) && slots.Num() == 1 && slots[0].Name == DistortionSlot &&
             slots[0].Format == ELiberaRenderTargetFormat::RG16F);
         // #216: the editor's project.lfxsettings is a slot list as it is (its renderTargetSlots).
-        TestTrue(TEXT("project.lfxsettings parses"), ParseLiberaRenderTargetSlots(
+        TestTrue(TEXT("project.lfxsettings parses"), parse(
             TEXT("{\"version\":1,\"renderTargetSlots\":[{\"name\":\"Glow\",\"channels\":[{},{},{},{}],\"blend\":\"Add\",\"clear\":[0,0,0,0]}],\"sharedPointNames\":[]}"),
             slots, error) && slots.Num() == 1 && slots[0].Name == TEXT("Glow"));
+        // #589: a game takes no JSON.
+        const uint8 json[] = {'{', '}'};
+        TestFalse(TEXT("A game refuses JSON"), ReadLiberaRenderTargetSlots(json, slots, error));
+        TestTrue(TEXT("and says why"), error.Contains(TEXT("JSON")));
+        TestTrue(TEXT("No bytes give the default slot"), ReadLiberaRenderTargetSlots({}, slots, error) && slots.Num() == 1 && slots[0].Name == DistortionSlot);
     }
+    TestProjectAsset(*this);
     auto* flat = MakeBackground(false);
     auto* pattern = MakeBackground(true);
     // The backgrounds' shaders must be ready before the first capture (else the default material draws).

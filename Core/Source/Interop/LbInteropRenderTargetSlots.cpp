@@ -80,31 +80,6 @@ LiberaResult give(std::size_t size, LiberaRenderTargetSlot* slots, uint32_t capa
 } // namespace interop_render_target_slots_detail
 using namespace interop_render_target_slots_detail;
 
-LiberaResult LIBERA_INTEROP_CALL libera_render_target_slots_read(const uint8_t* json, uint64_t byteCount,
-    LiberaRenderTargetSlot* slots, uint32_t capacity, uint32_t* count, char* message, uint64_t messageCapacity)
-{
-    if (message && messageCapacity) message[0] = '\0';
-    if (!count) return LIBERA_INVALID_ARGUMENT;
-    *count = 0;
-    if (!takes(json, byteCount) || !takes(slots, capacity)) return LIBERA_INVALID_ARGUMENT;
-    try
-    {
-        auto native = std::vector<TargetSlot>{};
-        auto error = std::string{};
-        if (!readTargetSlots(textOf(json, byteCount), native, error))
-        {
-            tell(error, message, messageCapacity);
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        return give(native.size(), slots, capacity, *count, [&](std::size_t index)
-        {
-            const auto& slot = native[index];
-            return Fields{slot.name, static_cast<uint32_t>(slot.blend), static_cast<uint32_t>(slot.format), slot.inUse ? 1u : 0u, slot.depthTest ? 1u : 0u, slot.usedChannels, slot.clear};
-        });
-    }
-    catch (...) { return LIBERA_OUT_OF_MEMORY; }
-}
-
 LiberaResult LIBERA_INTEROP_CALL libera_render_target_slots_convert(const uint8_t* json, uint64_t byteCount,
     uint8_t* block, uint32_t capacity, uint32_t* size, char* message, uint64_t messageCapacity)
 {

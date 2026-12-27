@@ -107,7 +107,7 @@ Open them with **File → Open**, or ask an AI client for
 The trail needs the Distortion slot's **Clear** set to **InUse**. A sample
 cannot change the project's slots, so do it yourself: in the editor
 **Settings** ▸ **Project** ▸ **Render Targets**, and in the engine the slot list it reads
-(Unreal **Slot Definitions**, Unity `project.lfxsettings` in `Resources`, Godot
+(Unreal **Project Asset**, Unity `project.lfxsettings` in `Resources`, Godot
 the same file under **Project Settings File**), with `"clearMode": "InUse"` on the Distortion slot.
 With the default **EveryFrame**, the slot is cleared every frame and only a
 faint haze follows the quad. See the warning about InUse
@@ -204,9 +204,10 @@ your texture each frame, `UnregisterRenderTarget(slot)` stops drawing it,
 **Project Settings** ▸ **Plugins** ▸
 **Libera Render Targets** has two settings:
 
-- **Slot Definitions:** your project's slot list, when it differs from the
-  defaults. Point it at the editor's `project.lfxsettings` (its
-  `renderTargetSlots`), at a `RenderTargets.json` or at a slot array.
+- **Project Asset:** your project's slots, when they differ from the
+  defaults. Import the editor's `project.lfxsettings` into the Content Browser
+  and choose the asset here. Reimport it after a change. The plugin adds it to
+  a packaged game and loads it when the game starts; the game reads no JSON.
 - **Auto Create Default Slots** (on by default): each world binds every slot
   to a texture of the view's size (RG16F when the slot uses only R and G,
   otherwise RGBA16F). This suits samples and prototypes. Turn it off to bind
@@ -222,6 +223,9 @@ Bind slots with the world subsystem **Libera Render Target Subsystem**
   Each view draws the slot at the view's size and copies it into the texture,
   so your materials can read it. With several views it holds the last one.
 - `UnregisterRenderTarget(Slot)`: the slot is skipped.
+- In C++, `SetLiberaRenderTargetSlots` takes a list that comes another way:
+  `ReadLiberaRenderTargetSlots` reads the bytes that `LiberaFxConverter slots`
+  makes.
 - `IsRenderTargetBound`, `GetSlotNames`, and `GetUnboundSlotsInUse` (slots
   that playing effects draw into but nothing is bound to).
 

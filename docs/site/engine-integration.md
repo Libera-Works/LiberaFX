@@ -853,27 +853,23 @@ libera_post_process_merge_modules(entries, used, weights, 6, merged, 16, &on);  
 `weights` holds one number for each module, 1 = unchanged. The numbers and values of the modules are in `Core/Shared/PostProcess/Modules.json`, and the
 shaders in `Core/Shared/Shaders/PostModules`. The place of the blur is already a point on the screen of this camera.
 
-What draws into a [render target slot](render-targets.md) needs a texture for each slot and view. Core reads the list of slots from the
-project's `project.lfxsettings`, from a `RenderTargets.json` or from an array of slots:
+What draws into a [render target slot](render-targets.md) needs a texture for each slot and view. The list of slots is in the
+project's `project.lfxsettings`. A `RenderTargets.json` or an array of slots works too. A game reads no JSON: convert the list when your tools
+import or export, and give the game the block:
 
 ```c
-LiberaRenderTargetSlot slots[LIBERA_RENDER_TARGET_SLOTS]; uint32_t count = 0; char message[256];
+char message[256];
+/* tools; the command line does the same: LiberaFxConverter slots --project project.lfxsettings --output slots.bytes */
+uint8_t block[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES]; uint32_t size = 0;
+libera_render_target_slots_convert(json, byteCount, block, sizeof block, &size, message, sizeof message);
+/* game: without allocating memory */
+LiberaRenderTargetSlot slots[LIBERA_RENDER_TARGET_SLOTS]; uint32_t count = 0;
 slots[0].structSize = sizeof slots[0];
-libera_render_target_slots_read(json, byteCount, slots, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message);
+libera_render_target_slots_view(block, size, slots, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message);
 ```
 
 Each record holds the name, the blend, the clear value and mode, the depth test and a format that is enough for the slot. A file without a
 list gives the default slot, Distortion. A list with a mistake gives `LIBERA_INVALID_ARGUMENT`, and `message` names the slot and the value.
-
-A shipped game does not have to read JSON. Convert the list when your tools import or export, and give the game the block:
-
-```c
-/* tools; the command line does the same: LiberaFxConverter slots --project project.lfxsettings --output slots.bytes */
-uint8_t block[LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES]; uint32_t size = 0;
-libera_render_target_slots_convert(json, byteCount, block, sizeof block, &size, message, sizeof message);
-/* game: the same records, without JSON and without allocating memory */
-libera_render_target_slots_view(block, size, slots, LIBERA_RENDER_TARGET_SLOTS, &count, message, sizeof message);
-```
 
 The block may stand at any address. A block of another version of LIBERA FX is refused: convert the list again.
 
