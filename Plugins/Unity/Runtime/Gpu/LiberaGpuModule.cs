@@ -95,6 +95,11 @@ namespace LiberaFx.Unity
             All[11] = Constraint;
             All[12] = FieldReduce;
             All[13] = FieldGather;
+            All[14] = Topology;
+            All[15] = TopologyCustom;
+            All[16] = TopologyInterpolate;
+            All[17] = TopologyRender;
+            All[18] = TopologySurface;
             All[19] = Metaball;
             All[20] = ParticleBlend;
             All[21] = Reach;

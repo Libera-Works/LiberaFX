@@ -62,19 +62,25 @@ auto packedRule(const TopologyInput& input, std::uint32_t pass) noexcept -> std:
 constexpr auto kLbMostRegisterBytes = std::uint64_t{1024} * 1024 * 1024;
 
 // The registers of a program for so many threads; 0: there is no program, or it needs too much memory.
-auto registersOf(const std::uint8_t* packet, std::uint32_t packetSize, std::uint32_t threads) noexcept -> std::uint32_t
+template <typename Program>
+auto registersOf(const Program& input, std::uint32_t threads) noexcept -> std::uint32_t
 {
-    if (packetSize < 64) return 0;
-    auto registers = std::uint32_t{};
-    std::memcpy(&registers, packet + 16, sizeof registers);
+    auto registers = input.registers;
+    if (registers == 0)
+    {
+        if (input.packetSize < 64) return 0;
+        std::memcpy(&registers, input.packet + 16, sizeof registers);
+    }
     return std::uint64_t{threads} * registers * 4 > kLbMostRegisterBytes ? 0 : registers;
 }
 
-auto programOf(Builder& builder, const std::uint8_t* packet, std::uint32_t packetSize, Module module, std::uint32_t slot) -> std::uint32_t
+template <typename Program>
+auto programOf(Builder& builder, const Program& input, Module module, std::uint32_t slot) -> std::uint32_t
 {
-    const auto program = made(builder, 16, packetSize / 16, module, slot);
-    builder.resources[program].dataOffset = append(builder.data, packet, packetSize);
-    builder.resources[program].dataSize = packetSize;
+    if (input.program != kLbUnbound) return given(builder, input.program, module, slot);
+    const auto program = made(builder, 16, input.packetSize / 16, module, slot);
+    builder.resources[program].dataOffset = append(builder.data, input.packet, input.packetSize);
+    builder.resources[program].dataSize = input.packetSize;
     return program;
 }
 
@@ -98,7 +104,7 @@ void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffe
     std::memcpy(constants.pointRows, input.pointRows, sizeof constants.pointRows);
     if (constants.inputCount) std::memcpy(constants.inputs, custom.inputs, constants.inputCount * sizeof constants.inputs[0]);
     const auto particles = given(builder, buffers.particles, module, 0);
-    const auto program = programOf(builder, custom.packet, custom.packetSize, module, 1);
+    const auto program = programOf(builder, custom, module, 1);
     // Build reads no registers: a frame binds none.
     const auto values = step ? made(builder, 4, input.capacity * registers, module, 2) : kLbUnbound;
     const auto ranks = given(builder, buffers.ranks, module, 3), outputs = given(builder, buffers.outputs, module, 4);
@@ -189,7 +195,7 @@ auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes
 
 auto customTopologyRegisters(const TopologyInput& input) noexcept -> std::uint32_t
 {
-    return input.rule == CustomRule ? registersOf(input.custom.packet, input.custom.packetSize, input.capacity) : 0;
+    return input.rule == CustomRule ? registersOf(input.custom, input.capacity) : 0;
 }
 
 void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers)
@@ -226,7 +232,7 @@ void addTopologyFrame(Builder& builder, const LiberaTopologyComputeFrame& frame,
 
 auto topologyRenders(const TopologyRenderInput& input) noexcept -> bool
 {
-    return input.pointCapacity != 0 && registersOf(input.packet, input.packetSize, input.pointCapacity) != 0;
+    return input.pointCapacity != 0 && registersOf(input, input.pointCapacity) != 0;
 }
 
 void addTopologyRender(Builder& builder, const TopologyRenderInput& input, std::uint32_t points, std::uint32_t counters)
@@ -238,10 +244,10 @@ void addTopologyRender(Builder& builder, const TopologyRenderInput& input, std::
     std::memcpy(constants.view, input.view, sizeof constants.view);
     std::memcpy(constants.projection, input.projection, sizeof constants.projection);
     const auto rows = given(builder, points, module, 0), counted = given(builder, counters, module, 1);
-    const auto program = programOf(builder, input.packet, input.packetSize, module, 2);
-    const auto registers = made(builder, 4, input.pointCapacity * registersOf(input.packet, input.packetSize, input.pointCapacity), module, 3);
+    const auto program = programOf(builder, input, module, 2);
+    const auto registers = made(builder, 4, input.pointCapacity * registersOf(input, input.pointCapacity), module, 3);
     const auto outputs = made(builder, 4, input.pointCapacity * input.outputStride, module, 4);
-    builder.resources[outputs].clear = 1;
+    // Not cleared: Measure and a program that writes every float of a row (gpu::payload refuses others) come before each read.
     const auto bound = bind(builder, {rows, counted, program, registers, outputs});
     const auto data = append(builder.data, &constants, sizeof constants);
     for (auto kernel = 0u; kernel < 3; ++kernel) // Measure, Evaluate, Frame

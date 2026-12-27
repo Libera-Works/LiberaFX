@@ -323,6 +323,62 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.pointSetCount = inputs.installCount = inputs.constraintCount = inputs.reduceCount = inputs.gatherCount = 0;
 
+    // A ribbon of two pieces a link, its Render Graph and its surface; then a Custom Topology without its program's registers.
+    auto topology = LiberaGpuWorkTopology{};
+    topology.structSize = sizeof topology;
+    topology.capacity = 200;
+    topology.builtCapacity = 1000;
+    topology.rule = 1;
+    topology.trailPoints = 4;
+    topology.subdivisions = 2;
+    topology.valueRows = 1;
+    topology.width = 3;
+    topology.toEffect[5] = 7;
+    auto sizes = LiberaGpuWorkTopologySizes{sizeof(LiberaGpuWorkTopologySizes)};
+    LIBERAFX_CHECK(libera_gpu_work_topology_sizes(&topology, &sizes) == LIBERA_OK && sizes.history == 200 * 4 * 4 && sizes.meta == 200 &&
+        sizes.points == 4000 && sizes.drawnPoints == 8000 && sizes.drawnCounters == 8 && sizes.starts == 1000 && sizes.outputs == 0);
+    auto evaluated = LiberaGpuWorkTopologyRender{};
+    evaluated.structSize = sizeof evaluated;
+    evaluated.program = 20;
+    evaluated.registers = 6;
+    evaluated.pointCapacity = 2000;
+    evaluated.outputStride = 12;
+    evaluated.view[6] = 5;
+    auto surface = LiberaGpuWorkTopologySurface{};
+    surface.structSize = sizeof surface;
+    surface.maxVertices = 1200;
+    surface.simToHost[3] = 9;
+    inputs.topologyCount = inputs.topologyRenderCount = inputs.topologySurfaceCount = 1;
+    inputs.topologies = &topology;
+    inputs.topologyRenders = &evaluated;
+    inputs.topologySurfaces = &surface;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 2 + 4 + 3 + 1);
+    const auto real = [&](const LiberaGpuWorkDispatch& dispatch, std::uint32_t index) {
+        auto value = 0.0f;
+        std::memcpy(&value, list.data + dispatch.constants + index * 4, 4);
+        return value;
+    };
+    LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY && list.dispatches[1].kernel == 4 && real(list.dispatches[1], 14) == 3);
+    LIBERAFX_CHECK(list.dispatches[2].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE && word(list.dispatches[2], 1) == 2000);
+    LIBERAFX_CHECK(list.dispatches[6].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER && real(list.dispatches[6], 10) == 5 &&
+        list.resources[list.bindings[list.dispatches[6].bindings + 2]].external == 20 && list.resources[list.bindings[list.dispatches[6].bindings + 3]].count == 12000);
+    LIBERAFX_CHECK(list.dispatches[9].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE && real(list.dispatches[9], 12) == 9 && list.resources[surface.vertices].count == 1200);
+    surface.maxVertices = 7;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    inputs.topologyRenderCount = inputs.topologySurfaceCount = 0;
+    topology.rule = 7;
+    topology.subdivisions = 1;
+    topology.customProgram = 21;
+    topology.customRegisters = 5;
+    topology.customStride = 6;
+    topology.stage = LIBERA_GPU_WORK_TOPOLOGY_STEP;
+    LIBERAFX_CHECK(libera_gpu_work_topology_sizes(&topology, &sizes) == LIBERA_OK && sizes.ranks == 401 && sizes.outputs == 1200 && sizes.drawnPoints == 0);
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 2 && list.dispatches[1].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM &&
+        list.resources[list.bindings[list.dispatches[1].bindings + 1]].external == 21 && list.resources[list.bindings[list.dispatches[1].bindings + 2]].count == 1000);
+    topology.customInputCount = 1;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    inputs.topologyCount = 0;
+
     // Nothing asked for, and errors: an empty list.
     inputs.sortCount = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 0 && list.resourceCount == 0);

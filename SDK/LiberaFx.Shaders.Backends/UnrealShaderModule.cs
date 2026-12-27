@@ -41,7 +41,7 @@ internal static class UnrealShaderModule
                 _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers only, not {resource.Kind} '{resource.Name}'.")
             });
         var copies = new StringBuilder();
-        var (constants, size) = ShaderModuleLayout.Of(module, matrices: true);
+        var (constants, size) = ShaderModuleLayout.Of(module);
         foreach (var constant in constants)
         {
             var type = constant.Type switch

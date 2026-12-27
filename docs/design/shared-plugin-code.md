@@ -233,12 +233,12 @@ frames (§2.5) are gone from its middle.
 
 **On lists in Unity and Godot:** the sort; the Render Graph, instances and material parameters of sprites and models, from the GPU and from the CPU, alone and in batches; the metaball surface; the mix of particles
 between two steps; the boxes of draws and ribbons; the reach of CPU instances; Point Set sources and their installs; the constraint solver; particles as sources of
-World Fields and Particle Fields. In Godot the solver runs inside the compute list of the step: the executor takes an open list and refuses one that brings contents. A clear of a few words is an upload in Unity, which refuses a larger one; read-backs stay with the plugins.
+World Fields and Particle Fields; the strips between particles with the Render Graph and the surface of ribbons. In Godot the solver runs inside the compute list of the step: the executor takes an open list and refuses one that brings contents. A clear of a few words is an upload in Unity, which refuses a larger one; read-backs stay with the plugins.
 
 ### 3.4 The list in C, in Unity and in Godot
 
 **C ABI** (`liberafx/GpuWork.h`, open to change until the release candidate). One maker (`libera_gpu_work_create`) and one call a frame or camera, `libera_gpu_work_make`: in go the
-arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters, metaballs, blends, boxes and reaches, and of a step the Point Set sources, constraint passes and Field sources), out comes one list for all of them.
+arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters, metaballs, blends, boxes and reaches, and of a step the Point Set sources, constraint passes, Field sources and topologies), out comes one list for all of them.
 A sort, instances and parameters name the graph whose rows they read (`LIBERA_GPU_WORK_ROWS_OF`), instances and parameters their sort by its index; without one the slots are drawn as they are. A later feature is one more array in the inputs. The maker keeps its
 memory, so a frame like the one before allocates nothing, in Core and in C#.
 
@@ -257,7 +257,7 @@ Godot keep a set for each renderer: made at the size first asked for, made again
 Direct dispatches do not do for a list that has to run inside a render pass or on the asynchronous queue. There the executor gets a `CommandBuffer` from its caller, as a second target of the same code. Nothing needs it yet, so it is not built.
 
 **Godot.** One compute list on the `RenderingDevice` for each work list. Constants up to 128 bytes are push constants, larger ones a uniform buffer, as the shader SDK declares them. A barrier follows each dispatch whose results the
-next step reads, so one after each step. A uniform set is kept while its buffers are the same. **Compatibility** has no compute device: no list is asked for, nothing changes there.
+next step reads, so one after each step, and one where the module changes: each module of a list counts its own steps. A uniform set is kept while its buffers are the same. **Compatibility** has no compute device: no list is asked for, nothing changes there.
 
 ## 4. Order
 

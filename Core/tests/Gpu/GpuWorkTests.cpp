@@ -538,7 +538,7 @@ int main()
         const auto& frame = list.dispatches[2];
         LIBERAFX_CHECK(word(list, frame, 0) == 130 && word(list, frame, 1) == 12 && number(frame, 2) == 1.5f && word(list, frame, 3) == 2 && number(frame, 4 + 14) == 8);
         LIBERAFX_CHECK(number(frame, 21) == 9 && number(frame, 25) == 0.5f && word(list, frame, 26) == 4);
-        LIBERAFX_CHECK(list.resources[list.bindings[frame.bindings + 3]].count == 650 && list.resources[list.bindings[frame.bindings + 4]].clear == 1);
+        LIBERAFX_CHECK(list.resources[list.bindings[frame.bindings + 3]].count == 650 && list.resources[list.bindings[frame.bindings + 4]].clear == 0);
         auto surface = work::TopologySurfaceInput{};
         surface.crossRibbon = 1;
         surface.segmentCapacity = 77;

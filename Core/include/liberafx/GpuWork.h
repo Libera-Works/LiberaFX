@@ -29,6 +29,8 @@ enum {
     LIBERA_GPU_WORK_MODULE_POINT_SET_INSTALL = 8,
     LIBERA_GPU_WORK_MODULE_DRAW_BOX = 9, LIBERA_GPU_WORK_MODULE_STRIP_BOX = 10,
     LIBERA_GPU_WORK_MODULE_CONSTRAINT = 11, LIBERA_GPU_WORK_MODULE_FIELD_REDUCE = 12, LIBERA_GPU_WORK_MODULE_FIELD_GATHER = 13,
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY = 14, LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM = 15, LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE = 16,
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER = 17, LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE = 18,
     LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21
 };
 
@@ -238,6 +240,74 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkInstall {
     uint32_t regionWords;
 } LiberaGpuWorkInstall;
 
+/* What the kernels of a topology run: a whole step; or, with a fixed step (#277), Step after each step and Frame once for each drawn frame. */
+enum { LIBERA_GPU_WORK_TOPOLOGY_ALL = 0, LIBERA_GPU_WORK_TOPOLOGY_STEP = 1, LIBERA_GPU_WORK_TOPOLOGY_FRAME = 2 };
+
+/* The strips between particles (#82, #409): the settings of LiberaGpuTopologyInfo with the values of this step, and the buffers of
+   LiberaGpuWorkTopologySizes. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkTopology {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t stage;                    /* LIBERA_GPU_WORK_TOPOLOGY_... */
+    uint32_t capacity;                 /* particles */
+    uint32_t builtCapacity;            /* the most points that the rule makes */
+    uint32_t reset;                    /* 1: history and meta are new */
+    uint32_t rule, metric, falloff, aggregate, passes, includeSelf, links, trailPoints, maxNeighbors;
+    uint32_t subdivisions, curve;      /* 1 or more: the pieces of a link (Interpolate) */
+    uint32_t crossRibbon, loop, valueRows, uvMode;
+    /* External. drawn: the particles that the points show. pointRows: the rows of toEffect, then the surface of rule 9. counters are all zero
+       before a step, and the first two before a frame. */
+    uint32_t particles, drawn, pointRows, history, meta, points, segments, counters;
+    uint32_t drawnPoints, drawnSegments, drawnCounters, starts; /* subdivisions above 1: the set that is drawn, else UNBOUND */
+    uint32_t ranks, outputs;           /* rule 7, as the rest of these lines; else UNBOUND */
+    uint32_t customProgram;            /* external: the words of the rule graph's packet */
+    uint32_t customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
+    uint32_t customInputCount;         /* at most 32 */
+    float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width;
+    float radius, maxDistance, blendWeight, filterLength;
+    float uv[4], tint[4], center[3];
+    float toEffect[12];                /* 3 x 4 row-major: simulation space to effect world */
+    const float* customInputs;         /* four each */
+} LiberaGpuWorkTopology;
+
+/* The elements of a topology's buffers: history and points float4, meta uint4, the rest words. 0: there is no such buffer. The draw arguments
+   are words 4 to 7 of the counters that are drawn. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkTopologySizes {
+    uint32_t structSize;
+    uint32_t history, meta, points, segments, counters;
+    uint32_t drawnPoints, drawnSegments, drawnCounters, starts;
+    uint32_t ranks, outputs;           /* 0 with rule 7: its registers need more than 1 GiB, and it does not run */
+} LiberaGpuWorkTopologySizes;
+
+/* The Render Graph of a ribbon for one camera, evaluated in place (#128). They come after all topologies. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkTopologyRender {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t points, counters;         /* external: the points that were built, or a camera's copy of them */
+    uint32_t program, registers;       /* external: the words of the packet; the registers of a point */
+    uint32_t pointCapacity, outputStride;
+    uint32_t qualityTier;              /* tier + 1; 0: not given */
+    uint32_t curvePieces;              /* subdivisions with Catmull-Rom, else 1 */
+    float time, finishTime, finishProgress;
+    float view[16];                    /* as in LiberaGpuWorkGraph */
+    float projection[4];
+} LiberaGpuWorkTopologyRender;
+
+/* The strips as triangles that face a camera (#181). They come after all metaballs. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkTopologySurface {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t points, segments, counters; /* external: what is drawn */
+    uint32_t segmentCapacity;
+    uint32_t facing, crossRibbon, curvePieces;
+    uint32_t maxVertices;              /* a multiple of 6 */
+    float widthToHost;
+    float simToHost[16];               /* 4 x 4 row-major, for column vectors */
+    float camera[4];                   /* w 1: its place, w 0: the direction to it */
+    float up[3];
+    uint32_t vertices, drawArgs;       /* out: as in LiberaGpuWorkMetaballs */
+} LiberaGpuWorkTopologySurface;
+
 /* A built topology whose segments are links of a Constraint. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkLinks {
     uint32_t points, segments, counters; /* external */
@@ -293,8 +363,8 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
     uint32_t cells;                    /* out: the resource with four words a cell to read back; UNBOUND: no particles */
 } LiberaGpuWorkFieldGather;
 
-/* Everything that the engine asks for in one call. The first five kinds belong to a step of the particles and come first in the list, in this order:
-   point sets, installs, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
+/* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
+   point sets, installs, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
@@ -317,7 +387,16 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t reduceCount, gatherCount;
     const LiberaGpuWorkFieldReduce* reduces;
     LiberaGpuWorkFieldGather* gathers;
+    uint32_t topologyCount, topologyRenderCount;
+    const LiberaGpuWorkTopology* topologies;
+    const LiberaGpuWorkTopologyRender* topologyRenders;
+    uint32_t topologySurfaceCount;
+    LiberaGpuWorkTopologySurface* topologySurfaces;
 } LiberaGpuWorkInputs;
+
+/* Of the record only what decides the sizes is read: no buffers and no values of the step. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_sizes(const LiberaGpuWorkTopology* topology,
+    LiberaGpuWorkTopologySizes* outSizes);
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork);

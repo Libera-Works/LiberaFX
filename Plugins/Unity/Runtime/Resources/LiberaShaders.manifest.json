@@ -2039,6 +2039,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyCustom.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuTopologyCustomModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -2250,6 +2253,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyInterpolate.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuTopologyInterpolateModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "BuiltPoints",
@@ -2328,6 +2334,9 @@
       "moduleVersion": 6,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyRender.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuTopologyRenderModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Points",
@@ -2406,6 +2415,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologySurface.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuTopologySurfaceModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Points",
@@ -2484,6 +2496,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopology.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuTopologyModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",

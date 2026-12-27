@@ -328,6 +328,8 @@ struct CustomTopologyInput { // rule 7
     std::uint32_t packetSize = 0, outputStride = 0, linkTo = 0, width = 0, color = 0, wrap = 0;
     std::uint32_t inputCount = 0;         // at most kLbTopologyInputs of them count
     const float* inputs = nullptr;        // four each
+    // External: a buffer that holds the packet; without one the list brings it. registers: of the program, for a particle; 0: read from the packet.
+    std::uint32_t program = kLbUnbound, registers = 0;
 };
 // The settings of gpu::TopologyDraw with the values of this step.
 struct TopologyInput {
@@ -378,6 +380,7 @@ struct TopologyRenderInput {
     float time = 0, finishTime = 0, finishProgress = 0;
     float view[4][4] = {};                // effect world to camera
     float projection[4] = {};
+    std::uint32_t program = kLbUnbound, registers = 0; // as in CustomTopologyInput
 };
 // Whether the ribbon has a Render Graph that can run.
 LIBERA_RUNTIME_CORE_API auto topologyRenders(const TopologyRenderInput& input) noexcept -> bool;

@@ -8,8 +8,7 @@ internal static class ShaderModuleLayout
 {
     internal readonly record struct Constant(string Name, string Type, int ArrayLength, int Offset, int Bytes);
 
-    /// <summary>matrices: the caller's executor sets a float4x4, too; for the others it is an error.</summary>
-    public static (IReadOnlyList<Constant> Constants, int Size) Of(ShaderModule module, bool matrices = false)
+    public static (IReadOnlyList<Constant> Constants, int Size) Of(ShaderModule module)
     {
         var constants = new List<Constant>();
         var at = 0;
@@ -19,7 +18,7 @@ internal static class ShaderModuleLayout
             {
                 "uint" or "int" or "float" => 4,
                 "uint4" or "int4" or "float4" => 16,
-                "float4x4" when matrices => 64,
+                "float4x4" => 64, // the rows of the matrix for row vectors
                 _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath does not know the type of constant '{constant.Name}', {constant.Type}.")
             };
             if (constant.ArrayLength > 0 && size < 16)

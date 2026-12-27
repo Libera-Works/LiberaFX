@@ -51,6 +51,11 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_CONSTRAINT == static_cast<int>(work::Module::Constraint) &&
     LIBERA_GPU_WORK_MODULE_FIELD_REDUCE == static_cast<int>(work::Module::FieldReduce) &&
     LIBERA_GPU_WORK_MODULE_FIELD_GATHER == static_cast<int>(work::Module::FieldGather) &&
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY == static_cast<int>(work::Module::Topology) &&
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM == static_cast<int>(work::Module::TopologyCustom) &&
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE == static_cast<int>(work::Module::TopologyInterpolate) &&
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER == static_cast<int>(work::Module::TopologyRender) &&
+    LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE == static_cast<int>(work::Module::TopologySurface) &&
     LIBERA_GPU_WORK_MODULE_DRAW_BOX == static_cast<int>(work::Module::DrawBox) &&
     LIBERA_GPU_WORK_MODULE_STRIP_BOX == static_cast<int>(work::Module::StripBox) &&
     LIBERA_GPU_WORK_MODULE_METABALL == static_cast<int>(work::Module::Metaball) &&
@@ -329,6 +334,122 @@ void addGather(work::Builder& builder, LiberaGpuWorkFieldGather& item)
     item.cells = work::addFieldGather(builder, input, item.particles, item.customData);
 }
 
+auto topologyInput(const LiberaGpuWorkTopology& item) -> work::TopologyInput
+{
+    auto input = work::TopologyInput{};
+    input.stage = static_cast<work::TopologyStage>(item.stage);
+    input.capacity = item.capacity;
+    input.builtCapacity = item.builtCapacity;
+    input.reset = item.reset;
+    input.rule = item.rule;
+    input.metric = item.metric;
+    input.falloff = item.falloff;
+    input.aggregate = item.aggregate;
+    input.passes = item.passes;
+    input.includeSelf = item.includeSelf;
+    input.links = item.links;
+    input.trailPoints = item.trailPoints;
+    input.maxNeighbors = item.maxNeighbors;
+    input.subdivisions = item.subdivisions;
+    input.curve = item.curve;
+    input.crossRibbon = item.crossRibbon;
+    input.loop = item.loop;
+    input.valueRows = item.valueRows;
+    input.uvMode = item.uvMode;
+    input.time = item.time;
+    input.maxAge = item.maxAge;
+    input.minDistance = item.minDistance;
+    input.maxSegment = item.maxSegment;
+    input.maxLength = item.maxLength;
+    input.tailWidth = item.tailWidth;
+    input.tailAlpha = item.tailAlpha;
+    input.width = item.width;
+    input.radius = item.radius;
+    input.maxDistance = item.maxDistance;
+    input.blendWeight = item.blendWeight;
+    input.filterLength = item.filterLength;
+    std::copy_n(item.uv, 4, input.uv);
+    std::copy_n(item.tint, 4, input.tint);
+    std::copy_n(item.center, 3, input.center);
+    static_assert(sizeof input.pointRows == sizeof item.toEffect);
+    std::memcpy(input.pointRows, item.toEffect, sizeof input.pointRows);
+    input.custom.program = item.customProgram;
+    input.custom.registers = item.customRegisters;
+    input.custom.outputStride = item.customStride;
+    input.custom.linkTo = item.customLinkTo;
+    input.custom.width = item.customWidth;
+    input.custom.color = item.customColor;
+    input.custom.wrap = item.customWrap;
+    input.custom.inputCount = item.customInputCount;
+    input.custom.inputs = item.customInputs;
+    return input;
+}
+
+void addTopology(work::Builder& builder, const LiberaGpuWorkTopology& item)
+{
+    auto buffers = work::TopologyBuffers{};
+    buffers.particles = item.particles;
+    buffers.drawn = item.drawn;
+    buffers.pointRows = item.pointRows;
+    buffers.history = item.history;
+    buffers.meta = item.meta;
+    buffers.points = item.points;
+    buffers.segments = item.segments;
+    buffers.counters = item.counters;
+    buffers.drawnPoints = item.drawnPoints;
+    buffers.drawnSegments = item.drawnSegments;
+    buffers.drawnCounters = item.drawnCounters;
+    buffers.starts = item.starts;
+    buffers.ranks = item.ranks;
+    buffers.outputs = item.outputs;
+    builder.owner = item.owner;
+    work::addTopology(builder, topologyInput(item), buffers);
+}
+
+void addTopologyRender(work::Builder& builder, const LiberaGpuWorkTopologyRender& item)
+{
+    auto input = work::TopologyRenderInput{};
+    input.pointCapacity = item.pointCapacity;
+    input.outputStride = item.outputStride;
+    input.qualityTier = item.qualityTier;
+    input.curvePieces = item.curvePieces;
+    input.program = item.program;
+    input.registers = item.registers;
+    input.time = item.time;
+    input.finishTime = item.finishTime;
+    input.finishProgress = item.finishProgress;
+    static_assert(sizeof input.view == sizeof item.view);
+    std::memcpy(input.view, item.view, sizeof input.view);
+    std::copy_n(item.projection, 4, input.projection);
+    builder.owner = item.owner;
+    work::addTopologyRender(builder, input, item.points, item.counters);
+}
+
+void addTopologySurface(work::Builder& builder, LiberaGpuWorkTopologySurface& item)
+{
+    auto input = work::TopologySurfaceInput{};
+    input.facing = item.facing;
+    input.crossRibbon = item.crossRibbon;
+    input.curvePieces = item.curvePieces;
+    input.segmentCapacity = item.segmentCapacity;
+    input.maxVertices = item.maxVertices;
+    input.widthToHost = item.widthToHost;
+    static_assert(sizeof input.simToHost == sizeof item.simToHost);
+    std::memcpy(input.simToHost, item.simToHost, sizeof input.simToHost);
+    std::copy_n(item.camera, 4, input.camera);
+    std::copy_n(item.up, 3, input.up);
+    builder.owner = item.owner;
+    const auto made = work::addTopologySurface(builder, input, item.points, item.segments, item.counters);
+    item.vertices = made.vertices;
+    item.drawArgs = made.drawArgs;
+}
+
+bool topologyReadable(const LiberaGpuWorkTopology& item)
+{
+    return item.structSize == sizeof item && item.stage <= LIBERA_GPU_WORK_TOPOLOGY_FRAME && item.subdivisions != 0 &&
+        (item.customInputCount == 0 || item.customInputs) && item.customInputCount <= work::kLbTopologyInputs;
+}
+
 // What belongs to a step of the particles.
 void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
 {
@@ -339,6 +460,8 @@ void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
         builder.owner = item.owner;
         work::addPointSetInstall(builder, item.set, item.regionWords, item.region, item.worldFields);
     }
+    for (auto index = 0u; index < inputs.topologyCount; ++index) addTopology(builder, inputs.topologies[index]);
+    for (auto index = 0u; index < inputs.topologyRenderCount; ++index) addTopologyRender(builder, inputs.topologyRenders[index]);
     for (auto index = 0u; index < inputs.constraintCount; ++index) addConstraint(builder, inputs.constraints[index]);
     for (auto index = 0u; index < inputs.reduceCount; ++index)
     {
@@ -366,8 +489,16 @@ bool sized(const Item* items, std::uint32_t count)
 bool stepReadable(const LiberaGpuWorkInputs& inputs)
 {
     if (!sized(inputs.pointSets, inputs.pointSetCount) || !sized(inputs.installs, inputs.installCount) ||
-        !sized(inputs.constraints, inputs.constraintCount) || !sized(inputs.reduces, inputs.reduceCount) || !sized(inputs.gathers, inputs.gatherCount))
+        !sized(inputs.constraints, inputs.constraintCount) || !sized(inputs.reduces, inputs.reduceCount) || !sized(inputs.gathers, inputs.gatherCount) ||
+        !sized(inputs.topologies, inputs.topologyCount) || !sized(inputs.topologyRenders, inputs.topologyRenderCount) ||
+        !sized(inputs.topologySurfaces, inputs.topologySurfaceCount))
         return false;
+    for (auto index = 0u; index < inputs.topologyCount; ++index)
+        if (!topologyReadable(inputs.topologies[index])) return false;
+    for (auto index = 0u; index < inputs.topologyRenderCount; ++index)
+        if (inputs.topologyRenders[index].registers == 0 || inputs.topologyRenders[index].outputStride == 0) return false;
+    for (auto index = 0u; index < inputs.topologySurfaceCount; ++index)
+        if (inputs.topologySurfaces[index].maxVertices % 6 != 0) return false;
     for (auto index = 0u; index < inputs.constraintCount; ++index)
     {
         const auto& item = inputs.constraints[index];
@@ -417,6 +548,17 @@ bool rowsKnown(const LiberaGpuWorkInputs& inputs, bool made)
 
 } // namespace interop_gpu_work_detail
 using namespace interop_gpu_work_detail;
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_sizes(const LiberaGpuWorkTopology* topology, LiberaGpuWorkTopologySizes* outSizes)
+{
+    if (!topology || !outSizes || outSizes->structSize != sizeof(LiberaGpuWorkTopologySizes) || topology->structSize != sizeof(LiberaGpuWorkTopology) ||
+        topology->subdivisions == 0)
+        return LIBERA_INVALID_ARGUMENT;
+    const auto sizes = work::topologySizes(topologyInput(*topology));
+    *outSizes = {sizeof(LiberaGpuWorkTopologySizes), sizes.history, sizes.meta, sizes.points, sizes.segments, sizes.counters, sizes.drawnPoints,
+        sizes.drawnSegments, sizes.drawnCounters, sizes.starts, sizes.ranks, sizes.outputs};
+    return LIBERA_OK;
+}
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork)
 {
@@ -475,6 +617,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         for (auto index = 0u; index < inputs->parametersCount; ++index)
             if (!addParameters(*builder, *inputs, inputs->parameters[index])) return LIBERA_INVALID_ARGUMENT;
         for (auto index = 0u; index < inputs->metaballsCount; ++index) addMetaballs(*builder, *inputs, inputs->metaballs[index]);
+        for (auto index = 0u; index < inputs->topologySurfaceCount; ++index) addTopologySurface(*builder, inputs->topologySurfaces[index]);
         for (auto index = 0u; index < inputs->boxCount; ++index) addBox(*builder, inputs->boxes[index]);
         for (auto index = 0u; index < inputs->reachCount; ++index) addReach(*builder, *inputs, inputs->reaches[index]);
     }

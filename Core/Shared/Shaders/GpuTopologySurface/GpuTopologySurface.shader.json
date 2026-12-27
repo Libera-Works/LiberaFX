@@ -41,8 +41,10 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuTopologySurface.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologySurfaceModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaGpuTopologySurface.compute" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologySurface.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologySurface" }
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopologySurface.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuTopologySurfaceModule.generated.cs" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologySurface.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuTopologySurfaceModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologySurface" }
       }
     }
   }

@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
         internal ComputeBuffer DrawnSlots { get; set; }
         /// <summary>The material parameters: the draw's blocks, a float4 each, of every instance.</summary>
         internal ComputeBuffer Parameters { get; set; }
-        /// <summary>Metaballs: 64 bytes a vertex, and four words with the number of vertices first.</summary>
+        /// <summary>Metaballs and the surfaces of ribbons: 64 bytes a vertex, and four words with the number of vertices first.</summary>
         internal ComputeBuffer Vertices { get; set; }
         internal ComputeBuffer DrawArgs { get; set; }
         /// <summary>What AddBox or AddReach measured, or the grid of AddGather, to read back.</summary>
@@ -90,6 +90,10 @@ namespace LiberaFx.Unity
         static NativeGpuWorkLinks[] links = new NativeGpuWorkLinks[4]; // of all constraints, one after the other
         static NativeGpuWorkFieldReduce[] reduces = new NativeGpuWorkFieldReduce[4];
         static NativeGpuWorkFieldGather[] gathers = new NativeGpuWorkFieldGather[4];
+        static NativeGpuWorkTopology[] topologies = new NativeGpuWorkTopology[4];
+        static Vector4[] topologyInputs = new Vector4[32]; // of all custom topologies, one after the other
+        static NativeGpuWorkTopologyRender[] topologyRenders = new NativeGpuWorkTopologyRender[4];
+        static NativeGpuWorkTopologySurface[] topologySurfaces = new NativeGpuWorkTopologySurface[4];
         static readonly uint[] zeros = new uint[64];
         static NativeMaterialParameterBlock[] blocks = new NativeMaterialParameterBlock[64]; // of all parameters, one after the other
         static LiberaGpuKeptBuffers[] owners = new LiberaGpuKeptBuffers[16];
@@ -108,7 +112,8 @@ namespace LiberaFx.Unity
         static AnyBuffer[] given = new AnyBuffer[64], buffers = new AnyBuffer[64];
         static uint[] values;
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
-            reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount;
+            reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
+            topologyCount, topologyInputCount, topologyRenderCount, topologySurfaceCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -364,6 +369,57 @@ namespace LiberaFx.Unity
             return ref item;
         }
 
+        /// <summary>How large the buffers of a topology are.</summary>
+        internal static NativeGpuWorkTopologySizes TopologySizes(NativeGpuWorkTopology topology)
+        {
+            topology.structSize = (uint)sizeof(NativeGpuWorkTopology);
+            var sizes = new NativeGpuWorkTopologySizes { structSize = (uint)sizeof(NativeGpuWorkTopologySizes) };
+            Require(NativeGpuWork.libera_gpu_work_topology_sizes(&topology, &sizes));
+            return sizes;
+        }
+
+        /// <summary>Asks for the strips between particles: the settings and values, to which the caller then gives the buffers.</summary>
+        internal static ref NativeGpuWorkTopology AddTopology(LiberaGpuKeptBuffers kept, in NativeGpuWorkTopology settings, Vector4[] customInputs)
+        {
+            ref var item = ref Next(ref topologies, ref topologyCount);
+            item = settings;
+            item.structSize = (uint)sizeof(NativeGpuWorkTopology);
+            item.owner = Owner(kept);
+            item.drawnPoints = item.drawnSegments = item.drawnCounters = item.starts = item.ranks = item.outputs = item.customProgram = NativeGpuWork.Unbound;
+            var inputs = (int)item.customInputCount;
+            while (topologyInputCount + inputs > topologyInputs.Length) Array.Resize(ref topologyInputs, topologyInputs.Length * 2);
+            if (inputs != 0) Array.Copy(customInputs, 0, topologyInputs, topologyInputCount, inputs);
+            topologyInputCount += inputs;
+            return ref item;
+        }
+
+        /// <summary>Asks for the Render Graph of a ribbon's points, evaluated in place. The caller fills the rest of the record.</summary>
+        internal static ref NativeGpuWorkTopologyRender AddTopologyRender(LiberaGpuKeptBuffers kept, GraphicsBuffer points, GraphicsBuffer counters,
+            GraphicsBuffer program)
+        {
+            ref var item = ref Next(ref topologyRenders, ref topologyRenderCount);
+            item = new NativeGpuWorkTopologyRender
+            {
+                structSize = (uint)sizeof(NativeGpuWorkTopologyRender), owner = Owner(kept), points = Give(points), counters = Give(counters),
+                program = Give(program)
+            };
+            return ref item;
+        }
+
+        /// <summary>Asks for a ribbon's strips as triangles. The caller fills the rest of the record. kept.Vertices and kept.DrawArgs have the result
+        /// afterwards.</summary>
+        internal static ref NativeGpuWorkTopologySurface AddTopologySurface(LiberaGpuKeptBuffers kept, GraphicsBuffer points, GraphicsBuffer segments,
+            GraphicsBuffer counters)
+        {
+            ref var item = ref Next(ref topologySurfaces, ref topologySurfaceCount);
+            item = new NativeGpuWorkTopologySurface
+            {
+                structSize = (uint)sizeof(NativeGpuWorkTopologySurface), owner = Owner(kept), points = Give(points), segments = Give(segments),
+                counters = Give(counters)
+            };
+            return ref item;
+        }
+
         /// <summary>Forgets what was asked for and has not run.</summary>
         internal static void Clear()
         {
@@ -372,12 +428,14 @@ namespace LiberaFx.Unity
             graphCount = sortCount = instancesCount = parametersCount = blockCount = ownerCount = givenCount = 0;
             blendCount = metaballsCount = boxCount = reachCount = 0;
             pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
+            topologyCount = topologyInputCount = topologyRenderCount = topologySurfaceCount = 0;
         }
 
         internal static void Run()
         {
             if (graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount +
-                pointSetCount + installCount + constraintCount + reduceCount + gatherCount == 0) return;
+                pointSetCount + installCount + constraintCount + reduceCount + gatherCount + topologyCount + topologyRenderCount +
+                topologySurfaceCount == 0) return;
             try
             {
                 if (maker == 0)
@@ -405,7 +463,17 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkLinks* link = links)
                 fixed (NativeGpuWorkFieldReduce* firstReduce = reduces)
                 fixed (NativeGpuWorkFieldGather* firstGather = gathers)
+                fixed (NativeGpuWorkTopology* firstTopology = topologies)
+                fixed (Vector4* topologyInput = topologyInputs)
+                fixed (NativeGpuWorkTopologyRender* firstTopologyRender = topologyRenders)
+                fixed (NativeGpuWorkTopologySurface* firstTopologySurface = topologySurfaces)
                 {
+                    var nextInput = topologyInput;
+                    for (var index = 0; index < topologyCount; ++index)
+                    {
+                        firstTopology[index].customInputs = nextInput;
+                        nextInput += firstTopology[index].customInputCount;
+                    }
                     var nextLink = link;
                     for (var index = 0; index < constraintCount; ++index)
                     {
@@ -427,7 +495,9 @@ namespace LiberaFx.Unity
                         reachCount = (uint)reachCount, reaches = firstReach,
                         pointSetCount = (uint)pointSetCount, pointSets = firstPointSet, installCount = (uint)installCount, installs = firstInstall,
                         constraintCount = (uint)constraintCount, constraints = firstConstraint, reduceCount = (uint)reduceCount, reduces = firstReduce,
-                        gatherCount = (uint)gatherCount, gathers = firstGather
+                        gatherCount = (uint)gatherCount, gathers = firstGather, topologyCount = (uint)topologyCount, topologies = firstTopology,
+                        topologyRenderCount = (uint)topologyRenderCount, topologyRenders = firstTopologyRender,
+                        topologySurfaceCount = (uint)topologySurfaceCount, topologySurfaces = firstTopologySurface
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(NativeGpuWork.libera_gpu_work_make(maker, &inputs, &list));
@@ -448,6 +518,12 @@ namespace LiberaFx.Unity
                         var owner = owners[firstMetaballs[index].owner];
                         owner.Vertices = Result(firstMetaballs[index].vertices);
                         owner.DrawArgs = Result(firstMetaballs[index].drawArgs);
+                    }
+                    for (var index = 0; index < topologySurfaceCount; ++index)
+                    {
+                        var owner = owners[firstTopologySurface[index].owner];
+                        owner.Vertices = Result(firstTopologySurface[index].vertices);
+                        owner.DrawArgs = Result(firstTopologySurface[index].drawArgs);
                     }
                     for (var index = 0; index < boxCount; ++index) owners[firstBox[index].owner].Words = Result(firstBox[index].words);
                     for (var index = 0; index < reachCount; ++index) owners[firstReach[index].owner].Words = Result(firstReach[index].words);
@@ -559,6 +635,7 @@ namespace LiberaFx.Unity
                 {
                     for (var row = 0; row < constant.vectors.Length; ++row) constant.vectors[row] = ((Vector4*)floats)[row];
                     if (constant.isArray) shader.SetVectorArray(constant.id, constant.vectors);
+                    else if (constant.words == 16) shader.SetMatrix(constant.id, *(Matrix4x4*)floats); // both column by column
                     else shader.SetVector(constant.id, constant.vectors[0]);
                 }
                 else if (constant.ints != null)

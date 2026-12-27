@@ -58,8 +58,10 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuTopologyCustom.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyCustomModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaGpuTopologyCustom.compute" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyCustom.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyCustom" }
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopologyCustom.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuTopologyCustomModule.generated.cs" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyCustom.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuTopologyCustomModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyCustom" }
       }
     }
   }

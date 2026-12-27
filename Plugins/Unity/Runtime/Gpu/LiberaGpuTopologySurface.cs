@@ -4,19 +4,14 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // #181 / #341: a GPU Ribbon Renderer with an Engine Material or a Procedural Material. Per camera the Shader SDK's gpu-topology-surface kernel
-    // (Resources/LiberaGpuTopologySurface.compute, Expand) turns the strips the topology built into triangles facing that
+    // #181 / #341: a GPU Ribbon Renderer with an Engine Material or a Procedural Material. Per camera a list of Core (#574,
+    // addTopologySurface) turns the strips the topology built into triangles facing that
     // camera, in Unity world space and in the GPU metaball vertex layout; the metaball glue kernels
     // (Resources/LiberaGpuMetaballMesh.compute) copy them into a Mesh's raw vertex buffer and write the indexed indirect
     // arguments, so Graphics.RenderMeshIndirect draws the ribbon with the material, like a GPU metaball surface. No readback.
     internal sealed class LiberaGpuTopologySurface : IDisposable
     {
-        static readonly int PointsId = Shader.PropertyToID("_Points"), SegmentsId = Shader.PropertyToID("_Segments"),
-            CountersId = Shader.PropertyToID("_Counters"), DrawArgsId = Shader.PropertyToID("_DrawArgs"),
-            VerticesId = Shader.PropertyToID("_Vertices"), SimToHostId = Shader.PropertyToID("_SimToHost"),
-            CameraId = Shader.PropertyToID("_Camera"), UpId = Shader.PropertyToID("_Up"), FacingId = Shader.PropertyToID("_Facing"),
-            PlanesId = Shader.PropertyToID("_Planes"), CurvePiecesId = Shader.PropertyToID("_CurvePieces"),
-            SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"), WidthToHostId = Shader.PropertyToID("_WidthToHost"),
+        static readonly int DrawArgsId = Shader.PropertyToID("_DrawArgs"), VerticesId = Shader.PropertyToID("_Vertices"),
             MaxVerticesId = Shader.PropertyToID("_MaxVertices"), MeshVerticesId = Shader.PropertyToID("_MeshVertices"),
             MeshArgsId = Shader.PropertyToID("_MeshArgs"), FlipWindingId = Shader.PropertyToID("_FlipWinding"),
             SegmentUvId = Shader.PropertyToID("_SegmentUv"), OriginId = Shader.PropertyToID("_Origin");
@@ -34,9 +29,10 @@ namespace LiberaFx.Unity
             new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2)
         };
 
-        readonly ComputeShader expand, glue;
-        readonly int expandKernel, copyVertices, writeArgs;
-        readonly GraphicsBuffer drawArgs, vertices, meshArgs;
+        readonly ComputeShader glue;
+        readonly int copyVertices, writeArgs;
+        readonly GraphicsBuffer meshArgs;
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the vertices and their number
         GraphicsBuffer meshVertices;
         Mesh mesh;
         readonly LiberaFxMetaballMaterialInstance material;
@@ -58,17 +54,12 @@ namespace LiberaFx.Unity
             if (MaxVertices <= 0) throw new ArgumentOutOfRangeException(nameof(maxVertices));
             try
             {
-                var source = Resources.Load<ComputeShader>("LiberaGpuTopologySurface");
                 var glueSource = Resources.Load<ComputeShader>("LiberaGpuMetaballMesh");
-                if (source == null || !source.HasKernel("Expand") || glueSource == null || !glueSource.HasKernel("CopyVertices"))
+                if (glueSource == null || !glueSource.HasKernel("CopyVertices"))
                     throw new InvalidOperationException("The GPU ribbon surface shaders are missing from Resources.");
-                expand = LiberaComputeClone.Of(source);
                 glue = LiberaComputeClone.Of(glueSource);
-                expandKernel = expand.FindKernel("Expand");
                 copyVertices = glue.FindKernel("CopyVertices");
                 writeArgs = glue.FindKernel("WriteArgs");
-                drawArgs = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 4, sizeof(uint));
-                vertices = new GraphicsBuffer(GraphicsBuffer.Target.Structured, MaxVertices, 64);
                 meshArgs = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 1,
                     GraphicsBuffer.IndirectDrawIndexedArgs.size);
                 meshArgs.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 1 } });
@@ -85,13 +76,7 @@ namespace LiberaFx.Unity
                 mesh.SetSubMesh(0, new SubMeshDescriptor(0, MaxVertices, MeshTopology.Triangles), flags);
                 mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1e6f);
                 meshVertices = mesh.GetVertexBuffer(0);
-                expand.SetBuffer(expandKernel, DrawArgsId, drawArgs);
-                expand.SetBuffer(expandKernel, VerticesId, vertices);
-                expand.SetInt(MaxVerticesId, MaxVertices);
-                glue.SetBuffer(copyVertices, VerticesId, vertices);
-                glue.SetBuffer(copyVertices, DrawArgsId, drawArgs);
                 glue.SetBuffer(copyVertices, MeshVerticesId, meshVertices);
-                glue.SetBuffer(writeArgs, DrawArgsId, drawArgs);
                 glue.SetBuffer(writeArgs, MeshArgsId, meshArgs);
                 glue.SetInt(MaxVerticesId, MaxVertices);
                 glue.SetInt(SegmentUvId, ValueRows != 0 ? 1 : 0);
@@ -106,27 +91,29 @@ namespace LiberaFx.Unity
 
         // Expands the strips the topology built last (effect world, placed by effectToWorld) facing camera; points holds
         // pointCapacity points, the value rows behind them.
-        internal void Build(GraphicsBuffer points, uint pointCapacity, GraphicsBuffer segments, GraphicsBuffer counters, Camera camera,
+        internal unsafe void Build(GraphicsBuffer points, uint pointCapacity, GraphicsBuffer segments, GraphicsBuffer counters, Camera camera,
             Matrix4x4 effectToWorld, LiberaGpuTopologyDrawPayload draw)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaGpuTopologySurface));
-            expand.SetBuffer(expandKernel, PointsId, points);
-            expand.SetBuffer(expandKernel, SegmentsId, segments);
-            expand.SetBuffer(expandKernel, CountersId, counters);
-            expand.SetMatrix(SimToHostId, effectToWorld);
+            LiberaGpuWork.Clear(); // an exception may have left some
+            ref var item = ref LiberaGpuWork.AddTopologySurface(work, points, segments, counters);
+            fixed (float* rows = item.simToHost) NativeGpuWork.Matrix(rows, effectToWorld);
             // Perspective: the camera position (w 1). Orthographic (#124): the direction toward the viewer, -Forward (w 0).
             var position = camera.transform.position;
             var back = -camera.transform.forward;
-            expand.SetVector(CameraId, camera.orthographic ? new Vector4(back.x, back.y, back.z, 0)
-                : new Vector4(position.x, position.y, position.z, 1));
-            expand.SetVector(UpId, new Vector4(draw.up[0], draw.up[1], draw.up[2], 0));
-            expand.SetInt(FacingId, draw.cameraFacing && !draw.crossRibbon ? 1 : 0);
-            expand.SetInt(PlanesId, (int)draw.Planes);
-            expand.SetInt(CurvePiecesId, draw.CurvePieces);
-            expand.SetInt(SegmentCapacityId, segments.count);
+            item.camera = camera.orthographic ? new Vector4(back.x, back.y, back.z, 0) : new Vector4(position.x, position.y, position.z, 1);
+            item.up = new Vector3(draw.up[0], draw.up[1], draw.up[2]);
+            item.facing = draw.cameraFacing && !draw.crossRibbon ? 1u : 0u;
+            item.crossRibbon = draw.crossRibbon ? 1u : 0u;
+            item.curvePieces = (uint)draw.CurvePieces;
+            item.segmentCapacity = (uint)segments.count;
             // As the strip shader: Size.x x Width is as wide as a sprite of the same particle, in host units (#162).
-            expand.SetFloat(WidthToHostId, draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
-            expand.Dispatch(expandKernel, (MaxVertices / 6 + 63) / 64, 1, 1);
+            item.widthToHost = draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude;
+            item.maxVertices = (uint)MaxVertices;
+            LiberaGpuWork.Run();
+            glue.SetBuffer(copyVertices, VerticesId, work.Vertices);
+            glue.SetBuffer(copyVertices, DrawArgsId, work.DrawArgs);
+            glue.SetBuffer(writeArgs, DrawArgsId, work.DrawArgs);
             // The quads' corner order follows the strip, not the camera: each triangle is turned to face its normal.
             glue.SetInt(FlipWindingId, 2);
             glue.Dispatch(writeArgs, 1, 1, 1);
@@ -179,12 +166,10 @@ namespace LiberaFx.Unity
             disposed = true;
             meshVertices?.Dispose();
             meshVertices = null;
-            drawArgs?.Dispose();
-            vertices?.Dispose();
+            work.Dispose();
             meshArgs?.Dispose();
             Destroy(mesh);
             mesh = null;
-            Destroy(expand);
             Destroy(glue);
             material?.Dispose();
         }

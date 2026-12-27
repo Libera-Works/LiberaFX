@@ -214,6 +214,48 @@ namespace LiberaFx.Unity
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeGpuWorkTopology
+    {
+        public uint structSize, owner;
+        public LiberaGpuTopologyStage stage;
+        public uint capacity, builtCapacity, reset, rule, metric, falloff, aggregate, passes, includeSelf, links, trailPoints, maxNeighbors, subdivisions, curve,
+            crossRibbon, loop, valueRows, uvMode;
+        public uint particles, drawn, pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters, starts, ranks, outputs;
+        public uint customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap, customInputCount;
+        public float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width, radius, maxDistance, blendWeight, filterLength;
+        public Vector4 uv, tint;
+        public Vector3 center;
+        public fixed float toEffect[12];
+        public Vector4* customInputs;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkTopologySizes
+    {
+        public uint structSize, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters, starts, ranks, outputs;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeGpuWorkTopologyRender
+    {
+        public uint structSize, owner, points, counters, program, registers, pointCapacity, outputStride, qualityTier, curvePieces;
+        public float time, finishTime, finishProgress;
+        public fixed float view[16];
+        public Vector4 projection;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeGpuWorkTopologySurface
+    {
+        public uint structSize, owner, points, segments, counters, segmentCapacity, facing, crossRibbon, curvePieces, maxVertices;
+        public float widthToHost;
+        public fixed float simToHost[16];
+        public Vector4 camera;
+        public Vector3 up;
+        public uint vertices, drawArgs;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeGpuWorkInputs
     {
         public uint structSize, sortCount;
@@ -236,6 +278,11 @@ namespace LiberaFx.Unity
         public uint reduceCount, gatherCount;
         public NativeGpuWorkFieldReduce* reduces;
         public NativeGpuWorkFieldGather* gathers;
+        public uint topologyCount, topologyRenderCount;
+        public NativeGpuWorkTopology* topologies;
+        public NativeGpuWorkTopologyRender* topologyRenders;
+        public uint topologySurfaceCount;
+        public NativeGpuWorkTopologySurface* topologySurfaces;
     }
 
     internal static unsafe class NativeGpuWork
@@ -255,6 +302,16 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_work_make(ulong work, NativeGpuWorkInputs* inputs, NativeGpuWorkList* list);
 
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_work_topology_sizes(NativeGpuWorkTopology* topology, NativeGpuWorkTopologySizes* sizes);
+
+        /// <summary>All four rows of value.</summary>
+        internal static void Matrix(float* rows, in Matrix4x4 value)
+        {
+            for (var row = 0; row < 4; ++row)
+                for (var column = 0; column < 4; ++column) rows[row * 4 + column] = value[row, column];
+        }
+
         /// <summary>The first three rows of value, as the lists have them.</summary>
         internal static void Rows(float* rows, in Matrix4x4 value)
         {
@@ -265,12 +322,14 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (sizeof(NativeGpuWorkResource) != 40 || sizeof(NativeGpuWorkDispatch) != 48 || sizeof(NativeGpuWorkList) != 80 ||
-                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 160 || sizeof(NativeGpuWorkGraph) != 220 ||
+                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 200 || sizeof(NativeGpuWorkGraph) != 220 ||
                 sizeof(NativeGpuWorkInstances) != 204 || sizeof(NativeGpuWorkParameters) != 104 || sizeof(NativeGpuWorkRepeat) != 16 ||
                 sizeof(NativeGpuWorkReadback) != 16 || sizeof(NativeGpuWorkBlend) != 32 || sizeof(NativeGpuWorkMetaballs) != 120 ||
                 sizeof(NativeGpuWorkBox) != 108 || sizeof(NativeGpuWorkReach) != 88 ||
                 sizeof(NativeGpuWorkPointSet) != 48 || sizeof(NativeGpuWorkInstall) != 24 || sizeof(NativeGpuWorkLinks) != 24 ||
-                sizeof(NativeGpuWorkConstraint) != 152 || sizeof(NativeGpuWorkFieldReduce) != 28 || sizeof(NativeGpuWorkFieldGather) != 104)
+                sizeof(NativeGpuWorkConstraint) != 152 || sizeof(NativeGpuWorkFieldReduce) != 28 || sizeof(NativeGpuWorkFieldGather) != 104 ||
+                sizeof(NativeGpuWorkTopology) != 320 || sizeof(NativeGpuWorkTopologySizes) != 48 || sizeof(NativeGpuWorkTopologyRender) != 132 ||
+                sizeof(NativeGpuWorkTopologySurface) != 144)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h.");
         }
     }
