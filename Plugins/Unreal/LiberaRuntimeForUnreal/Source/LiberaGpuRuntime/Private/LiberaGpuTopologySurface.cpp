@@ -8,40 +8,12 @@
 #include "LiberaGpuDrawBoxPass.h"
 #include "LiberaGpuSurfaceState.h"
 #include "LiberaGpuTopology.h"
+#include "LiberaGpuWork.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
 
 namespace
 {
-class FLiberaGpuTopologySurfaceExpandCS final : public FGlobalShader
-{
-public:
-    DECLARE_GLOBAL_SHADER(FLiberaGpuTopologySurfaceExpandCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuTopologySurfaceExpandCS, FGlobalShader);
-    // Generated from Core/Shared/Shaders/GpuTopologySurface (gpu-topology-surface).
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuTopologySurfacePoints)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologySurfaceSegments)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologySurfaceCounters)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologySurfaceDrawArgs)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaTopologySurfaceVertex>, LiberaGpuTopologySurfaceVertices)
-        SHADER_PARAMETER(FMatrix44f, LiberaGpuTopologySurfaceSimToHost)
-        SHADER_PARAMETER(FVector4f, LiberaGpuTopologySurfaceCamera)
-        SHADER_PARAMETER(FVector4f, LiberaGpuTopologySurfaceUp)
-        SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceFacing)
-        SHADER_PARAMETER(uint32, LiberaGpuTopologySurfacePlanes)
-        SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceCurvePieces)
-        SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceSegmentCapacity)
-        SHADER_PARAMETER(float, LiberaGpuTopologySurfaceWidthToHost)
-        SHADER_PARAMETER(uint32, LiberaGpuTopologySurfaceMaxVertices)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologySurfaceExpandCS, "/LiberaGpu/Private/LiberaGpuTopologySurface.usf", "Expand", SF_Compute);
-
 class FLiberaGpuRibbonValuesCS final : public FGlobalShader
 {
 public:
@@ -150,34 +122,36 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
                 const auto points = rendered ? rendered : graph.RegisterExternalBuffer(topology.Points);
                 AddLiberaGpuStripBoxPass(graph, topology, points, render); // #413
                 AddValueRowsPass(graph, topology, shaderMap);
-                drawArgs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 4), TEXT("LiberaGpu.RibbonSurfaceDrawArgs"));
-                vertices = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(64, maxVertices), TEXT("LiberaGpu.RibbonSurfaceVertices"));
-                auto* parameters = graph.AllocParameters<FLiberaGpuTopologySurfaceExpandCS::FParameters>();
-                parameters->LiberaGpuTopologySurfacePoints = graph.CreateSRV(points);
-                parameters->LiberaGpuTopologySurfaceSegments = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Segments));
-                parameters->LiberaGpuTopologySurfaceCounters = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Counters));
-                parameters->LiberaGpuTopologySurfaceDrawArgs = graph.CreateUAV(drawArgs);
-                parameters->LiberaGpuTopologySurfaceVertices = graph.CreateUAV(vertices);
-                // As the strip pass: the generated shader applies matrices to row vectors. Host positions are relative to
-                // the instance origin O, which is the surface primitive's transform.
-                parameters->LiberaGpuTopologySurfaceSimToHost = LiberaGpuTopologySimToHost(render).GetTransposed();
+                auto input = liberafx::gpu_work::TopologySurfaceInput{};
+                input.facing = draw.bCameraFacing && !draw.bCrossRibbon;
+                input.crossRibbon = draw.bCrossRibbon;
+                input.curvePieces = draw.CurvePieces();
+                input.segmentCapacity = topology.Segments->Desc.NumElements;
+                input.maxVertices = maxVertices;
+                // As the strip pass: Size.x × Width is as wide as a sprite of the same particle.
+                input.widthToHost = draw.SizeScale * render.UnitsPerMetre;
+                // Host positions are relative to the instance origin O, which is the surface primitive's transform.
+                const auto toHost = LiberaGpuTopologySimToHost(render);
+                for (auto row = 0; row < 4; ++row)
+                    for (auto lane = 0; lane < 4; ++lane) input.simToHost[row][lane] = toHost.M[row][lane];
                 // Perspective: the camera relative to O (w 1). Orthographic (#124): the direction toward the viewer (w 0);
                 // the inverse view's rows are Right, Up, Forward, Position.
                 const auto orthographic = cameraProjection.X > 0.5;
                 const auto forward = FVector(cameraInverseView.M[2][0], cameraInverseView.M[2][1], cameraInverseView.M[2][2]).GetSafeNormal();
                 const auto camera = FVector3f(orthographic ? -forward : cameraOrigin - render.HostOrigin);
-                parameters->LiberaGpuTopologySurfaceCamera = FVector4f(camera.X, camera.Y, camera.Z, orthographic ? 0.0f : 1.0f);
-                parameters->LiberaGpuTopologySurfaceUp = FVector4f(draw.Up.X, draw.Up.Y, draw.Up.Z, 0);
-                parameters->LiberaGpuTopologySurfaceFacing = draw.bCameraFacing && !draw.bCrossRibbon ? 1u : 0u;
-                parameters->LiberaGpuTopologySurfacePlanes = draw.Planes();
-                parameters->LiberaGpuTopologySurfaceCurvePieces = draw.CurvePieces();
-                parameters->LiberaGpuTopologySurfaceSegmentCapacity = topology.Segments->Desc.NumElements;
-                // As the strip pass: Size.x × Width is as wide as a sprite of the same particle.
-                parameters->LiberaGpuTopologySurfaceWidthToHost = draw.SizeScale * render.UnitsPerMetre;
-                parameters->LiberaGpuTopologySurfaceMaxVertices = maxVertices;
-                FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.RibbonSurface.Expand"),
-                    TShaderMapRef<FLiberaGpuTopologySurfaceExpandCS>(shaderMap), parameters,
-                    FIntVector(int32(FMath::DivideAndRoundUp(maxVertices / 6u, 64u)), 1, 1));
+                for (auto axis = 0; axis < 3; ++axis)
+                {
+                    input.camera[axis] = camera[axis];
+                    input.up[axis] = draw.Up[axis];
+                }
+                input.camera[3] = orthographic ? 0.0f : 1.0f;
+                static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+                builder.reset();
+                const auto surface = liberafx::gpu_work::addTopologySurface(builder, input, 0, 1, 2);
+                const auto buffers = AddLiberaGpuWork(graph, builder.view(), {{points, nullptr}, {graph.RegisterExternalBuffer(topology.Segments), nullptr},
+                    {graph.RegisterExternalBuffer(topology.Counters), nullptr}}, nullptr, nullptr);
+                vertices = buffers[surface.vertices];
+                drawArgs = buffers[surface.drawArgs];
             }
             AddLiberaGpuSurfaceWritePasses(graph, *target, vertices, drawArgs, shaderMap, TEXT("RibbonSurface"));
         }

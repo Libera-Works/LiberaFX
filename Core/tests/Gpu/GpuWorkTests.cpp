@@ -496,6 +496,47 @@ int main()
         list = builder.view();
         LIBERAFX_CHECK(kernels(topology) == "1334" && word(list, list.dispatches[2], 1) == 78 && list.dispatches[2].groups[0] == 2 && number(list.dispatches[3], 8) == 2.5f);
     }
+    {
+        // A ribbon for one camera: its Render Graph on a copy of the points, then triangles.
+        std::uint8_t graph[64] = {};
+        graph[16] = 5;
+        auto ribbon = work::TopologyRenderInput{};
+        ribbon.pointCapacity = 130;
+        ribbon.outputStride = 12;
+        ribbon.qualityTier = 2;
+        ribbon.curvePieces = 4;
+        ribbon.packet = graph;
+        LIBERAFX_CHECK(!work::topologyRenders(ribbon));
+        ribbon.packetSize = sizeof graph;
+        ribbon.time = 1.5f;
+        ribbon.finishProgress = 0.5f;
+        ribbon.view[3][2] = 8;
+        ribbon.projection[1] = 9;
+        LIBERAFX_CHECK(work::topologyRenders(ribbon));
+        builder.reset();
+        work::addTopologyRender(builder, ribbon, 0, 1);
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[2].kernel == 2 && list.dispatches[2].groups[0] == 3 && list.dispatches[2].constantsSize == 112);
+        const auto& frame = list.dispatches[2];
+        LIBERAFX_CHECK(word(list, frame, 0) == 130 && word(list, frame, 1) == 12 && number(frame, 2) == 1.5f && word(list, frame, 3) == 2 && number(frame, 4 + 14) == 8);
+        LIBERAFX_CHECK(number(frame, 21) == 9 && number(frame, 25) == 0.5f && word(list, frame, 26) == 4);
+        LIBERAFX_CHECK(list.resources[list.bindings[frame.bindings + 3]].count == 650 && list.resources[list.bindings[frame.bindings + 4]].clear == 1);
+        auto surface = work::TopologySurfaceInput{};
+        surface.crossRibbon = 1;
+        surface.segmentCapacity = 77;
+        surface.maxVertices = 600;
+        surface.widthToHost = 3;
+        surface.simToHost[0][3] = 12;
+        surface.up[1] = 1;
+        surface.camera[3] = 1;
+        builder.reset();
+        const auto triangles = work::addTopologySurface(builder, surface, 0, 1, 2);
+        list = builder.view();
+        const auto& expand = list.dispatches[0];
+        LIBERAFX_CHECK(list.dispatchCount == 1 && expand.groups[0] == 2 && list.resources[triangles.vertices].count == 600 && list.resources[triangles.vertices].stride == 64);
+        LIBERAFX_CHECK(list.bindings[expand.bindings + 3] == triangles.drawArgs && number(expand, 12) == 12 && number(expand, 19) == 1 && number(expand, 21) == 1);
+        LIBERAFX_CHECK(word(list, expand, 25) == 2 && word(list, expand, 27) == 77 && number(expand, 28) == 3 && word(list, expand, 29) == 600);
+    }
     std::puts("GPU work lists: ok");
     return 0;
 }

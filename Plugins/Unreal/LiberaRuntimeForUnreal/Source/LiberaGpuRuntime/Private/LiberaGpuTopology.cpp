@@ -173,51 +173,30 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
 FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLiberaGpuTopology& topology,
     const FLiberaGpuRenderView& render, const TCHAR* profileName)
 {
-    const auto& packet = topology.Draw.RenderPacket;
-    if (packet.Num() < 64 || !topology.bBuilt || !topology.Points || !topology.Counters) return nullptr;
-    const auto pointCapacity = topology.PointCapacity();
-    const auto registerCount = *reinterpret_cast<const uint32*>(packet.GetData() + 16);
-    const auto outputStride = topology.Draw.RenderStride;
-    if (pointCapacity == 0 || registerCount == 0 || uint64(pointCapacity) * registerCount * 4ull > 1024ull * 1024 * 1024)
-        return nullptr;
+    const auto& draw = topology.Draw;
+    if (!topology.bBuilt || !topology.Points || !topology.Counters) return nullptr;
+    auto input = liberafx::gpu_work::TopologyRenderInput{};
+    input.pointCapacity = topology.PointCapacity();
+    input.outputStride = draw.RenderStride;
+    input.qualityTier = render.QualityTier;
+    input.curvePieces = draw.CurvePieces(); // #409
+    input.packet = draw.RenderPacket.GetData();
+    input.packetSize = uint32(draw.RenderPacket.Num());
+    input.time = topology.Time;
+    input.finishTime = render.Finish.X; // #290
+    input.finishProgress = render.Finish.Y;
+    // The view rows in effect world and the projection, as the sprite Render Graph pass takes them (uniforms 13-16, 23).
+    for (auto row = 0; row < 4; ++row)
+        for (auto lane = 0; lane < 4; ++lane) input.view[row][lane] = render.View.M[row][lane];
+    for (auto lane = 0; lane < 4; ++lane) input.projection[lane] = render.Projection[lane];
+    if (!liberafx::gpu_work::topologyRenders(input)) return nullptr;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.TopologyRender");
-    auto built = graph.RegisterExternalBuffer(topology.Points);
-    auto points = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, pointCapacity * 3), TEXT("LiberaGpu.TopologyRenderPoints"));
-    AddCopyBufferPass(graph, points, 0, built, 0, uint64(pointCapacity) * 3 * 16);
-    auto counters = graph.RegisterExternalBuffer(topology.Counters);
-    auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyRenderProgram"), 16, packet.Num() / 16, packet.GetData(), packet.Num());
-    auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, pointCapacity * registerCount), // #225: words
-        TEXT("LiberaGpu.TopologyRenderRegisters"));
-    auto outputs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, pointCapacity * outputStride),
-        TEXT("LiberaGpu.TopologyRenderOutputs"));
-    AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
-    auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
-    const auto groups = FIntVector(int32(FMath::DivideAndRoundUp(pointCapacity, 64u)), 1, 1);
-    const auto pass = [&](auto shader, const TCHAR* name)
-    {
-        auto parameters = graph.AllocParameters<FLiberaGpuTopologyRenderParameters>();
-        parameters->LiberaGpuTopologyRenderPoints = graph.CreateUAV(points);
-        parameters->LiberaGpuTopologyRenderCounters = graph.CreateSRV(counters);
-        parameters->LiberaGpuTopologyRenderInstructions = graph.CreateSRV(program);
-        parameters->LiberaGpuTopologyRenderRegisters = graph.CreateUAV(registers);
-        parameters->LiberaGpuTopologyRenderOutputs = graph.CreateUAV(outputs);
-        parameters->LiberaGpuTopologyRenderPointCapacity = pointCapacity;
-        parameters->LiberaGpuTopologyRenderOutputStride = outputStride;
-        parameters->LiberaGpuTopologyRenderTime = topology.Time;
-        parameters->LiberaGpuTopologyRenderQualityTier = render.QualityTier;
-        parameters->LiberaGpuTopologyRenderFinishTime = render.Finish.X; // #290
-        parameters->LiberaGpuTopologyRenderFinishProgress = render.Finish.Y;
-        parameters->LiberaGpuTopologyRenderCurvePieces = topology.Draw.CurvePieces(); // #409
-        // The view rows in effect world and the projection, as the sprite Render Graph pass takes them (uniforms 13-16, 23).
-        for (auto row = 0; row < 4; ++row)
-            parameters->LiberaGpuTopologyRenderViewRows[row] = FVector4f(render.View.M[row][0], render.View.M[row][1],
-                render.View.M[row][2], render.View.M[row][3]);
-        parameters->LiberaGpuTopologyRenderViewProjection = render.Projection;
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.TopologyRender%s", profileName, name), shader, parameters, groups);
-    };
-    pass(TShaderMapRef<FLiberaGpuTopologyRenderMeasureCS>(shaderMap), TEXT("Measure"));
-    pass(TShaderMapRef<FLiberaGpuTopologyRenderEvaluateCS>(shaderMap), TEXT("Evaluate"));
-    pass(TShaderMapRef<FLiberaGpuTopologyRenderFrameCS>(shaderMap), TEXT("Frame"));
+    auto points = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, input.pointCapacity * 3), TEXT("LiberaGpu.TopologyRenderPoints"));
+    AddCopyBufferPass(graph, points, 0, graph.RegisterExternalBuffer(topology.Points), 0, uint64(input.pointCapacity) * 3 * 16);
+    static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+    builder.reset();
+    liberafx::gpu_work::addTopologyRender(builder, input, 0, 1);
+    AddLiberaGpuWork(graph, builder.view(), {{points, nullptr}, {graph.RegisterExternalBuffer(topology.Counters), nullptr}}, nullptr, profileName);
     return points;
 }
 

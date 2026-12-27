@@ -33,6 +33,23 @@ struct InterpolateConstants {
 };
 static_assert(sizeof(InterpolateConstants) == 32);
 
+struct TopologyRenderConstants {
+    std::uint32_t pointCapacity, outputStride;
+    float time;
+    std::uint32_t qualityTier;
+    float view[4][4], projection[4];
+    float finishTime, finishProgress;
+    std::uint32_t curvePieces, padding;
+};
+struct TopologySurfaceConstants {
+    float simToHost[4][4]; // for row vectors
+    float camera[4], up[4];
+    std::uint32_t facing, planes, curvePieces, segmentCapacity;
+    float widthToHost;
+    std::uint32_t maxVertices, padding[2];
+};
+static_assert(sizeof(TopologyRenderConstants) == 112 && sizeof(TopologySurfaceConstants) == 128);
+
 enum : std::uint32_t { TrailRule = 1, SpatialRule = 3, ShortestPathRule = 4, PropagationRule = 5, CustomRule = 7 };
 
 // The Rule constant: rule, metric, falloff, aggregate, include self, identify, passes and this relax pass.
@@ -40,6 +57,25 @@ auto packedRule(const TopologyInput& input, std::uint32_t pass) noexcept -> std:
 {
     return input.rule | input.metric << 8 | input.falloff << 10 | input.aggregate << 12 | (input.includeSelf ? 1u : 0u) << 14 |
         (input.links ? 1u : 0u) << 15 | (input.passes & 255u) << 16 | (pass & 255u) << 24;
+}
+
+constexpr auto kLbMostRegisterBytes = std::uint64_t{1024} * 1024 * 1024;
+
+// The registers of a program for so many threads; 0: there is no program, or it needs too much memory.
+auto registersOf(const std::uint8_t* packet, std::uint32_t packetSize, std::uint32_t threads) noexcept -> std::uint32_t
+{
+    if (packetSize < 64) return 0;
+    auto registers = std::uint32_t{};
+    std::memcpy(&registers, packet + 16, sizeof registers);
+    return std::uint64_t{threads} * registers * 4 > kLbMostRegisterBytes ? 0 : registers;
+}
+
+auto programOf(Builder& builder, const std::uint8_t* packet, std::uint32_t packetSize, Module module, std::uint32_t slot) -> std::uint32_t
+{
+    const auto program = made(builder, 16, packetSize / 16, module, slot);
+    builder.resources[program].dataOffset = append(builder.data, packet, packetSize);
+    builder.resources[program].dataSize = packetSize;
+    return program;
 }
 
 auto neighbourRule(std::uint32_t rule) noexcept -> bool { return rule >= SpatialRule && rule <= PropagationRule; }
@@ -61,9 +97,8 @@ void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffe
     std::memcpy(constants.tint, input.tint, sizeof constants.tint);
     std::memcpy(constants.pointRows, input.pointRows, sizeof constants.pointRows);
     if (constants.inputCount) std::memcpy(constants.inputs, custom.inputs, constants.inputCount * sizeof constants.inputs[0]);
-    const auto particles = given(builder, buffers.particles, module, 0), program = made(builder, 16, custom.packetSize / 16, module, 1);
-    builder.resources[program].dataOffset = append(builder.data, custom.packet, custom.packetSize);
-    builder.resources[program].dataSize = custom.packetSize;
+    const auto particles = given(builder, buffers.particles, module, 0);
+    const auto program = programOf(builder, custom.packet, custom.packetSize, module, 1);
     // Build reads no registers: a frame binds none.
     const auto values = step ? made(builder, 4, input.capacity * registers, module, 2) : kLbUnbound;
     const auto ranks = given(builder, buffers.ranks, module, 3), outputs = given(builder, buffers.outputs, module, 4);
@@ -154,11 +189,7 @@ auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes
 
 auto customTopologyRegisters(const TopologyInput& input) noexcept -> std::uint32_t
 {
-    if (input.rule != CustomRule || input.custom.packetSize < 64) return 0;
-    auto registers = std::uint32_t{};
-    std::memcpy(&registers, input.custom.packet + 16, sizeof registers);
-    constexpr auto kLbMostBytes = std::uint64_t{1024} * 1024 * 1024;
-    return std::uint64_t{input.capacity} * registers * 4 > kLbMostBytes ? 0 : registers;
+    return input.rule == CustomRule ? registersOf(input.custom.packet, input.custom.packetSize, input.capacity) : 0;
 }
 
 void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers)
@@ -191,6 +222,46 @@ void addTopologyFrame(Builder& builder, const LiberaTopologyComputeFrame& frame,
     auto passes = TopologyPasses(builder, frame.constants, buffers);
     for (auto index = 0u; index < frame.dispatchCount; ++index)
         for (auto repeat = 0u; repeat < frame.dispatches[index].repeat; ++repeat) passes.add(frame.dispatches[index].kernel, frame.dispatches[index].rule);
+}
+
+auto topologyRenders(const TopologyRenderInput& input) noexcept -> bool
+{
+    return input.pointCapacity != 0 && registersOf(input.packet, input.packetSize, input.pointCapacity) != 0;
+}
+
+void addTopologyRender(Builder& builder, const TopologyRenderInput& input, std::uint32_t points, std::uint32_t counters)
+{
+    if (!topologyRenders(input)) return;
+    constexpr auto module = Module::TopologyRender;
+    auto constants = TopologyRenderConstants{input.pointCapacity, input.outputStride, input.time, input.qualityTier, {}, {}, input.finishTime,
+        input.finishProgress, input.curvePieces, 0};
+    std::memcpy(constants.view, input.view, sizeof constants.view);
+    std::memcpy(constants.projection, input.projection, sizeof constants.projection);
+    const auto rows = given(builder, points, module, 0), counted = given(builder, counters, module, 1);
+    const auto program = programOf(builder, input.packet, input.packetSize, module, 2);
+    const auto registers = made(builder, 4, input.pointCapacity * registersOf(input.packet, input.packetSize, input.pointCapacity), module, 3);
+    const auto outputs = made(builder, 4, input.pointCapacity * input.outputStride, module, 4);
+    builder.resources[outputs].clear = 1;
+    const auto bound = bind(builder, {rows, counted, program, registers, outputs});
+    const auto data = append(builder.data, &constants, sizeof constants);
+    for (auto kernel = 0u; kernel < 3; ++kernel) // Measure, Evaluate, Frame
+        addDispatch(builder, module, kernel, Stage::None, kernel, bound, data, sizeof constants, groupsFor(input.pointCapacity));
+}
+
+auto addTopologySurface(Builder& builder, const TopologySurfaceInput& input, std::uint32_t points, std::uint32_t segments, std::uint32_t counters)
+    -> SurfaceResources
+{
+    if (input.maxVertices == 0) return {};
+    constexpr auto module = Module::TopologySurface;
+    auto constants = TopologySurfaceConstants{{}, {}, {input.up[0], input.up[1], input.up[2], 0}, input.facing, input.crossRibbon ? 2u : 1u,
+        input.curvePieces, input.segmentCapacity, input.widthToHost, input.maxVertices, {}};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) constants.simToHost[row][column] = input.simToHost[column][row];
+    std::memcpy(constants.camera, input.camera, sizeof constants.camera);
+    const auto rows = given(builder, points, module, 0), joined = given(builder, segments, module, 1), counted = given(builder, counters, module, 2);
+    const auto drawArgs = made(builder, 4, 4, module, 3), vertices = made(builder, 64, input.maxVertices, module, 4);
+    addStep(builder, module, 0, Stage::None, {rows, joined, counted, drawArgs, vertices}, constants, input.maxVertices / 6);
+    return {vertices, drawArgs};
 }
 
 } // namespace liberafx::gpu_work

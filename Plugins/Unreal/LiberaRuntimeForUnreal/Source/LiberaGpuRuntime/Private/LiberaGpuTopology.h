@@ -13,42 +13,6 @@
 // arguments, which are copied into an indirect-args buffer. Per view: one indirect
 // draw after the billboards. The CPU reads nothing back.
 
-// #128: a Ribbon renderer's non-default Render Graph (GpuTopologyRender, generated from Core/Shared/Shaders/GpuTopologyRender):
-// Evaluate runs the packet per built point, Frame keeps each strip's Normal sides continuous and writes the points.
-BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyRenderParameters, )
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyRenderPoints)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyRenderCounters)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyRenderInstructions)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyRenderRegisters)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuTopologyRenderOutputs)
-    SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderPointCapacity)
-    SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderOutputStride)
-    SHADER_PARAMETER(float, LiberaGpuTopologyRenderTime)
-    SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderQualityTier)
-    SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyRenderViewRows, [4])
-    SHADER_PARAMETER(FVector4f, LiberaGpuTopologyRenderViewProjection)
-    SHADER_PARAMETER(float, LiberaGpuTopologyRenderFinishTime)
-    SHADER_PARAMETER(float, LiberaGpuTopologyRenderFinishProgress)
-    SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderCurvePieces)
-END_SHADER_PARAMETER_STRUCT()
-
-#define LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(ClassName) \
-class ClassName final : public FGlobalShader \
-{ \
-public: \
-    DECLARE_GLOBAL_SHADER(ClassName); \
-    SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
-    using FParameters = FLiberaGpuTopologyRenderParameters; \
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
-    { \
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
-    } \
-};
-LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(FLiberaGpuTopologyRenderMeasureCS)
-LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(FLiberaGpuTopologyRenderEvaluateCS)
-LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(FLiberaGpuTopologyRenderFrameCS)
-#undef LIBERA_GPU_TOPOLOGY_RENDER_KERNEL
-
 class FLiberaGpuTopologyDrawVS final : public FGlobalShader
 {
 public:

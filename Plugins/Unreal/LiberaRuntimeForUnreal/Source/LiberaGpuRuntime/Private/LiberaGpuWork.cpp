@@ -26,6 +26,8 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::Topology: return LiberaGpuTopologyModule();
     case liberafx::gpu_work::Module::TopologyCustom: return LiberaGpuTopologyCustomModule();
     case liberafx::gpu_work::Module::TopologyInterpolate: return LiberaGpuTopologyInterpolateModule();
+    case liberafx::gpu_work::Module::TopologyRender: return LiberaGpuTopologyRenderModule();
+    case liberafx::gpu_work::Module::TopologySurface: return LiberaGpuTopologySurfaceModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }

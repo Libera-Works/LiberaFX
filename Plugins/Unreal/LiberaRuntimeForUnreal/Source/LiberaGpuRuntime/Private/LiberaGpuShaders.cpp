@@ -32,9 +32,6 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlaneVS, "/LiberaGpu/Private/LiberaFluid2DSu
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluidPlanePS, "/LiberaGpu/Private/LiberaFluid2DSurface.usf", "SurfacePS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuBillboardVS, "/LiberaGpu/Private/LiberaGpuBillboard.usf", "MainVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuBillboardPS, "/LiberaGpu/Private/LiberaGpuBillboard.usf", "MainPS", SF_Pixel);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyRenderMeasureCS, "/LiberaGpu/Private/LiberaGpuTopologyRender.usf", "Measure", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyRenderEvaluateCS, "/LiberaGpu/Private/LiberaGpuTopologyRender.usf", "Evaluate", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyRenderFrameCS, "/LiberaGpu/Private/LiberaGpuTopologyRender.usf", "Frame", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyDrawVS, "/LiberaGpu/Private/LiberaGpuTopologyDraw.usf", "TopologyVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyDrawPS, "/LiberaGpu/Private/LiberaGpuTopologyDraw.usf", "TopologyPS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DClearCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "Clear", SF_Compute);

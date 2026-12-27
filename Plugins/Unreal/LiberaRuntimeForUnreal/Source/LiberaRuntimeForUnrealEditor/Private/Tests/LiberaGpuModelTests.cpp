@@ -104,15 +104,14 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
         camera->ShowFlags.SetEyeAdaptation(false);
     }
     auto line = 0; // lit pixels of the picture's middle line
+    auto pixels = TArray<FFloat16Color>{};
     const auto covered = [&](int32& count) -> bool
     {
         world->SendAllEndOfFrameUpdates();
         FlushRenderingCommands();
         camera->CaptureScene();
         FlushRenderingCommands();
-        auto pixels = TArray<FFloat16Color>{};
         if (!target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) || pixels.Num() != 256 * 256) return false;
-        LiberaTestCapture::Save(TEXT("model"), target, pixels);
         count = 0;
         for (const auto& pixel : pixels)
             count += use.bRed ? pixel.R.GetFloat() > 0.5f && pixel.G.GetFloat() < 0.2f && pixel.B.GetFloat() < 0.2f
@@ -158,6 +157,7 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
         if (after > 50 && (!use.Width || (ticks >= 30 && line > 0 && !(GShaderCompilingManager && GShaderCompilingManager->IsCompiling())))) break;
         FPlatformProcess::Sleep(0.01f);
     } while (FPlatformTime::Seconds() < deadline);
+    LiberaTestCapture::Save(FPaths::GetBaseFilename(source), target, pixels); // a picture for each package
     if (!test.TestTrue(*FString::Printf(TEXT("GPU particles draw their models (%d covered pixels): %s"), after,
             *component->LastError), after > 50))
         return false;

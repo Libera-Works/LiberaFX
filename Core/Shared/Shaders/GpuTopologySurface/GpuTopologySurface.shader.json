@@ -39,7 +39,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuTopologySurface.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologySurface.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologySurfaceModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuTopologySurface.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologySurface.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologySurface" }
       }

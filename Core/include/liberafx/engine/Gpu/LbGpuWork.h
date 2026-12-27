@@ -25,7 +25,7 @@ namespace liberafx::gpu_work {
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
-    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16 };
+    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -331,5 +331,34 @@ LIBERA_RUNTIME_CORE_API auto customTopologyRegisters(const TopologyInput& input)
 LIBERA_RUNTIME_CORE_API void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers);
 // The same kernels for a CPU ribbon (#88), as its frame lists them.
 LIBERA_RUNTIME_CORE_API void addTopologyFrame(Builder& builder, const LiberaTopologyComputeFrame& frame, const TopologyBuffers& buffers);
+
+// ---- A ribbon for one camera (#128, #181; GpuTopologyRender.lsl, GpuTopologySurface.lsl) ----
+
+struct TopologyRenderInput {
+    std::uint32_t structSize = sizeof(TopologyRenderInput);
+    std::uint32_t pointCapacity = 0, outputStride = 0, qualityTier = 0;
+    std::uint32_t curvePieces = 1;        // gpu::TopologyDraw::curvePieces
+    const std::uint8_t* packet = nullptr; // the ribbon's Render Graph
+    std::uint32_t packetSize = 0;
+    float time = 0, finishTime = 0, finishProgress = 0;
+    float view[4][4] = {};                // effect world to camera
+    float projection[4] = {};
+};
+// Whether the ribbon has a Render Graph that can run.
+LIBERA_RUNTIME_CORE_API auto topologyRenders(const TopologyRenderInput& input) noexcept -> bool;
+// Evaluates it in place. points: an external copy of the built points (3 float4 each), so that every camera starts from the same ones.
+LIBERA_RUNTIME_CORE_API void addTopologyRender(Builder& builder, const TopologyRenderInput& input, std::uint32_t points, std::uint32_t counters);
+
+struct TopologySurfaceInput {
+    std::uint32_t structSize = sizeof(TopologySurfaceInput);
+    std::uint32_t facing = 0, crossRibbon = 0, curvePieces = 1, segmentCapacity = 0;
+    std::uint32_t maxVertices = 0;   // a multiple of 6; 0: nothing runs
+    float widthToHost = 0;
+    float simToHost[4][4] = {};      // for column vectors
+    float camera[4] = {}, up[3] = {}; // camera: w 1 its place, w 0 the direction to it (#124)
+};
+struct SurfaceResources { std::uint32_t vertices = kLbUnbound, drawArgs = kLbUnbound; }; // 64 bytes a vertex; four words
+LIBERA_RUNTIME_CORE_API auto addTopologySurface(Builder& builder, const TopologySurfaceInput& input, std::uint32_t points, std::uint32_t segments,
+    std::uint32_t counters) -> SurfaceResources;
 
 } // namespace liberafx::gpu_work

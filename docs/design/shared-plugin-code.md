@@ -231,8 +231,8 @@ command that is not in this table adds it here first. "Used today" is a search t
 Live instances in Godot (`LiberaFxGodotGpuLive`) need indirect groups as well. The read-back *call* stays in the plugin; Core says what is read, and what the words mean.
 
 **On lists in Unreal** (`LbGpuWork.h` and `Core/Source/Gpu/LbGpuWork*.cpp`; the plugin keeps the buffers that live between frames): the sort; the material parameters, instances
-and Render Graph of sprites and models; the snapshot and copy of Point Sets; the boxes of draws; the Constraints; the gathers of Fields; the strips between particles. The GPU step and its pools wait until the checks of recorded
-frames (§2.5) are gone from its middle. The Render Graph and surface of ribbons and the metaball surface are still made by hand.
+and Render Graph of sprites and models; the snapshot and copy of Point Sets; the boxes of draws; the Constraints; the gathers of Fields; the strips between particles with the Render Graph and the surface of ribbons. The GPU step and its pools wait until the checks of recorded
+frames (§2.5) are gone from its middle. The metaball surface is still made by hand.
 
 ### 3.4 The list in C, in Unity and in Godot
 

@@ -2422,6 +2422,9 @@
       "moduleVersion": 6,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyRender.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyRenderModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Points",
@@ -2500,6 +2503,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologySurface.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologySurfaceModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Points",

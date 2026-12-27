@@ -41,12 +41,14 @@ internal static class UnrealShaderModule
                 _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers only, not {resource.Kind} '{resource.Name}'.")
             });
         var copies = new StringBuilder();
-        var (constants, size) = ShaderModuleLayout.Of(module);
+        var (constants, size) = ShaderModuleLayout.Of(module, matrices: true);
         foreach (var constant in constants)
         {
             var type = constant.Type switch
             {
-                "uint" => "uint32", "int" => "int32", "float" => "float", "uint4" => "FUintVector4", "int4" => "FIntVector4", _ => "FVector4f"
+                "uint" => "uint32", "int" => "int32", "float" => "float", "uint4" => "FUintVector4", "int4" => "FIntVector4",
+                "float4x4" => "FMatrix44f", // the rows of the matrix for row vectors: the bytes that a column vector's matrix has in GLSL
+                _ => "FVector4f"
             };
             text.Append(constant.ArrayLength > 0
                 ? $"    SHADER_PARAMETER_ARRAY({type}, {prefix}{constant.Name}, [{constant.ArrayLength}])\n"
