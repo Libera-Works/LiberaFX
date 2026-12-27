@@ -32,7 +32,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleBlendModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuParticleBlend.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuParticleBlendModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticleBlend.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticleBlend" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticleBlend.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuParticleBlendModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticleBlend" }
       }
     }
   }

@@ -33,7 +33,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuStripBoxModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuStripBox.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuStripBoxModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuStripBox.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuStripBox" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuStripBox.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuStripBoxModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuStripBox" }
       }
     }
   }

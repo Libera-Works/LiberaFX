@@ -1,27 +1,10 @@
 // #250 fixed-step render interpolation of GPU particles in Godot. See LiberaFxGodotGpuBlend.h.
 #include "LiberaFxGodotGpuBlend.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "LiberaFxGodotShaderCache.h"
-#include "Shaders/LiberaGpuParticleBlend.h"
-
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/classes/rd_uniform.hpp>
-#include <godot_cpp/variant/packed_byte_array.hpp>
-#include <godot_cpp/variant/typed_array.hpp>
-
-#include <cstring>
 
 namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
-
-auto GpuBlendPipeline::create(RenderingDevice& device, String& error) -> Result
-{
-    if (ready()) return Result::Ok;
-    return liberafx::godot_adapter::sharedCompute(device, liberafx::gpu::shaders::kLbGpuParticleBlend, "LiberaFX GPU particle blend", shader, pipeline, error)
-        ? Result::Ok : Result::NotReady;
-}
 
 auto captureRenderPrevious(RenderingDevice& device, Emitter& emitter) -> bool
 {
@@ -35,7 +18,7 @@ auto captureRenderPrevious(RenderingDevice& device, Emitter& emitter) -> bool
     return true;
 }
 
-auto recordRenderBlend(RenderingDevice& device, const GpuBlendPipeline& pipeline, Emitter& emitter, double blend) -> bool
+auto recordRenderBlend(RenderingDevice& device, const GpuWorkPrograms& programs, Emitter& emitter, double blend) -> bool
 {
     auto& resources = emitter.particleResources();
     if (!resources.drawnParticles.is_valid() || !resources.particles.is_valid()) return true;
@@ -48,35 +31,19 @@ auto recordRenderBlend(RenderingDevice& device, const GpuBlendPipeline& pipeline
                 resources.particleBase * emitter.customFloatStride * 4u, 0, customBytes) != OK)
             return false;
     }
-    if (!(blend >= 0 && blend < 1) || !resources.previousValid || !pipeline.ready())
+    if (!(blend >= 0 && blend < 1) || !resources.previousValid || !programs.ready())
         return device.buffer_copy(resources.particles, resources.drawnParticles, resources.particleBase * kLbParticleStride, 0,
             bytes) == OK;
-    auto bindings = TypedArray<RDUniform>{};
-    bindings.append(gpu_runtime_detail::storageUniform(0, resources.particles));
-    bindings.append(gpu_runtime_detail::storageUniform(1, resources.previousParticles));
-    bindings.append(gpu_runtime_detail::storageUniform(2, resources.drawnParticles));
-    const auto uniforms = device.uniform_set_create(bindings, pipeline.shader, 0);
-    if (!uniforms.is_valid()) return false;
-    auto push = PackedByteArray{};
-    push.resize(12); // Capacity, Alpha, ParticleBase (#278; the reflected std430 size)
-    const auto capacity = emitter.capacity;
-    const auto alpha = static_cast<float>(blend);
-    std::memcpy(push.ptrw(), &capacity, 4);
-    std::memcpy(push.ptrw() + 4, &alpha, 4);
-    std::memcpy(push.ptrw() + 8, &resources.particleBase, 4);
-    const auto list = device.compute_list_begin();
-    if (list < 0)
-    {
-        device.free_rid(uniforms);
-        return false;
-    }
-    device.compute_list_bind_compute_pipeline(list, pipeline.pipeline);
-    device.compute_list_bind_uniform_set(list, uniforms, 0);
-    device.compute_list_set_push_constant(list, push, 12);
-    device.compute_list_dispatch(list, (capacity + 63) / 64, 1, 1);
-    device.compute_list_end();
-    device.free_rid(uniforms);
-    return true;
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
+    auto input = gpu_work::ParticleBlendInput{};
+    input.capacity = emitter.capacity;
+    input.particleBase = resources.particleBase; // #278
+    input.alpha = static_cast<float>(blend);
+    gpu_work::addParticleBlend(builder, input, 0, 1, 2);
+    const RID given[]{resources.particles, resources.previousParticles, resources.drawnParticles};
+    auto unused = RID{};
+    return recordGpuWork(device, programs, builder.view(), given, 3, resources.graphWork, gpu_work::kLbUnbound, unused);
 }
 
 } // namespace liberafx::godot_adapter::gpu_detail

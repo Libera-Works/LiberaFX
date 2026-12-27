@@ -119,15 +119,9 @@ namespace cpu_sprite_gpu_detail {
 // was downloaded) the bits of the longest World Offset.
 auto decodeReach(const PackedByteArray& bytes) -> double
 {
-    auto word = std::uint32_t{};
-    if (bytes.size() >= 4) std::memcpy(&word, bytes.ptr(), 4);
-    if (word == 0) return -1.0;
-    --word;
-    auto reach = 0.0f;
-    std::memcpy(&reach, &word, 4);
-    auto offset = 0.0f;
-    if (bytes.size() >= 8) std::memcpy(&offset, bytes.ptr() + 4, 4);
-    return double{reach} + offset;
+    std::uint32_t words[2]{};
+    if (bytes.size() >= 4) std::memcpy(words, bytes.ptr(), std::min<std::size_t>(static_cast<std::size_t>(bytes.size()), sizeof words));
+    return gpu_work::reachOf(words);
 }
 
 class ReachCallable final : public CallableCustom {
@@ -162,87 +156,46 @@ private:
 
 } // namespace cpu_sprite_gpu_detail
 
-auto CpuSpriteGpu::State::beginReach(const RID& buffer, const CpuSpriteGpuFrame& frame) -> bool
+auto CpuSpriteGpu::State::measuresReach(const CpuSpriteGpuFrame& frame) -> bool
 {
     if (!frame.positions.valid) return false;
-    {
-        std::lock_guard<std::mutex> guard(lock);
-        if (pending >= 2) return false; // every download in flight: skip, never wait
-    }
-    if (buffer != reachBuffer || !reachUniforms.is_valid() || !device->uniform_set_is_valid(reachUniforms))
-    {
-        freeRid(*device, reachUniforms, true);
-        freeRid(*device, reachWorldUniforms, true);
-        // gpu-instance-reach: 0 Instances, 1 Reach, 2 Outputs; the constants are push constants.
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(storageUniform(0, buffer));
-        bindings.append(storageUniform(1, reachWord));
-        bindings.append(storageUniform(2, outputs));
-        reachUniforms = device->uniform_set_create(bindings, pipelines->reachShader, 0);
-        reachBuffer = reachUniforms.is_valid() ? buffer : RID{};
-        if (!reachUniforms.is_valid()) return false;
-        if (worldOffsetSlot() >= 0 && pipelines->createReachWorld())
-            reachWorldUniforms = device->uniform_set_create(bindings, pipelines->reachWorldShader, 0);
-    }
-    if (worldOffsetSlot() >= 0 && !reachWorldUniforms.is_valid())
-    {
-        reachBuffer = RID{}; // the scene-wide box stays, and the next frame tries again
-        return false;
-    }
-    auto zero = PackedByteArray{};
-    zero.resize(8);
-    zero.fill(0);
-    return device->buffer_update(reachWord, 0, 8, zero) == OK;
+    std::lock_guard<std::mutex> guard(lock);
+    return pending < 2; // every download in flight: skip, never wait
 }
 
-constexpr auto kLbReachConstants = 80u; // bytes
-
-void CpuSpriteGpu::State::recordReach(std::int64_t list, std::uint32_t instances, const CpuSpriteGpuFrame& frame)
+void CpuSpriteGpu::State::recordReach(const RID& buffer, std::uint32_t instances, const CpuSpriteGpuFrame& frame, const std::shared_ptr<State>& self)
 {
     const auto& positions = frame.positions;
-    // std430: InstanceCount, OutputStride, OffsetSlot, Units, BoxMin, BoxMax, MeshCentre, MeshExtent (a sprite's quad is 0 +- (0.5, 0.5, 0)).
-    auto push = PackedByteArray{};
-    push.resize(kLbReachConstants);
-    push.fill(0);
-    auto* data = push.ptrw();
-    putWord(data, instances);
+    auto input = gpu_work::ReachInput{};
+    input.instances = instances;
     for (auto axis = 0u; axis < 3; ++axis)
     {
-        putFloat(data + 16 + axis * 4, static_cast<float>(positions.min[axis]));
-        putFloat(data + 32 + axis * 4, static_cast<float>(positions.max[axis]));
-        putFloat(data + 48 + axis * 4, static_cast<float>(config.meshCentre[axis]));
-        putFloat(data + 64 + axis * 4, static_cast<float>(config.meshExtent[axis]));
+        input.boxMin[axis] = static_cast<float>(positions.min[axis]);
+        input.boxMax[axis] = static_cast<float>(positions.max[axis]);
+        input.meshCentre[axis] = static_cast<float>(config.meshCentre[axis]); // a sprite's quad is 0 +- (0.5, 0.5, 0)
+        input.meshExtent[axis] = static_cast<float>(config.meshExtent[axis]);
     }
-    device->compute_list_add_barrier(list);
-    device->compute_list_bind_compute_pipeline(list, pipelines->reachPipeline);
-    device->compute_list_bind_uniform_set(list, reachUniforms, 0);
-    device->compute_list_set_push_constant(list, push, kLbReachConstants);
-    device->compute_list_dispatch(list, (instances + 63) / 64, 1, 1);
-    if (const auto offset = worldOffsetSlot(); offset >= 0)
+    const auto offset = worldOffsetSlot();
+    if (offset >= 0)
     {
+        if (!pipelines->createReachWorld()) return; // the scene-wide box stays, and the next frame tries again
+        input.particles = frame.count;
+        input.outputStride = config.program->program->stride;
+        input.offsetSlot = static_cast<std::uint32_t>(offset);
         // A metre is at most this long on an axis of the instance's space.
-        auto units = 0.0f;
+        input.unitsPerMetre = 0;
         for (auto row = 0u; row < 3; ++row)
-            units = std::max(units, std::hypot(frame.instanceRows[row * 4], frame.instanceRows[row * 4 + 1], frame.instanceRows[row * 4 + 2]));
-        push = push.duplicate();
-        data = push.ptrw();
-        putWord(data, frame.count);
-        putWord(data + 4, config.program->program->stride);
-        putWord(data + 8, static_cast<std::uint32_t>(offset));
-        putFloat(data + 12, units);
-        device->compute_list_add_barrier(list);
-        device->compute_list_bind_compute_pipeline(list, pipelines->reachWorldPipeline);
-        device->compute_list_bind_uniform_set(list, reachWorldUniforms, 0);
-        device->compute_list_set_push_constant(list, push, kLbReachConstants);
-        device->compute_list_dispatch(list, (frame.count + 63) / 64, 1, 1);
+            input.unitsPerMetre = std::max(input.unitsPerMetre,
+                std::hypot(frame.instanceRows[row * 4], frame.instanceRows[row * 4 + 1], frame.instanceRows[row * 4 + 2]));
     }
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
+    const auto words = gpu_work::addReach(builder, input, 0, offset >= 0 ? 1u : gpu_work::kLbUnbound);
+    const RID given[]{buffer, outputs};
+    if (words == gpu_work::kLbUnbound || !recordGpuWork(*device, pipelines->reach, builder.view(), given, 2, reachWork, words, reachWord)) return;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     reachPositions = positions;
 #endif
-}
-
-void CpuSpriteGpu::State::readReach(const std::shared_ptr<State>& self)
-{
     {
         std::lock_guard<std::mutex> guard(lock);
         ++pending;
@@ -368,7 +321,6 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     push.resize(16);
     push.fill(0);
     putWord(push.ptrw(), instances);
-    const auto measures = beginReach(buffer, frame);
     const auto list = recordInstancePass(input, buffer, frame, sortedFrame);
     if (list < 0) return;
     if (config.channelImage)
@@ -379,9 +331,8 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         device->compute_list_set_push_constant(list, push, 16);
         device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
     }
-    if (measures) recordReach(list, instances, frame);
     device->compute_list_end();
-    if (measures) readReach(self);
+    if (measuresReach(frame)) recordReach(buffer, instances, frame, self);
     recordParameters(frame, sortedFrame);
 }
 
@@ -490,17 +441,21 @@ void CpuSpriteGpu::State::recordModel(const RID& buffer, const RID& mirror, cons
     push.resize(16);
     push.fill(0);
     putWord(push.ptrw(), count);
-    const auto measures = beginReach(buffer, frame);
-    const auto list = recordInstancePass(input, buffer, frame, sortedFrame);
+    auto list = recordInstancePass(input, buffer, frame, sortedFrame);
     if (list < 0) return;
-    if (measures) recordReach(list, count, frame); // before the mirror pass takes the mirrored members away
-    device->compute_list_add_barrier(list);
+    if (measuresReach(frame)) // before the mirror pass takes the mirrored members away
+    {
+        device->compute_list_end();
+        recordReach(buffer, count, frame, self);
+        list = device->compute_list_begin();
+        if (list < 0) return;
+    }
+    else device->compute_list_add_barrier(list);
     device->compute_list_bind_compute_pipeline(list, pipelines->mirrorPipeline);
     device->compute_list_bind_uniform_set(list, mirrorUniforms, 0);
     device->compute_list_set_push_constant(list, push, 16);
     device->compute_list_dispatch(list, (count + 63) / 64, 1, 1);
     device->compute_list_end();
-    if (measures) readReach(self);
     recordParameters(frame, sortedFrame);
     if (!mirrorPending.exchange(true) &&
         device->buffer_get_data_async(mirrorSeen, Callable(memnew(cpu_sprite_gpu_detail::MirrorCallable(self))), 0, 16) != OK)

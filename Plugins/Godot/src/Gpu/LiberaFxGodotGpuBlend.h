@@ -12,16 +12,10 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
-struct GpuBlendPipeline {
-    godot::RID shader, pipeline;
-    auto ready() const -> bool { return pipeline.is_valid(); }
-    auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-};
-
 // Render thread, just before the emitter's last step of an advance: the particles become the previous step.
 auto captureRenderPrevious(godot::RenderingDevice& device, Emitter& emitter) -> bool;
 // Render thread, before the draw-side kernels: drawnParticles = the mix by blend (0 to < 1, with a previous step), else
 // a copy of the particles. Nothing for an emitter without drawnParticles.
-auto recordRenderBlend(godot::RenderingDevice& device, const GpuBlendPipeline& pipeline, Emitter& emitter, double blend) -> bool;
+auto recordRenderBlend(godot::RenderingDevice& device, const GpuWorkPrograms& programs, Emitter& emitter, double blend) -> bool;
 
 } // namespace liberafx::godot_adapter::gpu_detail

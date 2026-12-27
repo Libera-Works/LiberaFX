@@ -3,7 +3,6 @@
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotMetaballShaders.h"
-#include "Shaders/LiberaGpuMetaball.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -25,11 +24,8 @@ using namespace godot;
 
 namespace {
 
-// The gpu-metaball push constant block (std430): Capacity, OutputStride, pad, Slots (uvec4),
-// IsoLevel, VoxelSize, MaxGridResolution, MaxVertices, Rows[3] (vec4).
-constexpr auto metaballPushBytes = 96u;
 constexpr auto publishPushBytes = 16u;
-enum MetaballKernel : std::uint32_t { Clear, ReduceBounds, FinalizeBounds, ClearGrid, Splat, March, FinalizeDraw, Publish };
+constexpr auto kLbDrawArgsSlot = 5u, kLbVerticesSlot = 6u; // GpuMetaball.shader.json
 constexpr auto imageWidth = metaball_shaders::kLbVerticesPerRow * metaball_shaders::kLbTexelsPerVertex;
 static_assert(metaball_shaders::kLbChunkVertices % 3u == 0u, "Mesh chunks hold whole triangles");
 
@@ -87,11 +83,6 @@ auto buffer(RenderingDevice& device, std::uint64_t bytes, const PackedByteArray*
     return device.storage_buffer_create(static_cast<std::uint32_t>(bytes), zero);
 }
 
-// The kernels' resolution clamp (GpuMetaball.lsl FinalizeBounds).
-auto clampResolution(std::int32_t resolution) -> std::uint32_t
-{
-    return static_cast<std::uint32_t>(std::clamp(resolution, 8, 96));
-}
 } // namespace
 
 const char* const kLbGpuSurfacePublishSource = kLbPublishText;
@@ -158,90 +149,60 @@ void recordSurfacePublish(RenderingDevice& device, std::int64_t list, const RID&
 auto GpuMetaballPipelines::create(RenderingDevice& device, String& error) -> Result
 {
     if (ready()) return Result::Ok;
-    using namespace liberafx::gpu::shaders;
-    const char* sources[] = {kLbGpuMetaballClear, kLbGpuMetaballReduceBounds, kLbGpuMetaballFinalizeBounds, kLbGpuMetaballClearGrid,
-        kLbGpuMetaballSplat, kLbGpuMetaballMarch, kLbGpuMetaballFinalizeDraw, kLbGpuSurfacePublishSource};
-    const char* names[] = {"GPU metaball Clear", "GPU metaball ReduceBounds", "GPU metaball FinalizeBounds",
-        "GPU metaball ClearGrid", "GPU metaball Splat", "GPU metaball March", "GPU metaball FinalizeDraw",
-        "GPU metaball publish"};
-    for (auto index = 0u; index <= publish; ++index)
-    {
-        const auto result = compile(device, sources[index], names[index], shaders[index], pipelines[index], error);
-        if (result != Result::Ok) return result;
-    }
+    if (const auto made = surface.create(device, gpu_work::Module::Metaball, error); made != Result::Ok) return made;
+    if (const auto made = compile(device, kLbGpuSurfacePublishSource, "GPU metaball publish", publishShader, publishPipeline, error); made != Result::Ok)
+        return made;
     return Result::Ok;
 }
 
-auto setupMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelines, const RID& particles,
-    const RID& renderOutputs, std::int32_t maxGridResolution, GpuMetaballResources& out, String& error) -> Result
+auto setupMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelines, std::int32_t maxGridResolution,
+    GpuMetaballResources& out, String& error) -> Result
 {
-    if (!pipelines.ready() || !particles.is_valid() || !renderOutputs.is_valid())
-        return fail(error, "GPU metaball pipelines or Render Graph outputs are not ready", Result::NotReady);
+    if (!pipelines.ready()) return fail(error, "The GPU metaball pipelines are not ready", Result::NotReady);
     const auto surface = setupSurfaceBuffers(device, liberafx::metaball::GpuVertexBudget(maxGridResolution), out, error);
     if (surface != Result::Ok) return surface;
-    out.gridResolution = clampResolution(maxGridResolution);
-    out.gridWords = out.gridResolution * out.gridResolution * out.gridResolution * 5u;
     auto table = PackedByteArray{};
     if (table.resize(static_cast<std::int64_t>(liberafx::metaball::kLbTriTableSize * 4u)) != OK)
         return fail(error, "Could not stage the Marching Cubes table", Result::InsufficientWork);
     std::memcpy(table.ptrw(), liberafx::metaball::TriTable(), liberafx::metaball::kLbTriTableSize * 4u);
     out.triTable = buffer(device, liberafx::metaball::kLbTriTableSize * 4u, &table);
-    out.bounds = buffer(device, 16u * 4u);
-    out.grid = buffer(device, std::uint64_t{out.gridWords} * 4u);
-    if (!out.triTable.is_valid() || !out.bounds.is_valid() || !out.grid.is_valid())
-        return fail(error, "Could not allocate GPU metaball buffers", Result::InsufficientWork);
-    for (auto kernel = 0u; kernel < GpuMetaballPipelines::kernels; ++kernel)
-    {
-        auto bindings = TypedArray<RDUniform>{};
-        for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, particles},
-                 {1, renderOutputs}, {2, out.triTable}, {3, out.bounds}, {4, out.grid}, {5, out.drawArgs}, {6, out.vertices}})
-            bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
-        out.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
-    }
-    out.uniforms[Publish] = bindSurfacePublish(device, pipelines.shaders[Publish], out);
-    for (const auto& uniforms : out.uniforms)
-        if (!uniforms.is_valid()) return fail(error, "Could not bind GPU metaball buffers", Result::NotReady);
+    if (!out.triTable.is_valid()) return fail(error, "Could not allocate GPU metaball buffers", Result::InsufficientWork);
+    out.publishSet = bindSurfacePublish(device, pipelines.publishShader, out);
+    if (!out.publishSet.is_valid()) return fail(error, "Could not bind GPU metaball buffers", Result::NotReady);
     return Result::Ok;
 }
 
-auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelines, const GpuMetaballFrame& frame,
-    const GpuMetaballResources& resources) -> bool
+auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelines, Emitter& emitter, GpuMetaballResources& resources) -> bool
 {
-    if (!pipelines.ready() || !resources.uniforms[Publish].is_valid() || resources.maxVertices == 0) return false;
-    auto push = PackedByteArray{};
-    if (push.resize(metaballPushBytes) != OK) return false;
-    push.fill(0);
-    auto* bytes = push.ptrw();
-    putWord(bytes, frame.capacity);
-    putWord(bytes + 4, frame.outputStride);
-    putWord(bytes + 8, frame.particleBase);
-    for (auto slot = 0u; slot < 4u; ++slot) putWord(bytes + 16 + slot * 4, frame.slots[slot]);
-    putFloat(bytes + 32, frame.isoLevel);
-    putFloat(bytes + 36, frame.voxelSize);
-    putWord(bytes + 40, frame.maxGridResolution);
-    putWord(bytes + 44, resources.maxVertices);
-    for (auto lane = 0u; lane < 12u; ++lane) putFloat(bytes + 48 + lane * 4, frame.rows[lane]);
-    const auto particleGroups = std::max(1u, (frame.capacity + 63u) / 64u);
-    const auto cells = (resources.gridResolution - 1u + 3u) / 4u;
-    const auto list = device.compute_list_begin();
-    if (list < 0) return false;
-    const auto dispatch = [&](MetaballKernel kernel, std::uint32_t x, std::uint32_t y, std::uint32_t z)
-    {
-        device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[kernel]);
-        device.compute_list_bind_uniform_set(list, resources.uniforms[kernel], 0);
-        device.compute_list_set_push_constant(list, push, metaballPushBytes);
-        device.compute_list_dispatch(list, x, y, z);
-        device.compute_list_add_barrier(list);
-    };
-    dispatch(Clear, 1, 1, 1);
-    dispatch(ReduceBounds, particleGroups, 1, 1);
-    dispatch(FinalizeBounds, 1, 1, 1);
-    // One thread per grid cell (it clears the cell's five words): 96^3 cells fit the 65535-group limit.
-    dispatch(ClearGrid, (resources.gridWords / 5u + 63u) / 64u, 1, 1);
-    dispatch(Splat, particleGroups, 1, 1);
-    dispatch(March, cells, cells, cells);
-    dispatch(FinalizeDraw, 1, 1, 1);
-    recordSurfacePublish(device, list, pipelines.pipelines[Publish], resources.uniforms[Publish], resources);
+    if (!pipelines.ready() || !resources.publishSet.is_valid() || resources.maxVertices == 0) return false;
+    auto& particles = emitter.particleResources();
+    auto input = gpu_work::MetaballInput{};
+    input.count = emitter.capacity;
+    input.particleBase = particles.drawBase(); // #278
+    input.outputStride = emitter.renderStride;
+    input.positionSlot = emitter.renderSlots[0];
+    input.rightSlot = emitter.renderSlots[1];
+    input.upSlot = emitter.renderSlots[2];
+    input.colorSlot = emitter.renderSlots[3];
+    input.maxGridResolution = static_cast<std::uint32_t>(std::max(emitter.metaballMaxGridResolution, 0));
+    input.maxVertices = resources.maxVertices;
+    input.isoLevel = emitter.metaballIsoLevel;
+    input.voxelSize = emitter.metaballVoxelSize;
+    // Render Graph positions are in effect world (the Draw Matrix applied); the basis maps them to the host.
+    const auto rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits
+    std::copy(rows.begin(), rows.end(), input.rows[0]);
+    const auto module = static_cast<std::uint32_t>(gpu_work::Module::Metaball);
+    resources.work.lend(module, kLbDrawArgsSlot, 4u * 4u, resources.drawArgs);
+    resources.work.lend(module, kLbVerticesSlot, std::uint64_t{resources.maxVertices} * 64u, resources.vertices);
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
+    if (gpu_work::addMetaballs(builder, input, {0, 1, 2}).vertices == gpu_work::kLbUnbound) return true;
+    const RID given[]{particles.drawParticles(), particles.renderOutputs, resources.triTable};
+    auto unused = RID{};
+    auto list = std::int64_t{-1};
+    if (!recordGpuWork(device, pipelines.surface, builder.view(), given, 3, resources.work, gpu_work::kLbUnbound, unused, &list)) return false;
+    device.compute_list_add_barrier(list);
+    recordSurfacePublish(device, list, pipelines.publishPipeline, resources.publishSet, resources);
     device.compute_list_end();
     return true;
 }
@@ -301,12 +262,10 @@ void detachMetaball(GpuMetaballResources& resources)
 void releaseMetaball(RenderingDevice& device, GpuMetaballResources& resources)
 {
     // Godot frees a uniform set with any resource it references: free only live sets.
-    for (auto& uniforms : resources.uniforms)
-    {
-        if (uniforms.is_valid() && device.uniform_set_is_valid(uniforms)) device.free_rid(uniforms);
-        uniforms = RID{};
-    }
-    for (auto* resource : {&resources.triTable, &resources.bounds, &resources.grid, &resources.drawArgs,
+    if (resources.publishSet.is_valid() && device.uniform_set_is_valid(resources.publishSet)) device.free_rid(resources.publishSet);
+    resources.publishSet = RID{};
+    resources.work.release(device);
+    for (auto* resource : {&resources.triTable, &resources.drawArgs,
              &resources.vertices, &resources.output})
     {
         if (resource->is_valid()) device.free_rid(*resource);

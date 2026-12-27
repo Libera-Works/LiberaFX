@@ -8,7 +8,6 @@
 #include "LiberaFxGodotGpuBatchUploads.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotMaterialParameters.h"
-#include "Shaders/LiberaGpuInstanceReach.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Particles/LbParticleSort.h"
 #include "liberafx/LiberaFX.h"
@@ -71,8 +70,7 @@ struct Pipelines final {
     // #265: copies a batch's particle values (float4 words) into its values texture (6 texels a value, 256 a row).
     RID valuesShader, valuesPipeline;
     RID mirrorShader, mirrorPipeline; // #285 stage 2, created with the first model
-    RID reachShader, reachPipeline; // #310: gpu-instance-reach
-    RID reachWorldShader, reachWorldPipeline; // #375: its MeasureWorld, the first time a draw passes World Offset
+    GpuWorkPrograms reach; // #310: gpu-instance-reach; #375: its MeasureWorld, the first time a draw passes World Offset
     GpuWorkPrograms graph, sort, spriteInstances, modelInstances; // the last with the first model
     GpuWorkPrograms batchGraph; // #265: compiled the first time a batch draws
 
@@ -107,15 +105,14 @@ void main() {
         auto result = graph.create(*device, gpu_work::Module::RenderGraph, error);
         if (result == Result::Ok) result = spriteInstances.create(*device, gpu_work::Module::SpriteInstances, error);
         if (result == Result::Ok) result = compute(kLbSpriteChannelsSource, "channel shader", channelShader, channelPipeline, error);
-        if (result == Result::Ok) result = compute(liberafx::gpu::shaders::kLbGpuInstanceReachMeasure, "reach shader", reachShader, reachPipeline, error);
+        if (result == Result::Ok) result = reach.create(*device, gpu_work::Module::Reach, error, 1u);
         return result;
     }
 
     auto createReachWorld() -> bool
     {
         auto error = String{};
-        return reachWorldPipeline.is_valid() || compute(liberafx::gpu::shaders::kLbGpuInstanceReachMeasureWorld, "World Offset reach shader",
-            reachWorldShader, reachWorldPipeline, error) == Result::Ok;
+        return reach.create(*device, gpu_work::Module::Reach, error) == Result::Ok;
     }
 
     // #285 stage 2: the model-instances kernel and the mirror pass, the first time a model takes the chain.
@@ -156,8 +153,8 @@ struct CpuSpriteGpu::State final {
     GpuKeptBuffers instanceWork; // #574 of the instance kernel
     // #285 stage 2, models: the mirror pass's bindings (boundBuffer and boundMirror) and its seen word.
     RID mirrorUniforms, mirrorSeen, boundMirror;
-    RID reachWord, reachUniforms, reachBuffer; // #310: the reduced reach (two words), its bindings and the instance buffer they name
-    RID reachWorldUniforms; // #375
+    GpuKeptBuffers reachWork; // #310, #574
+    RID reachWord;            // the reduced reach (two words), which reachWork keeps
     std::atomic<bool> mirrorPending{false}, mirrorRead{false}, mirrored{false};
     GpuParticleSortResources sort;
     GpuParameterPass parameterPass; // #300
@@ -189,13 +186,13 @@ struct CpuSpriteGpu::State final {
         releaseParameterPass(*device, parameterPass);
         graphWork.release(*device);
         instanceWork.release(*device);
-        for (auto* set : {&channelUniforms, &mirrorUniforms,
-                 &reachUniforms, &reachWorldUniforms})
+        for (auto* set : {&channelUniforms, &mirrorUniforms})
             freeRid(*device, *set, true);
         freeRid(*device, segmentOf);
         boundBuffer = RID{};
         boundMirror = RID{};
-        reachBuffer = RID{};
+        reachWork.release(*device);
+        reachWord = RID{};
         sort.buffers.release(*device);
         sort.order = RID{};
         for (auto* rid : {&particles, &custom, &outputs, &spriteCustom, &channels, &sort.drawnSlots,
@@ -209,7 +206,7 @@ struct CpuSpriteGpu::State final {
         releaseSized();
         if (device)
         {
-            for (auto* rid : {&packet, &timeline, &segments, &mirrorSeen, &reachWord})
+            for (auto* rid : {&packet, &timeline, &segments, &mirrorSeen})
                 freeRid(*device, *rid);
             releaseValues();
         }
@@ -330,11 +327,9 @@ struct CpuSpriteGpu::State final {
             records.fill(0);
             if (!config.timeline.empty()) std::memcpy(records.ptrw(), config.timeline.data(), config.timeline.size() * 4);
             timeline = device->storage_buffer_create(static_cast<std::uint32_t>(records.size()), records);
-            reachWord = storage(*device, 8);
             if (config.model)
                 mirrorSeen = storage(*device, 16);
             if (!packet.is_valid() || !timeline.is_valid() ||
-                !reachWord.is_valid() ||
                 (config.model && !mirrorSeen.is_valid()))
                 return fail(error, "Could not allocate the CPU sprite GPU program", Result::InsufficientWork);
         }
@@ -410,9 +405,8 @@ struct CpuSpriteGpu::State final {
     void recordModel(const RID& buffer, const RID& mirror, const CpuSpriteGpuFrame& frame, bool sortedFrame,
         const std::shared_ptr<State>& self);
     void recordParameters(const CpuSpriteGpuFrame& frame, bool sortedFrame); // #300, after the instances
-    // #310: the reach of the instances the pass before in this open compute list wrote, reduced to one word. beginReach
-    // (before the list) clears the word and says whether a download is free; recordReach adds the pass; readReach (after
-    // the list) queues the download. The instance buffer itself is never downloaded: on Direct3D 12 Godot's device is
+    // #310: the reach of the instances that were written before, reduced to one word, and its download. measuresReach says
+    // whether one is free. The instance buffer itself is never downloaded: on Direct3D 12 Godot's device is
     // lost when a buffer is read in two ways (a copy, then a draw) with no write in between (#312,
     // docs/design/cpu-particle-speed.md, "Download order").
     // #375: with World Offset a second word holds the longest one, because the material may move every vertex that far.
@@ -423,9 +417,8 @@ struct CpuSpriteGpu::State final {
         const auto port = parameters.port(liberafx::draw::kLbWorldOffsetChannel);
         return port < 0 ? -1 : parameters.blocks[static_cast<std::size_t>(port)].offset;
     }
-    auto beginReach(const RID& buffer, const CpuSpriteGpuFrame& frame) -> bool;
-    void recordReach(std::int64_t list, std::uint32_t instances, const CpuSpriteGpuFrame& frame);
-    void readReach(const std::shared_ptr<State>& self);
+    auto measuresReach(const CpuSpriteGpuFrame& frame) -> bool;
+    void recordReach(const RID& buffer, std::uint32_t instances, const CpuSpriteGpuFrame& frame, const std::shared_ptr<State>& self);
 };
 
 } // namespace gpu_detail

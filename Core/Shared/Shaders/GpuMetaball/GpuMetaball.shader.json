@@ -55,7 +55,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuMetaballModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuMetaball.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuMetaballModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuMetaball.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuMetaball" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuMetaball.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuMetaballModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuMetaball" }
       }
     }
   }

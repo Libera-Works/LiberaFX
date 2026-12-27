@@ -348,7 +348,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                     auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
                         emitter.particles, emitter.drawParticles(), emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                     if (topologies == Result::Ok && emitter.metaball)
-                        topologies = setupMetaball(*impl_->device, impl_->metaballPipelines, emitter.drawParticles(), emitter.renderOutputs,
+                        topologies = setupMetaball(*impl_->device, impl_->metaballPipelines,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                     if (topologies == Result::Ok && !emitter.constraints.empty())
                         topologies = setupConstraints(*impl_->device, impl_->constraintPipelines, emitter.particles,
@@ -656,7 +656,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters)
         {
             // #250: what the draw-side kernels read: the last two steps mixed, or the last step.
-            if (drawnStep && !recordRenderBlend(device, impl_->blendPipeline, emitter, renderBlend))
+            if (drawnStep && !recordRenderBlend(device, impl_->blendPrograms, emitter, renderBlend))
                 return fail(error, "Could not mix the GPU particles between their last two steps", Result::NotReady);
             // #277: a fixed-step effect's ribbons are built for this frame from the particles it draws.
             if (drawnStep && emitter.renderBlend && !emitter.qualityStopped &&
@@ -688,17 +688,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             }
             if (emitter.metaball)
             {
-                auto frame = GpuMetaballFrame{};
-                frame.capacity = emitter.capacity;
-                frame.outputStride = emitter.renderStride;
-                frame.particleBase = emitter.particleResources().drawBase();
-                for (auto slot = 0u; slot < 4u; ++slot) frame.slots[slot] = emitter.renderSlots[slot];
-                frame.isoLevel = emitter.metaballIsoLevel;
-                frame.voxelSize = emitter.metaballVoxelSize;
-                frame.maxGridResolution = static_cast<std::uint32_t>(emitter.metaballMaxGridResolution);
-                // Render Graph positions are in effect world (the Draw Matrix applied); the basis maps them to the host.
-                frame.rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits
-                if (!recordMetaball(device, impl_->metaballPipelines, frame, emitter.particleResources().metaballSurface))
+                if (!recordMetaball(device, impl_->metaballPipelines, emitter, emitter.particleResources().metaballSurface))
                 {
                     return fail(error, "Could not build the GPU metaball surface", Result::NotReady);
                 }

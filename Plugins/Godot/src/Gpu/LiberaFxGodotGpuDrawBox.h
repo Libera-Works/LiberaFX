@@ -3,6 +3,7 @@
 // (LiberaFxEffect::_set_measure_draw_boxes) has a GpuDrawBoxes: in a game nothing is compiled, dispatched or downloaded.
 #pragma once
 
+#include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbDrawnBox.h"
 
@@ -47,7 +48,7 @@ struct GpuDrawBoxPlace {
 
 // One draw's six words and its download: one at a time, so a frame that finds it busy is left out, never waited for.
 struct GpuDrawBoxPass {
-    godot::RID words, uniforms, measured; // measured: the first buffer that uniforms reads
+    GpuKeptBuffers work;
     struct Download {
         std::mutex lock;
         bool pending = false;
@@ -60,7 +61,7 @@ struct GpuDrawBoxPass {
 
 struct GpuDrawBoxes {
     std::shared_ptr<GpuDrawBoxLog> log;
-    godot::RID instanceShader, instancePipeline, stripShader, stripPipeline;
+    GpuWorkPrograms instances, strips;
 };
 
 // Main thread, each frame after the particles were placed: where each draw is, seen from its Bounds.

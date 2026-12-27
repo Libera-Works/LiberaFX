@@ -8,6 +8,7 @@
 // Nothing is read back to the CPU.
 #pragma once
 
+#include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/multi_mesh.hpp>
@@ -23,38 +24,29 @@
 
 namespace liberafx::godot_adapter::gpu_detail {
 
-// The shared compute pipelines: the seven gpu-metaball kernels, then the publish glue.
-struct GpuMetaballPipelines {
-    static constexpr auto kernels = 7u, publish = 7u;
-    std::array<godot::RID, kernels + 1u> shaders{}, pipelines{};
+struct Emitter;
 
-    auto ready() const -> bool { return pipelines[publish].is_valid(); }
+// The shared compute pipelines: the gpu-metaball kernels, and the publish glue.
+struct GpuMetaballPipelines {
+    GpuWorkPrograms surface;
+    godot::RID publishShader, publishPipeline;
+
+    auto ready() const -> bool { return publishPipeline.is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
 };
 
-// One emitter's surface: persistent buffers (Bounds 16 uint, Grid maxRes^3 x 5 uint, DrawArgs 4 uint,
-// Vertices maxVertices x 64 bytes, TriTable 4096 int), the published image and its uniform sets.
+// One emitter's surface: DrawArgs (4 uint), Vertices (maxVertices x 64 bytes), TriTable (4096 int), the published image, and what the
+// work list of the kernels makes (#574).
 // Device objects are freed by releaseMetaball, never by the destructor.
 struct GpuMetaballResources {
-    godot::RID triTable, bounds, grid, drawArgs, vertices, output;
-    std::array<godot::RID, GpuMetaballPipelines::kernels + 1u> uniforms{};
+    godot::RID triTable, drawArgs, vertices, output, publishSet;
+    GpuKeptBuffers work;
     // liberafx::metaball::GpuVertexBudget(maxGridResolution): a multiple of 3, at most 3 x 262144.
     std::uint32_t maxVertices = 0;
-    std::uint32_t gridResolution = 0, gridWords = 0;
     // Image rows of vertices; the count texel is (0, rows).
     std::uint32_t rows = 0;
     godot::Ref<godot::Texture2DRD> texture;
     godot::Ref<godot::MultiMesh> multiMesh;
-};
-
-// This frame's kernel constants (the gpu-metaball push constant block).
-struct GpuMetaballFrame {
-    std::uint32_t capacity = 0, outputStride = 0;
-    std::uint32_t particleBase = 0; // #278: the drawn particles' first slot (a pooled system's)
-    std::array<std::uint32_t, 4> slots{}; // position, radius, weight, color
-    float isoLevel = 0.5f, voxelSize = 0.1f;
-    std::uint32_t maxGridResolution = 48;
-    std::array<float, 12> rows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}; // effect world to host scene
 };
 
 // #181: the surface vertices (64 bytes each, three per triangle) and their count the publish glue copies into the
@@ -69,12 +61,12 @@ auto bindSurfacePublish(godot::RenderingDevice& device, const godot::RID& shader
 void recordSurfacePublish(godot::RenderingDevice& device, std::int64_t list, const godot::RID& pipeline,
     const godot::RID& uniforms, const GpuMetaballResources& resources);
 
-// Allocates the buffers, image and uniform sets against the particle and Render Graph output buffers.
-auto setupMetaball(godot::RenderingDevice& device, const GpuMetaballPipelines& pipelines, const godot::RID& particles,
-    const godot::RID& renderOutputs, std::int32_t maxGridResolution, GpuMetaballResources& out, godot::String& error) -> Result;
-// Records the seven kernels and the publish glue in one compute list (after the Render Graph pass).
-auto recordMetaball(godot::RenderingDevice& device, const GpuMetaballPipelines& pipelines, const GpuMetaballFrame& frame,
-    const GpuMetaballResources& resources) -> bool;
+// Allocates the buffers and the image.
+auto setupMetaball(godot::RenderingDevice& device, const GpuMetaballPipelines& pipelines, std::int32_t maxGridResolution,
+    GpuMetaballResources& out, godot::String& error) -> Result;
+// Records the kernels over the emitter's particles and the publish glue in one compute list (after the Render Graph pass).
+auto recordMetaball(godot::RenderingDevice& device, const GpuMetaballPipelines& pipelines, Emitter& emitter,
+    GpuMetaballResources& resources) -> bool;
 // The surface node under root (main thread): a top-level MultiMeshInstance3D of index-only chunks
 // drawn with material, which gets the published image. Returns the node's instance id.
 auto attachMetaball(godot::Node3D& root, const godot::Ref<godot::ShaderMaterial>& material,

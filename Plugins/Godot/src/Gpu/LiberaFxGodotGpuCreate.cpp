@@ -255,7 +255,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
                         emitter.topologyDraws, emitter.topologies, error);
                 }
                 if (result == Result::Ok && emitter.metaball) {
-                    result = setupMetaball(*impl->device, impl->metaballPipelines, emitter.drawParticles(), emitter.renderOutputs,
+                    result = setupMetaball(*impl->device, impl->metaballPipelines,
                         emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                 }
                 if (result == Result::Ok && !emitter.constraints.empty()) {

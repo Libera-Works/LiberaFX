@@ -22,17 +22,34 @@ auto refuse(const char* what) -> bool
     return false;
 }
 
-auto moduleOf(gpu_work::Module module) -> const GpuWorkModule&
+// nullptr: nothing in Godot asks for this module.
+auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
 {
-    static const GpuWorkModule* const modules[]{&gpuParticleSortModule(), &gpuParametersModule(), &gpuSpriteModule(), &gpuModelModule(),
-        &gpuRenderModule(), &gpuRenderBatchModule()}; // in the order of gpu_work::Module
-    return *modules[static_cast<std::uint32_t>(module)];
+    static const auto modules = [] {
+        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Reach) + 1>{};
+        const auto add = [&](gpu_work::Module name, const GpuWorkModule& value) { known[static_cast<std::size_t>(name)] = &value; };
+        add(gpu_work::Module::ParticleSort, gpuParticleSortModule());
+        add(gpu_work::Module::InstanceParameters, gpuParametersModule());
+        add(gpu_work::Module::SpriteInstances, gpuSpriteModule());
+        add(gpu_work::Module::ModelInstances, gpuModelModule());
+        add(gpu_work::Module::RenderGraph, gpuRenderModule());
+        add(gpu_work::Module::RenderGraphBatch, gpuRenderBatchModule());
+        add(gpu_work::Module::DrawBox, gpuDrawBoxModule());
+        add(gpu_work::Module::StripBox, gpuStripBoxModule());
+        add(gpu_work::Module::Metaball, gpuMetaballModule());
+        add(gpu_work::Module::ParticleBlend, gpuParticleBlendModule());
+        add(gpu_work::Module::Reach, gpuReachModule());
+        return known;
+    }();
+    return module < modules.size() ? modules[module] : nullptr;
 }
 } // namespace
 
 auto GpuWorkPrograms::create(RenderingDevice& device, gpu_work::Module module, String& error, std::uint32_t kernels) -> Result
 {
-    const auto& known = moduleOf(module);
+    const auto* found = moduleOf(static_cast<std::uint32_t>(module));
+    if (!found) return Result::NotReady;
+    const auto& known = *found;
     shaders.resize(known.kernelCount);
     pipelines.resize(known.kernelCount);
     for (auto index = 0u; index < known.kernelCount; ++index)
@@ -156,7 +173,9 @@ auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, con
 {
     if (work.repeatCount != 0 || work.readbackCount != 0) return refuse("a repeat or a read-back");
     if (work.dispatchCount == 0 || !programs.ready()) return false;
-    const auto& module = moduleOf(static_cast<gpu_work::Module>(work.dispatches[0].module));
+    const auto* known = moduleOf(work.dispatches[0].module);
+    if (!known) return refuse("a shader module that this executor does not know");
+    const auto& module = *known;
     // All buffers first: one that grows takes its sets along, and contents cannot be uploaded inside a compute list.
     auto& buffers = kept.listBuffers; // reused: a RID is not a plain number here, each copy and comparison is a call into the engine
     buffers.clear();

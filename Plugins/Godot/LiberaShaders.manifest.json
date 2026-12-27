@@ -957,7 +957,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuDrawBox.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuDrawBox.cpp"
+        "src/Gpu/Shaders/LiberaGpuDrawBox.cpp",
+        "src/Gpu/Modules/LiberaGpuDrawBoxModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1162,7 +1163,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuInstanceReach.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuInstanceReach.cpp"
+        "src/Gpu/Shaders/LiberaGpuInstanceReach.cpp",
+        "src/Gpu/Modules/LiberaGpuInstanceReachModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1279,7 +1281,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuMetaball.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuMetaball.cpp"
+        "src/Gpu/Shaders/LiberaGpuMetaball.cpp",
+        "src/Gpu/Modules/LiberaGpuMetaballModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1442,7 +1445,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticleBlend.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuParticleBlend.cpp"
+        "src/Gpu/Shaders/LiberaGpuParticleBlend.cpp",
+        "src/Gpu/Modules/LiberaGpuParticleBlendModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -2066,7 +2070,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuStripBox.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuStripBox.cpp"
+        "src/Gpu/Shaders/LiberaGpuStripBox.cpp",
+        "src/Gpu/Modules/LiberaGpuStripBoxModule.generated.cpp"
       ],
       "bindings": [
         {

@@ -33,6 +33,11 @@ auto gpuSpriteModule() -> const GpuWorkModule&;
 auto gpuModelModule() -> const GpuWorkModule&;
 auto gpuRenderModule() -> const GpuWorkModule&;
 auto gpuRenderBatchModule() -> const GpuWorkModule&;
+auto gpuDrawBoxModule() -> const GpuWorkModule&;
+auto gpuStripBoxModule() -> const GpuWorkModule&;
+auto gpuMetaballModule() -> const GpuWorkModule&;
+auto gpuParticleBlendModule() -> const GpuWorkModule&;
+auto gpuReachModule() -> const GpuWorkModule&;
 
 // The compute programs of one module, shared by every player and owned by sharedCompute: never free them here.
 struct GpuWorkPrograms {

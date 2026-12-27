@@ -1,9 +1,6 @@
 // The box of GPU draws for an editor's preview (#413). See LiberaFxGodotGpuDrawBox.h.
 #include "LiberaFxGodotGpuDrawBox.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "LiberaFxGodotShaderCache.h"
-#include "Shaders/LiberaGpuDrawBox.h"
-#include "Shaders/LiberaGpuStripBox.h"
 
 #include <godot_cpp/variant/callable_custom.hpp>
 
@@ -17,10 +14,6 @@ using namespace godot;
 namespace {
 
 constexpr auto kLbWordBytes = host::kLbDrawnBoxWords * 4u;
-// std430: InstanceCount, MeshCentre (at 16), MeshExtent, ToBox[3].
-constexpr auto kLbInstanceConstants = 96u;
-// std430: SegmentCapacity, HalfWidth, ToBox[3] (at 16).
-constexpr auto kLbStripConstants = 64u;
 
 class DrawBoxCallable final : public CallableCustom {
 public:
@@ -59,43 +52,22 @@ private:
     std::shared_ptr<GpuDrawBoxPass::Download> download_;
 };
 
-void putRows(std::uint8_t* data, const std::array<double, 12>& rows)
+template <std::size_t Count>
+void putNumbers(const std::array<double, Count>& from, float* to)
 {
-    for (auto index = 0u; index < 12u; ++index) putFloat(data + index * 4, static_cast<float>(rows[index]));
+    for (const auto value : from) *to++ = static_cast<float>(value);
 }
 
-// True when this draw can be measured now: its words are 0 and its uniform set (Box after inputs) is ready.
-auto begin(RenderingDevice& device, const RID& shader, GpuDrawBoxPass& pass, const std::vector<RID>& inputs, bool& failed) -> bool
+// True when no download of this draw is on its way.
+auto isFree(GpuDrawBoxPass& pass) -> bool
 {
     if (!pass.download) pass.download = std::make_shared<GpuDrawBoxPass::Download>();
-    {
-        std::lock_guard<std::mutex> guard(pass.download->lock);
-        if (pass.download->pending) return false;
-    }
-    auto zero = PackedByteArray{};
-    zero.resize(kLbWordBytes);
-    zero.fill(0);
-    failed = true;
-    if (!pass.words.is_valid()) pass.words = device.storage_buffer_create(kLbWordBytes, zero);
-    if (!pass.words.is_valid()) return false;
-    if (pass.measured != inputs.front() || !pass.uniforms.is_valid() || !device.uniform_set_is_valid(pass.uniforms))
-    {
-        if (pass.uniforms.is_valid() && device.uniform_set_is_valid(pass.uniforms)) device.free_rid(pass.uniforms);
-        auto bindings = TypedArray<RDUniform>{};
-        for (auto index = std::size_t{}; index < inputs.size(); ++index)
-            bindings.append(gpu_runtime_detail::storageUniform(static_cast<std::int32_t>(index), inputs[index]));
-        bindings.append(gpu_runtime_detail::storageUniform(static_cast<std::int32_t>(inputs.size()), pass.words));
-        pass.uniforms = device.uniform_set_create(bindings, shader, 0);
-        pass.measured = inputs.front();
-        if (!pass.uniforms.is_valid()) return false;
-    }
-    if (device.buffer_update(pass.words, 0, kLbWordBytes, zero) != OK) return false;
-    failed = false;
-    return true;
+    std::lock_guard<std::mutex> guard(pass.download->lock);
+    return !pass.download->pending;
 }
 
 // After the compute list: the words come back a frame or two later.
-auto download(RenderingDevice& device, const GpuDrawBoxes& boxes, GpuDrawBoxPass& pass, const GpuDrawBoxPlace& place) -> bool
+auto download(RenderingDevice& device, const GpuDrawBoxes& boxes, GpuDrawBoxPass& pass, const RID& words, const GpuDrawBoxPlace& place) -> bool
 {
     auto& state = *pass.download;
     {
@@ -105,15 +77,15 @@ auto download(RenderingDevice& device, const GpuDrawBoxes& boxes, GpuDrawBoxPass
         state.camera = place.camera;
         state.log = boxes.log;
     }
-    if (device.buffer_get_data_async(pass.words, Callable(memnew(DrawBoxCallable(pass.download))), 0, kLbWordBytes) == OK) return true;
+    if (device.buffer_get_data_async(words, Callable(memnew(DrawBoxCallable(pass.download))), 0, kLbWordBytes) == OK) return true;
     std::lock_guard<std::mutex> guard(state.lock);
     state.pending = false;
     return false;
 }
 
-auto pipelineReady(RenderingDevice& device, const char* source, const char* name, RID& shader, RID& pipeline, String& error) -> bool
+auto ready(RenderingDevice& device, GpuWorkPrograms& programs, gpu_work::Module module, String& error) -> bool
 {
-    return pipeline.is_valid() || liberafx::godot_adapter::sharedCompute(device, source, name, shader, pipeline, error);
+    return programs.ready() || programs.create(device, module, error) == Result::Ok;
 }
 
 // Where a draw whose places are relative to the emitter's sort anchor is, seen from its Bounds. An absent box is Fixed at the owner.
@@ -185,32 +157,24 @@ auto recordDrawBox(RenderingDevice& device, GpuDrawBoxes& boxes, Emitter& emitte
     const auto instances = emitter.capacity * (emitter.model ? 1u : std::max(1u, gpu_runtime_detail::spriteParts(emitter)));
     const auto buffer = server->multimesh_get_buffer_rd_rid(resources.multiMesh->get_rid());
     if (instances == 0 || !buffer.is_valid()) return true;
-    if (!pipelineReady(device, liberafx::gpu::shaders::kLbGpuDrawBox, "LiberaFX GPU draw box", boxes.instanceShader, boxes.instancePipeline, error))
-        return false;
+    if (!ready(device, boxes.instances, gpu_work::Module::DrawBox, error)) return false;
     if (resources.drawBoxes.empty()) resources.drawBoxes.resize(1);
     auto& pass = resources.drawBoxes.front();
-    auto failed = false;
-    if (!begin(device, boxes.instanceShader, pass, {buffer}, failed)) return !failed;
-    auto push = PackedByteArray{};
-    push.resize(kLbInstanceConstants);
-    push.fill(0);
-    auto* data = push.ptrw();
-    putWord(data, instances);
-    for (auto axis = 0u; axis < 3u; ++axis)
-    {
-        putFloat(data + 16 + axis * 4, static_cast<float>(place.meshCentre[axis]));
-        putFloat(data + 32 + axis * 4, static_cast<float>(place.meshExtent[axis]));
-    }
-    putRows(data + 48, place.toBox);
-    const auto list = device.compute_list_begin();
-    if (list < 0) return false;
-    device.compute_list_bind_compute_pipeline(list, boxes.instancePipeline);
-    device.compute_list_bind_uniform_set(list, pass.uniforms, 0);
-    device.compute_list_set_push_constant(list, push, kLbInstanceConstants);
+    if (!isFree(pass)) return true;
+    auto input = gpu_work::DrawBoxInput{};
+    input.instances = instances;
+    putNumbers(place.meshCentre, input.meshCentre);
+    putNumbers(place.meshExtent, input.meshExtent);
+    putNumbers(place.toBox, input.toBox[0]);
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
     // The instances of this frame only: the rows past the live ones are old.
-    dispatchInstances(device, list, resources.live, kLbLiveInstanceGroups, (instances + 63) / 64);
-    device.compute_list_end();
-    return download(device, boxes, pass, place);
+    auto live = gpu_work::IndirectGroups{};
+    if (resources.live.enabled) live = {1, kLbLiveInstanceGroups};
+    const auto box = gpu_work::addDrawBox(builder, input, 0, live);
+    const RID given[]{buffer, resources.live.counts};
+    auto words = RID{};
+    return recordGpuWork(device, boxes.instances, builder.view(), given, 2, pass.work, box, words) && download(device, boxes, pass, words, place);
 }
 
 auto recordStripBoxes(RenderingDevice& device, GpuDrawBoxes& boxes, Emitter& emitter, String& error) -> bool
@@ -222,42 +186,28 @@ auto recordStripBoxes(RenderingDevice& device, GpuDrawBoxes& boxes, Emitter& emi
         const auto& topology = resources.topologies[index];
         const auto& place = emitter.stripBoxPlaces[index];
         if (!place.valid || topology.reset || topology.drawSkipped) continue; // reset: no step has built it yet
-        if (!pipelineReady(device, liberafx::gpu::shaders::kLbGpuStripBox, "LiberaFX GPU strip box", boxes.stripShader, boxes.stripPipeline, error))
-            return false;
+        if (!ready(device, boxes.strips, gpu_work::Module::StripBox, error)) return false;
         if (resources.drawBoxes.size() < index + 2) resources.drawBoxes.resize(index + 2); // 0: the particles
         auto& pass = resources.drawBoxes[index + 1];
-        auto failed = false;
-        if (!begin(device, boxes.stripShader, pass, {topology.points, topology.segments, topology.counters}, failed))
-        {
-            if (failed) return false;
-            continue;
-        }
-        auto push = PackedByteArray{};
-        push.resize(kLbStripConstants);
-        push.fill(0);
-        auto* data = push.ptrw();
-        putWord(data, topology.pointCapacity);
-        putFloat(data + 4, static_cast<float>(place.meshExtent[0]));
-        putRows(data + 16, place.toBox);
-        const auto list = device.compute_list_begin();
-        if (list < 0) return false;
-        device.compute_list_bind_compute_pipeline(list, boxes.stripPipeline);
-        device.compute_list_bind_uniform_set(list, pass.uniforms, 0);
-        device.compute_list_set_push_constant(list, push, kLbStripConstants);
-        device.compute_list_dispatch(list, (topology.pointCapacity + 63u) / 64u, 1, 1);
-        device.compute_list_end();
-        if (!download(device, boxes, pass, place)) return false;
+        if (topology.pointCapacity == 0 || !isFree(pass)) continue;
+        auto input = gpu_work::StripBoxInput{};
+        input.segments = topology.pointCapacity;
+        input.halfWidth = static_cast<float>(place.meshExtent[0]);
+        putNumbers(place.toBox, input.toBox[0]);
+        static thread_local auto builder = gpu_work::Builder{};
+        builder.reset();
+        const auto box = gpu_work::addStripBox(builder, input, {0, 1, 2});
+        const RID given[]{topology.points, topology.segments, topology.counters};
+        auto words = RID{};
+        if (!recordGpuWork(device, boxes.strips, builder.view(), given, 3, pass.work, box, words) || !download(device, boxes, pass, words, place))
+            return false;
     }
     return true;
 }
 
 void releaseDrawBoxes(RenderingDevice& device, std::vector<GpuDrawBoxPass>& passes)
 {
-    for (auto& pass : passes)
-    {
-        if (pass.uniforms.is_valid() && device.uniform_set_is_valid(pass.uniforms)) device.free_rid(pass.uniforms);
-        if (pass.words.is_valid()) device.free_rid(pass.words);
-    }
+    for (auto& pass : passes) pass.work.release(device);
     passes.clear();
 }
 

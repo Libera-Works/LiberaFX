@@ -285,24 +285,15 @@ auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device
         if (index + 1 < emitter.viewGroupRows.size()) useView(emitter, emitter.viewGroupRows[index + 1]);
         if (variant.metaball)
         {
-            if (!variant.metaballSurface.uniforms.back().is_valid())
+            if (!variant.metaballSurface.publishSet.is_valid())
             {
                 auto error = godot::String{};
-                if (setupMetaball(device, metaballPipelines, resources.drawParticles(), resources.renderOutputs,
+                if (setupMetaball(device, metaballPipelines,
                         emitter.metaballMaxGridResolution, variant.metaballSurface, error) != Result::Ok)
                     return false;
             }
-            auto frame = GpuMetaballFrame{};
-            frame.capacity = emitter.capacity;
-            frame.outputStride = emitter.renderStride;
-            frame.particleBase = emitter.particleResources().drawBase();
-            for (auto slot = 0u; slot < 4u; ++slot) frame.slots[slot] = emitter.renderSlots[slot];
-            frame.isoLevel = emitter.metaballIsoLevel;
-            frame.voxelSize = emitter.metaballVoxelSize;
-            frame.maxGridResolution = static_cast<std::uint32_t>(emitter.metaballMaxGridResolution);
-            frame.rows = anchoredRows(emitter);
             ok = (!perCamera || recordRenderGraph(device, graphPrograms, emitter)) &&
-                recordMetaball(device, metaballPipelines, frame, variant.metaballSurface);
+                recordMetaball(device, metaballPipelines, emitter, variant.metaballSurface);
             continue;
         }
         if (!emitter.model && !ensureSpriteStorage(device, emitter, variant)) return false;

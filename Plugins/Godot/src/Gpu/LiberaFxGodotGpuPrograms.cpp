@@ -67,7 +67,7 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
     if (result == Result::Ok && volumes && volumes->fillsPointSets() && !pointSetPipelines.ready()) // #399
         result = pointSetPipelines.create(*device, error);
     if (result == Result::Ok) result = prepareEventSpawnPipeline(*device, eventSpawnPipeline, emitters, templates, error); // #212
-    if (result == Result::Ok && fixedStep) result = blendPipeline.create(*device, error); // #250
+    if (result == Result::Ok && fixedStep) result = blendPrograms.create(*device, gpu_work::Module::ParticleBlend, error); // #250
     return result;
 }
 
