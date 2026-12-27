@@ -256,6 +256,7 @@ private:
         // The model's per-renderer material instances by slot, for Material pin inputs driven by the graph.
         std::unordered_map<std::int32_t, godot::Ref<godot::ShaderMaterial>> modelMaterials;
         double modelRadius = 0;
+        bool modelCanGrow = false; // a Procedural Model: its values can change its size while it plays
         OwnedRenderingRid multiMesh;
         OwnedRenderingRid instance;
         // Model particles placed with a mirrored (negative-determinant) axis set. Godot reverses

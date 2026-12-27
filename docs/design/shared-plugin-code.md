@@ -245,7 +245,7 @@ Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done)
 | Boxes and culling | #571 |
 | Strips of CPU ribbons: §2.8, all three plugins | #574 |
 | Value of a wired material input (`ribbon_adapter::readInputValue`): CPU ribbons, models and metaballs of Unreal; in Unity (`libera_render_input_read`) ribbons, CPU and GPU models; in Godot ribbons | #574 |
-| Vertices of a Procedural Model for the engine: axes, units, pivot, winding, tangent sign, box. Unreal first; Godot and Unity still do the same steps in their own code | #394 |
+| Vertices of a Procedural Model for the engine: axes, units, pivot, winding, tangent sign, box, what changed (`procedural_adapter::ModelWriter`): Unreal and Godot; Unity through `libera_procedural_model_write` | #394, #574 |
 
 ### 2.8 Strips of CPU ribbons
 

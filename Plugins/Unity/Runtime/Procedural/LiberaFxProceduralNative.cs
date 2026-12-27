@@ -22,6 +22,25 @@ namespace LiberaFx.Unity
         public ulong definitionId, vertexRevision, indexRevision;
         public Vector3 boundsMin, boundsMax, pivot;
     }
+    // LiberaProceduralModelWritten: what a mesh holds of a model; all zero: nothing yet.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativeProceduralModelWritten
+    {
+        public ulong vertexRevision, indexRevision;
+        public uint vertexCount, indexCount;
+        public Vector3 pivot;
+        public uint reserved;
+    }
+    // LiberaProceduralModelTarget: where Core writes a model, and how a vertex looks there.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeProceduralModelTarget
+    {
+        internal const uint WroteVertices = 1, WroteTriangles = 2; // LIBERA_PROCEDURAL_WROTE_*
+        public uint structSize, vertexStride;
+        public void* vertices;
+        public uint* indices;
+        public uint position, normal, tangent, color, uv, uv2, frontAlongNormal, reserved;
+    }
     // LiberaProceduralPixelProgram: the header of a pixel program. Its rows are four floats each.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct LiberaPixelProgram
@@ -81,6 +100,9 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_procedural_adapter_model(IntPtr adapter, out LiberaProceduralView view);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_procedural_model_write(ref LiberaProceduralView view, ref CoordinateBasis basis,
+            ref NativeProceduralModelTarget target, ref NativeProceduralModelWritten written, out uint wrote, float* box);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_procedural_adapter_message(IntPtr adapter, byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_procedural_adapter_pixel(IntPtr adapter, out LiberaPixelProgram* program,
@@ -109,7 +131,8 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (sizeof(NativeProceduralResource) != 80 || sizeof(NativeAdapterScope) != 32 ||
-                sizeof(LiberaPixelProgram) != 48 || sizeof(LiberaProceduralVertex) != 72)
+                sizeof(LiberaPixelProgram) != 48 || sizeof(LiberaProceduralVertex) != 72 ||
+                sizeof(NativeProceduralModelWritten) != 40 || sizeof(NativeProceduralModelTarget) != 56)
                 throw new InvalidOperationException("Procedural C ABI layout mismatch.");
         }
     }

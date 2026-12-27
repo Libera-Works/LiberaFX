@@ -3,9 +3,11 @@ extends SceneTree
 # #413 (docs/design/bounds.md, "What the preview measures"): where GPU renderers draw, against their Bounds. The fixtures of
 # CommentImageSmokeTests --bounds-fixtures <dir> (RendererBoxTests.WriteFixtures): bounds-draw-sprite and bounds-draw-model draw
 # every particle at (7, 0, 0) of the world, bounds-draw-inside at its origin, bounds-draw-ribbon is a trail of moving particles.
+# bounds-draw-grows is a flat Procedural Model at (7, 0, 0) that gets 2 m deep in the first second, -grows-cpu the same as a Direct Draw.
 # The owner is moved and turned, so its space (that of the Bounds) differs from the world. Checked:
 #   - a game (no preview) measures nothing;
 #   - each box is around the place where the particles are, in the space of the Bounds, and the preview's message carries it;
+#   - the box of a model that grows while it plays grows too, also the one that Godot culls a Direct Draw with (#574);
 #   - a new program starts with nothing.
 # Needs a real window (GPU particles).
 const OWNER_POSITION := Vector3(3, 0, -2)
@@ -53,7 +55,7 @@ func run() -> void:
 
 	await play("sprite", false)
 	check(player._get_draw_boxes().is_empty(), "a game measures nothing")
-	for name: String in ["sprite", "model", "inside"]:
+	for name: String in ["sprite", "model", "grows", "inside"]:
 		await play(name, true)
 		var box := measured(name)
 		if box.is_empty():
@@ -66,10 +68,21 @@ func run() -> void:
 		var size := high - low
 		check(((low + high) / 2).distance_to(expected) < 0.01 and size.length() > 0.01 and size.length() < 4,
 				"%s: drawn around %s: %s to %s" % [name, expected, low, high])
+		if name == "grows":
+			check(maxf(size.x, maxf(size.y, size.z)) > 1.8, "grows: the box is as deep as the model has become: %s" % size)
 		var eye := camera.global_position
 		var near := (vector(box["near_min"]) + vector(box["near_max"])) / 2
 		var seen_from := owner.global_transform.affine_inverse() * eye
 		check(near.distance_to(expected - Vector3(seen_from.x, seen_from.y, -seen_from.z)) < 0.01, "%s: and seen from the camera: %s" % [name, near])
+	await play("grows-cpu", false, 1)
+	var first := cull_box()
+	for index in range(59):
+		player._advance(1.0 / 60.0)
+		await process_frame
+	var last := cull_box()
+	# A cube around the sphere that holds the model at any turn: 1 x 1 x 0 m has the radius sqrt(0.5), 1 x 1 x 2 m sqrt(1.5). Auto adds the same padding to both.
+	var more := 2 * (sqrt(1.5) - sqrt(0.5))
+	check(first.x > 1 and absf(last.x - first.x - more) < 0.02, "grows-cpu: the box to cull with grows with the model by %s m: %s to %s" % [more, first, last])
 	await play("ribbon", true)
 	var ribbon := measured("ribbon")
 	if not ribbon.is_empty():
@@ -94,13 +107,20 @@ func vector(values: PackedFloat64Array) -> Vector3:
 	return Vector3(values[0], values[1], values[2])
 
 
-func play(name: String, measure: bool) -> void:
+# The size of the box that Godot culls the one CPU draw with.
+func cull_box() -> Vector3:
+	var boxes: Array = player.get_render_stats().get("draw_bounds", [])
+	check(boxes.size() == 1, "one draw has a box to cull with: %s" % [boxes])
+	return boxes[0].aabb.size if boxes.size() == 1 else Vector3.ZERO
+
+
+func play(name: String, measure: bool, frames := 60) -> void:
 	player._set_measure_draw_boxes(measure)
 	if player._play_package(FileAccess.get_file_as_bytes("res://bounds-draw-%s.lfxp" % name)) != 0:
 		check(false, name + " plays: " + str(player.get_gpu_error()))
 		return
 	player.set_process_internal(false)
-	for index in range(60):
+	for index in range(frames):
 		player._advance(1.0 / 60.0)
 		await process_frame
 	# The numbers come a few frames after the picture.

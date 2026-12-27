@@ -501,6 +501,10 @@ static void modelBuffers()
             LIBERAFX_CHECK(!change.size && change.vertices && !change.triangles);
             const auto bounds = writer.write(view, vertices.data(), nullptr);
             LIBERAFX_CHECK(!writer.changed(view));
+            LIBERAFX_CHECK(!ModelWriter(basis, along, writer.written()).changed(view)); // a host keeps only what it wrote
+            const auto box = writer.box(view);
+            for (auto axis = 0; axis < 3; ++axis)
+                LIBERAFX_CHECK(box.low[axis] <= bounds.low[axis] + 1e-3f && box.high[axis] >= bounds.high[axis] - 1e-3f);
 
             const auto host = [&](SpatialValueKind kind, const float* value) {
                 const double source[3] = {value[0], value[1], value[2]};

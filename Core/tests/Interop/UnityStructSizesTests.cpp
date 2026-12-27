@@ -52,7 +52,7 @@ const Struct kStructs[] = {
     SAME_NAME(Fluid3DDrawView), SAME_NAME(Fluid3DDraw), SAME_NAME(FluidGridPoolStatistics),
     SAME_NAME(PreviewClock), SAME_NAME(PreviewStep),
     SAME_NAME(ProceduralResource), SAME_NAME(AdapterScope), SAME_NAME(RibbonCamera),
-    SAME_NAME(RibbonHostCamera), SAME_NAME(RibbonStripInfo), SAME_NAME(RibbonStripTarget),
+    SAME_NAME(ProceduralModelWritten), SAME_NAME(ProceduralModelTarget), SAME_NAME(RibbonHostCamera), SAME_NAME(RibbonStripInfo), SAME_NAME(RibbonStripTarget),
     SAME_NAME(TopologyComputeFrame), SAME_NAME(TopologyComputeReadback), SAME_NAME(TopologyComputeExecutor),
     SAME_NAME(InstanceOptions), SAME_NAME(PreparedCacheStats), SAME_NAME(ParticleSpriteAnimationInfo),
     SAME_NAME(DecalRows), SAME_NAME(DecalBox),

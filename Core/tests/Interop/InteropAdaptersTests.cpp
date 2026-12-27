@@ -140,6 +140,30 @@ void procedural(const char* path)
             auto view = LiberaProceduralModelView{};
             require(libera_procedural_adapter_model(adapter, &view) == LIBERA_OK);
             require(view.vertexCount > 0 && view.indexCount > 0 && view.vertices && view.indices);
+            // #394: into the vertices of an engine: its axes and units, only what changed.
+            struct EngineVertex { float color[4], position[3], tangent[4]; };
+            auto vertices = std::vector<EngineVertex>(view.vertexCount);
+            auto indices = std::vector<uint32_t>(view.indexCount);
+            auto target = LiberaProceduralModelTarget{};
+            target.structSize = sizeof(target);
+            target.vertexStride = sizeof(EngineVertex);
+            target.vertices = vertices.data();
+            target.indices = indices.data();
+            target.position = offsetof(EngineVertex, position);
+            target.tangent = offsetof(EngineVertex, tangent);
+            target.color = offsetof(EngineVertex, color);
+            target.normal = target.uv = target.uv2 = LIBERA_PROCEDURAL_NO_PART;
+            auto written = LiberaProceduralModelWritten{};
+            auto wrote = 0u;
+            float box[6]{};
+            const auto basis = LiberaCoordinateBasis{1, 2, -3, 1};
+            require(libera_procedural_model_write(&view, &basis, &target, &written, &wrote, box) == LIBERA_OK);
+            require(wrote == (LIBERA_PROCEDURAL_WROTE_VERTICES | LIBERA_PROCEDURAL_WROTE_TRIANGLES) && written.vertexCount == view.vertexCount);
+            require(vertices[0].position[2] == -view.vertices[0].position[2] + view.pivot[2] && vertices[0].color[1] == view.vertices[0].color[1]);
+            require(vertices[0].tangent[3] == -view.vertices[0].tangent[3] && indices[1] == view.indices[1] && box[0] <= box[3]);
+            require(libera_procedural_model_write(&view, &basis, &target, &written, &wrote, box) == LIBERA_OK && wrote == 0);
+            target.uv = sizeof(EngineVertex);
+            require(libera_procedural_model_write(&view, &basis, &target, &written, &wrote, box) == LIBERA_INVALID_ARGUMENT);
         } else {
             const LiberaProceduralPixelProgram* program = nullptr;
             const float* rows = nullptr;

@@ -2127,8 +2127,8 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 | --- | --- | --- |
 | Logic | .NET | `--bounds` (smoke) |
 | Engine | Unreal | `Libera.Runtime.DrawOrder`, `Libera.Runtime.GpuDrawBoxes` |
-| Engine | Godot | `bounds_smoke`, `draw_box_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run` |
+| Engine | Godot | `bounds_smoke`, `draw_box_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run` (smoke) |
 
 #### Sort particles (`particle-sort`)
 

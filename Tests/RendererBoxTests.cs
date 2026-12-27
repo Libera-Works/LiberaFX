@@ -36,7 +36,8 @@ internal static class RendererBoxTests
 
     /// <summary>
     /// The effects of draw_box_smoke.gd: bounds-draw-sprite / -model draw every particle at (7, 0, 0), 2 m past the default box, -inside draws
-    /// them at the origin, -ribbon is a trail of moving particles. bounds-draw.json names their GPU Particle and renderer.
+    /// them at the origin, -ribbon is a trail of moving particles, -grows is a model that gets 2 m deep in the first second (-grows-cpu: as a
+    /// Direct Draw). bounds-draw.json names their GPU Particle and renderer.
     /// </summary>
     public static void WriteFixtures(string directory)
     {
@@ -51,10 +52,25 @@ internal static class RendererBoxTests
         }
         Write("sprite", DrawnAt(Sprite(), 7), false);
         Write("model", DrawnAt(GpuModelRendererTests.ProceduralSample(out _), 7), false);
+        Write("grows", Growing(DrawnAt(GpuModelRendererTests.ProceduralSample(out _), 7)), false);
+        File.WriteAllBytes(Path.Combine(directory, "bounds-draw-grows-cpu.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+            Growing(MaterialParameterFixtures.ShapeGraph("direct-shape", "", material: RenderTargetTests.RingMaterial())))));
         Write("inside", DrawnAt(Sprite(), 0), false);
         Write("ribbon", Ribbon(), true);
         File.WriteAllText(Path.Combine(directory, "bounds-draw.json"), JsonSerializer.Serialize(names));
     }
+
+    // The Procedural Model is a flat square of one metre. In the first second two of its corners go 1 m to the front and two 1 m to the back.
+    private static GraphSnapshot Growing(GraphSnapshot graph) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => !ProceduralGraph.IsModel(node.Kind) ? node : ProceduralGraph.WithRecipe(node with { ChildGraph = null, Parameters = null },
+            new ProceduralRecipe
+            {
+                Shape = Array.IndexOf(ProceduralResourceSchema.ShapeNames, "Plane"), SegmentsU = 1, SegmentsV = 1,
+                // Wave along Z: amplitude, frequency along U, phase and speed in turns.
+                Modifiers = [new() { Kind = 3, Flags = 1 | 16, Axis = 2, Values = [1, .5f, 0, .25f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }]
+            }, ownStages: false))]
+    };
 
     private static GraphSnapshot Sprite()
     {

@@ -159,7 +159,7 @@ internal static partial class MaterialParameterFixtures
 
     /// <summary>#380 an Engine Material on a Procedural Model (a box when shape is null): a particle's, as Graph("{cpu,gpu}-model") has it,
     /// or one Direct Draw. slot: the material slot of the Engine Material.</summary>
-    private static GraphSnapshot ShapeGraph(string renderer, string names, int slot = 0, GraphNodeSnapshot? material = null,
+    internal static GraphSnapshot ShapeGraph(string renderer, string names, int slot = 0, GraphNodeSnapshot? material = null,
         GraphNodeSnapshot? shape = null, GraphSnapshot? wires = null, bool white = false)
     {
         GraphNodeSnapshot system;

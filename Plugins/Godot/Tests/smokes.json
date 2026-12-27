@@ -1558,6 +1558,14 @@
           "to": "bounds-draw-model.lfxp"
         },
         {
+          "from": "bounds/bounds-draw-grows.lfxp",
+          "to": "bounds-draw-grows.lfxp"
+        },
+        {
+          "from": "bounds/bounds-draw-grows-cpu.lfxp",
+          "to": "bounds-draw-grows-cpu.lfxp"
+        },
+        {
           "from": "bounds/bounds-draw-inside.lfxp",
           "to": "bounds-draw-inside.lfxp"
         },

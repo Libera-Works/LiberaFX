@@ -6,69 +6,35 @@
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/array.hpp>
-#include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include <algorithm>
 #include <cstring>
 
 namespace liberafx::godot_adapter {
 using namespace godot;
-auto ProceduralMesh::direction(const float* value) const -> Vector3
-{
-    const double source[3] = {value[0], value[1], value[2]};
-    double host[3] = {};
-    if (convertCoordinates(basis_, SpatialValueKind::Direction, true, source, 3, host) != Result::Ok) return Vector3{};
-    return Vector3(host[0], host[1], host[2]);
-}
-auto ProceduralMesh::position(const float* value) const -> Vector3
-{
-    const double source[3] = {value[0], value[1], value[2]};
-    double host[3] = {};
-    if (convertCoordinates(basis_, SpatialValueKind::Position, true, source, 3, host) != Result::Ok) return Vector3{};
-    return Vector3(host[0], host[1], host[2]);
-}
 auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const CoordinateBasis& basis) -> bool
 {
-    basis_ = basis;
-    const auto& axes = basis.axes;
-    auto determinant = 1;
-    for (auto i = 0; i < 3; ++i)
-    {
-        if (axes[i] < 0) determinant = -determinant;
-        for (auto j = i + 1; j < 3; ++j)
-            if (std::abs(axes[i]) > std::abs(axes[j])) determinant = -determinant;
-    }
-    flip_ = determinant > 0;
-    tangentSign_ = static_cast<float>(determinant);
-    vertexCount_ = view.vertexCount; indexCount_ = view.indexCount;
+    writer_.emplace(basis, frontAlongNormal);
     if (mesh_.is_null()) mesh_.instantiate();
-    if (vertexCount_ == 0) return true;
-    pivot_ = position(view.pivot);
+    return view.vertexCount == 0 || (reserve(view) && update(view));
+}
+auto ProceduralMesh::boxOf(const Ref<Mesh>& mesh) -> AABB
+{
+    const auto made = Ref<ArrayMesh>(mesh);
+    return made.is_valid() ? made->get_custom_aabb() : AABB{};
+}
+// The surface with its format and size, and where each part of a vertex is in Godot's buffers. update writes the model.
+auto ProceduralMesh::reserve(const LiberaProceduralModelView& view) -> bool
+{
+    vertexCount_ = view.vertexCount; indexCount_ = view.indexCount;
     auto vertices = PackedVector3Array{}, normals = PackedVector3Array{};
     auto tangents = PackedFloat32Array{};
     auto uv = PackedVector2Array{}, uv2 = PackedVector2Array{};
     auto colors = PackedColorArray{}; auto indices = PackedInt32Array{};
     vertices.resize(vertexCount_); normals.resize(vertexCount_); tangents.resize(vertexCount_ * 4);
     uv.resize(vertexCount_); uv2.resize(vertexCount_); colors.resize(vertexCount_); indices.resize(indexCount_);
-    for (auto i = 0u; i < vertexCount_; ++i)
-    {
-        const auto& v = view.vertices[i];
-        vertices.set(i, position(v.position) - pivot_);
-        normals.set(i, direction(v.normal));
-        const auto tangent = direction(v.tangent);
-        for (auto c = 0u; c < 3; ++c)
-        {
-            tangents.set(i * 4 + c, tangent[c]);
-        }
-        tangents.set(i * 4 + 3, v.tangent[3] * tangentSign_);
-        uv.set(i, Vector2(v.uv[0], v.uv[1])); uv2.set(i, Vector2(v.uv2[0], v.uv2[1]));
-        colors.set(i, Color(v.color[0], v.color[1], v.color[2], v.color[3]));
-    }
-    for (auto i = 0u; i < indexCount_; i += 3)
-    {
-        indices.set(i, view.indices[i]);
-        indices.set(i + 1, view.indices[flip_ ? i + 2 : i + 1]);
-        indices.set(i + 2, view.indices[flip_ ? i + 1 : i + 2]);
-    }
+    vertices.fill(Vector3{}); normals.fill(Vector3(0, 0, 1)); uv.fill(Vector2{}); uv2.fill(Vector2{}); colors.fill(Color{}); indices.fill(0);
+    auto* tangent = tangents.ptrw();
+    for (auto i = 0u; i < vertexCount_ * 4; ++i) tangent[i] = i % 4 == 0 || i % 4 == 3 ? 1.0f : 0.0f;
     auto arrays = Array{}; arrays.resize(Mesh::ARRAY_MAX);
     arrays[Mesh::ARRAY_VERTEX] = vertices; arrays[Mesh::ARRAY_NORMAL] = normals; arrays[Mesh::ARRAY_TANGENT] = tangents;
     arrays[Mesh::ARRAY_TEX_UV] = uv; arrays[Mesh::ARRAY_TEX_UV2] = uv2; arrays[Mesh::ARRAY_COLOR] = colors; arrays[Mesh::ARRAY_INDEX] = indices;
@@ -99,20 +65,20 @@ auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const Coo
     }
     vertices_.resize(bytes); attributes_.resize(static_cast<std::uint64_t>(attributeStride_) * vertexCount_);
     indices_.resize(static_cast<std::uint64_t>(indexStride_) * indexCount_);
-    return update(view);
+    return true;
 }
 auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
 {
-    if (vertexCount_ == 0) return initialize(view, CoordinateBasis(basis_));
+    if (!writer_) return false;
+    if (vertexCount_ == 0 && (view.vertexCount == 0 || !reserve(view))) return view.vertexCount == 0;
     auto* server = RenderingServer::get_singleton();
     if (!server || mesh_.is_null() || view.vertexCount != vertexCount_ || view.indexCount != indexCount_)
     {
         return false;
     }
-    const auto pivot = position(view.pivot);
-    if (vertexRevision_ != view.vertexRevision || pivot_ != pivot)
+    const auto change = writer_->changed(view);
+    if (change.vertices)
     {
-        pivot_ = pivot;
         auto* vertices = vertices_.ptrw(); auto* attributes = attributes_.ptrw();
         const auto packOct = [](std::uint8_t* output, const Vector2& oct)
         {
@@ -123,52 +89,42 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
             if (x == 0 && y == 65535) x = 65535;
             std::memcpy(output, &x, 2); std::memcpy(output + 2, &y, 2);
         };
-        for (auto i = 0u; i < vertexCount_; ++i)
+        writer_->writeVertices(view, [&](std::uint32_t i, const LiberaProceduralModelVertex& v)
         {
-            const auto& v = view.vertices[i];
-            const auto at = position(v.position) - pivot;
-            const float lanes[3] = {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)};
-            std::memcpy(vertices + i * vertexStride_ + positionOffset_, lanes, 12);
-            packOct(vertices + normalOffset_ + i * normalStride_, direction(v.normal).octahedron_encode());
+            std::memcpy(vertices + i * vertexStride_ + positionOffset_, v.position, 12);
+            packOct(vertices + normalOffset_ + i * normalStride_, Vector3(v.normal[0], v.normal[1], v.normal[2]).octahedron_encode());
             packOct(vertices + tangentOffset_ + i * normalStride_,
-                direction(v.tangent).octahedron_tangent_encode(v.tangent[3] * tangentSign_));
+                Vector3(v.tangent[0], v.tangent[1], v.tangent[2]).octahedron_tangent_encode(v.tangent[3]));
             std::memcpy(attributes + i * attributeStride_ + uvOffset_, v.uv, 8);
             std::memcpy(attributes + i * attributeStride_ + uv2Offset_, v.uv2, 8);
             for (auto c = 0u; c < 4; ++c)
             {
                 attributes[i * attributeStride_ + colorOffset_ + c] = static_cast<std::uint8_t>(std::clamp(v.color[c], 0.0f, 1.0f) * 255.0f);
             }
-        }
+        });
         server->mesh_surface_update_vertex_region(mesh_->get_rid(), 0, 0, vertices_);
         server->mesh_surface_update_attribute_region(mesh_->get_rid(), 0, 0, attributes_);
-        vertexRevision_ = view.vertexRevision;
     }
-    if (indexRevision_ != view.indexRevision)
+    if (change.triangles)
     {
         auto* indices = indices_.ptrw();
-        for (auto i = 0u; i < indexCount_; i += 3)
+        writer_->writeTriangles(view, [&](std::uint32_t i, std::uint32_t corner)
         {
-            for (auto c = 0u; c < 3; ++c)
+            if (indexStride_ == 2)
             {
-                const auto value = view.indices[i + (c == 0 || !flip_ ? c : 3 - c)];
-                if (indexStride_ == 2)
-                {
-                    const auto compact = static_cast<std::uint16_t>(value);
-                    std::memcpy(indices + (i + c) * 2, &compact, 2);
-                }
-                else
-                {
-                    std::memcpy(indices + (i + c) * 4, &value, 4);
-                }
+                const auto compact = static_cast<std::uint16_t>(corner);
+                std::memcpy(indices + i * 2, &compact, 2);
             }
-        }
+            else
+            {
+                std::memcpy(indices + i * 4, &corner, 4);
+            }
+        });
         server->mesh_surface_update_index_region(mesh_->get_rid(), 0, 0, indices_);
-        indexRevision_ = view.indexRevision;
     }
-    // The bounds corners turn with the axes (a negated axis swaps its minimum and maximum).
-    auto box = AABB(position(view.boundsMin) - pivot, Vector3{});
-    box.expand_to(position(view.boundsMax) - pivot);
-    mesh_->set_custom_aabb(box);
+    const auto box = writer_->box(view);
+    const auto low = Vector3(box.low[0], box.low[1], box.low[2]);
+    mesh_->set_custom_aabb(AABB(low, Vector3(box.high[0], box.high[1], box.high[2]) - low));
     return true;
 }
 }

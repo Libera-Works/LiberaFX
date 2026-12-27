@@ -3,6 +3,7 @@
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Procedural/LbModelBuffers.h"
 #include "liberafx/engine/Renderer/LbRibbonHostUpdate.h"
 #include "liberafx/engine/Renderer/LbRibbonStrip.h"
 
@@ -553,6 +554,50 @@ LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_model(LiberaProcedura
     if (!outView) return LIBERA_INVALID_ARGUMENT;
     if (adapter->resource.definition().kind != LIBERA_PROCEDURAL_KIND_MODEL) return LIBERA_INVALID_ARGUMENT;
     return adapter->resource.view(*outView);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_write(const LiberaProceduralModelView* view, const LiberaCoordinateBasis* basis,
+    const LiberaProceduralModelTarget* target, LiberaProceduralModelWritten* written, uint32_t* outWrote, float* outBox)
+{
+    if (!view || !basis || !target || target->structSize < sizeof(LiberaProceduralModelTarget) || !written || !outWrote || !outBox)
+        return LIBERA_INVALID_ARGUMENT;
+    const auto axes = liberafx::CoordinateBasis{{basis->axisX, basis->axisY, basis->axisZ}, basis->unitsPerMetre};
+    const auto fits = [target](std::uint32_t offset, std::size_t size) {
+        return offset == LIBERA_PROCEDURAL_NO_PART || offset + size <= target->vertexStride;
+    };
+    if (!liberafx::validCoordinateBasis(axes) || (view->vertexCount != 0 && (!view->vertices || !target->vertices)) ||
+        (view->indexCount != 0 && (!view->indices || !target->indices)) || !fits(target->position, 12) || !fits(target->normal, 12) ||
+        !fits(target->tangent, 16) || !fits(target->color, 16) || !fits(target->uv, 8) || !fits(target->uv2, 8))
+        return LIBERA_INVALID_ARGUMENT;
+    auto writer = liberafx::procedural_adapter::ModelWriter(axes, target->frontAlongNormal != 0,
+        {written->vertexRevision, written->indexRevision, written->vertexCount, written->indexCount,
+            {written->pivot[0], written->pivot[1], written->pivot[2]}});
+    const auto change = writer.changed(*view);
+    const auto put = [](std::uint8_t* vertex, std::uint32_t offset, const auto& values) {
+        if (offset != LIBERA_PROCEDURAL_NO_PART) std::memcpy(vertex + offset, values, sizeof(values));
+    };
+    if (change.vertices)
+        writer.writeVertices(*view, [target, &put](std::uint32_t index, const LiberaProceduralModelVertex& from) {
+            auto* vertex = static_cast<std::uint8_t*>(target->vertices) + std::size_t{index} * target->vertexStride;
+            put(vertex, target->position, from.position);
+            put(vertex, target->normal, from.normal);
+            put(vertex, target->tangent, from.tangent);
+            put(vertex, target->color, from.color);
+            put(vertex, target->uv, from.uv);
+            put(vertex, target->uv2, from.uv2);
+        });
+    if (change.triangles) writer.writeTriangles(*view, [target](std::uint32_t index, std::uint32_t corner) { target->indices[index] = corner; });
+    const auto& now = writer.written();
+    written->vertexRevision = now.vertexRevision;
+    written->indexRevision = now.indexRevision;
+    written->vertexCount = now.vertexCount;
+    written->indexCount = now.indexCount;
+    std::copy_n(now.pivot.data(), 3, written->pivot);
+    *outWrote = (change.vertices ? LIBERA_PROCEDURAL_WROTE_VERTICES : 0u) | (change.triangles ? LIBERA_PROCEDURAL_WROTE_TRIANGLES : 0u);
+    const auto box = writer.box(*view);
+    std::copy_n(box.low.data(), 3, outBox);
+    std::copy_n(box.high.data(), 3, outBox + 3);
+    return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_message(LiberaProceduralAdapterHandle adapter,

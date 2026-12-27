@@ -140,6 +140,10 @@ auto PackageRenderRenderer::drawBoundsStats() const -> godot::Array
                 add("metaball", renderable.metaballMesh->get_custom_aabb(), renderable.placed);
             else if (server && renderable.multiMesh.isValid() && renderable.activeCount > 0)
                 add("cpu", server->multimesh_get_custom_aabb(renderable.multiMesh.get()), renderable.placed);
+            // Godot's axes mirror the effect's, so a model that nothing mirrors is a member of the second MultiMesh. On the GPU both
+            // have the same box.
+            if (server && !renderable.instancesOnGpu && renderable.mirrorMultiMesh.isValid() && renderable.mirrorCount > 0)
+                add("cpu", server->multimesh_get_custom_aabb(renderable.mirrorMultiMesh.get()), renderable.placed * kMirror);
         }
     };
     const auto addRibbons = [&](const std::vector<RenderInstance>& renderables) {

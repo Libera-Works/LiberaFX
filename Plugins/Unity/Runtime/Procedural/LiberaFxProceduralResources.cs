@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -57,7 +58,6 @@ namespace LiberaFx.Unity
         }
         internal Mesh mesh;
         internal Texture texture; // its own RenderTexture, or the asset of definition.file
-        private Vector3 pivot; // what the vertices were moved by (#380): the pivot is the mesh's origin, as in Unreal and Godot
         internal ulong revision;
         /// <summary>#351: what moves the mesh of a Vertex Animation; null for every other resource.</summary>
         internal LiberaFxVertexAnimation Movement { get; private set; }
@@ -66,7 +66,8 @@ namespace LiberaFx.Unity
         private readonly ulong[] dependencyRevisions = new ulong[LiberaProceduralNative.MaxMaterialTextures];
         private IntPtr adapter;
         private UploadVertex[] uploadVertices;
-        private struct UploadVertex
+        [StructLayout(LayoutKind.Sequential)]
+        private struct UploadVertex // in the order Unity wants within a stream
         {
             public Vector3 position, normal;
             public Vector4 tangent;
@@ -74,12 +75,12 @@ namespace LiberaFx.Unity
             public Vector2 uv, uv2;
         }
         private uint[] indices;
-        // #162: the host basis the model's vertices, pivot and bounds are converted with; a mirroring basis flips the winding.
-        private readonly Matrix4x4 hostLinear = Matrix4x4.identity;
-        private readonly bool mirrors;
+        // #162: the host basis that Core turns the model's vertices, pivot and bounds into.
+        private CoordinateBasis hostBasis;
+        // What the mesh holds. The vertices are moved by the pivot (#380): it is the mesh's origin, as in Unreal and Godot.
+        private NativeProceduralModelWritten written;
         // #162: 1 / the basis' units per metre, for the soft-particle depths (LiberaSceneView.hlsl).
         private readonly float metresPerUnit = 1f;
-        private ulong vertexRevision, indexRevision;
         // #272: one ComputeShader for every procedural texture (no per-instance clone, which the editor compiled on its own);
         // each dispatch binds its own buffer, output and inputs right before it, and Dispatch takes them as they are then.
         private static ComputeShader sharedCompute;
@@ -111,9 +112,7 @@ namespace LiberaFx.Unity
         {
             this.statistics = statistics;
             // #162: effect space (metres, Y up) to the host basis (axes and units per metre), like Unreal and Godot.
-            var hostBasis = basis ?? CoordinateBasis.Unity;
-            hostLinear = hostBasis.EffectToHostMatrix();
-            mirrors = hostLinear.determinant < 0;
+            hostBasis = basis ?? CoordinateBasis.Unity;
             if (hostBasis.unitsPerMetre > 0 && !double.IsInfinity(hostBasis.unitsPerMetre)) metresPerUnit = (float)(1.0 / hostBasis.unitsPerMetre);
             this.definition = definition;
             model = definition.IsModel;
@@ -370,33 +369,32 @@ namespace LiberaFx.Unity
             if (view.vertexCount != uploadVertices.Length || view.indexCount != indices.Length)
                 throw new InvalidOperationException("Procedural topology changed during playback.");
             var flags = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
-            var origin = hostLinear.MultiplyPoint3x4(view.pivot);
-            if (vertexRevision != view.vertexRevision || pivot != origin)
+            var box = stackalloc float[6];
+            uint wrote;
+            fixed (UploadVertex* vertexData = uploadVertices)
+            fixed (uint* indexData = indices)
             {
-                pivot = origin;
-                var vertices = (LiberaProceduralVertex*)view.vertices;
-                for (var i = 0; i < uploadVertices.Length; ++i)
+                var to = new NativeProceduralModelTarget
                 {
-                    var v = vertices[i];
-                    var tangent = hostLinear.MultiplyVector(new Vector3(v.tangent.x, v.tangent.y, v.tangent.z)).normalized;
-                    uploadVertices[i] = new UploadVertex { position = hostLinear.MultiplyPoint3x4(v.position) - origin,
-                        normal = hostLinear.MultiplyVector(v.normal).normalized,
-                        tangent = new Vector4(tangent.x, tangent.y, tangent.z, mirrors ? -v.tangent.w : v.tangent.w),
-                        color = v.color, uv = v.uv, uv2 = v.uv2 };
-                }
-                mesh.SetVertexBufferData(uploadVertices, 0, 0, uploadVertices.Length, 0, flags); vertexRevision = view.vertexRevision;
+                    structSize = (uint)sizeof(NativeProceduralModelTarget), vertexStride = (uint)sizeof(UploadVertex), vertices = vertexData,
+                    indices = indexData, position = 0, normal = 12, tangent = 24, color = 40, uv = 56, uv2 = 64, frontAlongNormal = 1 // UploadVertex
+                };
+                LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_model_write(ref view, ref hostBasis, ref to, ref written,
+                    out wrote, box), "model vertices");
+            }
+            if ((wrote & NativeProceduralModelTarget.WroteVertices) != 0)
+            {
+                mesh.SetVertexBufferData(uploadVertices, 0, 0, uploadVertices.Length, 0, flags);
                 statistics?.GeometryUpload(uploadVertices.Length);
             }
-            if (indexRevision != view.indexRevision)
+            if ((wrote & NativeProceduralModelTarget.WroteTriangles) != 0)
             {
-                var source = (uint*)view.indices;
-                for (var i = 0; i < indices.Length; ++i) indices[i] = source[mirrors && i % 3 != 0 ? i + (i % 3 == 1 ? 1 : -1) : i];
-                mesh.SetIndexBufferData(indices, 0, 0, indices.Length, flags); indexRevision = view.indexRevision;
+                mesh.SetIndexBufferData(indices, 0, 0, indices.Length, flags);
                 mesh.subMeshCount = 1;
                 mesh.SetSubMesh(0, new SubMeshDescriptor(0, indices.Length, MeshTopology.Triangles), flags);
             }
-            var bounds = new Bounds(hostLinear.MultiplyPoint3x4(view.boundsMin) - origin, Vector3.zero);
-            bounds.Encapsulate(hostLinear.MultiplyPoint3x4(view.boundsMax) - origin);
+            var bounds = new Bounds();
+            bounds.SetMinMax(new Vector3(box[0], box[1], box[2]), new Vector3(box[3], box[4], box[5]));
             mesh.bounds = bounds;
             ++revision;
         }

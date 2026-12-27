@@ -13,6 +13,7 @@ namespace LiberaFx.Unity.Editor
     /// #413 (docs/design/bounds.md, "What the preview measures"), the same check as Godot's draw_box_smoke: where GPU renderers draw,
     /// against their Bounds. The fixtures of CommentImageSmokeTests --bounds-fixtures: bounds-draw-sprite and bounds-draw-model draw
     /// every particle at (7, 0, 0) of the world, bounds-draw-inside at its origin, bounds-draw-ribbon is a trail of moving particles.
+    /// bounds-draw-grows is a Procedural Model that gets 2 m deep in the first second.
     /// The owner is moved and turned, so its space (that of the Bounds) differs from the world. A game measures nothing; each box is
     /// around the place where the particles are; the preview's message carries it. Set LIBERAFX_BOUNDS_FIXTURES=DIR.
     /// Exits the Editor (0 = pass).
@@ -30,7 +31,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         [Serializable] sealed class Name { public string node, renderer; }
-        [Serializable] sealed class Names { public Name sprite, model, inside, ribbon; }
+        [Serializable] sealed class Names { public Name sprite, model, grows, inside, ribbon; }
 
         static void Verify()
         {
@@ -88,7 +89,7 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 Play("sprite", null); // a game: nothing to measure with, and nothing fails
-                foreach (var (label, name, x) in new[] { ("sprite", names.sprite, 7f), ("model", names.model, 7f), ("inside", names.inside, 0f) })
+                foreach (var (label, name, x) in new[] { ("sprite", names.sprite, 7f), ("model", names.model, 7f), ("grows", names.grows, 7f), ("inside", names.inside, 0f) })
                 {
                     var boxes = new LiberaGpuDrawBoxes();
                     try
@@ -99,6 +100,9 @@ namespace LiberaFx.Unity.Editor
                         Debug.Log($"DRAW BOX {label}: {min} to {max}, expected around {expected}");
                         Require(((min + max) / 2 - expected).magnitude < 0.01f, label + ": the box is not around the place where it is drawn.");
                         Require((max - min).magnitude > 0.01f && (max - min).magnitude < 4, label + ": the box has a wrong size.");
+                        // #574: a Procedural Model that gets 2 m deep in the first second.
+                        var size = max - min;
+                        Require(label != "grows" || Mathf.Max(size.x, size.y, size.z) > 1.8f, "grows: the box is not as deep as the model has become: " + size);
                         var near = expected - owner.InverseTransformPoint(camera.transform.position);
                         Require(((nearMin + nearMax) / 2 - near).magnitude < 0.01f, label + ": the box around the camera is wrong: " + nearMin + " to " + nearMax);
                     }

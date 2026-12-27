@@ -5896,7 +5896,9 @@
         "unreal": ["Libera.Runtime.DrawOrder", "Libera.Runtime.GpuDrawBoxes"]
       },
       "smoke": {
-        "dotnet": ["--bounds"]
+        "dotnet": ["--bounds"],
+        "godot": ["draw_box_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run"]
       }
     },
     {

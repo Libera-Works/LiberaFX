@@ -14,6 +14,7 @@ extern "C" {
 #pragma pack(push, 8)
 
 struct LiberaProceduralModelVertex; /* Renderer.h */
+struct LiberaCoordinateBasis; /* Math.h */
 typedef struct LiberaCpuParticleMaterialValues { float standard[4], color[4], custom[16]; } LiberaCpuParticleMaterialValues;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_read_material(
@@ -122,6 +123,35 @@ typedef struct LiberaProceduralModelView {
     uint64_t definitionId, vertexRevision, indexRevision;
     float boundsMin[3], boundsMax[3], pivot[3];
 } LiberaProceduralModelView;
+
+/* #394: a model as the buffers of an engine want it: its axes and units, moved by -pivot (then the draw transform does not), its winding and
+   its tangent sign. The caller keeps `written`, all zero while its buffers are empty. */
+typedef struct LiberaProceduralModelWritten {
+    uint64_t vertexRevision, indexRevision;
+    uint32_t vertexCount, indexCount;
+    float pivot[3];
+    uint32_t reserved;
+} LiberaProceduralModelWritten;
+/* Offsets are in bytes from the start of a vertex; LIBERA_PROCEDURAL_NO_PART: the vertices do not have it. */
+#define LIBERA_PROCEDURAL_NO_PART 0xFFFFFFFFu
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralModelTarget {
+    uint32_t structSize;
+    uint32_t vertexStride;              /* bytes */
+    void* vertices;                     /* room for view.vertexCount */
+    uint32_t* indices;                  /* room for view.indexCount */
+    uint32_t position, normal;          /* float3 */
+    uint32_t tangent, color;            /* float4 */
+    uint32_t uv, uv2;                   /* float2 */
+    uint32_t frontAlongNormal;          /* 1: the front of a triangle a, b, c is where (b - a) x (c - a) points in effect space; 0: the other side */
+    uint32_t reserved;
+} LiberaProceduralModelTarget;
+#define LIBERA_PROCEDURAL_WROTE_VERTICES 1u
+#define LIBERA_PROCEDURAL_WROTE_TRIANGLES 2u
+/* Writes only what differs from `written` and says it in outWrote (LIBERA_PROCEDURAL_WROTE_*). outBox: the smallest and the largest corner of
+   the model (six floats), always. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_write(const LiberaProceduralModelView* view,
+    const struct LiberaCoordinateBasis* basis, const LiberaProceduralModelTarget* target, LiberaProceduralModelWritten* written,
+    uint32_t* outWrote, float* outBox);
 
 /* #192: a model from its LFGP packet (docs/design/geometry-plan.md), for hosts without C++. C++ code uses
    liberafx/engine/Procedural/LbGeometryPlan.h. One thread at a time. */
@@ -307,6 +337,7 @@ LIBERA_INTEROP_ASSERT(sizeof(LiberaCpuParticleMaterialValues) == 96 &&
 LIBERA_INTEROP_ASSERT(sizeof(LiberaProceduralModelDescriptor) == 80);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaProceduralModelModifier) == 96);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaProceduralModelVertex) == 72);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaProceduralModelWritten) == 40);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaProceduralPixelProgram) == 48);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaParticleMaterialValues) == 96);
 #endif

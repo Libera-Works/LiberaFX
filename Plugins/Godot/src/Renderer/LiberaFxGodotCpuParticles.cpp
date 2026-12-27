@@ -9,6 +9,7 @@
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotCoordinates.h"
+#include "LiberaFxGodotProceduralMesh.h"
 #include "LiberaProceduralMaterialShader.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
@@ -42,6 +43,8 @@ namespace liberafx::godot_adapter {
 
 using render_detail::sameId;
 using render_detail::toReal;
+// How far a mesh with this box reaches from its origin.
+static auto radiusOf(const godot::AABB& box) -> double { return box.get_size().length() * 0.5 + box.get_center().length(); }
 auto PackageRenderRenderer::updateCpuBounds(CpuParticleRenderInstance& renderable,
     const godot::Transform3D& instance) const -> bool
 {
@@ -473,13 +476,14 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
         }
         if (!engine) renderable.drawMaterial = renderable.spriteMaterial;
         renderable.modelMesh = mesh;
-        // A model that moves leaves the box of its resting mesh.
-        const auto box = animation ? godot::AABB(animation->boxMin, animation->boxSize) : mesh->get_aabb();
-        renderable.modelRadius = static_cast<double>(box.get_size().length() * 0.5f + box.get_center().length());
+        // A model that moves in its shader leaves the box of its resting mesh.
+        if (animation) renderable.modelRadius = radiusOf(godot::AABB(animation->boxMin, animation->boxSize));
+        renderable.modelCanGrow = !animation;
         auto* server = godot::RenderingServer::get_singleton();
         server->multimesh_set_mesh(renderable.multiMesh.get(), mesh->get_rid());
         server->instance_geometry_set_material_override(renderable.instance.get(), renderable.drawMaterial->get_rid());
     }
+    if (renderable.modelCanGrow) renderable.modelRadius = radiusOf(ProceduralMesh::boxOf(renderable.modelMesh));
     // #380: an engine's mesh, drawn with the Procedural Material on every surface.
     if (draw.proceduralOnEngineModel() && renderable.drawMaterial.is_null())
     {
