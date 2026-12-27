@@ -33,6 +33,8 @@ struct FLiberaGpuDispatchCounts
     uint64 StageGroups = 0, StagedSystems = 0;
     uint64 StagePasses = 0, StageDispatches = 0; // graph passes of the shared stages, and the dispatches in them
     uint64 LonePasses = 0; // the same work of a system that shares no stage: one dispatch a pass
+    uint64 InstanceWorks = 0; // #388: pending instance writes made; they are kept, so a frame like the one before makes none
+    uint64 KeptInstanceWorks = 0; // how many there are now (not a running count)
 };
 LIBERAGPURUNTIME_API FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts();
 class ULiberaFluidOutputTexture;

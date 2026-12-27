@@ -56,7 +56,8 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
     };
     if (HasAnyErrors()) return false;
 
-    const auto play = [&](bool staged, TArray<TArray<FFloat16Color>>& pictures) -> bool
+    auto many = uint64(0), few = uint64(0), again = uint64(0); // #388: instance writes kept after the large scene, after a small one, and made while the large one went on
+    const auto play = [&](bool staged, TArray<TArray<FFloat16Color>>& pictures, bool calm = false) -> bool
     {
         ULiberaGpuEffectRuntime::SetGpuStaged(staged);
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
@@ -147,6 +148,15 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
         if (!TestEqual(TEXT("Play again"), effects[0]->Play(), ELiberaRuntimeResult::Ok) || !fire(0)) return false;
         run(1);
         run(45);
+        if (!calm) return true;
+        const auto before = LiberaGpuReadDispatchCounts();
+        many = before.KeptInstanceWorks;
+        run(150); // more than liberafx::kLbSpareFrames
+        again = LiberaGpuReadDispatchCounts().InstanceWorks - before.InstanceWorks;
+        for (auto index = 0; index < effects.Num(); ++index)
+            if (index != 3) effects[index]->Stop();
+        run(150);
+        few = LiberaGpuReadDispatchCounts().KeptInstanceWorks;
         return true;
     };
     // The first run only compiles the materials' shaders.
@@ -163,6 +173,16 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
     const auto groups = end.StageGroups - middle.StageGroups, systems = end.StagedSystems - middle.StagedSystems;
     AddInfo(FString::Printf(TEXT("%llu systems in %llu groups"), systems, groups));
     TestTrue(TEXT("The small systems share their stages"), groups > 0 && systems > groups * 10);
+    // #388: the third run has thousands of writes and takes them from the pool; a few more may be pending at once than before.
+    const auto made = end.InstanceWorks - middle.InstanceWorks;
+    AddInfo(FString::Printf(TEXT("%llu instance writes made in all, %llu of them in the last run"), end.InstanceWorks, made));
+    TestTrue(TEXT("The writes made in the first run"), start.InstanceWorks > 0);
+    TestTrue(TEXT("Instance writes are kept from frame to frame"), made * 100 < systems);
+    TArray<TArray<FFloat16Color>> unused;
+    if (!play(true, unused, true)) return false;
+    AddInfo(FString::Printf(TEXT("%llu instance writes kept after the large scene, %llu after 150 frames of a small one, %llu made in 150 more frames of the large one"), many, few, again));
+    TestTrue(TEXT("A scene that goes on gives none back to make them again"), again * 2 < many);
+    TestTrue(TEXT("A small scene gives the writes of a large one back"), few > 0 && few * 2 < many);
     if (!TestEqual(TEXT("Pictures"), together.Num(), apart.Num())) return false;
     for (auto index = 0; index < apart.Num(); ++index)
     {

@@ -16,6 +16,10 @@
 #include "PrimitiveSceneDesc.h"
 #include "RenderGraphBlackboard.h"
 #include "SceneInterface.h"
+#include "Templates/RefCounting.h"
+#include "liberafx/engine/Host/LbKeptLists.h"
+
+#include <atomic>
 
 static const uint32 kLbNoDrawnSlot = 0;
 
@@ -225,10 +229,15 @@ bool GLiberaGpuStaged = true; // SetGpuStaged
 
 namespace
 {
-// One pending scene write. The scene's write delegate owns it, so a write that will never run (a newer one took its
-// place, the primitive or the scene is gone) is no longer built either.
+// One pending scene write. The scene's write delegate holds it (FLiberaGpuInstanceWorkRef), so a write that will never run (a newer one
+// took its place, the primitive or the scene is gone) is no longer built either. When nobody holds it, it goes back to the pool: a frame
+// like the one before makes none (#388).
 struct FLiberaGpuInstanceWork
 {
+    std::atomic<int32> Users{0};
+    std::atomic<uint64> Serial{0}; // another one each time it is taken from the pool
+    uint64 Update = 0; // render thread: the GPU Scene update that has built it, and where (FLiberaGpuInstanceStages)
+    int32 Built = INDEX_NONE;
     const FSceneInterface* Scene = nullptr; // compared only
     // #274: weak, so a stopped effect's state and particle buffers go at once; the scene runs the write when it next
     // updates GPU Scene (a scene that is not drawn keeps it pending), which must not keep them alive.
@@ -241,6 +250,105 @@ struct FLiberaGpuInstanceWork
     int32 Instances = 0; // of the primitive: every slot and sprite part
     int32 WordFirstVector = 0, WordVectors = 0; // #340
     TOptional<FLiberaGpuDrawBoxPlace> Box; // #413
+
+    void AddRef() { Users.fetch_add(1, std::memory_order_release); } // Serial is seen before the first user
+    void Release();
+};
+using FLiberaGpuInstanceWorkRef = TRefCountPtr<FLiberaGpuInstanceWork>;
+
+void ForgetLiberaGpuInstanceWorks(TArray<FLiberaGpuInstanceWork*>&& works);
+
+// As many as are pending at once; after a peak it gives them back by Core's rule for kept lists. Never destroyed: a scene may drop its
+// writes after this module's statics are gone.
+struct FLiberaGpuInstanceWorkPool
+{
+    FCriticalSection Lock;
+    TArray<FLiberaGpuInstanceWork*> Free;
+    liberafx::KeptLists Kept; // game thread, as the three below
+    int32 Made = 0;
+    int32 Peak = 0; // held at once since the frame began: at its start alone, the writes of the last one are often back already
+    uint64 Frame = 0;
+
+    static FLiberaGpuInstanceWorkPool& Get()
+    {
+        static auto& pool = *new FLiberaGpuInstanceWorkPool;
+        return pool;
+    }
+
+    // Game thread, once a frame.
+    void GiveBack()
+    {
+        const auto used = Peak;
+        Peak = 0;
+        constexpr auto size = sizeof(FLiberaGpuInstanceWork);
+        if (!Kept.frame(liberafx::KeptLists::wide(Made * size, used * size))) return;
+        auto spare = TArray<FLiberaGpuInstanceWork*>{};
+        {
+            FScopeLock lock(&Lock);
+            while (!Free.IsEmpty() && Made - spare.Num() > used) spare.Add(Free.Pop(EAllowShrinking::No));
+            Free.Shrink();
+        }
+        Made -= spare.Num();
+        LiberaGpuCountInstanceWork(0, -spare.Num());
+        ForgetLiberaGpuInstanceWorks(MoveTemp(spare));
+    }
+
+    // Game thread.
+    FLiberaGpuInstanceWorkRef Take()
+    {
+        if (Frame != GFrameCounter)
+        {
+            Frame = GFrameCounter;
+            GiveBack();
+        }
+        static std::atomic<uint64> serial{0};
+        auto* work = static_cast<FLiberaGpuInstanceWork*>(nullptr);
+        {
+            FScopeLock lock(&Lock);
+            if (!Free.IsEmpty()) work = Free.Pop(EAllowShrinking::No);
+            Peak = FMath::Max(Peak, Made - Free.Num() + (work ? 0 : 1));
+        }
+        if (!work)
+        {
+            work = new FLiberaGpuInstanceWork;
+            ++Made;
+            LiberaGpuCountInstanceWork(1, 1);
+        }
+        work->Serial = ++serial; // before the first user: a pending entry of its last life never matches a live one
+        return FLiberaGpuInstanceWorkRef(work);
+    }
+};
+
+void FLiberaGpuInstanceWork::Release()
+{
+    if (Users.fetch_sub(1, std::memory_order_acq_rel) != 1) return;
+    State.Reset();
+    Box.Reset();
+    FlowId.Reset(); // keeps its memory
+    Update = 0;
+    auto& pool = FLiberaGpuInstanceWorkPool::Get();
+    FScopeLock lock(&pool.Lock);
+    pool.Free.Add(this);
+}
+
+// A write that may be gone.
+struct FLiberaGpuPendingInstances
+{
+    FLiberaGpuInstanceWork* Work = nullptr; // can always be read: the pool deletes one only after it has left the list (Forget...)
+    uint64 Serial = 0;
+
+    bool IsValid() const { return Work->Users.load(std::memory_order_acquire) > 0 && Work->Serial.load() == Serial; }
+
+    FLiberaGpuInstanceWorkRef Pin() const
+    {
+        for (auto users = Work->Users.load(std::memory_order_acquire); users > 0;)
+        {
+            if (!Work->Users.compare_exchange_weak(users, users + 1, std::memory_order_acq_rel)) continue;
+            auto held = FLiberaGpuInstanceWorkRef(Work, false); // takes over the user just added
+            return Work->Serial.load() == Serial ? held : FLiberaGpuInstanceWorkRef{};
+        }
+        return {};
+    }
 };
 
 // The instance buffers of one write; Instances is null when there is nothing to draw.
@@ -253,10 +361,11 @@ struct FLiberaGpuBuiltInstances
     int32 Count = 0;
 };
 
-// Writes whose instances an earlier write of the same GPU Scene update has built (it lives as long as that update's graph).
+// Writes whose instances an earlier write of the same GPU Scene update has built. It lives as long as that update's graph, in its memory.
 struct FLiberaGpuInstanceStages
 {
-    TMap<const FLiberaGpuInstanceWork*, FLiberaGpuBuiltInstances> Built;
+    uint64 Update = 0; // which one it is; 0: just made
+    TArray<FLiberaGpuBuiltInstances, FRDGArrayAllocator> Built;
 };
 
 }
@@ -264,7 +373,17 @@ RDG_REGISTER_BLACKBOARD_STRUCT(FLiberaGpuInstanceStages);
 
 namespace
 {
-TArray<TWeakPtr<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>> GLiberaGpuPendingInstances; // render thread
+TArray<FLiberaGpuPendingInstances> GLiberaGpuPendingInstances; // render thread
+
+// Deletes works that nobody holds. The commands that added them to the pending list are before this one, so none can come after it.
+void ForgetLiberaGpuInstanceWorks(TArray<FLiberaGpuInstanceWork*>&& works)
+{
+    ENQUEUE_RENDER_COMMAND(LiberaGpuForgetInstances)([works = MoveTemp(works)](FRHICommandListImmediate&)
+    {
+        GLiberaGpuPendingInstances.RemoveAll([](const auto& item) { return !item.IsValid(); });
+        for (auto* work : works) delete work;
+    });
+}
 
 // The Render Graph, the sort and the instances of one write: graph passes of its own, or dispatches in stages.
 FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLiberaGpuInstanceWork& work, FLiberaGpuStages* stages)
@@ -325,13 +444,18 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
 
 // The instances of work, from the stages it shares with other pending writes of its scene. The first write of a group builds
 // the whole group; a write alone has the passes it had without stages.
-FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph,
-    const TSharedRef<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>& work)
+FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph, const FLiberaGpuInstanceWorkRef& work)
 {
-    auto& built = graph.Blackboard.GetOrCreate<FLiberaGpuInstanceStages>().Built;
-    auto result = FLiberaGpuBuiltInstances{};
-    if (built.RemoveAndCopyValue(&work.Get(), result)) return result;
-    auto group = TArray<TSharedRef<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>>{work};
+    static auto updates = uint64(0); // render thread
+    auto& shared = graph.Blackboard.GetOrCreate<FLiberaGpuInstanceStages>();
+    if (shared.Update == 0) shared.Update = ++updates;
+    if (work->Update == shared.Update)
+    {
+        work->Update = 0; // a second run in this update builds again
+        return MoveTemp(shared.Built[work->Built]);
+    }
+    auto group = TArray<FLiberaGpuInstanceWorkRef, FRDGArrayAllocator>{};
+    group.Add(work);
     auto total = int64(work->Instances);
     GLiberaGpuPendingInstances.RemoveAll([&](const auto& item)
     {
@@ -339,7 +463,7 @@ FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph,
         if (!other || other == work) return true;
         if (!GLiberaGpuStaged || other->Scene != work->Scene || total + other->Instances > kLbStageGroupInstances) return false;
         total += other->Instances;
-        group.Add(other.ToSharedRef());
+        group.Add(other);
         return true;
     });
     const auto measure = [&graph](const FLiberaGpuInstanceWork& item, const FLiberaGpuBuiltInstances& instances) // #413
@@ -350,16 +474,22 @@ FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph,
     };
     if (group.Num() == 1)
     {
-        result = BuildLiberaGpuInstances(graph, *work, nullptr);
+        auto result = BuildLiberaGpuInstances(graph, *work, nullptr);
         measure(*work, result);
         return result;
     }
     auto stages = FLiberaGpuStages{};
-    for (const auto& item : group) built.Add(&item.Get(), BuildLiberaGpuInstances(graph, *item, &stages));
+    const auto first = shared.Built.Num();
+    shared.Built.Reserve(first + group.Num());
+    for (const auto& item : group)
+    {
+        item->Built = shared.Built.Add(BuildLiberaGpuInstances(graph, *item, &stages));
+        item->Update = shared.Update;
+    }
     stages.Flush(graph);
-    for (const auto& item : group) measure(*item, built.FindChecked(&item.Get()));
-    built.RemoveAndCopyValue(&work.Get(), result);
-    return result;
+    for (const auto& item : group) measure(*item, shared.Built[item->Built]);
+    work->Update = 0;
+    return MoveTemp(shared.Built[first]);
 }
 }
 
@@ -371,10 +501,10 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
         !State->Flow.ContainsByPredicate([&](const auto& step) { return step.Id == flowId && step.Kind == TEXT("RenderSprite"); }))
         return false;
-    const auto work = MakeShared<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>();
+    const auto work = FLiberaGpuInstanceWorkPool::Get().Take();
     work->Scene = scene;
     work->State = State;
-    work->FlowId = flowId;
+    work->FlowId.Append(flowId); // it is empty, with the memory of its last life
     work->CameraInverseView = cameraInverseView;
     work->CameraOrigin = cameraOrigin;
     work->CameraProjection = cameraProjection;
@@ -384,7 +514,7 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     work->WordVectors = wordVectors;
     if (box) work->Box = *box;
     ENQUEUE_RENDER_COMMAND(LiberaGpuPendingInstances)(
-        [pending = TWeakPtr<FLiberaGpuInstanceWork, ESPMode::ThreadSafe>(work)](FRHICommandListImmediate&)
+        [pending = FLiberaGpuPendingInstances{work.GetReference(), work->Serial.load()}](FRHICommandListImmediate&)
     {
         // A scene that is not drawn takes nothing from the list: drop what was replaced before the array would grow.
         if (GLiberaGpuPendingInstances.Num() == GLiberaGpuPendingInstances.Max())

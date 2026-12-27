@@ -18,19 +18,28 @@ public:
     template <class... T>
     auto reuse(std::vector<T> &...lists) noexcept -> bool
     {
-        const auto wide = (spare(lists) || ...);
-        frames_ = wide ? frames_ + 1 : 0;
-        const auto give = frames_ >= kLbSpareFrames;
+        const auto give = frame((spare(lists) || ...));
         (empty(lists, give), ...);
+        return give;
+    }
+    // The same rule for the lists of an engine: once a frame, whether one of them is wide. True: let the memory of the wide ones go.
+    auto frame(bool anyWide) noexcept -> bool
+    {
+        frames_ = anyWide ? frames_ + 1 : 0;
+        const auto give = frames_ >= kLbSpareFrames;
         if (give) frames_ = 0;
         return give;
+    }
+    static constexpr auto wide(std::size_t keptBytes, std::size_t usedBytes) noexcept -> bool
+    {
+        return keptBytes > kLbKeptBytes && usedBytes <= keptBytes / 4;
     }
 
 private:
     template <class T>
     static auto spare(const std::vector<T> &list) noexcept -> bool
     {
-        return list.capacity() * sizeof(T) > kLbKeptBytes && list.size() <= list.capacity() / 4;
+        return wide(list.capacity() * sizeof(T), list.size() * sizeof(T));
     }
     template <class T>
     static void empty(std::vector<T> &list, bool give) noexcept

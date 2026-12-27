@@ -186,6 +186,7 @@ What an effect fills anew in every frame keeps its memory, so an effect that sta
 | Bindings of the World Fields: points, cells, lines, attractors, steps | the Field frame of the world, one place for each consumer (`world_field::Frame`) |
 | Point Sets of particles, events, topologies and GPU read-backs, and the points of a Constraint | two sets for each source, filled in turn (`SparePointSets`): readers keep the last one while the next is written |
 | Strips, neighbours and paths of the topology rules, the Custom rule too | the topology (`ribbon_topology::Scratch`) |
+| Pending writes of GPU sprites and models to the engine's scene, in Unreal | one pool for the process, as many as are pending at once (`FLiberaGpuInstanceWorkPool`) |
 
 They have no limit of their own; the limits of particles and points hold. They give memory back: a list of more than 4 KB that was
 at most a quarter full in 120 frames in a row lets its memory go and takes what it needs again (`KeptLists`, `kLbSpareFrames`). An

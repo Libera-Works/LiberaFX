@@ -7,6 +7,7 @@
 #include "ShaderParameterStruct.h"
 
 void LiberaGpuCountStagePass(uint64 dispatches); // LiberaGpuParticleDispatch.cpp
+void LiberaGpuCountInstanceWork(int64 made, int64 kept); // #388: pending instance writes that the pool made, and the change of what it keeps
 void LiberaGpuCountLonePass(); // a dispatch that has a graph pass of its own, outside the shared stages
 struct FLiberaGpuModule; // LiberaGpuWork.h
 
