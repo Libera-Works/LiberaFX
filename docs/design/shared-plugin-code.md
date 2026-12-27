@@ -234,8 +234,8 @@ frames (§2.5) are gone from its middle.
 ### 3.4 The list in C, in Unity and in Godot
 
 **C ABI** (`liberafx/GpuWork.h`, open to change until the release candidate). One maker (`libera_gpu_work_create`) and one call a frame or camera, `libera_gpu_work_make`: in go the
-arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the sorts, the instances of sprites and models, their material parameters), out comes one list for all of them.
-Instances and parameters name their sort by its index; without one the slots are drawn as they are. A later feature is one more array in the inputs. The maker keeps its
+arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters), out comes one list for all of them.
+A sort, instances and parameters name the graph whose rows they read (`LIBERA_GPU_WORK_ROWS_OF`), instances and parameters their sort by its index; without one the slots are drawn as they are. A later feature is one more array in the inputs. The maker keeps its
 memory, so a frame like the one before allocates nothing, in Core and in C#.
 
 - *Names.* Modules, kernels, resources and constants are numbers: the module's from the header, the others by their place in `*.shader.json`. They are only added at the end. The shader SDK writes them for each plugin as

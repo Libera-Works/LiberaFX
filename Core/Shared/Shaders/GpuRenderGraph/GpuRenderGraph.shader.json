@@ -51,7 +51,8 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuRenderGraph.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuRenderGraphModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaGpuRenderGraph.compute" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuRenderGraph.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuRenderGraphModule.generated.cs" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuRenderGraph.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuRenderGraph" }
       }
     }

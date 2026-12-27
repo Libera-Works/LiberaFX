@@ -55,7 +55,7 @@ namespace LiberaFx.Unity
         }
 
         // After AddSprites or AddModel, over the same outputs and order.
-        void AddParameters(int parts) => parameterRows?.Add(renderOutputs, gpuProgram.renderStride, program.capacity, parts, false, effectToWorld);
+        void AddParameters(int parts) => parameterRows?.Add(gpuProgram.renderStride, program.capacity, parts, false, effectToWorld);
 
         // The Sprite editor timeline (null: one whole-texture quad per particle) and the quad presentation.
         internal void ConfigureSpriteAnimation(ParticleSpriteAnimation animation)
@@ -101,12 +101,12 @@ namespace LiberaFx.Unity
             spriteInstances = nextInstances;
         }
 
-        // After EvaluateRenderGraph: asks for the sort, the quad instances of state, placed by worldMatrix (effect world to Unity world), and
+        // After AddRenderGraph: asks for the sort, the quad instances of state, placed by worldMatrix (effect world to Unity world), and
         // their material parameters. The quad keeps the Render Graph axes, so the model-space basis rows are identity.
         void AddSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Matrix4x4 worldMatrix)
         {
             AddSort(state);
-            ref var item = ref LiberaGpuWork.AddInstances(work, DrawParticles(state), renderOutputs, spriteInstances); // #250
+            ref var item = ref LiberaGpuWork.AddInstances(work, DrawParticles(state), spriteInstances); // #250
             SetPlaces(ref item, state, gpuProgram.renderSlots);
             item.timeline = LiberaGpuWork.Give(presentation.sprite);
             item.size = gpuProgram.renderSlots[3];
@@ -135,13 +135,15 @@ namespace LiberaFx.Unity
         void FinishSprites(LiberaGpuParticleResources.Presentation presentation) =>
             MeasureParticles(spriteInstances, SpriteInstanceCount, presentation.quad); // #413
 
-        // The work of this renderer alone.
-        void DispatchSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Matrix4x4 worldMatrix)
+        // The work of this renderer alone. False: it has no Render Graph.
+        bool DispatchSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Camera camera)
         {
             LiberaGpuWork.Clear(); // an exception may have left some
-            AddSprites(state, presentation, worldMatrix);
+            if (!AddRenderGraph(state, camera)) return false;
+            AddSprites(state, presentation, effectToWorld);
             LiberaGpuWork.Run();
             FinishSprites(presentation);
+            return true;
         }
 
         void BindSpriteProperties(LiberaGpuParticleResources state)
@@ -161,10 +163,10 @@ namespace LiberaFx.Unity
         }
 
         void DrawSprites(LiberaGpuParticleResources state, LiberaGpuParticleResources.Presentation presentation, Camera camera,
-            Vector3 emitterPosition, Matrix4x4 worldMatrix, Material material, bool dispatched = false)
+            Vector3 emitterPosition, Material material, bool dispatched = false)
         {
             if (spriteInstances == null || material == null) return;
-            if (!dispatched) DispatchSprites(state, presentation, worldMatrix); // else the stages did (#336)
+            if (!dispatched && !DispatchSprites(state, presentation, camera)) return; // else the stages did (#336)
             BindSpriteProperties(state);
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
@@ -194,11 +196,7 @@ namespace LiberaFx.Unity
             using (var consumer = resources.AcquireConsumer())
             {
                 var state = consumer.Owner;
-                if (staged != LiberaGpuStagedState.Ready)
-                {
-                    if (!EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
-                    DispatchSprites(state, consumer.Draw, effectToWorld);
-                }
+                if (staged != LiberaGpuStagedState.Ready && !DispatchSprites(state, consumer.Draw, camera)) return false;
                 draw.SetBuffers(spriteInstances, work.Channels);
                 draw.properties.SetBuffer(DrawParticlesId, DrawParticles(state));
                 draw.properties.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
@@ -223,9 +221,8 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("No GPU sprite is configured.");
             using (var consumer = resources.AcquireConsumer())
             {
-                if (!EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows))
+                if (!DispatchSprites(consumer.Owner, consumer.Draw, camera))
                     throw new InvalidOperationException("No Render Graph is configured.");
-                DispatchSprites(consumer.Owner, consumer.Draw, effectToWorld);
             }
             rows = new Vector4[SpriteInstanceCount * 4];
             channels = new Vector4[SpriteInstanceCount * 4];

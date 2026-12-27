@@ -23,7 +23,8 @@ typedef uint64_t LiberaGpuWorkHandle;
    the engine's shader manifest repeats. Numbers are only ever added at the end. */
 enum {
     LIBERA_GPU_WORK_MODULE_PARTICLE_SORT = 0, LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS = 1,
-    LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES = 2, LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES = 3
+    LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES = 2, LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES = 3,
+    LIBERA_GPU_WORK_MODULE_RENDER_GRAPH = 4, LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH = 5
 };
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
@@ -83,11 +84,34 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkList {
     const LiberaGpuWorkReadback* readbacks;
 } LiberaGpuWorkList;
 
+/* The Render Graph of a renderer for one camera: a row of outputStride floats for every particle. All graphs come before all sorts. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkGraph {
+    uint32_t structSize;
+    uint32_t owner;                    /* the engine's number for this renderer and camera, once in a list */
+    uint32_t particles, program;       /* external buffers: the particles, and the program (the words of the renderer's packet) */
+    uint32_t customData;               /* external: the custom attributes, or UNBOUND */
+    uint32_t segments, segmentOf;      /* external, both or UNBOUND: a batch of several effects' draws (#265). Then view, draw and the values
+                                          of one effect are in the segments */
+    uint32_t count;                    /* particles */
+    uint32_t particleBase;             /* the first in its pool */
+    uint32_t particleLayout;           /* 0, or the layout word of uploaded CPU particles */
+    uint32_t outputStride, positionSlot;
+    uint32_t registers;                /* of the program, for a particle: LiberaGpuRendererInfo.renderRegisters */
+    uint32_t qualityTier;              /* tier + 1; 0: not given */
+    float time, sizeScale, finishTime, finishProgress;
+    float view[16], draw[16];          /* row-major: camera to effect space as in LiberaGpuWorkSort; simulation to effect space */
+    float projection[4];
+    uint32_t rows;                     /* out: the resource with the rows; UNBOUND: no particles, or the registers need more than 1 GiB */
+} LiberaGpuWorkGraph;
+
+/* Where a record names the rows of a Render Graph: LIBERA_GPU_WORK_ROWS_OF | the index in graphs, in place of an external buffer. */
+#define LIBERA_GPU_WORK_ROWS_OF 0x80000000u
+
 /* The draw order of one renderer's particles for one camera (#168, #226). */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkSort {
     uint32_t structSize;
     uint32_t owner;                    /* the engine's number for this renderer and camera, once in a list */
-    uint32_t particles, outputs;       /* external buffers: the particles, and the rows that the Render Graph wrote */
+    uint32_t particles, outputs;       /* external buffers: the particles, and the rows that the Render Graph wrote (or ROWS_OF) */
     uint32_t count;                    /* slots */
     uint32_t particleBase;             /* the first in its pool */
     uint32_t particleLayout;           /* 0, or the layout word of uploaded CPU particles */
@@ -141,6 +165,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t instancesCount, parametersCount;
     LiberaGpuWorkInstances* instances;
     LiberaGpuWorkParameters* parameters;
+    uint32_t graphCount;
+    LiberaGpuWorkGraph* graphs;
 } LiberaGpuWorkInputs;
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */

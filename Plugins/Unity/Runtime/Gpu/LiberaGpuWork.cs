@@ -24,15 +24,17 @@ namespace LiberaFx.Unity
         // The results of the last LiberaGpuWork.Run that this renderer asked for something in; null: not asked for, or the run failed.
         /// <summary>(key, slot) for each rank, or null when nothing was sorted.</summary>
         internal ComputeBuffer Order { get; set; }
+        /// <summary>The rows that the Render Graph wrote, or null: a graph was not asked for.</summary>
+        internal ComputeBuffer Rows { get; set; }
         /// <summary>Sprites: four float4 (channels 4 to 19), and the drawn slot, of each instance.</summary>
         internal ComputeBuffer Channels { get; set; }
         internal ComputeBuffer DrawnSlots { get; set; }
         /// <summary>The material parameters: the draw's blocks, a float4 each, of every instance.</summary>
         internal ComputeBuffer Parameters { get; set; }
-        // While work is asked for: its number, and the number of its sort.
-        internal uint owner, sort;
+        // While work is asked for: its number, and the numbers of its Render Graph and its sort.
+        internal uint owner, graph, sort;
 
-        internal void ForgetResults() => Order = Channels = DrawnSlots = Parameters = null;
+        internal void ForgetResults() => Rows = Order = Channels = DrawnSlots = Parameters = null;
 
         internal ComputeBuffer Get(in NativeGpuWorkResource wanted)
         {
@@ -69,6 +71,7 @@ namespace LiberaFx.Unity
     /// </summary>
     internal static unsafe class LiberaGpuWork
     {
+        static NativeGpuWorkGraph[] graphs = new NativeGpuWorkGraph[16];
         static NativeGpuWorkSort[] sorts = new NativeGpuWorkSort[16];
         static NativeGpuWorkInstances[] instances = new NativeGpuWorkInstances[16];
         static NativeGpuWorkParameters[] parameters = new NativeGpuWorkParameters[16];
@@ -76,7 +79,7 @@ namespace LiberaFx.Unity
         static LiberaGpuKeptBuffers[] owners = new LiberaGpuKeptBuffers[16];
         static ComputeBuffer[] given = new ComputeBuffer[64], buffers = new ComputeBuffer[64];
         static uint[] values;
-        static int sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount;
+        static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -90,7 +93,7 @@ namespace LiberaFx.Unity
             if (ownerCount == owners.Length) Array.Resize(ref owners, ownerCount * 2);
             owners[ownerCount] = kept;
             kept.ForgetResults();
-            kept.sort = NativeGpuWork.Unbound;
+            kept.graph = kept.sort = NativeGpuWork.Unbound;
             return kept.owner = (uint)ownerCount++;
         }
 
@@ -102,16 +105,43 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>
-        /// Asks for a sort in the next Run, one for each renderer: its instances and parameters follow it. The caller fills the rest of the
-        /// record. kept.Order has the result afterwards.
+        /// Asks for the Render Graph of a renderer in the next Run, first: its sort, instances and parameters read the rows. The caller fills the
+        /// rest of the record. kept.Rows has the result afterwards.
         /// </summary>
-        internal static ref NativeGpuWorkSort AddSort(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer outputs)
+        internal static ref NativeGpuWorkGraph AddGraph(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer program, ComputeBuffer customData)
+        {
+            if (graphCount == graphs.Length) Array.Resize(ref graphs, graphCount * 2);
+            var owner = Owner(kept);
+            if (kept.graph != NativeGpuWork.Unbound) throw new InvalidOperationException("A renderer asks for a second Render Graph in one GPU work list.");
+            ref var graph = ref graphs[graphCount];
+            graph = new NativeGpuWorkGraph
+            {
+                structSize = (uint)sizeof(NativeGpuWorkGraph), owner = owner, particles = Give(particles), program = Give(program), customData = Give(customData),
+                segments = NativeGpuWork.Unbound, segmentOf = NativeGpuWork.Unbound
+            };
+            kept.graph = (uint)graphCount++;
+            return ref graph;
+        }
+
+        // The rows of the graph that a renderer asked for before.
+        static uint RowsOf(LiberaGpuKeptBuffers kept)
+        {
+            if (kept.owner >= ownerCount || owners[kept.owner] != kept || kept.graph == NativeGpuWork.Unbound)
+                throw new InvalidOperationException("A renderer asks for GPU work without its Render Graph.");
+            return NativeGpuWork.RowsOf | kept.graph;
+        }
+
+        /// <summary>
+        /// Asks for a sort in the next Run, one for each renderer: its instances and parameters follow it. The caller fills the rest of the
+        /// record. kept.Order has the result afterwards. rows: a test's own, in place of those of the Render Graph.
+        /// </summary>
+        internal static ref NativeGpuWorkSort AddSort(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer rows = null)
         {
             if (sortCount == sorts.Length) Array.Resize(ref sorts, sortCount * 2);
             var owner = Owner(kept);
             if (kept.sort != NativeGpuWork.Unbound) throw new InvalidOperationException("A renderer asks for a second sort in one GPU work list.");
             ref var sort = ref sorts[sortCount];
-            sort = new NativeGpuWorkSort { structSize = (uint)sizeof(NativeGpuWorkSort), owner = owner, particles = Give(particles), outputs = Give(outputs) };
+            sort = new NativeGpuWorkSort { structSize = (uint)sizeof(NativeGpuWorkSort), owner = owner, particles = Give(particles), outputs = rows != null ? Give(rows) : RowsOf(kept) };
             kept.sort = (uint)sortCount++;
             return ref sort;
         }
@@ -120,21 +150,21 @@ namespace LiberaFx.Unity
         /// Asks for the instances of a sprite or model in the order of the sort that kept asked for before, written into rows. The caller
         /// fills the rest of the record. kept.Channels and kept.DrawnSlots have a sprite's results afterwards.
         /// </summary>
-        internal static ref NativeGpuWorkInstances AddInstances(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer outputs, ComputeBuffer rows)
+        internal static ref NativeGpuWorkInstances AddInstances(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer rows)
         {
             if (instancesCount == instances.Length) Array.Resize(ref instances, instancesCount * 2);
             ref var item = ref instances[instancesCount];
             item = new NativeGpuWorkInstances
             {
                 structSize = (uint)sizeof(NativeGpuWorkInstances), owner = Owner(kept), sort = kept.sort, particles = Give(particles),
-                outputs = Give(outputs), instances = Give(rows), timeline = NativeGpuWork.Unbound, groups = NativeGpuWork.Unbound, parts = 1
+                outputs = RowsOf(kept), instances = Give(rows), timeline = NativeGpuWork.Unbound, groups = NativeGpuWork.Unbound, parts = 1
             };
             ++instancesCount;
             return ref item;
         }
 
         /// <summary>Asks for the material parameters of the instances of the same draw. kept.Parameters has the result afterwards.</summary>
-        internal static ref NativeMaterialParameterPass AddParameters(LiberaGpuKeptBuffers kept, ComputeBuffer outputs, NativeMaterialParameterBlock[] from)
+        internal static ref NativeMaterialParameterPass AddParameters(LiberaGpuKeptBuffers kept, NativeMaterialParameterBlock[] from)
         {
             if (parametersCount == parameters.Length) Array.Resize(ref parameters, parametersCount * 2);
             while (blockCount + from.Length > blocks.Length) Array.Resize(ref blocks, blocks.Length * 2);
@@ -143,7 +173,7 @@ namespace LiberaFx.Unity
             ref var item = ref parameters[parametersCount];
             item = new NativeGpuWorkParameters
             {
-                structSize = (uint)sizeof(NativeGpuWorkParameters), owner = Owner(kept), sort = kept.sort, outputs = Give(outputs),
+                structSize = (uint)sizeof(NativeGpuWorkParameters), owner = Owner(kept), sort = kept.sort, outputs = RowsOf(kept),
                 groups = NativeGpuWork.Unbound, blockCount = (uint)from.Length
             };
             item.pass.structSize = (uint)sizeof(NativeMaterialParameterPass);
@@ -156,12 +186,12 @@ namespace LiberaFx.Unity
         {
             Array.Clear(owners, 0, ownerCount);
             Array.Clear(given, 0, givenCount);
-            sortCount = instancesCount = parametersCount = blockCount = ownerCount = givenCount = 0;
+            graphCount = sortCount = instancesCount = parametersCount = blockCount = ownerCount = givenCount = 0;
         }
 
         internal static void Run()
         {
-            if (sortCount + instancesCount + parametersCount == 0) return;
+            if (graphCount + sortCount + instancesCount + parametersCount == 0) return;
             try
             {
                 if (maker == 0)
@@ -174,6 +204,7 @@ namespace LiberaFx.Unity
                     UnityEditor.EditorApplication.quitting += Release;
 #endif
                 }
+                fixed (NativeGpuWorkGraph* firstGraph = graphs)
                 fixed (NativeGpuWorkSort* firstSort = sorts)
                 fixed (NativeGpuWorkInstances* firstInstances = instances)
                 fixed (NativeGpuWorkParameters* firstParameters = parameters)
@@ -188,11 +219,13 @@ namespace LiberaFx.Unity
                     var inputs = new NativeGpuWorkInputs
                     {
                         structSize = (uint)sizeof(NativeGpuWorkInputs), sortCount = (uint)sortCount, sorts = firstSort,
-                        instancesCount = (uint)instancesCount, instances = firstInstances, parametersCount = (uint)parametersCount, parameters = firstParameters
+                        instancesCount = (uint)instancesCount, instances = firstInstances, parametersCount = (uint)parametersCount, parameters = firstParameters,
+                        graphCount = (uint)graphCount, graphs = firstGraph
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(NativeGpuWork.libera_gpu_work_make(maker, &inputs, &list));
                     Record(list);
+                    for (var index = 0; index < graphCount; ++index) owners[firstGraph[index].owner].Rows = Result(firstGraph[index].rows);
                     for (var index = 0; index < sortCount; ++index) owners[firstSort[index].owner].Order = Result(firstSort[index].order);
                     for (var index = 0; index < instancesCount; ++index)
                     {

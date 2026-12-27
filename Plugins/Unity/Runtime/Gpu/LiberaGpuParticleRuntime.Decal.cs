@@ -27,7 +27,7 @@ namespace LiberaFx.Unity
         internal void ConfigureDecal(LiberaFxPreparedMetaballMaterial prepared,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated = null)
         {
-            if (!IsConfigured || !gpuProgram.IsDecal || renderOutputs == null)
+            if (!IsConfigured || !gpuProgram.IsDecal)
                 throw new InvalidOperationException("Configure a GPU decal program first.");
             var material = prepared?.engineMaterial ? new LiberaFxMetaballMaterialInstance(prepared, proceduralResources, resolveGenerated) : null;
             ReleaseDecal();
@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
             PlaceDecals();
             LiberaFxLodViews.WarnDecalCameras(gpuProgram.DecalViewDependent, drawSort, transform); // #285
             var view = LiberaFxRenderViewFilter.EffectCamera(drawSort.renderView, transform, gpuProgram.DecalViewDependent, camera, once: true);
-            if (EvaluateRenderGraph(state, view, elapsed, billboardSizeScale, effectToWorld, drawRows))
+            if (EvaluateRenderGraph(state, view))
             {
                 state.MarkSubmitted();
                 RequestDecalReadback();
@@ -53,7 +53,7 @@ namespace LiberaFx.Unity
             if (decalPending >= DecalReadbackRing || !SystemInfo.supportsAsyncGPUReadback) return; // never wait
             ++decalPending;
             ++DecalReadbacks;
-            AsyncGPUReadback.Request(renderOutputs, DecalReceived);
+            AsyncGPUReadback.Request(work.Rows, DecalReceived);
         }
 
         void DecalReceived(AsyncGPUReadbackRequest request)

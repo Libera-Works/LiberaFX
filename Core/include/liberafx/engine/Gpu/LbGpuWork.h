@@ -148,6 +148,7 @@ struct RenderGraphInput {
     std::uint32_t particleBase = 0, particleLayout = 0; // as in SortInput
     std::uint32_t outputStride = 0, positionSlot = 0;
     std::uint32_t qualityTier = 0;            // tier + 1; 0: not given
+    std::uint32_t registers = 0;              // of the program, for a particle; 0: read from the packet
     std::uint64_t packetSize = 0;
     const std::uint8_t* packet = nullptr;     // the program, which the buffer "program" holds too
     float time = 0, sizeScale = 1, finishTime = 0, finishProgress = 0;

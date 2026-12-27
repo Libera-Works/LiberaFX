@@ -45,22 +45,13 @@ namespace LiberaFx.Unity
 
     // #151 fix 2b: a CPU sprite drawn through the GPU sprite chain. Each frame the live CPU particles are packed by Core
     // into the GPU particle layout, uploaded with the CPU evaluator's view, projection and draw context, and the shared
-    // GPU interpreter (Resources/LiberaGpuRenderGraph.compute), the sort (LiberaGpuWork) and the
-    // sprite-instances kernel with its CPU flag (LiberaGpuSpriteInstances.compute: part-major, channel 19 the CPU random)
-    // write the same instance buffers the CPU path uploads. Auto bounds: this frame's CPU position box grown by how far
+    // GPU interpreter, the sort and the sprite-instances kernel with its CPU flag (part-major, channel 19 the CPU random), all in
+    // Core's list (LiberaGpuWork), write the same instance buffers the CPU path uploads. Auto bounds: this frame's CPU position box grown by how far
     // the drawn instances reach past it (one number measured on the GPU and read back later, at most two in flight).
     internal sealed unsafe class LiberaFxCpuSpriteGpu : IDisposable
     {
-        static readonly int ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
-            InstructionsId = Shader.PropertyToID("_Instructions"), RegistersId = Shader.PropertyToID("_Registers"),
-            OutputsId = Shader.PropertyToID("_Outputs"), CapacityId = Shader.PropertyToID("_Capacity"),
-            OutputStrideId = Shader.PropertyToID("_OutputStride"), TimeId = Shader.PropertyToID("_Time"),
-            SizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
-            QualityTierId = Shader.PropertyToID("_QualityTier"), FinishTimeId = Shader.PropertyToID("_FinishTime"),
-            FinishProgressId = Shader.PropertyToID("_FinishProgress"), ViewProjectionId = Shader.PropertyToID("_ViewProjection"), InstancesId = Shader.PropertyToID("_Instances"),
-            SegmentsId = Shader.PropertyToID("_Segments"), SegmentOfId = Shader.PropertyToID("_SegmentOf"),
-            PositionSlotId = Shader.PropertyToID("_PositionSlot"), ParticleBaseId = Shader.PropertyToID("_ParticleBase"),
-            ParticleLayoutId = Shader.PropertyToID("_ParticleLayout");
+        static readonly int OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
+            InstancesId = Shader.PropertyToID("_Instances");
         // #265: a member's segment in a batch (gpu-render-graph-batch Segments, as every engine): 0-3 view rows, 4-7 draw
         // rows, 8 (origin offset, Draw scale), 9 (quality tier + 1 as float bits). One binding, so per-view batch constants (#285) can replace the view rows later.
         internal const int SegmentVectors = 10;
@@ -85,14 +76,11 @@ namespace LiberaFx.Unity
         readonly uint sortMode, sortMethod, sortResolution;
         readonly bool sortBox;
         readonly double[] sortCenter = new double[3], sortExtent = new double[3];
-        ComputeShader render;
-        readonly int renderKernel;
-        ComputeBuffer particles, custom, instructions, registers, outputs, timeline;
-        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(true); // #574 of the sort, the instances and the material parameters
+        ComputeBuffer particles, custom, instructions, timeline;
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(true); // #574 of the Render Graph, the sort, the instances and the material parameters
         int capacity, generation, pending;
         uint[] particleWords = Array.Empty<uint>();
         float[] customWords = Array.Empty<float>();
-        readonly Vector4[] renderRows = new Vector4[8];
         double latest = -1, previous = -1;
 
         internal ComputeBuffer Instances { get; private set; }
@@ -136,11 +124,10 @@ namespace LiberaFx.Unity
             parts = Math.Max(1, animation?.partCount ?? 1);
             try
             {
-                render = Load("LiberaGpuRenderGraph", "Render");
                 // The shaders of the list: here, not in the first frame that draws.
+                LiberaGpuModules.Render.Load();
                 (model ? LiberaGpuModules.Model : LiberaGpuModules.Sprite).Load();
                 if (this.sortMode != 0) LiberaGpuModules.ParticleSort.Load();
-                renderKernel = render.FindKernel("Render");
                 instructions = new ComputeBuffer(program.packet.Length / 4, 16);
                 instructions.SetData(program.packet);
                 var values = animation?.values;
@@ -226,8 +213,6 @@ namespace LiberaFx.Unity
             capacity = next;
             particles = new ComputeBuffer(checked(capacity * LiberaGpuLayout.UploadRows(program.particleLayout)), LiberaGpuLayout.RowStride);
             custom = new ComputeBuffer(Math.Max(1, capacity * program.customStride), 4);
-            registers = new ComputeBuffer(Math.Max(1, capacity * program.registers), 4); // #225: register words
-            outputs = new ComputeBuffer(capacity * Math.Max(1, program.stride), 4);
             Instances = new ComputeBuffer(capacity * parts * 4, 16);
             particleWords = new uint[capacity * program.ParticleWords];
             customWords = new float[Math.Max(1, capacity * program.customStride)];
@@ -252,33 +237,29 @@ namespace LiberaFx.Unity
             particles.SetData(particleWords, 0, 0, count * program.ParticleWords);
             if (program.customStride > 0) custom.SetData(customWords, 0, 0, count * program.customStride);
             // The Render Graph over the uploaded particles.
-            for (var row = 0; row < 4; ++row)
-            {
-                renderRows[row] = view.GetRow(row);
-                renderRows[4 + row] = drawMatrix.GetRow(row);
-            }
-            render.SetBuffer(renderKernel, ParticlesId, particles);
-            render.SetBuffer(renderKernel, CustomDataId, custom);
-            render.SetBuffer(renderKernel, InstructionsId, instructions);
-            render.SetBuffer(renderKernel, RegistersId, registers);
-            render.SetBuffer(renderKernel, OutputsId, outputs);
-            render.SetInt(CapacityId, count);
-            render.SetInt(OutputStrideId, program.stride);
-            render.SetInt(ParticleLayoutId, (int)program.particleLayout);
-            render.SetFloat(TimeId, time);
-            render.SetFloat(SizeScaleId, drawScale);
-            render.SetVectorArray(RowsId, renderRows);
-            render.SetInt(QualityTierId, qualityTier);
-            render.SetFloat(FinishTimeId, finish.x); // #290
-            render.SetFloat(FinishProgressId, finish.y);
-            render.SetVector(ViewProjectionId, new Vector4((float)projection[0], (float)projection[1], (float)projection[2],
-                (float)projection[3]));
-            render.Dispatch(renderKernel, (count + 63) / 64, 1, 1);
+            ref var graph = ref AddGraph(count, projection);
+            graph.qualityTier = (uint)qualityTier;
+            graph.time = time;
+            graph.sizeScale = drawScale;
+            graph.finishTime = finish.x; // #290
+            graph.finishProgress = finish.y;
+            graph.SetRows(view, drawMatrix);
             WriteInstances(count, view, effectToWorld);
         }
 
-        ComputeShader batchRender;
-        int batchKernel;
+        ref NativeGpuWorkGraph AddGraph(int count, double[] projection)
+        {
+            LiberaGpuWork.Clear(); // an exception may have left some
+            ref var graph = ref LiberaGpuWork.AddGraph(work, particles, instructions, custom);
+            graph.count = (uint)count;
+            graph.particleLayout = program.particleLayout;
+            graph.outputStride = (uint)program.stride;
+            graph.positionSlot = (uint)Math.Max(program.slots[0], 0);
+            graph.registers = (uint)program.registers;
+            graph.SetProjection(projection);
+            return ref graph;
+        }
+
         ComputeBuffer segments, segmentOf;
         Vector4[] segmentData = Array.Empty<Vector4>();
         uint[] segmentOfData = Array.Empty<uint>();
@@ -290,11 +271,7 @@ namespace LiberaFx.Unity
             Matrix4x4 effectToWorld)
         {
             Reserve(total);
-            if (batchRender == null)
-            {
-                batchRender = Load("LiberaGpuRenderGraphBatch", "Render");
-                batchKernel = batchRender.FindKernel("Render");
-            }
+            LiberaGpuModules.RenderBatch.Load();
             var memberCount = members.Count;
             if (segments == null || segments.count < memberCount * SegmentVectors)
             {
@@ -345,35 +322,22 @@ namespace LiberaFx.Unity
             segments.SetData(segmentData, 0, 0, memberCount * SegmentVectors);
             segmentOf.SetData(segmentOfData, 0, 0, total);
             var head = members[0];
-            batchRender.SetBuffer(batchKernel, ParticlesId, particles);
-            batchRender.SetBuffer(batchKernel, CustomDataId, custom);
-            batchRender.SetBuffer(batchKernel, InstructionsId, instructions);
-            batchRender.SetBuffer(batchKernel, RegistersId, registers);
-            batchRender.SetBuffer(batchKernel, OutputsId, outputs);
-            batchRender.SetBuffer(batchKernel, SegmentsId, segments);
-            batchRender.SetBuffer(batchKernel, SegmentOfId, segmentOf);
-            batchRender.SetInt(CapacityId, total);
-            batchRender.SetInt(OutputStrideId, program.stride);
-            batchRender.SetInt(ParticleLayoutId, (int)program.particleLayout);
-            batchRender.SetFloat(TimeId, 0f);
-            batchRender.SetVector(ViewProjectionId, new Vector4((float)head.projection[0], (float)head.projection[1],
-                (float)head.projection[2], (float)head.projection[3]));
-            batchRender.SetInt(PositionSlotId, Math.Max(program.slots[0], 0));
-            batchRender.Dispatch(batchKernel, (total + 63) / 64, 1, 1);
+            ref var graph = ref AddGraph(total, head.projection);
+            graph.segments = LiberaGpuWork.Give(segments);
+            graph.segmentOf = LiberaGpuWork.Give(segmentOf);
             WriteInstances(total, head.view, effectToWorld);
         }
 
-        // Core's list (#574) over count Render Graph outputs: the Sort Mode over this frame's particles (#168; #226 Cells / Buckets over the
+        // After AddGraph, Core's list (#574) over the rows of count particles: the Sort Mode over this frame's particles (#168; #226 Cells / Buckets over the
         // Fixed box), the instances and their material parameters. A sprite: the quads, part-major, in Unity world (the quad keeps the Render
         // Graph axes: rows 3-5 identity). A model (#285 stage 2): one instance per particle in draw order, three Unity-world rows
         // (EffectToWorld x M x MeshToEffect) and the Render Graph colour; dead or non-finite instances are all zero.
         void WriteInstances(int count, Matrix4x4 view, Matrix4x4 effectToWorld)
         {
             ++Chains;
-            LiberaGpuWork.Clear(); // an exception may have left some
             if (sortMode != 0)
             {
-                ref var sort = ref LiberaGpuWork.AddSort(work, particles, outputs);
+                ref var sort = ref LiberaGpuWork.AddSort(work, particles);
                 sort.count = (uint)count;
                 sort.particleLayout = program.particleLayout;
                 sort.outputStride = (uint)program.stride;
@@ -385,7 +349,7 @@ namespace LiberaFx.Unity
                 if (sortBox) sort.SetBox(sortCenter, sortExtent);
             }
             int Slot(int index) => Math.Max(program.slots[index], 0);
-            ref var item = ref LiberaGpuWork.AddInstances(work, particles, outputs, Instances);
+            ref var item = ref LiberaGpuWork.AddInstances(work, particles, Instances);
             item.count = (uint)count;
             item.particleLayout = program.particleLayout;
             item.outputStride = (uint)program.stride;
@@ -415,7 +379,7 @@ namespace LiberaFx.Unity
                 item.animation = animated ? 1u : 0u;
                 item.SetRows(3, Matrix4x4.identity);
             }
-            Parameters?.Add(outputs, program.stride, count, model ? 1 : parts, !model, effectToWorld);
+            Parameters?.Add(program.stride, count, model ? 1 : parts, !model, effectToWorld);
             LiberaGpuWork.Run();
         }
 
@@ -482,7 +446,7 @@ namespace LiberaFx.Unity
                 reachShader.SetInt(OutputStrideId, program.stride);
                 reachShader.SetInt(OffsetSlotId, WorldOffsetSlot);
                 reachShader.SetFloat(UnitsId, LiberaFxDrawSort.UnitsPerMetre(effectToWorld));
-                reachShader.SetBuffer(worldKernel, OutputsId, outputs);
+                reachShader.SetBuffer(worldKernel, OutputsId, work.Rows);
                 reachShader.SetBuffer(worldKernel, ReachId, reachWords);
                 reachShader.Dispatch(worldKernel, (count + 63) / 64, 1, 1);
             }
@@ -585,9 +549,9 @@ namespace LiberaFx.Unity
 
         void ReleaseFrameBuffers()
         {
-            foreach (var buffer in new[] { particles, custom, registers, outputs, Instances, segmentOf })
+            foreach (var buffer in new[] { particles, custom, Instances, segmentOf })
                 buffer?.Release();
-            particles = custom = registers = outputs = segmentOf = null;
+            particles = custom = segmentOf = null;
             Instances = null;
             capacity = 0;
         }
@@ -605,13 +569,12 @@ namespace LiberaFx.Unity
             segments?.Release();
             reachWords?.Release();
             instructions = timeline = segments = reachWords = null;
-            foreach (var shader in new[] { render, batchRender, reachShader })
-                if (shader != null)
-                {
-                    if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
-                    else UnityEngine.Object.DestroyImmediate(shader);
-                }
-            render = batchRender = reachShader = null;
+            if (reachShader != null)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(reachShader);
+                else UnityEngine.Object.DestroyImmediate(reachShader);
+            }
+            reachShader = null;
         }
     }
 }

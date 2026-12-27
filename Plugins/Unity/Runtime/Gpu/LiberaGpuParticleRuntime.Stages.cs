@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
             // A slot has asked for its LOD already, and draws whether or not the particles are in view.
             if (!slot && !DrawsParticles(camera, emitterPosition)) return LiberaGpuStagedState.Skipped;
             using var consumer = resources.AcquireConsumer();
-            return EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)
+            return AddRenderGraph(consumer.Owner, camera)
                 ? LiberaGpuStagedState.Ready
                 : LiberaGpuStagedState.Skipped;
         }

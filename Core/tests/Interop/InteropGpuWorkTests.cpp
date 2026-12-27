@@ -139,6 +139,58 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
     inputs.instancesCount = inputs.parametersCount = 0;
 
+    // The Render Graphs of two renderers, one of them a batch, before a sort and instances that read their rows.
+    LiberaGpuWorkGraph graphs[2] = {};
+    for (auto index = 0u; index < 2; ++index)
+    {
+        auto& graph = graphs[index];
+        graph.structSize = sizeof graph;
+        graph.owner = index;
+        graph.particles = index * 2;
+        graph.program = 8;
+        graph.customData = graph.segments = graph.segmentOf = LIBERA_GPU_WORK_UNBOUND;
+        graph.count = 200;
+        graph.outputStride = 9;
+        graph.registers = 5;
+        graph.qualityTier = 3;
+        graph.time = 2;
+    }
+    graphs[1].segments = 9;
+    graphs[1].segmentOf = 10;
+    inputs.graphCount = 2;
+    inputs.graphs = graphs;
+    inputs.sortCount = inputs.instancesCount = 1;
+    sorts[0].outputs = instances[0].outputs = LIBERA_GPU_WORK_ROWS_OF | 0u;
+    instances[0].sort = 0;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 2 + 37 + 1);
+    const auto& alone = list.dispatches[0];
+    const auto& batch = list.dispatches[1];
+    LIBERAFX_CHECK(alone.module == LIBERA_GPU_WORK_MODULE_RENDER_GRAPH && batch.module == LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH);
+    LIBERAFX_CHECK(alone.groups[0] == 4 && alone.constantsSize == 192 && batch.constantsSize == 48);
+    LIBERAFX_CHECK(list.bindings[alone.bindings + 4] == graphs[0].rows && list.bindings[batch.bindings + 4] == graphs[1].rows);
+    LIBERAFX_CHECK(list.resources[graphs[0].rows].count == 1800 && list.resources[graphs[1].rows].owner == 1);
+    LIBERAFX_CHECK(list.resources[list.bindings[alone.bindings + 3]].count == 1000);
+    LIBERAFX_CHECK(list.resources[list.bindings[batch.bindings + 6]].external == 10);
+    LIBERAFX_CHECK(list.bindings[list.dispatches[39].bindings + 1] == graphs[0].rows);
+    LIBERAFX_CHECK(word(alone, 0) == 200 && word(alone, 1) == 9 && word(alone, 36) == 3);
+    const auto graphed = list;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && std::memcmp(&graphed, &list, sizeof list) == 0);
+    // Rows of a graph that is not there, or that wrote none; half a batch; a program without registers.
+    instances[0].outputs = LIBERA_GPU_WORK_ROWS_OF | 2u;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    instances[0].outputs = LIBERA_GPU_WORK_UNBOUND;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    instances[0].outputs = LIBERA_GPU_WORK_ROWS_OF | 0u;
+    graphs[0].registers = 0xffffffffu;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && graphs[0].rows == LIBERA_GPU_WORK_UNBOUND);
+    graphs[0].registers = 0;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    graphs[0].registers = 5;
+    graphs[1].segmentOf = LIBERA_GPU_WORK_UNBOUND;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
+    inputs.graphCount = inputs.instancesCount = 0;
+    sorts[0].outputs = 1;
+
     // Nothing asked for, and errors: an empty list.
     inputs.sortCount = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 0 && list.resourceCount == 0);

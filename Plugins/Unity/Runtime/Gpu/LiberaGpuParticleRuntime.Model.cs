@@ -203,11 +203,11 @@ namespace LiberaFx.Unity
             static float Lane(double[] lanes, int lane) => lanes.Length > lane ? (float)lanes[lane] : 0;
         }
 
-        // After EvaluateRenderGraph: write the instances (unless the stages did, #336), then draw every submesh for camera.
+        // Evaluates the Render Graph and writes the instances (unless the stages did, #336), then draw every submesh for camera.
         void DrawModel(LiberaGpuParticleResources state, Camera camera, Vector3 emitterPosition, bool dispatched = false)
         {
             if (modelMesh == null) return;
-            if (!dispatched) DispatchModel(state);
+            if (!dispatched && !DispatchModel(state, camera)) return;
             if (ModelIsEmpty) return;
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
@@ -233,7 +233,7 @@ namespace LiberaFx.Unity
             ModelDrawCount++;
         }
 
-        // After EvaluateRenderGraph: asks for the sort, the instances of state and their material parameters.
+        // After AddRenderGraph: asks for the sort, the instances of state and their material parameters.
         void AddModel(LiberaGpuParticleResources state)
         {
             RefreshProceduralModel();
@@ -247,7 +247,7 @@ namespace LiberaFx.Unity
                 basisInverse = linear.inverse;
             }
             AddSort(state);
-            ref var item = ref LiberaGpuWork.AddInstances(work, DrawParticles(state), renderOutputs, modelInstances); // #250
+            ref var item = ref LiberaGpuWork.AddInstances(work, DrawParticles(state), modelInstances); // #250
             SetPlaces(ref item, state, gpuProgram.modelSlots);
             item.model = 1;
             item.zAxis = gpuProgram.modelSlots[3];
@@ -267,13 +267,15 @@ namespace LiberaFx.Unity
                 foreach (var block in modelProperties) parameterRows.Bind(block);
         }
 
-        // The work of this renderer alone.
-        void DispatchModel(LiberaGpuParticleResources state)
+        // The work of this renderer alone. False: it has no Render Graph.
+        bool DispatchModel(LiberaGpuParticleResources state, Camera camera)
         {
             LiberaGpuWork.Clear(); // an exception may have left some
+            if (!AddRenderGraph(state, camera)) return false;
             AddModel(state);
             LiberaGpuWork.Run();
             FinishModel();
+            return true;
         }
 
         // Explicit diagnostics only: the instance rows (capacity * 16 floats) for camera.
@@ -283,8 +285,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("No GPU model is configured.");
             using (var consumer = resources.AcquireConsumer())
             {
-                if (!EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows))
-                    throw new InvalidOperationException("No Render Graph is configured.");
+                if (!gpuProgram.HasRenderGraph) throw new InvalidOperationException("No Render Graph is configured.");
                 DrawModel(consumer.Owner, camera, Vector3.zero);
             }
             var values = new float[program.capacity * 16];

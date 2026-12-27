@@ -43,6 +43,34 @@ namespace LiberaFx.Unity
         public NativeGpuWorkReadback* readbacks;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeGpuWorkGraph
+    {
+        public uint structSize, owner, particles, program, customData, segments, segmentOf, count, particleBase, particleLayout, outputStride,
+            positionSlot, registers, qualityTier;
+        public float time, sizeScale, finishTime, finishProgress;
+        public fixed float view[16];
+        public fixed float draw[16];
+        public fixed float projection[4];
+        public uint rows;
+
+        /// <summary>viewRows: camera to effect space, columns Right, Up, Forward, Position. drawRows: simulation to effect space.</summary>
+        internal void SetRows(in Matrix4x4 viewRows, in Matrix4x4 drawRows)
+        {
+            for (var row = 0; row < 4; ++row)
+                for (var column = 0; column < 4; ++column)
+                {
+                    view[row * 4 + column] = viewRows[row, column];
+                    draw[row * 4 + column] = drawRows[row, column];
+                }
+        }
+
+        internal void SetProjection(double[] value)
+        {
+            for (var lane = 0; lane < 4; ++lane) projection[lane] = (float)value[lane];
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeGpuWorkSort
     {
@@ -106,6 +134,8 @@ namespace LiberaFx.Unity
         public uint instancesCount, parametersCount;
         public NativeGpuWorkInstances* instances;
         public NativeGpuWorkParameters* parameters;
+        public uint graphCount;
+        public NativeGpuWorkGraph* graphs;
     }
 
     internal static unsafe class NativeGpuWork
@@ -116,6 +146,7 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         internal const uint Unbound = 0xffffffff;
+        internal const uint RowsOf = 0x80000000;
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_work_create(out ulong work);
@@ -127,7 +158,7 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (sizeof(NativeGpuWorkResource) != 40 || sizeof(NativeGpuWorkDispatch) != 48 || sizeof(NativeGpuWorkList) != 80 ||
-                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 40 ||
+                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 56 || sizeof(NativeGpuWorkGraph) != 220 ||
                 sizeof(NativeGpuWorkInstances) != 204 || sizeof(NativeGpuWorkParameters) != 104 || sizeof(NativeGpuWorkRepeat) != 16 ||
                 sizeof(NativeGpuWorkReadback) != 16)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h.");

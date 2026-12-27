@@ -40,7 +40,9 @@ static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
 static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
     LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS == static_cast<int>(work::Module::InstanceParameters) &&
     LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES == static_cast<int>(work::Module::SpriteInstances) &&
-    LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES == static_cast<int>(work::Module::ModelInstances));
+    LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES == static_cast<int>(work::Module::ModelInstances) &&
+    LIBERA_GPU_WORK_MODULE_RENDER_GRAPH == static_cast<int>(work::Module::RenderGraph) &&
+    LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH == static_cast<int>(work::Module::RenderGraphBatch));
 
 std::mutex& makersMutex()
 {
@@ -63,7 +65,34 @@ work::Builder* find(LiberaGpuWorkHandle handle)
     return found == makers().end() ? nullptr : found->second.get();
 }
 
-void addSort(work::Builder& builder, LiberaGpuWorkSort& sort)
+void addGraph(work::Builder& builder, LiberaGpuWorkGraph& graph)
+{
+    auto input = work::RenderGraphInput{};
+    input.count = graph.count;
+    input.particleBase = graph.particleBase;
+    input.particleLayout = graph.particleLayout;
+    input.outputStride = graph.outputStride;
+    input.positionSlot = graph.positionSlot;
+    input.qualityTier = graph.qualityTier;
+    input.registers = graph.registers;
+    input.time = graph.time;
+    input.sizeScale = graph.sizeScale;
+    input.finishTime = graph.finishTime;
+    input.finishProgress = graph.finishProgress;
+    std::copy(graph.view, graph.view + 16, input.view);
+    std::copy(graph.draw, graph.draw + 16, input.draw);
+    std::copy(graph.projection, graph.projection + 4, input.projection);
+    builder.owner = graph.owner;
+    graph.rows = work::addRenderGraph(builder, input, {graph.particles, graph.program, graph.customData, graph.segments, graph.segmentOf});
+}
+
+// The rows that a record reads: an external buffer, or what a graph of the same call writes.
+auto rowsOf(const LiberaGpuWorkInputs& inputs, std::uint32_t outputs) -> std::uint32_t
+{
+    return (outputs & LIBERA_GPU_WORK_ROWS_OF) == 0 ? outputs : work::inList(inputs.graphs[outputs & ~LIBERA_GPU_WORK_ROWS_OF].rows);
+}
+
+void addSort(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaGpuWorkSort& sort)
 {
     auto input = work::SortInput{};
     input.count = sort.count;
@@ -80,7 +109,7 @@ void addSort(work::Builder& builder, LiberaGpuWorkSort& sort)
     std::copy(sort.boxExtent, sort.boxExtent + 3, input.boxExtent);
     input.plan = sort.plan;
     builder.owner = sort.owner;
-    sort.order = work::addParticleSort(builder, input, sort.particles, sort.outputs);
+    sort.order = work::addParticleSort(builder, input, sort.particles, rowsOf(inputs, sort.outputs));
 }
 
 // The order of the sort that a draw names, or kLbUnbound.
@@ -94,7 +123,7 @@ void addInstances(work::Builder& builder, const LiberaGpuWorkInputs& inputs, Lib
     auto input = work::InstancesInput{};
     auto buffers = work::InstanceBuffers{};
     buffers.particles = item.particles;
-    buffers.outputs = item.outputs;
+    buffers.outputs = rowsOf(inputs, item.outputs);
     buffers.order = orderOf(inputs, item.sort);
     buffers.instances = item.instances;
     buffers.timeline = item.timeline;
@@ -133,7 +162,7 @@ bool addParameters(work::Builder& builder, const LiberaGpuWorkInputs& inputs, Li
     const auto order = orderOf(inputs, item.sort);
     pass.ordered = order != work::kLbUnbound;
     builder.owner = item.owner;
-    item.channels = work::addInstanceParameters(builder, pass, item.outputs, order, {item.groups, item.groupsOffset});
+    item.channels = work::addInstanceParameters(builder, pass, rowsOf(inputs, item.outputs), order, {item.groups, item.groupsOffset});
     return item.channels != work::kLbUnbound;
 }
 
@@ -146,6 +175,26 @@ bool readable(const LiberaGpuWorkInputs& inputs, const Item* items, std::uint32_
         if (items[index].structSize != sizeof(Item) || (items[index].sort != LIBERA_GPU_WORK_UNBOUND && items[index].sort >= inputs.sortCount))
             return false;
     return true;
+}
+
+// Every record that reads the rows of a graph names one that is there and wrote them.
+template <typename Item>
+bool rowsKnown(const LiberaGpuWorkInputs& inputs, const Item* items, std::uint32_t count, bool made)
+{
+    for (auto index = 0u; index < count; ++index)
+    {
+        const auto outputs = items[index].outputs;
+        if ((outputs & LIBERA_GPU_WORK_ROWS_OF) == 0) continue;
+        const auto graph = outputs & ~LIBERA_GPU_WORK_ROWS_OF;
+        if (graph >= inputs.graphCount || (made && inputs.graphs[graph].rows == work::kLbUnbound)) return false;
+    }
+    return true;
+}
+
+bool rowsKnown(const LiberaGpuWorkInputs& inputs, bool made)
+{
+    return rowsKnown(inputs, inputs.sorts, inputs.sortCount, made) && rowsKnown(inputs, inputs.instances, inputs.instancesCount, made) &&
+        rowsKnown(inputs, inputs.parameters, inputs.parametersCount, made);
 }
 
 } // namespace interop_gpu_work_detail
@@ -183,12 +232,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         if (inputs->sorts[index].structSize != sizeof(LiberaGpuWorkSort)) return LIBERA_INVALID_ARGUMENT;
     if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
         return LIBERA_INVALID_ARGUMENT;
+    if (inputs->graphCount != 0 && !inputs->graphs) return LIBERA_INVALID_ARGUMENT;
+    for (auto index = 0u; index < inputs->graphCount; ++index)
+    {
+        const auto& graph = inputs->graphs[index];
+        if (graph.structSize != sizeof(LiberaGpuWorkGraph) || graph.registers == 0 || graph.outputStride == 0 ||
+            (graph.segments == LIBERA_GPU_WORK_UNBOUND) != (graph.segmentOf == LIBERA_GPU_WORK_UNBOUND)) return LIBERA_INVALID_ARGUMENT;
+    }
+    if (!rowsKnown(*inputs, false)) return LIBERA_INVALID_ARGUMENT;
     auto* builder = find(handle);
     if (!builder) return LIBERA_INVALID_HANDLE;
     builder->reset();
     try
     {
-        for (auto index = 0u; index < inputs->sortCount; ++index) addSort(*builder, inputs->sorts[index]);
+        for (auto index = 0u; index < inputs->graphCount; ++index) addGraph(*builder, inputs->graphs[index]);
+        if (!rowsKnown(*inputs, true)) return LIBERA_INVALID_ARGUMENT;
+        for (auto index = 0u; index < inputs->sortCount; ++index) addSort(*builder, *inputs, inputs->sorts[index]);
         for (auto index = 0u; index < inputs->instancesCount; ++index) addInstances(*builder, *inputs, inputs->instances[index]);
         for (auto index = 0u; index < inputs->parametersCount; ++index)
             if (!addParameters(*builder, *inputs, inputs->parameters[index])) return LIBERA_INVALID_ARGUMENT;

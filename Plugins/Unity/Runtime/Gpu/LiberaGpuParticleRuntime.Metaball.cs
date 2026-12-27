@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
         internal void ConfigureMetaball(LiberaFxPreparedMetaballMaterial prepared, float isoLevel, float voxelSize, int maxGridResolution,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated = null)
         {
-            if (!IsConfigured || !gpuProgram.IsMetaball || renderOutputs == null)
+            if (!IsConfigured || !gpuProgram.IsMetaball)
                 throw new InvalidOperationException("Configure a GPU metaball program first.");
             if (prepared == null) throw new ArgumentNullException(nameof(prepared));
             var material = new LiberaFxMetaballMaterialInstance(prepared, proceduralResources, resolveGenerated);
@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
         {
             if (metaballSurface == null) return;
             state.MarkSubmitted();
-            metaballSurface.Build(DrawParticles(state), renderOutputs, effectToWorld, DrawBase(state)); // #250, #278
+            metaballSurface.Build(DrawParticles(state), work.Rows, effectToWorld, DrawBase(state)); // #250, #278
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
@@ -58,10 +58,10 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("No GPU metaball is configured.");
             using (var consumer = resources.AcquireConsumer())
             {
-                if (!EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows))
+                if (!EvaluateRenderGraph(consumer.Owner, camera))
                     throw new InvalidOperationException("No Render Graph is configured.");
                 consumer.Owner.MarkSubmitted();
-                metaballSurface.Build(consumer.Owner.particles, renderOutputs, effectToWorld, consumer.Owner.ParticleBase);
+                metaballSurface.Build(consumer.Owner.particles, work.Rows, effectToWorld, consumer.Owner.ParticleBase);
             }
             return metaballSurface.ReadDrawArgsForDiagnostics();
         }

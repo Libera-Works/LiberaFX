@@ -8,16 +8,16 @@ namespace LiberaFx.Unity
     public sealed partial class LiberaGpuParticleRuntime
     {
         static readonly int MaterialSlotsId = Shader.PropertyToID("_LiberaSpriteSlots"), MaterialSortedId = Shader.PropertyToID("_LiberaSpriteSorted");
-        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // of the sort, the instances and the material parameters
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // of the Render Graph, the sort, the instances and the material parameters
 
         internal bool IsSorted => work.Order != null;
 
-        // Asks for this renderer's sort in the next LiberaGpuWork.Run, for the Render View in renderRows 0-3 (rows of the effect-space camera
-        // matrix: columns Right, Up, Forward, Position).
+        // Asks for this renderer's sort in the next LiberaGpuWork.Run, for the Render View (the effect-space camera matrix: columns Right,
+        // Up, Forward, Position).
         void AddSort(LiberaGpuParticleResources state)
         {
             if (gpuProgram.SortMode == 0) return;
-            ref var sort = ref LiberaGpuWork.AddSort(work, DrawParticles(state), renderOutputs);
+            ref var sort = ref LiberaGpuWork.AddSort(work, DrawParticles(state));
             sort.count = (uint)program.capacity;
             sort.particleBase = (uint)DrawBase(state);
             sort.outputStride = (uint)gpuProgram.renderStride;
@@ -25,9 +25,7 @@ namespace LiberaFx.Unity
             sort.mode = gpuProgram.SortMode;
             sort.method = gpuProgram.SortMethod;
             sort.resolution = gpuProgram.SortResolution;
-            var view = Matrix4x4.identity;
-            for (var row = 0; row < 4; ++row) view.SetRow(row, renderRows[row]);
-            sort.SetView(view);
+            sort.SetView(renderView);
             if (gpuProgram.SortBox) sort.SetBox(gpuProgram.sortBoxCenter, gpuProgram.sortBoxExtent);
         }
 

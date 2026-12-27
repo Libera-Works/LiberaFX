@@ -32,7 +32,7 @@ const Struct kStructs[] = {
     SAME_NAME(GpuResourceInfo), SAME_NAME(GpuRendererInfo), SAME_NAME(GpuTopologyInfo), SAME_NAME(GpuParticleField),
     SAME_NAME(GpuPointSetPublish), SAME_NAME(GpuFluid2DSettings), SAME_NAME(GpuFluid3DSettings), SAME_NAME(GpuFluidInfo),
     SAME_NAME(GpuWorkResource), SAME_NAME(GpuWorkDispatch), SAME_NAME(GpuWorkList), SAME_NAME(GpuWorkSort), SAME_NAME(GpuWorkInputs),
-    SAME_NAME(GpuWorkInstances), SAME_NAME(GpuWorkParameters), SAME_NAME(GpuWorkRepeat), SAME_NAME(GpuWorkReadback),
+    SAME_NAME(GpuWorkGraph), SAME_NAME(GpuWorkInstances), SAME_NAME(GpuWorkParameters), SAME_NAME(GpuWorkRepeat), SAME_NAME(GpuWorkReadback),
     SAME_NAME(GpuGeneratedDrawBinding), SAME_NAME(GpuAncestorProducer),
     SAME_NAME(RenderDescriptionInfo), SAME_NAME(DrawInfo), SAME_NAME(DrawInput), SAME_NAME(DrawResource), SAME_NAME(RenderTargetSlot), SAME_NAME(DrawRibbon),
     SAME_NAME(DrawCpuSpriteGpu), SAME_NAME(CpuSpriteGpuInput), SAME_NAME(CpuSpriteGpuBox), SAME_NAME(MaterialParameterBlock),

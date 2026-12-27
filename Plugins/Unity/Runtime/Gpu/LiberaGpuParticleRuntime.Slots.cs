@@ -49,19 +49,19 @@ namespace LiberaFx.Unity
             using (var consumer = resources.AcquireConsumer())
             {
                 var state = consumer.Owner;
-                if (!ready && !EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return false;
                 if (gpuProgram.IsModel)
                 {
-                    if (!ready) DispatchModel(state);
+                    if (!ready && !DispatchModel(state, camera)) return false;
                 }
                 else if (gpuProgram.IsMetaball)
                 {
+                    if (!EvaluateRenderGraph(state, camera)) return false;
                     state.MarkSubmitted();
-                    metaballSurface.Build(state.particles, renderOutputs, effectToWorld, state.ParticleBase);
+                    metaballSurface.Build(state.particles, work.Rows, effectToWorld, state.ParticleBase);
                 }
                 else
                 {
-                    if (!ready) DispatchSprites(state, consumer.Draw, effectToWorld);
+                    if (!ready && !DispatchSprites(state, consumer.Draw, camera)) return false;
                     BindSpriteProperties(state);
                     slotPresentation = consumer.Draw;
                 }

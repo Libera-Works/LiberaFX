@@ -50,7 +50,7 @@ namespace LiberaFx.Unity
         Matrix4x4 prevEmitterTransform = Matrix4x4.identity;
         bool hasPrevEmitterTransform;
         readonly Vector4[] emitterRows = new Vector4[4];
-        readonly Vector4[] renderRows = new Vector4[8];
+        Matrix4x4 renderView; // of the last Render Graph asked for
         readonly double[] renderProjection = new double[4];
         public void SetEmitterTransform(Matrix4x4 matrix)
         {
@@ -66,10 +66,10 @@ namespace LiberaFx.Unity
         LiberaGpuProgram gpuProgram;
         LiberaGpuMetadata program;
         // Simulation interpreter state (per runtime: Unity binds compute resources per shader object).
-        ComputeShader simulate, render;
-        int simulateKernel, renderKernel;
+        ComputeShader simulate;
+        int simulateKernel;
         ComputeBuffer[] instructions;
-        ComputeBuffer registers, renderInstructions, renderRegisters, renderOutputs;
+        ComputeBuffer registers, renderInstructions;
         ComputeBuffer worldFieldStandIn, mappingStandIn, eventsStandIn;
         // World Fields this program reads (W6-1/W8): the host's packed bindings, grown on demand.
         ComputeBuffer worldFieldData;
@@ -103,17 +103,12 @@ namespace LiberaFx.Unity
             SpawnRangeId = Shader.PropertyToID("_SpawnRange"),
             QualityTierId = Shader.PropertyToID("_QualityTier"),
             FinishTimeId = Shader.PropertyToID("_FinishTime"), FinishProgressId = Shader.PropertyToID("_FinishProgress"),
-            ViewProjectionId = Shader.PropertyToID("_ViewProjection"),
             PositionId = Shader.PropertyToID("_EmitterPosition"), EmitterRowsId = Shader.PropertyToID("_EmitterRows"),
             ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
             RegistersId = Shader.PropertyToID("_Registers"), InstructionsId = Shader.PropertyToID("_Instructions"),
             WorldFieldDataId = Shader.PropertyToID("_WorldFieldData"),
             SpawnStateId = Shader.PropertyToID("_SpawnState"), EventsId = Shader.PropertyToID("_Events"), FieldMappingsId = Shader.PropertyToID("_FieldMappings"), InstancesId = Shader.PropertyToID("_Instances"),
-            OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
-            RenderSizeScaleId = Shader.PropertyToID("_SizeScale"), RowsId = Shader.PropertyToID("_Rows"),
             DrawParticlesId = Shader.PropertyToID("_LiberaParticles"), TextureId = Shader.PropertyToID("_MainTex"),
-            RenderOutputsId = Shader.PropertyToID("_LiberaRenderOutputs"), RenderStrideId = Shader.PropertyToID("_LiberaRenderStride"),
-            RenderSlotsId = Shader.PropertyToID("_LiberaRenderSlots"), RenderColorSlotId = Shader.PropertyToID("_LiberaRenderColorSlot"),
             EffectToWorldId = Shader.PropertyToID("_LiberaEffectToWorld");
         static readonly int[] FlowMapIds = Enumerable.Range(0, MaxTextureSlots).Select(i => Shader.PropertyToID("_FlowMap" + i)).ToArray();
 
@@ -160,10 +155,8 @@ namespace LiberaFx.Unity
             var metadata = next.Metadata;
             var slotTextures = ResolveTextures(next, bindings);
             var simulateSource = LiberaFxProjectShaders.Simulation();
-            var renderSource = Resources.Load<ComputeShader>("LiberaGpuRenderGraph");
             LiberaFxProjectShaders.Require(next); // #327: after the load, which may have found that the project's does not work
-            if (simulateSource == null || renderSource == null || !renderSource.HasKernel("Render"))
-                throw new InvalidOperationException("The shared GPU interpreter shaders are missing from Resources.");
+            if (simulateSource == null) throw new InvalidOperationException("The shared GPU interpreter shader is missing from Resources.");
             var capacity = metadata.capacity;
             var created = new List<ComputeBuffer>();
             ComputeBuffer Buffer(int count, int stride, ComputeBufferType type = ComputeBufferType.Structured)
@@ -172,19 +165,19 @@ namespace LiberaFx.Unity
                 created.Add(buffer);
                 return buffer;
             }
-            ComputeShader nextSimulate = null, nextRender = null;
+            ComputeShader nextSimulate = null;
             Mesh nextQuad = null;
             LiberaGpuParticleResources nextResources;
             ComputeBuffer[] nextInstructions;
-            ComputeBuffer nextRegisters, nextRenderInstructions = null, nextRenderRegisters = null, nextOutputs;
+            ComputeBuffer nextRegisters, nextRenderInstructions = null;
             ComputeBuffer nextWorld, nextMappings, nextEvents, nextRows;
             LiberaGpuConstraintPasses nextConstraints = null;
             LiberaGpuPool.Slot poolSlot = null;
             try
             {
-                if (next.SortMode != 0) LiberaGpuModules.ParticleSort.Load(); // here, not in the first frame that draws
+                if (next.HasRenderGraph) LiberaGpuModules.Render.Load(); // here, not in the first frame that draws
+                if (next.SortMode != 0) LiberaGpuModules.ParticleSort.Load();
                 nextSimulate = LiberaComputeClone.Of(simulateSource);
-                nextRender = LiberaComputeClone.Of(renderSource);
                 // #278: a batchable program lives in a slot of the shared pool of its content, else in buffers of its own.
                 var registerCount = Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]));
                 poolSlot = LiberaGpuPool.Allocate(next, registerCount);
@@ -219,9 +212,7 @@ namespace LiberaFx.Unity
                         throw new NotSupportedException("GPU Render Graph register budget exceeded.");
                     nextRenderInstructions = Buffer(next.renderWords.Length / 4, 16);
                     nextRenderInstructions.SetData(next.renderWords);
-                    nextRenderRegisters = Buffer(checked(capacity * next.renderRegisters), 4);
                 }
-                nextOutputs = Buffer(checked(capacity * Math.Max(1, next.renderStride)), sizeof(float));
                 nextWorld = Buffer(1, sizeof(uint));
                 nextMappings = Buffer(FieldMappingRowCount, 16);
                 nextEvents = Buffer(LiberaGpuLayout.ParticleRows, LiberaGpuLayout.RowStride);
@@ -244,18 +235,17 @@ namespace LiberaFx.Unity
                 nextConstraints?.Dispose();
                 if (nextQuad != null) DestroyOwnedObject(nextQuad);
                 if (nextSimulate != null) DestroyOwnedObject(nextSimulate);
-                if (nextRender != null) DestroyOwnedObject(nextRender);
                 throw;
             }
             Release();
             delivery = null; spriteMaterialOverride = material; textures = bindings; enabledProgram = next;
             gpuProgram = next; program = metadata;
             resources = nextResources;
-            simulate = nextSimulate; render = nextRender;
-            simulateKernel = simulate.FindKernel("Simulate"); renderKernel = render.FindKernel("Render");
+            simulate = nextSimulate;
+            simulateKernel = simulate.FindKernel("Simulate");
             AdoptConstraintPasses(nextConstraints);
             instructions = nextInstructions; registers = nextRegisters;
-            renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
+            renderInstructions = nextRenderInstructions;
             worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; eventsStandIn = nextEvents; rowsStandIn = nextRows;
             ResetEffectValues();
             sceneDepthSlots = Enumerable.Range(0, metadata.resources.Length).Where(i => metadata.resources[i].kind == "SceneDepth").ToArray();
@@ -270,14 +260,6 @@ namespace LiberaFx.Unity
             {
                 var texture = slot < metadata.resources.Length && metadata.resources[slot].kind == "Texture2D" ? slotTextures[slot] : null;
                 simulate.SetTexture(simulateKernel, FlowMapIds[slot], texture ? texture : Texture2D.blackTexture);
-            }
-            if (next.HasRenderGraph)
-            {
-                render.SetBuffer(renderKernel, InstructionsId, renderInstructions);
-                render.SetBuffer(renderKernel, RegistersId, renderRegisters);
-                render.SetBuffer(renderKernel, OutputsId, renderOutputs);
-                render.SetInt(CapacityId, capacity);
-                render.SetInt(OutputStrideId, next.renderStride);
             }
             if (metadata.AuthoredSpawnRate) spawnRate = metadata.spawnRate;
             ReleaseBlend(); // #250: a new program has its own capacity; the next frame allocates again
@@ -299,11 +281,6 @@ namespace LiberaFx.Unity
             block.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
             block.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
             block.SetInt("LiberaGpuCustomStride", program.customFloatStride);
-            block.SetBuffer(RenderOutputsId, renderOutputs);
-            block.SetInt(RenderStrideId, Math.Max(1, gpuProgram.renderStride));
-            block.SetVector(RenderSlotsId, new Vector4(gpuProgram.renderSlots[0], gpuProgram.renderSlots[1],
-                gpuProgram.renderSlots[2], gpuProgram.renderSlots[3]));
-            block.SetInt(RenderColorSlotId, gpuProgram.renderSlots[4]);
             return block;
         }
 
@@ -634,35 +611,39 @@ namespace LiberaFx.Unity
         // What a Render View reads without a camera (the Core's defaultRenderProjection).
         internal static readonly double[] DefaultProjection = { 0, Math.PI / 2, 1, 0.1 };
 
-        // Evaluates the sprite's Render Graph for every particle of state into the output rows.
-        bool EvaluateRenderGraph(LiberaGpuParticleResources state, Camera camera, float time, float sizeScale,
-            Matrix4x4 worldMatrix, Matrix4x4 rows)
+        // Asks for the Render Graph of every particle of state in the next LiberaGpuWork.Run; work.Rows has the rows afterwards. False: there is none.
+        bool AddRenderGraph(LiberaGpuParticleResources state, Camera camera, float time, float sizeScale, Matrix4x4 worldMatrix, Matrix4x4 rows)
         {
             if (!gpuProgram.HasRenderGraph) return false;
             graphCamera = camera;
-            var view = RenderView(camera, worldMatrix);
+            renderView = RenderView(camera, worldMatrix);
             RenderProjection(camera, worldMatrix, renderProjection);
-            for (var row = 0; row < 4; ++row)
-            {
-                renderRows[row] = view.GetRow(row);
-                renderRows[4 + row] = rows.GetRow(row);
-            }
             FlushPooledStep(state);
-            render.SetBuffer(renderKernel, ParticlesId, DrawParticles(state)); // #250: the particles drawn
-            render.SetInt(ParticleBaseId, DrawBase(state)); // #278
-            render.SetBuffer(renderKernel, CustomDataId, DrawCustom(state)); // #127: Render Particle Orientation (gpu-render-graph@3).
-            render.SetFloat(TimeId, time);
-            render.SetFloat(RenderSizeScaleId, sizeScale);
-            render.SetVectorArray(RowsId, renderRows);
-            // #109: Scalability / Quality Tier in the Render Graph read the same tier + 1 as the simulation.
-            render.SetInt(QualityTierId, qualityTier);
-            render.SetFloat(FinishTimeId, finish.x); // #290
-            render.SetFloat(FinishProgressId, finish.y);
-            // #124: Render View Projection (render uniform 23), effect space.
-            render.SetVector(ViewProjectionId, new Vector4((float)renderProjection[0], (float)renderProjection[1],
-                (float)renderProjection[2], (float)renderProjection[3]));
+            ref var graph = ref LiberaGpuWork.AddGraph(work, DrawParticles(state), renderInstructions, DrawCustom(state)); // #250: the particles drawn
+            graph.count = (uint)program.capacity;
+            graph.particleBase = (uint)DrawBase(state); // #278
+            graph.outputStride = (uint)gpuProgram.renderStride;
+            graph.registers = (uint)gpuProgram.renderRegisters;
+            graph.qualityTier = (uint)qualityTier; // #109: the same tier + 1 as the simulation
+            graph.time = time;
+            graph.sizeScale = sizeScale;
+            graph.finishTime = finish.x; // #290
+            graph.finishProgress = finish.y;
+            graph.SetRows(renderView, rows);
+            graph.SetProjection(renderProjection); // #124: Render View Projection, effect space
             state.MarkSubmitted();
-            render.Dispatch(renderKernel, (program.capacity + 63) / 64, 1, 1);
+            return true;
+        }
+
+        bool AddRenderGraph(LiberaGpuParticleResources state, Camera camera) =>
+            AddRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows);
+
+        // The Render Graph alone, now: for what makes something else of the rows (decals, metaballs, diagnostics).
+        bool EvaluateRenderGraph(LiberaGpuParticleResources state, Camera camera)
+        {
+            LiberaGpuWork.Clear(); // an exception may have left some
+            if (!AddRenderGraph(state, camera)) return false;
+            LiberaGpuWork.Run();
             return true;
         }
 
@@ -687,7 +668,6 @@ namespace LiberaFx.Unity
             var presentation = consumer.Draw;
             // Standalone simulation runs in Unity world space at the emitter; Spawnable scopes are
             // emitter-local and pass their effect-world placement through SetRenderSpace.
-            if (!ready && !EvaluateRenderGraph(state, camera, elapsed, billboardSizeScale, effectToWorld, drawRows)) return;
             if (gpuProgram.IsModel)
             {
                 DrawModel(state, camera, emitterPosition, ready);
@@ -695,10 +675,11 @@ namespace LiberaFx.Unity
             }
             if (gpuProgram.IsMetaball)
             {
+                if (!EvaluateRenderGraph(state, camera)) return;
                 DrawMetaball(state, camera, emitterPosition);
                 return;
             }
-            DrawSprites(state, presentation, camera, emitterPosition, effectToWorld, spriteMaterial.material, ready);
+            DrawSprites(state, presentation, camera, emitterPosition, spriteMaterial.material, ready);
         }
 
         // Draw order and bounds of the sprite, model or metaball renderer (#130, #133, LiberaFxDrawOrder.cs).
@@ -779,9 +760,9 @@ namespace LiberaFx.Unity
         {
             if (!IsConfigured || !gpuProgram.HasRenderGraph) throw new InvalidOperationException("No Render Graph is configured.");
             using var consumer = resources.AcquireConsumer();
-            EvaluateRenderGraph(consumer.Owner, camera, elapsed, billboardSizeScale, effectToWorld, drawRows);
+            EvaluateRenderGraph(consumer.Owner, camera);
             var values = new float[program.capacity * gpuProgram.renderStride];
-            renderOutputs.GetData(values);
+            work.Rows.GetData(values, 0, 0, values.Length);
             return values;
         }
         void OnEnable()
@@ -831,18 +812,17 @@ namespace LiberaFx.Unity
             previous?.Retire();
             spriteAnimation=null;
             foreach (var buffer in instructions ?? Array.Empty<ComputeBuffer>()) buffer?.Release();
-            registers?.Release(); renderInstructions?.Release(); renderRegisters?.Release(); renderOutputs?.Release();
+            registers?.Release(); renderInstructions?.Release();
             worldFieldStandIn?.Release(); mappingStandIn?.Release(); eventsStandIn?.Release();
             worldFieldData?.Release(); worldFieldData = null; worldFieldWordCount = 0;
             ReleasePointSetPublishes();
             ReleaseEventSpawn(); // #212
             rowsStandIn?.Release(); rowsStandIn = null;
-            instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
+            instructions = null; registers = renderInstructions = null;
             worldFieldStandIn = mappingStandIn = eventsStandIn = null;
             fieldMappings = null; sceneDepthSlots = null;
             if (simulate != null) DestroyOwnedObject(simulate);
-            if (render != null) DestroyOwnedObject(render);
-            simulate = render = null;
+            simulate = null;
             gpuProgram = null; program = null; properties = null;
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;

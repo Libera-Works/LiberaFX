@@ -240,9 +240,9 @@ namespace LiberaFx.Unity
 
         /// <summary>Asks for the rows of particles output rows in the next LiberaGpuWork.Run: parts instances each (part-major for CPU sprites), in
         /// the order of the draw's sort. effectToWorld turns the world ports.</summary>
-        internal unsafe void Add(ComputeBuffer outputs, int stride, int particles, int parts, bool partMajor, Matrix4x4 effectToWorld)
+        internal unsafe void Add(int stride, int particles, int parts, bool partMajor, Matrix4x4 effectToWorld)
         {
-            ref var pass = ref LiberaGpuWork.AddParameters(work, outputs, blocks);
+            ref var pass = ref LiberaGpuWork.AddParameters(work, blocks);
             pass.particles = (uint)particles;
             pass.outputStride = (uint)stride;
             pass.parts = (uint)parts;

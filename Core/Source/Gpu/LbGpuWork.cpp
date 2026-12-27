@@ -266,9 +266,11 @@ auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& 
 
 auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const RenderGraphBuffers& buffers) -> std::uint32_t
 {
-    if (!input.packet || input.packetSize < 64 || input.outputStride == 0 || input.count == 0) return kLbUnbound;
-    auto registerCount = 0u;
-    for (auto byte = 0u; byte < 4; ++byte) registerCount |= static_cast<std::uint32_t>(input.packet[16 + byte]) << byte * 8;
+    if (input.outputStride == 0 || input.count == 0) return kLbUnbound;
+    auto registerCount = input.registers;
+    if (registerCount == 0 && (!input.packet || input.packetSize < 64)) return kLbUnbound;
+    if (registerCount == 0)
+        for (auto byte = 0u; byte < 4; ++byte) registerCount |= static_cast<std::uint32_t>(input.packet[16 + byte]) << byte * 8;
     if (registerCount == 0 || static_cast<std::uint64_t>(input.count) * registerCount > 256ull * 1024 * 1024) return kLbUnbound;
     const auto module = buffers.segments != kLbUnbound ? Module::RenderGraphBatch : Module::RenderGraph;
     const auto particles = given(builder, buffers.particles, module, 0);

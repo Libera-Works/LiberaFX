@@ -1710,6 +1710,9 @@
       "moduleVersion": 4,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuRenderGraphBatch.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuRenderGraphBatchModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1783,6 +1786,9 @@
       "moduleVersion": 8,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuRenderGraph.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuRenderGraphModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
