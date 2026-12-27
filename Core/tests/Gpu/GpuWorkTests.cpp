@@ -736,7 +736,6 @@ int main()
         auto value = 0.0f;
         std::memcpy(&value, list.data + maps.dataOffset + 70 * 16, 4);
         LIBERAFX_CHECK(maps.dataSize == 3 * 35 * 16 && value == 8);
-        LIBERAFX_CHECK(work::particleBatchSlots(1000, 8) == 4194 && work::particleBatchSlots(1000, 64) == 1048 && work::particleBatchSlots(100000000, 1) == 1);
     }
     std::puts("GPU work lists: ok");
     return 0;

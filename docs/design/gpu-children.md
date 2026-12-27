@@ -173,21 +173,22 @@ engines; a `ParticleBase` constant everywhere, no copies; one free list; memory 
 
 The shared effect world opens one batch scope around its completions (Unreal `LiberaSharedEffectWorld`, Godot
 `LiberaFxGodot::_process` / `advance_now`, Unity `LiberaFxSharedSimulation` and the preview world). Inside it every
-pooled system queues its step; the scope's end steps each pool (Unreal: slot ranges of a pool; Godot and Unity: each
-chunk) once per kernel. Out of a scope, or for a system that cannot join this frame (Unity: simulation textures or World
+pooled system queues its step; the scope's end steps each chunk of a pool once per kernel. Out of a scope, or for a system that cannot join this frame (Unity: simulation textures or World
 Field data), a step dispatches alone at its slot's base. A second step of the same system in one scope (fixed step)
 runs the queued one first; #250 capture and blend keep their order.
 
-### 8.3 Pool storage per engine
+### 8.3 Pool storage
 
-| | Unreal | Godot | Unity |
-|---|---|---|---|
-| Growth | one buffer, doubled with one copy of the used slots | chunks that never move: the first holds up to 32 slots in 8 MiB (each chunk is its own dispatch), then a full pool adds a chunk as large as all before it | as Godot (ComputeBuffers take no offsets; uniform bindings stay valid) |
-| Bound | 1 GiB a pool | 256 MiB and 65,535 × 64 threads a chunk | as Godot |
-| Free list | lowest free slot | lowest free slot of the first chunk with one | as Godot |
-| Empty | held 2 s, then freed | an emptied chunk held 2 s, then freed (and the pool with its last chunk) | as Godot |
-| Shrink | used to a quarter or less for 2 s: halved (only free slots above the highest used one go, nothing moves) | by whole emptied chunks | as Godot |
-| Registry | one per process (render thread) | one per process (render thread) | one per process (main thread) |
+Core decides (`LbGpuPool.h`, #574): the pool of a program, its chunks, the slot, growth, hold time and release. The engine makes, clears and frees buffers. Unreal uses it; Unity and Godot still have the same
+rules in their own code, with a first chunk of up to 8 MiB, until they take the class over.
+
+- **Chunks never move and never grow**, so nothing is copied and bindings stay valid. A full pool gets a chunk as large as all before it. Until #574 Unreal had one buffer that doubled with a copy and was halved.
+- **First chunk:** as many slots as fit into 1 MiB, at most 32 and at least one. Every chunk takes dispatches of its own. If each pool began at one slot, 16 systems would lie in 5 chunks; small systems therefore begin
+  at 32 slots, which costs little. A system over 512 KiB begins at one slot, so a single large one pays for no empty place.
+- **Bound of a chunk:** one dispatch (65,535 × 64 threads), and 256 MiB each of particles with custom data and of the scratch registers. So a chunk is always one batch. A system over the threads of a dispatch has its own buffers.
+- **Slot:** the lowest free one of the first chunk that has one.
+- **Release:** a chunk that has been empty for 2 s goes, and a pool with its last chunk. One system that lives on keeps its whole chunk.
+- One set of pools for the process: on the render thread in Unreal and Godot, on the main thread in Unity.
 
 The 2 s hold keeps a pool alive for a game that spawns and destroys the same effect every few frames (hits,
 footsteps): no allocation after the first frames. Unity's retired systems give their slot back a couple of frames
@@ -202,7 +203,7 @@ takes); MCP `gpuBatch[].storage` (`sharedGpuPool` or `own`) and `slotBytes`. The
 The matrix: effects 1 / 16 / 100 / 500 × children 1 / 4 / 16 on gpu-children-small (256 particles a child), the 4,096
 fixture and sparse, stage 1 (batch/8) against stage 2, 3 alternating repetitions under the measure lock.
 
-Stage 2, one effect, 1 / 4 / 16 / 64 children (2026-12-18, batch 10, measure lock; ms per frame in a steady state after
+Stage 2, before #574 (Unreal still with one buffer a pool), one effect, 1 / 4 / 16 / 64 children (2026-12-18, batch 10, measure lock; ms per frame in a steady state after
 the 2 s particle life; unbatched → batched). Unreal 5.9 `Libera.Runtime.GpuChildren.Timings` (game + render thread + GPU
 wait, no drawing); Godot 4.8 Forward+ `gpu_children_smoke` (wall clock with drawing, vsync off); Unity 6.3
 `LiberaGpuPoolVerification` with `LIBERAFX_POOL_SCOPE_TIMINGS=1 LIBERAFX_POOL_SCOPE_EFFECTS=1

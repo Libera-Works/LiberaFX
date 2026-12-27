@@ -162,14 +162,6 @@ auto addParticleStep(Builder& builder, const ParticleStepInput& input, const Par
     return result;
 }
 
-auto particleBatchSlots(std::uint32_t capacity, std::uint32_t registerWords) noexcept -> std::uint32_t
-{
-    constexpr auto threads = std::uint64_t{65535} * 64, bytes = std::uint64_t{256} * 1024 * 1024;
-    const auto particles = std::max<std::uint64_t>(capacity, 1);
-    const auto slots = std::min(threads / particles, bytes / (particles * 4 * std::max<std::uint64_t>(registerWords, 1)));
-    return static_cast<std::uint32_t>(std::max<std::uint64_t>(slots, 1));
-}
-
 void addParticleBatch(Builder& builder, const ParticleBatchInput& input, const ParticleStepBuffers& buffers)
 {
     if (input.capacity == 0 || input.memberCount == 0 || !input.members || !particleStrideFits(input.particleStride)) return;

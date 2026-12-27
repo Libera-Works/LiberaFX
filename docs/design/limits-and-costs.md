@@ -127,7 +127,7 @@ effect would lose instances in the middle of playing, depending on how many part
 from the start. Only the number of instances bounds them, and the statistics show their bytes.
 
 **GPU particles** do not depend on the limit either. Every engine keeps one pool for each GPU Particle program, which
-starts small and doubles (Unreal: one buffer up to 1 GiB; Unity and Godot: more and more chunks of at most 256 MiB each).
+starts small and doubles: more and more chunks of at most 256 MiB each.
 A system that finds no place in it gets buffers of its own, so only the graphics memory bounds them.
 
 ### CPU particles of an instance (#384)

@@ -58,6 +58,7 @@ add_library(liberafx_runtime STATIC
     Source/Gpu/LbGpuPayloadPacket.cpp
     Source/Gpu/LbGpuPayloadProgram.cpp
     Source/Gpu/LbGpuBatch.cpp
+    Source/Gpu/LbGpuPool.cpp
     Source/Gpu/LbGpuWork.cpp
     Source/Gpu/LbGpuWorkConstraints.cpp
     Source/Gpu/LbGpuWorkDrawBoxes.cpp

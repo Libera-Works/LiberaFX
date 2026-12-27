@@ -479,7 +479,7 @@ LIBERA_RUNTIME_CORE_API auto addParticleStep(Builder& builder, const ParticleSte
 
 // Systems of one pool and one program in one dispatch for each kernel (#274, #278).
 struct ParticleBatchMember {
-    std::uint32_t slot = 0;                  // in the pool
+    std::uint32_t slot = 0;                  // in the chunk
     const ParticleStepInput* step = nullptr; // its time, births, emitter and field mappings; the rest is the batch's
 };
 struct ParticleBatchInput {
@@ -488,9 +488,8 @@ struct ParticleBatchInput {
     std::uint32_t registerWords = 0;         // of a particle, the most that a member needs
     std::uint32_t particleStride = 16, spawnPerSlot = 0; // as in ParticleStepInput
     std::uint32_t memberCount = 0;
-    const ParticleBatchMember* members = nullptr; // by slot, each slot once; from the first to the last at most particleBatchSlots
+    const ParticleBatchMember* members = nullptr; // by slot, each slot once; all of one chunk (LbGpuPool.h)
 };
-LIBERA_RUNTIME_CORE_API auto particleBatchSlots(std::uint32_t capacity, std::uint32_t registerWords) noexcept -> std::uint32_t;
 LIBERA_RUNTIME_CORE_API void addParticleBatch(Builder& builder, const ParticleBatchInput& input, const ParticleStepBuffers& buffers);
 
 } // namespace liberafx::gpu_work

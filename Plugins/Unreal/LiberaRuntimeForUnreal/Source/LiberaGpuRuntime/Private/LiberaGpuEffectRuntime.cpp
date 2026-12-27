@@ -916,11 +916,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->Capacity = Effect->GetCapacity();
         state->CustomFloatStride = Effect->GetCustomFloatStride();
         state->BatchFallback = Effect->GetBatchFallback(); // #274
-        // #278: one pool per program content, across effects and packages (the packets are compared too, LiberaGpuPool).
-        // Batching off (comparisons) keeps the system's own buffers.
-        state->BatchKey = !Effect->GetContentHash().IsEmpty()
-            ? (CityHash64(reinterpret_cast<const char*>(*Effect->GetContentHash()), Effect->GetContentHash().Len() * sizeof(TCHAR)) | 1ull)
-            : reinterpret_cast<uint64>(Effect.Get());
+        // #278: one pool per program, across effects and packages (LiberaGpuPool). Batching off (comparisons) keeps the system's own buffers.
         state->bPooled = GLiberaGpuBatching && state->BatchFallback == liberafx::gpu_batch::Fallback::None;
         state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
@@ -1278,7 +1274,7 @@ void ULiberaGpuEffectRuntime::EndGpuBatch()
     if (GLiberaGpuBatchQueue.Num() == 1 && GLiberaGpuBatchQueue[0].Kind == FLiberaGpuBatchEntry::EKind::Step) // nothing to share
     {
         auto entry = MoveTemp(GLiberaGpuBatchQueue[0]);
-        GLiberaGpuBatchQueue.Reset();
+        GLiberaGpuBatchQueue.Reset(); // keeps its memory
         ENQUEUE_RENDER_COMMAND(LiberaGpuTick)([state = MoveTemp(entry.State), frame = MoveTemp(entry.Frame)](FRHICommandListImmediate& commandList)
         {
             state->Dispatch(commandList, frame);
@@ -1287,9 +1283,10 @@ void ULiberaGpuEffectRuntime::EndGpuBatch()
     }
     ENQUEUE_RENDER_COMMAND(LiberaGpuBatchTick)([entries = MoveTemp(GLiberaGpuBatchQueue)](FRHICommandListImmediate& commandList) mutable
     {
-        LiberaGpuDispatchBatches(commandList, MoveTemp(entries));
+        LiberaGpuDispatchBatches(commandList, entries);
+        TLiberaGpuReturnedLists<FLiberaGpuBatchEntry>::Get().GiveBack(MoveTemp(entries));
     });
-    GLiberaGpuBatchQueue.Reset();
+    GLiberaGpuBatchQueue = TLiberaGpuReturnedLists<FLiberaGpuBatchEntry>::Get().Take(); // #388
 }
 
 void ULiberaGpuEffectRuntime::SetGpuBatching(bool enabled)
@@ -1301,16 +1298,16 @@ void ULiberaGpuEffectRuntime::SetGpuBatching(bool enabled)
 void ULiberaGpuEffectRuntime::ReadGpuPoolTotals(uint64& pools, uint64& slots, uint64& usedSlots, uint64& bytes, uint64& usedBytes)
 {
     const auto totals = LiberaGpuReadPoolTotals();
-    pools = totals.Pools;
-    slots = totals.Slots;
-    usedSlots = totals.UsedSlots;
-    bytes = totals.Bytes;
-    usedBytes = totals.UsedBytes;
+    pools = totals.pools;
+    slots = totals.slots;
+    usedSlots = totals.usedSlots;
+    bytes = totals.bytes;
+    usedBytes = totals.usedBytes;
 }
 
 auto ULiberaGpuEffectRuntime::ReadGpuPoolAllocations() -> uint64
 {
-    return LiberaGpuReadPoolTotals().Allocations;
+    return LiberaGpuReadPoolTotals().allocations;
 }
 
 void ULiberaGpuEffectRuntime::SetGpuLiveOnly(bool enabled)

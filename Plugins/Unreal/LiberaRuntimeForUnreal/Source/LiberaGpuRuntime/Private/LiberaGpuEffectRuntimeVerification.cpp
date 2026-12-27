@@ -84,20 +84,14 @@ bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& b
     return copied;
 }
 
-bool ULiberaGpuEffectRuntime::ReadPoolSlotForTest(uint64& pool, int32& slot)
+bool ULiberaGpuEffectRuntime::ReadPoolSlotForTest(FIntVector& place)
 {
-    pool = 0;
-    slot = -1;
+    place = FIntVector(-1, -1, -1);
     if (!State) return false;
-    auto state = State;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuTestPoolSlot)([state, &pool, &slot](FRHICommandListImmediate&)
+    ENQUEUE_RENDER_COMMAND(LiberaGpuTestPoolSlot)([state = State, &place](FRHICommandListImmediate&)
     {
-        const auto& owner = state->ParticleResources;
-        if (owner->PoolSlot)
-        {
-            pool = reinterpret_cast<uint64>(owner->PoolSlot->Pool.Get());
-            slot = int32(owner->PoolSlot->Slot);
-        }
+        if (const auto& slot = state->ParticleResources->PoolSlot)
+            place = FIntVector(int32(slot->Place.pool), int32(slot->Place.chunk), int32(slot->Place.slot));
     });
     FlushRenderingCommands();
     return true;

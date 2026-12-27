@@ -119,10 +119,10 @@ public:
     /// #336 (docs/design/gpu-small-systems.md): the Render Graphs, sorts and instances of several systems stage by stage
     /// (default) or one system after the other (comparisons; the results are the same, bit for bit).
     static void SetGpuStaged(bool enabled);
-    /// #278: the shared GPU particle pools (LiberaGpuPool.h): pools, allocated and used slots, and their bytes
+    /// #278: the shared GPU particle pools (Core's LbGpuPool.h): pools, allocated and used slots, and their bytes
     /// (particles and custom data). Any thread.
     static void ReadGpuPoolTotals(uint64& pools, uint64& slots, uint64& usedSlots, uint64& bytes, uint64& usedBytes);
-    /// #278: pool buffers created so far (new pools, growth and shrink), a running count. Any thread.
+    /// #278: chunks of the pools created so far, a running count. Any thread.
     static uint64 ReadGpuPoolAllocations();
 
     UPROPERTY(Transient)
@@ -360,8 +360,8 @@ public:
     // Tests: copies the first `count` 80-byte particles (position/age, velocity/lifetime,
     // color, size/rotation, seed/alive) of the live buffer to the CPU.
     bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
-    // #296 tests: the pool and slot this system's particles live in (Pool 0 and Slot -1 when it has none).
-    bool ReadPoolSlotForTest(uint64& pool, int32& slot);
+    // #296 tests: the pool, chunk and slot this system's particles live in (all -1 when it has none).
+    bool ReadPoolSlotForTest(FIntVector& place);
     // #296 tests: the steps this system was given (game thread) and the steps recorded for it (render thread).
     void ReadStepCountsForTest(uint32& given, uint32& recorded);
     // #299 tests: whether a Field collects this fluid's grid (its readback runs) and the readbacks still in flight.

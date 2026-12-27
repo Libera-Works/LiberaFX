@@ -166,7 +166,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
 #if WITH_DEV_AUTOMATION_TESTS
         && TestInitialParticles.IsEmpty()
 #endif
-        && (resourceOwner->PoolSlot = LiberaGpuAllocatePoolSlot(graph, BatchKey, uint32(Capacity), CustomFloatStride, Kernels))))
+        && (resourceOwner->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), CustomFloatStride, MaximumRegisters, Kernels))))
     {
         // #278: particles and custom data in the pool slot; registers stay the system's own scratch.
         particles = graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer());

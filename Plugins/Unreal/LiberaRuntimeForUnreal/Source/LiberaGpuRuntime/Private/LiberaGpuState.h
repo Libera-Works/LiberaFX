@@ -7,6 +7,7 @@
 #include "LiberaGpuPointSetPublish.h"
 #include "LiberaGpuPool.h"
 #include "Misc/Optional.h"
+#include "Misc/ScopeLock.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 inline uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
@@ -156,11 +157,11 @@ struct FLiberaGpuParticleResources
     TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe> PoolSlot;
     auto ParticleBuffer() const -> const TRefCountPtr<FRDGPooledBuffer>&
     {
-        return PoolSlot ? PoolSlot->Pool->Particles : Particles;
+        return PoolSlot ? PoolSlot->Chunk->Particles : Particles;
     }
     auto CustomBuffer() const -> const TRefCountPtr<FRDGPooledBuffer>&
     {
-        return PoolSlot ? PoolSlot->Pool->CustomData : CustomData;
+        return PoolSlot ? PoolSlot->Chunk->CustomData : CustomData;
     }
     auto ParticleBase() const -> uint32 { return PoolSlot ? PoolSlot->ParticleBase() : 0u; }
     // #250 fixed-step render interpolation (render thread, LiberaGpuParticleBlend.cpp): the particles copied just before
@@ -237,8 +238,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     uint32 MaximumRegisters = 0;
     uint32 CustomFloatStride = 0;
     // #274 (docs/design/gpu-children.md): the instances of one template (the same asset) with no fallback run their
-    // simulation steps in one dispatch per step (LiberaGpuDispatchBatches). BatchKey 0: never batched.
-    uint64 BatchKey = 0;
+    // simulation steps in one dispatch per step (LiberaGpuDispatchBatches).
     // #278: the system keeps its particles in a pool slot (set when the effect loads; batching on and no fallback).
     bool bPooled = false;
     std::atomic<uint32> StepsRecorded{0}; // #296: simulation steps recorded (render thread); tests compare it with the steps given
@@ -383,9 +383,35 @@ struct FLiberaGpuBatchEntry
 // (no open batch scope, or the state never joins one), so the caller enqueues it at once.
 bool LiberaGpuQueueBatchedRenderStep(const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& state,
     FLiberaGpuBatchEntry::EKind kind, float alpha);
-// Render thread: the k-th steps of the systems of one template (BatchKey) with two or more members run in one dispatch
-// per kernel (their particles copied into one scratch pool and back); everything else dispatches as before, in order.
-void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, TArray<FLiberaGpuBatchEntry>&& entries);
+// Render thread: the k-th steps of the systems of one pool chunk with two or more members run in one dispatch per kernel;
+// everything else dispatches as before, in order.
+void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArray<FLiberaGpuBatchEntry>& entries);
+
+// #388: lists that go from the game thread to the render thread. One comes back empty with its memory, so there are as many as frames
+// under way.
+template <class T>
+struct TLiberaGpuReturnedLists
+{
+    FCriticalSection Lock;
+    TArray<TArray<T>> Free;
+
+    static TLiberaGpuReturnedLists& Get()
+    {
+        static auto& lists = *new TLiberaGpuReturnedLists; // never destroyed: a command may still give one back at exit
+        return lists;
+    }
+    TArray<T> Take()
+    {
+        FScopeLock lock(&Lock);
+        return Free.IsEmpty() ? TArray<T>{} : Free.Pop(EAllowShrinking::No);
+    }
+    void GiveBack(TArray<T>&& list)
+    {
+        list.Reset(); // outside the lock: it may drop the last owner of a state
+        FScopeLock lock(&Lock);
+        Free.Add(MoveTemp(list));
+    }
+};
 // #309: ULiberaGpuEffectRuntime::SetGpuLiveOnly (render thread; LiberaGpuParticleDispatch.cpp).
 extern bool GLiberaGpuLiveOnly;
 // #336: ULiberaGpuEffectRuntime::SetGpuStaged (render thread; LiberaGpuModelRenderer.cpp).

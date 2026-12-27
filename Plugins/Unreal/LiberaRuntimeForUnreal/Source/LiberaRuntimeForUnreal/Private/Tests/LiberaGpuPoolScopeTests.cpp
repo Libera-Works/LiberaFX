@@ -342,7 +342,7 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
             FPlatformTime::Seconds() - started, ULiberaGpuEffectRuntime::ReadGpuPoolAllocations() - allocationsBefore));
         uint64 slots = 0, poolBytes = 0, usedBytes = 0;
         if (mode == ELbPoolMode::Pooled) ULiberaGpuEffectRuntime::ReadGpuPoolTotals(sharedPools, slots, sharedUsed, poolBytes, usedBytes);
-        auto holders = TMap<TPair<uint64, int32>, int32>{};
+        auto holders = TMap<FIntVector, int32>{};
         for (auto* actor : scene.Actors)
         {
             auto objects = TArray<UObject*>{};
@@ -358,27 +358,26 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                             runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), entry.Particles, report)))
                         return false;
                     // #296: every pooled system owns a slot of its own.
-                    uint64 pool = 0;
-                    int32 slot = -1;
-                    if (mode == ELbPoolMode::Pooled && runtime->ReadPoolSlotForTest(pool, slot) && slot >= 0)
+                    auto place = FIntVector(-1, -1, -1);
+                    if (mode == ELbPoolMode::Pooled && runtime->ReadPoolSlotForTest(place) && place.Z >= 0)
                     {
-                        auto& count = holders.FindOrAdd({pool, slot});
+                        auto& count = holders.FindOrAdd(place);
                         if (++count == 2)
-                            AddError(FString::Printf(TEXT("Two pooled systems hold slot %d of one pool"), slot));
+                            AddError(FString::Printf(TEXT("Two pooled systems hold pool, chunk, slot %s"), *place.ToString()));
                     }
                     uint32 given = 0, recorded = 0;
                     runtime->ReadStepCountsForTest(given, recorded);
                     // #296: no step is lost between the game thread and the render thread (a racing scope check dropped one).
                     TestEqual(*FString::Printf(TEXT("%s, %s: every step given is recorded"), PoolModeName(mode),
                         *runtime->GetName()), recorded, given);
-                    entry.Origin += FString::Printf(TEXT(", pool slot %d, steps given %u, recorded %u"), slot, given, recorded);
+                    entry.Origin += FString::Printf(TEXT(", pool, chunk, slot %s, steps given %u, recorded %u"), *place.ToString(), given, recorded);
                 }
         }
         if (mode == ELbPoolMode::Pooled)
         {
             // The pools these systems hold: the totals also count pools an earlier test emptied (held for 2 s).
-            auto held = TSet<uint64>{};
-            for (const auto& holder : holders) held.Add(holder.Key.Key);
+            auto held = TSet<int32>{};
+            for (const auto& holder : holders) held.Add(holder.Key.X);
             sharedPools = held.Num();
         }
         particles.Sort([](const FLbSystemRead& left, const FLbSystemRead& right)
